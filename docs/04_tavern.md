@@ -18,6 +18,8 @@
 
 roll 取 [0,9999] 等概率整数，先判 49 次保底，再判 roll < 200 为 UR，再判 9 次保底或 roll < 2000 为 SSR，其余为 SR。同品质内对已配置 ID 等概率独立选择。出 SR 两计数各 +1，出 SSR 清高品质计数且 UR 未中数 +1，出 UR 两个计数清零。十连必须有 10 张券，不够整笔拒绝，不允许扣成 9 连。抽取前展示含保底的下一抽概率、各英雄概率和最大剩余成本；随机 UR 不等于自选目标保底。
 
+**K07 实现（开发测试池，KES-C-21）。** 规则在 game/src/meta/tavern.gd（纯逻辑，读 tavern.json 的 odds_bp、max_gap、duplicate、rank_up_cost、max_star_universal），tools/verify.py 的 pick()／multi()／grant() 为参照：`python3 tools/verify.py --write-rec` 生成 game/tests/fixtures/rec_reference.json（400 次单抽、15 组连抽共 392 抽、14 张同名卡），verify.py 核对该文件与参照一致，game/tests/k07_tavern.gd 用同一输入逐条比对 GDScript 结果，单抽与连抽各比一遍。每抽先取 [0,9999] 的品质随机数，再在该品质已配置的 ID 中等概率取一个；计数按 pool_family 存 miss_high、miss_ur，换期（同 family、version 加一）继承，订单记录各自的 version。单抽与十连同一函数逐抽执行；券不足整笔拒绝、零扣券并写明“蓝券不足 10 张，未扣券”；赠卡（gift）走重复转换但不动计数。每单有订单号，同一订单号再次提交只取回原单。开发测试池配置在 game/data/dev_tavern.json：蓝池、金池都是布鲁诺 SR、佩妮和尼克 SSR、阿斯特拉 UR，family 分开；界面在 game/src/dev/（dev_tavern.gd 流程、tavern_view.gd 绘制），从战役图“酒馆”进入，每屏顶部红底“开发测试池”。测试档是 user://save/dev_tavern.sav，与正式 profile.sav 同格式、同提交与恢复，但正式存档一个字节都不碰；首次打开、坏档或“重置测试档”（需确认）都写入新测试档并发蓝券、金券各 100。正式导出预设排除 src/dev/ 与 data/dev_*.json，入口只在该脚本存在时出现。M3 的常驻／活动池（tavern.json pools）、通用碎片补差额、自选 UR 凭证、固定试炼关和真实立绘演出都未做。
+
 ## 重复转换
 
 1. 新卡一星；已拥有且未满星给 20 本体碎片，到达门槛自动扣本体并升星。四次门槛 20 / 40 / 60 / 80，合计 200 本体碎片。若全靠整卡，共 11 张同名卡到五星。下一张转 5 枚同品质通用碎片。

@@ -6,6 +6,8 @@ extends SceneTree
 # load and carry the UI's Chinese text, and data/ui.json in the pack must point at it.
 # K08a: every hero sprite set named by the pack's data/sprites.json is in the pack, each atlas
 # matches the atlas_sha256 its metadata records and decodes to the recorded size.
+# K07: the formal pack leaves the dev tavern out (src/dev/, data/dev_*.json) while the
+# battle flow that would offer it is in the pack.
 var failures := 0
 
 func check(ok: bool, what: String):
@@ -45,7 +47,16 @@ func probe(pck: String, font: String, font_sha: String, license: String, license
                         missing += c
         check(missing == "", "packed font covers ui.json text, missing: " + missing)
     probe_sprites()
+    probe_no_dev()
     print("EXPORT_PACK font=", font, " bytes=", FileAccess.get_file_as_bytes(font).size(), " name=", ff.get_font_name())
+
+func probe_no_dev():
+    check(ResourceLoader.exists("res://src/ui/battle_flow.gd"), "pack has the battle flow script")
+    for f in ["res://src/dev/dev_tavern.gd", "res://src/dev/tavern_view.gd", "res://data/dev_tavern.json"]:
+        check(not ResourceLoader.exists(f) and not FileAccess.file_exists(f), "formal pack leaves out " + f)
+    check(not DirAccess.dir_exists_absolute("res://src/dev") or DirAccess.get_files_at("res://src/dev").is_empty(),
+        "formal pack has no src/dev files")
+    check(FileAccess.file_exists("res://data/tavern.json"), "pack keeps data/tavern.json (rules, not the dev pool)")
 
 func probe_sprites():
     var cfg = JSON.parse_string(FileAccess.get_file_as_string("res://data/sprites.json"))
