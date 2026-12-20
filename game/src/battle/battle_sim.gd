@@ -9,6 +9,12 @@ extends "res://src/battle/squad_sim.gd"
 # Faction pairs apply their bonus once (wing break time, storm jump distance).
 # K05a archers (aim line, charged volley, back attacks); K05b the 1-3 ogre boss (rivet
 # trial weak point, stun, aftershock) and stage stars (clear, HP, time).
+# K06b: the loadout (equipped gear, talent ranks, team level) is turned into a modifier
+# snapshot once, when the battle is created (Progression.battle_mods), and every gear and
+# talent effect reads it: damage, cooldowns, HP, speeds, rally radius, break time, wave
+# gold and healing, the three badges. Loot rolls on its own random stream (seeded per run
+# and per drop key), so it never changes the fight: each wave clear may drop one normal
+# template, a victory adds win_random_gear more; result().drops lists them in order.
 # All numbers come from game/data (battle.json, skills.json, progression.json, follow.json,
 # team.json, roster.json factions).
 #
@@ -18,6 +24,7 @@ extends "res://src/battle/squad_sim.gd"
 # win; so is the tick where the clock runs out with the field already clear.
 const Content = preload("res://src/battle/battle_content.gd")
 const TeamRules = preload("res://src/meta/team_rules.gd")
+const Progression = preload("res://src/meta/progression.gd")
 
 var data: Dictionary = {}
 var bcfg: Dictionary = {}
@@ -45,6 +52,8 @@ var jump_mult := 1.0         # chain jump distance factor (storm pair)
 var lead_last_hit := {}      # enemy IDs the previous lead skill hit (hammer prefers others)
 var lead_cast := {}          # current lead cast {root, targets} for the guard shield
 var gear: Array = []
+var mods := {}               # K06b Progression.battle_mods snapshot, fixed for the battle
+var loot := {}               # drop key ("wave:<i>", "win:<k>") -> gear ID; each key rolls once
 var attack_mult := 1.0
 var choice_pending := false
 var choice := ""
@@ -60,8 +69,9 @@ var _next_id := 0
 var _next_root := 0
 
 # content: Content.load_all() dictionary (or empty for the default). stage_id picks the stage.
-# options: gear (Array of gear IDs), first_clear (bool), level (int), star (int),
-# team ({lead, aids}; default follow.json "team"). The team must pass TeamRules.validate.
+# options: gear (Array of equipped gear IDs), talents ({id: rank}), first_clear (bool),
+# level (int), star (int), seed (int, loot stream), team ({lead, aids}; default follow.json
+# "team"). The team must pass TeamRules.validate.
 func _init(content: Dictionary = {}, stage_id := "pine_01", options := {}):
     data = content if not content.is_empty() else Content.load_all()
     bcfg = data.battle
@@ -69,7 +79,25 @@ func _init(content: Dictionary = {}, stage_id := "pine_01", options := {}):
     opts = options
     team = TeamRules.from_slots(TeamRules.slots(opts.get("team", data.follow.team)))
     assert(TeamRules.validate(team, null, data).ok, "invalid team %s" % team)
-    super(data.follow)
+    var aid_skills: Array = []
+    for id in team.aids:
+        if id != null:
+            aid_skills.append(str(data.skills.heroes[id].get("assist", "")))
+    mods = Progression.battle_mods(opts.get("gear", []), opts.get("talents", {}),
+        str(data.skills.heroes[team.lead].get("lead", "")), aid_skills, data)
+    var fcfg: Dictionary = data.follow
+    if float(mods.radius_add) != 0.0 or float(mods.anchor_add) != 0.0:
+        fcfg = data.follow.duplicate(true)      # never change the shared content
+        fcfg.radius = float(fcfg.radius) + float(mods.radius_add)
+        fcfg.anchor_speed = float(fcfg.anchor_speed) * (1.0 + float(mods.anchor_add))
+    super(fcfg)
+
+# Hero speed with boots and march (additive percentages).
+func hero_stats(id: String, slot_index: int) -> Dictionary:
+    var s := super.hero_stats(id, slot_index)
+    if not mods.is_empty():
+        s.speed = float(s.speed) * (1.0 + float(mods.speed_add))
+    return s
 
 func lineup_ids() -> Array:
     return TeamRules.slots(team) if not team.is_empty() else super.lineup_ids()
@@ -79,8 +107,9 @@ func reset():
     if bcfg.is_empty():
         return
     remaining = 0
-    gear = opts.get("gear", [])
-    max_hp = int(bcfg.team_hp)
+    gear = mods.gear
+    loot = {}
+    max_hp = int(bcfg.team_hp) + int(mods.hp_add)
     team_hp = max_hp
     shield = 0
     timed_shields = []
@@ -108,8 +137,9 @@ func reset():
             assists[sk.kind] = {"hero": heroes[i], "skill": sk, "cd": 0, "count": 0, "last": -1}
     faction = TeamRules.factions(team, data)
     var wing: Dictionary = faction.active.get("wing", {})
-    break_ticks = ticks(float(bcfg.guard_time) + float(wing.get("break_sec", 0.0)))
-    jump_mult = float(faction.active.get("storm", {}).get("jump_mult", 1.0))
+    break_ticks = ticks(float(bcfg.guard_time) + float(wing.get("break_sec", 0.0)) + float(mods.break_sec))
+    # Storm pair and the twin badge both widen jumps: additive percentages.
+    jump_mult = float(faction.active.get("storm", {}).get("jump_mult", 1.0)) + float(mods.range_add)
     lead_last_hit = {}
     lead_cast = {}
     attack_mult = 1.0
@@ -132,6 +162,10 @@ func _skill(hero_id: String, slot: String) -> Dictionary:
     if sid == null:
         return {}
     return data.skills.skills[sid]
+
+# Lead skill cooldown in ticks (spring badge multiplies it).
+func lead_cd_full() -> int:
+    return ticks(float(bcfg.leader_cd) * float(mods.lead_cd_mult))
 
 func unit(m: Dictionary) -> Dictionary:
     return bcfg.units[m.unit]
@@ -512,7 +546,7 @@ func _normal_attacks(hits: Array):
         var m = find_mob(h.target)
         if m == null or h.p.distance_to(m.p) > h.stats.range:
             continue
-        h.cd = ticks(float(h.stats.cd) * attack_mult)
+        h.cd = ticks(float(h.stats.cd) * attack_mult * float(mods.interval_mult))
         h.windup = ticks(h.stats.windup)
         h.windup_target = m.id
         emit("attack_start", {"hero": h.stats.id, "target": m.id})
@@ -538,12 +572,12 @@ func _cast_boomerang():
     var sk := lead_skill
     var dir: Vector2 = (target.p - lead.p).normalized() if target.p != lead.p else Vector2.UP
     var root := _root()
-    var twin = sk.twin if gear.has(sk.twin.gear) else null
+    var twin = sk.twin if mods.twin else null
     shots.append({"root": root, "kind": "boomerang", "t0": tick_count, "origin": lead.p, "dir": dir,
         "apex": lead.p + dir * float(sk.range), "k": 0, "out": ticks(sk.out_sec), "back": ticks(sk.back_sec),
         "pos": lead.p, "hit_out": {}, "hit_back": {}, "twin": twin, "back_from": Vector2.ZERO,
         "twin_pos": [lead.p, lead.p]})
-    lead_cd = ticks(bcfg.leader_cd)
+    lead_cd = lead_cd_full()
     emit("skill", {"hero": lead.stats.id, "target": target.id, "root_id": root, "dir": dir})
 
 # Penny lead: the enemy in the circle with the most enemies within count_radius (itself
@@ -551,6 +585,7 @@ func _cast_boomerang():
 # cast time and blasts after fuse seconds. A lead skill: assists may answer it.
 func _cast_bounce_bomb():
     var sk := lead_skill
+    var wide := 1.0 + float(mods.range_add)    # twin badge on a non-Bruno lead
     var best = null
     var best_n := -1
     var best_d := INF
@@ -559,7 +594,7 @@ func _cast_bounce_bomb():
             continue
         var n := 0
         for o in mobs:
-            if o.hp > 0 and o.p.distance_to(m.p) <= float(sk.count_radius):
+            if o.hp > 0 and o.p.distance_to(m.p) <= float(sk.count_radius) * wide:
                 n += 1
         var d: float = m.p.distance_squared_to(lead.p)
         if n > best_n or (n == best_n and (d < best_d or (d == best_d and m.id < best.id))):
@@ -570,12 +605,12 @@ func _cast_bounce_bomb():
         return
     var root := _root()
     var end_tick := tick_count + ticks(sk.fuse)
-    effects.append({"tick": end_tick, "kind": "bounce_bomb", "center": best.p, "radius": float(sk.radius),
+    effects.append({"tick": end_tick, "kind": "bounce_bomb", "center": best.p, "radius": float(sk.radius) * wide,
         "damage": float(sk.damage), "source": lead.stats.id, "root": root, "tag": str(sk.tag), "breaks": false,
         "lead": true})
-    lead_cd = ticks(bcfg.leader_cd)
+    lead_cd = lead_cd_full()
     emit("skill", {"hero": lead.stats.id, "target": best.id, "root_id": root, "pos": best.p,
-        "radius": float(sk.radius), "end_tick": end_tick, "count": best_n})
+        "radius": float(sk.radius) * wide, "end_tick": end_tick, "count": best_n})
 
 # Nick arc / Astra hammer: instant chain. First target nearest to the lead inside the
 # circle ("fresh": prefer enemies the previous cast missed); each jump goes to the nearest
@@ -591,7 +626,10 @@ func _cast_chain(hits: Array):
     var visited := {first.id: true}
     var chain: Array = [first]
     var reach: float = float(sk.jump_range) * jump_mult
-    for k in range(int(sk.jumps)):
+    # Coil badge: one more jump; the extra jump decays last_decay more on top.
+    var coil: Dictionary = mods.coil
+    var base_jumps := int(sk.jumps)
+    for k in range(base_jumps + int(coil.get("extra_jumps", 0))):
         var nxt = _chain_next(chain[-1].p, reach, visited, fresh)
         if nxt == null:
             break
@@ -604,12 +642,14 @@ func _cast_chain(hits: Array):
         var m: Dictionary = chain[k]
         var h := _hit(root, lead.stats.id, m, str(sk.tag), float(sk.damage), from, true, "skill")
         h.mult = pow(1.0 - float(sk.decay), k)
+        if k > base_jumps:
+            h.mult *= 1.0 - float(coil.last_decay)
         hits.append(h)
         from = m.p
         points.append(m.p)
         ids.append(m.id)
     lead_last_hit = visited
-    lead_cd = ticks(bcfg.leader_cd)
+    lead_cd = lead_cd_full()
     emit("skill", {"hero": lead.stats.id, "target": first.id, "root_id": root})
     emit("chain", {"hero": lead.stats.id, "root_id": root, "tag": str(sk.tag), "points": points, "targets": ids,
         "reach": reach})
@@ -708,6 +748,13 @@ func _due_effects(hits: Array):
         if e.kind == "barrel":
             barrels[e.barrel].done = true
         emit("blast", {"kind": e.kind, "root_id": e.root, "source_id": e.source, "pos": e.center, "radius": e.radius})
+        var fz: Dictionary = mods.fuse
+        if not fz.is_empty() and (e.kind == "bounce_bomb" or e.kind == "bomb"):
+            # Fuse badge: the same spot blasts again later at ratio damage. A gear follow-up:
+            # never fused again and never heard by assists.
+            effects.append({"tick": tick_count + ticks(float(fz.delay)), "kind": "fuse", "center": e.center,
+                "radius": e.radius, "damage": float(e.damage) * float(fz.ratio), "source": e.source, "root": _root(),
+                "tag": "fuse", "breaks": false, "lead": false})
         var from_lead: bool = e.get("lead", false)
         for m in mobs:
             if m.hp > 0 and m.p.distance_to(e.center) <= e.radius:
@@ -844,7 +891,9 @@ func _apply(hits: Array) -> Array:
             continue
         var d := _defense(m, hit.from, hit.ignore_front, hit.breaks)
         # Team level and star scale hero damage only; barrels keep their table value.
-        var scale: float = 1.0 if hit.source == "barrel" else lc
+        # K06b: normal attacks (edge, strike), lead skills (cast, fuse without bombs) and
+        # other skills (cast) each add their percentages, then multiply.
+        var scale: float = 1.0 if hit.source == "barrel" else lc * _mod_mult(hit)
         # Chain decay comes last (docs/02: bonuses first, then decay).
         var amount := maxi(1, roundi(hit.base * scale * d[0] * float(hit.get("mult", 1.0))))
         m.hp -= amount
@@ -859,6 +908,13 @@ func _apply(hits: Array) -> Array:
         if d[2]:
             _back_hit(m)
     return out
+
+func _mod_mult(hit: Dictionary) -> float:
+    if hit.kind == "normal":
+        return 1.0 + float(mods.normal_add)
+    if hit.lead:
+        return 1.0 + float(mods.skill_add) + float(mods.lead_add)
+    return 1.0 + float(mods.skill_add)
 
 # K05a: a back-side hit on a charging volley cancels it (no damage); the cooldown restarts
 # as if the shot had resolved.
@@ -1007,8 +1063,14 @@ func _cleanup():
         w.alive -= 1
         if w.alive == 0 and not w.cleared:
             w.cleared = true
-            _grant("wave:%d" % w.index, int(data.progression.wave_gold))
+            _grant("wave:%d" % w.index, int(data.progression.wave_gold) + int(mods.wave_gold))
             emit("wave_clear", {"wave": w.index})
+            _roll_loot("wave:%d" % w.index)
+            if int(mods.wave_heal) > 0 and w.index + 1 < waves.size() and team_hp > 0:
+                # Rescue talent: heal after every wave but the last.
+                var before := team_hp
+                team_hp = mini(max_hp, team_hp + int(mods.wave_heal))
+                emit("heal", {"amount": team_hp - before, "hp": team_hp, "wave": w.index})
             if w.index + 1 == int(bcfg.wave_choice.after_wave) and choice == "":
                 choice_pending = true
     if mobs.is_empty() and pending.is_empty():
@@ -1016,6 +1078,26 @@ func _cleanup():
             clear_since = tick_count
     else:
         clear_since = -1
+
+# Loot stream: one RandomNumberGenerator per drop key, seeded from the run seed and the
+# key, so a drop does not depend on what else happened (or in which order). Waves drop with
+# gear_drop_per_wave; "win:<k>" always drops. Normal templates only, equally likely.
+func _roll_loot(key: String):
+    if loot.has(key):
+        return
+    var pool := Progression.normal_pool(data)
+    var rng := RandomNumberGenerator.new()
+    rng.seed = hash("%d/%s/%s" % [int(opts.get("seed", 0)), str(stage.id), key])
+    if key.begins_with("wave:") and rng.randf() >= float(data.progression.gear_drop_per_wave):
+        return
+    if pool.is_empty():
+        return
+    var id: String = pool[rng.randi_range(0, pool.size() - 1)]
+    loot[key] = id
+    emit("loot", {"key": key, "gear": id, "pos": center})
+
+func drops() -> Array:
+    return loot.values()
 
 func _grant(key: String, amount: int):
     if ledger.has(key):
@@ -1044,6 +1126,8 @@ func _finish(result: String, reason: String):
     if result == "victory":
         _grant("win", int(data.progression.win_gold))
         xp = int(data.progression.stage_xp)
+        for k in range(int(data.progression.win_random_gear)):
+            _roll_loot("win:%d" % k)
         if opts.get("first_clear", false):
             first_clear_reward = str(stage.reward)
     emit("battle_end", {"result": result, "reason": reason, "hp": team_hp, "gold": gold(), "xp": xp})
@@ -1060,4 +1144,4 @@ func result() -> Dictionary:
     return {"stage": stage.id, "team": team.duplicate(true), "outcome": outcome, "reason": end_reason, "ticks": tick_count,
         "time": time_sec(), "hp": team_hp, "kills": kills, "gold": gold(), "xp": xp,
         "waves_cleared": waves.filter(func(w): return w.cleared).size(), "first_clear": first_clear_reward,
-        "choice": choice, "stars": stars()}
+        "choice": choice, "stars": stars(), "drops": drops()}
