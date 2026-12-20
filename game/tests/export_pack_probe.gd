@@ -8,6 +8,9 @@ extends SceneTree
 # matches the atlas_sha256 its metadata records and decodes to the recorded size.
 # K07: the formal pack leaves the dev tavern out (src/dev/, data/dev_*.json) while the
 # battle flow that would offer it is in the pack.
+# K09a: the same probe runs on the pack of the "Android Debug" preset. An optional sixth
+# argument names a JSON file {res path: sha256} listing every game/data/*.json the build must
+# carry; each one must come out of the pack byte for byte and parse as JSON.
 var failures := 0
 
 func check(ok: bool, what: String):
@@ -20,10 +23,16 @@ func _initialize():
 
 func run():
     var a := OS.get_cmdline_user_args()
-    if a.size() != 5:
-        check(false, "usage: -- <pck> <font> <font sha256> <license> <license sha256>")
+    if a.size() != 5 and a.size() != 6:
+        check(false, "usage: -- <pck> <font> <font sha256> <license> <license sha256> [<data manifest>]")
     else:
+        var expect = {}
+        if a.size() == 6:
+            expect = JSON.parse_string(FileAccess.get_file_as_string(a[5]))
+            check(expect is Dictionary and not expect.is_empty(), "data manifest lists files: " + a[5])
         probe(a[0], a[1], a[2], a[3], a[4])
+        if expect is Dictionary:
+            probe_data(expect)
     print("EXPORT_PACK failures=", failures)
     quit(1 if failures else 0)
 
@@ -84,3 +93,14 @@ func probe_sprites():
                 and img.get_size() == Vector2i(int(a.atlas_px[0]), int(a.atlas_px[1])), "atlas decodes from the pack: " + file)
             atlases += 1
     print("EXPORT_PACK sprites heroes=", cfg.heroes.size(), " atlases=", atlases)
+
+func probe_data(expect: Dictionary):
+    for f in expect:
+        check(FileAccess.file_exists(f) and FileAccess.get_sha256(f) == expect[f], "pack copy of " + f)
+        if FileAccess.file_exists(f):
+            var v = JSON.parse_string(FileAccess.get_file_as_string(f))
+            check(v is Dictionary or v is Array, "pack's %s parses as JSON" % f)
+    var packed := Array(DirAccess.get_files_at("res://data")).filter(func(n): return n.ends_with(".json"))
+    for n in packed:
+        check(expect.has("res://data/" + n), "pack carries no unexpected data file: " + n)
+    print("EXPORT_PACK data files=", packed.size())

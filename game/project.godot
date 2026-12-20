@@ -4,6 +4,8 @@ config_version=5
 config/name="Kestrel"
 run/main_scene="res://scenes/battle.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
+config/quit_on_go_back=false
+config/icon="res://icon.svg"
 
 [display]
 window/size/viewport_width=720
@@ -23,4 +25,5 @@ common/physics_ticks_per_second=60
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
 environment/defaults/default_clear_color=Color(0.05,0.1,0.16,1)
