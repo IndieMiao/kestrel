@@ -320,7 +320,7 @@
      1.5
     ],
     "drift_after_frame_align_px": [
-     0.4,
+     0.48,
      0.0
     ],
     "pass_without_align": false,

@@ -527,11 +527,13 @@ def normalize_row(frames, w, h, anchor, frame_align=False):
     With frame_align each frame is then shifted on its own onto the anchor (memory rule 2: 逐帧对齐),
     which hides foot drift rather than fixing the motion; both drifts are returned for the report."""
     tol = assets.CONTRACT['checks']['foot']['tolerance_px'] * w / 96
-    good = [q for q in (_foot(*f) for f in frames) if q]
+    # measure on the contract canvas (centred first), as validate does: the foot band scales with size
+    cx, cy = (w - frames[0][0]) // 2 if frames else 0, (h - frames[0][1]) // 2 if frames else 0
+    good = [q for q in (_foot(w, h, to_canvas(f, cx, cy, w, h)[0]) for f in frames) if q]
     if good:
         mx = assets._median([q[0] for q in good])
         mg = assets._median([q[1] for q in good])
-        dx, dy = round(anchor[0] * w - mx), round(anchor[1] * h - mg)
+        dx, dy = cx + round(anchor[0] * w - mx), cy + round(anchor[1] * h - mg)
     else:
         dx = dy = 0
     rows = [to_canvas(f, int(dx), int(dy), w, h) for f in frames]

@@ -350,6 +350,22 @@ class Profile(unittest.TestCase):
         px[(5 * w + 5) * 4 + 3] = 255            # inside: not counted
         self.assertEqual(pixellab.source_edge((w, h, px)), 2)
 
+    def test_row_anchor_measured_on_the_contract_canvas(self):
+        """An 80 px source is anchored by the 96 px foot band, so validate sees the row on the anchor."""
+        w96, h96, px = assets.draw_frame('bruno', 'pixel', 'idle', 'SW', 0)
+        src = (80, 80, bytearray(px[(y * w96 + x) * 4 + c] for y in range(8, 88) for x in range(8, 88) for c in range(4)))
+        # widen the lowest 2 rows to one side: the 10-row and 12-row band means now differ
+        for y in range(80):
+            if max(src[2][(y * 80 + x) * 4 + 3] for x in range(80)):
+                low = y
+        for y in (low - 1, low):
+            for x in range(52, 62):
+                src[2][(y * 80 + x) * 4:(y * 80 + x) * 4 + 4] = bytes([90, 60, 40, 255])
+        pxs, info = pixellab.normalize_row([src] * 6, 96, 96, assets.CONTRACT['anchor'])
+        fx, fg = pixellab._foot(96, 96, pxs[0])
+        self.assertLessEqual(abs(fx - 48), 0.5)
+        self.assertLessEqual(abs(fg - 78.72), 0.5)
+
     def test_normalize_row_frame_align(self):
         frames = [pngio.decode_any(frame_png('run', 'S', k, (k % 3) * 2, 0)) for k in range(8)]
         _, row = pixellab.normalize_row(frames, 96, 96, assets.CONTRACT['anchor'])

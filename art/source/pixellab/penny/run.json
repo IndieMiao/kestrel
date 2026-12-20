@@ -1,0 +1,70 @@
+{
+ "mode": "live",
+ "hero": "penny",
+ "started_at": "2026-12-20T11:07:21Z",
+ "key_source": "default file ~/.config/kestrel/pixellab-api-key",
+ "settings": {
+  "image_size": [
+   80,
+   80
+  ],
+  "content_retries": 1,
+  "concurrency": 4,
+  "animator": {
+   "default": "text",
+   "idle": "skeleton",
+   "note": "per action: text = animate-with-text-v3; skeleton = estimate-skeleton + animate-with-skeleton-v3 written motion; skeleton_pinned = the written motion re-sent with the feet pinned. Chosen from the skeleton trial (docs/DECISIONS K01b)."
+  },
+  "frame_align": {
+   "enabled": true,
+   "actions": [
+    "idle",
+    "run"
+   ],
+   "note": "after the whole-row anchor shift, a row of these actions whose foot drift is still over the contract tolerance is aligned frame by frame onto the anchor (memory art/character-sprites rule 2); the pre-alignment drift stays in manifest.normalize.<row>.drift_row_px"
+  },
+  "only": null
+ },
+ "apicheck": {
+  "mode": "public_spec",
+  "provider_requests": 0,
+  "spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+  "spec_version": "dev",
+  "ok": true,
+  "problems": []
+ },
+ "balance_before": {
+  "credits_usd": 3.9676046638555,
+  "subscription": {
+   "status": "trial",
+   "plan": null,
+   "generations": 0.0,
+   "total": 40.0
+  }
+ },
+ "adopted_from_trial": [],
+ "resumed_rows": 0,
+ "picked_rows_ok": true,
+ "status": "done",
+ "validate_ok": true,
+ "errors": 0,
+ "error_codes": {},
+ "content_retries": {},
+ "steps": {
+  "base": "penny-0066",
+  "rotations": "penny-0067"
+ },
+ "balance_after": {
+  "credits_usd": 3.3778098695808,
+  "subscription": {
+   "status": "trial",
+   "plan": null,
+   "generations": 0.0,
+   "total": 40.0
+  }
+ },
+ "finished_at": "2026-12-20T11:15:10Z",
+ "elapsed_s": 468.67,
+ "provider_requests": 263,
+ "spent_usd_total": 1.383516
+}

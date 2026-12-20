@@ -9,12 +9,43 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
 | 已运行（K02） | 60 Hz 整数帧模拟模块 game/src/battle/，分离、触摸取消、锁定缓冲、强制归队取消前摇；IN-01、IN-02、IN-03、COM-01 无窗口测试与反向急拖回放回归。 |
 | 已运行（K03a） | game/src/battle/battle_sim.gd：pine_01 四波 27 敌、哥布林／盾兵／突袭兵预警与攻击、火药桶、三人普攻、布鲁诺回旋盾（含双翼回程）、佩妮挂弹、尼克破甲补雷、共用 300 生命与临时盾、第 2 波二选一、下一波、90 秒时限、胜负与金币经验结算；COM-02、COM-03、COM-05 与脚本对局无窗口测试。 |
 | 已运行（K03b） | 主场景 game/scenes/battle.tscn：1-1 几何占位画面、红色斜纹预警（在接敌圈之上）、波次进度、共用生命与护盾、倒计时、暂停面板（继续、指尖模式、重试、退出，重试与退出需确认）、底部三头像冷却与被动进度、下一波按钮、第 2 波二选一面板、胜负结算与奖励预览、重试；无窗口合成触摸从开局打到结算再重试。Xvfb + llvmpipe 软件渲染截图已人工查看（非实体屏幕）。 |
-| 待开发 | K01 真实供应商生成与 AI 视觉复核。弓手与食人魔行为、装备掉落、存档、营地、酒馆、音频、支付均未接入运行时。正式美术、动画、渲染插值未做。 |
+| 已运行（K01b） | PixelLab 真实出图：布鲁诺、佩妮、尼克、阿斯特拉五动作八向共 1,088 帧，原件与哈希在 art/source/pixellab，报告 art/review/pixellab/report.md。尚未打包进游戏（KES-C-23）。 |
+| 待开发 | AI 视觉复核。弓手与食人魔行为、装备掉落、存档、营地、酒馆、音频、支付均未接入运行时。正式美术、动画、渲染插值未做。 |
 | 未验证 | macOS arm64 上基线检查曾因系统字体 PingFang 读取失败而不通过（见 K00c），K03c 已修复，mac-mini 上 check.py 通过；macOS 上中文实际画面未目视。实体屏幕显示、Android / iOS 包、真机手感、低端机性能、资产成本、AI 供应商与立绘插件、真实样品画质、留存与收入。 |
 
 续作记录格式：日期 / 任务 ID / 改动 / 已跑命令与结果 / 仍待验证 / 下一步。禁止把设计目标当作已完成项。
 
 ## 续作记录
+
+### 2026-12-20 / K01b / 四名英雄出图与骨架动画试验（KES-C-22）
+
+- **改动**：
+  - tools/pixellab.py 从实验版改为正式工具，配置移到 art/pixellab.json；`tools/assets.py generate --provider pixellab` 交给它。
+  - 覆盖四名英雄 × 五动作 × 八朝向，支持断点续跑、并发 4、预算闸门（在途调用先预留上限）。
+  - 新增骨架动画试验 `trial`、缓存 `cache`、校验 `verify`。
+  - 修了两处测量：整行对锚和逐帧对齐都改在 96 格上量脚点，与 validate 一致。
+  - 盾牌像素规则降为 warning；内容重试加上贴边，种子编号接着上次往后排。
+  - 密钥只读专用文件，不读普通环境变量。
+  - docs/06 记接口与规则，DECISIONS 记 K01b 共 10 条，tools/test_pixellab.py 共 28 项（假接口 + 已入库缓存校验）。
+- **已跑命令与结果**（cardigan-ci）：
+  - `python3 tools/pixellab.py trial --hero bruno --live`：骨架试验 6 行。idle 骨架写出动作漂移 0～0.24 px；run 骨架写出 2.9～9.3 px、钉脚 3.0～10.5 px，都超 2 px，见报告第 3 节。
+  - `python3 tools/pixellab.py run --hero bruno|penny|nick|astra --live`：215 次调用全部成功，0 传输重试，3 次内容重试，花费 $2.5712，余额 4.7613 → 2.1901。
+  - `tools/assets.py validate`（完整合同）：佩妮、尼克、阿斯特拉 0 错误；布鲁诺 1 个 edge_pixels（run.SW 第 1 帧翼尖，已重试 2 次）。
+  - `python3 tools/pixellab.py verify`：2,527 个文件哈希一致，原件全部能对上账本。
+  - `python3 tools/test_pixellab.py`、`python3 tools/test_assets.py`：全部通过。
+  - `python3 tools/assets.py pack --manifest art/source/pixellab/penny/manifest.json` 后，Godot 4.8 asset_pack_smoke.gd 读取真实图集：ASSET_PACK failures=0。布鲁诺的打包被 validate 拦下（1 帧贴边）。
+  - `GODOT_BIN=/opt/godot-4.8/godot python3 tools/check.py`：退出码 0，KESTREL BASELINE PASS，约 25 秒。
+- **失败与恢复**：
+  - 本机起初没有密钥，主机操作员按 H-10 放置后继续。
+  - 假接口测试暴露两个问题，均已修复：账本编号在并发时重复；假接口自身死锁。
+  - 布鲁诺第一轮 3 帧贴边，重试后剩 1 帧。
+  - 阿斯特拉 idle.SW 因对锚测量带宽不一致偏 2.1 px，改测量后全部重新规范化。
+- **仍待验证**：
+  - 打包进游戏与真机：逐帧对齐后的 run 手感、小屏 1×/2× 可读性、显存与帧耗时；
+  - 尼克脚下的多色调烘焙阴影未去除；
+  - 报告第 5 节列出的画面问题待复核判定；
+  - AI 视觉复核未做，本卡是人工看图。
+- **下一步**：KES-C-23 打包接入战斗画面，换下几何占位。
 
 ### 2026-12-20 / K03c / macOS 界面字体读取失败（KES-C-10）
 
