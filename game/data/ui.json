@@ -1,0 +1,52 @@
+{
+ "schema":1,
+ "stage":"pine_01",
+ "lift_default":true,
+ "first_clear_once_per_session":true,
+ "layout":{
+  "field":[0,140,720,966],
+  "top_bar":[0,0,720,140],
+  "bottom_bar":[0,1106,720,174],
+  "pause":[608,22,96,96],
+  "next_wave":[240,152,240,96],
+  "waves":[24,22,430,40],
+  "hp":[24,78,430,40],
+  "timer":[470,22,126,96],
+  "avatar_x":[180,360,540],"avatar_y":1184,"avatar_r":50,
+  "panel":[100,360,520,600],
+  "panel_buttons":{"resume":[150,480,420,96],"lift":[150,592,420,96],"retry":[150,704,420,96],"quit":[150,816,420,96]},
+  "confirm_buttons":{"yes":[150,780,200,96],"no":[370,780,200,96]},
+  "choice_cards":{"rush":[80,540,270,300],"regroup":[370,540,270,300]},
+  "result_panel":[60,280,600,720],
+  "result_retry":[160,860,400,100]
+ },
+ "fx":{
+  "hit_flash_sec":0.1,"number_sec":0.8,"number_merge_sec":0.1,"blast_sec":0.35,"ray_sec":0.12,
+  "spark_sec":0.2,"coin_sec":0.7,"dodge_sec":0.7,"team_hit_sec":0.5,
+  "circle_dim_after_sec":0.8,"circle_dim_alpha":0.5,"stripe_spacing":16,"stripe_width":3
+ },
+ "text":{
+  "pause":"暂停","resume":"继续","retry":"重试","quit":"退出","next_wave":"下一波",
+  "lift_on":"指尖：上移 96","lift_off":"指尖：直控",
+  "confirm_retry":"重新开始本关？","confirm_quit":"退出本关？","confirm_keep":"按失败结算，保留金币 %d",
+  "yes":"确认","no":"取消",
+  "choice_title":"第 %d 波清空 · 二选一",
+  "rush":"全队急速","rush_desc":"普攻间隔 ×%s",
+  "regroup":"重整","regroup_desc":"回复 %d%% 生命\n+%d 临时护盾",
+  "wave":"第 %d/%d 波","hp":"生命 %d/%d","shield":"+%d 盾",
+  "victory":"胜利","defeat":"失败","reward":"奖励预览",
+  "gold":"金币 +%d","xp":"经验 +%d","first_clear":"首通奖励：%s",
+  "reason_hp":"全队倒下","reason_time":"时间耗尽","reason_quit":"主动退出","reason_clear":"攻破营道",
+  "stats":"用时 %s · 剩余生命 %d · 击杀 %d/%d",
+  "worst":"受伤最多：%s %d 点","dodge":"躲开"
+ },
+ "unit_names":{"goblin":"持刀哥布林","guard":"红盾兵","archer":"弓手","runner":"突袭兵","ogre":"要塞食人魔"},
+ "hints":{
+  "goblin":"看到红圈后往侧面带队",
+  "guard":"绕到盾兵背后，或把它引到火药桶旁",
+  "runner":"红色直线出现时横向让开",
+  "archer":"主动靠近弓手，别站桩",
+  "ogre":"大锤红圈出现就整队撤开",
+  "time":"清空后按“下一波”提前开战"
+ }
+}

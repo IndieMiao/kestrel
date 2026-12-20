@@ -124,6 +124,39 @@ class Validation(unittest.TestCase):
         self.assertEqual(enemies,27)
         gold=enemies*p['kill_gold']+len(s['waves'])*p['wave_gold']+p['win_gold']
         self.assertEqual((gold,p['stage_xp']),(164,20))
+    def test_ui(self):
+        u=read('ui')
+        b=read('battle')
+        f=read('follow')
+        self.assertIn(u['stage'],[s['id'] for s in b['stages']])
+        L=u['layout']
+        def inside(r):
+            return r[0]>=0 and r[1]>=0 and r[2]>0 and r[3]>0 and r[0]+r[2]<=720 and r[1]+r[3]<=1280
+        rects=[L[k] for k in ('field','top_bar','bottom_bar','pause','next_wave','waves','hp','timer','panel','result_panel','result_retry')]
+        rects+=list(L['panel_buttons'].values())+list(L['confirm_buttons'].values())+list(L['choice_cards'].values())
+        for r in rects:
+            self.assertTrue(inside(r),r)
+        field=L['field']
+        self.assertEqual(field[1],f['screen_origin_y'],'field starts where the ground projection starts')
+        self.assertAlmostEqual(field[3],f['world_size'][1]*f['y_scale'],msg='field height is the projected map depth')
+        self.assertEqual(L['top_bar'][1]+L['top_bar'][3],field[1])
+        self.assertEqual(L['bottom_bar'][1],field[1]+field[3])
+        self.assertTrue(L['pause'][2]>=96 and L['pause'][3]>=96,'pause button at least 48 dp')
+        self.assertEqual(set(L['panel_buttons']),{'resume','lift','retry','quit'})
+        self.assertEqual(set(L['confirm_buttons']),{'yes','no'})
+        self.assertEqual(set(L['choice_cards']),set(b['wave_choice']['options']))
+        self.assertEqual(len(L['avatar_x']),len(f['slots']))
+        self.assertTrue(all(v>0 for v in u['fx'].values()))
+        self.assertTrue(0<u['fx']['circle_dim_alpha']<=1)
+        self.assertTrue(set(b['units'])<=set(u['unit_names']))
+        self.assertTrue(set(u['hints'])<=set(b['units'])|{'time'})
+        t=u['text']
+        for k in ('pause','resume','retry','quit','next_wave','victory','defeat','reward','gold','xp','first_clear','yes','no'):
+            self.assertTrue(t[k],k)
+        for k in b['wave_choice']['options']:
+            self.assertTrue(t[k] and t[k+'_desc'],k)
+        for k in ('hp','time','quit','clear'):
+            self.assertTrue(t['reason_'+k],k)
     def test_probabilities(self):
         from collections import Counter
         self.assertEqual(Counter(pick((0,0),i)[0] for i in range(10000)),t['odds_bp'])

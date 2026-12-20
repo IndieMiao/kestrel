@@ -32,7 +32,7 @@ try:
     if not engine:
         sys.exit('Godot missing, set GODOT_BIN to its executable. Engine checks not run.')
     run(engine,'--version')
-    for s,token in [('smoke','SQUAD_LAB'),('input_smoke','INPUT_LAB'),('k02_follow','K02_FOLLOW'),('k02_replay','K02_REPLAY'),('k03_battle','K03_BATTLE'),('k03_runs','K03_RUNS')]:
+    for s,token in [('smoke','SQUAD_LAB'),('input_smoke','INPUT_LAB'),('k02_follow','K02_FOLLOW'),('k02_replay','K02_REPLAY'),('k03_battle','K03_BATTLE'),('k03_runs','K03_RUNS'),('k03b_ui','K03B_UI'),('k03b_autoplay','K03B_AUTOPLAY')]:
         run(engine,'--headless','--path','game','--script','res://tests/'+s+'.gd',expected=token+' failures=0')
     for meta in metas:
         run(engine,'--headless','--path','game','--script','res://tests/asset_pack_smoke.gd','--',meta,expected='ASSET_PACK failures=0')

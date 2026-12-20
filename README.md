@@ -15,8 +15,9 @@ godot --path game
 
 Windows 下如果 Godot 未加入 PATH，可在 PowerShell 把 $env:GODOT_BIN 设为 Godot 可执行文件的绝对路径，然后运行 python tools/check.py 和 & $env:GODOT_BIN --path game。也可以从 Godot 项目管理器导入 game/project.godot，按 F5。
 
-- 按住并拖动战区。B 为布鲁诺，P 为佩妮，N 为尼克。蓝绿色圈自动接敌，橙色外框表示强制回归。鼠标和单指都可控制。
-- 右下角在 96 像素上移和指尖直控间切换。右上暂停，左下重开。当前是 24 个无伤目标的实验，尚无完整游戏循环。
+- 启动直接进入 1-1「冲出营道」（K03b，几何占位）。按住并拖动战区移动集结点，B 为布鲁诺（主将），P 为佩妮，N 为尼克。薄荷色圈自动接敌，红色斜纹是敌方预警，橙色外框表示强制回归。鼠标和单指都可控制。
+- 右上暂停（继续、指尖上移／直控、重试、退出），Esc 或设备返回键只退一层。第 2 波清空后二选一，打完显示胜负和奖励预览，可重试。
+- 跟随实验仍可单独启动：`godot --path game res://squad_lab.tscn`（24 个无伤目标，右下切换指尖模式，左下重开）。
 - 只有 Python 时运行 python tools/verify.py 和 python tools/assets.py plan --hero bruno。前者核对配置及招募参考规则，后者打印两条路线的任务，不生成图像、不扣费。资产校验与打包见 docs/06：`python tools/assets.py synth`、`validate --manifest <path>`、`pack --manifest <path>`，测试为 `python tools/test_assets.py`。
 
 ## 文件导航

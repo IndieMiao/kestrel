@@ -1,0 +1,303 @@
+extends SceneTree
+# K03b headless tests for the 1-1 flow and view: HUD model, layout, pause / confirm /
+# choice / result panels intercepting touches, device back and focus loss, finger lift
+# toggle, next wave button, defeat hints, effect bookkeeping, telegraph hatching geometry
+# and the drawing layer order (hatching above the engage circle).
+#   godot --headless --path game --script res://tests/k03b_ui.gd
+const BattleFlow = preload("res://src/ui/battle_flow.gd")
+const BattleFx = preload("res://src/ui/battle_fx.gd")
+const Shapes = preload("res://src/ui/shapes.gd")
+const RallyInput = preload("res://src/battle/rally_input.gd")
+const Ground = preload("res://src/battle/ground.gd")
+const FIELD_PT := Vector2(360, 900)
+var failures := 0
+
+func check(ok: bool, what: String):
+    if not ok:
+        failures += 1
+        printerr("FAIL ", what)
+
+func _initialize():
+    run.call_deferred()
+
+func run():
+    test_hud_initial()
+    test_layout()
+    test_pause_intercepts()
+    test_back_and_focus()
+    test_lift_toggle()
+    test_choice_intercepts()
+    test_confirm_quit()
+    test_confirm_retry()
+    test_defeat_hints()
+    test_avatars()
+    test_next_wave_button()
+    test_fx()
+    test_stripes()
+    await test_view_layers()
+    print("K03B_UI failures=", failures)
+    quit(1 if failures else 0)
+
+# ---- helpers ----
+
+func center(a: Array) -> Vector2:
+    return Vector2(a[0] + a[2] * 0.5, a[1] + a[3] * 0.5)
+
+func steps(f, n: int):
+    for i in range(n):
+        f.step()
+
+# Steps with no input until cond(f) holds or max ticks pass; returns whether it held.
+func until(f, cond: Callable, max_ticks := 6000) -> bool:
+    for i in range(max_ticks):
+        if cond.call(f):
+            return true
+        f.step()
+    return cond.call(f)
+
+# ---- tests ----
+
+func test_hud_initial():
+    var f = BattleFlow.new()
+    var h: Dictionary = f.hud()
+    check(f.overlay == "" and f.sim.stage.id == "pine_01", "flow opens 1-1 without a menu")
+    check(h.wave_label == "第 1/4 波" and h.waves == ["pending", "pending", "pending", "pending"], "wave progress at start")
+    check(h.timer == "1:30" and h.hp == 300 and h.max_hp == 300 and h.shield == 0, "timer and shared hp at start")
+    check(h.avatars.map(func(a): return a.hero) == ["penny", "bruno", "nick"], "avatars: left assist, lead, right assist")
+    check(h.avatars[1].role == "lead" and h.avatars[1].ready and h.avatars[1].progress == 1.0, "lead skill ready at start")
+    check(not h.next_wave, "no next wave button at start")
+    f.step()
+    h = f.hud()
+    check(h.wave_label == "第 1/4 波" and h.waves[0] == "active", "first wave active after spawn")
+    steps(f, 59)
+    check(f.hud().timer == "1:29", "timer counts down by battle seconds")
+
+func test_layout():
+    var ui := BattleFlow.load_ui()
+    var screen := Rect2(0, 0, 720, 1280)
+    var L: Dictionary = ui.layout
+    var rects := {}
+    for k in ["field", "top_bar", "bottom_bar", "pause", "next_wave", "waves", "hp", "timer", "panel", "result_panel", "result_retry"]:
+        rects[k] = BattleFlow.rect(L[k])
+    for k in L.panel_buttons:
+        rects["pb_" + k] = BattleFlow.rect(L.panel_buttons[k])
+    for k in L.confirm_buttons:
+        rects["cb_" + k] = BattleFlow.rect(L.confirm_buttons[k])
+    for k in L.choice_cards:
+        rects["cc_" + k] = BattleFlow.rect(L.choice_cards[k])
+    for k in rects:
+        check(screen.encloses(rects[k]), "%s inside the 720x1280 screen" % k)
+    check(rects.top_bar.encloses(rects.pause) and rects.pause.size.x >= 96 and rects.pause.size.y >= 96, "pause button 96 px (48 dp) in the top bar")
+    check(rects.next_wave.size.y >= 96, "next wave button 96 px tall")
+    for k in ["pb_resume", "pb_lift", "pb_retry", "pb_quit", "cb_yes", "cb_no"]:
+        check(rects.panel.encloses(rects[k]) and rects[k].size.y >= 96, "%s inside the panel, 96 px tall" % k)
+    check(rects.result_panel.encloses(rects.result_retry), "retry inside the result panel")
+    var pb := ["pb_resume", "pb_lift", "pb_retry", "pb_quit"]
+    for i in range(pb.size()):
+        for j in range(i + 1, pb.size()):
+            check(not rects[pb[i]].intersects(rects[pb[j]]), "%s and %s do not overlap" % [pb[i], pb[j]])
+    check(not rects.cb_yes.intersects(rects.cb_no) and not rects.cc_rush.intersects(rects.cc_regroup), "confirm and choice buttons apart")
+    check(rects.field.end.y == rects.bottom_bar.position.y and rects.field.position.y == rects.top_bar.end.y, "bars frame the field")
+    for x in L.avatar_x:
+        var a := Rect2(x - L.avatar_r, L.avatar_y - L.avatar_r, L.avatar_r * 2, L.avatar_r * 2)
+        check(rects.bottom_bar.encloses(a), "avatar inside the bottom bar")
+
+func test_pause_intercepts():
+    var f = BattleFlow.new()
+    check(f.press(FIELD_PT, 0) == "rally" and f.input.pointer == 0, "first finger steers")
+    var goal: Vector2 = f.sim.goal
+    check(f.press(center(f.ui.layout.pause), 1) == "pause", "pause wins while a finger steers")
+    check(f.overlay == "pause" and f.input.pointer == RallyInput.NONE and f.sim.paused, "pause drops the finger")
+    var t: int = f.sim.tick_count
+    check(f.advance(1.0).is_empty() and f.sim.tick_count == t, "paused: no ticks")
+    check(f.press(Vector2(360, 1000), 2) == "blocked" and f.input.pointer == RallyInput.NONE, "pause panel blocks field presses")
+    f.move(0, Vector2(100, 400))
+    f.release(0)
+    check(f.sim.goal == goal or f.sim.goal == f.sim.center, "old finger cannot steer under the panel")
+    check(f.press(center(f.ui.layout.panel_buttons.resume), 2) == "resume" and f.overlay == "" and not f.sim.paused, "resume")
+    f.step()
+    check(f.sim.tick_count == t + 1, "resumed ticks")
+    check(f.input.pointer == RallyInput.NONE, "resume never restores the old finger")
+    # The pause button toggles back too.
+    f.press(center(f.ui.layout.pause), 1)
+    check(f.press(center(f.ui.layout.pause), 1) == "resume" and f.overlay == "", "pause button resumes")
+
+func test_back_and_focus():
+    var f = BattleFlow.new()
+    check(f.back() == "pause" and f.overlay == "pause", "back pauses")
+    check(f.back() == "resume" and f.overlay == "", "back closes pause")
+    f.press(FIELD_PT, 0)
+    f.focus_lost()
+    check(f.overlay == "pause" and f.input.pointer == RallyInput.NONE and f.sim.paused, "focus loss pauses and drops the finger")
+    f.press(center(f.ui.layout.panel_buttons.quit), 1)
+    check(f.overlay == "confirm" and f.confirm_action == "quit", "quit asks first")
+    check(f.back() == "cancel" and f.overlay == "pause", "back from confirm returns to pause")
+    f.overlay = "choice"
+    check(f.back() == "none" and f.overlay == "choice", "back does not skip the wave choice")
+
+func test_lift_toggle():
+    var f = BattleFlow.new()
+    check(f.lift_mode and f.input.lift_mode, "lift 96 by default")
+    f.press(center(f.ui.layout.pause), 0)
+    check(f.press(center(f.ui.layout.panel_buttons.lift), 0) == "lift" and not f.lift_mode and not f.input.lift_mode, "toggle to direct")
+    f.press(center(f.ui.layout.panel_buttons.resume), 0)
+    f.press(FIELD_PT, 0)
+    check(is_equal_approx(Ground.to_screen(f.sim.cfg, f.sim.goal).y, FIELD_PT.y), "direct mode aims under the finger")
+    f.release(0)
+    f.retry()
+    check(not f.input.lift_mode, "retry keeps the finger mode")
+    f.set_lift_mode(true)
+    f.press(FIELD_PT, 0)
+    check(is_equal_approx(Ground.to_screen(f.sim.cfg, f.sim.goal).y, FIELD_PT.y - 96), "lift mode aims 96 px above")
+
+func test_choice_intercepts():
+    var f = BattleFlow.new()
+    f.press(f.input.field.get_center(), 0)   # finger held when the panel appears
+    check(until(f, func(x): return x.overlay == "choice"), "wave 2 clear opens the choice panel")
+    check(f.sim.choice_pending and f.input.pointer == RallyInput.NONE, "choice panel drops the finger")
+    var t: int = f.sim.tick_count
+    check(f.press(FIELD_PT, 0) == "blocked" and f.input.pointer == RallyInput.NONE, "choice panel blocks field presses")
+    check(f.press(center(f.ui.layout.pause), 0) == "blocked", "choice panel also covers the pause button")
+    check(f.step().is_empty() and f.advance(0.5).is_empty() and f.sim.tick_count == t, "no ticks until a pick")
+    var cm: Array = f.choice_model()
+    check(cm[0].id == "rush" and cm[0].desc == "普攻间隔 ×0.85", "rush text from battle.json")
+    check(cm[1].id == "regroup" and cm[1].desc == "回复 25% 生命\n+25 临时护盾", "regroup text from battle.json")
+    check(f.press(center(f.ui.layout.choice_cards.rush), 0) == "choice:rush" and f.overlay == "", "pick rush on the panel")
+    check(f.sim.attack_mult == 0.85 and f.sim.choice == "rush", "rush applied")
+    f.step()
+    check(f.sim.tick_count == t + 1, "battle continues after the pick")
+    check(not until(f, func(x): return x.overlay == "choice", 600), "choice offered once")
+
+func test_confirm_quit():
+    var f = BattleFlow.new()
+    check(until(f, func(x): return x.sim.waves[0].cleared), "wave 1 cleared standing still")
+    var kept: int = f.kept_gold()
+    check(kept == 6 * 2 + 15, "kept gold: 6 kills and wave 1")
+    f.press(center(f.ui.layout.pause), 0)
+    f.press(center(f.ui.layout.panel_buttons.quit), 0)
+    check(f.overlay == "confirm" and f.confirm_action == "quit", "quit confirm")
+    check(f.press(FIELD_PT, 0) == "blocked", "confirm blocks other presses")
+    check(f.press(center(f.ui.layout.confirm_buttons.no), 0) == "cancel" and f.overlay == "pause" and f.sim.outcome == "", "cancel keeps the battle")
+    f.press(center(f.ui.layout.panel_buttons.quit), 0)
+    check(f.press(center(f.ui.layout.confirm_buttons.yes), 0) == "quit", "confirm quit")
+    var r: Dictionary = f.result_model()
+    check(f.overlay == "result" and r.outcome == "defeat" and r.reason == "quit" and r.title == "失败", "quit settles as defeat")
+    check(r.gold == kept and r.xp == 0 and r.first_clear_name == "" and r.win_gold == 0, "quit keeps kill and wave gold only")
+    check(r.kill_gold == 12 and r.wave_gold == 15, "gold split")
+    check(f.first_clear_available, "a defeat does not use up the first clear")
+    check(f.press(Vector2(360, 1050), 0) == "blocked" and f.step().is_empty(), "result blocks input and time")
+    check(f.press(center(f.ui.layout.result_retry), 0) == "retry" and f.overlay == "" and f.sim.tick_count == 0 and f.runs == 2, "retry from result")
+
+func test_confirm_retry():
+    var f = BattleFlow.new()
+    steps(f, 120)
+    f.press(center(f.ui.layout.pause), 0)
+    f.press(center(f.ui.layout.panel_buttons.retry), 0)
+    check(f.overlay == "confirm" and f.confirm_action == "retry", "retry asks first")
+    check(f.press(center(f.ui.layout.confirm_buttons.yes), 0) == "retry", "confirm retry")
+    check(f.overlay == "" and f.sim.tick_count == 0 and f.sim.team_hp == 300 and f.runs == 2 and not f.sim.paused, "fresh 1-1")
+    check(f.team_damage_by_unit.is_empty() and f.result_model().is_empty(), "run stats reset")
+
+func test_defeat_hints():
+    var f = BattleFlow.new()
+    f.sim.team_hp = 8
+    check(until(f, func(x): return x.overlay == "result"), "low hp run ends")
+    var r: Dictionary = f.result_model()
+    check(r.outcome == "defeat" and r.reason == "hp" and r.reason_text == "全队倒下", "hp defeat")
+    check(r.worst_unit != "" and r.worst_damage > 0 and r.hint == str(f.ui.hints[r.worst_unit]), "defeat names the worst source and a hint")
+    check(r.worst_name == str(f.ui.unit_names[r.worst_unit]), "worst source display name")
+    var g = BattleFlow.new()
+    g.sim.limit_ticks = 120
+    check(until(g, func(x): return x.overlay == "result"), "short clock ends")
+    var r2: Dictionary = g.result_model()
+    check(r2.reason == "time" and r2.hint == str(g.ui.hints.time), "time defeat hint")
+
+func test_avatars():
+    var f = BattleFlow.new()
+    check(until(f, func(x): return x.sim.lead_cd > 0, 1200), "lead skill used")
+    var a: Array = f.avatars()
+    check(not a[1].ready and a[1].progress >= 0.0 and a[1].progress < 1.0, "lead ring shows cooldown")
+    check(a[0].pips_max == 3 and a[0].pips >= 0, "penny shows hit pips")
+    check(until(f, func(x): return x.avatars()[0].pips > 0 or x.sim.assists.stick_bomb.cd > 0, 1200), "penny progress moves")
+    check(a[2].pips_max == 0, "nick has no pips")
+
+func test_next_wave_button():
+    var f = BattleFlow.new()
+    var nw: Vector2 = center(f.ui.layout.next_wave)
+    check(f.press(nw, 0) == "rally", "button area steers while the button is hidden")
+    f.release(0)
+    check(until(f, func(x): return x.hud().next_wave, 1200), "next wave button appears after a clear")
+    var w = f.sim._next_wave()
+    check(f.press(nw, 1) == "next_wave" and f.input.pointer == RallyInput.NONE, "next wave tap does not steer")
+    f.step()
+    check(w.spawned, "next wave starts on the next tick")
+
+func test_fx():
+    var f = BattleFlow.new()
+    var fx = BattleFx.new(f.ui.fx, 60)
+    f.sim.tick_count = 10
+    var m: Dictionary = {"id": 7, "p": Vector2(300, 600)}
+    f.sim.mobs = [m]
+    fx.consume(f.sim, [])
+    fx.consume(f.sim, [{"tick": 10, "type": "damage", "target": 7, "source_id": "bruno", "tag": "normal", "amount": 24,
+        "impact": m.p, "coef": 1.0, "broke": false}])
+    fx.consume(f.sim, [{"tick": 11, "type": "damage", "target": 7, "source_id": "nick", "tag": "spark", "amount": 18,
+        "impact": m.p, "coef": 1.0, "broke": true}])
+    var nums: Array = fx.items.filter(func(i): return i.kind == "number")
+    check(nums.size() == 1 and nums[0].amount == 42, "hits within the merge window share one number")
+    check(fx.items.any(func(i): return i.kind == "slash") and fx.items.any(func(i): return i.kind == "spark"), "melee slash and spark drawn")
+    check(fx.items.any(func(i): return i.kind == "text" and i.text == "破甲"), "armor break marked")
+    check(fx.flashing(7, 11) and not fx.flashing(7, 11 + 6), "hit flash lasts 0.1 s")
+    f.sim.mobs = []
+    fx.consume(f.sim, [{"tick": 12, "type": "kill", "target": 7}, {"tick": 12, "type": "team_damage", "damage": 7, "absorbed": 0},
+        {"tick": 12, "type": "enemy_miss"}])
+    check(fx.items.any(func(i): return i.kind == "coin" and i.pos == Vector2(300, 600)), "coin at the last known spot")
+    check(fx.items.any(func(i): return i.kind == "team_hit" and i.text == "-7") and fx.team_hit_tick == 12, "team hit number")
+    check(fx.items.any(func(i): return i.kind == "text" and i.text == "躲开"), "dodge mark")
+    fx.prune(1000)
+    check(fx.items.is_empty(), "effects expire")
+
+func test_stripes():
+    var cfg: Dictionary = BattleFlow.new().sim.cfg
+    for poly in [Shapes.ellipse(cfg, Vector2(360, 600), 70), Shapes.lane(cfg, Vector2(100, 300), Vector2(250, 420), 30)]:
+        var segs: Array = Shapes.stripes(poly, 16)
+        check(segs.size() >= 4, "hatching has several stripes")
+        var inside := true
+        var diagonal := true
+        for s in segs:
+            var a: Vector2 = s[0]
+            var b: Vector2 = s[s.size() - 1]
+            inside = inside and Geometry2D.is_point_in_polygon((a + b) * 0.5, poly)
+            diagonal = diagonal and absf(absf(b.x - a.x) - absf(b.y - a.y)) < 0.01
+        check(inside, "stripes clipped to the telegraph")
+        check(diagonal, "stripes are 45 degree hatching")
+    check(Shapes.stripes(PackedVector2Array(), 16).is_empty(), "no polygon, no stripes")
+
+func test_view_layers():
+    var view = load("res://scenes/battle.tscn").instantiate()
+    view.manual = true
+    root.add_child(view)
+    var f = view.flow
+    check(until(f, func(x): return x.sim.warnings().any(func(w): return w.shape != "spawn"), 900), "an enemy telegraph is up")
+    await process_frame
+    await process_frame
+    var order: Array = view.layer_log
+    check(view.draw_count > 0 and order.size() == view.LAYERS.size(), "view drew every layer")
+    var at := func(l): return order.find(l)
+    check(at.call("rally_circle") < at.call("danger_fill") and at.call("rally_circle") < at.call("warn_stripes"), "red hatching above the engage circle")
+    check(at.call("warn_stripes") < at.call("units") and at.call("units") < at.call("warn_outline"), "outline above units")
+    check(at.call("numbers") < at.call("hud") and at.call("hud") < at.call("overlay"), "HUD and panels on top")
+    # Every overlay draws without script errors.
+    for step in ["pause", "lift", "confirm", "cancel", "quit_confirm", "result"]:
+        match step:
+            "pause": view.press(center(f.ui.layout.pause), 1)
+            "lift": view.press(center(f.ui.layout.panel_buttons.lift), 1)
+            "confirm": view.press(center(f.ui.layout.panel_buttons.retry), 1)
+            "cancel": view.press(center(f.ui.layout.confirm_buttons.no), 1)
+            "quit_confirm": view.press(center(f.ui.layout.panel_buttons.quit), 1)
+            "result": view.press(center(f.ui.layout.confirm_buttons.yes), 1)
+        var n: int = view.draw_count
+        await process_frame
+        check(view.draw_count > n, "frame drawn after " + step)
+    check(f.overlay == "result", "panels walked to the result")
+    view.free()
