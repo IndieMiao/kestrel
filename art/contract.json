@@ -13,5 +13,10 @@
  "padding_px":2,
  "anchor":[0.5,0.82],
  "frame_name":"{action}_{dir}_{n:02d}.png",
- "checks":{"edge_pixels":"error","duplicate_frames":"error"}
+ "probe_actions":{
+  "block":{"frames":4,"fps":12,"loop":false}
+ },
+ "checks":{"edge_pixels":"error","duplicate_frames":"error",
+  "foot":{"tolerance_px":2,"band_px":12,"alpha_min":128,"actions":["idle","run","block"]},
+  "shield":{"level":"warning","hand":"left","min_pixels":12,"min_offset_px":2,"alpha_min":128,"actions":["idle","run","attack","hit","block"],"heroes":["bruno"]}}
 }

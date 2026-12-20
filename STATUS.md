@@ -12,12 +12,46 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
 | 已运行（K05a） | 1-2 pine_02：弓手瞄准线、开场与每第三箭的蓄力齐射、背击 ×1.5 与打断齐射、第 2 波两翼弓手；1-1 胜利后“下一关”进 1-2，失败重试；原地不动、绕后、撤退三种打法脚本对局（game/tests/k05_runs.gd）与弓手单元测试（k05_battle.gd）；1-1 脚本对局数值锁定在 k03_runs.gd。 |
 | 已运行（K04） | game/src/meta/team_rules.gd、roster_state.gd：编队校验（重复、缺主将、未拥有未借用、未知英雄、超员均拒绝并给原因，状态不变）、拥有与教学借用／试用分开、阵营双人效果与队旗；battle_sim 按阵容出战，布鲁诺回旋盾／盾护、佩妮弹跳炸弹／挂弹、尼克弧光／破甲补雷、阿斯特拉雷锤／余电；结算页“换队”界面；固定阵容与三套换位阵容的命中序列回放；默认阵容 1-1 三条脚本对局与合并前逐事件一致。均为无窗口测试，画面未目视。 |
 | 已运行（K03d） | 内置 Noto Sans SC 子集字体（OFL，系统字体退为后备），导出 .pck 含字体与授权文件；命中、受伤、破盾、波次开始、胜负六种程序合成提示音，暂停面板“音效”开关存入 user://settings.cfg。字形覆盖与 CPU 字形图检查，非实体屏幕；声音未试听。 |
-| 待开发 | K01 真实供应商生成与 AI 视觉复核。食人魔行为、装备掉落、存档、营地、酒馆、正式音效与音乐、支付均未接入运行时。正式美术、动画、渲染插值未做。 |
+| 已运行（K01b） | PixelLab 真实出图：布鲁诺、佩妮、尼克、阿斯特拉五动作八向共 1,088 帧，原件与哈希在 art/source/pixellab，报告 art/review/pixellab/report.md。尚未打包进游戏（KES-C-23）。 |
+| 待开发 | AI 视觉复核。食人魔行为、装备掉落、存档、营地、酒馆、正式音效与音乐、支付均未接入运行时。正式美术、动画、渲染插值未做。 |
 | 未验证 | macOS arm64 上基线检查曾因系统字体 PingFang 读取失败而不通过（见 K00c），K03c 已修复，mac-mini 上 check.py 通过；macOS 上中文实际画面未目视。实体屏幕显示、Android / iOS 包、真机手感、低端机性能、资产成本、AI 供应商与立绘插件、真实样品画质、留存与收入。 |
 
 续作记录格式：日期 / 任务 ID / 改动 / 已跑命令与结果 / 仍待验证 / 下一步。禁止把设计目标当作已完成项。
 
 ## 续作记录
+
+### 2026-12-20 / K01b / 四名英雄出图与骨架动画试验（KES-C-22）
+
+- **改动**：
+  - tools/pixellab.py 从实验版改为正式工具，配置移到 art/pixellab.json；`tools/assets.py generate --provider pixellab` 交给它。
+  - 覆盖四名英雄 × 五动作 × 八朝向，支持断点续跑、并发 4、预算闸门（在途调用先预留上限）。
+  - 新增骨架动画试验 `trial`、缓存 `cache`、校验 `verify`。
+  - 修了两处测量：整行对锚和逐帧对齐都改在 96 格上量脚点，与 validate 一致。
+  - 盾牌像素规则降为 warning；内容重试加上贴边，种子编号接着上次往后排。
+  - 密钥只读专用文件，不读普通环境变量。
+  - docs/06 记接口与规则，DECISIONS 记 K01b 共 10 条，tools/test_pixellab.py 共 29 项（假接口 + 已入库缓存校验）。
+- **已跑命令与结果**（cardigan-ci）：
+  - `python3 tools/pixellab.py trial --hero bruno --live`：骨架试验 6 行。idle 骨架写出动作漂移 0～0.24 px；run 骨架写出 2.9～9.3 px、钉脚 3.0～10.5 px，都超 2 px，见报告第 3 节。
+  - `python3 tools/pixellab.py run --hero bruno|penny|nick|astra --live`：加上佩妮看图退回的 2 行重出（`--redo hit.SW,hit.NW`），共 217 次调用全部成功，0 传输重试，5 次内容重试，花费 $2.5962，余额 4.7613 → 2.1651。
+  - `tools/assets.py validate`（完整合同）：佩妮、尼克、阿斯特拉 0 错误；布鲁诺 1 个 edge_pixels（run.SW 第 1 帧翼尖，已重试 2 次）。
+  - `python3 tools/pixellab.py verify`：2,527 个文件哈希一致，原件全部能对上账本。
+  - `python3 tools/test_pixellab.py`、`python3 tools/test_assets.py`：全部通过。
+  - `python3 tools/assets.py pack --manifest art/source/pixellab/penny/manifest.json` 后，Godot 4.8 asset_pack_smoke.gd 读取真实图集：ASSET_PACK failures=0。布鲁诺的打包被 validate 拦下（1 帧贴边）。
+  - `GODOT_BIN=/opt/godot-4.8/godot python3 tools/check.py`：退出码 0，KESTREL BASELINE PASS，约 25 秒。
+- **失败与恢复**：
+  - 本机起初没有密钥，主机操作员按 H-10 放置后继续。
+  - 假接口测试暴露两个问题，均已修复：账本编号在并发时重复；假接口自身死锁。
+  - 布鲁诺第一轮 3 帧贴边，重试后剩 1 帧。
+  - 佩妮 hit.SW 头发变黄，validate 查不出，看图退回后重出。
+  - 阿斯特拉 idle.SW 因对锚测量带宽不一致偏 2.1 px，改测量后全部重新规范化。
+- **仍待验证**：
+  - 打包进游戏与真机：逐帧对齐后的 run 手感、小屏 1×/2× 可读性、显存与帧耗时；
+  - 尼克脚下的多色调烘焙阴影未去除；
+  - 报告第 5 节列出的画面问题待复核判定；
+  - AI 视觉复核未做，本卡是人工看图。
+- **下一步**：KES-C-23 打包接入战斗画面，换下几何占位。
+- **合入基线**：4f4ebeb（含 K04 四人编队、K05a 1-2 弓手关、K03d 内置字体与提示音）。
+
 
 ### 2026-12-20 / K03d / 内置开源中文字体与合成提示音（KES-C-24）
 

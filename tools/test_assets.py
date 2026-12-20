@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -65,6 +66,18 @@ class Contract(unittest.TestCase):
         self.assertLessEqual(c['actions']['attack']['contact_frame'], c['actions']['attack']['frames'])
         self.assertEqual([c['actions'][a]['loop'] for a in ('idle', 'run', 'attack', 'hit', 'down')],
                          [True, True, False, False, False])
+
+    def test_probe_and_pose_checks(self):
+        c = assets.CONTRACT
+        self.assertFalse(set(c['probe_actions']) & set(c['actions']), 'probe actions stay out of the 272-frame set')
+        self.assertEqual(c['probe_actions']['block'], {'frames': 4, 'fps': 12, 'loop': False})
+        foot, shield = c['checks']['foot'], c['checks']['shield']
+        known = set(c['actions']) | set(c['probe_actions'])
+        self.assertEqual((foot['tolerance_px'], foot['band_px']), (2, 12))
+        self.assertTrue(set(foot['actions']) <= known and set(shield['actions']) <= known)
+        self.assertNotIn('down', foot['actions'] + shield['actions'])
+        self.assertEqual(shield['hand'], 'left')
+        self.assertTrue(set(shield['heroes']) <= set(assets.HEROES))
 
 
 class Pipeline(unittest.TestCase):
@@ -204,6 +217,109 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(rep.errors[0]['code'], 'manifest_json')
         self.assertTrue(rep.errors[0]['field'].startswith('line 2'))
 
+    # -- pose: foot point and shield hand ---------------------------------
+    def shift(self, name, dx, dy):
+        w, h, px = pngio.read_rgba(self.frame(name))
+        out = bytearray(len(px))
+        for y in range(h):
+            for x in range(w):
+                sx, sy = x - dx, y - dy
+                if 0 <= sx < w and 0 <= sy < h:
+                    out[(y * w + x) * 4:(y * w + x) * 4 + 4] = px[(sy * w + sx) * 4:(sy * w + sx) * 4 + 4]
+        pngio.write_rgba(self.frame(name), w, h, out)
+
+    def mirror(self, name):
+        w, h, px = pngio.read_rgba(self.frame(name))
+        out = bytearray(len(px))
+        for y in range(h):
+            for x in range(w):
+                o, s = (y * w + x) * 4, (y * w + w - 1 - x) * 4
+                out[o:o + 4] = px[s:s + 4]
+        pngio.write_rgba(self.frame(name), w, h, out)
+
+    def test_hand_side(self):
+        self.assertEqual([assets.hand_side(d) for d in assets.CONTRACT['directions']], [1, 1, 0, -1, -1, -1, 0, 1])
+        self.assertEqual(assets.hand_side('S', 'right'), -1)
+
+    def test_foot_drift(self):
+        self.shift('run_SW_05.png', 0, 3)
+        self.assertOnly(self.validate(), 'foot_drift', 'assets[1].rows[1].frames[4]', 'run_SW_05.png')
+
+    def test_foot_anchor(self):
+        for k in range(1, 9):
+            self.shift(f'run_N_{k:02d}.png', 4, 0)
+        rep = self.validate()
+        self.assertOnly(rep, 'foot_anchor', 'assets[1].rows[4]', 'manifest.json')
+        self.assertIn('+4.', rep.errors[0]['message'])
+
+    def test_foot_not_checked_for_attack_and_down(self):
+        self.shift('attack_S_04.png', 0, 3)
+        self.shift('down_E_02.png', 3, 0)
+        self.assertEqual(self.validate().errors, [])
+
+    def test_shield_swapped_hand(self):
+        """The pixel shield rule is a warning (contract checks.shield.level): a hint for the look-over."""
+        self.assertEqual(assets.CONTRACT['checks']['shield']['level'], 'warning')
+        self.mirror('run_S_03.png')
+        self.mirror('idle_SW_02.png')
+        rep = self.validate()
+        self.assertEqual(rep.errors, [])
+        warn = [(w['code'], w['field'], Path(w['file']).name) for w in rep.warnings]
+        self.assertEqual(sorted(warn), sorted([('shield_side', 'assets[1].rows[0].frames[2]', 'run_S_03.png'),
+                                               ('shield_side', 'assets[0].rows[1].frames[1]', 'idle_SW_02.png')]))
+        self.assertIn('confirm by looking', rep.warnings[0]['message'])
+        with mock.patch.dict(assets.CONTRACT['checks']['shield'], level='error'):
+            rep = self.validate()
+        self.assertOnly(rep, 'shield_side', 'assets[1].rows[0].frames[2]', 'run_S_03.png')
+        self.assertEqual(len(rep.errors), 2)
+
+    def test_shield_side_views_not_judged(self):
+        self.mirror('run_W_03.png')
+        self.mirror('hit_E_02.png')
+        self.assertEqual(self.validate().errors, [])
+
+    def test_shield_missing_and_unchecked(self):
+        self.m['shield']['colors'] = [[1, 2, 3]]
+        rep = self.validate()
+        self.assertEqual(rep.errors, [])
+        self.assertTrue(rep.warnings and all(w['code'] == 'shield_missing' for w in rep.warnings))
+        del self.m['shield']
+        rep = self.validate()
+        self.assertEqual(rep.errors, [])
+        self.assertEqual({w['code'] for w in rep.warnings}, {'shield_unchecked'})
+
+    def test_m0_subset(self):
+        """S, SW, N rows of run plus the probe action block validate on their own."""
+        dirs = ['S', 'SW', 'N']
+        run = self.m['assets'][RUN]
+        run['rows'] = [r for r in run['rows'] if r['dir'] in dirs]
+        block = dict(copy.deepcopy(self.m['assets'][HIT]), action='block', asset_id='hero.bruno.block.pixel.v001')
+        block['rows'] = []
+        for d in dirs:
+            names = []
+            for k in range(1, 5):
+                shutil.copyfile(self.frame(f'hit_{d}_{k:02d}.png'), self.frame(f'block_{d}_{k:02d}.png'))
+                names.append(f'block_{d}_{k:02d}.png')
+            block['rows'].append({'dir': d, 'frames': names})
+        self.m['assets'] = [run, block]
+        self.m['directions'] = dirs
+        self.path.write_text(json.dumps(self.m))
+        rep = assets.run_validate(self.path, directions=dirs, actions=['run', 'block'])[0]
+        self.assertEqual((rep.errors, rep.warnings, rep.frames_checked), ([], [], 36))
+        self.assertEqual(rep.as_dict('validate')['scope'], {'directions': dirs, 'actions': ['run', 'block']})
+        self.assertEqual(len(rep.as_dict('validate')['measurements']), 6)
+        # the same manifest fails the full contract, and a wrong block frame count is caught
+        full = codes(assets.run_validate(self.path)[0])
+        self.assertIn(('direction_missing', 'directions', 'manifest.json'), full)
+        self.assertIn(('missing_action', 'assets', 'manifest.json'), full)
+        block['frame_count_per_view'] = 6
+        self.path.write_text(json.dumps(self.m))
+        rep = assets.run_validate(self.path, directions=dirs, actions=['run', 'block'])[0]
+        self.assertIn(('frame_count_per_view_contract', 'assets[1].frame_count_per_view', 'manifest.json'), codes(rep))
+        for bad in (dict(directions=['N', 'S']), dict(directions=['Q']), dict(actions=['jump']), dict(actions=[])):
+            with self.assertRaises(ValueError):
+                assets.run_validate(self.path, **bad)
+
     # -- pack -----------------------------------------------------------
     def test_pack_outputs(self):
         out = self.dir / 'pack'
@@ -260,7 +376,7 @@ class Cli(unittest.TestCase):
     def test_live_refused(self):
         cp = self.run_cli('generate', '--live')
         self.assertEqual(cp.returncode, 2)
-        self.assertIn('live generation is disabled', cp.stderr)
+        self.assertIn('needs --provider pixellab', cp.stderr)
 
     def test_validate_exit_codes(self):
         with tempfile.TemporaryDirectory() as d:
@@ -273,6 +389,9 @@ class Cli(unittest.TestCase):
             report = json.loads(bad.stdout)
             self.assertEqual(report['provider_requests'], 0)
             self.assertEqual(report['errors'][0]['field'], 'assets[0].rows[0].frames[0]')
+            bad = self.run_cli('validate', '--manifest', str(Path(d) / 'manifest.json'), '--directions', 'N,S')
+            self.assertEqual(bad.returncode, 2)
+            self.assertIn('in order', bad.stderr)
 
 
 if __name__ == '__main__':

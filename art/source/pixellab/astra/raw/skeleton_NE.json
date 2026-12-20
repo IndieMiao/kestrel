@@ -1,0 +1,115 @@
+{
+ "dir": "NE",
+ "input_sha256": "5f06a2ad55f69ce3ed11d75c2f3deb80dfb188d45b6e4a1ac89f9b572a891526",
+ "ledger_id": "astra-0175",
+ "keypoints": [
+  {
+   "label": "NOSE",
+   "x": 0.569,
+   "y": 0.3079,
+   "z_index": -2
+  },
+  {
+   "label": "LEFT EYE",
+   "x": 0.5333,
+   "y": 0.2811,
+   "z_index": -3
+  },
+  {
+   "label": "RIGHT EYE",
+   "x": 0.6003,
+   "y": 0.3057,
+   "z_index": -1
+  },
+  {
+   "label": "LEFT EAR",
+   "x": 0.4774,
+   "y": 0.2856,
+   "z_index": -4
+  },
+  {
+   "label": "RIGHT EAR",
+   "x": 0.5779,
+   "y": 0.3369,
+   "z_index": 0
+  },
+  {
+   "label": "LEFT SHOULDER",
+   "x": 0.4149,
+   "y": 0.3816,
+   "z_index": -4
+  },
+  {
+   "label": "RIGHT SHOULDER",
+   "x": 0.5601,
+   "y": 0.4665,
+   "z_index": 0
+  },
+  {
+   "label": "LEFT ELBOW",
+   "x": 0.4126,
+   "y": 0.4821,
+   "z_index": -4
+  },
+  {
+   "label": "RIGHT ELBOW",
+   "x": 0.5623,
+   "y": 0.5916,
+   "z_index": 0
+  },
+  {
+   "label": "LEFT ARM",
+   "x": 0.4528,
+   "y": 0.5424,
+   "z_index": -4
+  },
+  {
+   "label": "RIGHT ARM",
+   "x": 0.6159,
+   "y": 0.6854,
+   "z_index": 0
+  },
+  {
+   "label": "LEFT HIP",
+   "x": 0.4171,
+   "y": 0.6117,
+   "z_index": -3
+  },
+  {
+   "label": "RIGHT HIP",
+   "x": 0.5221,
+   "y": 0.6519,
+   "z_index": -1
+  },
+  {
+   "label": "LEFT KNEE",
+   "x": 0.426,
+   "y": 0.6966,
+   "z_index": -3
+  },
+  {
+   "label": "RIGHT KNEE",
+   "x": 0.5333,
+   "y": 0.777,
+   "z_index": -1
+  },
+  {
+   "label": "LEFT LEG",
+   "x": 0.397,
+   "y": 0.7658,
+   "z_index": -3
+  },
+  {
+   "label": "RIGHT LEG",
+   "x": 0.5176,
+   "y": 0.8797,
+   "z_index": -1
+  },
+  {
+   "label": "NECK",
+   "x": 0.4875,
+   "y": 0.4241,
+   "z_index": -2
+  }
+ ]
+}
