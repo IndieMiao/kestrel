@@ -3,18 +3,25 @@ extends RefCounted
 # Pure functions; no Node access. Layouts follow docs/02 "波次与结束".
 
 static func read(name: String) -> Dictionary:
-    var path := "res://data/%s.json" % name
-    var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
-    assert(parsed is Dictionary, "cannot parse " + path)
+    var parsed = read_any(name)
+    assert(parsed is Dictionary, "cannot parse res://data/%s.json" % name)
     return parsed
 
-# Everything a battle needs, keyed by file name.
+static func read_any(name: String):
+    var path := "res://data/%s.json" % name
+    var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+    assert(parsed != null, "cannot parse " + path)
+    return parsed
+
+# Everything a battle needs, keyed by file name. roster is the roster.json array.
 static func load_all() -> Dictionary:
     return {
         "follow": read("follow"),
         "battle": read("battle"),
         "skills": read("skills"),
         "progression": read("progression"),
+        "team": read("team"),
+        "roster": read_any("roster"),
     }
 
 static func find_stage(battle: Dictionary, stage_id: String) -> Dictionary:

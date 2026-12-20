@@ -5,6 +5,7 @@ extends SceneTree
 # remaining HP for STATUS.md; numbers are reported as they are, not tuned to a target.
 #   godot --headless --path game --script res://tests/k03_runs.gd
 const BattleSim = preload("res://src/battle/battle_sim.gd")
+const Finger = preload("res://tests/lib/scripted_finger.gd")
 const CHOICE := "regroup"
 const MAX_TICKS := 6000
 var failures := 0
@@ -57,48 +58,6 @@ func play(name: String, policy: Callable, report := true) -> Dictionary:
             r.taken, r.hits, r.dodged, r.barrel, r.breaks, r.sparks, r.bombs, r.returns])
     return r
 
-# Scripted finger: one decision per tick from the visible state (positions, telegraphs).
+# Scripted finger shared with the K04 regressions (tests/lib/scripted_finger.gd).
 func active_policy(s, call_waves := true):
-    if call_waves and s.can_call_next_wave():
-        s.call_next_wave()
-    # 1. Dodge: any hero foot inside (or near) a red telegraph -> push the rally point away.
-    var push := Vector2.ZERO
-    for w in s.warnings():
-        for h in s.heroes:
-            if w.shape == "circle" and h.p.distance_to(w.center) <= w.radius + 20:
-                push += (h.p - w.center).normalized() if h.p != w.center else Vector2.DOWN
-            elif w.shape == "line":
-                var q: Vector2 = Geometry2D.get_closest_point_to_segment(h.p, w.from, w.to)
-                if h.p.distance_to(q) <= w.half_width + 20:
-                    push += (h.p - q).normalized() if h.p != q else Vector2(-w.dir.y, w.dir.x)
-    if push != Vector2.ZERO:
-        s.set_goal(s.center + push.normalized() * 150)
-        return
-    if s.mobs.is_empty():
-        s.release()
-        return
-    # 2. Barrel: walk onto an unlit barrel when three or more enemies stand in its blast.
-    for b in s.barrels:
-        if b.lit:
-            continue
-        var n := 0
-        for m in s.mobs:
-            if m.p.distance_to(b.p) <= float(s.bcfg.barrel.radius) * 0.8:
-                n += 1
-        if n >= 3:
-            s.set_goal(b.p + Vector2(0, 60))
-            return
-    # 3. Nearest enemy to the rally point; guards are approached from behind their shield.
-    var best = null
-    var bd := INF
-    for m in s.mobs:
-        var d: float = m.p.distance_to(s.center)
-        if d < bd:
-            best = m
-            bd = d
-    var aim: Vector2
-    if best.shield and best.broken == 0:
-        aim = best.p - best.facing * 90
-    else:
-        aim = best.p + (s.center - best.p).normalized() * 70
-    s.set_goal(aim)
+    Finger.active(s, call_waves)

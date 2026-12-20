@@ -1,14 +1,20 @@
 {
  "schema":1,
  "skills":{
-  "bruno_boomerang":{"hero":"bruno","slot":"lead","kind":"boomerang","target":"nearest_guard","range":245,"out_sec":0.3,"back_sec":0.3,"damage_out":28,"damage_back":28,"half_width":22,"back_ignores_front":true,"back_breaks":true,
+  "bruno_boomerang":{"hero":"bruno","slot":"lead","name":"回旋盾","kind":"boomerang","tags":["break"],"target":"nearest_guard","range":245,"out_sec":0.3,"back_sec":0.3,"damage_out":28,"damage_back":28,"half_width":22,"back_ignores_front":true,"back_breaks":true,
    "twin":{"gear":"twin","offset":36,"half_width":16,"ratio":0.75}},
-  "penny_stick_bomb":{"hero":"penny","slot":"assist","kind":"stick_bomb","listen":"lead_normal_hit","hits":3,"fuse":0.5,"radius":90,"damage":22,"cd":3.0},
-  "nick_sunder_spark":{"hero":"nick","slot":"assist","kind":"sunder_spark","listen":"lead_direct_break","damage":18,"near":130,"cd":2.0,"noshield_interval":6.0}
+  "bruno_guard":{"hero":"bruno","slot":"assist","name":"盾护","kind":"guard_shield","listen":"lead_skill_targets","targets":2,"shield":18,"shield_sec":3.0,"cd":6.0},
+  "penny_bounce_bomb":{"hero":"penny","slot":"lead","name":"弹跳炸弹","kind":"bounce_bomb","tags":["blast"],"tag":"bounce_bomb","target":"densest","count_radius":105,"fuse":0.35,"radius":105,"damage":48},
+  "penny_stick_bomb":{"hero":"penny","slot":"assist","name":"挂弹","kind":"stick_bomb","listen":"lead_normal_hit","hits":3,"fuse":0.5,"radius":90,"damage":22,"cd":3.0},
+  "nick_arc":{"hero":"nick","slot":"lead","name":"弧光","kind":"chain","tags":["jump"],"tag":"arc","target":"nearest","damage":42,"jumps":2,"jump_range":150,"decay":0.2},
+  "nick_sunder_spark":{"hero":"nick","slot":"assist","name":"破甲补雷","kind":"sunder_spark","listen":"lead_direct_break","damage":18,"near":130,"cd":2.0,"noshield_interval":6.0},
+  "astra_hammer":{"hero":"astra","slot":"lead","name":"雷锤","kind":"chain","tags":["jump"],"tag":"hammer","target":"fresh","damage":38,"jumps":3,"jump_range":145,"decay":0.2},
+  "astra_aftershock":{"hero":"astra","slot":"assist","name":"余电","kind":"aftershock","listen":"lead_blast","needs_lead_tag":"blast","min_hits":2,"targets":2,"damage":20,"cd":3.0}
  },
  "heroes":{
-  "bruno":{"lead":"bruno_boomerang","assist":null},
-  "penny":{"lead":null,"assist":"penny_stick_bomb"},
-  "nick":{"lead":null,"assist":"nick_sunder_spark"}
+  "bruno":{"lead":"bruno_boomerang","assist":"bruno_guard"},
+  "penny":{"lead":"penny_bounce_bomb","assist":"penny_stick_bomb"},
+  "nick":{"lead":"nick_arc","assist":"nick_sunder_spark"},
+  "astra":{"lead":"astra_hammer","assist":"astra_aftershock"}
  }
 }

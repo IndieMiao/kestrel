@@ -56,13 +56,35 @@ func reset():
     next_spawn_tick = 0
     cleared = false
     _acc = 0.0
+    var ids := lineup_ids()
     for i in range(cfg.slots.size()):
-        var slot: Dictionary = cfg.slots[i]
+        if i >= ids.size() or ids[i] == null or str(ids[i]) == "":
+            continue
+        var stats := hero_stats(str(ids[i]), i)
         heroes.append({
-            "index": i, "stats": slot, "p": center + pair(slot.offset),
+            "index": heroes.size(), "slot": i, "stats": stats, "p": center + pair(stats.offset),
             "cd": 0, "windup": 0, "windup_target": NO_TARGET,
             "returning": false, "intent": "IDLE", "target": NO_TARGET, "out_ticks": 0,
         })
+
+# Hero IDs per slot (lead, left aid, right aid); null leaves an aid slot empty. Subclasses
+# override to field a chosen formation; the lab uses follow.json "team".
+func lineup_ids() -> Array:
+    return team_ids(cfg.team)
+
+static func team_ids(team: Dictionary) -> Array:
+    var out: Array = [team.get("lead")]
+    out.append_array(team.get("aids", []))
+    return out
+
+# Per-hero stats (follow.json "heroes") plus the position of the slot it fills. Changing the
+# lead only swaps which hero data sits in which slot (docs/02).
+func hero_stats(id: String, slot_index: int) -> Dictionary:
+    assert(cfg.heroes.has(id), "unknown hero " + id)
+    var slot: Dictionary = cfg.slots[slot_index]
+    var stats: Dictionary = cfg.heroes[id].duplicate()
+    stats.merge({"id": id, "offset": slot.offset, "slot": slot.id}, true)
+    return stats
 
 # ---- commands (applied immediately, take effect on the next step) ----
 
