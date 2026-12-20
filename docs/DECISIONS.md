@@ -47,5 +47,9 @@
 | K03b | 字体用 SystemFont，依次找 Noto Sans CJK SC、思源黑体、微软雅黑、苹方等系统中文字体，找不到回退 Godot 默认字体；仓库暂不内置字体文件 | 授权与包体未定；接手机与主流手机系统都有中文字体 | 真机缺字或导出包显示方框时，K08 导入授权字体 |
 | K03b | 渲染不做插值：60 Hz 物理帧推进，绘制当前状态；静止 0.8 秒后接敌圈亮度降到 50% | 最小实现；02 的插值要求留到真机测帧时处理 | 高刷新率屏幕上看到明显步进 |
 | K03c | 界面字体候选移到 ui.json font_names；逐个解析系统字体文件，只读文件头，跳过任一字形集缺少 glyf／CFF／CFF2 轮廓表的文件（macOS 26 的 PingFangUI.ttc 只有 hvgl），SystemFont 只绑定选中的一个名字；无可用字体时用 Godot 默认字体。候选在苹方后补冬青黑体简体、黑体-简、宋体-简、Arial Unicode MS；仍不内置字体 | KES-C-9#12：mac-mini 上 FreeType 读不了 PingFangUI.ttc，每次绘制报 ERROR；卡片要求不随包附带字体、不改玩法 | 其它平台出现文件头正常但 FreeType 仍报错的字体，或 K08 导入授权字体 |
+| K03d | 内置 Noto Sans SC（OFL 1.1）字重 500 子集：ASCII + GB2312 全部 + 仓库数据与脚本里出现的字符，去 hinting，约 2.4 MB；系统字体退为后备。字重选 500，便于深色 HUD 上辨认 | KES-C-14：cardigan-ci 无中文字体时只能选到 DejaVu；子集比全量可变字体（17.8 MB）小得多，GB2312 留出后续文案余量 | 新文案出现 GB2312 以外的字（覆盖测试会失败，按 tools/font_subset.py 重建），或包体预算吃紧时改为只含用到的字 |
+| K03d | 字体 .import 用 keep，运行时 FontFile.load_dynamic_font 读 res:// 原文件；新增 export_presets.cfg 的 Linux 预设只为导出核对，include_filter 带上授权文本与 data/*.json，排除 tests/ | 无窗口 --script 运行时不会触发导入；keep 让编辑器、导出包与测试读同一个文件 | K09a 加 Android 预设时沿用同样的 include_filter |
+| K03d | 提示音全部程序合成（sfx.json 参数），破盾对应红盾兵被破甲（sunder 事件）；结算面板打开时放胜负音；同批破盾吞掉命中音，命中 80 ms 内合并；8 路轮流发声 | 卡片要求不引入外部音频；02 节“破盾那一击”；05 节 80 ms 合并、上限 12 路 | M2 接入正式音效资产，或真机试听觉得刺耳、过密 |
+| K03d | 音效开关存 user://settings.cfg（ConfigFile），只存这一项；无窗口 Dummy 音频驱动下只给播放器装上音，不调用 play | 卡片要求关闭后重进仍关闭；Dummy 驱动不混音，已开始的播放在退出时报泄漏 | K06a 做正式存档或设置页时并入 |
 
 待确认的经营事项：首发地区、设备下限、单批生成额度、动态立绘许可与商业版本日历。开发默认离线与虚拟券，不因这些事项阻塞核心玩法。

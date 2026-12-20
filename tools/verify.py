@@ -142,7 +142,7 @@ class Validation(unittest.TestCase):
         self.assertEqual(L['top_bar'][1]+L['top_bar'][3],field[1])
         self.assertEqual(L['bottom_bar'][1],field[1]+field[3])
         self.assertTrue(L['pause'][2]>=96 and L['pause'][3]>=96,'pause button at least 48 dp')
-        self.assertEqual(set(L['panel_buttons']),{'resume','lift','retry','quit'})
+        self.assertEqual(set(L['panel_buttons']),{'resume','lift','sfx','retry','quit'})
         self.assertEqual(set(L['confirm_buttons']),{'yes','no'})
         self.assertEqual(set(L['choice_cards']),set(b['wave_choice']['options']))
         self.assertEqual(len(L['avatar_x']),len(f['slots']))
@@ -151,7 +151,7 @@ class Validation(unittest.TestCase):
         self.assertTrue(set(b['units'])<=set(u['unit_names']))
         self.assertTrue(set(u['hints'])<=set(b['units'])|{'time'})
         t=u['text']
-        for k in ('pause','resume','retry','quit','next_wave','victory','defeat','reward','gold','xp','first_clear','yes','no'):
+        for k in ('pause','resume','retry','quit','next_wave','victory','defeat','reward','gold','xp','first_clear','yes','no','sfx_on','sfx_off'):
             self.assertTrue(t[k],k)
         for k in b['wave_choice']['options']:
             self.assertTrue(t[k] and t[k+'_desc'],k)
@@ -160,6 +160,31 @@ class Validation(unittest.TestCase):
         names=u['font_names']
         self.assertTrue(names and all(isinstance(n,str) and n.strip() for n in names),'font_names are non-empty strings')
         self.assertEqual(len(set(names)),len(names),'font_names unique')
+        self.assertIsInstance(u['sfx_default'],bool)
+        # K03d bundled font: OFL text beside it, kept as a raw file so exports carry it.
+        self.assertTrue(u['font_file'].startswith('res://assets/fonts/'))
+        font=base/'game'/u['font_file'].removeprefix('res://')
+        self.assertTrue(font.is_file() and font.read_bytes()[:4]==b'\x00\x01\x00\x00','font_file is a TrueType file')
+        self.assertIn('SIL Open Font License',(font.parent/'OFL.txt').read_text(encoding='utf-8'))
+        self.assertIn('importer="keep"',(font.parent/(font.name+'.import')).read_text(encoding='utf-8'))
+    def test_sfx(self):
+        s=read('sfx')
+        self.assertTrue(8000<=s['mix_rate']<=48000 and 1<=s['voices']<=12,'docs/05: at most 12 voices')
+        self.assertTrue(0<s['attack_sec']<0.05 and 0<s['hit_merge_sec']<=0.08 and s['volume_db']<=0)
+        cues=set(s['events'].values())|set(s['results'].values())
+        self.assertEqual(cues,{'hit','hurt','shield_break','wave_start','victory','defeat'})
+        self.assertEqual(set(s['results']),{'victory','defeat'})
+        self.assertTrue(cues<=set(s['sounds']))
+        for k,segs in s['sounds'].items():
+            self.assertTrue(segs,k)
+            for g in segs:
+                self.assertEqual(set(g),{'wave','f0','f1','at','sec','gain'},k)
+                self.assertIn(g['wave'],('sine','square','triangle','saw','noise'),k)
+                self.assertTrue(g['at']>=0 and s['attack_sec']<g['sec']<=1 and 0<g['gain']<=0.5,k)
+                self.assertTrue(g['wave']=='noise' or (20<=g['f0']<=8000 and 20<=g['f1']<=8000),k)
+            self.assertLessEqual(max(g['at']+g['sec'] for g in segs),1.5,k)
+            for g in segs:   # overlapping segments cannot clip when summed
+                self.assertLessEqual(sum(h['gain'] for h in segs if h['at']<=g['at']<h['at']+h['sec']),1.0,k)
     def test_probabilities(self):
         from collections import Counter
         self.assertEqual(Counter(pick((0,0),i)[0] for i in range(10000)),t['odds_bp'])

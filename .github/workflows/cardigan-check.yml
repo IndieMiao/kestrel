@@ -107,6 +107,7 @@ jobs:
           godot_run 'K03_RUNS failures=0' --headless --path game --script res://tests/k03_runs.gd
           godot_run 'K03B_UI failures=0' --headless --path game --script res://tests/k03b_ui.gd
           godot_run 'K03B_AUTOPLAY failures=0' --headless --path game --script res://tests/k03b_autoplay.gd
+          godot_run 'K03D_AV failures=0' --headless --path game --script res://tests/k03d_av.gd
       - name: lint
         run: |
           set -euo pipefail
