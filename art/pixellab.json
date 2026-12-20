@@ -1,0 +1,113 @@
+{
+ "schema":2,
+ "note":"PixelLab character sprites (KES-C-22; memory art/character-sprites). Read by tools/pixellab.py and tools/assets.py generate --provider pixellab. API fields and prices checked against the public OpenAPI spec (api_doc_sha256) on 2026-12-20; typical_usd are the KES-C-11 measured costs at 80x80. Change docs/06, docs/DECISIONS.md and tools/test_pixellab.py together.",
+ "card":"KES-C-22",
+ "provider":"pixellab",
+ "api_base":"https://api.pixellab.ai/v2",
+ "api_hosts":["api.pixellab.ai"],
+ "download_hosts":["api.pixellab.ai","supabase.pixellab.ai"],
+ "api_doc":"https://api.pixellab.ai/v2/openapi.json",
+ "api_doc_sha256":"d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+ "key_file_env":"PIXELLAB_API_KEY_FILE",
+ "key_file_default":"~/.config/kestrel/pixellab-api-key",
+ "key_note":"--live only: the file named by key_file_env, else key_file_default (root:cg_kestrel 0440 on the worker). Never a plain env var. Stripped, held in memory, never written or printed.",
+ "budget_usd":4.76,
+ "budget_note":"Working limit = account credit left after KES-C-11 (owner: use it first, stop and report to PM before going past it). owner_cap_usd is the C-15#3 approval; raising budget_usd above the credit needs PM / owner first. No top-ups, no subscription.",
+ "owner_cap_usd":10,
+ "stop_margin_usd":0.25,
+ "usd_per_generation":0.008,
+ "ceiling_generations":{
+  "create-image-pixen":2,
+  "generate-8-rotations-v3":3,
+  "animate-with-text-v3":6,
+  "estimate-skeleton":1,
+  "animate-with-skeleton-v3":5
+ },
+ "typical_usd":{
+  "create-image-pixen":0.0073,
+  "generate-8-rotations-v3":0.0144,
+  "animate-with-text-v3":0.0147,
+  "estimate-skeleton":0.0008,
+  "animate-with-skeleton-v3":0.024
+ },
+ "typical_note":"text-v3 / pixen / rotations: max of KES-C-11 usage.usd at 80x80; skeleton: spec 'Cost: 8 frames = 3 generations', estimate 0.1 generations, at usd_per_generation",
+ "expected_retry_share":0.25,
+ "http":{"timeout_s":90,"max_attempts":3,"retry_wait_s":5},
+ "poll":{"interval_s":5,"timeout_s":900},
+ "concurrency":4,
+ "content_retries":1,
+ "retry_codes":["foot_drift","transparent_frame","missing_frame","extra_frame","duplicate_frame"],
+ "frame_align":{"enabled":true,"actions":["idle","run"],"note":"after the whole-row anchor shift, a row of these actions whose foot drift is still over the contract tolerance is aligned frame by frame onto the anchor (memory art/character-sprites rule 2); the pre-alignment drift stays in manifest.normalize.<row>.drift_row_px"},
+ "strip_shadow":{"band_rows":10,"min_value":48,"max_spread":10,"min_share":0.4,"lower_fraction":0.35,"note":"pixen/rotations bake a flat grey ground shadow despite 'no ground shadow'; removed before alignment (docs/06: shadows are drawn by the engine)"},
+ "route":"pixel",
+ "version":"v001",
+ "rights_record":"PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; no third-party or private source uploaded",
+ "image_size":[80,80],
+ "view":"high top-down",
+ "outline":"single color black outline",
+ "detail":"medium detail",
+ "directions":["S","SW","W","NW","N","NE","E","SE"],
+ "rotation_order":["S","SE","E","NE","N","NW","W","SW"],
+ "direction_words":{
+  "S":"facing the viewer (south)",
+  "SW":"facing down-left (south-west, three-quarter front view)",
+  "W":"facing left (west, side view)",
+  "NW":"facing up-left (north-west, three-quarter back view)",
+  "N":"facing away from the viewer (north, back view)",
+  "NE":"facing up-right (north-east, three-quarter back view)",
+  "E":"facing right (east, side view)",
+  "SE":"facing down-right (south-east, three-quarter front view)"
+ },
+ "animator":{"default":"text","note":"per action: text = animate-with-text-v3; skeleton = estimate-skeleton + animate-with-skeleton-v3 written motion; skeleton_pinned = the written motion re-sent with the feet pinned. Chosen from the skeleton trial (docs/DECISIONS K01b)."},
+ "skeleton":{
+  "template_id":"mannequin",
+  "seed_offset":50,
+  "labels":{"idle":"idle","run":"run","attack":"attack","hit":"hit","down":"death"},
+  "trial_rows":["idle.S","idle.SW","idle.N","run.S","run.SW","run.N"]
+ },
+ "actions":{
+  "idle":{"prompt":"standing idle, {facing}, gentle breathing, feet planted on the same ground point, seamless loop, {hold}"},
+  "run":{"prompt":"running in place, {facing}, seamless loop, feet return to the same ground point, {hold}"},
+  "attack":{"prompt":"{attack}, {facing}, feet stay near the same ground point, the strike lands on frame 4, then returns to the stance"},
+  "hit":{"prompt":"flinches back from a hit, {facing}, feet planted, recovers to the stance, {hold}"},
+  "down":{"prompt":"collapses and falls to the ground defeated, {facing}, ends lying still on the ground, {hold}"}
+ },
+ "heroes":{
+  "bruno":{
+   "seed":1101,
+   "base":"Adult stocky royal shield knight, silver helmet with white wing ornaments, square chin, cobalt cloak with gold wing crest, brown gloves and boots, round blue gold-rimmed buckler on his LEFT forearm, short sword in his RIGHT hand. Three-head-tall chibi, full body standing, feet visible, facing the viewer. Original western cartoon fantasy, cool cobalt enamel, warm gold bevels. Crisp native pixel clusters, limited palette, no blur or gradient, transparent background, one actor, no ground shadow, no text.",
+   "look":"stocky shield knight with a winged silver helmet, cobalt cloak, round blue gold-rimmed buckler on the left forearm and a short sword in the right hand",
+   "hold":"round shield stays on the left forearm, sword stays in the right hand",
+   "attack":"slashes the short sword in his right hand forward, round shield kept on the left forearm",
+   "weapon_hand":"right (sword); shield on the left forearm",
+   "shield":{"colors":"auto","tolerance":24,"auto":{"min_dx_px":12,"min_share":0.6,"top_colors":3,"ignore_dark_below":48},"note":"auto = the most frequent non-outline colours of the S base sprite beyond min_dx_px on its left-hand (screen right) side, keeping only colours with at least min_share of their pixels there; a hand-picked list replaces it and counts as a manual intervention"}
+  },
+  "penny":{
+   "seed":2101,
+   "base":"Adult red-haired inventor, high orange ponytail, oversized brass goggles, leather tool belt, holding a round black bomb with a short orange fuse in her RIGHT hand. Three-head-tall chibi, full body standing, feet visible, facing the viewer. Original western cartoon fantasy. Crisp native pixel clusters, limited palette, no blur or gradient, transparent background, one actor, no ground shadow, no text.",
+   "look":"red-haired inventor with a high orange ponytail, brass goggles, leather tool belt and a round black bomb in the right hand",
+   "hold":"bomb stays in the right hand",
+   "attack":"throws the round black bomb forward with her right hand",
+   "weapon_hand":"right (bomb)",
+   "shield":null
+  },
+  "nick":{
+   "seed":3101,
+   "base":"Adult storm mage, dark teal hood with a yellow lightning motif, open face with a playful smirk, short wooden staff tipped with a cyan arc crystal in his RIGHT hand. Three-head-tall chibi, full body standing, feet visible, facing the viewer. Original western cartoon fantasy, cool cobalt enamel, warm gold bevels. Crisp native pixel clusters, limited palette, no blur or gradient, transparent background, one actor, no ground shadow, no text.",
+   "look":"storm mage in a dark teal hood with a yellow lightning motif, holding a short staff tipped with a cyan crystal in the right hand",
+   "hold":"short staff stays in the right hand",
+   "attack":"thrusts the short staff in his right hand forward and casts a small cyan lightning spark",
+   "weapon_hand":"right (staff)",
+   "shield":null
+  },
+  "astra":{
+   "seed":4101,
+   "base":"Adult storm captain woman, deep brown skin, tall asymmetric white ponytail, gold shoulder plates, cobalt armor, large turquoise lightning hammer held in her RIGHT hand. Three-head-tall chibi, full body standing, feet visible, facing the viewer. Original western cartoon fantasy, cool cobalt enamel, warm gold bevels. Crisp native pixel clusters, limited palette, no blur or gradient, transparent background, one actor, no ground shadow, no text.",
+   "look":"storm captain with deep brown skin, a tall white ponytail, gold shoulder plates, cobalt armor and a large turquoise hammer in the right hand",
+   "hold":"hammer stays in the right hand",
+   "attack":"swings the large turquoise hammer in her right hand down in front of her",
+   "weapon_hand":"right (hammer)",
+   "shield":null
+  }
+ }
+}

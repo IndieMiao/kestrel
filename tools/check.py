@@ -16,6 +16,7 @@ for route in ('pixel','render'):
 print('ASSET_PLAN offline preflight OK')
 # K01 offline pipeline: unit tests, then procedural test atlas -> validate -> pack for both routes.
 run(sys.executable,'tools/test_assets.py')
+run(sys.executable,'tools/test_pixellab.py')  # M0 PixelLab probe, fake transport only
 work=Path(tempfile.mkdtemp(prefix='kestrel-check-'))
 try:
     metas=[]
