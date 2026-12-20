@@ -1,0 +1,14 @@
+{
+ "schema":1,
+ "skills":{
+  "bruno_boomerang":{"hero":"bruno","slot":"lead","kind":"boomerang","target":"nearest_guard","range":245,"out_sec":0.3,"back_sec":0.3,"damage_out":28,"damage_back":28,"half_width":22,"back_ignores_front":true,"back_breaks":true,
+   "twin":{"gear":"twin","offset":36,"half_width":16,"ratio":0.75}},
+  "penny_stick_bomb":{"hero":"penny","slot":"assist","kind":"stick_bomb","listen":"lead_normal_hit","hits":3,"fuse":0.5,"radius":90,"damage":22,"cd":3.0},
+  "nick_sunder_spark":{"hero":"nick","slot":"assist","kind":"sunder_spark","listen":"lead_direct_break","damage":18,"near":130,"cd":2.0,"noshield_interval":6.0}
+ },
+ "heroes":{
+  "bruno":{"lead":"bruno_boomerang","assist":null},
+  "penny":{"lead":null,"assist":"penny_stick_bomb"},
+  "nick":{"lead":null,"assist":"nick_sunder_spark"}
+ }
+}
