@@ -27,7 +27,7 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
   - mac-mini（macOS 26.5.2 arm64，`GODOT_BIN=/opt/godot-4.8/Godot.app/Contents/MacOS/Godot`，4.8.stable.official.6b1d9928d）`python3 tools/check.py`：改前退出码 1，k03b_ui 输出 407 行 ERROR（FreeType unknown file format）；改后退出码 0，输出中 0 处 ERROR，verify.py 11 项 OK，SQUAD_LAB、INPUT_LAB、K02_FOLLOW、K02_REPLAY、K03_BATTLE、K03_RUNS、K03B_UI、K03B_AUTOPLAY、两条 ASSET_PACK 均 failures=0，`--quit-after 4` 无错误，KESTREL BASELINE PASS；K03C_FONT picked=Hiragino Sans GB（/System/Library/Fonts/Hiragino Sans GB.ttc）。
   - 数值未变：K02 回放 ticks=720 events=82 returns=6 kills=3；K03a 脚本对局原地 66.27 秒 266/300、走位 19.70 秒 284/300、不按下一波 55.00 秒 300/300；K03b 自动对局 19.70 秒 284/300 与 66.27 秒 266/300，金币 164、经验 20，与 K03a／K03b 记录一致。
   - 变异检查（临时改代码后复原）：读文件头不查轮廓表 → test_font 8 项失败且重新出现 674 行 ERROR；pick 不调用可读检查 → 2 项失败（选中 PingFang SC）。
-  - Linux：本机为 macOS，未在 Linux 上实跑；以本卡远程预检（ubuntu-latest，按 KES-C-3#64 口径）为准，结果见交付记录。Linux 上第一个候选仍是 Noto Sans CJK SC，选择顺序与原 SystemFont 相同。
+  - Linux：本机为 macOS，Linux 以本卡远程预检为准（ubuntu-latest，.github/workflows/cardigan-check.yml 六步，lint 步即 `python3 tools/check.py` 且要求 KESTREL BASELINE PASS）。提交 3a99df9（候选 342a842，基线 4a0364f，GitHub 运行 50584193737，workflow_sha 4a0364f）：install、build、test、lint、deps、e2e 六步全部 success，install 1 秒、test 9 秒、lint 11 秒，按 KES-C-3#64 口径通过；检查日志不收步骤输出，Linux 上选中的字体名未核。Linux 上第一个候选仍是 Noto Sans CJK SC，选择顺序与原 SystemFont 相同。
 - **仍待验证**：mac-mini 当前会话没有图形界面，非 headless 截图未能运行，macOS 上中文实际画面未目视（以字形覆盖检查代替）；Windows、Android、iOS 与导出包的字体未验证；文件头正常但 FreeType 仍读不了的其它字体格式未覆盖。
 - **下一步**：同 K03b。
 - **合入基线**：4a0364f（含 K00c macOS 复测记录）。
