@@ -1,0 +1,8 @@
+{
+ "content":"1.0.0",
+ "dir":"user://save",
+ "file":"profile",
+ "magic":"KESTREL-SAVE",
+ "ledger_keep":64,
+ "settled_keep":64
+}

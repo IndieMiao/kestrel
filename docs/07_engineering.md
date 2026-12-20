@@ -47,6 +47,13 @@ M2 使用 user:// 下版本化本地存档。示例为目标结构，字段可�
 1. 写入前克隆当前状态、检查版本和余额，按 request_id 去重。包含所有扣费、产出、计数、流水和结果后写临时文件，校验可重读，保留上一版，再原子替换。启动从有效文件中选最新完整 rev。坏档先隔离，不静默重置。
 2. 每场唯一 run_id。临时战利品存 active_run，按 run_id / 波 / 敌人或奖励种类去重。结束后一次性结算 run_id，首通奖励另用 profile_id / stage_id / first。结算界面重开只读同一凭据。攻击结果与结算过程不由客户端展示回调触发。
 3. 波前、强化后和切后台保存物理帧、中心、英雄和敌人、冷却、HP、生成器、机关、子弹、待发效果、随机状态、已领奖记录。优先精确恢复；损坏时回到最近完整波前快照，替换未提交的临时奖励。输入指针永不恢复。版本不兼容时结清已完成波次并退回营地。
+**K06a 实现。** 存档在 user://save（game/data/save.json：dir、file、magic、content、ledger_keep、settled_keep），代码在 game/src/meta/save_store.gd（文件）与 profile.gd（内容与迁移，纯逻辑）。
+- 文件 profile.sav：首行 `KESTREL-SAVE <正文 SHA-256> <正文字节数>`，其后为正文 JSON。schema 2 正文字段：schema、rev、content、profile_id、team {lead, aids}、xp、wallet {coins, …}、heroes {owned, loans}、gear {owned}、stages {关卡: {stars {clear, hp, time}, first}}、settled（已入账 run_id，保留最近 settled_keep 条）、ledger（收据 {run, stage, outcome, coins, xp, first, first_key}，保留最近 ledger_keep 条）。上方示例记为 schema 1（纯 JSON、无首行）。
+- 提交：写 profile.tmp → 重读校验首行、哈希与 rev → 复制当前 profile.sav 为 profile.bak → 把 profile.tmp 改名覆盖 profile.sav。任一步被杀，磁盘上至少有一份完整文件；启动读 .sav、.tmp、.bak，取校验通过且 rev 最高的一份，完整的 .tmp 视为已提交并补完改名，半截 .tmp 直接删除（不算坏档）。写失败时文件保持上一版，内存中的进度保留，结算页显示“保存失败，下一局开始前会再试”，下一局开打前重写。未做 fsync，断电级别的持久性未保证。
+- 坏档：.sav 首行、长度、哈希、JSON 或字段（负数、类型不对等）不通过即视为损坏，改名为 profile.sav.bad-n 保留，不删除；有完整的 .bak/.tmp 时用它并提示“已恢复到最近一次完整保存”，都不可用时新建档并提示“已另存旧文件并重新开始”。提示是开局前的面板，点“知道了”或返回键后才开始计时。存档里的编队不再合法（内容更新删了英雄等）时换回默认编队并提示，金币等其余内容照常读取。
+- 版本：migrate() 逐级升级（目前 1 → 2），不认识的字段原样带过，不补余额；schema 1 的星章若只存数量，1 颗以上只能证明“通关”，3 颗为三项全有，2 颗只保留“通关”。原文件首次迁移时另存为 profile.schema1。存档 schema 高于本版本时不改动、不移动该文件，本次启动不保存并提示。
+- 未做：上文第 3 条（波前 / 强化后 / 切后台的局内快照与 active_run）。局中被杀或退出时本局不入账，回到开局前的完整状态。
+
 4. 招募在播放前持久化结果。取消演出不能取消已完成交易。未写成功时保留旧版本，提示重试。测试档与正式档分开；不可迁移调试货币至生产。
 
 ### 线上边界，仅 M4

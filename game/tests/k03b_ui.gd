@@ -450,6 +450,7 @@ func test_bundled_font(names: Array, picked: String):
 func test_view_layers():
     DirAccess.remove_absolute("user://k03b_settings.cfg")
     var view = load("res://scenes/battle.tscn").instantiate()
+    view.save_dir = ""   # K06a: in-memory profile, never the player's save
     view.manual = true
     view.settings_path = "user://k03b_settings.cfg"
     root.add_child(view)

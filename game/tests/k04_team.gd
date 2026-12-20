@@ -209,6 +209,7 @@ func test_avatars_for_team():
 
 func test_view_prepare_and_skills():
     var view = load("res://scenes/battle.tscn").instantiate()
+    view.save_dir = ""   # K06a: in-memory profile, never the player's save
     view.manual = true
     root.add_child(view)
     var f = view.flow
