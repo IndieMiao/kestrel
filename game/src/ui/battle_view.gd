@@ -5,12 +5,14 @@ extends Node2D
 # Layer order follows docs/05 (far to near): ground, decals, rally circle, danger fill,
 # red hatching, units sorted by foot y, skills, telegraph outlines, numbers, HUD, panels.
 # Enemy telegraph hatching and outlines are therefore always above the engage circle.
+# K03d: plays synthesized cues (src/ui/sfx.gd) on a small pool of AudioStreamPlayers.
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const BattleFx = preload("res://src/ui/battle_fx.gd")
 const Shapes = preload("res://src/ui/shapes.gd")
 const Ground = preload("res://src/battle/ground.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
 const UiFont = preload("res://src/ui/ui_font.gd")
+const Sfx = preload("res://src/ui/sfx.gd")
 
 const LAYERS := ["ground", "decals", "rally_circle", "danger_fill", "warn_stripes", "units", "skills",
     "warn_outline", "numbers", "hud", "overlay"]
@@ -30,17 +32,31 @@ const HERO_LETTER := {"bruno": "B", "penny": "P", "nick": "N", "astra": "A"}
 var flow
 var fx
 var font: Font
+var sfx
+var voices: Array = []         # AudioStreamPlayer pool, round robin
+# The headless Dummy driver never mixes, so started playbacks would leak at exit; there the
+# voices only get their streams.
+var audible: bool = AudioServer.get_driver_name() != "Dummy"
 var manual := false            # headless tests call tick() themselves
+var settings_path: String = BattleFlow.SETTINGS_PATH   # tests point this elsewhere before _ready
 var draw_count := 0
 var layer_log: Array = []      # layers drawn in the last frame, in order
 var _cfg: Dictionary
 var _still_ticks := 0
 var _last_center := Vector2.INF
+var _voice := 0
+var _result_cued := 0          # flow.runs whose result cue has played
 
 func _ready():
-    flow = BattleFlow.new()
+    flow = BattleFlow.new({}, {}, settings_path)
     fx = BattleFx.new(flow.ui.fx, flow.sim.hz)
-    font = UiFont.make(flow.ui.font_names)
+    sfx = Sfx.new({}, flow.sim.hz)
+    for i in range(int(sfx.cfg.voices)):
+        var v := AudioStreamPlayer.new()
+        v.volume_db = float(sfx.cfg.volume_db)
+        add_child(v)
+        voices.append(v)
+    font = UiFont.make(flow.ui.font_names, flow.ui.font_file)
     get_tree().quit_on_go_back = false
 
 # ---- time ----
@@ -55,6 +71,7 @@ func _process(_delta):
 func tick(delta: float):
     var ev: Array = flow.advance(delta)
     fx.consume(flow.sim, ev)
+    _cue(ev)
     var c: Vector2 = flow.sim.center
     if c.is_equal_approx(_last_center):
         _still_ticks += 1 if flow.overlay == "" else 0
@@ -87,8 +104,30 @@ func press(p: Vector2, id: int) -> String:
     var what: String = flow.press(p, id)
     if flow.runs != runs:
         fx.clear()
+        sfx.clear()
         _still_ticks = 0
+    if what == "sfx" and not flow.sfx_on:
+        for v in voices:
+            v.stop()
+    _cue([])
     return what
+
+# ---- sound ----
+
+func _cue(ev: Array):
+    sfx.enabled = flow.sfx_on
+    var ids: Array = sfx.cues(ev)
+    if flow.overlay == "result" and _result_cued != flow.runs:
+        _result_cued = flow.runs
+        var r: String = sfx.result_cue(str(flow.result_model().outcome), flow.sim.tick_count)
+        if r != "":
+            ids.append(r)
+    for id in ids:
+        var v: AudioStreamPlayer = voices[_voice]
+        _voice = (_voice + 1) % voices.size()
+        v.stream = sfx.stream(id)
+        if audible:
+            v.play()
 
 func _notification(what):
     if flow == null:
@@ -525,6 +564,7 @@ func _layer_overlay():
             var b: Dictionary = flow.ui.layout.panel_buttons
             button(BattleFlow.rect(b.resume), flow.text("resume"))
             button(BattleFlow.rect(b.lift), flow.text("lift_on") if flow.lift_mode else flow.text("lift_off"))
+            button(BattleFlow.rect(b.sfx), flow.text("sfx_on") if flow.sfx_on else flow.text("sfx_off"))
             button(BattleFlow.rect(b.retry), flow.text("retry"))
             button(BattleFlow.rect(b.quit), flow.text("quit"))
         "confirm":

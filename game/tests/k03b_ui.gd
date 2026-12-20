@@ -4,6 +4,8 @@ extends SceneTree
 # toggle, next wave button, defeat hints, effect bookkeeping, telegraph hatching geometry
 # and the drawing layer order (hatching above the engage circle). K03c: UI font pick skips
 # system font files without readable outlines and falls back to the Godot default.
+# K03d: the bundled Noto Sans SC subset comes first and by itself covers every character
+# in game/data and game/src, so machines without a Chinese system font show no boxes.
 #   godot --headless --path game --script res://tests/k03b_ui.gd
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const BattleFx = preload("res://src/ui/battle_fx.gd")
@@ -92,10 +94,10 @@ func test_layout():
         check(screen.encloses(rects[k]), "%s inside the 720x1280 screen" % k)
     check(rects.top_bar.encloses(rects.pause) and rects.pause.size.x >= 96 and rects.pause.size.y >= 96, "pause button 96 px (48 dp) in the top bar")
     check(rects.next_wave.size.y >= 96, "next wave button 96 px tall")
-    for k in ["pb_resume", "pb_lift", "pb_retry", "pb_quit", "cb_yes", "cb_no"]:
+    for k in ["pb_resume", "pb_lift", "pb_sfx", "pb_retry", "pb_quit", "cb_yes", "cb_no"]:
         check(rects.panel.encloses(rects[k]) and rects[k].size.y >= 96, "%s inside the panel, 96 px tall" % k)
     check(rects.result_panel.encloses(rects.result_retry), "retry inside the result panel")
-    var pb := ["pb_resume", "pb_lift", "pb_retry", "pb_quit"]
+    var pb := ["pb_resume", "pb_lift", "pb_sfx", "pb_retry", "pb_quit"]
     for i in range(pb.size()):
         for j in range(i + 1, pb.size()):
             check(not rects[pb[i]].intersects(rects[pb[j]]), "%s and %s do not overlap" % [pb[i], pb[j]])
@@ -377,12 +379,82 @@ func test_font():
             print("K03C_FONT no Chinese glyphs in ", picked, "; ui.json text would use fallback or show boxes")
     check(font.get_string_size("第 1/4 波 · 生命 300/300").x > 0, "UI font measures Chinese text")
     print("K03C_FONT picked=", picked if picked != "" else "<godot default>", " path=", OS.get_system_font_path(picked) if picked != "" else "")
+    test_bundled_font(names, picked)
+
+# ---- K03d bundled font ----
+
+# Every non-ASCII character in res://data/*.json and res://src/**/*.gd, plus printable ASCII.
+func ui_chars() -> String:
+    var seen := {}
+    for c in range(0x20, 0x7F):
+        seen[char(c)] = true
+    var files: Array = []
+    for f in DirAccess.get_files_at("res://data"):
+        if f.ends_with(".json"):
+            files.append("res://data/" + f)
+    var dirs := ["res://src"]
+    while not dirs.is_empty():
+        var d: String = dirs.pop_back()
+        for sub in DirAccess.get_directories_at(d):
+            dirs.append(d + "/" + sub)
+        for f in DirAccess.get_files_at(d):
+            if f.ends_with(".gd"):
+                files.append(d + "/" + f)
+    for path in files:
+        for c in FileAccess.get_file_as_string(path):
+            if c.unicode_at(0) > 0x7E:
+                seen[c] = true
+    var out := ""
+    for c in seen:
+        out += c
+    return out
+
+func test_bundled_font(names: Array, picked: String):
+    var ui := BattleFlow.load_ui()
+    var file: String = ui.font_file
+    var dir := file.get_base_dir()
+    check(FileAccess.file_exists(file) and file.begins_with("res://assets/fonts/"), "bundled font in the repo: " + file)
+    check(FileAccess.get_file_as_string(dir + "/OFL.txt").contains("SIL Open Font License"), "OFL license next to the font")
+    check(FileAccess.get_file_as_string(file + ".import").contains("importer=\"keep\""), "font kept as a raw file for export")
+    var own := UiFont.bundled(file)
+    check(own != null and own.get_font_name().begins_with("Noto Sans SC"), "bundled font loads")
+    if own == null:
+        return
+    # Coverage by the bundled font alone (a fresh FontFile has no fallbacks), so the result
+    # is the same on machines with or without a Chinese system font.
+    var chars := ui_chars()
+    var missing := ""
+    for c in chars:
+        if c.strip_edges() != "" and not own.has_char(c.unicode_at(0)):
+            missing += c
+    check(chars.length() > 300 and missing == "", "bundled font covers %d UI characters, missing: %s" % [chars.length(), missing])
+    for c in "红隼暂停继续音效胜利失败破甲躲开":
+        check(own.has_char(c.unicode_at(0)), "bundled font has " + c)
+    check(own.get_string_size("第 1/4 波 · 生命 300/300", HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x > 200, "bundled font measures Chinese text")
+    # Bundled first; the system pick (if any) and the Godot default follow as fallbacks.
+    var font: Font = UiFont.make(names, file)
+    check(font is FontFile and font.get_font_name() == own.get_font_name(), "UI font is the bundled one")
+    var fb: Array = font.fallbacks
+    check(not fb.is_empty() and fb[-1] == ThemeDB.fallback_font, "Godot default font is the last fallback")
+    if picked != "":
+        check(fb.size() == 2 and fb[0] is SystemFont and Array(fb[0].font_names) == [picked], "system pick is the first fallback")
+    else:
+        check(fb.size() == 1, "no system pick: only the Godot default behind the bundled font")
+    # Missing bundled file -> the K03c system pick, unchanged.
+    check(UiFont.bundled("res://assets/fonts/missing.ttf") == null and UiFont.bundled("") == null, "missing bundled font -> null")
+    var sys: Font = UiFont.make(names, "res://assets/fonts/missing.ttf")
+    check((sys is SystemFont and Array(sys.font_names) == [picked]) if picked != "" else sys == ThemeDB.fallback_font,
+        "missing bundled font falls back to the system pick")
+    print("K03D_FONT bundled=", own.get_font_name(), " file=", file, " covers=", chars.length(), " fallback=", picked if picked != "" else "<godot default>")
 
 func test_view_layers():
+    DirAccess.remove_absolute("user://k03b_settings.cfg")
     var view = load("res://scenes/battle.tscn").instantiate()
     view.manual = true
+    view.settings_path = "user://k03b_settings.cfg"
     root.add_child(view)
     var f = view.flow
+    check(view.font is FontFile and view.font.get_font_name().begins_with("Noto Sans SC"), "battle scene draws with the bundled font")
     check(until(f, func(x): return x.sim.warnings().any(func(w): return w.shape != "spawn"), 900), "an enemy telegraph is up")
     await process_frame
     await process_frame
@@ -393,10 +465,11 @@ func test_view_layers():
     check(at.call("warn_stripes") < at.call("units") and at.call("units") < at.call("warn_outline"), "outline above units")
     check(at.call("numbers") < at.call("hud") and at.call("hud") < at.call("overlay"), "HUD and panels on top")
     # Every overlay draws without script errors.
-    for step in ["pause", "lift", "confirm", "cancel", "quit_confirm", "result"]:
+    for step in ["pause", "lift", "sfx", "confirm", "cancel", "quit_confirm", "result"]:
         match step:
             "pause": view.press(center(f.ui.layout.pause), 1)
             "lift": view.press(center(f.ui.layout.panel_buttons.lift), 1)
+            "sfx": view.press(center(f.ui.layout.panel_buttons.sfx), 1)
             "confirm": view.press(center(f.ui.layout.panel_buttons.retry), 1)
             "cancel": view.press(center(f.ui.layout.confirm_buttons.no), 1)
             "quit_confirm": view.press(center(f.ui.layout.panel_buttons.quit), 1)
@@ -404,5 +477,6 @@ func test_view_layers():
         var n: int = view.draw_count
         await process_frame
         check(view.draw_count > n, "frame drawn after " + step)
-    check(f.overlay == "result", "panels walked to the result")
+    check(f.overlay == "result" and not f.sfx_on, "panels walked to the result")
     view.free()
+    DirAccess.remove_absolute("user://k03b_settings.cfg")
