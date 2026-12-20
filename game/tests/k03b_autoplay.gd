@@ -61,7 +61,7 @@ func run():
         m1.first_clear_name, stats.presses, stats.next_wave, view.draw_count])
     await shot("result_1")
     # Field press on the result is swallowed; "重试" starts a fresh run.
-    check(view.press(Vector2(360, 900), 0) == "blocked", "result panel blocks field presses")
+    check(view.press(Vector2(360, 860), 0) == "blocked", "result panel blocks field presses")
     check(flow.result_buttons().has("next") == (m1.outcome == "victory"), "next stage offered after the 1-1 win")
     check(tap_rect(flow.result_buttons().retry) == "retry", "retry button")
     check(flow.runs == 2 and flow.overlay == "" and flow.sim.tick_count == 0 and flow.sim.team_hp == flow.sim.max_hp,

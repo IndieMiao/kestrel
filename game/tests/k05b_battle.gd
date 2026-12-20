@@ -447,7 +447,8 @@ func test_flow_stars_and_map():
     check(nodes[0].unlocked and not nodes[1].unlocked and not nodes[2].unlocked, "1-2, 1-3 locked before any win")
     check(f.press(center(nodes[1].rect), 0) == "locked" and f.overlay == "map", "locked stage cannot start")
     check(f.press(Vector2(20, 20), 0) == "blocked" and f.step().is_empty(), "map swallows other presses and holds time")
-    check(f.back() == "none" and f.overlay == "map", "back does nothing on the map")
+    check(f.back() == "back" and f.overlay == "result", "back from the map returns to the result")
+    check(f.press(center(f.result_buttons().map), 0) == "map", "map again")
     check(f.press(center(nodes[0].rect), 0) == "stage:pine_01" and f.overlay == "" and f.sim.tick_count == 0, "map starts 1-1")
     # 1-1 win with HP and time stars missing.
     win(f, 120, 4800)

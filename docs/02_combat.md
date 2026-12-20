@@ -30,6 +30,8 @@
 
 **K03a 实现与新增字段。** 战斗模拟在 game/src/battle/battle_sim.gd（继承 squad_sim.gd，仍是整数帧 RefCounted，不读渲染），关卡展开在 battle_content.gd。技能数值放在新文件 game/data/skills.json：按英雄给出 lead / assist 的 skill_id，运行时只按 ID 分派，不解析 roster.json 的说明文字。battle.json 新增：guard_front_deg 120、guard_face_lock 1.2（盾兵转向后锁朝向秒数）、next_wave_min_gap 4、spawn_safe_dist 100、spawn_safe_sec 0.8、spawn_order、wave_choice（after_wave 2；rush 普攻间隔 ×0.85；regroup 回复 25% 最大生命并加 25 临时盾，shield_sec 0 表示不随时间消失）；每类敌人补 shape（circle 带 radius，line 带 length、width、charge_speed 760）与 guard 的 shield；barrel 补 trigger 55（英雄脚点接近距离）与 hit_radius 18（友方扫掠判定的桶半径）。progression.json 新增 damage_per_level 0.02 与 star_damage（目前只有 1 星 1.0）。敌人预警以 warn 事件和 warnings() 输出，含 attack_id、形状、锁定落点或线段、开始与结束帧、伤害；伤害事件带 root_id、source_id、target_id、tag、tick、impact。1-1 首版只实现本关用到的布鲁诺主将回旋盾、佩妮挂弹与尼克破甲补雷三项技能及双翼徽记回程双道；弓手与食人魔只有数值和形状，行为留给 K05。
 
+**K04 实现与数据变更。** follow.json 把属性与位置拆开：`slots` 只剩三格位置（lead (0,-72)、left (-82,42)、right (82,42)），`heroes` 按英雄 ID 给普攻属性（补阿斯特拉 400 / 165 / 18 / 0.70 秒、远程），`team` 为默认阵容（布鲁诺主将、佩妮左援、尼克右援）。模拟按阵容把英雄数据放进对应槽位，换主将只换数据、不换槽位；援军空缺时该格不出人。编队规则与阵营在新文件 game/data/team.json（援军上限 2、双人阵营与三人队旗门槛、三阵营双人效果与名称、开局拥有与借用、可选英雄），校验在 game/src/meta/team_rules.gd，拥有与借用在 game/src/meta/roster_state.gd。skills.json 补齐四人主将技与援技：布鲁诺 bruno_guard（guard_shield）、佩妮 penny_bounce_bomb（bounce_bomb）、尼克 nick_arc 与阿斯特拉 astra_hammer（同一 chain 种类，target 分别为 nearest、fresh）、阿斯特拉 astra_aftershock（aftershock，needs_lead_tag 为 blast）；每条带显示用 name，主将技带 tags（break、blast、jump），用于阵营“受益”判定和援技能否触发。运行时仍只按 ID 与 kind 分派。
+
 ## 伤害和反馈
 
 - 队伍共用 300 HP，临时护盾先扣。三人始终都在场。同一攻击命中两名英雄只结一次，以 attack_id + team_id 去重。敌人锁定最近英雄，预警开始后固定落点，结算时检查英雄脚点是否仍在范围内。远离红区即可躲开。
