@@ -39,6 +39,7 @@ func run():
     var main: String = ProjectSettings.get_setting("application/run/main_scene")
     check(main == "res://scenes/battle.tscn", "main scene is the 1-1 battle")
     view = load(main).instantiate()
+    view.save_dir = ""   # K06a: in-memory profile, never the player's save
     view.manual = true
     root.add_child(view)
     flow = view.flow

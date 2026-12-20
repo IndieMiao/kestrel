@@ -47,6 +47,7 @@ var voices: Array = []         # AudioStreamPlayer pool, round robin
 var audible: bool = AudioServer.get_driver_name() != "Dummy"
 var manual := false            # headless tests call tick() themselves
 var settings_path: String = BattleFlow.SETTINGS_PATH   # tests point this elsewhere before _ready
+var save_dir: String = BattleFlow.SAVE_DIR             # K06a profile folder; "" keeps it in memory
 var sprites_path: String = HeroSprites.CONFIG_PATH      # likewise
 var draw_count := 0
 var layer_log: Array = []      # layers drawn in the last frame, in order
@@ -57,7 +58,7 @@ var _voice := 0
 var _result_cued := 0          # flow.runs whose result cue has played
 
 func _ready():
-    flow = BattleFlow.new({}, {}, settings_path)
+    flow = BattleFlow.new({}, {}, settings_path, save_dir)
     fx = BattleFx.new(flow.ui.fx, flow.sim.hz)
     sfx = Sfx.new({}, flow.sim.hz)
     sprites = HeroSprites.new(HeroSprites.load_config(sprites_path), flow.sim.hz)
@@ -703,6 +704,14 @@ func _layer_overlay():
             _map()
         "prepare":
             _prepare_panel()
+        "notice":
+            _dim()
+            var r: Rect2 = flow.layout("notice_panel")
+            draw_rect(r, C_PANEL)
+            draw_rect(r, C_BTN_EDGE, false, 3)
+            draw_multiline_string(font, r.position + Vector2(40, 110), flow.notice_text(), HORIZONTAL_ALIGNMENT_CENTER,
+                r.size.x - 80, 32, -1, Color("ffc865"))
+            button(flow.layout("notice_ok"), flow.text("notice_ok"), 34)
 
 func _dim():
     draw_rect(Rect2(0, 0, 720, 1280), Color(0, 0, 0, 0.5))
@@ -745,6 +754,8 @@ func _result_panel():
         center_label(Rect2(x, y + 580, r.size.x, 36), flow.text("worst") % [m.worst_name, m.worst_damage], 22, Color("cfe3f5"))
     if m.hint != "":
         center_label(Rect2(x, y + 620, r.size.x, 36), m.hint, 24, Color("ffc865"))
+    if m.save_failed:
+        center_label(Rect2(x, y + 665, r.size.x, 36), flow.text("save_failed"), 24, Color("ff9c8a"))
     var buttons: Dictionary = flow.result_buttons()
     button(buttons.retry, flow.text("retry"), 34)
     button(buttons.map, flow.text("map"), 34)
@@ -774,6 +785,7 @@ func _map():
         draw_rect(Rect2(8 + i * 60, 140, 34, 16), Color("a59c8f"))
     draw_rect(Rect2(318, 170, 84, 70), Color("4a2f1f"))
     center_label(BattleFlow.rect(L.map_title), flow.text("map_title"), 44, Color("ffc865"))
+    center_label(BattleFlow.rect(L.map_wallet), flow.wallet_line(), 28, Color("ffd166"))
     var nodes: Array = flow.map_model()
     for i in range(nodes.size() - 1):
         draw_dashed_line(nodes[i].rect.get_center(), nodes[i + 1].rect.get_center(), Color("6f9ac0"), 6, 18)

@@ -16,14 +16,24 @@ extends RefCounted
 # The team cannot change during a battle; a new team starts a fresh run.
 # K03d: the pause panel's sound toggle is kept in a ConfigFile (settings_path), so it
 # survives a restart.
+# K06a: the profile (team, coins, XP, first clears, best stars, settlement ledger) is kept
+# by SaveStore under save_dir (BattleFlow.new(..., "") keeps it in memory for tests).
+# Each run gets a run_id; the result books it once (Profile.settle), the first clear badge
+# once per stage. Retry or quit from the pause panel settle the run as a defeat that keeps
+# kill and wave gold, as the confirm text says. A failed write keeps the live state, shows
+# a line on the result and is tried again before the next run. A damaged or newer save
+# opens the "notice" overlay before the first battle.
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const RosterState = preload("res://src/meta/roster_state.gd")
 const TeamRules = preload("res://src/meta/team_rules.gd")
 const Campaign = preload("res://src/meta/campaign.gd")
+const Profile = preload("res://src/meta/profile.gd")
+const SaveStore = preload("res://src/meta/save_store.gd")
 const SLOT_KEYS := ["lead", "left", "right"]
 const SETTINGS_PATH := "user://settings.cfg"
+const SAVE_DIR := "user://save"
 
 var data: Dictionary
 var ui: Dictionary
@@ -35,7 +45,12 @@ var lift_mode := true
 var sfx_on := true
 var settings_path := SETTINGS_PATH
 var stage_id := ""
-var first_cleared := {}           # stage id -> true once its first clear reward was shown
+var store                         # SaveStore (K06a)
+var profile := {}                 # live profile body; the file holds the last committed rev
+var save_notice := ""             # "" | recovered | reset | newer | team, shown once at start
+var save_dirty := false           # the live profile has changes the last write did not keep
+var run_id := ""
+var receipt := {}                 # this run's ledger entry once settled
 var runs := 0
 var team_damage_by_unit := {}     # unit id -> damage taken this run (after shield)
 var hero_names := {}              # hero id -> display name (roster.json)
@@ -55,7 +70,7 @@ static func load_ui(path := "res://data/ui.json") -> Dictionary:
 static func rect(a: Array) -> Rect2:
     return Rect2(a[0], a[1], a[2], a[3])
 
-func _init(content: Dictionary = {}, ui_cfg: Dictionary = {}, settings := SETTINGS_PATH):
+func _init(content: Dictionary = {}, ui_cfg: Dictionary = {}, settings := SETTINGS_PATH, save_dir := ""):
     data = content if not content.is_empty() else Content.load_all()
     ui = ui_cfg if not ui_cfg.is_empty() else load_ui()
     lift_mode = bool(ui.lift_default)
@@ -67,7 +82,48 @@ func _init(content: Dictionary = {}, ui_cfg: Dictionary = {}, settings := SETTIN
         heroes_info[h.id] = h
     roster = RosterState.new(data)
     campaign = Campaign.new(ui.stage_order)
+    store = SaveStore.new(save_dir)
+    var opened: Dictionary = store.open_profile(data, new_id.bind("p"))
+    profile = opened.body
+    save_notice = str(opened.notice)
+    _apply_profile()
     new_run()
+    if save_notice != "":
+        overlay = "notice"
+
+static func new_id(prefix: String) -> String:
+    return prefix + "-" + Crypto.new().generate_random_bytes(8).hex_encode()
+
+# Roster, team and campaign stars from the profile. A saved team that no longer passes
+# TeamRules (content changed) falls back to the default team and says so.
+func _apply_profile():
+    roster.owned = profile.heroes.owned.duplicate(true)
+    roster.loans = profile.heroes.loans.duplicate(true)
+    if not roster.set_team(profile.team).ok:
+        var r: Dictionary = roster.set_team(data.follow.team)
+        profile = Profile.with_team(profile, roster.team)
+        if save_notice == "":
+            save_notice = "team"
+        if not r.ok:
+            push_warning("default team is not valid for the saved heroes")
+    for id in profile.stages:
+        campaign.best[id] = Profile.stars(profile, id)
+
+# Writes the live profile as the next rev. False keeps save_dirty for a later try.
+func save() -> bool:
+    var w: Dictionary = store.commit(profile)
+    if w.ok:
+        profile = w.body
+        save_dirty = false
+    else:
+        save_dirty = true
+    return w.ok
+
+func coins() -> int:
+    return int(profile.wallet.coins)
+
+func xp_total() -> int:
+    return int(profile.xp)
 
 func layout(key: String) -> Rect2:
     return rect(ui.layout[key])
@@ -75,13 +131,17 @@ func layout(key: String) -> Rect2:
 func text(key: String) -> String:
     return str(ui.text[key])
 
-# True while this session has not yet shown the stage's first clear reward.
+# True while the profile has not yet booked the stage's first clear reward.
 func first_clear_open(id := "") -> bool:
-    return not first_cleared.has(id if id != "" else stage_id)
+    return not Profile.first_done(profile, id if id != "" else stage_id)
 
 func new_run(id := ""):
     if id != "":
         stage_id = id
+    if save_dirty:
+        save()
+    run_id = new_id("run")
+    receipt = {}
     sim = BattleSim.new(data, stage_id, {"first_clear": first_clear_open(), "team": roster.team})
     input = RallyInput.new(sim, layout("field"))
     input.set_lift_mode(lift_mode)
@@ -127,11 +187,29 @@ func _open_result():
     confirm_action = ""
     input.clear()
     var before: Dictionary = campaign.stars_of(stage_id)
+    _settle()
     var best: Dictionary = campaign.record(stage_id, sim.stars())
     _result = _build_result()
     _result.merge({"best_before": before, "best": best, "best_count": Campaign.count(best)}, true)
-    if sim.outcome == "victory" and sim.first_clear_reward != "" and bool(ui.first_clear_once_per_session):
-        first_cleared[stage_id] = true
+
+# Books the finished run once (run_id) and writes the profile. Opening the result again,
+# the map and back, or a replayed settle all read the same receipt.
+func _settle() -> Dictionary:
+    if not receipt.is_empty():
+        return receipt
+    var s: Dictionary = Profile.settle(profile, run_id, sim.result(), str(sim.stage.get("reward", "")), store.cfg)
+    receipt = s.receipt
+    if not s.duplicate:
+        profile = s.body
+        save()
+    return receipt
+
+# Retry or quit from the pause panel: the run ends as a defeat keeping kill and wave gold.
+func _abandon():
+    sim.resume()
+    sim.quit_battle()
+    sim.drain_events()
+    _settle()
 
 # ---- input ----
 
@@ -154,6 +232,11 @@ func press(p: Vector2, id: int) -> String:
             if rect(ui.layout.result_team).has_point(p):
                 open_prepare()
                 return "team"
+            return "blocked"
+        "notice":
+            if layout("notice_ok").has_point(p):
+                overlay = ""
+                return "notice_ok"
             return "blocked"
         "map":
             for n in map_model():
@@ -236,6 +319,9 @@ func back() -> String:
         "prepare", "map":
             overlay = "result"
             return "back"
+        "notice":
+            overlay = ""
+            return "notice_ok"
         "pause":
             resume()
             return "resume"
@@ -276,6 +362,8 @@ func set_sfx(on: bool):
     c.save(settings_path)
 
 func retry():
+    if sim.outcome == "":
+        _abandon()
     new_run()
 
 # Stage after this one in ui.json stage_order, offered only after a victory; "" otherwise.
@@ -335,11 +423,16 @@ func map_model() -> Array:
 
 # Voluntary exit settles as a defeat and shows the result.
 func quit():
-    sim.resume()
-    sim.quit_battle()
-    sim.drain_events()
+    _abandon()
     overlay = ""
     _open_result()
+
+# Map footer: the profile's coins and XP.
+func wallet_line() -> String:
+    return text("map_wallet") % [coins(), xp_total()]
+
+func notice_text() -> String:
+    return text("save_" + save_notice) if save_notice != "" else ""
 
 # ---- prepare screen (K04): pick lead and two aids from the selectable heroes ----
 
@@ -415,6 +508,8 @@ func start_team() -> String:
     if not r.ok:
         notice = reason_text(r)
         return "rejected"
+    profile = Profile.with_team(profile, roster.team)
+    save()
     new_run()
     return "start"
 
@@ -563,17 +658,21 @@ func _build_result() -> Dictionary:
     var reason_text := text("reason_" + r.reason)
     if r.reason == "clear" and ui.get("stage_clear", {}).has(stage_id):
         reason_text = str(ui.stage_clear[stage_id])
+    # The first clear shown is what the profile booked, not the run's own preview.
+    var first := str(receipt.get("first", ""))
     var first_name := ""
-    if r.first_clear != "":
+    if first != "":
         for g in data.progression.gear:
-            if g[0] == r.first_clear:
+            if g[0] == first:
                 first_name = g[1]
     return {
         "outcome": r.outcome, "reason": r.reason, "title": text(r.outcome), "reason_text": reason_text,
         "stage": stage_id, "stage_label": stage_label(), "next": next_stage_id(),
         "time": r.time, "hp": r.hp, "max_hp": sim.max_hp, "kills": r.kills, "total": total,
-        "gold": r.gold, "kill_gold": kill_gold, "wave_gold": wave_gold, "win_gold": win_gold, "xp": r.xp,
-        "first_clear": r.first_clear, "first_clear_name": first_name,
+        "gold": int(receipt.get("coins", r.gold)), "kill_gold": kill_gold, "wave_gold": wave_gold, "win_gold": win_gold,
+        "xp": int(receipt.get("xp", r.xp)),
+        "first_clear": first, "first_clear_name": first_name,
+        "run_id": run_id, "save_failed": save_dirty, "coins_total": coins(), "xp_total": xp_total(),
         "worst_unit": worst, "worst_damage": worst_dmg,
         "worst_name": str(ui.unit_names.get(worst, worst)), "hint": hint,
         "stars": r.stars, "star_labels": star_labels(),

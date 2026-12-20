@@ -328,6 +328,29 @@ class Validation(unittest.TestCase):
         self.assertTrue(font.is_file() and font.read_bytes()[:4]==b'\x00\x01\x00\x00','font_file is a TrueType file')
         self.assertIn('SIL Open Font License',(font.parent/'OFL.txt').read_text(encoding='utf-8'))
         self.assertIn('importer="keep"',(font.parent/(font.name+'.import')).read_text(encoding='utf-8'))
+        # K06a: save notices, the map wallet line and the notice panel; the session-only first
+        # clear switch is gone (the profile books first clears).
+        self.assertNotIn('first_clear_once_per_session',u)
+        for k in ('recovered','reset','newer','team','failed'):
+            self.assertTrue(t['save_'+k],k)
+        self.assertTrue(t['notice_ok'])
+        self.assertEqual(t['map_wallet'].count('%d'),2)
+        np,ok=L['notice_panel'],L['notice_ok']
+        self.assertTrue(inside(np) and ok[2]>=96 and ok[3]>=96,'notice button at least 48 dp')
+        self.assertTrue(np[0]<=ok[0] and ok[0]+ok[2]<=np[0]+np[2] and np[1]<=ok[1] and ok[1]+ok[3]<=np[1]+np[3],'知道了 inside the notice panel')
+        self.assertTrue(inside(L['map_wallet']))
+        for r in L['map_nodes'].values():
+            self.assertTrue(r[1]+r[3]<=L['map_wallet'][1],'map wallet line below the stage nodes')
+    def test_save(self):
+        # K06a save.json: where and how the profile file is written (docs/07 持久化).
+        c=read('save')
+        self.assertEqual(set(c),{'content','dir','file','magic','ledger_keep','settled_keep'})
+        self.assertTrue(c['dir'].startswith('user://'),'saves live under user://')
+        self.assertRegex(c['file'],r'^[a-z][a-z0-9_]*$')
+        self.assertRegex(c['magic'],r'^[A-Z][A-Z0-9-]*$')
+        self.assertRegex(c['content'],r'^\d+\.\d+\.\d+$')
+        self.assertTrue(isinstance(c['ledger_keep'],int) and c['ledger_keep']>=8)
+        self.assertTrue(isinstance(c['settled_keep'],int) and c['settled_keep']>=c['ledger_keep'],'every booked receipt stays deduplicated')
     def test_sprites(self):
         # K08a: one installed set per follow.json hero, five contract actions, unmirrored eight rows.
         s=read('sprites')

@@ -380,6 +380,7 @@ func test_fallback_scene():
     fa.close()
     DirAccess.remove_absolute("user://k08_settings.cfg")
     var view = load("res://scenes/battle.tscn").instantiate()
+    view.save_dir = ""   # K06a: in-memory profile, never the player's save
     view.manual = true
     view.settings_path = "user://k08_settings.cfg"
     view.sprites_path = cfg_path

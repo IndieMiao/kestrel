@@ -144,6 +144,7 @@ func test_settings():
 
 func make_view():
     var view = load("res://scenes/battle.tscn").instantiate()
+    view.save_dir = ""   # K06a: in-memory profile, never the player's save
     view.manual = true
     view.settings_path = SETTINGS
     root.add_child(view)
