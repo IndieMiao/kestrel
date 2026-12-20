@@ -28,6 +28,8 @@
 
 **K02 实现与 follow.json 字段。** 模拟在 game/src/battle/squad_sim.gd，整数帧步进，配置秒数按 round(秒 × 60) 换算且至少 1 帧；输入在 rally_input.gd，投影在 ground.gd，lab 视图只读状态与事件。新增字段：edge_margin 28（脚点距地图边界下限）、slot_settle 6（槽位 6 u 内记为待机）、separation_radius 34、separation_max_step 4、lock_extra 16、lock_grace_sec 0.25、goal_line_min 24（白点虚线阈值）；每名英雄补 windup（普攻前摇，命中帧前进入强制归队即取消）与 melee；lab 段为实验场 24 个假目标的生成与移动参数，K03 起由 battle.json 取代。
 
+**K03a 实现与新增字段。** 战斗模拟在 game/src/battle/battle_sim.gd（继承 squad_sim.gd，仍是整数帧 RefCounted，不读渲染），关卡展开在 battle_content.gd。技能数值放在新文件 game/data/skills.json：按英雄给出 lead / assist 的 skill_id，运行时只按 ID 分派，不解析 roster.json 的说明文字。battle.json 新增：guard_front_deg 120、guard_face_lock 1.2（盾兵转向后锁朝向秒数）、next_wave_min_gap 4、spawn_safe_dist 100、spawn_safe_sec 0.8、spawn_order、wave_choice（after_wave 2；rush 普攻间隔 ×0.85；regroup 回复 25% 最大生命并加 25 临时盾，shield_sec 0 表示不随时间消失）；每类敌人补 shape（circle 带 radius，line 带 length、width、charge_speed 760）与 guard 的 shield；barrel 补 trigger 55（英雄脚点接近距离）与 hit_radius 18（友方扫掠判定的桶半径）。progression.json 新增 damage_per_level 0.02 与 star_damage（目前只有 1 星 1.0）。敌人预警以 warn 事件和 warnings() 输出，含 attack_id、形状、锁定落点或线段、开始与结束帧、伤害；伤害事件带 root_id、source_id、target_id、tag、tick、impact。1-1 首版只实现本关用到的布鲁诺主将回旋盾、佩妮挂弹与尼克破甲补雷三项技能及双翼徽记回程双道；弓手与食人魔只有数值和形状，行为留给 K05。
+
 ## 伤害和反馈
 
 - 队伍共用 300 HP，临时护盾先扣。三人始终都在场。同一攻击命中两名英雄只结一次，以 attack_id + team_id 去重。敌人锁定最近英雄，预警开始后固定落点，结算时检查英雄脚点是否仍在范围内。远离红区即可躲开。
