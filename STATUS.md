@@ -1,20 +1,29 @@
 # 当前快照 · 交接日 2026-12-20
 
-K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则已合入，K03b 1-1 可玩切片（画面与流程）已交付待审（见下方续作记录），尚未完成 M0。启动 `godot --path game` 直接进入 1-1。下一步按 08 节依赖做 K04（编队与四人主将援技）或 K05（1-2、1-3），K01 离线校验（KES-C-3）并行。工作项定义见 docs/08_delivery.md。
+K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、K01 资产管线离线部分（validate / pack / 占位图集）已合入，K03b 1-1 可玩切片（画面与流程）已交付待审（见下方续作记录），尚未完成 M0。启动 `godot --path game` 直接进入 1-1。下一步按 08 节依赖做 K04（编队与四人主将援技）或 K05（1-2、1-3）；K01 真实供应商部分待授权。工作项定义见 docs/08_delivery.md。
 
 | 状态 | 范围 |
 |---|---|
-| 已运行 | Godot 4.8 stable 无窗口启动、模拟跟随与合成输入测试，Python 数据及概率参考测试，两个资产计划 dry-run。记录见 verification.txt。 |
+| 已运行 | Godot 4.8 stable 无窗口启动、模拟跟随与合成输入测试，Python 数据及概率参考测试，两个资产计划 dry-run。记录见 verification.txt。K01：资产清单校验、图集打包、程序占位图集、Godot 读取图集与动画元数据（tools/test_assets.py、game/tests/asset_pack_smoke.gd）。 |
 | 仅作实验 | squad_lab.tscn（`godot --path game res://squad_lab.tscn`）：720×1280 的 B/P/N 三人物理位置与射程、触摸取消、自动接敌、归队、暂停与重开，24 个无伤目标。保留为跟随回归场景。 |
 | 已运行（K02） | 60 Hz 整数帧模拟模块 game/src/battle/，分离、触摸取消、锁定缓冲、强制归队取消前摇；IN-01、IN-02、IN-03、COM-01 无窗口测试与反向急拖回放回归。 |
 | 已运行（K03a） | game/src/battle/battle_sim.gd：pine_01 四波 27 敌、哥布林／盾兵／突袭兵预警与攻击、火药桶、三人普攻、布鲁诺回旋盾（含双翼回程）、佩妮挂弹、尼克破甲补雷、共用 300 生命与临时盾、第 2 波二选一、下一波、90 秒时限、胜负与金币经验结算；COM-02、COM-03、COM-05 与脚本对局无窗口测试。 |
 | 已运行（K03b） | 主场景 game/scenes/battle.tscn：1-1 几何占位画面、红色斜纹预警（在接敌圈之上）、波次进度、共用生命与护盾、倒计时、暂停面板（继续、指尖模式、重试、退出，重试与退出需确认）、底部三头像冷却与被动进度、下一波按钮、第 2 波二选一面板、胜负结算与奖励预览、重试；无窗口合成触摸从开局打到结算再重试。Xvfb + llvmpipe 软件渲染截图已人工查看（非实体屏幕）。 |
-| 待开发 | K01 真实资产验证。弓手与食人魔行为、装备掉落、存档、营地、酒馆、音频、支付均未接入运行时。正式美术、动画、渲染插值未做。 |
-| 未验证 | 实体屏幕显示、Android / iOS 包、真机手感、低端机性能、资产成本、AI 供应商与立绘插件、留存与收入。 |
+| 待开发 | K01 真实供应商生成与 AI 视觉复核。弓手与食人魔行为、装备掉落、存档、营地、酒馆、音频、支付均未接入运行时。正式美术、动画、渲染插值未做。 |
+| 未验证 | 实体屏幕显示、Android / iOS 包、真机手感、低端机性能、资产成本、AI 供应商与立绘插件、真实样品画质、留存与收入。 |
 
 续作记录格式：日期 / 任务 ID / 改动 / 已跑命令与结果 / 仍待验证 / 下一步。禁止把设计目标当作已完成项。
 
 ## 续作记录
+
+### 2026-12-20 / K00b / 检查工作流 Godot 下载重试（KES-C-7）
+
+- **改动**：.github/workflows/cardigan-check.yml 的 install 步下载参数由 `curl -fsSL --retry 3` 改为 `curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 30`，使连接中断、HTTP/2 流中断（退出码 92）等网络错误也会重试。SHA-512 校验值与校验逻辑、全部步骤名称与顺序（含 Setup Node）、permissions、固定版本 action、persist-credentials 均未改。未改玩法、数据和 tools/。
+- **已跑命令与结果**：
+  - 本地模拟（一次性脚本，按工作流原文提取 install 步，指向本机故意中断连接的服务）：前 2 次连接重置后第 3 次成功并写入 GODOT_BIN；每次都中断时共请求 6 次后以退出码 56 失败且不写 GODOT_BIN；校验值被篡改时 sha512sum 失败且不写 GODOT_BIN；重试后成功但校验值被篡改仍失败；旧参数遇 1 次中断即失败（对照）。
+  - `GODOT_BIN=/srv/cardigan-agent/tools/godot-4.8/godot python3 tools/check.py`：KESTREL BASELINE PASS。
+- **仍待验证**：HTTP/2 流中断未在本地复现（本地服务为 HTTP/1.1，以连接重置代替；--retry-all-errors 对任何传输错误生效）；远程 install 实际耗时与日志以远程预检为准。
+- **下一步**：同上，K01 → K02 → K03。
 
 ### 2026-12-20 / K00 / 导入起步包并接通真实检查
 
@@ -69,6 +78,24 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则已
 - **仍待验证**：画面、手感、真机帧率都没有（本卡只有逻辑）。预警时长与冲锋速度是否可读、盾兵绕后窗口是否合适、原地挂机是否过易，需 K03b 接上画面后实测。装备掉落（每波 30%）、首通以外的局外入账、存档未做（K06）。弓手、食人魔只有数值与形状。主将换人、佩妮／尼克主将技能、布鲁诺援助未实现（K04）。
 - **下一步**：K03b 1-1 可玩切片（KES-C-6）：战斗场景读取 battle_sim 状态与事件，画预警、HUD、波间选择、结算与重试。
 
+### 2026-12-20 / K01 / 资产管线离线部分（KES-C-3）
+
+- **改动**：
+  - 新增 art/contract.json，集中 06 角色资产合同（八向行序 S、SW、W、NW、N、NE、E、SE，五动作帧数与帧率，脚点 0.5,0.82，留边 2 px，attack 第 4 帧接触点，帧文件命名）。plan 改为读取它，输出与改动前逐字节一致。
+  - tools/assets.py 新增 `validate --manifest`、`pack --manifest [--out]`、`synth`；`generate` 默认 dry-run，`--live` 在无供应商时拒绝。全部只用标准库（新增 tools/pngio.py 读写 PNG），不联网、不读凭据，报告均带 `provider_requests: 0`。
+  - validate 检出尺寸不符、全透明帧、贴边像素、缺帧／缺行／缺动作、ID 格式与重复、朝向顺序、帧文件名与槽位不符、重复文件与像素重复、非 RGBA／损坏 PNG、帧数帧率循环接触帧锚点留边与合同不符；每条错误给出文件、字段路径（如 `assets[2].rows[1].frames[3]`）与代码，失败退出码 1。
+  - pack 先校验，失败不写文件；通过后每动作一张图集（列帧、行朝向）与 `<hero>.<route>.anim.json`（行序、格尺寸、pivot、帧率、循环、时长、contact_frame 4 与 contact_time_s、哈希、`review: pending`），默认写到不入库的 art/work/pack/。
+  - 新增 game/src/anim_atlas.gd（表现层读取元数据：格矩形、按时间取帧、接触时间、朝向向量转八向行）和 game/tests/asset_pack_smoke.gd（真实 GDScript 测试，加载 pack 产出的 PNG 图集逐格检查）。
+  - tools/check.py 接入 test_assets.py 与 pixel、render 两条路线的 synth → validate → pack → Godot 读取，临时目录用完即删。docs/06、DECISIONS、README 同步。
+- **已跑命令与结果**：
+  - `python3 tools/test_assets.py`：26 项全部通过（PNG 五种滤波往返、截断与 CRC 损坏、各类错误定位、pack 图集逐像素与留边、CLI 默认 dry-run 与 --live 拒绝、退出码）。人为关掉全透明检查后对应测试失败，已恢复。
+  - `GODOT_BIN=/srv/cardigan-agent/tools/godot-4.8/godot python3 tools/check.py`：退出码 0，输出 ASSET_PIPELINE offline validate+pack OK、两条路线 ASSET_PACK failures=0、SQUAD_LAB / INPUT_LAB failures=0，最后 KESTREL BASELINE PASS，约 15 秒。
+  - 反向：asset_pack_smoke.gd 不带路径时 failures=1；把元数据 S/N 行号互换后 failures=16。
+  - 已查看 synth 生成的 attack 与 down 图集：八行朝向、左手盾、第 4 帧接触亮点符合合同。
+- **未测（标明未测，不得视为通过）**：真实 AI 供应商调用、授权与成本核算（无凭据、未授权，未发生任何外部请求或费用）；真实样品画质、身份一致性与 AI 视觉复核（八向接触表、动画循环）；96 px 基准下脚点漂移 ≤2 px 与武器截断的自动判定（目前只查贴边像素）；渲染路线真实 Blender 输出；图集在真机上的显示与性能；art/benchmark.csv 两行仍为 not_run。
+- **下一步**：K03b 1-1 可玩切片（KES-C-6）。拿到授权与样品后用 validate / pack 补跑 M0，并补脚点漂移检查。
+- **合入基线**：9027586（含 K02、K03a）。check.py 同时跑 K02、K03a 的 Godot 测试与 K01 测试。
+
 ### 2026-12-20 / K03b / 1-1 可玩切片（画面与流程，KES-C-6）
 
 - **启动**：`godot --path game`（Windows 用 `& $env:GODOT_BIN --path game`，或项目管理器导入 game/project.godot 后按 F5）直接进入 1-1「冲出营道」。鼠标左键或单指按住战区拖动集结点；右上暂停；Esc／设备返回键只退一层。跟随实验：`godot --path game res://squad_lab.tscn`。
@@ -86,4 +113,5 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则已
   - Xvfb + Mesa llvmpipe（软件渲染，非实体屏幕）下 `godot --path game --resolution 720x1280 --script res://tests/k03b_autoplay.gd -- --shots <目录>` 截取战斗中、暂停、二选一、结算各帧并人工查看：预警斜纹在圈上、HUD 与面板布局正常、中文字体正常（本机 Noto Sans CJK）。截图作为交付附件。
   - 失败与恢复：首版护盾文字写在生命文字后面，与血条重叠，改为画在血条内右侧；首版测试把“战区按下”的点放在结算页“重试”按钮上，改点后通过。
 - **仍待验证**：实体屏幕显示、真机手感（拖动跟手、上移 96 是否合适、按钮大小）、画面观感（几何占位是否易读、斜纹是否遮挡单位）、真机与低端机帧率均未实测；渲染未插值，高刷屏表现未知；导出包与无中文字体设备的文字显示未验证；无声音。站着不动仍能 66 秒剩 89% 生命通关（K03a 已记录），未调数值。
-- **下一步**：真机或实体屏幕试玩 1-1，记录手感与可读性；K04 编队与四人主将援技、K05 1-2 弓手与 1-3 首领（同时处理“站着不动一样赢”）；K01 离线校验（KES-C-3）并行。
+- **下一步**：真机或实体屏幕试玩 1-1，记录手感与可读性；K04 编队与四人主将援技、K05 1-2 弓手与 1-3 首领（同时处理“站着不动一样赢”）；K01 拿到授权与样品后补跑 M0。
+- **合入基线**：68d3737（含 K01 资产管线离线部分）。合入后 check.py 同时跑 K01、K02、K03a、K03b 全部测试。

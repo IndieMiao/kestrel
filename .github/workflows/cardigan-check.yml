@@ -77,7 +77,7 @@ jobs:
           sum=3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b
           dir="$RUNNER_TEMP/godot-4.8"
           mkdir -p "$dir"
-          curl -fsSL --retry 3 -o "$dir/godot.zip" "$url"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 30 -o "$dir/godot.zip" "$url"
           echo "$sum  $dir/godot.zip" | sha512sum -c -
           unzip -q "$dir/godot.zip" -d "$dir"
           chmod +x "$dir/Godot_v4.8-stable_linux.x86_64"
@@ -98,6 +98,7 @@ jobs:
             if ! grep -qF "$token" "$log"; then echo "::error::missing '$token'"; exit 1; fi
           }
           python3 tools/verify.py
+          python3 tools/test_assets.py
           godot_run 'SQUAD_LAB failures=0' --headless --path game --script res://tests/smoke.gd
           godot_run 'INPUT_LAB failures=0' --headless --path game --script res://tests/input_smoke.gd
           godot_run 'K02_FOLLOW failures=0' --headless --path game --script res://tests/k02_follow.gd
