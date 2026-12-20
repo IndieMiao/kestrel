@@ -1,8 +1,8 @@
 config_version=5
 
 [application]
-config/name="Kestrel - Squad Lab"
-run/main_scene="res://squad_lab.tscn"
+config/name="Kestrel"
+run/main_scene="res://scenes/battle.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
 [display]

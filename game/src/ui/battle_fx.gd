@@ -1,0 +1,91 @@
+extends RefCounted
+# Short-lived presentation effects built from sim events: hit flashes, damage numbers,
+# attack rays, sparks, blasts, coins and dodge marks. View-only: nothing here feeds back
+# into the simulation. Ages are counted in sim ticks, so effects freeze while paused.
+#
+# Item: {kind, t0, dur, pos (ground), ...}. kinds: number, ray, slash, spark, blast,
+# coin, text, team_hit.
+var fx: Dictionary
+var hz := 60
+var items: Array = []
+var flash := {}          # enemy id -> tick of the last hit
+var last_pos := {}       # enemy id -> last ground position (kills arrive after removal)
+var team_hit_tick := -100000
+
+func _init(fx_cfg: Dictionary, tick_hz := 60):
+    fx = fx_cfg
+    hz = tick_hz
+
+func ticks(sec: float) -> int:
+    return maxi(1, roundi(sec * hz))
+
+func clear():
+    items.clear()
+    flash.clear()
+    last_pos.clear()
+    team_hit_tick = -100000
+
+func hero_pos(sim, id: String):
+    for h in sim.heroes:
+        if h.stats.id == id:
+            return h.p
+    return null
+
+func consume(sim, events: Array):
+    for e in events:
+        var t: int = int(e.tick)
+        match str(e.type):
+            "damage":
+                flash[e.target] = t
+                _number(t, e.target, e.impact, int(e.amount), float(e.coef) < 1.0)
+                var from = hero_pos(sim, str(e.source_id))
+                if e.tag == "normal" and from != null:
+                    var melee := false
+                    for h in sim.heroes:
+                        if h.stats.id == e.source_id:
+                            melee = bool(h.stats.melee)
+                    items.append({"kind": "slash" if melee else "ray", "t0": t, "dur": ticks(fx.ray_sec),
+                        "from": from, "pos": e.impact, "hero": e.source_id})
+                elif str(e.tag).begins_with("spark") and from != null:
+                    items.append({"kind": "spark", "t0": t, "dur": ticks(fx.spark_sec), "from": from, "pos": e.impact})
+                if e.broke:
+                    items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec), "pos": e.impact,
+                        "text": "破甲", "color": "ffd166"})
+            "blast":
+                items.append({"kind": "blast", "t0": t, "dur": ticks(fx.blast_sec), "pos": e.pos,
+                    "radius": float(e.radius), "blast": e.kind})
+            "kill":
+                if last_pos.has(e.target):
+                    items.append({"kind": "coin", "t0": t, "dur": ticks(fx.coin_sec), "pos": last_pos[e.target],
+                        "text": "+%d" % int(sim.data.progression.kill_gold)})
+                flash.erase(e.target)
+            "team_damage":
+                team_hit_tick = t
+                items.append({"kind": "team_hit", "t0": t, "dur": ticks(fx.team_hit_sec), "pos": sim.center,
+                    "text": "-%d" % int(e.damage) if int(e.damage) > 0 else "盾 -%d" % int(e.absorbed)})
+            "enemy_miss":
+                items.append({"kind": "text", "t0": t, "dur": ticks(fx.dodge_sec), "pos": sim.center + Vector2(0, -40),
+                    "text": "躲开", "color": "9ff5ff"})
+    for m in sim.mobs:
+        last_pos[m.id] = m.p
+    prune(sim.tick_count)
+
+# Damage on the same target within number_merge_sec adds into one number.
+func _number(t: int, target, pos: Vector2, amount: int, reduced: bool):
+    for it in items:
+        if it.kind == "number" and it.target == target and t - it.t0 <= ticks(fx.number_merge_sec):
+            it.amount += amount
+            it.reduced = it.reduced and reduced
+            return
+    items.append({"kind": "number", "t0": t, "dur": ticks(fx.number_sec), "pos": pos, "target": target,
+        "amount": amount, "reduced": reduced})
+
+func prune(now: int):
+    items = items.filter(func(it): return now - it.t0 <= it.dur)
+
+func flashing(id, now: int) -> bool:
+    return flash.has(id) and now - int(flash[id]) < ticks(fx.hit_flash_sec)
+
+# 0 at the start of an item, 1 at its end.
+static func age(it: Dictionary, now: int) -> float:
+    return clampf(float(now - it.t0) / maxf(1.0, it.dur), 0.0, 1.0)

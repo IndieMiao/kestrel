@@ -1,0 +1,555 @@
+extends Node2D
+# K03b 1-1 battle scene view. Draws BattleFlow / BattleSim state with geometric
+# placeholders and forwards mouse and touch to the flow. No battle rules live here.
+#
+# Layer order follows docs/05 (far to near): ground, decals, rally circle, danger fill,
+# red hatching, units sorted by foot y, skills, telegraph outlines, numbers, HUD, panels.
+# Enemy telegraph hatching and outlines are therefore always above the engage circle.
+const BattleFlow = preload("res://src/ui/battle_flow.gd")
+const BattleFx = preload("res://src/ui/battle_fx.gd")
+const Shapes = preload("res://src/ui/shapes.gd")
+const Ground = preload("res://src/battle/ground.gd")
+const RallyInput = preload("res://src/battle/rally_input.gd")
+
+const LAYERS := ["ground", "decals", "rally_circle", "danger_fill", "warn_stripes", "units", "skills",
+    "warn_outline", "numbers", "hud", "overlay"]
+
+const C_GRASS := Color("3e7b3a")
+const C_GRASS2 := Color("37703a")
+const C_BAR := Color("10233a")
+const C_PANEL := Color("13283f")
+const C_BTN := Color("264764")
+const C_BTN_EDGE := Color("6f9ac0")
+const C_MINT := Color("62feda")
+const C_DANGER := Color(0.95, 0.12, 0.1)
+const C_FRIEND := Color("1d3f8f")
+const HERO_COLORS := {"bruno": Color("2f6fe0"), "penny": Color("ef6e36"), "nick": Color("17a9b6")}
+const HERO_LETTER := {"bruno": "B", "penny": "P", "nick": "N"}
+
+var flow
+var fx
+var font: Font
+var manual := false            # headless tests call tick() themselves
+var draw_count := 0
+var layer_log: Array = []      # layers drawn in the last frame, in order
+var _cfg: Dictionary
+var _still_ticks := 0
+var _last_center := Vector2.INF
+
+func _ready():
+    flow = BattleFlow.new()
+    fx = BattleFx.new(flow.ui.fx, flow.sim.hz)
+    font = _make_font()
+    get_tree().quit_on_go_back = false
+
+func _make_font() -> Font:
+    var f := SystemFont.new()
+    f.font_names = PackedStringArray(["Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC",
+        "Noto Sans SC", "WenQuanYi Micro Hei", "sans-serif"])
+    f.fallbacks = [ThemeDB.fallback_font]
+    return f
+
+# ---- time ----
+
+func _physics_process(delta):
+    if not manual:
+        tick(delta)
+
+func _process(_delta):
+    queue_redraw()
+
+func tick(delta: float):
+    var ev: Array = flow.advance(delta)
+    fx.consume(flow.sim, ev)
+    var c: Vector2 = flow.sim.center
+    if c.is_equal_approx(_last_center):
+        _still_ticks += 1 if flow.overlay == "" else 0
+    else:
+        _still_ticks = 0
+    _last_center = c
+
+# ---- input ----
+
+func _input(e):
+    if e is InputEventScreenTouch:
+        if e.pressed and not e.canceled:
+            press(e.position, e.index)
+        else:
+            flow.release(e.index, e.canceled)
+    elif e is InputEventScreenDrag:
+        flow.move(e.index, e.position)
+    elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+        if e.pressed:
+            press(e.position, -1)
+        else:
+            flow.release(-1)
+    elif e is InputEventMouseMotion:
+        flow.move(-1, e.position)
+    elif e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE:
+        flow.back()
+
+func press(p: Vector2, id: int) -> String:
+    var runs: int = flow.runs
+    var what: String = flow.press(p, id)
+    if flow.runs != runs:
+        fx.clear()
+        _still_ticks = 0
+    return what
+
+func _notification(what):
+    if flow == null:
+        return
+    if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+        flow.focus_lost()
+    elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+        flow.back()
+
+# ---- drawing helpers ----
+
+func scr(p: Vector2) -> Vector2:
+    return Ground.to_screen(_cfg, p)
+
+func label(p: Vector2, s: String, size: int, col := Color.WHITE, width := -1.0,
+        align := HORIZONTAL_ALIGNMENT_LEFT):
+    draw_string(font, p, s, align, width, size, col)
+
+func center_label(r: Rect2, s: String, size: int, col := Color.WHITE, dy := 0.0):
+    draw_string(font, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + size * 0.36 + dy), s,
+        HORIZONTAL_ALIGNMENT_CENTER, r.size.x, size, col)
+
+func button(r: Rect2, s: String, size := 30, fill := C_BTN):
+    draw_rect(r, fill)
+    draw_rect(r, C_BTN_EDGE, false, 3)
+    center_label(r, s, size)
+
+func shadow(f: Vector2, r: float, col := Color(0, 0, 0, 0.3)):
+    draw_set_transform(f, 0, Vector2(1, 0.5))
+    draw_circle(Vector2.ZERO, r, col)
+    draw_set_transform(Vector2.ZERO)
+
+func closed(poly: PackedVector2Array) -> PackedVector2Array:
+    var out := poly.duplicate()
+    if poly.size() > 0:
+        out.append(poly[0])
+    return out
+
+func warn_poly(w: Dictionary) -> PackedVector2Array:
+    if w.shape == "line":
+        return Shapes.lane(_cfg, w.from, w.to, w.half_width)
+    return Shapes.ellipse(_cfg, w.center, w.radius)
+
+func warn_progress(w: Dictionary) -> float:
+    var start := float(w.get("start_tick", int(w.end_tick) - flow.sim.ticks(flow.sim.bcfg.spawn_safe_sec)))
+    return clampf((flow.sim.tick_count - start) / maxf(1.0, float(w.end_tick) - start), 0.0, 1.0)
+
+# ---- frame ----
+
+func _draw():
+    if flow == null:
+        return
+    _cfg = flow.sim.cfg
+    draw_count += 1
+    layer_log.clear()
+    for l in LAYERS:
+        layer_log.append(l)
+        call("_layer_" + l)
+
+func _layer_ground():
+    var field: Rect2 = flow.layout("field")
+    draw_rect(field, C_GRASS)
+    var tile := 90.0
+    for row in range(int(flow.sim.size.y / tile) + 1):
+        for col in range(int(flow.sim.size.x / tile)):
+            if (row + col) % 2 == 0:
+                continue
+            var a := scr(Vector2(col * tile, row * tile))
+            var b := scr(Vector2((col + 1) * tile, minf((row + 1) * tile, flow.sim.size.y)))
+            draw_rect(Rect2(a, b - a), C_GRASS2)
+
+func _layer_decals():
+    # Fortress wall and gate along the far edge, pines on both sides, the 1-1 barrel spot.
+    var top: float = scr(Vector2.ZERO).y
+    draw_rect(Rect2(0, top, 720, 64), Color("8d8477"))
+    for i in range(12):
+        draw_rect(Rect2(8 + i * 60, top - 2, 34, 16), Color("a59c8f"))
+    draw_rect(Rect2(0, top + 56, 720, 8), Color("6d665c"))
+    draw_rect(Rect2(318, top + 6, 84, 58), Color("4a2f1f"))
+    for i in range(4):
+        draw_line(Vector2(328 + i * 21, top + 8), Vector2(328 + i * 21, top + 62), Color("2a1b12"), 3)
+    for x in [240.0, 470.0]:
+        draw_rect(Rect2(x, top + 6, 26, 40), Color("2a4fa8"))
+        draw_colored_polygon(PackedVector2Array([Vector2(x + 4, top + 16), Vector2(x + 22, top + 16), Vector2(x + 13, top + 30)]),
+            Color("f2c84b"))
+    for i in range(7):
+        for side in [0, 1]:
+            var x: float = 22.0 if side == 0 else 698.0
+            var y: float = 290 + i * 120 + side * 60
+            draw_colored_polygon(PackedVector2Array([Vector2(x, y - 46), Vector2(x - 22, y + 8), Vector2(x + 22, y + 8)]),
+                Color("1f4d2b"))
+
+func _layer_rally_circle():
+    var sim = flow.sim
+    var c := scr(sim.center)
+    var dim: float = float(flow.ui.fx.circle_dim_alpha) if _still_ticks >= sim.ticks(flow.ui.fx.circle_dim_after_sec) else 1.0
+    var r: float = sim.cfg.radius
+    draw_set_transform(c, 0, Vector2(1, sim.cfg.y_scale))
+    draw_circle(Vector2.ZERO, r, Color(0.1, 1, 0.78, 0.15 * dim))
+    draw_arc(Vector2.ZERO, r, 0, TAU, 96, Color(C_MINT, dim), 3, true)
+    for k in range(4):
+        var d := Vector2.RIGHT.rotated(k * PI * 0.5)
+        draw_line(d * (r - 12), d * (r + 12), Color(C_MINT, dim), 4)
+    draw_set_transform(Vector2.ZERO)
+    if flow.input.pointer != RallyInput.NONE:
+        if sim.goal.distance_to(sim.center) > sim.cfg.goal_line_min:
+            draw_dashed_line(c, scr(sim.goal), Color(C_MINT, 0.9), 3, 10)
+        draw_circle(scr(sim.goal), 9, Color.WHITE, false, 2)
+    draw_circle(c, 8, Color.WHITE)
+
+func _layer_danger_fill():
+    for w in flow.sim.warnings():
+        if w.shape == "spawn":
+            continue
+        var poly := warn_poly(w)
+        draw_colored_polygon(poly, Color(C_DANGER, 0.16))
+        var t := warn_progress(w)
+        if t > 0.02:
+            var grow: PackedVector2Array
+            if w.shape == "line":
+                grow = Shapes.lane(_cfg, w.from, w.from + (w.to - w.from) * t, w.half_width)
+            else:
+                grow = Shapes.scaled(poly, t)
+            draw_colored_polygon(grow, Color(C_DANGER, 0.2))
+
+func _layer_warn_stripes():
+    var spacing: float = flow.ui.fx.stripe_spacing
+    var width: float = flow.ui.fx.stripe_width
+    for w in flow.sim.warnings():
+        if w.shape == "spawn":
+            continue
+        for seg in Shapes.stripes(warn_poly(w), spacing):
+            draw_line(seg[0], seg[seg.size() - 1], Color(1, 0.18, 0.12, 0.8), width)
+
+func _layer_units():
+    var sim = flow.sim
+    var list: Array = []
+    for b in sim.barrels:
+        if not b.done:
+            list.append([b.p.y, "barrel", b])
+    for h in sim.heroes:
+        list.append([h.p.y, "hero", h])
+    for m in sim.mobs:
+        list.append([m.p.y, "mob", m])
+    for p in sim.pending:
+        list.append([p.enemy.p.y, "ghost", p.enemy])
+    list.sort_custom(func(a, b): return a[0] < b[0])
+    for it in list:
+        match it[1]:
+            "barrel": _draw_barrel(it[2])
+            "hero": _draw_hero(it[2])
+            "mob": _draw_mob(it[2], 1.0)
+            "ghost": _draw_mob(it[2], 0.35)
+
+func _draw_barrel(b: Dictionary):
+    var f := scr(b.p)
+    shadow(f, 18)
+    var lit: bool = b.lit and int(flow.sim.tick_count / 4.0) % 2 == 0
+    var body := Color("e0802a") if lit else Color("8b5a2b")
+    draw_rect(Rect2(f + Vector2(-15, -38), Vector2(30, 36)), body)
+    draw_rect(Rect2(f + Vector2(-15, -30), Vector2(30, 4)), Color("3b2414"))
+    draw_rect(Rect2(f + Vector2(-15, -14), Vector2(30, 4)), Color("3b2414"))
+    draw_colored_polygon(Shapes.regular(f + Vector2(0, -20), 7, 4, PI * 0.25), Color("e23b2e"))
+
+func _draw_hero(h: Dictionary):
+    var sim = flow.sim
+    var id: String = h.stats.id
+    var f := scr(h.p)
+    shadow(f, 20)
+    if flow.input.pointer != RallyInput.NONE:
+        draw_set_transform(f, 0, Vector2(1, 0.5))
+        draw_arc(Vector2.ZERO, 22, 0, TAU, 32, Color(1, 1, 1, 0.85), 2)
+        draw_set_transform(Vector2.ZERO)
+    var b := f + Vector2(0, -24)
+    draw_circle(b, 24, Color("ffc768") if h.returning else Color("d8eeff"))
+    draw_circle(b, 21, C_FRIEND)
+    var col: Color = HERO_COLORS.get(id, Color.WHITE)
+    var face := Vector2.UP
+    if h.target != sim.NO_TARGET:
+        var m = sim.find_mob(h.target)
+        if m != null and m.p != h.p:
+            face = (scr(m.p) - f).normalized()
+    match id:
+        "bruno":
+            draw_rect(Rect2(b - Vector2(15, 15), Vector2(30, 30)), col)
+            draw_colored_polygon(Shapes.kite(b + face * 18, face, 12), Color("f2c84b"))
+        "penny":
+            draw_circle(b, 16, col)
+            draw_circle(b + Vector2(16, 8), 7, Color("1b1b1b"))
+            draw_line(b + Vector2(18, 1), b + Vector2(22, -6), Color("ffd166"), 2)
+        "nick":
+            draw_colored_polygon(Shapes.regular(b, 19, 4, 0), col)
+            draw_polyline(PackedVector2Array([b + Vector2(-4, -11), b + Vector2(3, -2), b + Vector2(-3, 2), b + Vector2(5, 11)]),
+                Color("fff27a"), 2)
+        _:
+            draw_circle(b, 16, col)
+    label(b + Vector2(-8, 9), HERO_LETTER.get(id, "?"), 22, Color.WHITE)
+
+func _draw_mob(m: Dictionary, alpha: float):
+    var sim = flow.sim
+    var f := scr(m.p)
+    shadow(f, 18, Color(0, 0, 0, 0.3 * alpha))
+    var flash: bool = fx.flashing(m.id, sim.tick_count)
+    var b := f + Vector2(0, -20)
+    var outline := Color(0.55, 0.08, 0.08, alpha)
+    match m.unit:
+        "guard":
+            draw_colored_polygon(Shapes.regular(b, 22, 6, PI / 6), outline)
+            draw_colored_polygon(Shapes.regular(b, 18, 6, PI / 6), Color(1, 1, 1, alpha) if flash else Color(0.42, 0.29, 0.23, alpha))
+            var arc := Shapes.arc(_cfg, m.p, 30, m.facing, float(sim.bcfg.guard_front_deg))
+            for i in range(arc.size()):
+                arc[i] += Vector2(0, -20)
+            if m.broken > 0:
+                draw_polyline(arc, Color(0.6, 0.6, 0.6, alpha), 4)
+                draw_arc(b, 27, 0, TAU, 24, Color(0.75, 0.45, 1.0, alpha), 3)
+            else:
+                draw_polyline(arc, Color(1, 1, 1, alpha), 9)
+                draw_polyline(arc, Color(0.85, 0.15, 0.12, alpha), 6)
+        "runner":
+            var dir := Vector2.DOWN
+            if m.tell != null and m.tell.has("dir"):
+                dir = (scr(m.p + m.tell.dir) - f).normalized()
+            else:
+                var h: Dictionary = sim._nearest_hero(m.p)
+                if h.p != m.p:
+                    dir = (scr(h.p) - f).normalized()
+            var tri := Shapes.regular(b, 20, 3, dir.angle())
+            draw_colored_polygon(Shapes.regular(b, 24, 3, dir.angle()), outline)
+            draw_colored_polygon(tri, Color(1, 1, 1, alpha) if flash else Color(0.9, 0.62, 0.18, alpha))
+        _:
+            draw_circle(b, 17, outline)
+            draw_circle(b, 14, Color(1, 1, 1, alpha) if flash else Color(0.62, 0.77, 0.23, alpha))
+            draw_line(b + Vector2(10, -2), b + Vector2(22, -14), Color(0.85, 0.85, 0.9, alpha), 3)
+    var u: Dictionary = sim.bcfg.units[m.unit]
+    var frac := clampf(float(m.hp) / float(u.hp), 0.0, 1.0)
+    var bar := Rect2(b + Vector2(-18, -32), Vector2(36, 5))
+    draw_rect(bar, Color(0, 0, 0, 0.6 * alpha))
+    draw_rect(Rect2(bar.position, Vector2(36 * frac, 5)), Color(1, 0.35, 0.3, alpha))
+
+func _layer_skills():
+    var sim = flow.sim
+    var now: int = sim.tick_count
+    for e in sim.effects:
+        var c := scr(e.center)
+        draw_set_transform(c, 0, Vector2(1, sim.cfg.y_scale))
+        draw_arc(Vector2.ZERO, e.radius, 0, TAU, 64, Color(1, 0.62, 0.2, 0.75), 2, true)
+        draw_set_transform(Vector2.ZERO)
+        if e.kind == "bomb":
+            draw_circle(c + Vector2(0, -8), 9, Color("1b1b1b"))
+            draw_circle(c + Vector2(5, -18), 3, Color("ffd166") if now % 6 < 3 else Color("ff7a3a"))
+    for s in sim.shots:
+        var spin := Vector2.RIGHT.rotated(now * 0.6)
+        if s.twin != null and s.k > s.out:
+            for p in s.twin_pos:
+                draw_colored_polygon(Shapes.kite(scr(p) + Vector2(0, -20), spin, 10), Color("f2c84b"))
+        else:
+            draw_colored_polygon(Shapes.kite(scr(s.pos) + Vector2(0, -20), spin, 14), Color("f2c84b"))
+            draw_colored_polygon(Shapes.kite(scr(s.pos) + Vector2(0, -20), spin, 7), Color("2f6fe0"))
+    for it in fx.items:
+        var a := BattleFx.age(it, now)
+        match it.kind:
+            "ray":
+                draw_line(scr(it.from) + Vector2(0, -24), scr(it.pos) + Vector2(0, -20), Color(1, 0.89, 0.55, 1 - a), 4)
+            "slash":
+                var p := scr(it.pos) + Vector2(0, -20)
+                draw_arc(p, 22, -PI * 0.9 + a, -PI * 0.1 + a, 10, Color(1, 1, 1, 1 - a), 4)
+            "spark":
+                _zigzag(scr(it.from) + Vector2(0, -24), scr(it.pos) + Vector2(0, -20), Color(0.55, 0.95, 1, 1 - a))
+            "blast":
+                var c := scr(it.pos)
+                draw_set_transform(c, 0, Vector2(1, sim.cfg.y_scale))
+                draw_circle(Vector2.ZERO, it.radius * (0.4 + 0.6 * a), Color(1, 0.7, 0.25, 0.35 * (1 - a)))
+                draw_arc(Vector2.ZERO, it.radius * (0.4 + 0.6 * a), 0, TAU, 48, Color(1, 0.85, 0.4, 1 - a), 4)
+                draw_set_transform(Vector2.ZERO)
+            "coin":
+                var p := scr(it.pos) + Vector2(0, -30 - 40 * a)
+                draw_circle(p, 8, Color(1, 0.82, 0.25, 1 - a * 0.5))
+                draw_circle(p, 5, Color(1, 0.93, 0.55, 1 - a * 0.5))
+
+func _zigzag(a: Vector2, b: Vector2, col: Color):
+    var pts := PackedVector2Array([a])
+    var n := (b - a).orthogonal().normalized()
+    for i in range(1, 6):
+        pts.append(a.lerp(b, i / 6.0) + n * (8.0 if i % 2 == 0 else -8.0))
+    pts.append(b)
+    draw_polyline(pts, col, 3)
+
+func _layer_warn_outline():
+    for w in flow.sim.warnings():
+        if w.shape == "spawn":
+            var c := scr(w.center)
+            draw_set_transform(c, 0, Vector2(1, flow.sim.cfg.y_scale))
+            draw_arc(Vector2.ZERO, 30, 0, TAU * warn_progress(w), 32, Color("ffd166"), 4)
+            draw_set_transform(Vector2.ZERO)
+            label(c + Vector2(-5, -36), "!", 28, Color("ffd166"))
+            continue
+        draw_polyline(closed(warn_poly(w)), Color(1, 0.2, 0.15, 0.95), 3, true)
+
+func _layer_numbers():
+    var now: int = flow.sim.tick_count
+    for it in fx.items:
+        var a := BattleFx.age(it, now)
+        var rise := Vector2(0, -50 - 40 * a)
+        match it.kind:
+            "number":
+                var col := Color(0.8, 0.8, 0.8, 1 - a) if it.reduced else Color(1, 1, 1, 1 - a)
+                label(scr(it.pos) + rise + Vector2(-12, 0), str(it.amount), 22 if it.reduced else 26, col)
+            "text":
+                label(scr(it.pos) + rise + Vector2(-22, -20), it.text, 24, Color(Color(it.color), 1 - a))
+            "coin":
+                label(scr(it.pos) + Vector2(10, -40 - 40 * a), it.text, 20, Color(1, 0.85, 0.3, 1 - a))
+            "team_hit":
+                label(scr(it.pos) + Vector2(-20, -90 - 30 * a), it.text, 30, Color(1, 0.3, 0.25, 1 - a))
+
+func _layer_hud():
+    var h: Dictionary = flow.hud()
+    var L: Dictionary = flow.ui.layout
+    draw_rect(BattleFlow.rect(L.top_bar), C_BAR)
+    draw_rect(BattleFlow.rect(L.bottom_bar), C_BAR)
+    # Wave progress: one segment per wave.
+    var wr: Rect2 = BattleFlow.rect(L.waves)
+    var n: int = h.waves.size()
+    var gap := 6.0
+    var seg_w := (wr.size.x - 150 - gap * (n - 1)) / n
+    for i in range(n):
+        var r := Rect2(wr.position.x + 150 + i * (seg_w + gap), wr.position.y + 8, seg_w, wr.size.y - 16)
+        var col := Color("2d3f52")
+        if h.waves[i] == "cleared":
+            col = Color("f2c84b")
+        elif h.waves[i] == "active":
+            col = Color("7bead3")
+        draw_rect(r, col)
+    label(wr.position + Vector2(0, 30), h.wave_label, 26, Color("7bead3"))
+    # Shared HP with the temporary shield on top.
+    var hr: Rect2 = BattleFlow.rect(L.hp)
+    var bar := Rect2(hr.position + Vector2(150, 8), Vector2(hr.size.x - 150, hr.size.y - 16))
+    draw_rect(bar, Color("3a1e24"))
+    var flash: bool = flow.sim.tick_count - fx.team_hit_tick < fx.ticks(flow.ui.fx.team_hit_sec)
+    draw_rect(Rect2(bar.position, Vector2(bar.size.x * float(h.hp) / h.max_hp, bar.size.y)),
+        Color("ff8a7a") if flash else Color("e2483d"))
+    if h.shield > 0:
+        draw_rect(Rect2(bar.position, Vector2(bar.size.x * minf(1.0, float(h.shield) / h.max_hp), 6)), Color("bfe6ff"))
+    label(hr.position + Vector2(0, 30), flow.text("hp") % [h.hp, h.max_hp], 22)
+    if h.shield > 0:
+        draw_string(font, bar.position + Vector2(0, 19), flow.text("shield") % h.shield, HORIZONTAL_ALIGNMENT_RIGHT,
+            bar.size.x - 8, 18, Color("e8f6ff"))
+    var tr: Rect2 = BattleFlow.rect(L.timer)
+    center_label(tr, h.timer, 40, Color("ffc865") if h.time_left <= 15 else Color.WHITE)
+    # Pause button: two bars.
+    var pr: Rect2 = BattleFlow.rect(L.pause)
+    draw_rect(pr, C_BTN)
+    draw_rect(pr, C_BTN_EDGE, false, 3)
+    draw_rect(Rect2(pr.position + Vector2(30, 26), Vector2(12, 44)), Color.WHITE)
+    draw_rect(Rect2(pr.position + Vector2(54, 26), Vector2(12, 44)), Color.WHITE)
+    if h.next_wave:
+        button(BattleFlow.rect(L.next_wave), flow.text("next_wave"), 30, Color("2f6a3f"))
+    for i in range(h.avatars.size()):
+        _avatar(Vector2(L.avatar_x[i], L.avatar_y), float(L.avatar_r), h.avatars[i])
+
+func _avatar(c: Vector2, r: float, a: Dictionary):
+    draw_circle(c, r + 8, Color("1a2f47"))
+    draw_arc(c, r + 4, 0, TAU, 48, Color("33506d"), 6)
+    draw_arc(c, r + 4, -PI * 0.5, -PI * 0.5 + TAU * clampf(a.progress, 0, 1), 48,
+        Color("7bead3") if a.ready else Color("f2c84b"), 6)
+    draw_circle(c, r, HERO_COLORS.get(a.hero, Color.WHITE).darkened(0.35))
+    match a.hero:
+        "bruno":
+            draw_rect(Rect2(c - Vector2(20, 20), Vector2(40, 40)), HERO_COLORS.bruno)
+        "penny":
+            draw_circle(c, 22, HERO_COLORS.penny)
+        "nick":
+            draw_colored_polygon(Shapes.regular(c, 26, 4, 0), HERO_COLORS.nick)
+    center_label(Rect2(c - Vector2(r, r), Vector2(r * 2, r * 2)), HERO_LETTER.get(a.hero, "?"), 30)
+    var name: String = flow.hero_names.get(a.hero, a.hero)
+    draw_string(font, c + Vector2(-r - 20, r + 34), name + (" ·主" if a.role == "lead" else ""),
+        HORIZONTAL_ALIGNMENT_CENTER, r * 2 + 40, 20, Color("cfe3f5"))
+    if a.pips_max > 0:
+        for k in range(a.pips_max):
+            draw_circle(c + Vector2(r - 2, -r + 6 + k * 14), 5, Color("ffd166") if k < a.pips else Color("33506d"))
+    if a.returning:
+        draw_arc(c, r + 12, 0, TAU, 48, Color("ffc768"), 2)
+
+func _layer_overlay():
+    match flow.overlay:
+        "":
+            return
+        "pause":
+            _dim()
+            var r: Rect2 = flow.layout("panel")
+            draw_rect(r, C_PANEL)
+            draw_rect(r, C_BTN_EDGE, false, 3)
+            center_label(Rect2(r.position, Vector2(r.size.x, 100)), flow.text("pause"), 40, Color("ffc865"))
+            var b: Dictionary = flow.ui.layout.panel_buttons
+            button(BattleFlow.rect(b.resume), flow.text("resume"))
+            button(BattleFlow.rect(b.lift), flow.text("lift_on") if flow.lift_mode else flow.text("lift_off"))
+            button(BattleFlow.rect(b.retry), flow.text("retry"))
+            button(BattleFlow.rect(b.quit), flow.text("quit"))
+        "confirm":
+            _dim()
+            var r: Rect2 = flow.layout("panel")
+            draw_rect(r, C_PANEL)
+            draw_rect(r, C_BTN_EDGE, false, 3)
+            center_label(Rect2(r.position + Vector2(0, 120), Vector2(r.size.x, 100)),
+                flow.text("confirm_" + flow.confirm_action), 38, Color("ffc865"))
+            center_label(Rect2(r.position + Vector2(0, 230), Vector2(r.size.x, 80)),
+                flow.text("confirm_keep") % flow.kept_gold(), 26)
+            var b: Dictionary = flow.ui.layout.confirm_buttons
+            button(BattleFlow.rect(b.yes), flow.text("yes"))
+            button(BattleFlow.rect(b.no), flow.text("no"))
+        "choice":
+            _dim()
+            var r: Rect2 = flow.layout("panel")
+            r = Rect2(40, r.position.y + 40, 640, 520)
+            draw_rect(r, C_PANEL)
+            draw_rect(r, C_BTN_EDGE, false, 3)
+            center_label(Rect2(r.position + Vector2(0, 30), Vector2(r.size.x, 80)),
+                flow.text("choice_title") % int(flow.sim.bcfg.wave_choice.after_wave), 32, Color("ffc865"))
+            for o in flow.choice_model():
+                var cr: Rect2 = BattleFlow.rect(flow.ui.layout.choice_cards[o.id])
+                draw_rect(cr, C_BTN)
+                draw_rect(cr, Color("f2c84b"), false, 3)
+                center_label(Rect2(cr.position + Vector2(0, 30), Vector2(cr.size.x, 70)), o.title, 34, Color("ffd166"))
+                draw_multiline_string(font, cr.position + Vector2(16, 160), o.desc, HORIZONTAL_ALIGNMENT_CENTER,
+                    cr.size.x - 32, 26, -1, Color.WHITE)
+        "result":
+            _dim()
+            _result_panel()
+
+func _dim():
+    draw_rect(Rect2(0, 0, 720, 1280), Color(0, 0, 0, 0.5))
+
+func _result_panel():
+    var m: Dictionary = flow.result_model()
+    var r: Rect2 = BattleFlow.rect(flow.ui.layout.result_panel)
+    draw_rect(r, C_PANEL)
+    draw_rect(r, C_BTN_EDGE, false, 3)
+    var win: bool = m.outcome == "victory"
+    var x := r.position.x
+    var y := r.position.y
+    center_label(Rect2(x, y + 30, r.size.x, 90), m.title, 64, Color("ffd166") if win else Color("ff6b5e"))
+    center_label(Rect2(x, y + 120, r.size.x, 40), m.reason_text, 26, Color("cfe3f5"))
+    var mins := floori(m.time / 60.0)
+    var t := "%d:%04.1f" % [mins, m.time - mins * 60]
+    center_label(Rect2(x, y + 170, r.size.x, 40), flow.text("stats") % [t, m.hp, m.kills, m.total], 24)
+    draw_line(Vector2(x + 40, y + 230), Vector2(x + r.size.x - 40, y + 230), Color("33506d"), 2)
+    center_label(Rect2(x, y + 245, r.size.x, 40), flow.text("reward"), 28, Color("7bead3"))
+    var lines: Array = [flow.text("gold") % m.gold]
+    if m.xp > 0:
+        lines.append(flow.text("xp") % m.xp)
+    if m.first_clear_name != "":
+        lines.append(flow.text("first_clear") % m.first_clear_name)
+    for i in range(lines.size()):
+        center_label(Rect2(x, y + 295 + i * 44, r.size.x, 40), lines[i], 30, Color("ffd166"))
+    if m.worst_unit != "":
+        center_label(Rect2(x, y + 440, r.size.x, 36), flow.text("worst") % [m.worst_name, m.worst_damage], 22, Color("cfe3f5"))
+    if m.hint != "":
+        center_label(Rect2(x, y + 480, r.size.x, 36), m.hint, 24, Color("ffc865"))
+    button(BattleFlow.rect(flow.ui.layout.result_retry), flow.text("retry"), 34)
