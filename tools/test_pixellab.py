@@ -36,6 +36,7 @@ JOINTS = ['NOSE', 'NECK', 'RIGHT SHOULDER', 'RIGHT ELBOW', 'RIGHT ARM', 'LEFT SH
 def profile(**over):
     p = copy.deepcopy(pixellab.load_profile())
     p['heroes']['bruno']['shield'] = {'colors': [GOLD], 'tolerance': 0}
+    p['animator'] = {'default': 'text'}         # text path by default; skeleton tests opt in
     p['http']['retry_wait_s'] = 0
     p['poll']['interval_s'] = 0
     p.update(over)
@@ -228,6 +229,7 @@ class Profile(unittest.TestCase):
         self.assertEqual(set(p['typical_usd']), set(p['ceiling_generations']))
         self.assertTrue(set(p['frame_align']['actions']) <= set(assets.CONTRACT['checks']['foot']['actions']))
         self.assertNotIn('shield_side', p['retry_codes'])            # shield rule is a hint, not a retry reason
+        self.assertEqual(p['animator']['idle'], 'skeleton')          # KES-C-22 trial decision
         for kind in [v for k, v in p['animator'].items() if k != 'note']:
             self.assertIn(kind, ('text', 'skeleton', 'skeleton_pinned'))
         self.assertEqual(set(p['skeleton']['labels']), set(p['actions']))
@@ -253,10 +255,12 @@ class Profile(unittest.TestCase):
             code = pixellab.main(['--out', str(out / 'w'), '--cache', str(out / 'c'), 'plan'], transport=boom, environ={})
         self.assertEqual(code, 0)
         plan = json.loads(buf.getvalue())
-        self.assertEqual((plan['provider_requests'], plan['first_pass_calls'], plan['fits_budget']), (0, 4 * 42, True))
+        self.assertEqual((plan['provider_requests'], plan['first_pass_calls'], plan['fits_budget']), (0, 4 * (42 + 8), True))   # idle: estimate + skeleton per direction
         self.assertLess(plan['expected_usd_with_retries'], plan['stop_at_usd'])
-        self.assertEqual([c['step'] for c in plan['calls'][:3]], ['base', 'rotations', 'animate'])
-        self.assertEqual((plan['calls'][2]['action'], plan['calls'][2]['dir'], plan['calls'][2]['seed']), ('idle', 'S', 1103))
+        self.assertEqual([c['step'] for c in plan['calls'][:4]], ['base', 'rotations', 'skeleton_estimate', 'animate'])
+        self.assertEqual((plan['calls'][3]['action'], plan['calls'][3]['dir'], plan['calls'][3]['seed'],
+                          plan['calls'][3]['model']), ('idle', 'S', 1103, 'animate-with-skeleton-v3'))
+        self.assertEqual(sum(c['model'] == 'animate-with-text-v3' for c in plan['calls']), 4 * 32)
         self.assertFalse(out.exists() and any(out.iterdir()))
         with contextlib.redirect_stdout(io.StringIO()):          # run / trial without --live are the same dry-run
             for cmd in (['run', '--hero', 'penny'], ['trial', '--hero', 'bruno']):
@@ -609,12 +613,39 @@ class Live(unittest.TestCase):
         self.assertEqual((s['written']['rows_pass_2px'], s['pinned']['rows_pass_2px'], s['text']['rows']), (0, 2, 2))
         self.assertGreater(s['pinned']['cost_usd'], 0)
         trial_calls = [x for x in self.ledger()['entries'] if x.get('trial')]
-        self.assertEqual(len(trial_calls), 1 + 2 * 3)
+        self.assertEqual(len(trial_calls), 2 * 3)                         # estimate, written, pinned per row
+        picks = json.loads((self.out / 'bruno' / 'picks.json').read_text())
+        self.assertEqual(sorted(picks), ['idle.N', 'run.S'])              # the text row made here is kept
         # the trial originals are cached too
         with contextlib.redirect_stdout(io.StringIO()):
             pixellab.cache(p, 'bruno', self.out, self.led.parent)
         self.assertTrue((self.led.parent / 'bruno' / 'raw' / 'idle_N_s0p' / 'keypoints.json').is_file())
         self.assertTrue(pixellab.verify(['bruno'], self.led.parent)['ok'])
+
+    def test_trial_rows_adopted_when_the_animator_changes(self):
+        p = profile()
+        fake = FakePixelLab(p, offset=(0, 0))
+        with contextlib.redirect_stdout(io.StringIO()):
+            pixellab.run_trial(p, 'bruno', self.out, KEY, ['idle.S', 'run.S'], fake, sleep=lambda s: None,
+                               clock=Clock(), ledger_path=self.led)
+        n = len(self.posts(fake))
+        p['animator'].update(idle='skeleton')           # the trial's decision: idle by skeleton, run by text
+        res = self.live(fake, p, only={'idle.S', 'run.S', 'idle.N'})
+        self.assertEqual(res['adopted_from_trial'], ['idle.S'])
+        picks = json.loads((self.out / 'bruno' / 'picks.json').read_text())
+        self.assertEqual((picks['idle.S']['dir'], picks['idle.S']['animator'], picks['idle.S']['from_trial']),
+                         ('idle_S_s0w', 'skeleton', True))
+        self.assertEqual(picks['run.S']['animator'], 'text')
+        # only idle.N is new: one estimate for N and one skeleton animation, nothing else re-bought
+        self.assertEqual([x[2] for x in self.posts(fake)[n:]], ['/v2/estimate-skeleton', '/v2/animate-with-skeleton-v3'])
+        # with no trial variant to adopt, a pick made by another animator is redone
+        p['animator'].update(idle='text')
+        n = len(self.posts(fake))
+        res = self.live(fake, p, only={'idle.S', 'idle.N'})
+        self.assertEqual(res['adopted_from_trial'], ['idle.S'])          # the trial's text take, already paid
+        picks = json.loads((self.out / 'bruno' / 'picks.json').read_text())
+        self.assertEqual((picks['idle.S']['animator'], picks['idle.N']['animator']), ('text', 'text'))
+        self.assertEqual([x[2] for x in self.posts(fake)[n:]], ['/v2/animate-with-text-v3'])   # idle.N redone
 
     def test_assets_generate_hands_over(self):
         def run(*args):

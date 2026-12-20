@@ -47,5 +47,14 @@
 | K03b | 字体用 SystemFont，依次找 Noto Sans CJK SC、思源黑体、微软雅黑、苹方等系统中文字体，找不到回退 Godot 默认字体；仓库暂不内置字体文件 | 授权与包体未定；接手机与主流手机系统都有中文字体 | 真机缺字或导出包显示方框时，K08 导入授权字体 |
 | K03b | 渲染不做插值：60 Hz 物理帧推进，绘制当前状态；静止 0.8 秒后接敌圈亮度降到 50% | 最小实现；02 的插值要求留到真机测帧时处理 | 高刷新率屏幕上看到明显步进 |
 | K03c | 界面字体候选移到 ui.json font_names；逐个解析系统字体文件，只读文件头，跳过任一字形集缺少 glyf／CFF／CFF2 轮廓表的文件（macOS 26 的 PingFangUI.ttc 只有 hvgl），SystemFont 只绑定选中的一个名字；无可用字体时用 Godot 默认字体。候选在苹方后补冬青黑体简体、黑体-简、宋体-简、Arial Unicode MS；仍不内置字体 | KES-C-9#12：mac-mini 上 FreeType 读不了 PingFangUI.ttc，每次绘制报 ERROR；卡片要求不随包附带字体、不改玩法 | 其它平台出现文件头正常但 FreeType 仍报错的字体，或 K08 导入授权字体 |
+| K01b | PixelLab 出图正式接进 tools/assets.py：`generate --provider pixellab` 交给 tools/pixellab.py，配置 art/pixellab.json；实验版 art/m0/pixellab.json 不再使用 | KES-C-11 结论与 C-8#8 建议 A 方案；记忆 art/character-sprites | 改用 3D 转 2D 或第二家供应商时 |
+| K01b | 生成 80×80、补边到 96；每名英雄 1 次 pixen 基准 + 1 次八向旋转 + 40 次动画（五动作 × 八朝向），不靠水平翻转补朝向 | 记忆规则 2；06“不通过水平翻转交换左右武器” | — |
+| K01b | 动作提示词按动作写在配置里，英雄只提供持物手与攻击动作；四人都写明右手持物（布鲁诺左前臂盾），尼克的法杖、阿斯特拉的锤子原设定未写手，取右手 | briefs 只写了布鲁诺盾在左；固定一侧便于看图复核 | 设定改为左手持械时 |
+| K01b | 规范化：整行脚点对锚后，idle／run 行漂移仍超过 2 px 时逐帧对齐到锚点；attack／hit／down 只整行对锚。对齐前后的漂移都写进清单 `normalize.<行>`（`drift_row_px`、`drift_final_px`、`align`） | 记忆规则 2“脚点漂移超限要做逐帧对齐或修帧”；攻击前冲、倒地本来就要动脚 | 真机看手感发现逐帧对齐后身体抖动时，改修帧或换骨架 |
+| K01b | 盾牌握持侧像素规则降为 warning（contract `checks.shield.level`），不再触发重试；握持手以看图复核为准 | KES-C-11 报告：真实样品 9 帧误报、目视都没换手；记忆规则 2 | 有可靠的 AI 视觉复核时 |
+| K01b | 内容重试只针对透明帧、缺帧、多帧、重复帧和脚点漂移，最多 1 次；贴边与盾牌提示不重试 | KES-C-11 第 1 轮 12 次贴边重试全部浪费 | — |
+| K01b | 预算闸门 `budget_usd` 设为账户余额 4.76 美元（预留 0.25），`owner_cap_usd` 10 美元；并发调用先预留本次上限再发，避免并行时共同越线 | C-15#3 上限 10 美元、先用余额；C-22#12 | 余额用完需要追加时先报 PM |
+| K01b | 密钥只从专用只读文件读，不再读 PIXELLAB_API_KEY 普通环境变量 | 记忆规则 5：不进 worker 环境变量 | — |
+| K01b | 账本和验收原件入库到 art/source/pixellab（ledger.json、<hero>/raw、frames、manifest、validate、hashes.json）；过程目录 art/work/pixellab 不入库，对照图只作卡片附件 | 06 目录约定；记忆规则 3“验收通过的原件和哈希必须入库” | 仓库体积成为问题时改用 LFS 或共享文件库 |
 
 待确认的经营事项：首发地区、设备下限、单批生成额度、动态立绘许可与商业版本日历。开发默认离线与虚拟券，不因这些事项阻塞核心玩法。

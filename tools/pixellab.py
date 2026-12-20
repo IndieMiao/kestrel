@@ -527,8 +527,7 @@ def normalize_row(frames, w, h, anchor, frame_align=False):
     With frame_align each frame is then shifted on its own onto the anchor (memory rule 2: 逐帧对齐),
     which hides foot drift rather than fixing the motion; both drifts are returned for the report."""
     tol = assets.CONTRACT['checks']['foot']['tolerance_px'] * w / 96
-    pts = [_foot(*f) for f in frames]
-    good = [q for q in pts if q]
+    good = [q for q in (_foot(*f) for f in frames) if q]
     if good:
         mx = assets._median([q[0] for q in good])
         mg = assets._median([q[1] for q in good])
@@ -544,11 +543,11 @@ def normalize_row(frames, w, h, anchor, frame_align=False):
     clipped = sum(c for _, c in rows)
     if frame_align and before and max(before) > tol:
         shifts, aligned, clipped = [], [], 0
-        for f, q in zip(frames, pts):
+        for f, q in zip(frames, row_pts):     # measured on the contract canvas, as validate does
             fx, fy = (0, 0) if q is None else (round(anchor[0] * w - q[0]), round(anchor[1] * h - q[1]))
-            px, c = to_canvas(f, int(fx), int(fy), w, h)
+            px, c = to_canvas(f, int(dx + fx), int(dy + fy), w, h)
             aligned.append(px)
-            shifts.append([int(fx), int(fy)])
+            shifts.append([int(dx + fx), int(dy + fy)])
             clipped += c
         out = aligned
         info.update(align='frame', frame_shift_px=shifts)
@@ -897,6 +896,27 @@ def animate_row(s, hero, hero_dir, key, imgs, kind, attempt=0, extra_meta=None):
     return tag2, ids, info
 
 
+def adopt_trial(p, hero_dir, picks, keys):
+    """Rows whose configured animator differs from the pick: take the matching, already paid trial variant
+    (skeleton -> written, skeleton_pinned -> pinned) instead of calling again; otherwise drop the pick so the
+    row is redone with the configured animator. Returns the adopted keys."""
+    tpath = Path(hero_dir) / 'trial.json'
+    trial = json.loads(tpath.read_text())['rows'] if tpath.is_file() else {}
+    adopted = []
+    for k in keys:
+        kind = animator(p, k.split('.')[0])
+        if k not in picks or picks[k].get('animator', 'text') == kind:
+            continue
+        variant = {'skeleton': 'written', 'skeleton_pinned': 'pinned', 'text': 'text'}[kind]
+        rec = trial.get(k, {}).get(variant)
+        if isinstance(rec, dict) and rec.get('dir') and rec.get('ledger_ids') and (Path(hero_dir) / 'raw' / rec['dir']).is_dir():
+            picks[k] = {'dir': rec['dir'], 'ledger_ids': list(rec['ledger_ids']), 'animator': kind, 'from_trial': True}
+            adopted.append(k)
+        else:
+            del picks[k]
+    return adopted
+
+
 def parallel(s, jobs):
     """Run (key, fn) jobs on profile concurrency; BudgetStop stops scheduling new ones.
     Returns ({key: result}, {key: error string}, budget_stop message or None)."""
@@ -948,6 +968,8 @@ def run_live(p, hero, out, key, transport=urllib_transport, sleep=time.sleep, cl
     try:
         imgs = ensure_base(s, hero, hero_dir, steps_log.__setitem__)
         keys = [k for k in action_keys(p) if (not only or k in only)]
+        summary['adopted_from_trial'] = adopt_trial(p, hero_dir, picks, keys)
+        write_json(picks_path, picks)
         todo = [k for k in keys if not (k in picks and (hero_dir / 'raw' / picks[k]['dir']).is_dir())]
         summary['resumed_rows'] = len(keys) - len(todo)
 
@@ -1050,8 +1072,12 @@ def run_trial(p, hero, out, key, rows, transport=urllib_transport, sleep=time.sl
             picks = json.loads(picks_path.read_text()) if picks_path.is_file() else {}
             if picks.get(k, {}).get('animator', 'text') == 'text' and k in picks:
                 rec['text'] = measure(p, hero_dir / 'raw' / picks[k]['dir'], action)
-            elif 'text' not in rec:
-                tag, ids, _ = animate_row(s, hero, hero_dir, k, imgs, 'text', extra_meta={'trial': True})
+            elif 'text' not in rec:          # a production row: kept in picks so the run does not redo it
+                tag, ids, _ = animate_row(s, hero, hero_dir, k, imgs, 'text')
+                with lock:
+                    picks = json.loads(picks_path.read_text()) if picks_path.is_file() else {}
+                    picks[k] = {'dir': tag, 'ledger_ids': ids, 'animator': 'text'}
+                    write_json(picks_path, picks)
                 rec['text'] = dict(measure(p, hero_dir / 'raw' / tag, action), ledger_ids=ids)
             if 'pinned' not in rec:
                 tag, ids, info = animate_row(s, hero, hero_dir, k, imgs, 'skeleton_pinned', extra_meta={'trial': True})
@@ -1075,6 +1101,41 @@ def run_trial(p, hero, out, key, rows, transport=urllib_transport, sleep=time.sl
     except CallFailed as e:
         summary.update(status='failed', error=s.api.redact(e))
     return s.finish(summary, t_start, hero_dir / 'trial_run.json')
+
+
+def remeasure_trial(p, hero, out, ledger_path, sheet_path=None):
+    """Offline: re-measure every trial variant from raw/ (after a measuring change) and, with sheet_path,
+    draw one contact sheet line per row x variant (text, written, pinned; whole-row anchor only)."""
+    hero_dir = Path(out) / hero
+    trial = json.loads((hero_dir / 'trial.json').read_text())
+    w, h = assets.CONTRACT['routes'][p['route']]['content_px']
+    lines, tmp = [], hero_dir / 'trial_frames'
+    if tmp.exists():
+        shutil.rmtree(tmp)
+    tmp.mkdir(parents=True)
+    for k, rec in sorted(trial['rows'].items()):
+        action = k.split('.')[0]
+        for v in ('text', 'written', 'pinned'):
+            r = rec.get(v)
+            if not isinstance(r, dict) or not r.get('dir'):
+                continue
+            rec[v] = dict(r, **measure(p, hero_dir / 'raw' / r['dir'], action))
+            frames, _, _ = load_frames(hero_dir / 'raw' / r['dir'], frame_count(p, action))
+            frames = [strip_shadow(f, p.get('strip_shadow'))[0] for f in frames]
+            pxs, _ = normalize_row(frames, w, h, assets.CONTRACT['anchor'])
+            names = []
+            for i, px in enumerate(pxs):
+                name = f'{k}.{v}.{i + 1:02d}.png'
+                pngio.write_rgba(tmp / name, w, h, px)
+                names.append(name)
+            lines.append({'dir': f'{k}.{v}', 'frames': names})
+    trial['summary'] = trial_summary(p, trial['rows'], json.loads(Path(ledger_path).read_text())['entries'])
+    write_json(hero_dir / 'trial.json', trial)
+    if sheet_path:
+        sheet({'content_px': [w, h], 'anchor': assets.CONTRACT['anchor']}, [{'rows': lines}], tmp, sheet_path)
+    shutil.rmtree(tmp)
+    return {'mode': 'offline', 'provider_requests': 0, 'hero': hero, 'lines': [x['dir'] for x in lines],
+            'summary': trial['summary']}
 
 
 def trial_summary(p, rows, entries):
@@ -1221,6 +1282,12 @@ def report(p, out, ledger_path):
         s['trial_calls'] += bool(e.get('trial')) and e['status'] == 'ok'
     for hero, s in heroes.items():
         s['by_model'] = dict(s['by_model'])
+        mf = out / hero / 'manifest.json'
+        if mf.is_file():                    # foot drift per row, before / after alignment
+            norm = json.loads(mf.read_text()).get('normalize', {})
+            s['rows_frame_aligned'] = sorted(k for k, v in norm.items() if v.get('align') == 'frame')
+            s['drift_row_px_max'] = {k: max(v['drift_row_px']) for k, v in norm.items() if v.get('drift_row_px')}
+            s['drift_final_px_max'] = {k: max(v['drift_final_px']) for k, v in norm.items() if v.get('drift_final_px')}
         for name, field in (('run.json', 'run'), ('validate.json', 'validate')):
             f = out / hero / name
             if f.is_file():
@@ -1271,6 +1338,7 @@ def main(argv=None, transport=urllib_transport, environ=os.environ, home=None):
             s.add_argument('--content-retries', type=int, help='override profile content_retries')
         else:
             s.add_argument('--rows', help='comma list of action.dir rows (default profile skeleton.trial_rows)')
+            s.add_argument('--remeasure', action='store_true', help='offline: re-measure raw trial output, write a sheet')
     for name in ('normalize', 'cache'):
         s = sub.add_parser(name)
         s.add_argument('--hero', required=True)
@@ -1301,7 +1369,9 @@ def main(argv=None, transport=urllib_transport, environ=os.environ, home=None):
         if bad:
             ap.error(f'unknown rows {bad}')
     live = getattr(a, 'live', False)
-    if a.command == 'plan' or (a.command in ('run', 'trial') and not live):
+    if a.command == 'trial' and a.remeasure:
+        result = remeasure_trial(p, heroes[0], a.out, ledger_path, Path(a.out) / heroes[0] / 'sheets' / f'{heroes[0]}.trial.png')
+    elif a.command == 'plan' or (a.command in ('run', 'trial') and not live):
         result = plan(p, heroes, Ledger(ledger_path, p) if ledger_path.is_file() else None)
     elif a.command in ('run', 'trial'):
         key, source = resolve_key(p, environ, home)

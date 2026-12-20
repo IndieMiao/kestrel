@@ -27,10 +27,10 @@
   "create-image-pixen":0.0073,
   "generate-8-rotations-v3":0.0144,
   "animate-with-text-v3":0.0147,
-  "estimate-skeleton":0.0008,
-  "animate-with-skeleton-v3":0.024
+  "estimate-skeleton":0.005,
+  "animate-with-skeleton-v3":0.0125
  },
- "typical_note":"text-v3 / pixen / rotations: max of KES-C-11 usage.usd at 80x80; skeleton: spec 'Cost: 8 frames = 3 generations', estimate 0.1 generations, at usd_per_generation",
+ "typical_note":"text-v3 / pixen / rotations: max of KES-C-11 usage.usd at 80x80; estimate-skeleton / animate-with-skeleton-v3 (6-8 frames): max of the KES-C-22 Bruno trial usage.usd (0.0050 / 0.0125); the spec's 0.1 generations for an estimate understates it",
  "expected_retry_share":0.25,
  "http":{"timeout_s":90,"max_attempts":3,"retry_wait_s":5},
  "poll":{"interval_s":5,"timeout_s":900},
@@ -58,7 +58,7 @@
   "E":"facing right (east, side view)",
   "SE":"facing down-right (south-east, three-quarter front view)"
  },
- "animator":{"default":"text","note":"per action: text = animate-with-text-v3; skeleton = estimate-skeleton + animate-with-skeleton-v3 written motion; skeleton_pinned = the written motion re-sent with the feet pinned. Chosen from the skeleton trial (docs/DECISIONS K01b)."},
+ "animator":{"default":"text","idle":"skeleton","note":"per action: text = animate-with-text-v3; skeleton = estimate-skeleton + animate-with-skeleton-v3 written motion; skeleton_pinned = the written motion re-sent with the feet pinned. Chosen from the skeleton trial (docs/DECISIONS K01b)."},
  "skeleton":{
   "template_id":"mannequin",
   "seed_offset":50,
