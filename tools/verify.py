@@ -1,0 +1,75 @@
+"""Offline design checks. Do not use this test oracle as a live reward service."""
+import json, sys, unittest
+from pathlib import Path
+from math import isclose
+base=Path(__file__).resolve().parents[1]
+def read(name):
+    return json.loads((base/'game'/'data'/(name+'.json')).read_text(encoding='utf-8'))
+t=read('tavern')
+roster=read('roster')
+def pick(counts,roll):
+    """Input is integer in [0,9999]. counts = (consecutive SR, consecutive non-UR)."""
+    a,b=counts
+    assert 0<=roll<10000
+    u=t['odds_bp']['UR']
+    if b>=t['max_gap']['UR']-1 or roll<u:
+        return 'UR',(0,0)
+    if a>=t['max_gap']['SSR_plus']-1 or roll<u+t['odds_bp']['SSR']:
+        return 'SSR',(0,b+1)
+    return 'SR',(a+1,b+1)
+def multi(state,rolls):
+    replies=[]
+    for r in rolls:
+        tier,state=pick(state,r)
+        replies.append(tier)
+    return replies,state
+def grant(star,shards,univ):
+    if not star:return 1,shards,univ
+    if star==5:return star,shards,univ+t['max_star_universal']
+    shards+=t['duplicate']
+    cost=t['rank_up_cost'][star-1]
+    return (star+1,shards-cost,univ) if shards>=cost else (star,shards,univ)
+class Validation(unittest.TestCase):
+    def test_roster(self):
+        ids={h['id'] for h in roster}
+        self.assertEqual(len(ids),len(roster))
+        self.assertEqual([sum(h['tier']==q for h in roster) for q in ['SR','SSR','UR']],[6,3,3])
+        self.assertEqual({h['id'] for h in roster if h['tier']=='UR'},set(sum([x['UR'] for x in t['pools'].values()],[])))
+        self.assertTrue({s['id'] for s in read('follow')['slots']}<=ids)
+    def test_stages(self):
+        b=read('battle')
+        p=read('progression')
+        self.assertEqual((len(b['stages']),len(p['gear']),len(p['talents'])),(3,7,9))
+        for stage in b['stages']:
+            self.assertIn(stage['reward'],[v[0] for v in p['gear']])
+            ts=[w['at'] for w in stage['waves']]
+            self.assertTrue(ts==sorted(set(ts)) and ts[0]==0 and ts[-1]<stage['limit'])
+            for w in stage['waves']:
+                self.assertTrue(w['units'].keys()<=b['units'].keys())
+                self.assertTrue(all(i>0 for i in w['units'].values()))
+    def test_probabilities(self):
+        from collections import Counter
+        self.assertEqual(Counter(pick((0,0),i)[0] for i in range(10000)),t['odds_bp'])
+        self.assertEqual(Counter(pick((9,9),i)[0] for i in range(10000)),{'SSR':9800,'UR':200})
+    def test_pity(self):
+        self.assertEqual(pick((9,49),9999),('UR',(0,0)))
+        self.assertEqual(pick((0,48),200),('SSR',(0,49)))
+        self.assertEqual(pick((9,16),199),('UR',(0,0)))
+        self.assertEqual(pick((0,2),2000),('SR',(1,3)))
+        self.assertEqual(multi((0,0),[9999]*50)[0],(['SR']*9+['SSR'])*4+['SR']*9+['UR'])
+    def test_batch(self):
+        batch=multi((8,48),[9999]*10)
+        self.assertEqual(batch[0][1],'UR')
+        self.assertEqual(batch[1],(8,8))
+    def test_duplicate(self):
+        h=(0,0,0)
+        for i in range(11): h=grant(*h)
+        self.assertEqual(h,(5,0,0))
+        self.assertEqual(grant(*h),(5,0,5))
+    def test_first_event(self):
+        draws=t['weekly']['gold']*(t['event_days']//7)+t['first_event_gold']
+        self.assertEqual(draws,20)
+        self.assertTrue(isclose(1-.98**draws,.332392,abs_tol=.000001))
+if __name__=='__main__':
+    assert sys.flags.optimize==0,'Run without -O'
+    unittest.main(verbosity=2)
