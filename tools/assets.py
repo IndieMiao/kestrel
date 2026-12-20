@@ -7,6 +7,8 @@ Subcommands (docs/06 M0 交付与脚本接口):
   validate          check a frame manifest against art/contract.json
                     (--directions / --actions check an M0 subset, e.g. S,SW,N run,block)
   pack              validate, then write per-action atlases + animation metadata
+  install           pack the reviewed sets listed in art/install.json into game/assets/sprites
+                    (--check: pack to a scratch dir and compare with the installed copy)
   synth             write a procedural placeholder frame set + manifest (test atlas)
 Every report except generate --provider pixellab --live carries provider_requests=0.
 """
@@ -425,8 +427,28 @@ def run_validate(manifest, keep_pixels=False, directions=None, actions=None):
 
 
 # ---------------------------------------------------------------- pack
-def run_pack(manifest, out=None):
+def _apply_accept(rep, accept):
+    """Moves validate errors that a reviewed waiver names (exact field + code) to warnings. A waiver
+    that matches nothing is itself an error, so stale waivers surface after a frame is redone."""
+    accepted = []
+    for w in accept:
+        hit = [e for e in rep.errors if e['field'] == w.get('field') and e['code'] == w.get('code')]
+        if not hit:
+            rep.add(rep.manifest, w.get('field', ''), 'accept_unused',
+                    f"waiver for {w.get('code')!r} matches no validate error: {w.get('reason', '')}")
+            continue
+        for e in hit:
+            rep.errors.remove(e)
+            rep.warnings.append(dict(e, accepted=w.get('reason', '')))
+            accepted.append({'field': e['field'], 'code': e['code'], 'file': e['file'], 'reason': w.get('reason', '')})
+    return accepted
+
+
+def run_pack(manifest, out=None, accept=(), review=None):
+    """accept: reviewed waivers [{field, code, reason}] for single validate errors; review: text
+    recorded in the metadata instead of 'pending' (install passes the review record)."""
     rep, m, pixels = run_validate(manifest, keep_pixels=True)
+    accepted = _apply_accept(rep, accept) if m is not None else []
     result = rep.as_dict('pack')
     if rep.errors:
         result['outputs'] = []
@@ -439,10 +461,12 @@ def run_pack(manifest, out=None):
     dirs = CONTRACT['directions']
     anchor = m['anchor']
     meta = {'schema': 1, 'kind': 'kestrel.sprite_anim', 'hero': m['hero'], 'route': m['route'],
-            'review': 'pending', 'source_manifest': rep.manifest, 'directions': dirs,
+            'review': review or 'pending', 'source_manifest': rep.manifest, 'directions': dirs,
             'content_px': [w, h], 'padding_px': pad, 'cell_px': [cw, ch], 'anchor': anchor,
             'pivot_px': [round(pad + anchor[0] * w, 3), round(pad + anchor[1] * h, 3)],
             'animations': {}}
+    if accepted:
+        meta['accepted'] = accepted
     outputs = []
     by_action = {a['action']: (i, a) for i, a in enumerate(m['assets'])}
     for action, spec in CONTRACT['actions'].items():
@@ -475,6 +499,78 @@ def run_pack(manifest, out=None):
     outputs.append(show(out / meta_name))
     result['outputs'] = outputs
     result['metadata'] = show(out / meta_name)
+    return result
+
+
+# ---------------------------------------------------------------- install (reviewed sets -> game/assets)
+INSTALL = 'art/install.json'
+GODOT_KEEP = '[remap]\n\nimporter="keep"\n'
+
+
+def _compare_install(new, dest):
+    """Differences between a fresh pack (new) and the installed copy (dest). PNG bytes may differ
+    with the zlib build, so atlases compare decoded pixels; the metadata compares field by field
+    except atlas_sha256, which must instead match the installed file."""
+    diff = []
+    want = sorted(p.name for p in new.iterdir())
+    have = sorted(p.name for p in dest.iterdir() if p.suffix != '.import') if dest.is_dir() else []
+    if want != have:
+        return [f'files {have} != {want}']
+    for name in want:
+        if name.endswith('.png'):
+            imp = dest / (name + '.import')
+            if not imp.is_file() or imp.read_text(encoding='utf-8') != GODOT_KEEP:
+                diff.append(f'{name}.import missing or not importer="keep"')
+            if pngio.read_rgba(new / name) != pngio.read_rgba(dest / name):
+                diff.append(f'{name} pixels differ from a fresh pack')
+    metas = [n for n in want if n.endswith('.anim.json')]
+    for name in metas:
+        m_new = json.loads((new / name).read_text(encoding='utf-8'))
+        m_have = json.loads((dest / name).read_text(encoding='utf-8'))
+        for action, a in m_have.get('animations', {}).items():
+            if hashlib.sha256((dest / a['atlas']).read_bytes()).hexdigest() != a.get('atlas_sha256'):
+                diff.append(f'{name} {action}: atlas_sha256 does not match {a["atlas"]}')
+        for m in (m_new, m_have):
+            for a in m.get('animations', {}).values():
+                a.pop('atlas_sha256', None)
+        if m_new != m_have:
+            diff.append(f'{name} differs from a fresh pack')
+    return diff
+
+
+def run_install(heroes=None, check=False):
+    """Packs each reviewed hero set listed in art/install.json into game/assets/sprites/<hero>/ with
+    the waivers and review record from that file, and writes importer="keep" .import files so the
+    PNGs ship untouched in exports. check=True packs to a scratch dir and only compares."""
+    import shutil       # noqa: PLC0415
+    import tempfile     # noqa: PLC0415
+    cfg = load_json(INSTALL)
+    names = heroes or list(cfg['heroes'])
+    unknown = [h for h in names if h not in cfg['heroes']]
+    if unknown:
+        raise ValueError(f'heroes {unknown} not in {INSTALL}; known {list(cfg["heroes"])}')
+    result = {'mode': 'offline', 'command': 'install', 'provider_requests': 0, 'check': check, 'ok': True, 'heroes': {}}
+    for hero in names:
+        entry = cfg['heroes'][hero]
+        dest = ROOT / cfg['dest'] / hero
+        work = Path(tempfile.mkdtemp(prefix='kes-install-'))
+        try:
+            rep = run_pack(ROOT / entry['manifest'], work, entry.get('accept', []), entry['review'])
+            info = {'ok': rep['ok'], 'errors': rep['errors'],
+                    'accepted': [w for w in rep['warnings'] if 'accepted' in w], 'dest': show(dest)}
+            if rep['ok'] and check:
+                info['diff'] = _compare_install(work, dest)
+                info['ok'] = not info['diff']
+            elif rep['ok']:
+                shutil.rmtree(dest, ignore_errors=True)
+                shutil.copytree(work, dest)
+                for png in sorted(dest.glob('*.png')):
+                    (dest / (png.name + '.import')).write_text(GODOT_KEEP, encoding='utf-8')
+                info['outputs'] = sorted(show(p) for p in dest.iterdir())
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        result['heroes'][hero] = info
+        result['ok'] = result['ok'] and info['ok']
     return result
 
 
@@ -604,6 +700,9 @@ def main(argv=None):
     s = sub.add_parser('pack')
     s.add_argument('--manifest', required=True)
     s.add_argument('--out', help='output directory (default art/work/pack/<hero>.<route>)')
+    s = sub.add_parser('install')
+    s.add_argument('--hero', help='comma list (default every hero in art/install.json)')
+    s.add_argument('--check', action='store_true', help='compare a fresh pack with game/assets, write nothing')
     s = sub.add_parser('synth')
     s.add_argument('--out', help='output directory (default art/work/synth/<hero>.<route>)')
     s.add_argument('--hero', default='bruno', choices=HEROES)
@@ -628,6 +727,11 @@ def main(argv=None):
         result = rep.as_dict('validate')
     elif a.command == 'pack':
         result = run_pack(a.manifest, a.out)
+    elif a.command == 'install':
+        try:
+            result = run_install(a.hero.split(',') if a.hero else None, a.check)
+        except ValueError as e:
+            p.error(str(e))
     else:
         result = run_synth(a.out, a.hero, a.route)
     print(json.dumps(result, indent=2, ensure_ascii=True))

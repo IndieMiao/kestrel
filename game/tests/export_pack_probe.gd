@@ -4,6 +4,8 @@ extends SceneTree
 #   godot --headless --path <scratch> --script res://export_pack_probe.gd -- <pck> <font> <font sha256> <license> <license sha256>
 # The bundled font and its OFL text must come out of the pack byte for byte, the font must
 # load and carry the UI's Chinese text, and data/ui.json in the pack must point at it.
+# K08a: every hero sprite set named by the pack's data/sprites.json is in the pack, each atlas
+# matches the atlas_sha256 its metadata records and decodes to the recorded size.
 var failures := 0
 
 func check(ok: bool, what: String):
@@ -42,4 +44,32 @@ func probe(pck: String, font: String, font_sha: String, license: String, license
                     if c.strip_edges() != "" and not ff.has_char(c.unicode_at(0)) and not missing.contains(c):
                         missing += c
         check(missing == "", "packed font covers ui.json text, missing: " + missing)
+    probe_sprites()
     print("EXPORT_PACK font=", font, " bytes=", FileAccess.get_file_as_bytes(font).size(), " name=", ff.get_font_name())
+
+func probe_sprites():
+    var cfg = JSON.parse_string(FileAccess.get_file_as_string("res://data/sprites.json"))
+    check(cfg is Dictionary and not cfg.get("heroes", {}).is_empty(), "pack has data/sprites.json with heroes")
+    if not cfg is Dictionary:
+        return
+    var atlases := 0
+    for id in cfg.heroes:
+        var path: String = cfg.heroes[id]
+        var meta = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+        check(meta is Dictionary and meta.get("kind") == "kestrel.sprite_anim", "pack has sprite metadata " + path)
+        if not meta is Dictionary:
+            continue
+        for anim in cfg.animations:
+            var a: Dictionary = meta.animations.get(anim, {})
+            check(not a.is_empty(), "%s has %s" % [path, anim])
+            if a.is_empty():
+                continue
+            var file: String = path.get_base_dir().path_join(str(a.get("atlas", "")))
+            check(FileAccess.file_exists(file) and FileAccess.get_sha256(file) == a.get("atlas_sha256"), "pack copy of " + file)
+            if not FileAccess.file_exists(file):
+                continue
+            var img := Image.new()
+            check(img.load_png_from_buffer(FileAccess.get_file_as_bytes(file)) == OK
+                and img.get_size() == Vector2i(int(a.atlas_px[0]), int(a.atlas_px[1])), "atlas decodes from the pack: " + file)
+            atlases += 1
+    print("EXPORT_PACK sprites heroes=", cfg.heroes.size(), " atlases=", atlases)

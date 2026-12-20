@@ -1,0 +1,27 @@
+{
+ "schema": 1,
+ "note": "K08a (KES-C-23): reviewed sprite sets that `python3 tools/assets.py install` packs into game/assets/sprites/<hero>/. accept lists single validate errors waived after review (field + code must match exactly, a waiver that matches nothing fails the pack). Change docs/06 and docs/DECISIONS.md together.",
+ "dest": "game/assets/sprites",
+ "heroes": {
+  "bruno": {
+   "manifest": "art/source/pixellab/bruno/manifest.json",
+   "review": "human: KES-C-22 art/review/pixellab/report.md §4-5 (hands and identity checked); AI visual review not done",
+   "accept": [
+    {"field": "assets[1].rows[1].frames[0]", "code": "edge_pixels",
+     "reason": "KES-C-23: run.SW frame 1, 3 px of the winged-helmet tip on the top content row; the 2 px pack padding keeps it unclipped in the atlas, two paid retries already spent (docs/06 limit)"}
+   ]
+  },
+  "penny": {
+   "manifest": "art/source/pixellab/penny/manifest.json",
+   "review": "human: KES-C-22 art/review/pixellab/report.md §4-5 (hands and identity checked); AI visual review not done"
+  },
+  "nick": {
+   "manifest": "art/source/pixellab/nick/manifest.json",
+   "review": "human: KES-C-22 art/review/pixellab/report.md §4-5 (hands and identity checked); AI visual review not done"
+  },
+  "astra": {
+   "manifest": "art/source/pixellab/astra/manifest.json",
+   "review": "human: KES-C-22 art/review/pixellab/report.md §4-5 (hands and identity checked); AI visual review not done"
+  }
+ }
+}

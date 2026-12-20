@@ -1,0 +1,163 @@
+{
+ "schema": 1,
+ "kind": "kestrel.sprite_anim",
+ "hero": "penny",
+ "route": "pixel",
+ "review": "human: KES-C-22 art/review/pixellab/report.md §4-5 (hands and identity checked); AI visual review not done",
+ "source_manifest": "art/source/pixellab/penny/manifest.json",
+ "directions": [
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE",
+  "E",
+  "SE"
+ ],
+ "content_px": [
+  96,
+  96
+ ],
+ "padding_px": 2,
+ "cell_px": [
+  100,
+  100
+ ],
+ "anchor": [
+  0.5,
+  0.82
+ ],
+ "pivot_px": [
+  50.0,
+  80.72
+ ],
+ "animations": {
+  "idle": {
+   "asset_id": "hero.penny.idle.pixel.v001",
+   "atlas": "penny.pixel.idle.png",
+   "atlas_px": [
+    600,
+    800
+   ],
+   "atlas_sha256": "6eb1cfdbaef5f65ecc96ffed13aec6edc9be0861f274720408d616d7d2233484",
+   "source_sha256": "9ff264f53e23db89dc6fcbd385dd9961a263e5facdf818a8fbc836c10d5ecd0f",
+   "frames": 6,
+   "fps": 8,
+   "loop": true,
+   "duration_s": 0.75,
+   "rows": {
+    "S": 0,
+    "SW": 1,
+    "W": 2,
+    "NW": 3,
+    "N": 4,
+    "NE": 5,
+    "E": 6,
+    "SE": 7
+   },
+   "contact_frame": null
+  },
+  "run": {
+   "asset_id": "hero.penny.run.pixel.v001",
+   "atlas": "penny.pixel.run.png",
+   "atlas_px": [
+    800,
+    800
+   ],
+   "atlas_sha256": "adda1c131dd27734fcdf476cc5ccc39a272031cbccfff871d3ca981beeb46340",
+   "source_sha256": "7fb1b02717d335e9a2a104a4e17ae34b3aa97aa808740388cfc8f5ef8fb3ad7c",
+   "frames": 8,
+   "fps": 12,
+   "loop": true,
+   "duration_s": 0.666667,
+   "rows": {
+    "S": 0,
+    "SW": 1,
+    "W": 2,
+    "NW": 3,
+    "N": 4,
+    "NE": 5,
+    "E": 6,
+    "SE": 7
+   },
+   "contact_frame": null
+  },
+  "attack": {
+   "asset_id": "hero.penny.attack.pixel.v001",
+   "atlas": "penny.pixel.attack.png",
+   "atlas_px": [
+    800,
+    800
+   ],
+   "atlas_sha256": "02ac3bfa6fc9bc98b33de8eb028754125a8d38f2293fc680a1c1a0b5fefba75c",
+   "source_sha256": "e9a9c7c5c93ae655dbcaf543ce905369007e271aca8662379dc9e024297c5f95",
+   "frames": 8,
+   "fps": 16,
+   "loop": false,
+   "duration_s": 0.5,
+   "rows": {
+    "S": 0,
+    "SW": 1,
+    "W": 2,
+    "NW": 3,
+    "N": 4,
+    "NE": 5,
+    "E": 6,
+    "SE": 7
+   },
+   "contact_frame": 4,
+   "contact_time_s": 0.1875
+  },
+  "hit": {
+   "asset_id": "hero.penny.hit.pixel.v001",
+   "atlas": "penny.pixel.hit.png",
+   "atlas_px": [
+    400,
+    800
+   ],
+   "atlas_sha256": "59fdb54001d377874f8a55d2ee21ffe2c6a017e40dc44945e0b15450e633c2b9",
+   "source_sha256": "6fdf582525c767504ee3ffafa65a586d674fb2efbb25b92a79beca3ae70884bf",
+   "frames": 4,
+   "fps": 12,
+   "loop": false,
+   "duration_s": 0.333333,
+   "rows": {
+    "S": 0,
+    "SW": 1,
+    "W": 2,
+    "NW": 3,
+    "N": 4,
+    "NE": 5,
+    "E": 6,
+    "SE": 7
+   },
+   "contact_frame": null
+  },
+  "down": {
+   "asset_id": "hero.penny.down.pixel.v001",
+   "atlas": "penny.pixel.down.png",
+   "atlas_px": [
+    800,
+    800
+   ],
+   "atlas_sha256": "3d09d20f21d5c8ab3fba2a17df83882120fc8d8092f3195fd8fb1b2533672876",
+   "source_sha256": "1c2665f29e80a512d7fa7736628cf16ba693c4390e5542783567392cb16db19d",
+   "frames": 8,
+   "fps": 12,
+   "loop": false,
+   "duration_s": 0.666667,
+   "rows": {
+    "S": 0,
+    "SW": 1,
+    "W": 2,
+    "NW": 3,
+    "N": 4,
+    "NE": 5,
+    "E": 6,
+    "SE": 7
+   },
+   "contact_frame": null
+  }
+ }
+}

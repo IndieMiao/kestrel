@@ -30,6 +30,15 @@
 
 **K03d 内置字体。** 界面字体改为随包内置的 Noto Sans SC 字重 500 子集（game/assets/fonts/，SIL Open Font License 1.1，授权原文 OFL.txt 同目录；来源、哈希与重建命令见该目录 README.md 与 tools/font_subset.py）。子集含 ASCII、GB2312 全部 7,445 个字符和 game/data、game/src 中出现的其它字符，约 2.4 MB。ui.json 新增 font_file 指向它；ui_font.gd 先读这个文件，上面 K03c 的系统字体选择退为它的第一后备，Godot 默认字体为最后后备；内置文件缺失时行为与 K03c 相同。字体的 .import 为 keep（不转换、原样导出），运行时按 res:// 路径直接读取。game/export_presets.cfg 新增 Linux 预设，include_filter 带上 assets/fonts/*.txt 与 data/*.json；tools/check.py 会把游戏导出成 .pck，在空工程里核对包内字体与授权文件和仓库逐字节一致，再用 --main-pack 启动导出包。
 
+**K08a 英雄精灵。** 战斗中四名英雄改用 K01b 的 PixelLab 八向精灵（game/assets/sprites/<英雄>/，由 `tools/assets.py install` 按 art/install.json 从 art/source 打包），敌人、场景和底部头像仍是几何占位。src/ui/hero_sprites.gd 只读模拟、不写模拟，参数在 game/data/sprites.json：
+- 位置：图集格内脚点 pivot（96 格 (48, 78.72)，含 2 px 留边为 (50, 80.72)）对齐模拟脚点的屏幕坐标，取整到像素；缩放 scale 为整数（默认 1，人物约 61～76 设计像素高），最近邻采样（CanvasTexture 的 texture_filter），八行各用各的，不水平翻转，盾牌与武器的手以美术为准。
+- 动作：全队共用生命归零 → down（只在全灭时，超时和主动退出不倒地；结算页上继续按真实时间播完并停在最后一帧）；attack_start 或主将技 → attack，播到最后一帧；敌方攻击扣血时，脚点在该次预警内的英雄 → hit（冲锋沿已走过的线段判断，找不到时给离攻击者最近的英雄）；其余按脚点屏幕速度 ≥ run_speed_min（40 px/s）为 run，停下 idle_after_sec（0.1 秒）后转 idle。
+- 命中帧：普攻前摇的 6 个逻辑帧映射到动画第 1～4 帧，模拟结算命中的那一帧正好显示接触帧（第 4 帧），之后按图集帧率播完。逻辑决定命中，动画只对齐。
+- 朝向：出手时立即面向目标；移动时面向屏幕速度方向，扇区边界有 dir_hysteresis_deg（8°）回差防抖；站着且锁定目标时面向目标。移动转向每 turn_step_sec（2 个逻辑帧）转一个八分方向、走较短一侧，所以急转（例如向右跑突然向左）会依次经过中间朝向，约 6 帧完成，跑动循环不中断。
+- 影子：引擎画椭圆影子；尼克的精灵自带多色烘焙阴影（K01b 报告），列在 baked_shadow 里不再叠画。归队时脚下椭圆圈为橙色（K03b 占位用底圈变橙）。
+- 缺资源：某名英雄的元数据或任一动作图集缺失、读不出、尺寸不符，该英雄退回 K03b 几何占位，push_warning 一次（“K08 sprites: <英雄> falls back to the placeholder: <原因>”），其余英雄与战斗不受影响。tools/check.py 与远程检查要求正常启动和导出包启动都没有这条告警。
+- 图集 PNG 的 .import 为 keep，运行时自己读字节解码（与 K03d 字体相同），导出包原样带上；check.py 在导出包里核对每张图集的 SHA-256。
+
 ## 声音与反馈
 
 AI 分别生成营地、战斗、首领三段可循环音乐。M1 先用程序合成的提示音，M2 接入资产。至少覆盖 12 种事件：触摸确认、归队、盾击、爆炸、雷击、破甲、捡金币、装备掉落、Boss 预警、胜利、失败、招募揭晓。普通同类命中音 80 ms 内合并，同时发声先限 12 路，预警优先。旁白和英雄语音延后，使用有授权的合成声音。BGM、SFX、语音分总线，切后台静音。强震动只用于稀有掉落与重击，均允许关闭。
