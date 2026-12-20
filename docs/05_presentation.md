@@ -30,6 +30,10 @@
 
 **K03c 界面字体。** src/ui/ui_font.gd 按 ui.json font_names 的顺序，取第一个系统能解析到文件、且文件内每个字形集都带 Godot 4.8 FreeType 能读的轮廓表（glyf、CFF 或 CFF2）的名字，生成只绑定这一个名字的 SystemFont（后备为 Godot 默认字体）；全部不可用时直接用 Godot 默认字体。只读文件头，不加载字形。macOS 26 上 PingFang SC 解析到只有 hvgl 轮廓的 PingFangUI.ttc，因此被跳过，改用冬青黑体简体（Hiragino Sans GB）；旧版 macOS 上苹方若可读仍优先。
 
+**K03d 内置字体。** 界面字体改为随包内置的 Noto Sans SC 字重 500 子集（game/assets/fonts/，SIL Open Font License 1.1，授权原文 OFL.txt 同目录；来源、哈希与重建命令见该目录 README.md 与 tools/font_subset.py）。子集含 ASCII、GB2312 全部 7,445 个字符和 game/data、game/src 中出现的其它字符，约 2.4 MB。ui.json 新增 font_file 指向它；ui_font.gd 先读这个文件，上面 K03c 的系统字体选择退为它的第一后备，Godot 默认字体为最后后备；内置文件缺失时行为与 K03c 相同。字体的 .import 为 keep（不转换、原样导出），运行时按 res:// 路径直接读取。game/export_presets.cfg 新增 Linux 预设，include_filter 带上 assets/fonts/*.txt 与 data/*.json；tools/check.py 会把游戏导出成 .pck，在空工程里核对包内字体与授权文件和仓库逐字节一致，再用 --main-pack 启动导出包。
+
 ## 声音与反馈
 
 AI 分别生成营地、战斗、首领三段可循环音乐。M1 先用程序合成的提示音，M2 接入资产。至少覆盖 12 种事件：触摸确认、归队、盾击、爆炸、雷击、破甲、捡金币、装备掉落、Boss 预警、胜利、失败、招募揭晓。普通同类命中音 80 ms 内合并，同时发声先限 12 路，预警优先。旁白和英雄语音延后，使用有授权的合成声音。BGM、SFX、语音分总线，切后台静音。强震动只用于稀有掉落与重击，均允许关闭。
+
+**K03d 合成提示音。** src/ui/sfx.gd 在运行时按 game/data/sfx.json 合成 16 位单声道 PCM（AudioStreamWAV），不带任何音频文件。每个音由若干段组成：波形（sine、square、triangle、saw、noise）、起止频率（指数滑音）、起点、时长、增益，4 ms 起音后平方衰减；噪声用固定种子，每次构建字节一致。事件对应：damage→命中 hit，team_damage→受伤 hurt（含被护盾吸收），sunder（红盾兵被破盾）→破盾 shield_break，wave_start→波次开始；结算面板打开时按结果放 victory 或 defeat（主动退出按失败）。同一批事件里有破盾时不再放命中；命中音 hit_merge_sec（0.08 秒）内合并。视图持有 voices（8）个 AudioStreamPlayer 轮流发声，音量 volume_db。暂停面板新增“音效：开／关”按钮（在指尖模式之下，面板加高到 680），关闭后立即停掉正在播放的音并不再发声；开关写入 user://settings.cfg 的 [audio] sfx_on，重进游戏仍保持，默认值为 ui.json sfx_default。未做：其余 12 类事件、分总线、预警优先与切后台静音。tools/verify.py 的 test_sfx 校验 sfx.json。
