@@ -5,6 +5,8 @@ extends Node2D
 # Layer order follows docs/05 (far to near): ground, decals, rally circle, danger fill,
 # red hatching, units sorted by foot y, skills, telegraph outlines, numbers, HUD, panels.
 # Enemy telegraph hatching and outlines are therefore always above the engage circle.
+# K05b: the 1-3 ogre (rivet trial ring, stun), blue rivet zones, the whole-field timeout
+# warning, a boss HP bar, stage stars on the result panel and the campaign map overlay.
 # K03d: plays synthesized cues (src/ui/sfx.gd) on a small pool of AudioStreamPlayers.
 # K08a: heroes draw as packed eight-direction sprites (src/ui/hero_sprites.gd) with the foot
 # pivot on the sim foot point; a hero without a loadable set keeps its placeholder.
@@ -29,6 +31,8 @@ const C_BTN_EDGE := Color("6f9ac0")
 const C_MINT := Color("62feda")
 const C_DANGER := Color(0.95, 0.12, 0.1)
 const C_FRIEND := Color("1d3f8f")
+const C_RIVET := Color("4fb3ff")
+const C_STAR := Color("ffd166")
 const HERO_COLORS := {"bruno": Color("2f6fe0"), "penny": Color("ef6e36"), "nick": Color("17a9b6"), "astra": Color("6d5cff")}
 const HERO_LETTER := {"bruno": "B", "penny": "P", "nick": "N", "astra": "A"}
 
@@ -175,6 +179,8 @@ func closed(poly: PackedVector2Array) -> PackedVector2Array:
     return out
 
 func warn_poly(w: Dictionary) -> PackedVector2Array:
+    if w.shape == "field":
+        return Shapes.field(_cfg, flow.sim.size)
     if w.shape == "line":
         return Shapes.lane(_cfg, w.from, w.to, w.half_width)
     return Shapes.ellipse(_cfg, w.center, w.radius)
@@ -227,6 +233,7 @@ func _layer_decals():
             var y: float = 290 + i * 120 + side * 60
             draw_colored_polygon(PackedVector2Array([Vector2(x, y - 46), Vector2(x - 22, y + 8), Vector2(x + 22, y + 8)]),
                 Color("1f4d2b"))
+    _draw_rivet_zones()
 
 func _layer_rally_circle():
     var sim = flow.sim
@@ -299,6 +306,37 @@ func _draw_barrel(b: Dictionary):
     draw_rect(Rect2(f + Vector2(-15, -30), Vector2(30, 4)), Color("3b2414"))
     draw_rect(Rect2(f + Vector2(-15, -14), Vector2(30, 4)), Color("3b2414"))
     draw_colored_polygon(Shapes.regular(f + Vector2(0, -20), 7, 4, PI * 0.25), Color("e23b2e"))
+
+# K05b rivet trial: each unbroken rivet's zone (rivet_radius on the ground) under the units.
+func _draw_rivet_zones():
+    for m in flow.sim.mobs:
+        if m.trial == null or m.trial.fail != null:
+            continue
+        for r in m.trial.rivets:
+            if r.broken:
+                continue
+            var c := scr(r.p)
+            draw_set_transform(c, 0, Vector2(1, flow.sim.cfg.y_scale))
+            draw_circle(Vector2.ZERO, m.trial.radius, Color(C_RIVET, 0.18))
+            draw_arc(Vector2.ZERO, m.trial.radius, 0, TAU, 48, Color(C_RIVET, 0.9), 3, true)
+            draw_set_transform(Vector2.ZERO)
+
+# Rivet bodies with the hold progress ring, drawn over the units.
+func _draw_rivets():
+    for m in flow.sim.mobs:
+        if m.trial == null or m.trial.fail != null:
+            continue
+        for r in m.trial.rivets:
+            if r.broken:
+                continue
+            var b := scr(r.p) + Vector2(0, -22)
+            draw_colored_polygon(Shapes.regular(b, 18, 4, 0), Color("1b3d66"))
+            draw_colored_polygon(Shapes.regular(b, 14, 4, 0), C_RIVET)
+            draw_circle(b, 5, Color("e8f6ff"))
+            var k := clampf(float(r.hold) / maxf(1.0, m.trial.hold), 0.0, 1.0)
+            draw_arc(b, 25, -PI * 0.5, -PI * 0.5 + TAU, 32, Color(0, 0, 0, 0.45), 4)
+            if k > 0.0:
+                draw_arc(b, 25, -PI * 0.5, -PI * 0.5 + TAU * k, 32, Color("e8f6ff"), 4)
 
 func _draw_hero(h: Dictionary):
     var sim = flow.sim
@@ -382,6 +420,31 @@ func _draw_mob(m: Dictionary, alpha: float):
             var tri := Shapes.regular(b, 20, 3, dir.angle())
             draw_colored_polygon(Shapes.regular(b, 24, 3, dir.angle()), outline)
             draw_colored_polygon(tri, Color(1, 1, 1, alpha) if flash else Color(0.9, 0.62, 0.18, alpha))
+        "ogre":
+            # K05b boss: big brown body with a hammer; a blue ring counts down a rivet trial,
+            # gold stars spin while stunned.
+            b = f + Vector2(0, -36)
+            draw_circle(b, 38, outline)
+            draw_circle(b, 33, Color(1, 1, 1, alpha) if flash else Color(0.55, 0.36, 0.25, alpha))
+            draw_rect(Rect2(b + Vector2(26, -40), Vector2(10, 44)), Color(0.35, 0.25, 0.18, alpha))
+            draw_rect(Rect2(b + Vector2(16, -52), Vector2(30, 18)), Color(0.5, 0.5, 0.55, alpha))
+            if m.trial != null:
+                var tr: Dictionary = m.trial
+                var left := 0.0
+                if tr.fail == null:
+                    left = clampf(float(tr.end_tick - sim.tick_count) / maxf(1.0, tr.end_tick - tr.start_tick), 0.0, 1.0)
+                draw_arc(b, 46, -PI * 0.5, -PI * 0.5 + TAU, 48, Color(0, 0, 0, 0.4), 6)
+                if left > 0.0:
+                    draw_arc(b, 46, -PI * 0.5, -PI * 0.5 + TAU * left, 48, C_RIVET, 6)
+            if m.stun > 0:
+                for k in range(3):
+                    var a: float = sim.tick_count * 0.12 + k * TAU / 3
+                    draw_colored_polygon(Shapes.star(b + Vector2(cos(a) * 30, -44 + sin(a) * 8), 9), C_STAR)
+            var bar_o := Rect2(b + Vector2(-30, -52), Vector2(60, 7))
+            draw_rect(bar_o, Color(0, 0, 0, 0.6 * alpha))
+            draw_rect(Rect2(bar_o.position, Vector2(60 * clampf(float(m.hp) / float(sim.bcfg.units[m.unit].hp), 0.0, 1.0), 7)),
+                Color(1, 0.35, 0.3, alpha))
+            return
         "archer":
             # Violet hood with a bow drawn on the facing side (back attacks come from the other side).
             var face: Vector2 = (scr(m.p + m.facing) - f).normalized()
@@ -419,6 +482,7 @@ func _layer_skills():
         else:
             draw_colored_polygon(Shapes.kite(scr(s.pos) + Vector2(0, -20), spin, 14), Color("f2c84b"))
             draw_colored_polygon(Shapes.kite(scr(s.pos) + Vector2(0, -20), spin, 7), Color("2f6fe0"))
+    _draw_rivets()
     for it in fx.items:
         var a := BattleFx.age(it, now)
         match it.kind:
@@ -531,8 +595,32 @@ func _layer_hud():
     draw_rect(Rect2(pr.position + Vector2(54, 26), Vector2(12, 44)), Color.WHITE)
     if h.next_wave:
         button(BattleFlow.rect(L.next_wave), flow.text("next_wave"), 30, Color("2f6a3f"))
+    _boss_bar()
     for i in range(h.avatars.size()):
         _avatar(Vector2(L.avatar_x[i], L.avatar_y), float(L.avatar_r), h.avatars[i])
+
+# K05b: a wide HP bar for a boss on the field, under the top bar; blue during a rivet
+# trial, gold while stunned, with a tick at the aftershock threshold.
+func _boss_bar():
+    var sim = flow.sim
+    for m in sim.mobs:
+        var u: Dictionary = sim.bcfg.units[m.unit]
+        if not u.has("trial"):
+            continue
+        var r: Rect2 = BattleFlow.rect(flow.ui.layout.boss_bar)
+        draw_rect(r.grow(3), Color(0, 0, 0, 0.6))
+        draw_rect(r, Color("3a1e24"))
+        var col := Color("e2483d")
+        if m.trial != null:
+            col = C_RIVET
+        elif m.stun > 0:
+            col = C_STAR
+        draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(float(m.hp) / float(u.hp), 0.0, 1.0), r.size.y)), col)
+        if u.has("aftershock"):
+            draw_rect(Rect2(r.position.x + r.size.x * float(u.aftershock.below) - 1, r.position.y, 2, r.size.y),
+                Color(1, 1, 1, 0.6))
+        center_label(r, str(flow.ui.unit_names.get(m.unit, m.unit)), 18, Color.WHITE, -1)
+        return
 
 func _avatar(c: Vector2, r: float, a: Dictionary):
     draw_circle(c, r + 8, Color("1a2f47"))
@@ -611,6 +699,8 @@ func _layer_overlay():
         "result":
             _dim()
             _result_panel()
+        "map":
+            _map()
         "prepare":
             _prepare_panel()
 
@@ -625,29 +715,90 @@ func _result_panel():
     var win: bool = m.outcome == "victory"
     var x := r.position.x
     var y := r.position.y
-    center_label(Rect2(x, y + 30, r.size.x, 90), m.title, 64, Color("ffd166") if win else Color("ff6b5e"))
-    center_label(Rect2(x, y + 120, r.size.x, 40), "%s · %s" % [m.stage_label, m.reason_text], 26, Color("cfe3f5"))
+    center_label(Rect2(x, y + 20, r.size.x, 90), m.title, 64, Color("ffd166") if win else Color("ff6b5e"))
+    center_label(Rect2(x, y + 110, r.size.x, 40), "%s · %s" % [m.stage_label, m.reason_text], 26, Color("cfe3f5"))
     var mins := floori(m.time / 60.0)
     var t := "%d:%04.1f" % [mins, m.time - mins * 60]
-    center_label(Rect2(x, y + 170, r.size.x, 40), flow.text("stats") % [t, m.hp, m.kills, m.total], 24)
-    draw_line(Vector2(x + 40, y + 230), Vector2(x + r.size.x - 40, y + 230), Color("33506d"), 2)
-    center_label(Rect2(x, y + 245, r.size.x, 40), flow.text("reward"), 28, Color("7bead3"))
+    center_label(Rect2(x, y + 155, r.size.x, 40), flow.text("stats") % [t, m.hp, m.kills, m.total], 24)
+    draw_line(Vector2(x + 40, y + 210), Vector2(x + r.size.x - 40, y + 210), Color("33506d"), 2)
+    # K05b: this run's three stars; an item only held from an earlier run stays dim gold.
+    var L: Dictionary = flow.ui.layout
+    var sy: float = L.result_stars_y
+    var keys := ["clear", "hp", "time"]
+    for i in range(3):
+        var k: String = keys[i]
+        var c := Vector2(L.result_star_x[i], sy)
+        _star(c, 30, m.stars[k], m.best[k])
+        center_label(Rect2(c.x - 90, sy + 34, 180, 36), m.star_labels[k], 22,
+            Color("ffe9a8") if m.stars[k] else Color("8aa2b8"))
+    center_label(Rect2(x, sy + 80, r.size.x, 36), flow.text("best") % m.best_count, 22, Color("cfe3f5"))
+    draw_line(Vector2(x + 40, y + 375), Vector2(x + r.size.x - 40, y + 375), Color("33506d"), 2)
+    center_label(Rect2(x, y + 385, r.size.x, 40), flow.text("reward"), 28, Color("7bead3"))
     var lines: Array = [flow.text("gold") % m.gold]
     if m.xp > 0:
         lines.append(flow.text("xp") % m.xp)
     if m.first_clear_name != "":
         lines.append(flow.text("first_clear") % m.first_clear_name)
     for i in range(lines.size()):
-        center_label(Rect2(x, y + 295 + i * 44, r.size.x, 40), lines[i], 30, Color("ffd166"))
+        center_label(Rect2(x, y + 435 + i * 44, r.size.x, 40), lines[i], 30, Color("ffd166"))
     if m.worst_unit != "":
-        center_label(Rect2(x, y + 440, r.size.x, 36), flow.text("worst") % [m.worst_name, m.worst_damage], 22, Color("cfe3f5"))
+        center_label(Rect2(x, y + 580, r.size.x, 36), flow.text("worst") % [m.worst_name, m.worst_damage], 22, Color("cfe3f5"))
     if m.hint != "":
-        center_label(Rect2(x, y + 480, r.size.x, 36), m.hint, 24, Color("ffc865"))
+        center_label(Rect2(x, y + 620, r.size.x, 36), m.hint, 24, Color("ffc865"))
     var buttons: Dictionary = flow.result_buttons()
     button(buttons.retry, flow.text("retry"), 34)
+    button(buttons.map, flow.text("map"), 34)
     if buttons.has("next"):
         button(buttons.next, flow.text("next_stage"), 34, Color("2f6a3f"))
     button(BattleFlow.rect(flow.ui.layout.result_team), flow.text("team"), 34)
+
+# Star icon: bright when earned now, dim gold when held from before, dark otherwise.
+func _star(c: Vector2, r: float, now: bool, held: bool):
+    var poly := Shapes.star(c, r)
+    if now:
+        draw_colored_polygon(poly, C_STAR)
+    elif held:
+        draw_colored_polygon(poly, Color(C_STAR, 0.45))
+    else:
+        draw_colored_polygon(poly, Color("243a52"))
+    draw_polyline(closed(poly), Color("ffe9a8") if now else Color("6f8aa4"), 2, true)
+
+# K05b campaign map: the fortress wall at the top, 1-1 at the bottom, a path between the
+# stage nodes. Each unlocked node shows its best stars; a won stage flies a blue flag
+# (red before); a locked one is dimmed with a padlock.
+func _map():
+    draw_rect(Rect2(0, 0, 720, 1280), Color("16324a"))
+    var L: Dictionary = flow.ui.layout
+    draw_rect(Rect2(0, 150, 720, 90), Color("8d8477"))
+    for i in range(12):
+        draw_rect(Rect2(8 + i * 60, 140, 34, 16), Color("a59c8f"))
+    draw_rect(Rect2(318, 170, 84, 70), Color("4a2f1f"))
+    center_label(BattleFlow.rect(L.map_title), flow.text("map_title"), 44, Color("ffc865"))
+    var nodes: Array = flow.map_model()
+    for i in range(nodes.size() - 1):
+        draw_dashed_line(nodes[i].rect.get_center(), nodes[i + 1].rect.get_center(), Color("6f9ac0"), 6, 18)
+    for n in nodes:
+        var r: Rect2 = n.rect
+        draw_rect(r, C_BTN if n.unlocked else Color("1c3045"))
+        draw_rect(r, Color("f2c84b") if n.current else C_BTN_EDGE, false, 4 if n.current else 3)
+        label(r.position + Vector2(96, 62), n.label, 32, Color.WHITE if n.unlocked else Color("6f8aa4"))
+        var pole := r.position + Vector2(34, 30)
+        draw_rect(Rect2(pole, Vector2(6, 90)), Color("cfc6b8") if n.unlocked else Color("55606b"))
+        var flag := Color("55606b")
+        if n.cleared:
+            flag = Color("2f6fe0")
+        elif n.unlocked:
+            flag = Color("c0392b")
+        draw_colored_polygon(PackedVector2Array([pole + Vector2(6, 0), pole + Vector2(50, 16), pole + Vector2(6, 32)]), flag)
+        if n.unlocked:
+            var keys := ["clear", "hp", "time"]
+            for k in range(3):
+                _star(r.position + Vector2(130 + k * 64, 118), 22, false, n.stars[keys[k]])
+        else:
+            var c := r.position + Vector2(r.size.x - 70, r.size.y * 0.5)
+            draw_arc(c + Vector2(0, -14), 16, PI, TAU, 16, Color("8aa2b8"), 5)
+            draw_rect(Rect2(c + Vector2(-22, -14), Vector2(44, 36)), Color("8aa2b8"))
+            draw_circle(c + Vector2(0, 2), 5, Color("1c3045"))
 
 # Small "试用" style badge.
 func _tag(p: Vector2, s: String):

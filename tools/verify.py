@@ -131,6 +131,27 @@ class Validation(unittest.TestCase):
         for uid,u in b['units'].items():
             if uid!='archer':
                 self.assertFalse({'aim','face_lock','back_bonus','volley'}&set(u),uid+' keeps the 1-1 rules')
+        # K05b ogre boss: rivet trial (weak point) and aftershock; 02 table row unchanged.
+        o=b['units']['ogre']
+        self.assertEqual((o['hp'],o['speed'],o['hit'],o['reach'],o['cd'],o['tell'],o['radius']),(620,45,54,245,4.2,1.25,135),'02 ogre row')
+        tr=o['trial']
+        self.assertTrue(isinstance(tr['first'],int) and isinstance(tr['every'],int) and 1<=tr['first'] and tr['every']>=2)
+        self.assertTrue(tr['sec']>0 and 0<tr['taken']<1<tr['stun_taken'] and tr['stun_sec']>0,'trial: reduced, then stunned and exposed')
+        self.assertTrue(tr['fail_tell']>0 and tr['fail_hit']>0 and tr['rivet_radius']>0 and 0<tr['rivet_hold']<tr['sec'])
+        self.assertEqual(len(tr['rivets']),2)
+        lo,hi=f['center_margin'],[f['world_size'][0]-f['center_margin'],f['world_size'][1]-f['center_margin']]
+        for x,y in tr['rivets']:
+            self.assertTrue(lo<=x<=hi[0] and lo<=y<=hi[1],'rally point can reach rivet (%s,%s)'%(x,y))
+        (x1,y1),(x2,y2)=tr['rivets']
+        gap=((x1-x2)**2+(y1-y2)**2)**.5
+        self.assertGreaterEqual(gap,300,'rivets on both sides (two-side transition)')
+        # Both rivets can be broken in time: rally point travel between them plus both holds.
+        self.assertLess(max(0,gap-2*tr['rivet_radius'])/f['anchor_speed']+2*tr['rivet_hold'],tr['sec'])
+        af=o['aftershock']
+        self.assertTrue(0<af['below']<1 and af['tell']>0 and 0<af['ratio']<=1)
+        for uid,u in b['units'].items():
+            if uid!='ogre':
+                self.assertFalse({'trial','aftershock'}&set(u),uid+' has no boss rules')
         # Skills: explicit IDs per prototype hero, no natural-language parsing at runtime.
         roster_ids={h['id'] for h in roster}
         for hid,slots in sk['heroes'].items():
@@ -179,6 +200,10 @@ class Validation(unittest.TestCase):
         af=sk['skills']['astra_aftershock']
         self.assertEqual((af['min_hits'],af['targets'],af['damage'],af['cd'],af['needs_lead_tag']),(2,2,20,3.0,'blast'))
         self.assertEqual(p['star_damage'][0],1.0)
+        # K05b stage stars: clear, HP ratio left, battle time.
+        st=p['stage_stars']
+        self.assertEqual(set(st),{'hp_ratio','time_sec'})
+        self.assertTrue(0<st['hp_ratio']<=1 and all(0<st['time_sec']<=x['limit'] for x in b['stages']))
         self.assertTrue(p['damage_per_level']>=0)
     def test_team(self):
         tm=read('team')
@@ -218,6 +243,11 @@ class Validation(unittest.TestCase):
         self.assertEqual(count(s2),28)
         self.assertEqual(count(s2)*p['kill_gold']+len(s2['waves'])*p['wave_gold']+p['win_gold'],166)
         w2=s2['waves'][1]
+        # K05b 1-3: 25 enemies -> 160 gold, 20 xp; boss wave last.
+        s3=next(x for x in b['stages'] if x['id']=='pine_03')
+        self.assertEqual(count(s3),25)
+        self.assertEqual(count(s3)*p['kill_gold']+len(s3['waves'])*p['wave_gold']+p['win_gold'],160)
+        self.assertEqual((s3['waves'][-1]['pattern'],s3['waves'][-1]['units']),('boss',{'ogre':1,'goblin':4}))
         self.assertEqual((w2['pattern'],w2['units'],w2['extra']),('gate',{'guard':3},[{'pattern':'flanks','units':{'archer':2}}]))
     def test_ui(self):
         u=read('ui')
@@ -235,7 +265,9 @@ class Validation(unittest.TestCase):
         def inside(r):
             return r[0]>=0 and r[1]>=0 and r[2]>0 and r[3]>0 and r[0]+r[2]<=720 and r[1]+r[3]<=1280
         rects=[L[k] for k in ('field','top_bar','bottom_bar','pause','next_wave','waves','hp','timer','panel','result_panel','result_retry','result_retry_pair','result_next',
-            'result_team','prepare_faction','prepare_notice','prepare_back','prepare_start')]
+                              'result_map','result_map_pair','map_title','boss_bar',
+                              'result_team','prepare_faction','prepare_notice','prepare_back','prepare_start')]
+        rects+=list(L['map_nodes'].values())
         rects+=list(L['panel_buttons'].values())+list(L['confirm_buttons'].values())+list(L['choice_cards'].values())
         rects+=list(L['prepare_slots'].values())+L['prepare_cards']
         self.assertEqual(set(L['prepare_slots']),{s['id'] for s in f['slots']})
@@ -248,7 +280,7 @@ class Validation(unittest.TestCase):
         for i in range(len(taps)):
             for j in range(i+1,len(taps)):
                 self.assertFalse(overlap(taps[i],taps[j]),'prepare targets overlap: %s %s'%(taps[i],taps[j]))
-        for k in ('result_retry','result_retry_pair','result_next'):
+        for k in ('result_retry','result_retry_pair','result_next','result_map','result_map_pair'):
             self.assertFalse(overlap(L[k],L['result_team']),k)
         rp=L['result_panel']
         self.assertTrue(rp[0]<=L['result_team'][0] and L['result_team'][0]+L['result_team'][2]<=rp[0]+rp[2] and rp[1]<=L['result_team'][1] and L['result_team'][1]+L['result_team'][3]<=rp[1]+rp[3],'换队 inside the result panel')
@@ -269,7 +301,13 @@ class Validation(unittest.TestCase):
         self.assertTrue(set(b['units'])<=set(u['unit_names']))
         self.assertTrue(set(u['hints'])<=set(b['units'])|{'time'})
         t=u['text']
-        for k in ('pause','resume','retry','quit','next_wave','victory','defeat','reward','gold','xp','first_clear','yes','no','next_stage','stage_label','sfx_on','sfx_off'):
+        # K05b: all three stages playable in order; one map node per stage; star labels.
+        self.assertEqual(order,ids)
+        self.assertEqual(set(L['map_nodes']),set(order))
+        self.assertEqual(len(L['result_star_x']),3)
+        self.assertIn('%d',t['star_hp']); self.assertIn('%d',t['star_time']); self.assertIn('%d',t['best'])
+        for k in ('pause','resume','retry','quit','next_wave','victory','defeat','reward','gold','xp','first_clear','yes','no','next_stage','stage_label',
+                  'map','map_title','star_clear','sfx_on','sfx_off'):
             self.assertTrue(t[k],k)
         for k in b['wave_choice']['options']:
             self.assertTrue(t[k] and t[k+'_desc'],k)

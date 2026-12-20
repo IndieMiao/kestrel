@@ -3,12 +3,16 @@ extends RefCounted
 # touch routing. No Node access, so headless tests drive it with screen positions.
 # K05a: the run's stage is stage_id; a victory offers "下一关" when ui.json stage_order has a
 # later stage (1-1 -> 1-2). Retry replays the same stage.
+# K05b: 1-3 joins stage_order; every result judges the three stage stars and records them
+# in a session Campaign (best kept per item); "选关" on the result opens the campaign map,
+# where a stage can be started once the stage before it has been won.
 #
 # Overlays: "" (fighting), "pause", "confirm" (retry or quit from pause), "choice"
-# (wave 2 pick), "result" and "prepare" (K04 team change before the next battle, opened
-# from the result). Any overlay swallows touches that miss its buttons, so a press on a
-# panel never moves the squad. The pause button wins even while another finger steers
-# (docs/02). The view only draws hud()/result_model()/prepare_model() and forwards input.
+# (wave 2 pick), "result", "map" (K05b stage select, opened from the result) and "prepare"
+# (K04 team change before the next battle, opened from the result). Any overlay swallows
+# touches that miss its buttons, so a press on a panel never moves the squad. The pause
+# button wins even while another finger steers (docs/02). The view only draws
+# hud()/result_model()/prepare_model()/map_model() and forwards input.
 # The team cannot change during a battle; a new team starts a fresh run.
 # K03d: the pause panel's sound toggle is kept in a ConfigFile (settings_path), so it
 # survives a restart.
@@ -17,6 +21,7 @@ const RallyInput = preload("res://src/battle/rally_input.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const RosterState = preload("res://src/meta/roster_state.gd")
 const TeamRules = preload("res://src/meta/team_rules.gd")
+const Campaign = preload("res://src/meta/campaign.gd")
 const SLOT_KEYS := ["lead", "left", "right"]
 const SETTINGS_PATH := "user://settings.cfg"
 
@@ -39,6 +44,7 @@ var roster                        # RosterState: owned heroes, loans, current te
 var draft := {}                   # team being edited on the prepare screen
 var pick_slot := -1               # selected slot index on the prepare screen, -1 none
 var notice := ""                  # last rejection reason shown on the prepare screen
+var campaign                      # session stars and unlocks (K05b)
 var _result := {}
 
 static func load_ui(path := "res://data/ui.json") -> Dictionary:
@@ -60,6 +66,7 @@ func _init(content: Dictionary = {}, ui_cfg: Dictionary = {}, settings := SETTIN
         hero_names[h.id] = h.name
         heroes_info[h.id] = h
     roster = RosterState.new(data)
+    campaign = Campaign.new(ui.stage_order)
     new_run()
 
 func layout(key: String) -> Rect2:
@@ -119,14 +126,18 @@ func _open_result():
     overlay = "result"
     confirm_action = ""
     input.clear()
+    var before: Dictionary = campaign.stars_of(stage_id)
+    var best: Dictionary = campaign.record(stage_id, sim.stars())
     _result = _build_result()
+    _result.merge({"best_before": before, "best": best, "best_count": Campaign.count(best)}, true)
     if sim.outcome == "victory" and sim.first_clear_reward != "" and bool(ui.first_clear_once_per_session):
         first_cleared[stage_id] = true
 
 # ---- input ----
 
 # Returns what handled the press: "pause", "resume", "retry", "quit", "confirm_retry",
-# "confirm_quit", "cancel", "lift", "sfx", "next_wave", "choice:<id>", "rally", "blocked" or "none".
+# "confirm_quit", "cancel", "lift", "sfx", "next_wave", "choice:<id>", "rally", "map",
+# "stage:<id>", "locked", "blocked" or "none".
 func press(p: Vector2, id: int) -> String:
     match overlay:
         "result":
@@ -137,9 +148,20 @@ func press(p: Vector2, id: int) -> String:
             if buttons.retry.has_point(p):
                 retry()
                 return "retry"
+            if buttons.map.has_point(p):
+                open_map()
+                return "map"
             if rect(ui.layout.result_team).has_point(p):
                 open_prepare()
                 return "team"
+            return "blocked"
+        "map":
+            for n in map_model():
+                if n.rect.has_point(p):
+                    if not n.unlocked:
+                        return "locked"
+                    new_run(n.id)
+                    return "stage:" + n.id
             return "blocked"
         "prepare":
             return _press_prepare(p)
@@ -211,7 +233,7 @@ func back() -> String:
         "":
             pause()
             return "pause"
-        "prepare":
+        "prepare", "map":
             overlay = "result"
             return "back"
         "pause":
@@ -271,20 +293,45 @@ func next_stage() -> bool:
     new_run(id)
     return true
 
-# Result panel buttons: "重试" alone, or "重试" + "下一关" side by side after a victory
-# with a later stage.
+# Campaign map (stage select), opened from the result panel.
+func open_map() -> bool:
+    if overlay != "result":
+        return false
+    overlay = "map"
+    input.clear()
+    return true
+
+# Result panel buttons: "重试" + "选关", or "重试" + "选关" + "下一关" after a victory with a
+# later stage.
 func result_buttons() -> Dictionary:
     if next_stage_id() != "":
-        return {"retry": layout("result_retry_pair"), "next": layout("result_next")}
-    return {"retry": layout("result_retry")}
+        return {"retry": layout("result_retry_pair"), "map": layout("result_map_pair"), "next": layout("result_next")}
+    return {"retry": layout("result_retry"), "map": layout("result_map")}
 
 # "1-2 突破盾墙": chapter 1, stage index from battle.json order.
-func stage_label() -> String:
-    var i := 0
-    for k in range(sim.bcfg.stages.size()):
-        if sim.bcfg.stages[k].id == stage_id:
-            i = k
-    return text("stage_label") % [i + 1, str(sim.stage.name)]
+func stage_label(id := "") -> String:
+    if id == "":
+        id = stage_id
+    var stages: Array = data.battle.stages
+    for k in range(stages.size()):
+        if stages[k].id == id:
+            return text("stage_label") % [k + 1, str(stages[k].name)]
+    return id
+
+# Labels of the three stage stars, thresholds from progression.json stage_stars.
+func star_labels() -> Dictionary:
+    var c: Dictionary = data.progression.stage_stars
+    return {"clear": text("star_clear"), "hp": text("star_hp") % roundi(float(c.hp_ratio) * 100),
+        "time": text("star_time") % roundi(float(c.time_sec))}
+
+# One node per stage_order entry: best stars this session, unlocked, cleared, button rect.
+func map_model() -> Array:
+    var out: Array = []
+    for id in ui.stage_order:
+        out.append({"id": id, "label": stage_label(id), "stars": campaign.stars_of(id),
+            "count": Campaign.count(campaign.stars_of(id)), "unlocked": campaign.unlocked(id),
+            "cleared": campaign.cleared(id), "current": id == stage_id, "rect": rect(ui.layout.map_nodes[id])})
+    return out
 
 # Voluntary exit settles as a defeat and shows the result.
 func quit():
@@ -529,6 +576,7 @@ func _build_result() -> Dictionary:
         "first_clear": r.first_clear, "first_clear_name": first_name,
         "worst_unit": worst, "worst_damage": worst_dmg,
         "worst_name": str(ui.unit_names.get(worst, worst)), "hint": hint,
+        "stars": r.stars, "star_labels": star_labels(),
     }
 
 func choice_model() -> Array:

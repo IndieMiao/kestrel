@@ -279,7 +279,7 @@ func test_flow_next_stage():
     f.step()
     m = f.result_model()
     check(m.stage_label == "1-2 突破盾墙" and m.reason_text == "盾墙已破" and m.first_clear_name == "延时引信", "1-2 victory result")
-    check(m.total == 28 and not f.result_buttons().has("next"), "1-2 win: 28 enemies, no later stage yet")
+    check(m.total == 28 and m.next == "pine_03", "1-2 win: 28 enemies, 1-3 next (K05b)")
     check(f.press(center(f.result_buttons().retry), 0) == "retry" and f.sim.stage.id == "pine_02" and f.sim.opts.first_clear == false,
         "replay 1-2 without a second first clear")
 
