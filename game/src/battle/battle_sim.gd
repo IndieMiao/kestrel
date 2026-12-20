@@ -1,16 +1,21 @@
 extends "res://src/battle/squad_sim.gd"
 # K03 stage battle on top of the K02 squad simulation. Logic only, no Node or scene access.
 #
-# Adds stage waves, enemy AI with telegraphs, shared team HP, Bruno's boomerang shield
-# (lead), Penny's stick bomb and Nick's sunder spark (assists), guard shields and armor
+# Adds stage waves, enemy AI with telegraphs, shared team HP, guard shields and armor
 # break, powder barrels, the wave 2 choice, the time limit, outcome and rewards.
-# All numbers come from game/data (battle.json, skills.json, progression.json, follow.json).
+# K04: any formation of the four prototype heroes (options.team); the lead fires its lead
+# skill (boomerang, bouncing bomb, arc / hammer chains) and each aid its assist (guard
+# shield, stick bomb, sunder spark, aftershock), dispatched by skill ID and kind only.
+# Faction pairs apply their bonus once (wing break time, storm jump distance).
+# All numbers come from game/data (battle.json, skills.json, progression.json, follow.json,
+# team.json, roster.json factions).
 #
 # Step order (docs/02 "伤害和反馈"): input -> spawn -> rally, enemy and hero movement
 # -> barrel proximity -> timed attacks resolve in one batch -> assists dispatched once
 # -> cleanup deaths and loot -> outcome. Last kill and team death on the same tick is a
 # win; so is the tick where the clock runs out with the field already clear.
 const Content = preload("res://src/battle/battle_content.gd")
+const TeamRules = preload("res://src/meta/team_rules.gd")
 
 var data: Dictionary = {}
 var bcfg: Dictionary = {}
@@ -19,8 +24,8 @@ var opts: Dictionary = {}
 
 var max_hp := 0
 var team_hp := 0
-var shield := 0
-var shield_ticks := 0        # 0 = temporary shield does not expire
+var shield := 0             # all temporary shield; timed_shields is the expiring part of it
+var timed_shields: Array = [] # {amount, end_tick}, absorbed before the non-expiring rest
 var limit_ticks := 0
 var waves: Array = []        # {index, at_tick, units, spawned, alive, cleared, has_guard}
 var pending: Array = []      # enemies behind a spawn safety warning
@@ -31,6 +36,12 @@ var lead: Dictionary = {}
 var lead_skill: Dictionary = {}
 var lead_cd := 0
 var assists := {}            # skill kind -> {hero, skill, cd, count, last}
+var team := {}               # {lead, aids} fielded in this battle
+var faction := {}            # TeamRules.factions(): counts, active pair bonuses, banner
+var break_ticks := 0         # armor break length incl. the wing pair bonus
+var jump_mult := 1.0         # chain jump distance factor (storm pair)
+var lead_last_hit := {}      # enemy IDs the previous lead skill hit (hammer prefers others)
+var lead_cast := {}          # current lead cast {root, targets} for the guard shield
 var gear: Array = []
 var attack_mult := 1.0
 var choice_pending := false
@@ -46,14 +57,20 @@ var team_hits := {}          # enemy attack_id -> true once it has hurt the team
 var _next_id := 0
 var _next_root := 0
 
-# follow: follow.json dictionary (or empty for the default). stage_id picks the stage.
-# options: gear (Array of gear IDs), first_clear (bool), level (int), star (int).
+# content: Content.load_all() dictionary (or empty for the default). stage_id picks the stage.
+# options: gear (Array of gear IDs), first_clear (bool), level (int), star (int),
+# team ({lead, aids}; default follow.json "team"). The team must pass TeamRules.validate.
 func _init(content: Dictionary = {}, stage_id := "pine_01", options := {}):
     data = content if not content.is_empty() else Content.load_all()
     bcfg = data.battle
     stage = Content.find_stage(bcfg, stage_id)
     opts = options
+    team = TeamRules.from_slots(TeamRules.slots(opts.get("team", data.follow.team)))
+    assert(TeamRules.validate(team, null, data).ok, "invalid team %s" % team)
     super(data.follow)
+
+func lineup_ids() -> Array:
+    return TeamRules.slots(team) if not team.is_empty() else super.lineup_ids()
 
 func reset():
     super.reset()
@@ -64,14 +81,15 @@ func reset():
     max_hp = int(bcfg.team_hp)
     team_hp = max_hp
     shield = 0
-    shield_ticks = 0
+    timed_shields = []
     limit_ticks = roundi(float(stage.limit) * hz)
     waves.clear()
     for i in range(stage.waves.size()):
         var w: Dictionary = stage.waves[i]
-        waves.append({"index": i, "at_tick": roundi(float(w.at) * hz), "units": w.units,
-            "pattern": w.pattern, "spawned": false, "alive": 0, "cleared": false,
-            "has_guard": int(w.units.get("guard", 0)) > 0})
+        var all_units := Content.wave_units(w)
+        waves.append({"index": i, "at_tick": roundi(float(w.at) * hz), "units": all_units,
+            "pattern": w.pattern, "src": w, "spawned": false, "alive": 0, "cleared": false,
+            "has_guard": int(all_units.get("guard", 0)) > 0})
     pending.clear()
     effects.clear()
     shots.clear()
@@ -86,6 +104,12 @@ func reset():
         var sk := _skill(heroes[i].stats.id, "assist")
         if not sk.is_empty():
             assists[sk.kind] = {"hero": heroes[i], "skill": sk, "cd": 0, "count": 0, "last": -1}
+    faction = TeamRules.factions(team, data)
+    var wing: Dictionary = faction.active.get("wing", {})
+    break_ticks = ticks(float(bcfg.guard_time) + float(wing.get("break_sec", 0.0)))
+    jump_mult = float(faction.active.get("storm", {}).get("jump_mult", 1.0))
+    lead_last_hit = {}
+    lead_cast = {}
     attack_mult = 1.0
     choice_pending = false
     choice = ""
@@ -119,6 +143,29 @@ func gold() -> int:
         g += int(ledger[k])
     return g
 
+# Temporary team shield; duration 0 never expires (only damage uses it up).
+func add_shield(amount: int, duration_ticks := 0):
+    shield += amount
+    if duration_ticks > 0:
+        timed_shields.append({"amount": amount, "end_tick": tick_count + duration_ticks})
+        timed_shields.sort_custom(func(a, b): return a.end_tick < b.end_tick)
+
+# Damage soaked by the shield comes out of the soonest-expiring part first.
+func _consume_timed(absorbed: int):
+    for t in timed_shields:
+        var take := mini(absorbed, int(t.amount))
+        t.amount -= take
+        absorbed -= take
+    timed_shields = timed_shields.filter(func(t): return t.amount > 0)
+
+func _expire_shields():
+    for t in timed_shields.duplicate():
+        if t.end_tick > tick_count:
+            continue
+        timed_shields.erase(t)
+        shield = maxi(0, shield - int(t.amount))
+        emit("shield_end", {"amount": int(t.amount), "shield": shield})
+
 # ---- commands ----
 
 func pause():
@@ -139,8 +186,7 @@ func choose(option: String) -> bool:
         attack_mult = float(o.attack_interval)
     elif option == "regroup":
         team_hp = mini(max_hp, team_hp + roundi(max_hp * float(o.heal_ratio)))
-        shield += int(o.shield)
-        shield_ticks = ticks(o.shield_sec) if float(o.shield_sec) > 0 else 0
+        add_shield(int(o.shield), ticks(o.shield_sec) if float(o.shield_sec) > 0 else 0)
     emit("choice", {"option": option, "hp": team_hp, "shield": shield})
     return true
 
@@ -206,7 +252,7 @@ func _spawn():
             continue
         w.spawned = true
         emit("wave_start", {"wave": w.index})
-        for entry in Content.layout(bcfg, {"units": w.units, "pattern": w.pattern}):
+        for entry in Content.layout(bcfg, w.src):
             var m := _make_enemy(entry[0], entry[1], w.index)
             w.alive += 1
             if _near_hero(m.p, bcfg.spawn_safe_dist):
@@ -221,7 +267,7 @@ func _make_enemy(uid: String, p: Vector2, wave: int) -> Dictionary:
     var u: Dictionary = bcfg.units[uid]
     var m := {"id": _next_id, "unit": uid, "p": p, "hp": float(u.hp), "wave": wave, "cd": 0,
         "tell": null, "charge": null, "facing": Vector2.DOWN, "face_lock": 0, "broken": 0,
-        "shield": bool(u.get("shield", false))}
+        "shield": bool(u.get("shield", false)), "shots": 0}
     _next_id += 1
     return m
 
@@ -260,6 +306,12 @@ func _move_mobs():
             if m.face_lock <= 0 and h.p != m.p:
                 m.facing = (h.p - m.p).normalized()
                 m.face_lock = ticks(bcfg.guard_face_lock)
+        elif u.has("face_lock"):
+            # K05a archers: turn to the nearest hero, then hold that facing for face_lock.
+            m.face_lock -= 1
+            if m.face_lock <= 0 and h.p != m.p:
+                m.facing = (h.p - m.p).normalized()
+                m.face_lock = ticks(u.face_lock)
         var d: float = m.p.distance_to(h.p)
         var reach: float = u.reach
         if d > reach:
@@ -276,6 +328,20 @@ func _start_tell(m: Dictionary, u: Dictionary, h: Dictionary):
         tell.merge({"from": m.p, "dir": dir, "to": m.p + dir * float(u.length), "half_width": float(u.width) * 0.5})
     else:
         tell.merge({"center": h.p, "radius": float(u.radius)})
+    if u.get("aim", false):
+        # K05a archer: aim line from the bow to the locked spot; the archer faces its shot
+        # and keeps that facing for the whole tell plus face_lock after it. The opening shot and then every
+        # volley.every-th shot (1st, 4th, 7th...) is a charged volley: longer tell, wider
+        # circle, heavier hit.
+        tell["from"] = m.p
+        if h.p != m.p:
+            m.facing = (h.p - m.p).normalized()
+        m.face_lock = ticks(u.face_lock)
+        m.shots += 1
+        if u.has("volley") and (m.shots - 1) % int(u.volley.every) == 0:
+            var v: Dictionary = u.volley
+            tell.merge({"volley": true, "end_tick": tick_count + ticks(v.tell), "radius": float(v.radius),
+                "damage": int(v.hit)}, true)
     m.tell = tell
     var e := {"target": m.id, "unit": m.unit}
     e.merge(tell)
@@ -336,7 +402,8 @@ static func _seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
 func _hit(root: int, source: String, m: Dictionary, tag: String, base: float, from: Vector2,
         lead_direct := false, kind := "", ignore_front := false, breaks := false) -> Dictionary:
     return {"root": root, "source": source, "target": m.id, "tag": tag, "base": base, "from": from,
-        "ignore_front": ignore_front, "breaks": breaks, "impact": m.p, "lead": lead_direct, "kind": kind}
+        "ignore_front": ignore_front, "breaks": breaks, "impact": m.p, "lead": lead_direct, "kind": kind,
+        "mult": 1.0, "blast": false}
 
 func _attacks():
     for k in assists:
@@ -352,11 +419,7 @@ func _attacks():
     _enemy_attacks()
     var applied := _apply(hits)
     _dispatch_assists(applied)
-    if shield_ticks > 0:
-        shield_ticks -= 1
-        if shield_ticks == 0 and shield > 0:
-            shield = 0
-            emit("shield_end")
+    _expire_shields()
 
 func _normal_attacks(hits: Array):
     for h in heroes:
@@ -381,10 +444,21 @@ func _normal_attacks(hits: Array):
         h.windup_target = m.id
         emit("attack_start", {"hero": h.stats.id, "target": m.id})
 
-# Bruno lead: boomerang toward the nearest guard inside the circle (else nearest enemy).
-func _lead_skill(_hits: Array):
-    if lead_skill.is_empty() or lead_cd > 0 or lead.returning or lead_skill.kind != "boomerang":
+# Lead skill every leader_cd seconds, ready at the start, only with a valid target and
+# never while the lead is forced back to its slot. Dispatched by skills.json kind.
+func _lead_skill(hits: Array):
+    if lead_skill.is_empty() or lead_cd > 0 or lead.returning:
         return
+    match str(lead_skill.kind):
+        "boomerang":
+            _cast_boomerang()
+        "bounce_bomb":
+            _cast_bounce_bomb()
+        "chain":
+            _cast_chain(hits)
+
+# Bruno lead: boomerang toward the nearest guard inside the circle (else nearest enemy).
+func _cast_boomerang():
     var target = _skill_target(lead_skill)
     if target == null:
         return
@@ -399,6 +473,93 @@ func _lead_skill(_hits: Array):
     lead_cd = ticks(bcfg.leader_cd)
     emit("skill", {"hero": lead.stats.id, "target": target.id, "root_id": root, "dir": dir})
 
+# Penny lead: the enemy in the circle with the most enemies within count_radius (itself
+# included; ties nearest to the lead, then lowest ID); the bomb lands on its position at
+# cast time and blasts after fuse seconds. A lead skill: assists may answer it.
+func _cast_bounce_bomb():
+    var sk := lead_skill
+    var best = null
+    var best_n := -1
+    var best_d := INF
+    for m in mobs:
+        if m.hp <= 0 or m.p.distance_to(center) > cfg.radius:
+            continue
+        var n := 0
+        for o in mobs:
+            if o.hp > 0 and o.p.distance_to(m.p) <= float(sk.count_radius):
+                n += 1
+        var d: float = m.p.distance_squared_to(lead.p)
+        if n > best_n or (n == best_n and (d < best_d or (d == best_d and m.id < best.id))):
+            best = m
+            best_n = n
+            best_d = d
+    if best == null:
+        return
+    var root := _root()
+    var end_tick := tick_count + ticks(sk.fuse)
+    effects.append({"tick": end_tick, "kind": "bounce_bomb", "center": best.p, "radius": float(sk.radius),
+        "damage": float(sk.damage), "source": lead.stats.id, "root": root, "tag": str(sk.tag), "breaks": false,
+        "lead": true})
+    lead_cd = ticks(bcfg.leader_cd)
+    emit("skill", {"hero": lead.stats.id, "target": best.id, "root_id": root, "pos": best.p,
+        "radius": float(sk.radius), "end_tick": end_tick, "count": best_n})
+
+# Nick arc / Astra hammer: instant chain. First target nearest to the lead inside the
+# circle ("fresh": prefer enemies the previous cast missed); each jump goes to the nearest
+# not yet visited enemy within jump_range (storm pair x jump_mult) of the last one, every
+# jump decaying by decay. One chain never hits the same enemy twice.
+func _cast_chain(hits: Array):
+    var sk := lead_skill
+    var fresh: bool = sk.target == "fresh"
+    var first = _skill_target(sk)
+    if first == null:
+        return
+    var root := _root()
+    var visited := {first.id: true}
+    var chain: Array = [first]
+    var reach: float = float(sk.jump_range) * jump_mult
+    for k in range(int(sk.jumps)):
+        var nxt = _chain_next(chain[-1].p, reach, visited, fresh)
+        if nxt == null:
+            break
+        visited[nxt.id] = true
+        chain.append(nxt)
+    var from: Vector2 = lead.p
+    var points: Array = [lead.p]
+    var ids: Array = []
+    for k in range(chain.size()):
+        var m: Dictionary = chain[k]
+        var h := _hit(root, lead.stats.id, m, str(sk.tag), float(sk.damage), from, true, "skill")
+        h.mult = pow(1.0 - float(sk.decay), k)
+        hits.append(h)
+        from = m.p
+        points.append(m.p)
+        ids.append(m.id)
+    lead_last_hit = visited
+    lead_cd = ticks(bcfg.leader_cd)
+    emit("skill", {"hero": lead.stats.id, "target": first.id, "root_id": root})
+    emit("chain", {"hero": lead.stats.id, "root_id": root, "tag": str(sk.tag), "points": points, "targets": ids,
+        "reach": reach})
+
+func _chain_next(p: Vector2, reach: float, visited: Dictionary, fresh: bool):
+    var best = null
+    var best_seen := 0
+    var best_d := INF
+    for m in mobs:
+        if m.hp <= 0 or visited.has(m.id):
+            continue
+        var d: float = m.p.distance_to(p)
+        if d > reach:
+            continue
+        var seen := 1 if fresh and lead_last_hit.has(m.id) else 0
+        if best == null or seen < best_seen or (seen == best_seen and (d < best_d or (d == best_d and m.id < best.id))):
+            best = m
+            best_seen = seen
+            best_d = d
+    return best
+
+# nearest_guard: guards first, then any enemy. fresh: enemies the last cast missed first.
+# Candidates stand inside the circle; nearest to the lead, ties by lowest ID.
 func _skill_target(sk: Dictionary):
     var best = null
     var bd := INF
@@ -406,7 +567,8 @@ func _skill_target(sk: Dictionary):
         for m in mobs:
             if m.hp <= 0 or m.p.distance_to(center) > cfg.radius:
                 continue
-            if pass_i == 0 and not (sk.target == "nearest_guard" and m.shield):
+            if pass_i == 0 and not ((sk.target == "nearest_guard" and m.shield) or
+                    (sk.target == "fresh" and not lead_last_hit.has(m.id))):
                 continue
             var d: float = m.p.distance_squared_to(lead.p)
             if d < bd or (d == bd and m.id < best.id):
@@ -473,9 +635,13 @@ func _due_effects(hits: Array):
         if e.kind == "barrel":
             barrels[e.barrel].done = true
         emit("blast", {"kind": e.kind, "root_id": e.root, "source_id": e.source, "pos": e.center, "radius": e.radius})
+        var from_lead: bool = e.get("lead", false)
         for m in mobs:
             if m.hp > 0 and m.p.distance_to(e.center) <= e.radius:
-                hits.append(_hit(e.root, e.source, m, e.tag, e.damage, e.center, false, e.kind, e.breaks, e.breaks))
+                var h := _hit(e.root, e.source, m, e.tag, e.damage, e.center, from_lead,
+                    "skill" if from_lead else e.kind, e.breaks, e.breaks)
+                h.blast = true
+                hits.append(h)
         _ignite_in_circle(e.center, e.radius, e.kind)
 
 # Enemy telegraphs resolve: an attack hurts the team at most once (attack_id dedup) if any
@@ -532,6 +698,7 @@ func _team_damage(m: Dictionary, tell: Dictionary, hit: bool):
     var dmg: int = tell.damage
     var absorbed := mini(shield, dmg)
     shield -= absorbed
+    _consume_timed(absorbed)
     team_hp = maxi(0, team_hp - (dmg - absorbed))
     emit("team_damage", {"target": m.id, "attack_id": tell.attack_id, "damage": dmg - absorbed,
         "absorbed": absorbed, "hp": team_hp, "unit": m.unit})
@@ -550,22 +717,33 @@ func _in_front(m: Dictionary, from: Vector2) -> bool:
         return true
     return m.facing.dot(v.normalized()) >= cos(deg_to_rad(float(bcfg.guard_front_deg) * 0.5)) - 0.000001
 
-# Returns [coefficient, broke]. Front hits on a raised shield take guard_factor; a back-side
-# hit, the return shield or a barrel breaks armor for guard_time at full damage; while
-# broken every hit takes broken_multiplier. Only shield units can be broken.
+# K05a back attack: the attack comes from inside the rear back_deg arc of the unit's facing.
+func _from_back(m: Dictionary, from: Vector2, back_deg: float) -> bool:
+    var v: Vector2 = from - m.p
+    if v.length_squared() < 0.000001:
+        return false
+    return (-m.facing).dot(v.normalized()) >= cos(deg_to_rad(back_deg * 0.5)) - 0.000001
+
+# Returns [coefficient, broke, back]. Front hits on a raised shield take guard_factor; a
+# back-side hit, the return shield or a barrel breaks armor for guard_time at full damage;
+# while broken every hit takes broken_multiplier. Only shield units can be broken.
+# Units with back_bonus (K05a archers) take that multiplier from back-side hits instead.
 func _defense(m: Dictionary, from: Vector2, ignore_front: bool, force_break: bool) -> Array:
     if not m.shield:
-        return [1.0, false]
+        var u := unit(m)
+        if u.has("back_bonus") and _from_back(m, from, float(u.back_deg)):
+            return [float(u.back_bonus), false, true]
+        return [1.0, false, false]
     var front := not ignore_front and _in_front(m, from)
     var qualifies := force_break or not front
     if m.broken > 0:
         if qualifies:
-            m.broken = maxi(m.broken, ticks(bcfg.guard_time))
-        return [float(bcfg.broken_multiplier), false]
+            m.broken = maxi(m.broken, break_ticks)
+        return [float(bcfg.broken_multiplier), false, false]
     if not qualifies:
-        return [float(bcfg.guard_factor), false]
-    m.broken = ticks(bcfg.guard_time)
-    return [1.0, true]
+        return [float(bcfg.guard_factor), false, false]
+    m.broken = break_ticks
+    return [1.0, true, false]
 
 func _apply(hits: Array) -> Array:
     var out: Array = []
@@ -577,16 +755,32 @@ func _apply(hits: Array) -> Array:
         var d := _defense(m, hit.from, hit.ignore_front, hit.breaks)
         # Team level and star scale hero damage only; barrels keep their table value.
         var scale: float = 1.0 if hit.source == "barrel" else lc
-        var amount := maxi(1, roundi(hit.base * scale * d[0]))
+        # Chain decay comes last (docs/02: bonuses first, then decay).
+        var amount := maxi(1, roundi(hit.base * scale * d[0] * float(hit.get("mult", 1.0))))
         m.hp -= amount
         var r: Dictionary = hit.duplicate()
-        r.merge({"amount": amount, "broke": d[1], "coef": d[0]}, true)
+        r.merge({"amount": amount, "broke": d[1], "coef": d[0], "back": d[2]}, true)
         out.append(r)
         emit("damage", {"root_id": hit.root, "source_id": hit.source, "target": m.id, "target_id": m.id,
-            "tag": hit.tag, "amount": amount, "impact": hit.impact, "coef": d[0], "broke": d[1], "hp": m.hp})
+            "tag": hit.tag, "amount": amount, "impact": hit.impact, "coef": d[0], "broke": d[1], "hp": m.hp,
+            "back": d[2]})
         if d[1]:
             emit("sunder", {"target": m.id, "source_id": hit.source, "root_id": hit.root})
+        if d[2]:
+            _back_hit(m)
     return out
+
+# K05a: a back-side hit on a charging volley cancels it (no damage); the cooldown restarts
+# as if the shot had resolved.
+func _back_hit(m: Dictionary):
+    var u := unit(m)
+    if m.hp <= 0 or m.tell == null or not m.tell.get("volley", false):
+        return
+    if not bool(u.volley.get("back_interrupt", false)):
+        return
+    emit("interrupt", {"target": m.id, "attack_id": m.tell.attack_id, "unit": m.unit})
+    m.tell = null
+    m.cd = ticks(u.cd)
 
 # Assists listen only to the lead's own normal attack or active skill hits; assist, barrel
 # and gear follow-ups never trigger assists again.
@@ -634,7 +828,56 @@ func _dispatch_assists(applied: Array):
                 follow.append(_hit(root, src.stats.id, m, "spark_noshield", float(sk.damage), src.p))
                 a.last = tick_count
                 emit("spark", {"hero": src.stats.id, "root_id": root, "target": m.id, "noshield": true})
+    if assists.has("guard_shield"):
+        _guard_shield(assists.guard_shield, lead_hits)
+    if assists.has("aftershock"):
+        _aftershock(assists.aftershock, lead_hits, follow)
     _apply(follow)
+
+# Bruno assist: one lead skill cast (same root) hitting two different enemies gives the team
+# a temporary shield for shield_sec, then cd (6 s, longer than any cast, so once per cast).
+func _guard_shield(a: Dictionary, lead_hits: Array):
+    var sk: Dictionary = a.skill
+    for r in lead_hits:
+        if r.kind != "skill":
+            continue
+        if lead_cast.get("root", -1) != r.root:
+            lead_cast = {"root": r.root, "targets": {}}
+        lead_cast.targets[r.target] = true
+    if lead_cast.is_empty() or a.cd > 0 or lead_cast.targets.size() < int(sk.targets):
+        return
+    a.cd = ticks(sk.cd)
+    add_shield(int(sk.shield), ticks(sk.shield_sec))
+    emit("guard_shield", {"hero": a.hero.stats.id, "root_id": lead_cast.root, "amount": int(sk.shield),
+        "end_tick": tick_count + ticks(sk.shield_sec), "shield": shield})
+
+# Astra assist: a lead blast that hit at least min_hits different enemies sends a bolt to
+# each of the `targets` nearest surviving enemies (to the blast centre, ties by ID).
+func _aftershock(a: Dictionary, lead_hits: Array, follow: Array):
+    var sk: Dictionary = a.skill
+    var blasts := {}
+    for r in lead_hits:
+        if r.blast:
+            if not blasts.has(r.root):
+                blasts[r.root] = {"center": r.from, "targets": {}}
+            blasts[r.root].targets[r.target] = true
+    for root_id in blasts:
+        var b: Dictionary = blasts[root_id]
+        if a.cd > 0 or b.targets.size() < int(sk.min_hits):
+            continue
+        var alive: Array = mobs.filter(func(m): return m.hp > 0)
+        alive.sort_custom(func(x, y):
+            var dx: float = x.p.distance_squared_to(b.center)
+            var dy: float = y.p.distance_squared_to(b.center)
+            return dx < dy or (dx == dy and x.id < y.id))
+        var root := _root()
+        var src: Dictionary = a.hero
+        var ids: Array = []
+        for m in alive.slice(0, int(sk.targets)):
+            follow.append(_hit(root, src.stats.id, m, "aftershock", float(sk.damage), b.center))
+            ids.append(m.id)
+        a.cd = ticks(sk.cd)
+        emit("aftershock", {"hero": src.stats.id, "root_id": root, "cause": root_id, "pos": b.center, "targets": ids})
 
 func _nearest_enemy(p: Vector2, r: float, exclude: int):
     var best = null
@@ -716,7 +959,7 @@ func _finish(result: String, reason: String):
     emit("battle_end", {"result": result, "reason": reason, "hp": team_hp, "gold": gold(), "xp": xp})
 
 func result() -> Dictionary:
-    return {"stage": stage.id, "outcome": outcome, "reason": end_reason, "ticks": tick_count,
+    return {"stage": stage.id, "team": team.duplicate(true), "outcome": outcome, "reason": end_reason, "ticks": tick_count,
         "time": time_sec(), "hp": team_hp, "kills": kills, "gold": gold(), "xp": xp,
         "waves_cleared": waves.filter(func(w): return w.cleared).size(), "first_clear": first_clear_reward,
         "choice": choice}

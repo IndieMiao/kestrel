@@ -1,6 +1,8 @@
 {
  "schema":1,
  "stage":"pine_01",
+ "stage_order":["pine_01","pine_02"],
+ "stage_clear":{"pine_01":"攻破营道","pine_02":"盾墙已破"},
  "lift_default":true,
  "first_clear_once_per_session":true,
  "font_names":["Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei","PingFang SC","Hiragino Sans GB","Heiti SC",
@@ -19,8 +21,17 @@
   "panel_buttons":{"resume":[150,480,420,96],"lift":[150,592,420,96],"retry":[150,704,420,96],"quit":[150,816,420,96]},
   "confirm_buttons":{"yes":[150,780,200,96],"no":[370,780,200,96]},
   "choice_cards":{"rush":[80,540,270,300],"regroup":[370,540,270,300]},
-  "result_panel":[60,280,600,720],
-  "result_retry":[160,860,400,100]
+  "result_panel":[60,280,600,900],
+  "result_retry":[160,860,400,100],
+  "result_retry_pair":[90,860,260,100],
+  "result_next":[370,860,260,100],
+  "result_team":[160,1070,400,96],
+  "prepare_slots":{"lead":[255,150,210,260],"left":[30,150,210,260],"right":[480,150,210,260]},
+  "prepare_faction":[30,424,660,44],
+  "prepare_notice":[30,474,660,44],
+  "prepare_cards":[[30,530,660,128],[30,670,660,128],[30,810,660,128],[30,950,660,128]],
+  "prepare_back":[30,1120,320,110],
+  "prepare_start":[370,1120,320,110]
  },
  "fx":{
   "hit_flash_sec":0.1,"number_sec":0.8,"number_merge_sec":0.1,"blast_sec":0.35,"ray_sec":0.12,
@@ -38,9 +49,19 @@
   "wave":"第 %d/%d 波","hp":"生命 %d/%d","shield":"+%d 盾",
   "victory":"胜利","defeat":"失败","reward":"奖励预览",
   "gold":"金币 +%d","xp":"经验 +%d","first_clear":"首通奖励：%s",
-  "reason_hp":"全队倒下","reason_time":"时间耗尽","reason_quit":"主动退出","reason_clear":"攻破营道",
+  "reason_hp":"全队倒下","reason_time":"时间耗尽","reason_quit":"主动退出","reason_clear":"攻破营道","next_stage":"下一关","stage_label":"1-%d %s",
   "stats":"用时 %s · 剩余生命 %d · 击杀 %d/%d",
-  "worst":"受伤最多：%s %d 点","dodge":"躲开"
+  "worst":"受伤最多：%s %d 点","dodge":"躲开",
+  "team":"换队","prepare_title":"编队","start":"出战","back":"返回",
+  "slot_lead":"主将","slot_left":"左援","slot_right":"右援","slot_empty":"空",
+  "loan":"试用","in_team":"已编入","no_trigger":"不触发","banner":"队旗",
+  "faction_pair":"%s：%s","faction_none":"%s：当前无受益技能",
+  "team_pick_slot":"先选一个位置",
+  "team_err_duplicate":"%s 已在队伍中，不能重复编入",
+  "team_err_lead_missing":"需要一名主将",
+  "team_err_unavailable":"%s 未拥有，也不在试用中",
+  "team_err_unknown":"没有这名英雄",
+  "team_err_too_many":"援军最多 2 名"
  },
  "unit_names":{"goblin":"持刀哥布林","guard":"红盾兵","archer":"弓手","runner":"突袭兵","ogre":"要塞食人魔"},
  "hints":{

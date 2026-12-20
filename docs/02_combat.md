@@ -30,6 +30,8 @@
 
 **K03a 实现与新增字段。** 战斗模拟在 game/src/battle/battle_sim.gd（继承 squad_sim.gd，仍是整数帧 RefCounted，不读渲染），关卡展开在 battle_content.gd。技能数值放在新文件 game/data/skills.json：按英雄给出 lead / assist 的 skill_id，运行时只按 ID 分派，不解析 roster.json 的说明文字。battle.json 新增：guard_front_deg 120、guard_face_lock 1.2（盾兵转向后锁朝向秒数）、next_wave_min_gap 4、spawn_safe_dist 100、spawn_safe_sec 0.8、spawn_order、wave_choice（after_wave 2；rush 普攻间隔 ×0.85；regroup 回复 25% 最大生命并加 25 临时盾，shield_sec 0 表示不随时间消失）；每类敌人补 shape（circle 带 radius，line 带 length、width、charge_speed 760）与 guard 的 shield；barrel 补 trigger 55（英雄脚点接近距离）与 hit_radius 18（友方扫掠判定的桶半径）。progression.json 新增 damage_per_level 0.02 与 star_damage（目前只有 1 星 1.0）。敌人预警以 warn 事件和 warnings() 输出，含 attack_id、形状、锁定落点或线段、开始与结束帧、伤害；伤害事件带 root_id、source_id、target_id、tag、tick、impact。1-1 首版只实现本关用到的布鲁诺主将回旋盾、佩妮挂弹与尼克破甲补雷三项技能及双翼徽记回程双道；弓手与食人魔只有数值和形状，行为留给 K05。
 
+**K04 实现与数据变更。** follow.json 把属性与位置拆开：`slots` 只剩三格位置（lead (0,-72)、left (-82,42)、right (82,42)），`heroes` 按英雄 ID 给普攻属性（补阿斯特拉 400 / 165 / 18 / 0.70 秒、远程），`team` 为默认阵容（布鲁诺主将、佩妮左援、尼克右援）。模拟按阵容把英雄数据放进对应槽位，换主将只换数据、不换槽位；援军空缺时该格不出人。编队规则与阵营在新文件 game/data/team.json（援军上限 2、双人阵营与三人队旗门槛、三阵营双人效果与名称、开局拥有与借用、可选英雄），校验在 game/src/meta/team_rules.gd，拥有与借用在 game/src/meta/roster_state.gd。skills.json 补齐四人主将技与援技：布鲁诺 bruno_guard（guard_shield）、佩妮 penny_bounce_bomb（bounce_bomb）、尼克 nick_arc 与阿斯特拉 astra_hammer（同一 chain 种类，target 分别为 nearest、fresh）、阿斯特拉 astra_aftershock（aftershock，needs_lead_tag 为 blast）；每条带显示用 name，主将技带 tags（break、blast、jump），用于阵营“受益”判定和援技能否触发。运行时仍只按 ID 与 kind 分派。
+
 ## 伤害和反馈
 
 - 队伍共用 300 HP，临时护盾先扣。三人始终都在场。同一攻击命中两名英雄只结一次，以 attack_id + team_id 去重。敌人锁定最近英雄，预警开始后固定落点，结算时检查英雄脚点是否仍在范围内。远离红区即可躲开。
@@ -46,7 +48,7 @@
 |---|---|
 | 持刀哥布林 goblin | 追近，挥砍以锁定点为圆心、半径 55。初始怪分散进入圈，给前五秒即时反馈。 |
 | 红盾兵 guard | 正面 120° 只承受 30% 伤害。面对最近英雄，抬盾阶段锁朝向 1.2 秒。背侧命中、回盾或火药桶破甲 3 秒；破甲期间受伤 ×1.15，破盾那一击按全额。重击半径 70。 |
-| 弓手 archer | 移入 320 u 后原地射击，标记落点半径 68。站桩会持续丢血，玩家需要主动靠近。 |
+| 弓手 archer | 移入 320 u 后原地射击，标记落点半径 68。站桩会持续丢血，玩家需要主动靠近。开场第一箭和此后每第三箭为蓄力齐射（预警更长、圈更大、伤害更高，可躲）；从背后命中多受伤害，背击还能打断正在蓄力的齐射（K05a）。 |
 | 突袭兵 runner | 标出长 190、全宽 60 的直线，预警结束沿线冲锋，伤害去重；撞边停。 |
 | 火药桶 | 任一英雄脚点接近 55 u 或友方攻击扫中即点燃，0.3 秒后半径 165 造成 70 伤害并破甲。只伤敌，可连锁，每桶一次。 |
 | 要塞食人魔 ogre | 波 4 驻守城门。大锤锁定脚点画半径 135 红圈，预警 1.25 秒。每第三击改为两枚铆钉试炼。半血后大锤额外留一次 0.65 秒余震预警，伤害减半。 |
@@ -83,12 +85,14 @@
 | pine_01 | 32 | gate | goblin × 4、guard × 2 |
 | pine_01 | 50 | flanks | goblin × 5、guard × 2 |
 | pine_02 | 0 | lanes | goblin × 6 |
-| pine_02 | 12 | gate | guard × 3、archer × 2 |
+| pine_02 | 12 | gate + 侧翼 flanks | guard × 3（gate）、archer × 2（flanks） |
 | pine_02 | 30 | flanks | runner × 4、archer × 3 |
 | pine_02 | 49 | gate | guard × 3、archer × 3、goblin × 4 |
 | pine_03 | 0 | lanes | goblin × 6、guard × 2 |
 | pine_03 | 16 | flanks | archer × 3、runner × 3 |
 | pine_03 | 34 | gate | guard × 2、goblin × 4 |
 | pine_03 | 49 | boss | ogre × 1、goblin × 4 |
+
+**K05a 实现与新增字段（1-2 弓手关）。** 弓手仍走通用敌人规则（锁最近英雄、进 reach 站定、落点在预警开始时固定、看脚点结算），battle.json 的 archer 另加：aim（预警带一条从弓手到落点的瞄准线，warn 事件与 warnings() 多出 from）、face_lock 0.6（朝最近英雄转向后锁定 0.6 秒；出箭时转向所瞄英雄并重新计锁，预警期间不转）、back_deg 180 与 back_bonus 1.5（攻击来向落在朝向背后 180° 内即背击，伤害 ×1.5，damage 事件带 back）、volley（every 3：第 1、4、7……箭为蓄力齐射，tell 1.5 秒、radius 110、hit 30；back_interrupt：蓄力中被背击即取消，不造成伤害，冷却从取消时重新计 2.8 秒，发 interrupt 事件；普通箭被背击只加伤不取消）。其他敌人没有这些字段，1-1 规则不变。波次可带 extra 列表，每组自带 pattern 与 units、各自从 i=0 展开，与主组同时生成、同属一波；pine_02 第 2 波把原 gate 中的 2 名弓手移到两翼（flanks 的前两个位置 (75,340)、(645,340)），总数仍 28。不抬任何敌人血量或伤害。脚本对局见 STATUS.md K05a。
 
 火药桶坐标依次为 1-1 (300,680)，1-2 (200,600)、(540,810)，1-3 (160,420)、(555,535)。1-2 首通奖励延时引信，1-3 首通奖励感应线圈。
