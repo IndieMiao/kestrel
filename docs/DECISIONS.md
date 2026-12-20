@@ -110,5 +110,10 @@
 | K07 | “试玩”用测试档编队打 dev_tavern.json trial_stage（1-1），不入账、不记星章、不解锁、不给下一关，重试保持试玩；英雄头像都标“试用” | 04 的固定试炼关（单体、密集、散怪）尚无内容；先复用 1-1 让新卡能上场 | 做固定试炼关时把 trial_stage 指向它 |
 | K07 | 金池与蓝池同四人、family 分开各自计数；换期用同 family、version 加一继承计数，订单记录 version | 04“金池暂用相同四人，独立计数”“活动换期继承” | M3 启用 tavern.json 常驻／活动池时 |
 | K07 | 满星后的通用碎片按品质记在测试档 tavern.universal；未做升级页补差额、自选 UR 凭证；测试档星级不影响试玩伤害 | 本卡范围为试抽；04 的通用碎片只能由玩家在升级页主动使用 | K06b／升级页接入时 |
+| K09a | Android 调试包用独立预设“Android Debug”，包含与排除规则与 Linux 正式预设相同（带 data/*.json 与字体授权，排除 tests/、src/dev/、data/dev_*.json），自用包也不带开发酒馆 | 卡片验收只要求 1-1 与关卡选择；K07 约定正式预设保持排除、酒馆要上真机时另建开发预设 | 所有者要在手机上试酒馆时另加“Android Dev”预设 |
+| K09a | 不用 Gradle 构建，直接用官方 android_debug.apk 模板；只出 arm64-v8a（真机）与 x86_64（模拟器）两种架构；包名 dev.kestrel.debug、版本 0.1.0-dev，不申请联网等任何权限 | 主机已有 SDK 与 JDK，不需要 Android 构建模板与 Gradle；两种架构覆盖真机与 x86_64 模拟器，包更小 | 要插件、32 位设备或上架时改 Gradle 构建并另定包名 |
+| K09a | 调试签名只用调试密钥库：GODOT_ANDROID_KEYSTORE_DEBUG_* 环境变量优先，否则脚本用 keytool 在 ~/.local/share/kestrel/android/debug.keystore 生成标准 androiddebugkey；预设里密钥库字段全部留空，脚本拒绝仓库内路径 | 验收“仓库里没有签名密钥或证书”；调试包必须签名才能安装 | 发布签名（K11）另行处理，密钥不进仓库 |
+| K09a | project.godot 设 application/config/quit_on_go_back=false，设备返回键交给 BattleFlow.back()（暂停、关面板），不直接退出 | README 已约定“Esc 或设备返回键只退一层”；Godot 默认返回键直接退出 | 加主菜单与退出确认时 |
+| K09a | check.py 与远程预检只导出 Android 预设的 .pck 并探针核对（字体、精灵、全部正式 data JSON 逐字节、无开发文件、能从包启动），完整 APK 只由 tools/export_android.py 在装好模板的机器上导出 | 导出模板约 1 GB，不在每次预检下载；.pck 导出不需要模板，与 APK 同一套过滤规则 | 预检要出 APK 时在工作流缓存模板 |
 
 待确认的经营事项：首发地区、设备下限、单批生成额度、动态立绘许可与商业版本日历。开发默认离线与虚拟券，不因这些事项阻塞核心玩法。

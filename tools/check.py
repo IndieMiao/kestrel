@@ -17,6 +17,7 @@ print('ASSET_PLAN offline preflight OK')
 # K01 offline pipeline: unit tests, then procedural test atlas -> validate -> pack for both routes.
 run(sys.executable,'tools/test_assets.py')
 run(sys.executable,'tools/test_pixellab.py')  # PixelLab generator (fake transport) + committed art/source/pixellab cache
+run(sys.executable,'tools/test_export_android.py')  # K09a Android preset and APK check (no templates needed)
 work=Path(tempfile.mkdtemp(prefix='kestrel-check-'))
 try:
     metas=[]
@@ -49,17 +50,23 @@ try:
     run(engine,'--headless','--path','game','--quit-after','4',forbid=fallback)
     # K03d export: pack a scratch copy with the Linux preset, read the font and its license back
     # out of the pack from an empty project, then boot the packed game.
-    proj,pck,probe=work/'proj',work/'kestrel.pck',work/'probe'
+    # K09a: the "Android Debug" preset's pack goes through the same probe plus every shipped
+    # game/data/*.json byte for byte (the APK itself needs export templates: tools/export_android.py).
+    proj,probe=work/'proj',work/'probe'
     shutil.copytree(root/'game',proj,ignore=shutil.ignore_patterns('.godot'))
-    run(engine,'--headless','--path',str(proj),'--export-pack','Linux',str(pck))
     probe.mkdir()
     (probe/'project.godot').write_text('config_version=5\n',encoding='utf-8')
     shutil.copy(root/'game'/'tests'/'export_pack_probe.gd',probe)
     font=json.loads((root/'game'/'data'/'ui.json').read_text(encoding='utf-8'))['font_file']
     lic=font.rsplit('/',1)[0]+'/OFL.txt'
     sha=lambda r:hashlib.sha256((root/'game'/r.removeprefix('res://')).read_bytes()).hexdigest()
-    run(engine,'--headless','--path',str(probe),'--script','res://export_pack_probe.gd','--',str(pck),font,sha(font),lic,sha(lic),expected='EXPORT_PACK failures=0')
-    run(engine,'--headless','--main-pack',str(pck),'--quit-after','4',forbid=fallback)
+    data={'res://data/'+f.name:sha('res://data/'+f.name) for f in sorted((root/'game'/'data').glob('*.json')) if not f.name.startswith('dev_')}
+    (work/'data.json').write_text(json.dumps(data),encoding='utf-8')
+    for preset,name in (('Linux','kestrel.pck'),('Android Debug','kestrel-android.pck')):
+        pck=work/name
+        run(engine,'--headless','--path',str(proj),'--export-pack',preset,str(pck))
+        run(engine,'--headless','--path',str(probe),'--script','res://export_pack_probe.gd','--',str(pck),font,sha(font),lic,sha(lic),str(work/'data.json'),expected='EXPORT_PACK failures=0')
+        run(engine,'--headless','--main-pack',str(pck),'--quit-after','4',forbid=fallback)
 finally:
     shutil.rmtree(work,ignore_errors=True)
 print('KESTREL BASELINE PASS')

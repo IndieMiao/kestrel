@@ -99,6 +99,7 @@ jobs:
           }
           python3 tools/verify.py
           python3 tools/test_assets.py
+          python3 tools/test_export_android.py
           godot_run 'SQUAD_LAB failures=0' --headless --path game --script res://tests/smoke.gd
           godot_run 'INPUT_LAB failures=0' --headless --path game --script res://tests/input_smoke.gd
           godot_run 'K02_FOLLOW failures=0' --headless --path game --script res://tests/k02_follow.gd

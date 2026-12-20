@@ -1,6 +1,6 @@
 # 当前快照 · 交接日 2026-12-20
 
-K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、K01 资产管线离线部分（validate / pack / 占位图集）已合入，K03b 1-1 可玩切片（画面与流程）已交付待审（见下方续作记录），K03c 修复 macOS 上界面字体读取失败（mac-mini 上 check.py 恢复通过），K05a 1-2 弓手关、K04 四人编队（阿斯特拉加入、拥有与借用分开、结算页换队、四人主将技与援技、阵营双人效果、命中序列回放）、K03d 内置开源中文字体与合成提示音（KES-C-24）与 K08a 战斗中四名英雄换上 PixelLab 八向精灵（KES-C-23，敌人与场景仍是占位）已合入，K05b 1-3 首领、星章与选关已交付待审（1-2 胜利后点“下一关”进入 1-3，结算页“选关”打开战役图，见下方续作记录），K06a 本地存档与结算入账（KES-C-19）已交付待审：金币、经验、首通、各关最佳星章、解锁与编队写入 user://save，原子提交、断写恢复、版本迁移与坏档提示。K07 酒馆试抽（KES-C-21）已交付待审：战役图“酒馆”进入开发测试池（蓝池、金池各四人，独立计数），单抽／十连、双保底、碎片与升星、跳过演出、替换主将／放入援军、试玩、招募记录，只写独立测试档 dev_tavern.sav，正式导出包剔除入口，没有真钱入口。尚未完成 M0。启动 `godot --path game` 直接进入 1-1，结算页“换队”可换主将与援军，进度退出后保留。下一步按 08 节依赖做 K06b（掉落、锻造、三槽装备、等级与天赋，KES-C-20）；K01 真实供应商部分待授权。工作项定义见 docs/08_delivery.md。
+K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、K01 资产管线离线部分（validate / pack / 占位图集）已合入，K03b 1-1 可玩切片（画面与流程）已交付待审（见下方续作记录），K03c 修复 macOS 上界面字体读取失败（mac-mini 上 check.py 恢复通过），K05a 1-2 弓手关、K04 四人编队（阿斯特拉加入、拥有与借用分开、结算页换队、四人主将技与援技、阵营双人效果、命中序列回放）、K03d 内置开源中文字体与合成提示音（KES-C-24）与 K08a 战斗中四名英雄换上 PixelLab 八向精灵（KES-C-23，敌人与场景仍是占位）已合入，K05b 1-3 首领、星章与选关已交付待审（1-2 胜利后点“下一关”进入 1-3，结算页“选关”打开战役图，见下方续作记录），K06a 本地存档与结算入账（KES-C-19）已交付待审：金币、经验、首通、各关最佳星章、解锁与编队写入 user://save，原子提交、断写恢复、版本迁移与坏档提示。K07 酒馆试抽（KES-C-21）已交付待审：战役图“酒馆”进入开发测试池（蓝池、金池各四人，独立计数），单抽／十连、双保底、碎片与升星、跳过演出、替换主将／放入援军、试玩、招募记录，只写独立测试档 dev_tavern.sav，正式导出包剔除入口，没有真钱入口。K09a Android 调试包（KES-C-25）进行中：预设、导出脚本与包内核对已入库，cardigan-ci 缺 Godot 4.8 Android 导出模板，APK 尚未导出，模拟器上未装机试玩。尚未完成 M0。启动 `godot --path game` 直接进入 1-1，结算页“换队”可换主将与援军，进度退出后保留。下一步按 08 节依赖做 K06b（掉落、锻造、三槽装备、等级与天赋，KES-C-20）；K01 真实供应商部分待授权。工作项定义见 docs/08_delivery.md。
 
 | 状态 | 范围 |
 |---|---|
@@ -17,12 +17,35 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
 | 已运行（K08a） | 战斗中四名英雄用八向精灵：待机、跑动、急转逐格转向、出手（接触帧对齐命中逻辑帧）、受击、全灭倒地，脚点对齐模拟脚点，不翻转；缺图集的英雄退回几何占位并告警。无窗口测试与 CPU 合成图（非渲染器截图、非实体屏幕）；Xvfb 截图、真机手感未做。 |
 | 已运行（K06a） | game/src/meta/save_store.gd、profile.gd：user://save/profile.sav（首行校验和 + JSON），写临时→重读校验→备份→改名提交；按 run_id 一次入账、首通按 profile/stage/first 一次；坏档隔离并提示，schema 1 迁移，新版本存档不动；k06a_save.gd 含 1-1 原地实打 ECO-01、三个断点的写入中断、8 次真实 SIGKILL 子进程。无窗口测试，提示面板画面未目视。 |
 | 已运行（K07） | game/src/meta/tavern.gd（品质判定、双保底、重复转换、订单去重、编入）与 game/src/dev/（开发测试池界面，正式导出排除）；REC-01～04 GDScript 测试，并与 tools/verify.py 参照逐条比对（fixtures/rec_reference.json）；测试档与正式存档隔离、导出包不含入口。无窗口测试 + Xvfb 软件渲染截图（非实体屏幕）；真实立绘演出未做。 |
+| 部分完成（K09a） | game/export_presets.cfg“Android Debug”预设与 tools/export_android.py（预检、导出、包内逐文件核对、apksigner 验签）；check.py 导出该预设的 .pck 并核对全部正式 data JSON、字体与精灵，能从包启动。APK 本身待装导出模板后导出；装机、打完 1-1 未做；**真机性能未测**（本卡不测）。 |
 | 待开发 | AI 视觉复核。装备掉落与穿戴、等级、天赋（K06b）、局内断点续玩（07 第 3 条）、营地、正式招募（M3 常驻／活动池）、正式音效与音乐、支付均未接入运行时。正式美术、动画、渲染插值未做。 |
 | 未验证 | macOS arm64 上基线检查曾因系统字体 PingFang 读取失败而不通过（见 K00c），K03c 已修复，mac-mini 上 check.py 通过；macOS 上中文实际画面未目视。实体屏幕显示、Android / iOS 包、真机手感、低端机性能、资产成本、AI 供应商与立绘插件、真实样品画质、留存与收入。 |
 
 续作记录格式：日期 / 任务 ID / 改动 / 已跑命令与结果 / 仍待验证 / 下一步。禁止把设计目标当作已完成项。
 
 ## 续作记录
+
+### 2026-12-20 / K09a / Android 调试包，只供自己装机试玩（KES-C-25）
+
+- **启动**：`python3 tools/export_android.py --check` 列出本机缺的东西；齐了以后 `python3 tools/export_android.py` 导出 build/android/kestrel-debug.apk 并打印大小、SHA-256 与核对结果；`adb install -r build/android/kestrel-debug.apk` 装机。
+- **改动**：
+  - game/export_presets.cfg 新增“Android Debug”预设：官方模板（不用 Gradle），arm64-v8a 与 x86_64，包名 dev.kestrel.debug、版本 0.1.0-dev、应用名“红隼 开发版”，不申请任何权限；包含与排除规则与 Linux 正式预设相同（data/*.json、字体授权在内，tests/、src/dev/、data/dev_*.json 排除）；密钥库字段全部留空。
+  - game/project.godot：`application/config/quit_on_go_back=false`，设备返回键走 BattleFlow.back()（暂停、关面板），不直接退出。
+  - 新增 tools/export_android.py：预检 Godot 版本与对应导出模板、Android SDK（adb、apksigner）、JDK（keytool）；调试密钥库用 GODOT_ANDROID_KEYSTORE_DEBUG_* 或在 ~/.local/share/kestrel/android/ 生成，拒绝仓库内路径；导出后核对 APK 的 assets/ 里每个正式 data JSON、字体与 OFL 与仓库逐字节一致，没有多余数据文件、开发酒馆、测试脚本和密钥证书文件，apksigner verify 验签；`--verify <apk>` 只核对已有 APK。
+  - game/tests/export_pack_probe.gd 增可选第 6 个参数（{res 路径: sha256} 清单），逐个核对 data JSON 并能解析，包里不能有清单外的数据文件。tools/check.py 对 Linux 与 Android Debug 两个预设各导出一次 .pck、跑探针、`--main-pack` 启动；新增 tools/test_export_android.py（9 项：预设内容与 Linux 过滤一致、密钥字段为空、返回键设置、模板目录名、密钥库位置、APK 核对的正常／缺文件／改文件／开发文件与密钥文件、仓库已跟踪文件里没有密钥或证书），check.py 与工作流 test 步都运行它。
+  - README 增 Android 调试包一段；DECISIONS 记 5 条 K09a。
+- **已跑命令与结果**（cardigan-ci，Linux x86_64，`GODOT_BIN=/opt/godot-4.8/godot`，4.8.stable.official.6b1d9928d，Python 3）：
+  - 改前 `python3 tools/check.py`：KESTREL BASELINE PASS。
+  - 改后 `env -u ANDROID_HOME python3 tools/check.py`：退出码 0，KESTREL BASELINE PASS；两个预设的 EXPORT_PACK 均 failures=0（sprites heroes=4 atlases=20，data files=11），两次 `--main-pack` 启动无错误、无精灵回退告警。
+  - `python3 tools/test_export_android.py`：9 项 OK。
+  - `python3 tools/export_android.py --check`：退出码 2，只缺 ~/.local/share/godot/export_templates/4.8.stable/android_debug.apk 与 android_release.apk；SDK /opt/android-sdk（build-tools 37.0.0 apksigner）、JDK 17 已有。
+  - 直接 `godot --headless --export-debug "Android Debug"`：报同样两个模板缺失，没有其它配置错误。
+  - 变异检查（临时副本）：Android 预设去掉 dev 排除 → 探针 5 项失败（含“多出 dev_tavern.json”）。去掉 include 里的 data/*.json 探针仍通过：Godot 把 .json 当资源类型照常导出，include 只是保险；缺文件、改文件由逐字节核对抓到（test_export_android 覆盖）。
+  - 失败与恢复：首版探针要求每个 data JSON 是对象，roster.json 是数组而失败，改为“能解析为 JSON”。
+- **仍待验证**：APK 未导出、未上传（缺导出模板）；未在模拟器或真机安装、启动、进关卡选择、打完 1-1；包内中文字体只在 .pck 层核对过，设备上实际画面未看；**真机性能未测**（本卡不测）；APK 的 assets/ 路径约定按 Godot 4 非 Gradle 导出写的，首个真实 APK 导出时由 `--verify` 确认。
+- **下一步**：主机装好模板后导出 APK 并上传大小与 SHA-256；拿到模拟器租约后装机打 1-1。
+- **合入基线**：3945d90（含 K07 酒馆试抽）。
+
 
 ### 2026-12-20 / K07 / 酒馆试抽，只用测试券（KES-C-21）
 
