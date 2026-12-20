@@ -11,7 +11,10 @@
    "aim":true,"face_lock":0.6,"back_deg":180,"back_bonus":1.5,
    "volley":{"every":3,"tell":1.5,"radius":110,"hit":30,"back_interrupt":true}},
   "runner":{"hp":25,"speed":165,"hit":8,"reach":42,"cd":2.3,"tell":0.3,"shape":"line","length":190,"width":60,"charge_speed":760},
-  "ogre":{"hp":620,"speed":45,"hit":54,"reach":245,"cd":4.2,"tell":1.25,"shape":"circle","radius":135}
+  "ogre":{"hp":620,"speed":45,"hit":54,"reach":245,"cd":4.2,"tell":1.25,"shape":"circle","radius":135,
+   "trial":{"first":2,"every":3,"sec":5.0,"taken":0.30,"rivets":[[180,360],[540,360]],"rivet_radius":70,"rivet_hold":0.3,
+    "stun_sec":3.0,"stun_taken":1.5,"fail_tell":0.5,"fail_hit":45},
+   "aftershock":{"below":0.5,"tell":0.65,"ratio":0.5}}
  },
  "barrel":{"radius":165,"damage":70,"fuse":0.30,"trigger":55,"hit_radius":18},
  "stages":[

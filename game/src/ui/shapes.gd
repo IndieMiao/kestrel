@@ -20,6 +20,13 @@ static func lane(cfg: Dictionary, a: Vector2, b: Vector2, half: float) -> Packed
         out.append(Ground.to_screen(cfg, p))
     return out
 
+# The whole ground rectangle -> screen quad (K05b boss whole-field warning).
+static func field(cfg: Dictionary, size: Vector2) -> PackedVector2Array:
+    var out := PackedVector2Array()
+    for p in [Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]:
+        out.append(Ground.to_screen(cfg, p))
+    return out
+
 # Ground arc around c (radius r) facing dir, spanning deg degrees -> screen polyline.
 static func arc(cfg: Dictionary, c: Vector2, r: float, dir: Vector2, deg: float, n := 12) -> PackedVector2Array:
     var base := dir.angle()
@@ -78,4 +85,12 @@ static func regular(p: Vector2, r: float, sides: int, rot := 0.0) -> PackedVecto
     for i in range(sides):
         var a := rot + TAU * i / sides
         out.append(p + Vector2(cos(a), sin(a)) * r)
+    return out
+
+# Five-point star around p (K05b stage stars), point up.
+static func star(p: Vector2, r: float) -> PackedVector2Array:
+    var out := PackedVector2Array()
+    for i in range(10):
+        var a := -PI * 0.5 + PI * i / 5.0
+        out.append(p + Vector2(cos(a), sin(a)) * (r if i % 2 == 0 else r * 0.45))
     return out

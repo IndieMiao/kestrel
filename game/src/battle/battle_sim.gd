@@ -4,6 +4,8 @@ extends "res://src/battle/squad_sim.gd"
 # Adds stage waves, enemy AI with telegraphs, shared team HP, Bruno's boomerang shield
 # (lead), Penny's stick bomb and Nick's sunder spark (assists), guard shields and armor
 # break, powder barrels, the wave 2 choice, the time limit, outcome and rewards.
+# K05a archers (aim line, charged volley, back attacks); K05b the 1-3 ogre boss (rivet
+# trial weak point, stun, aftershock) and stage stars (clear, HP, time).
 # All numbers come from game/data (battle.json, skills.json, progression.json, follow.json).
 #
 # Step order (docs/02 "伤害和反馈"): input -> spawn -> rally, enemy and hero movement
@@ -222,7 +224,7 @@ func _make_enemy(uid: String, p: Vector2, wave: int) -> Dictionary:
     var u: Dictionary = bcfg.units[uid]
     var m := {"id": _next_id, "unit": uid, "p": p, "hp": float(u.hp), "wave": wave, "cd": 0,
         "tell": null, "charge": null, "facing": Vector2.DOWN, "face_lock": 0, "broken": 0,
-        "shield": bool(u.get("shield", false)), "shots": 0}
+        "shield": bool(u.get("shield", false)), "shots": 0, "trial": null, "stun": 0}
     _next_id += 1
     return m
 
@@ -252,9 +254,16 @@ func _move_mobs():
                 emit("sunder_end", {"target": m.id})
         if m.cd > 0:
             m.cd -= 1
-        if m.tell != null or m.charge != null:
-            continue
         var u := unit(m)
+        if m.stun > 0:
+            # K05b boss stun: no movement, no attacks; the attack cycle restarts afterwards.
+            m.stun -= 1
+            if m.stun == 0:
+                m.cd = ticks(u.cd)
+                emit("stun_end", {"target": m.id, "unit": m.unit})
+            continue
+        if m.tell != null or m.charge != null or m.trial != null:
+            continue
         var h := _nearest_hero(m.p)
         if m.shield:
             m.face_lock -= 1
@@ -273,7 +282,10 @@ func _move_mobs():
             m.p = _clamp_edge(m.p.move_toward(h.p, minf(float(u.speed) * dt, d - reach)))
             d = m.p.distance_to(h.p)
         if d <= reach + 0.001 and m.cd == 0:
-            _start_tell(m, u, h)
+            if u.has("trial") and _trial_strike(u.trial, m.shots + 1):
+                _start_trial(m, u)
+            else:
+                _start_tell(m, u, h)
 
 func _start_tell(m: Dictionary, u: Dictionary, h: Dictionary):
     var tell := {"attack_id": "%d:%d" % [m.id, tick_count], "shape": u.shape, "end_tick": tick_count + ticks(u.tell),
@@ -297,10 +309,71 @@ func _start_tell(m: Dictionary, u: Dictionary, h: Dictionary):
             var v: Dictionary = u.volley
             tell.merge({"volley": true, "end_tick": tick_count + ticks(v.tell), "radius": float(v.radius),
                 "damage": int(v.hit)}, true)
+    if u.has("trial"):
+        m.shots += 1
+    _set_tell(m, tell)
+
+func _set_tell(m: Dictionary, tell: Dictionary):
     m.tell = tell
     var e := {"target": m.id, "unit": m.unit}
     e.merge(tell)
     emit("warn", e)
+
+# ---- K05b boss: rivet trial ----
+
+# Strike n (from 1) is a rivet trial when n >= trial.first and (n - first) % every == 0.
+static func _trial_strike(t: Dictionary, n: int) -> bool:
+    var first := int(t.get("first", t.every))
+    return n >= first and (n - first) % int(t.every) == 0
+
+# Strike trial.first and every trial.every-th after it (2nd, 5th...) is a rivet trial
+# instead of a hammer: for trial.sec the boss stands, skips attacks and takes trial.taken
+# damage. Two rivets appear
+# at fixed spots; the rally point (not the heroes) has to stay within rivet_radius of each
+# for rivet_hold seconds in total, in any order. Both broken: the trial ends at once and
+# the boss is stunned for stun_sec, taking stun_taken. Time out: a whole-field warning for
+# fail_tell, then fail_hit to the team once. Either way the attack cycle restarts.
+func _start_trial(m: Dictionary, u: Dictionary):
+    var t: Dictionary = u.trial
+    m.shots += 1
+    var rivets: Array = []
+    for i in range(t.rivets.size()):
+        rivets.append({"id": i, "p": pair(t.rivets[i]), "hold": 0, "broken": false})
+    m.trial = {"id": "%d:%d:trial" % [m.id, tick_count], "start_tick": tick_count,
+        "end_tick": tick_count + ticks(t.sec), "rivets": rivets, "fail": null,
+        "radius": float(t.rivet_radius), "hold": ticks(t.rivet_hold)}
+    emit("trial_start", {"target": m.id, "unit": m.unit, "end_tick": m.trial.end_tick,
+        "rivets": rivets.map(func(r): return r.p), "radius": float(t.rivet_radius)})
+
+func _advance_trial(m: Dictionary, u: Dictionary):
+    var t: Dictionary = u.trial
+    var tr: Dictionary = m.trial
+    if tr.fail != null:
+        if tick_count >= tr.fail.end_tick:
+            _team_damage(m, tr.fail, true)
+            m.tell = null
+            m.trial = null
+            m.cd = ticks(u.cd)
+            emit("trial_end", {"target": m.id, "unit": m.unit, "result": "timeout"})
+        return
+    var left := 0
+    for r in tr.rivets:
+        if not r.broken and center.distance_to(r.p) <= tr.radius + 0.001:
+            r.hold += 1
+            if r.hold >= tr.hold:
+                r.broken = true
+                emit("rivet_break", {"target": m.id, "rivet": r.id, "pos": r.p})
+        if not r.broken:
+            left += 1
+    if left == 0:
+        m.trial = null
+        m.stun = ticks(t.stun_sec)
+        emit("trial_end", {"target": m.id, "unit": m.unit, "result": "broken"})
+        emit("stun", {"target": m.id, "unit": m.unit, "end_tick": tick_count + m.stun})
+    elif tick_count >= tr.end_tick:
+        tr.fail = {"attack_id": tr.id + ":fail", "shape": "field", "start_tick": tick_count,
+            "end_tick": tick_count + ticks(t.fail_tell), "damage": int(t.fail_hit), "trial": true}
+        _set_tell(m, tr.fail)
 
 # Active telegraphs for the view: copies of each enemy tell (fixed landing spots).
 func warnings() -> Array:
@@ -506,6 +579,9 @@ func _enemy_attacks():
         if m.hp <= 0:
             continue
         var u := unit(m)
+        if m.trial != null:
+            _advance_trial(m, u)
+            continue
         if m.charge != null:
             _advance_charge(m, u)
             continue
@@ -522,7 +598,15 @@ func _enemy_attacks():
                 hit = true
         _team_damage(m, tell, hit)
         m.tell = null
+        if tell.get("aftershock", false):
+            continue    # the cooldown already runs from the hammer it follows
         m.cd = ticks(u.cd)
+        if u.has("aftershock") and m.hp <= float(u.hp) * float(u.aftershock.below):
+            # K05b: below half HP each hammer leaves an aftershock on the same spot.
+            var a: Dictionary = u.aftershock
+            _set_tell(m, {"attack_id": tell.attack_id + ":after", "shape": "circle", "center": tell.center,
+                "radius": tell.radius, "start_tick": tick_count, "end_tick": tick_count + ticks(a.tell),
+                "damage": roundi(float(u.hit) * float(a.ratio)), "aftershock": true})
 
 func _advance_charge(m: Dictionary, u: Dictionary):
     var tell: Dictionary = m.tell
@@ -585,6 +669,12 @@ func _from_back(m: Dictionary, from: Vector2, back_deg: float) -> bool:
 func _defense(m: Dictionary, from: Vector2, ignore_front: bool, force_break: bool) -> Array:
     if not m.shield:
         var u := unit(m)
+        if u.has("trial"):
+            # K05b boss: damage taken during the rivet trial, then while stunned.
+            if m.trial != null:
+                return [float(u.trial.taken), false, false]
+            if m.stun > 0:
+                return [float(u.trial.stun_taken), false, false]
         if u.has("back_bonus") and _from_back(m, from, float(u.back_deg)):
             return [float(u.back_bonus), false, true]
         return [1.0, false, false]
@@ -762,8 +852,16 @@ func _finish(result: String, reason: String):
             first_clear_reward = str(stage.reward)
     emit("battle_end", {"result": result, "reason": reason, "hp": team_hp, "gold": gold(), "xp": xp})
 
+# K05b stage stars (docs/03): cleared, team HP at or above hp_ratio of max, battle time at
+# or under time_sec. Each is judged on its own; a defeat (or an unfinished run) gets none.
+func stars() -> Dictionary:
+    var c: Dictionary = data.progression.stage_stars
+    var win := outcome == "victory"
+    return {"clear": win, "hp": win and team_hp >= float(max_hp) * float(c.hp_ratio) - 0.000001,
+        "time": win and tick_count <= ticks(c.time_sec)}
+
 func result() -> Dictionary:
     return {"stage": stage.id, "outcome": outcome, "reason": end_reason, "ticks": tick_count,
         "time": time_sec(), "hp": team_hp, "kills": kills, "gold": gold(), "xp": xp,
         "waves_cleared": waves.filter(func(w): return w.cleared).size(), "first_clear": first_clear_reward,
-        "choice": choice}
+        "choice": choice, "stars": stars()}

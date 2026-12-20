@@ -4,12 +4,16 @@ extends SceneTree
 # wave 2 option on the panel, then taps "重试" and plays a second run without input.
 # K05a: after that 1-1 victory taps "下一关", plays 1-2 (pine_02) with the same finger to
 # its result, taps "重试" and plays 1-2 again without input (standing still loses there).
+# K05b: from that defeat taps "选关", checks the map (1-1, 1-2 won, 1-3 open), starts 1-3
+# from the map, plays it with the finger (rivets broken during the boss trial) to a win
+# with its stars, retries it standing still (0 stars, best kept) and checks the map again.
 # The view draws on real frames in between, so draw code runs too.
 #   godot --headless --path game --script res://tests/k03b_autoplay.gd
 # Screenshots (needs a display, not --headless; e.g. xvfb-run):
 #   godot --path game --script res://tests/k03b_autoplay.gd -- --shots /tmp/k03b
 const RallyInput = preload("res://src/battle/rally_input.gd")
 const Ground = preload("res://src/battle/ground.gd")
+const Campaign = preload("res://src/meta/campaign.gd")
 const MAX_TICKS := 6000
 var failures := 0
 var view
@@ -57,7 +61,7 @@ func run():
         m1.first_clear_name, stats.presses, stats.next_wave, view.draw_count])
     await shot("result_1")
     # Field press on the result is swallowed; "重试" starts a fresh run.
-    check(view.press(Vector2(360, 1000), 0) == "blocked", "result panel blocks field presses")
+    check(view.press(Vector2(360, 900), 0) == "blocked", "result panel blocks field presses")
     check(flow.result_buttons().has("next") == (m1.outcome == "victory"), "next stage offered after the 1-1 win")
     check(tap_rect(flow.result_buttons().retry) == "retry", "retry button")
     check(flow.runs == 2 and flow.overlay == "" and flow.sim.tick_count == 0 and flow.sim.team_hp == flow.sim.max_hp,
@@ -83,7 +87,7 @@ func run():
     check(r3.outcome == "victory" and flow.overlay == "result", "scripted finger clears 1-2")
     check(m3.stage_label == "1-2 突破盾墙" and m3.total == 28, "1-2 result names the stage and counts 28 enemies")
     check(m3.first_clear_name == "延时引信" and m3.gold == 28 * 2 + 4 * 15 + 50 and m3.xp == 20, "1-2 victory preview")
-    check(not flow.result_buttons().has("next"), "no later playable stage after 1-2 yet")
+    check(m3.next == "pine_03" and flow.result_buttons().has("next"), "1-2 win offers 1-3")
     print("K05A_RUN scripted stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d xp=%d first=%s presses=%d next_wave=%d" % [
         m3.stage, m3.outcome, m3.reason, m3.time, m3.hp, m3.max_hp, m3.kills, m3.total, m3.gold, m3.xp,
         m3.first_clear_name, stats3.presses, stats3.next_wave])
@@ -99,8 +103,41 @@ func run():
         m4.stage, m4.outcome, m4.reason, m4.time, m4.hp, m4.max_hp, m4.kills, m4.total, m4.gold, m4.worst_unit,
         m4.worst_damage, m4.hint])
     await shot("result_4")
-    check(tap_rect(flow.result_buttons().retry) == "retry" and flow.sim.stage.id == "pine_02" and flow.overlay == ""
-        and flow.sim.team_hp == flow.sim.max_hp and flow.runs == 5, "failed 1-2 can be retried")
+    check(m4.stars == {"clear": false, "hp": false, "time": false} and m4.best.clear, "1-2 defeat: 0 stars, best kept")
+    # K05b: "选关" -> campaign map -> 1-3.
+    check(tap_rect(flow.result_buttons().map) == "map" and flow.overlay == "map", "map button opens the stage select")
+    await shot("map_1")
+    var nodes: Array = flow.map_model()
+    check(nodes.map(func(n): return n.id) == ["pine_01", "pine_02", "pine_03"], "map lists 1-1, 1-2, 1-3")
+    check(nodes[0].cleared and nodes[1].cleared and nodes[2].unlocked and not nodes[2].cleared, "1-1 and 1-2 won, 1-3 open")
+    check(tap_rect(nodes[2].rect) == "stage:pine_03" and flow.sim.stage.id == "pine_03" and flow.overlay == ""
+        and flow.runs == 5, "map starts 1-3")
+    var stats5 := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0, "trials": 0, "broken": 0}
+    var r5: Dictionary = await play(true, stats5)
+    var m5: Dictionary = flow.result_model()
+    check(r5.outcome == "victory" and m5.stage_label == "1-3 攻陷松林要塞" and m5.reason_text == "要塞攻陷", "scripted finger clears 1-3")
+    check(m5.total == 25 and m5.gold == 25 * 2 + 4 * 15 + 50 and m5.xp == 20 and m5.first_clear_name == "感应线圈", "1-3 victory preview")
+    check(stats5.trials >= 1 and stats5.broken == stats5.trials, "rivet trial met and broken")
+    check(m5.stars.clear and m5.best_count == Campaign.count(m5.stars), "1-3 stars judged on the result")
+    check(m5.next == "" and flow.result_buttons().has("map") and not flow.result_buttons().has("next"), "1-3 is the last stage")
+    print("K05B_RUN scripted stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d xp=%d first=%s stars=%d%d%d trials=%d broken=%d" % [
+        m5.stage, m5.outcome, m5.reason, m5.time, m5.hp, m5.max_hp, m5.kills, m5.total, m5.gold, m5.xp,
+        m5.first_clear_name, int(m5.stars.clear), int(m5.stars.hp), int(m5.stars.time), stats5.trials, stats5.broken])
+    await shot("result_5")
+    check(tap_rect(flow.result_buttons().retry) == "retry" and flow.sim.stage.id == "pine_03" and flow.runs == 6, "retry replays 1-3")
+    var stats6 := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0, "trials": 0, "broken": 0}
+    var r6: Dictionary = await play(false, stats6)
+    var m6: Dictionary = flow.result_model()
+    check(r6.outcome == "defeat" and Campaign.count(m6.stars) == 0, "standing still loses 1-3 with 0 stars")
+    check(m6.best == m5.best and m6.best_count == m5.best_count, "1-3 best stars kept after the defeat")
+    print("K05B_RUN still stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d stars=%d best=%d" % [
+        m6.stage, m6.outcome, m6.reason, m6.time, m6.hp, m6.max_hp, m6.kills, m6.total, Campaign.count(m6.stars), m6.best_count])
+    await shot("result_6")
+    check(tap_rect(flow.result_buttons().map) == "map", "map from the 1-3 defeat")
+    check(flow.map_model()[2].cleared and flow.map_model()[2].count == m5.best_count, "map shows the 1-3 best stars")
+    await shot("map_2")
+    check(tap_rect(flow.map_model()[0].rect) == "stage:pine_01" and flow.sim.stage.id == "pine_01" and flow.overlay == ""
+        and flow.sim.team_hp == flow.sim.max_hp and flow.runs == 7, "map can replay 1-1")
     check(view.draw_count > 0, "view drew frames (%d)" % view.draw_count)
     check(view.layer_log.size() == view.LAYERS.size(), "all layers drawn")
     view.free()
@@ -172,6 +209,19 @@ func play(steer: bool, stats: Dictionary) -> Dictionary:
             else:
                 drag(0, screen_for(goal))
         view.tick(1.0 / 60)
+        if stats.has("trials"):
+            # Trials seen, and stuns that just started (a stun only follows broken rivets).
+            for m in flow.sim.mobs:
+                if m.trial != null and not stats.has("seen_" + m.trial.id):
+                    stats["seen_" + m.trial.id] = true
+                    stats.trials += 1
+                if m.trial != null and m.trial.rivets[0].broken != m.trial.rivets[1].broken and not stats.has("shot_" + m.trial.id):
+                    stats["shot_" + m.trial.id] = true
+                    await shot("boss_trial")
+                var u: Dictionary = flow.sim.bcfg.units[m.unit]
+                if u.has("trial") and m.stun == flow.sim.ticks(u.trial.stun_sec):
+                    stats.broken += 1
+                    await shot("boss_stun")
         n += 1
         if n % 20 == 0:
             await process_frame
@@ -198,10 +248,21 @@ func shot(name: String):
     img.save_png(path)
     print("SHOT ", path)
 
-# Scripted player (same idea as tests/k03_runs.gd): dodge red telegraphs, light the barrel
+# Scripted player (same idea as tests/k03_runs.gd): break boss rivets during a trial (K05b),
+# dodge red telegraphs, light the barrel
 # under a crowd, approach guards from behind, otherwise walk at the nearest enemy.
 # Returns a ground goal, or null to lift the finger.
 func policy(s):
+    # K05b: during a rivet trial walk the rally point onto the nearest unbroken rivet.
+    for m in s.mobs:
+        if m.trial == null or m.trial.fail != null:
+            continue
+        var goal = null
+        for r in m.trial.rivets:
+            if not r.broken and (goal == null or r.p.distance_to(s.center) < goal.distance_to(s.center)):
+                goal = r.p
+        if goal != null:
+            return goal
     var push := Vector2.ZERO
     for w in s.warnings():
         for h in s.heroes:

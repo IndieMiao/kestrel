@@ -1,0 +1,550 @@
+extends SceneTree
+# K05b headless tests for 1-3 (pine_03), the ogre boss, stage stars and the campaign map:
+# stage layout, hammer telegraph, strike order (2nd, 5th... strike is a rivet trial), the
+# trial (boss stands, no attacks, damage x0.3), rivets broken by the rally point in any
+# order with cumulative hold, success (stun 3 s, damage x1.5, no team damage) against
+# timeout (COM-04: whole-field warning, 45 once), the attack cycle afterwards, aftershock
+# below half HP, the boss dying mid-trial, COM-05 on the boss stage (sim and flow), star
+# judgment at the thresholds, best-per-item across retries, unlocks, the map flow and the
+# view drawing boss, rivets, field warning, result stars and map without script errors.
+#   godot --headless --path game --script res://tests/k05b_battle.gd
+const BattleSim = preload("res://src/battle/battle_sim.gd")
+const BattleFlow = preload("res://src/ui/battle_flow.gd")
+const Content = preload("res://src/battle/battle_content.gd")
+const Campaign = preload("res://src/meta/campaign.gd")
+const NEVER := 1000000
+var failures := 0
+
+func check(ok: bool, what: String):
+    if not ok:
+        failures += 1
+        printerr("FAIL ", what)
+
+func _initialize():
+    run.call_deferred()
+
+func run():
+    test_stage_layout()
+    test_trial_order()
+    test_hammer_first()
+    test_trial_stands_and_reduces()
+    test_rivets_any_order()
+    test_rivet_hold_cumulative()
+    test_rivets_need_rally_point()
+    test_trial_success()
+    test_trial_timeout()
+    test_one_rivet_is_not_enough()
+    test_aftershock()
+    test_boss_dies_in_trial()
+    test_com05_boss()
+    test_com05_boss_flow()
+    test_stars()
+    test_campaign()
+    test_flow_stars_and_map()
+    test_layout()
+    await test_view()
+    print("K05B_BATTLE failures=", failures)
+    quit(1 if failures else 0)
+
+# ---- helpers (same idea as k03_battle.gd / k05_battle.gd) ----
+
+func content(frozen := true) -> Dictionary:
+    var c: Dictionary = Content.load_all().duplicate(true)
+    if frozen:
+        for id in c.battle.units:
+            c.battle.units[id].speed = 0
+    return c
+
+# 1-3 with its own waves marked done; tests place enemies into one extra wave.
+func bare(c: Dictionary = {}, opts := {}):
+    var s = BattleSim.new(c if not c.is_empty() else content(), "pine_03", opts)
+    for w in s.waves:
+        w.spawned = true
+        w.cleared = true
+    s.waves.append({"index": s.waves.size(), "at_tick": 0, "units": {}, "pattern": "boss", "spawned": true,
+        "alive": 0, "cleared": false, "has_guard": false})
+    s.barrels = []
+    s.choice = "test"
+    s.lead_cd = NEVER
+    return s
+
+func add(s, uid: String, p: Vector2) -> Dictionary:
+    var m: Dictionary = s._make_enemy(uid, p, s.waves.size() - 1)
+    s.mobs.append(m)
+    s.waves[-1].alive += 1
+    return m
+
+func run_ticks(s, n: int) -> Array:
+    var out: Array = []
+    for i in range(n):
+        s.step()
+        out.append_array(s.drain_events())
+    return out
+
+func of(events: Array, type: String) -> Array:
+    return events.filter(func(e): return e.type == type)
+
+func ogre(s) -> Dictionary:
+    return s.bcfg.units.ogre
+
+# An ogre in hammer reach of the squad (nearest hero ~110 u away, outside the engage
+# circle so heroes do not hit it unless a test wants them to).
+func boss(s) -> Dictionary:
+    return add(s, "ogre", Vector2(360, 950))
+
+# Keep the squad's normal attacks off the boss.
+func no_attacks(s):
+    for h in s.heroes:
+        h.cd = NEVER
+
+# Moves the rally point (and its goal) to p at once.
+func rally(s, p: Vector2):
+    s.center = p
+    s.goal = p
+
+# Opens the trial as the boss's strike trial.first (after one hammer), as in play.
+func open_trial(s, m: Dictionary):
+    m.shots = int(ogre(s).trial.first) - 1
+    s._start_trial(m, ogre(s))
+    s.drain_events()
+
+# ---- stage ----
+
+func test_stage_layout():
+    var s = BattleSim.new({}, "pine_03")
+    check(s.stage.name == "攻陷松林要塞" and s.waves.size() == 4 and s.limit_ticks == 90 * 60, "1-3 loads")
+    var total := 0
+    for w in s.stage.waves:
+        for n in Content.wave_units(w).values():
+            total += int(n)
+    check(total == 25, "1-3 has 25 enemies (%d)" % total)
+    var last: Array = Content.layout(s.bcfg, s.stage.waves[3])
+    check(last[4] == ["ogre", Vector2(360, 205)] and last.size() == 5, "boss wave: ogre at the gate plus 4 goblins")
+    var t: Dictionary = ogre(s).trial
+    var spots: Array = t.rivets.map(func(x): return Vector2(x[0], x[1]))
+    check(spots == [Vector2(180, 360), Vector2(540, 360)] and int(t.rivet_radius) == 70 and float(t.rivet_hold) == 0.3, "rivets from docs/02")
+    check(float(t.sec) == 5.0 and float(t.taken) == 0.3 and float(t.stun_sec) == 3.0 and float(t.stun_taken) == 1.5, "trial numbers")
+    check(float(t.fail_tell) == 0.5 and int(t.fail_hit) == 45, "timeout numbers")
+    check(int(ogre(s).hp) == 620 and int(ogre(s).hit) == 54 and int(ogre(s).radius) == 135 and float(ogre(s).tell) == 1.25,
+        "02 ogre row unchanged")
+    check(s.stage.reward == "coil" and s.barrels.size() == 2, "1-3 first clear 感应线圈, two barrels")
+
+func test_trial_order():
+    var t: Dictionary = BattleSim.new().bcfg.units.ogre.trial
+    var picks: Array = []
+    for n in range(1, 10):
+        if BattleSim._trial_strike(t, n):
+            picks.append(n)
+    check(picks == [2, 5, 8], "strikes 2, 5, 8 are trials (%s)" % str(picks))
+    check(BattleSim._trial_strike({"every": 3}, 3) and not BattleSim._trial_strike({"every": 3}, 2), "without first: every 3rd")
+
+func test_hammer_first():
+    var s = bare()
+    no_attacks(s)
+    var m := boss(s)
+    var ev := run_ticks(s, 1)
+    var w := of(ev, "warn")
+    check(w.size() == 1 and w[0].shape == "circle" and float(w[0].radius) == 135.0 and int(w[0].damage) == 54, "first strike is a hammer")
+    check(w[0].end_tick - w[0].start_tick == 75 and m.trial == null and m.shots == 1, "hammer tell 1.25 s")
+    # Second strike: rivet trial instead of a hammer.
+    ev = run_ticks(s, 75 + 252 + 2)
+    check(of(ev, "team_damage").size() == 1 and of(ev, "trial_start").size() == 1 and m.trial != null and m.shots == 2,
+        "after the hammer and its cooldown the second strike opens a trial")
+    check(of(ev, "warn").size() == 0, "no hammer telegraph for strike 2")
+
+func test_trial_stands_and_reduces():
+    var s = bare(content(false))
+    no_attacks(s)
+    var m := add(s, "ogre", Vector2(360, 600))
+    open_trial(s, m)
+    var p0: Vector2 = m.p
+    var ev := run_ticks(s, 120)
+    check(m.p == p0 and of(ev, "warn").is_empty() and m.tell == null, "boss stands and does not attack during the trial")
+    var hp0: float = m.hp
+    var r: Array = s._apply([s._hit(0, "bruno", m, "normal", 100.0, m.p + Vector2(0, 50))])
+    check(int(r[0].amount) == 30 and is_equal_approx(m.hp, hp0 - 30), "trial: damage x0.3")
+    var g := add(s, "goblin", Vector2(100, 1000))
+    r = s._apply([s._hit(0, "bruno", g, "normal", 10.0, g.p)])
+    check(int(r[0].amount) == 10, "other units unaffected")
+
+func test_rivets_any_order():
+    for order in [[0, 1], [1, 0]]:
+        var s = bare()
+        no_attacks(s)
+        var m := boss(s)
+        open_trial(s, m)
+        var spots: Array = m.trial.rivets.map(func(x): return x.p)
+        var ev: Array = []
+        rally(s, spots[order[0]])
+        ev.append_array(run_ticks(s, 18))
+        check(m.trial != null and m.trial.rivets[order[0]].broken and not m.trial.rivets[order[1]].broken,
+            "rivet %d breaks after 0.3 s on it" % order[0])
+        rally(s, spots[order[1]])
+        ev.append_array(run_ticks(s, 18))
+        var br := of(ev, "rivet_break")
+        check(br.size() == 2 and br[0].rivet == order[0] and br[1].rivet == order[1], "order %s: both rivets broken" % str(order))
+        check(m.trial == null and m.stun == 180 and of(ev, "stun").size() == 1, "order %s: stun 3 s" % str(order))
+
+func test_rivet_hold_cumulative():
+    var s = bare()
+    no_attacks(s)
+    var m := boss(s)
+    open_trial(s, m)
+    var spot: Vector2 = m.trial.rivets[0].p
+    rally(s, spot)
+    run_ticks(s, 10)
+    rally(s, spot + Vector2(200, 0))
+    run_ticks(s, 30)
+    check(m.trial.rivets[0].hold == 10 and not m.trial.rivets[0].broken, "leaving keeps the held time")
+    rally(s, spot + Vector2(70, 0))     # exactly on the zone edge counts
+    run_ticks(s, 7)
+    check(not m.trial.rivets[0].broken, "17 ticks in total: not yet")
+    var ev := run_ticks(s, 1)
+    check(m.trial.rivets[0].broken and of(ev, "rivet_break").size() == 1, "18th tick in total breaks it")
+
+func test_rivets_need_rally_point():
+    var s = bare()
+    no_attacks(s)
+    var m := boss(s)
+    open_trial(s, m)
+    var spot: Vector2 = m.trial.rivets[0].p
+    # Heroes standing on the rivet while the rally point is 100 u away do nothing.
+    rally(s, spot + Vector2(0, 100))
+    for h in s.heroes:
+        h.p = spot
+    s.step()
+    s.drain_events()
+    check(m.trial.rivets[0].hold == 0, "only the rally point breaks rivets")
+
+func test_trial_success():
+    var s = bare()
+    no_attacks(s)
+    var m := boss(s)
+    open_trial(s, m)
+    var ev: Array = []
+    for r in m.trial.rivets.duplicate():
+        rally(s, r.p)
+        ev.append_array(run_ticks(s, 18))
+    check(m.stun == 180 and of(ev, "trial_end").size() == 1 and of(ev, "trial_end")[0].result == "broken", "trial broken")
+    check(of(ev, "team_damage").is_empty() and s.team_hp == s.max_hp, "breaking the rivets costs no HP")
+    var r: Array = s._apply([s._hit(0, "bruno", m, "normal", 100.0, m.p + Vector2(0, 50))])
+    check(int(r[0].amount) == 150, "stunned: damage x1.5")
+    # Bring the squad into reach: still no attack while stunned.
+    rally(s, Vector2(360, 1130))
+    ev = run_ticks(s, 179)
+    check(of(ev, "warn").is_empty() and m.stun == 1 and of(ev, "stun_end").is_empty(), "no attack during the 3 s stun")
+    ev = run_ticks(s, 1)
+    check(m.stun == 0 and of(ev, "stun_end").size() == 1 and m.cd == 252, "attack cycle restarts after the stun (cd %d)" % m.cd)
+    r = s._apply([s._hit(0, "bruno", m, "normal", 100.0, m.p + Vector2(0, 50))])
+    check(int(r[0].amount) == 100, "full damage again after the stun")
+    ev = run_ticks(s, 260)
+    var w := of(ev, "warn")
+    check(w.size() == 1 and w[0].shape == "circle" and m.shots == 3, "strike 3 is a hammer again")
+
+func test_trial_timeout():
+    # COM-04 timeout: whole-field warning for 0.5 s, then 45 once, then the cycle restarts.
+    var s = bare()
+    no_attacks(s)
+    var m := boss(s)
+    open_trial(s, m)
+    var start: int = m.trial.start_tick
+    s.shield = 10
+    var ev := run_ticks(s, 300)
+    var w := of(ev, "warn")
+    check(w.size() == 1 and w[0].shape == "field" and w[0].end_tick - w[0].start_tick == 30 and w[0].start_tick == start + 300,
+        "timeout at 5 s opens a 0.5 s whole-field warning")
+    check(s.warnings().filter(func(x): return x.shape == "field").size() == 1, "field warning listed for the view")
+    check(of(ev, "team_damage").is_empty() and m.trial != null, "no damage before the warning ends")
+    var r: Array = s._apply([s._hit(0, "bruno", m, "normal", 100.0, m.p)])
+    check(int(r[0].amount) == 30, "still x0.3 during the warning")
+    ev = run_ticks(s, 30)
+    var td := of(ev, "team_damage")
+    check(td.size() == 1 and int(td[0].damage) + int(td[0].absorbed) == 45 and int(td[0].absorbed) == 10, "45 once (shield first)")
+    check(s.team_hp == s.max_hp - 35 and s.shield == 0, "team HP after the timeout")
+    check(m.trial == null and m.tell == null and m.cd == 252 and of(ev, "trial_end")[0].result == "timeout", "trial over, cycle restarts")
+    ev = run_ticks(s, 200)
+    check(of(ev, "team_damage").is_empty() and of(ev, "warn").is_empty(), "the timeout settles only once")
+    # Wherever the squad stands, the field warning lands.
+    var s2 = bare()
+    no_attacks(s2)
+    var m2 := boss(s2)
+    open_trial(s2, m2)
+    run_ticks(s2, 300)
+    rally(s2, Vector2(600, 1200))
+    var ev2 := run_ticks(s2, 30)
+    check(of(ev2, "team_damage").size() == 1 and s2.team_hp == s2.max_hp - 45, "field warning cannot be dodged")
+
+func test_one_rivet_is_not_enough():
+    var s = bare()
+    no_attacks(s)
+    var m := boss(s)
+    open_trial(s, m)
+    rally(s, m.trial.rivets[1].p)
+    var ev := run_ticks(s, 330)
+    check(of(ev, "rivet_break").size() == 1 and of(ev, "stun").is_empty(), "one rivet: no stun")
+    check(of(ev, "team_damage").size() == 1 and s.team_hp == s.max_hp - 45, "one rivet: timeout 45")
+
+func test_aftershock():
+    # Above half HP: the hammer only. At or below half: one 0.65 s aftershock, half damage.
+    for half in [false, true]:
+        var s = bare()
+        no_attacks(s)
+        var m := boss(s)
+        if half:
+            m.hp = 310.0
+        var ev := run_ticks(s, 76)
+        var td := of(ev, "team_damage")
+        check(td.size() == 1 and int(td[0].damage) == 54, "hammer lands (half=%s)" % half)
+        var after := of(ev, "warn").filter(func(e): return e.get("aftershock", false))
+        if not half:
+            check(after.is_empty() and m.tell == null, "no aftershock above half HP")
+            continue
+        check(after.size() == 1 and after[0].end_tick - after[0].start_tick == 39 and int(after[0].damage) == 27, "aftershock 0.65 s, 27")
+        var first: Dictionary = of(ev, "warn")[0]
+        check(after[0].center == first.center and float(after[0].radius) == float(first.radius), "same spot as the hammer")
+        check(m.cd == 252, "cooldown runs from the hammer")
+        ev = run_ticks(s, 39)
+        td = of(ev, "team_damage")
+        check(td.size() == 1 and int(td[0].damage) == 27 and s.team_hp == s.max_hp - 81, "aftershock lands once")
+        check(m.tell == null and m.cd == 252 - 39 and of(ev, "warn").is_empty(), "no chained aftershock")
+        # Leaving the circle dodges it.
+        var s2 = bare()
+        no_attacks(s2)
+        var m2 := boss(s2)
+        m2.hp = 300.0
+        run_ticks(s2, 76)
+        rally(s2, Vector2(620, 1100))
+        for h in s2.heroes:
+            h.p = s2.slot_of(h)
+        var ev2 := run_ticks(s2, 39)
+        check(of(ev2, "team_damage").is_empty() and of(ev2, "enemy_miss").size() == 1, "aftershock can be dodged")
+
+func test_boss_dies_in_trial():
+    var s = bare()
+    no_attacks(s)
+    var m := boss(s)
+    open_trial(s, m)
+    m.hp = 1.0
+    var b: Dictionary = s.heroes[0]
+    b.windup = 1
+    b.windup_target = m.id
+    var ev := run_ticks(s, 1)
+    check(of(ev, "kill").size() == 1 and s.outcome == "victory", "boss killed mid-trial: victory")
+    check(of(ev, "team_damage").is_empty(), "no timeout damage after the boss is gone")
+
+# COM-05 on the boss stage: the ogre dies, the timeout hit empties the team HP and the
+# clock reaches the limit on one tick -> victory, rewards once.
+func setup_com05(s):
+    no_attacks(s)
+    var m := boss(s)
+    open_trial(s, m)
+    s.tick_count = s.limit_ticks - 1
+    m.trial.fail = {"attack_id": "boss:fail", "shape": "field", "start_tick": s.tick_count - 29,
+        "end_tick": s.limit_ticks, "damage": 45, "trial": true}
+    m.tell = m.trial.fail
+    m.hp = 1.0
+    s.team_hp = 45
+    var b: Dictionary = s.heroes[0]
+    b.windup = 1
+    b.windup_target = m.id
+    return m
+
+func test_com05_boss():
+    var s = bare({}, {"first_clear": true})
+    setup_com05(s)
+    var ev := run_ticks(s, 1)
+    check(s.team_hp == 0 and of(ev, "team_damage").size() == 1, "timeout hit took the last HP")
+    check(of(ev, "kill").size() == 1 and s.mobs.is_empty() and s.tick_count == s.limit_ticks, "boss died as the clock ran out")
+    check(s.outcome == "victory" and s.end_reason == "clear", "same-tick finish on 1-3 is a victory")
+    var r1: Dictionary = s.result()
+    run_ticks(s, 10)
+    s._finish("defeat", "time")
+    var r2: Dictionary = s.result()
+    check(r1 == r2 and of(ev, "battle_end").size() == 1, "settles once")
+    check(r1.gold == 2 + 15 + 50 and r1.xp == 20 and r1.first_clear == "coil", "one kill + one wave + win + first clear, once")
+    check(r1.stars == {"clear": true, "hp": false, "time": false}, "stars: cleared, 0 HP, over 75 s")
+
+func test_com05_boss_flow():
+    var f = BattleFlow.new()
+    f.new_run("pine_03")
+    var s = f.sim
+    for w in s.waves:
+        w.spawned = true
+        w.cleared = true
+    s.waves.append({"index": s.waves.size(), "at_tick": 0, "units": {}, "pattern": "boss", "spawned": true,
+        "alive": 0, "cleared": false, "has_guard": false})
+    s.choice = "test"
+    s.lead_cd = NEVER
+    setup_com05(s)
+    f.step()
+    var m: Dictionary = f.result_model()
+    check(f.overlay == "result" and m.outcome == "victory" and m.first_clear_name == "感应线圈", "flow: 1-3 victory with first clear")
+    check(m.gold == 67 and m.stars.clear and m.best_count == 1, "flow: one reward, clear star")
+    check(f.step().is_empty() and f.result_model() == m, "flow: nothing more after the result")
+    check(not f.first_clear_open("pine_03") and f.campaign.cleared("pine_03"), "flow: first clear used, stage won")
+    f.retry()
+    check(f.sim.opts.first_clear == false, "flow: replay has no second first clear")
+
+# ---- stars ----
+
+func test_stars():
+    var s = BattleSim.new({}, "pine_01")
+    check(s.stars() == {"clear": false, "hp": false, "time": false}, "unfinished run: no stars")
+    s.tick_count = 4500
+    s.team_hp = 150
+    s._finish("victory", "clear")
+    check(s.stars() == {"clear": true, "hp": true, "time": true}, "150/300 HP at 75.00 s: three stars")
+    s.team_hp = 149
+    s.tick_count = 4501
+    check(s.stars() == {"clear": true, "hp": false, "time": false}, "149 HP, 75.02 s: clear only")
+    s.team_hp = 300
+    check(s.stars() == {"clear": true, "hp": true, "time": false}, "items judged on their own")
+    var d = BattleSim.new({}, "pine_02")
+    d.tick_count = 600
+    d._finish("defeat", "quit")
+    check(d.stars() == {"clear": false, "hp": false, "time": false} and d.team_hp == 300, "defeat: 0 stars even at full HP")
+    check(d.result().stars == d.stars(), "result carries the stars")
+
+func test_campaign():
+    var c = Campaign.new(["pine_01", "pine_02", "pine_03"])
+    check(c.unlocked("pine_01") and not c.unlocked("pine_02") and not c.unlocked("pine_03"), "only 1-1 open at start")
+    check(not c.unlocked("nope"), "unknown stage locked")
+    c.record("pine_01", {"clear": false, "hp": false, "time": false})
+    check(not c.unlocked("pine_02"), "a defeat unlocks nothing")
+    var b: Dictionary = c.record("pine_01", {"clear": true, "hp": false, "time": true})
+    check(b == {"clear": true, "hp": false, "time": true} and c.unlocked("pine_02") and not c.unlocked("pine_03"), "1-1 win opens 1-2")
+    b = c.record("pine_01", {"clear": true, "hp": true, "time": false})
+    check(b == {"clear": true, "hp": true, "time": true} and Campaign.count(b) == 3, "best kept item by item")
+    b = c.record("pine_01", {"clear": false, "hp": false, "time": false})
+    check(Campaign.count(b) == 3 and c.cleared("pine_01"), "a later defeat keeps the best")
+    var copy: Dictionary = c.stars_of("pine_01")
+    copy.hp = false
+    check(c.stars_of("pine_01").hp, "stars_of returns a copy")
+
+# ---- flow and map ----
+
+func center(r: Rect2) -> Vector2:
+    return r.get_center()
+
+func win(f, hp := 300, ticks := 3000):
+    f.sim.team_hp = hp
+    f.sim.tick_count = ticks
+    f.sim._finish("victory", "clear")
+    f.step()
+
+func test_flow_stars_and_map():
+    var f = BattleFlow.new()
+    check(f.ui.stage_order == ["pine_01", "pine_02", "pine_03"], "three stages in order")
+    # 1-1 defeat: 0 stars, map shows 1-2 and 1-3 locked.
+    f.quit()
+    var m: Dictionary = f.result_model()
+    check(Campaign.count(m.stars) == 0 and m.best_count == 0, "1-1 defeat: 0 stars")
+    check(m.star_labels == {"clear": "通关", "hp": "生命 ≥50%", "time": "用时 ≤75 秒"}, "star labels from the thresholds")
+    check(f.result_buttons().has("map") and not f.result_buttons().has("next"), "defeat: retry + map")
+    check(f.press(center(f.result_buttons().map), 0) == "map" and f.overlay == "map", "map opens")
+    var nodes: Array = f.map_model()
+    check(nodes.size() == 3 and nodes[0].label == "1-1 冲出营道" and nodes[2].label == "1-3 攻陷松林要塞", "map labels")
+    check(nodes[0].unlocked and not nodes[1].unlocked and not nodes[2].unlocked, "1-2, 1-3 locked before any win")
+    check(f.press(center(nodes[1].rect), 0) == "locked" and f.overlay == "map", "locked stage cannot start")
+    check(f.press(Vector2(20, 20), 0) == "blocked" and f.step().is_empty(), "map swallows other presses and holds time")
+    check(f.back() == "none" and f.overlay == "map", "back does nothing on the map")
+    check(f.press(center(nodes[0].rect), 0) == "stage:pine_01" and f.overlay == "" and f.sim.tick_count == 0, "map starts 1-1")
+    # 1-1 win with HP and time stars missing.
+    win(f, 120, 4800)
+    m = f.result_model()
+    check(m.stars == {"clear": true, "hp": false, "time": false} and m.best_count == 1, "1-1 win: clear only")
+    check(f.result_buttons().has("next") and f.result_buttons().has("map"), "win: retry + map + next")
+    f.retry()
+    win(f, 280, 4800)
+    m = f.result_model()
+    check(m.stars == {"clear": true, "hp": true, "time": false} and m.best == {"clear": true, "hp": true, "time": false}, "retry adds HP")
+    check(m.best_before == {"clear": true, "hp": false, "time": false}, "result knows the earlier best")
+    f.retry()
+    f.quit()
+    m = f.result_model()
+    check(Campaign.count(m.stars) == 0 and m.best_count == 2, "a defeat keeps 2 best stars")
+    f.retry()
+    win(f, 100, 3000)
+    check(f.result_model().best_count == 3, "time star added by a third run")
+    # 1-2 now open; 1-3 still locked.
+    f.press(center(f.result_buttons().map), 0)
+    nodes = f.map_model()
+    check(nodes[0].count == 3 and nodes[0].cleared and nodes[1].unlocked and not nodes[1].cleared and not nodes[2].unlocked,
+        "map: 1-1 three stars, 1-2 open, 1-3 locked")
+    check(nodes[0].current and not nodes[1].current, "map marks the last played stage")
+    check(f.press(center(nodes[2].rect), 0) == "locked", "1-3 locked until 1-2 is won")
+    f.press(center(nodes[1].rect), 0)
+    f.quit()
+    check(not f.campaign.unlocked("pine_03"), "1-2 defeat keeps 1-3 locked")
+    f.retry()
+    win(f)
+    check(f.result_model().next == "pine_03" and f.campaign.unlocked("pine_03"), "1-2 win opens 1-3")
+    check(f.press(center(f.result_buttons().next), 0) == "next" and f.sim.stage.id == "pine_03", "next goes to 1-3")
+    win(f, 300, 3000)
+    m = f.result_model()
+    check(m.stage_label == "1-3 攻陷松林要塞" and m.reason_text == "要塞攻陷" and Campaign.count(m.stars) == 3, "1-3 result with stars")
+    check(m.next == "" and not f.result_buttons().has("next"), "no stage after 1-3")
+    check(f.press(center(f.result_buttons().retry), 0) == "retry" and f.sim.stage.id == "pine_03", "retry stays on 1-3")
+    f.quit()
+    check(f.result_model().best_count == 3 and f.campaign.stars_of("pine_02").clear, "best per stage kept")
+
+func test_layout():
+    var ui := BattleFlow.load_ui()
+    var L: Dictionary = ui.layout
+    var screen := Rect2(0, 0, 720, 1280)
+    var panel := BattleFlow.rect(L.result_panel)
+    for set in [["result_retry", "result_map"], ["result_retry_pair", "result_map_pair", "result_next"]]:
+        for i in range(set.size()):
+            var a := BattleFlow.rect(L[set[i]])
+            check(panel.encloses(a) and a.size.y >= 96 and a.size.x >= 96, "%s in the panel, 48 dp" % set[i])
+            for j in range(i + 1, set.size()):
+                check(not a.intersects(BattleFlow.rect(L[set[j]])), "%s apart from %s" % [set[i], set[j]])
+    var keys: Array = L.map_nodes.keys()
+    for i in range(keys.size()):
+        var a := BattleFlow.rect(L.map_nodes[keys[i]])
+        check(screen.encloses(a) and a.size.y >= 96, "map node %s on screen" % keys[i])
+        for j in range(i + 1, keys.size()):
+            check(not a.intersects(BattleFlow.rect(L.map_nodes[keys[j]])), "map nodes apart")
+    check(L.map_nodes.keys().size() == ui.stage_order.size(), "one node per stage")
+
+func test_view():
+    var view = load("res://scenes/battle.tscn").instantiate()
+    view.manual = true
+    root.add_child(view)
+    var f = view.flow
+    f.new_run("pine_03")
+    var s = f.sim
+    for w in s.waves:
+        w.spawned = true
+        w.cleared = true
+    s.waves.append({"index": s.waves.size(), "at_tick": 0, "units": {}, "pattern": "boss", "spawned": true,
+        "alive": 0, "cleared": false, "has_guard": false})
+    s.choice = "test"
+    var m := add(s, "ogre", Vector2(360, 300))
+    add(s, "goblin", Vector2(150, 410))
+    open_trial(s, m)
+    m.trial.rivets[0].hold = 9
+    view.tick(1.0 / 60)
+    await process_frame
+    await process_frame
+    check(view.layer_log.size() == view.LAYERS.size(), "boss trial drawn")
+    m.trial.rivets[0].broken = true
+    s.tick_count = m.trial.end_tick
+    view.tick(1.0 / 60)
+    await process_frame
+    check(s.warnings().any(func(w): return w.shape == "field"), "field warning drawn")
+    m.trial = null
+    m.tell = null
+    m.stun = 120
+    view.tick(1.0 / 60)
+    await process_frame
+    check(view.layer_log.size() == view.LAYERS.size(), "stunned boss drawn")
+    s._finish("victory", "clear")
+    view.tick(1.0 / 60)
+    await process_frame
+    check(f.overlay == "result" and f.result_model().stars.clear, "result with stars drawn")
+    check(view.press(center(f.result_buttons().map), 0) == "map", "map from the view")
+    await process_frame
+    await process_frame
+    check(f.overlay == "map" and view.layer_log.size() == view.LAYERS.size(), "map drawn")
+    view.free()

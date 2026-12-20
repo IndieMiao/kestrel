@@ -4,7 +4,7 @@ extends RefCounted
 # into the simulation. Ages are counted in sim ticks, so effects freeze while paused.
 #
 # Item: {kind, t0, dur, pos (ground), ...}. kinds: number, ray, slash, spark, blast,
-# coin, text, team_hit.
+# coin, text, team_hit. K05b adds texts for a broken rivet and the boss stun.
 var fx: Dictionary
 var hz := 60
 var items: Array = []
@@ -63,6 +63,13 @@ func consume(sim, events: Array):
                 team_hit_tick = t
                 items.append({"kind": "team_hit", "t0": t, "dur": ticks(fx.team_hit_sec), "pos": sim.center,
                     "text": "-%d" % int(e.damage) if int(e.damage) > 0 else "盾 -%d" % int(e.absorbed)})
+            "rivet_break":
+                items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec), "pos": e.pos,
+                    "text": "击碎", "color": "8fd3ff"})
+            "stun":
+                if last_pos.has(e.target):
+                    items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec), "pos": last_pos[e.target],
+                        "text": "眩晕", "color": "ffd166"})
             "enemy_miss":
                 items.append({"kind": "text", "t0": t, "dur": ticks(fx.dodge_sec), "pos": sim.center + Vector2(0, -40),
                     "text": "躲开", "color": "9ff5ff"})
