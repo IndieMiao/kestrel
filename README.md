@@ -17,7 +17,7 @@ Windows 下如果 Godot 未加入 PATH，可在 PowerShell 把 $env:GODOT_BIN �
 
 - 按住并拖动战区。B 为布鲁诺，P 为佩妮，N 为尼克。蓝绿色圈自动接敌，橙色外框表示强制回归。鼠标和单指都可控制。
 - 右下角在 96 像素上移和指尖直控间切换。右上暂停，左下重开。当前是 24 个无伤目标的实验，尚无完整游戏循环。
-- 只有 Python 时运行 python tools/verify.py 和 python tools/assets.py plan --hero bruno。前者核对配置及招募参考规则，后者打印两条路线的任务，不生成图像、不扣费。
+- 只有 Python 时运行 python tools/verify.py 和 python tools/assets.py plan --hero bruno。前者核对配置及招募参考规则，后者打印两条路线的任务，不生成图像、不扣费。资产校验与打包见 docs/06：`python tools/assets.py synth`、`validate --manifest <path>`、`pack --manifest <path>`，测试为 `python tools/test_assets.py`。
 
 ## 文件导航
 

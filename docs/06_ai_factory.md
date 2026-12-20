@@ -31,7 +31,15 @@
 ### M0 交付与脚本接口
 
 1. 读取 art/briefs.json、参考图和 art/manifest.example.json。按 hero、动作、方向、variant、版本分离。通过 API 或已配置的本地工具生成。prompt、seed（如有）、模型版本、输入与输出哈希、成本、授权记录、审核结果写入 manifest。生成不承诺跨服务逐像素复现，已验收原件要缓存。
-2. 现有离线命令为 `python tools/assets.py plan --hero bruno`、`python tools/assets.py generate --route pixel --dry-run`。待实现子命令为 `validate --manifest <path>`、`pack --manifest <path>`。默认 dry-run 和零开销。使用已授权额度时设置批次上限、并发、超时和重试去重。凭据走环境变量。不要把密钥、未获授权的角色资源或付费 API 调用放入客户端。
+2. 离线命令（K01 已实现，全部零开销、不联网、不读凭据，输出 JSON 且带 `provider_requests: 0`）：
+   - `python tools/assets.py plan --hero bruno`、`generate --route pixel`：打印工作单。`generate` 默认即 dry-run（`--dry-run` 保留兼容），`--live` 在没有配置供应商时直接拒绝。
+   - `validate --manifest <path>`：按 art/contract.json 检查帧清单，错误逐条给出 `file`（帧文件或清单）、`field`（如 `assets[2].rows[1].frames[3]`）、`code` 和说明，有错误时退出码 1。检出项：帧尺寸不符（frame_size）、全透明帧（transparent_frame）、贴边像素（edge_pixels）、缺帧／缺行／缺动作（missing_frame / missing_row / missing_action）、多帧（extra_frame）、ID 格式或与 hero / action / route 不符（asset_id）、ID 重复（asset_id_duplicate）、朝向顺序（direction_order）、帧文件名与槽位不符（frame_order）、同一文件重复登记（duplicate_file）、不同文件像素完全相同（duplicate_frame）、非 8 位 RGBA 或损坏的 PNG（png_not_rgba / png_corrupt）、帧数／帧率／循环／接触帧／锚点／留边与合同不符（*_contract / contact_frame）。
+   - `pack --manifest <path> [--out <dir>]`：先校验，有错误则不写任何文件。通过后每动作输出一张图集（列为帧，行为 S、SW、W、NW、N、NE、E、SE），每格四周留 `padding_px` 透明边；另写 `<hero>.<route>.anim.json`，含行序、格尺寸、帧数、帧率、循环、时长、脚点 anchor (0.5,0.82) 与格内像素 pivot、attack 的 `contact_frame: 4`（从 1 开始）与 `contact_time_s`、图集与源帧哈希，`review: pending`。默认输出到 art/work/pack/（不入库），通过 AI 与人工复核后才复制进 game/assets。运行时由 game/src/anim_atlas.gd 读取。
+   - `synth [--hero] [--route] [--out]`：程序生成几何占位帧与清单（帧号圆点、动作配色、朝向标记、左手盾、attack 第 4 帧亮色接触点），用于在没有真实样品时跑通 validate → pack → 引擎读取。占位只验证链路，不代表画风。
+   
+   **帧清单格式**：顶层 `schema: 1`、`hero`、`route`、`directions`（必须与合同同序）、`content_px`、`padding_px`、`anchor`、`frames_root`（相对清单目录），`assets` 为每动作一项，含 `asset_id`（`hero.<hero>.<action>.<route>.v###`）、`action`、`frame_count_per_view`、`fps`、`loop`、`contact_frame`（仅 attack 为 4，其余 null）、`rows`（按合同朝向顺序的 `{dir, frames}`），可附 manifest.example.json 中的生成与授权字段。帧文件名固定为 `<action>_<dir>_<NN>.png`（NN 从 01 起），用于发现行内乱序。数值合同集中在 art/contract.json，修改时同步本节、DECISIONS 与 tools/test_assets.py。
+
+   默认 dry-run 和零开销。使用已授权额度时设置批次上限、并发、超时和重试去重。凭据走环境变量。不要把密钥、未获授权的角色资源或付费 API 调用放入客户端。
 3. 目录约定为 art/source 存设定、分层和模型，art/work 存待验收中间件，art/review 存对照和成本；仅把通过验收的贴图、动画、字体、音频和清单复制入 game/assets。原始模型、PSD、失败版本及参考图不进包。
 4. M0 样品覆盖布鲁诺、持刀兵、红盾兵、草地要塞、飞盾／破甲／金币三种特效及一个抽卡样片。再用佩妮或尼克复用模板验证单个新增英雄的成本。没有真实样品时，只提交 dry-run 日志和未完成清单。
 5. 主场景独立生成可平铺草地、道路、城门、三种墙段、角塔、松树、旗帜、火药桶和散件，按网格与独立碰撞层组装。特效优先程序粒子、渐变、短序列帧和 Shader。UI 背板九宫格拉伸，计数与文案用真字体；所有正式素材留存使用依据。
