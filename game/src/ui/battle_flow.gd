@@ -512,6 +512,10 @@ func quit():
 func wallet_line() -> String:
     return text("map_wallet") % [Progression.level(profile), xp_total(), coins(), scrap()]
 
+# Map corner: the build's version (project.godot application/config/version).
+func version_line() -> String:
+    return text("map_version") % str(ProjectSettings.get_setting("application/config/version", ""))
+
 func scrap() -> int:
     return int(profile.wallet.get("scrap", 0))
 

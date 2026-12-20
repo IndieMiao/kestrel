@@ -797,6 +797,8 @@ func _map():
     draw_rect(Rect2(318, 170, 84, 70), Color("4a2f1f"))
     center_label(BattleFlow.rect(L.map_title), flow.text("map_title"), 44, Color("ffc865"))
     center_label(BattleFlow.rect(L.map_wallet), flow.wallet_line(), 28, Color("ffd166"))
+    label(BattleFlow.rect(L.map_version).position + Vector2(0, 26), flow.version_line(), 22, Color("8aa2b8"),
+        L.map_version[2], HORIZONTAL_ALIGNMENT_RIGHT)
     if flow.tavern_available():
         button(flow.layout("map_tavern"), flow.text("tavern"), 32)
     var nodes: Array = flow.map_model()

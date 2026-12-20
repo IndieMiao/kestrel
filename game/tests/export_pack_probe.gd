@@ -11,6 +11,8 @@ extends SceneTree
 # K09a: the same probe runs on the pack of the "Android Debug" preset. An optional sixth
 # argument names a JSON file {res path: sha256} listing every game/data/*.json the build must
 # carry; each one must come out of the pack byte for byte and parse as JSON.
+# C-27: an optional seventh argument is the release version; the pack's project.binary must
+# carry it as application/config/version (the map corner shows it, "版本 0.1.0").
 var failures := 0
 
 func check(ok: bool, what: String):
@@ -23,16 +25,18 @@ func _initialize():
 
 func run():
     var a := OS.get_cmdline_user_args()
-    if a.size() != 5 and a.size() != 6:
-        check(false, "usage: -- <pck> <font> <font sha256> <license> <license sha256> [<data manifest>]")
+    if a.size() < 5 or a.size() > 7:
+        check(false, "usage: -- <pck> <font> <font sha256> <license> <license sha256> [<data manifest> [<version>]]")
     else:
         var expect = {}
-        if a.size() == 6:
+        if a.size() >= 6:
             expect = JSON.parse_string(FileAccess.get_file_as_string(a[5]))
             check(expect is Dictionary and not expect.is_empty(), "data manifest lists files: " + a[5])
         probe(a[0], a[1], a[2], a[3], a[4])
         if expect is Dictionary:
             probe_data(expect)
+        if a.size() == 7:
+            probe_version(a[6])
     print("EXPORT_PACK failures=", failures)
     quit(1 if failures else 0)
 
@@ -104,3 +108,19 @@ func probe_data(expect: Dictionary):
     for n in packed:
         check(expect.has("res://data/" + n), "pack carries no unexpected data file: " + n)
     print("EXPORT_PACK data files=", packed.size())
+
+# project.binary: "ECFG", u32 count, then per setting u32 key length, key, u32 value length and
+# the value as var_to_bytes. Read from the mounted pack, not this scratch project's settings.
+func probe_version(want: String):
+    var f := FileAccess.open("res://project.binary", FileAccess.READ)
+    check(f != null and f.get_buffer(4).get_string_from_ascii() == "ECFG", "pack has project.binary")
+    if f == null:
+        return
+    var got = null
+    for i in range(f.get_32()):
+        var key := f.get_buffer(f.get_32()).get_string_from_utf8()
+        var v = bytes_to_var(f.get_buffer(f.get_32()))
+        if key == "application/config/version":
+            got = v
+    check(got == want, "pack's application/config/version is %s, got %s" % [want, got])
+    print("EXPORT_PACK version=", got)

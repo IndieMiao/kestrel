@@ -178,8 +178,51 @@ def verify_apk(apk,apksigner=None,expected=None):
         rep['signer']=cert[0] if cert else None
         if cp.returncode:
             problems.append('apksigner verify 失败：'+cp.stdout.strip()[-400:])
+        # C-27: the manifest's versionName must be the preset's (0.1.0); aapt2 sits next to apksigner.
+        aapt2=Path(apksigner).parent/'aapt2'
+        if aapt2.exists():
+            badge=subprocess.run([str(aapt2),'dump','badging',str(apk)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8',errors='replace').stdout
+            rep['package']=badging_field(badge,'name')
+            rep['version_name']=badging_field(badge,'versionName')
+            want=preset_section((game/'export_presets.cfg').read_text(encoding='utf-8'))[1]
+            if rep['version_name']!=want['version/name'] or rep['package']!=want['package/unique_name']:
+                problems.append('APK 包名或版本 %s %s 与预设 %s %s 不符'%(rep['package'],rep['version_name'],want['package/unique_name'],want['version/name']))
     else:
         rep['apksigner']='not run'
+    return rep,problems
+
+def badging_field(text,key):
+    """package: name='dev.kestrel.debug' versionCode='1' versionName='0.1.0' ... -> the value of key."""
+    for line in text.splitlines():
+        if line.startswith('package:'):
+            for part in line.split()[1:]:
+                k,_,v=part.partition('=')
+                if k==key:
+                    return v.strip("'")
+    return None
+
+def export_apk(st,out,proj=None):
+    """Export the APK to out from proj (default: a scratch copy of game/), then verify it.
+    Returns (report, problems); exits when Godot fails. tools/export_release.py reuses this."""
+    out=Path(out)
+    if out.exists():
+        out.unlink()
+    out.parent.mkdir(parents=True,exist_ok=True)
+    env=dict(os.environ,ANDROID_HOME=st['sdk'],JAVA_HOME=st['java_home'],**ensure_keystore(st))
+    # Export from a scratch copy of game/ so the editor's first scan (.godot/, *.uid) stays out of the repo.
+    with tempfile.TemporaryDirectory(prefix='kestrel-apk-') as work:
+        if proj is None:
+            proj=Path(work)/'game'
+            shutil.copytree(game,proj,ignore=shutil.ignore_patterns('.godot'))
+        cmd=[st['godot'],'--headless','--path',str(proj),'--export-debug',PRESET,str(out.resolve())]
+        print('>',*cmd,file=sys.stderr,flush=True)
+        cp=subprocess.run(cmd,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8',errors='replace',timeout=600)
+    errors=[l for l in cp.stdout.splitlines() if 'ERROR:' in l]
+    if cp.returncode or errors or not out.is_file():
+        sys.stderr.write('\n'.join(errors)+'\n'+cp.stdout[-2000:])
+        sys.exit('Godot export failed (exit %d)'%cp.returncode)
+    rep,problems=verify_apk(out,st['apksigner'])
+    rep.update(godot=st['godot_version'],preset=PRESET,keystore=env['GODOT_ANDROID_KEYSTORE_DEBUG_PATH'],problems=problems)
     return rep,problems
 
 def main(argv=None):
@@ -202,23 +245,7 @@ def main(argv=None):
         return 0 if st['ok'] else 2
     fields,_=preset_section((game/'export_presets.cfg').read_text(encoding='utf-8'))
     out=Path(args.out) if args.out else (game/fields['export_path']).resolve()
-    if out.exists():
-        out.unlink()
-    out.parent.mkdir(parents=True,exist_ok=True)
-    env=dict(os.environ,ANDROID_HOME=st['sdk'],JAVA_HOME=st['java_home'],**ensure_keystore(st))
-    # Export from a scratch copy of game/ so the editor's first scan (.godot/, *.uid) stays out of the repo.
-    with tempfile.TemporaryDirectory(prefix='kestrel-apk-') as work:
-        proj=Path(work)/'game'
-        shutil.copytree(game,proj,ignore=shutil.ignore_patterns('.godot'))
-        cmd=[st['godot'],'--headless','--path',str(proj),'--export-debug',PRESET,str(out.resolve())]
-        print('>',*cmd,file=sys.stderr,flush=True)
-        cp=subprocess.run(cmd,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8',errors='replace',timeout=600)
-    errors=[l for l in cp.stdout.splitlines() if 'ERROR:' in l]
-    if cp.returncode or errors or not out.is_file():
-        sys.stderr.write('\n'.join(errors)+'\n'+cp.stdout[-2000:])
-        sys.exit('Godot export failed (exit %d)'%cp.returncode)
-    rep,problems=verify_apk(out,st['apksigner'])
-    rep.update(godot=st['godot_version'],preset=PRESET,keystore=env['GODOT_ANDROID_KEYSTORE_DEBUG_PATH'],problems=problems)
+    rep,problems=export_apk(st,out)
     print(json.dumps(rep,ensure_ascii=False,indent=1))
     return 1 if problems else 0
 

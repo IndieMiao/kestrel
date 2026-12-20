@@ -18,6 +18,7 @@ print('ASSET_PLAN offline preflight OK')
 run(sys.executable,'tools/test_assets.py')
 run(sys.executable,'tools/test_pixellab.py')  # PixelLab generator (fake transport) + committed art/source/pixellab cache
 run(sys.executable,'tools/test_export_android.py')  # K09a Android preset and APK check (no templates needed)
+run(sys.executable,'tools/test_export_release.py')  # C-27 three-platform release presets and package checks (no templates needed)
 run(sys.executable,'tools/test_record_tour.py')  # KES-C-28 tour recorder (no Godot or Xvfb needed)
 work=Path(tempfile.mkdtemp(prefix='kestrel-check-'))
 try:
@@ -68,10 +69,12 @@ try:
     sha=lambda r:hashlib.sha256((root/'game'/r.removeprefix('res://')).read_bytes()).hexdigest()
     data={'res://data/'+f.name:sha('res://data/'+f.name) for f in sorted((root/'game'/'data').glob('*.json')) if not f.name.startswith('dev_')}
     (work/'data.json').write_text(json.dumps(data),encoding='utf-8')
-    for preset,name in (('Linux','kestrel.pck'),('Android Debug','kestrel-android.pck')):
+    # C-27: the macOS preset too, and each pack must carry the release version (project.godot).
+    version=next(l.split('=',1)[1].strip('"') for l in (root/'game'/'project.godot').read_text(encoding='utf-8').splitlines() if l.startswith('config/version='))
+    for preset,name in (('Linux','kestrel.pck'),('Android Debug','kestrel-android.pck'),('macOS','kestrel-macos.pck')):
         pck=work/name
         run(engine,'--headless','--path',str(proj),'--export-pack',preset,str(pck))
-        run(engine,'--headless','--path',str(probe),'--script','res://export_pack_probe.gd','--',str(pck),font,sha(font),lic,sha(lic),str(work/'data.json'),expected='EXPORT_PACK failures=0')
+        run(engine,'--headless','--path',str(probe),'--script','res://export_pack_probe.gd','--',str(pck),font,sha(font),lic,sha(lic),str(work/'data.json'),version,expected='EXPORT_PACK failures=0')
         run(engine,'--headless','--main-pack',str(pck),'--quit-after','4',forbid=fallback)
 finally:
     shutil.rmtree(work,ignore_errors=True)

@@ -19,6 +19,7 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
 | 已运行（K07） | game/src/meta/tavern.gd（品质判定、双保底、重复转换、订单去重、编入）与 game/src/dev/（开发测试池界面，正式导出排除）；REC-01～04 GDScript 测试，并与 tools/verify.py 参照逐条比对（fixtures/rec_reference.json）；测试档与正式存档隔离、导出包不含入口。无窗口测试 + Xvfb 软件渲染截图（非实体屏幕）；真实立绘演出未做。 |
 | 已运行（K06b） | game/src/meta/progression.gd（掉落入账、锻造、三槽、等级、天赋、进场属性快照）、profile.gd schema 3 与 2 → 3 迁移、battle_sim 接上 7 件装备与 9 个天赋效果和独立掉落随机流、结算页掉落行与“成长”面板；k06b_growth.gd：每件装备每个天赋在真实战斗模拟上的数值、掉落概率与确定性、ECO-02 各类拒绝不改档、三个断点的锻造中断与重放、6 次真实 SIGKILL 子进程锻造、1-1 连续 20 次（含 4 次暂停重试）账目逐次对齐。无窗口测试 + Xvfb 软件渲染截图（非实体屏幕）；手感与数值平衡未试玩。 |
 | 已运行（K09a） | game/export_presets.cfg“Android Debug”预设与 tools/export_android.py（预检、导出、包内逐文件核对、apksigner 验签）；cardigan-ci 上已导出调试 APK（arm64-v8a、x86_64，调试签名）；check.py 导出该预设的 .pck 并核对全部正式 data JSON、字体与精灵，能从包启动。装机打完 1-1 由设备验证项完成，本记录未亲测；**真机性能未测**（本卡不测）。 |
+| 已交付待审（C-27） | 0.1.0（代号 finger）三平台自用包：game/export_presets.cfg 新增 macOS（Apple 芯片、ad-hoc 签名、不公证）预设，版本号统一 0.1.0 并显示在战役图右下角；`python3 tools/export_release.py` 从同一提交导出 Linux、macOS、Android 三个包并逐包核对。三个包已导出；Linux 包在 Xvfb 虚拟屏幕上打完 1-1；macOS 启动与 Android 装机由设备验证项做。见下方 C-27 续作记录。 |
 | 已运行（C-28） | game/tests/tour_record.gd（录屏用自动对局：1-1 →“下一关”→ 1-2 开局退出到结算页“换队”放入阿斯特拉 →“出战”打 1-2 →“下一关”打 1-3，片头与底条标“非实体屏幕”）与 tools/record_tour.py（xvfb-run + Movie Maker 逐帧渲染，ffmpeg 去音轨转 mp4，ffprobe 核对）；无窗口流程与录屏工具单元测试已跑；cardigan-ci 上已录出 98.6 秒 720×1280 无声 mp4 并逐段抽帧目视（Xvfb + llvmpipe 软件渲染，非实体屏幕）。 |
 | 待开发 | AI 视觉复核。局内断点续玩（07 第 3 条）、营地、正式招募（M3 常驻／活动池）、正式音效与音乐、支付均未接入运行时。正式美术、动画、渲染插值未做。 |
 | 未验证 | macOS arm64 上基线检查曾因系统字体 PingFang 读取失败而不通过（见 K00c），K03c 已修复，mac-mini 上 check.py 通过；macOS 上中文实际画面未目视。实体屏幕显示、Android / iOS 包、真机手感、低端机性能、资产成本、AI 供应商与立绘插件、真实样品画质、留存与收入。 |
@@ -27,6 +28,31 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
 
 ## 续作记录
 
+### 2026-12-21 / C-27 / 0.1.0（代号 finger）三平台自用安装包（KES-C-27）
+
+- **启动**：`python3 tools/export_release.py --check` 列出本机缺什么；齐了以后 `python3 tools/export_release.py` 在 build/release/0.1.0/ 生成 kestrel-0.1.0-linux-x86_64.tar.gz、kestrel-0.1.0-macos-arm64.zip、kestrel-0.1.0-android-debug.apk、manifest.json、SHA256SUMS 与版本说明 0.1.0-finger.md。复核已导出的包：`python3 tools/export_release.py --verify build/release/0.1.0`。
+- **改动**：
+  - game/project.godot 加 `application/config/version="0.1.0"`；Android 预设 version/name 由 0.1.0-dev 改为 0.1.0（包名、应用名、调试签名不变）；新增 macOS 预设（arm64、bundle id dev.kestrel.finger、short_version / version 0.1.0、内置 ad-hoc 签名、不公证、证书与团队字段全空，包含与排除规则同另两个预设）。
+  - 战役图右下角显示“版本 0.1.0”（ui.json map_version，BattleFlow.version_line() 读 project.godot）；verify.py 核对它在屏内且不与关卡节点、金币行、酒馆按钮重叠；k06a_save.gd 核对文字。
+  - 新增 tools/export_release.py：`git archive` 取提交里的 game/，依次导出 Linux（发布模板）、macOS（发布模板）、Android（复用 export_android.export_apk，调试签名）；逐包核对版本号、无开发文件、Linux ELF x86_64 与执行权限、macOS Info.plist 版本与 arm64 与 ad-hoc 签名、APK 版本名（aapt2）与 apksigner；桌面包的 .pck 跑 export_pack_probe.gd，Linux 可执行文件无窗口启动 4 帧。export_android.py 拆出 export_apk() 供它复用，并用 aapt2 核对 APK 包名与版本。
+  - export_pack_probe.gd 增可选第 7 个参数：包内 project.binary 里的 application/config/version 必须等于它；check.py 对 Linux、Android Debug、macOS 三个预设都导出 .pck 并带版本号探针。
+  - 新增 tools/test_export_release.py（11 项，离线）；check.py 与远程检查 test 步都运行它。
+  - 版本说明 docs/release/0.1.0-finger.md；README 加一段；DECISIONS 记 5 条 C-27。
+- **已跑命令与结果**（cardigan-ci，Linux x86_64，`GODOT_BIN=/opt/godot-4.8/godot`，4.8.stable.official.6b1d9928d，Python 3.12.3）：
+  - `python3 tools/export_release.py --check`：退出码 2，只缺 ~/.local/share/godot/export_templates/4.8.stable/ 下 linux_debug.x86_64、linux_release.x86_64、macos.zip（Android 所需齐全）。直接 `--export-release Linux` / `--export-release macOS` 报同样的模板缺失，没有其它配置错误；`--export-pack macOS` 成功。
+  - `python3 tools/export_release.py --only android`（临时目录）：退出码 0，APK 57,769,643 字节，versionName 0.1.0，包名 dev.kestrel.debug，apksigner 通过（CN=Android Debug）。
+  - 版本号探针变异：传 0.2.0 → `FAIL pack's application/config/version is 0.2.0, got 0.1.0`，failures=1。
+  - `python3 tools/test_export_release.py` 11 项 OK；`python3 tools/test_export_android.py` OK；`python3 tools/check.py` 退出码 0，KESTREL BASELINE PASS，三个预设 EXPORT_PACK 均 version=0.1.0 failures=0。
+  - H-14（张良）装好 linux_debug.x86_64、linux_release.x86_64、macos.zip 后，`python3 tools/export_release.py`：退出码 0，从提交 f7fe27f（game/ 树 a166903）导出，Godot 4.8.stable.official.6b1d9928d：
+    - kestrel-0.1.0-linux-x86_64.tar.gz：33,353,063 字节，SHA-256 f25479cdad509d31bb94829ce24104e44fb86c05718f7ff1634c1ad049cdefc0（Kestrel.x86_64 可执行、x86_64 ELF，Kestrel.pck；探针 failures=0，版本 0.1.0；可执行文件无窗口启动 4 帧无错误）。
+    - kestrel-0.1.0-macos-arm64.zip：31,373,349 字节，SHA-256 6a89a1993bd2d041e1f400a03603474a9396c40845dd5ef9381368a1afacd1b3（Kestrel.app，arm64，CFBundleShortVersionString / CFBundleVersion 0.1.0，dev.kestrel.finger，最低 macOS 11.0，_CodeSignature 为 ad-hoc；可执行文件在 zip 里带执行位；探针 failures=0）。
+    - kestrel-0.1.0-android-debug.apk：57,769,643 字节，SHA-256 01be95ff400716c2252a318b166c552977fa13b7021749758c744c1bac06d4da（dev.kestrel.debug，versionName 0.1.0，arm64-v8a 与 x86_64，apksigner 通过，CN=Android Debug）。
+    - 三个包里都没有 tests/、src/dev/、data/dev_*（脚本逐条核对；`unzip -l` 手工复核 macOS 包 0 条）。
+  - Linux 包实跑（**虚拟屏幕**：cardigan-ci 上 Xvfb 720×1280×24，Mesa 软件渲染，无声卡）：解压 tar.gz，运行 Kestrel.x86_64 `--resolution 720x1280`，xdotool 每 1.5 秒点一下第 2 波面板“整队”卡的位置（没面板时点在场地上，队伍原地附近打），其余不操作。1-1 胜利，用时 1:06.3，剩余生命 266/300，击杀 27/27，三星，首通双翼徽记；点“选关”进入战役图，右下角显示“版本 0.1.0”，没有“酒馆”按钮（正式包剔除开发入口）。存档写入 XDG_DATA_HOME 下 godot/app_userdata/Kestrel/save/profile.sav。日志唯一的 ERROR 是 ALSA 打不开声卡（Xvfb 没有音频设备，回退哑驱动）。录屏 134 秒与截图附在 KES-C-27。
+- **设备验证（D-61 的审核结果，测的是同一批附件）**：W-79（V-66）在安卓**模拟器** Kestrel_Int（Android 17 / API 37，x86_64，SwiftShader）上 `adb install -r` 成功，启动进 1-1、打完三星胜利、进关卡选择，右下角“版本 0.1.0”，中文正常，无酒馆入口；KES-C-25 留在 Sensen_Int 的旧包已卸载。W-80（V-68）在 mac-mini（Apple M4，macOS 26.5.2）上核对 arm64 与 ad-hoc 签名，导出程序以无头模式（**非实体屏幕**）启动正常，挂包打完 1-1、进战役图、版本 0.1.0。W-82 独立复核（V-62）、W-74 代码审核（V-63）通过。
+- **合入基线**：合入 main 5046c50（含 KES-C-28 自动对局录屏），解冲突：.github/workflows/cardigan-check.yml、tools/check.py 同时保留 test_export_release.py 与 test_record_tour.py；README 两段都保留；STATUS 状态表与续作记录两边都保留。合入只改了 game/tests/（三个预设都排除 tests/*），三个包内容不受影响，见交付说明里的核对。
+- **仍待验证**：macOS 包没在实体屏幕上亲眼看过，也没走过右键“打开”（mac-mini 的 worker 用户没有图形会话），作为合并后跟进，所有者第一次打开时即是这一步；Linux 包只在虚拟屏幕上跑过；真机（安卓只测了模拟器）、手感、声音、性能未测。
+- **下一步**：K09 余下的真机性能与可用性、iOS 工程。
 ### 2026-12-21 / C-28 / 0.1.0 录屏：虚拟屏幕自动对局 1-1～1-3 加一次换队（KES-C-28）
 
 - **启动（录屏）**：在有 Xvfb 与 ffmpeg 的 Linux 机器（例如 cardigan-ci）上，仓库根目录运行
