@@ -19,6 +19,7 @@ run(sys.executable,'tools/test_assets.py')
 run(sys.executable,'tools/test_pixellab.py')  # PixelLab generator (fake transport) + committed art/source/pixellab cache
 run(sys.executable,'tools/test_export_android.py')  # K09a Android preset and APK check (no templates needed)
 run(sys.executable,'tools/test_export_release.py')  # C-27 three-platform release presets and package checks (no templates needed)
+run(sys.executable,'tools/test_record_tour.py')  # KES-C-28 tour recorder (no Godot or Xvfb needed)
 work=Path(tempfile.mkdtemp(prefix='kestrel-check-'))
 try:
     metas=[]
@@ -45,6 +46,11 @@ try:
                      ('k05b_battle','K05B_BATTLE'),('k05b_runs','K05B_RUNS'),('k08_sprites','K08_SPRITES'),
                      ('k06a_save','K06A_SAVE'),('k07_tavern','K07_TAVERN'),('k06b_growth','K06B_GROWTH')]:
         run(engine,'--headless','--path','game','--script','res://tests/'+s+'.gd',expected=token+' failures=0')
+    # KES-C-28: the recorded tour, headless (flow only); its output must satisfy the recorder's log check.
+    sys.path.insert(0,str(root/'tools'))
+    import record_tour
+    tour=record_tour.parse_log(run(engine,'--headless','--path','game','--script','res://tests/tour_record.gd',expected='TOUR_RECORD failures=0'))
+    print('TOUR_LOG recorder check OK runs=%d'%len(tour['runs']))
     for meta in metas+installed:
         run(engine,'--headless','--path','game','--script','res://tests/asset_pack_smoke.gd','--',meta,expected='ASSET_PACK failures=0')
     fallback='falls back to the placeholder'   # K08a sprite warning: the shipped game must load every set

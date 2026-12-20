@@ -132,10 +132,14 @@
 | K09a | project.godot 设 application/config/quit_on_go_back=false，设备返回键交给 BattleFlow.back()（暂停、关面板），不直接退出 | README 已约定“Esc 或设备返回键只退一层”；Godot 默认返回键直接退出 | 加主菜单与退出确认时 |
 | K09a | 开启 import_etc2_astc，加程序化占位启动图标 game/icon.svg（不是正式美术） | Godot 4.8 安卓导出缺这两项会拒绝导出；项目无 VRAM 压缩纹理，开关不改现有资源 | K08 出正式图标时替换 icon.svg |
 | K09a | check.py 与远程预检只导出 Android 预设的 .pck 并探针核对（字体、精灵、全部正式 data JSON 逐字节、无开发文件、能从包启动），完整 APK 只由 tools/export_android.py 在装好模板的机器上导出 | 导出模板约 1 GB，不在每次预检下载；.pck 导出不需要模板，与 APK 同一套过滤规则 | 预检要出 APK 时在工作流缓存模板 |
-
-待确认的经营事项：首发地区、设备下限、单批生成额度、动态立绘许可与商业版本日历。开发默认离线与虚拟券，不因这些事项阻塞核心玩法。
+| C-28 | 录屏流程：1-1 打到结算 →“下一关”进 1-2，开局即暂停“退出”到 1-2 结算页 →“换队”把阿斯特拉放进佩妮的援位 →“出战”用新编队打 1-2 →“下一关”打 1-3；三局都由合成触摸驱动（tests/lib/screen_policy.gd，与 k03b_autoplay 同一套） | 卡片要求“1-1、1-2、1-3 各一局，中间一次战前换队”且“不改玩法”；换队界面只从结算页进入，“出战”重开当前关，所以要先拿到 1-2 的结算页 | 游戏有营地或关前编队入口后改为从那里换队 |
+| C-28 | 用 Godot Movie Maker（--write-movie、--fixed-fps 30）在 xvfb-run 的虚拟屏幕里逐帧渲染出 AVI，再由 ffmpeg 去掉音轨转 H.264 mp4；不用 x11grab 实时抓屏 | 无 GPU 的机器上 llvmpipe 软件渲染达不到 60 帧，实时抓屏会掉帧或拖慢；Movie Maker 每帧都渲染、时间按固定帧率走，同一提交重录得到同样流程 | 需要实时抓屏（例如验证帧率）时另写 |
+| C-28 | 录屏时把 game/ 复制到临时目录（不带 .godot），只在副本的 project.godot 里把 window_width/height_override 改成 720×1280，再从副本运行；转码前用 ffprobe 核对原始 AVI 是 720×1280 | Godot 4.8 的 Movie Maker 按窗口覆盖（405×720）定录制尺寸，`--resolution` 改不了；不改仓库里的窗口设置，桌面试玩窗口不变；做法与 export_android.py 从副本导出一致 | Godot 支持在命令行指定录制尺寸后去掉副本 |
+| C-28 | 录屏 30 帧／秒，每帧推进 2 个 60 Hz 逻辑帧（原速）；片头 4 秒、每个结算页停 3 秒（1-3 停 4 秒）、换队每步停 1 秒；片头和底部 36 像素条写“非实体屏幕”、提交号、录制机器与 GL 适配器名，点按画圆环、拖动的手指画白点 | 卡片要求约 1～2 分钟、画面标明“非实体屏幕”；这些是录屏标记，不是游戏界面 | — |
 | C-27 | 版本号只在 project.godot 的 application/config/version（0.1.0）定义一处；macOS 预设 short_version / version 与 Android version/name 写同一值，test_export_release.py 与导出脚本核对三处一致；Android versionCode 保持 1；游戏名不改，代号 finger 只出现在版本说明与 manifest | 卡片“版本号统一为 0.1.0，游戏名不改” | 出下一版时三处一起改 |
 | C-27 | 版本号显示在战役图（关卡选择）右下角“版本 0.1.0”（ui.json map_version，22 号灰字），不在战斗界面 | 卡片要求游戏里能看到版本号；战役图底部有空位，不挡关卡节点、金币行与开发酒馆按钮 | 有标题页或设置页后挪过去 |
 | C-27 | macOS 预设用 Godot 内置 ad-hoc 签名（codesign/codesign=1），不配证书、不公证；只出 arm64 | Apple 芯片拒绝启动完全未签名的 arm64 程序，ad-hoc 签名不用证书、不涉及 Apple 账号，符合“不签名不公证”的本意；卡片只要求 Apple 芯片 | 要给别人用时另开卡做证书签名与公证 |
 | C-27 | 桌面包用 --export-release（发布模板），Android 沿用 export_android.py 的 --export-debug 调试包；三个包都从 `git archive <提交>` 解出的 game/ 导出，不读工作区 | 卡片要求“同一个提交”；工作区未提交的改动不会混进包里 | — |
 | C-27 | Linux 包打成 tar.gz（保留可执行权限），顶层目录 kestrel-0.1.0-linux-x86_64，内含 Kestrel.x86_64 与 Kestrel.pck 两个文件（不嵌入 pck，和既有 Linux 预设一致） | zip 在 Linux 上解压常丢执行位 | — |
+
+待确认的经营事项：首发地区、设备下限、单批生成额度、动态立绘许可与商业版本日历。开发默认离线与虚拟券，不因这些事项阻塞核心玩法。
