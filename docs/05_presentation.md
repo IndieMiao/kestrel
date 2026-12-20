@@ -24,6 +24,8 @@
 
 **K03b 实现与 ui.json。** 1-1 战斗画面在 game/scenes/battle.tscn（视图 src/ui/battle_view.gd，流程 src/ui/battle_flow.gd，几何 src/ui/shapes.gd，短时特效 src/ui/battle_fx.gd），全部为几何占位。绘制层级按上文从远到近：地面、地贴（城墙、城门、旗、松树）、集结圈、危险底色、红斜纹、按脚点排序的单位与火药桶、技能与特效、预警描边、数字、HUD、面板。新文件 game/data/ui.json：stage（启动关卡）、lift_default（指尖默认上移）、first_clear_once_per_session；font_names（界面字体候选，见下）；layout 为 720×1280 设计坐标的 [x, y, 宽, 高]（field 与 follow.json 的投影一致，pause 与面板按钮高 96，即 48 dp）；fx 为闪白、数字、射线、爆炸、金币、躲开等时长秒数，以及圈静止变暗时间与亮度、斜纹间距和线宽；text 为界面文字（按 key 管理）；unit_names 与 hints 为失败页的敌人名称与建议。tools/verify.py 的 test_ui 校验以上字段。
 
+**K05a 1-2 与弓手画面。** 1-1 胜利后结算页并排显示“重试”和“下一关”（ui.json stage_order 列出可玩关卡的顺序，目前为 pine_01、pine_02；失败或没有下一关时只显示居中的“重试”）；结算页第二行写“关卡编号 关名 · 结果”（如“1-2 突破盾墙 · 盾墙已破”，stage_label 与 stage_clear）。弓手占位为紫色圆身，朝向一侧画弓，背击即从无弓一侧打。弓手预警在红斜纹圆之外，再画一条从弓手到落点的红色虚线；蓄力齐射的虚线更粗，圆内另加一圈金色描边，与普通箭区分。首通奖励按关卡分别记录（会话内）。
+
 **K03c 界面字体。** src/ui/ui_font.gd 按 ui.json font_names 的顺序，取第一个系统能解析到文件、且文件内每个字形集都带 Godot 4.8 FreeType 能读的轮廓表（glyf、CFF 或 CFF2）的名字，生成只绑定这一个名字的 SystemFont（后备为 Godot 默认字体）；全部不可用时直接用 Godot 默认字体。只读文件头，不加载字形。macOS 26 上 PingFang SC 解析到只有 hvgl 轮廓的 PingFangUI.ttc，因此被跳过，改用冬青黑体简体（Hiragino Sans GB）；旧版 macOS 上苹方若可读仍优先。
 
 ## 声音与反馈

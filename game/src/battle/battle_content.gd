@@ -61,10 +61,27 @@ static func position(pattern: String, i: int, unit: String) -> Vector2:
     assert(false, "unknown pattern " + pattern)
     return Vector2.ZERO
 
-# [[unit_id, Vector2], ...] for one wave.
+# Groups of one wave: the main {pattern, units} first, then each "extra" group (K05a, e.g.
+# flank archers next to a gate shield wall). Each group expands and indexes on its own.
+static func groups(wave: Dictionary) -> Array:
+    var out: Array = [{"pattern": wave.pattern, "units": wave.units}]
+    for g in wave.get("extra", []):
+        out.append(g)
+    return out
+
+# Unit counts of a whole wave, extra groups included.
+static func wave_units(wave: Dictionary) -> Dictionary:
+    var out := {}
+    for g in groups(wave):
+        for id in g.units:
+            out[id] = int(out.get(id, 0)) + int(g.units[id])
+    return out
+
+# [[unit_id, Vector2], ...] for one wave (all groups, main group first).
 static func layout(battle: Dictionary, wave: Dictionary) -> Array:
-    var ids := expand(battle, wave.units)
     var out: Array = []
-    for i in range(ids.size()):
-        out.append([ids[i], position(wave.pattern, i, ids[i])])
+    for g in groups(wave):
+        var ids := expand(battle, g.units)
+        for i in range(ids.size()):
+            out.append([ids[i], position(g.pattern, i, ids[i])])
     return out
