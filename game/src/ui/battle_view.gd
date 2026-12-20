@@ -26,8 +26,8 @@ const C_BTN_EDGE := Color("6f9ac0")
 const C_MINT := Color("62feda")
 const C_DANGER := Color(0.95, 0.12, 0.1)
 const C_FRIEND := Color("1d3f8f")
-const HERO_COLORS := {"bruno": Color("2f6fe0"), "penny": Color("ef6e36"), "nick": Color("17a9b6")}
-const HERO_LETTER := {"bruno": "B", "penny": "P", "nick": "N"}
+const HERO_COLORS := {"bruno": Color("2f6fe0"), "penny": Color("ef6e36"), "nick": Color("17a9b6"), "astra": Color("6d5cff")}
+const HERO_LETTER := {"bruno": "B", "penny": "P", "nick": "N", "astra": "A"}
 
 var flow
 var fx
@@ -322,9 +322,20 @@ func _draw_hero(h: Dictionary):
             draw_colored_polygon(Shapes.regular(b, 19, 4, 0), col)
             draw_polyline(PackedVector2Array([b + Vector2(-4, -11), b + Vector2(3, -2), b + Vector2(-3, 2), b + Vector2(5, 11)]),
                 Color("fff27a"), 2)
+        "astra":
+            _astra_body(b, 18, face)
         _:
             draw_circle(b, 16, col)
     label(b + Vector2(-8, 9), HERO_LETTER.get(id, "?"), 22, Color.WHITE)
+
+# Astra placeholder: indigo pentagon with gold shoulder bars and a hammer toward the target.
+func _astra_body(b: Vector2, r: float, face: Vector2):
+    draw_colored_polygon(Shapes.regular(b, r, 5, -PI * 0.5), HERO_COLORS.astra)
+    draw_rect(Rect2(b + Vector2(-r, -r * 0.45), Vector2(r * 0.5, r * 0.3)), Color("f2c84b"))
+    draw_rect(Rect2(b + Vector2(r * 0.5, -r * 0.45), Vector2(r * 0.5, r * 0.3)), Color("f2c84b"))
+    var tip := b + face * (r + 8)
+    draw_line(b + face * r * 0.6, tip, Color("d8eeff"), 3)
+    draw_rect(Rect2(tip - Vector2(6, 6), Vector2(12, 12)), Color("9ff5ff"))
 
 func _draw_mob(m: Dictionary, alpha: float):
     var sim = flow.sim
@@ -383,8 +394,8 @@ func _layer_skills():
         draw_set_transform(c, 0, Vector2(1, sim.cfg.y_scale))
         draw_arc(Vector2.ZERO, e.radius, 0, TAU, 64, Color(1, 0.62, 0.2, 0.75), 2, true)
         draw_set_transform(Vector2.ZERO)
-        if e.kind == "bomb":
-            draw_circle(c + Vector2(0, -8), 9, Color("1b1b1b"))
+        if e.kind == "bomb" or e.kind == "bounce_bomb":
+            draw_circle(c + Vector2(0, -8), 12 if e.kind == "bounce_bomb" else 9, Color("1b1b1b"))
             draw_circle(c + Vector2(5, -18), 3, Color("ffd166") if now % 6 < 3 else Color("ff7a3a"))
     for s in sim.shots:
         var spin := Vector2.RIGHT.rotated(now * 0.6)
@@ -404,6 +415,13 @@ func _layer_skills():
                 draw_arc(p, 22, -PI * 0.9 + a, -PI * 0.1 + a, 10, Color(1, 1, 1, 1 - a), 4)
             "spark":
                 _zigzag(scr(it.from) + Vector2(0, -24), scr(it.pos) + Vector2(0, -20), Color(0.55, 0.95, 1, 1 - a))
+            "chain":
+                var col := Color(0.75, 0.7, 1, 1 - a) if it.tag == "hammer" else Color(0.55, 0.95, 1, 1 - a)
+                for k in range(it.points.size() - 1):
+                    _zigzag(scr(it.points[k]) + Vector2(0, -22), scr(it.points[k + 1]) + Vector2(0, -20), col)
+            "shield":
+                var c := scr(it.pos) + Vector2(0, -24)
+                draw_arc(c, 60 + 20 * a, 0, TAU, 48, Color(0.75, 0.9, 1, 1 - a), 4)
             "blast":
                 var c := scr(it.pos)
                 draw_set_transform(c, 0, Vector2(1, sim.cfg.y_scale))
@@ -505,6 +523,10 @@ func _layer_hud():
 func _avatar(c: Vector2, r: float, a: Dictionary):
     draw_circle(c, r + 8, Color("1a2f47"))
     draw_arc(c, r + 4, 0, TAU, 48, Color("33506d"), 6)
+    if a.get("empty", false):
+        draw_arc(c, r, 0, TAU, 48, Color("33506d"), 3)
+        center_label(Rect2(c - Vector2(r, r), Vector2(r * 2, r * 2)), flow.text("slot_empty"), 26, Color("6f8aa5"))
+        return
     draw_arc(c, r + 4, -PI * 0.5, -PI * 0.5 + TAU * clampf(a.progress, 0, 1), 48,
         Color("7bead3") if a.ready else Color("f2c84b"), 6)
     draw_circle(c, r, HERO_COLORS.get(a.hero, Color.WHITE).darkened(0.35))
@@ -515,7 +537,11 @@ func _avatar(c: Vector2, r: float, a: Dictionary):
             draw_circle(c, 22, HERO_COLORS.penny)
         "nick":
             draw_colored_polygon(Shapes.regular(c, 26, 4, 0), HERO_COLORS.nick)
+        "astra":
+            draw_colored_polygon(Shapes.regular(c, 26, 5, -PI * 0.5), HERO_COLORS.astra)
     center_label(Rect2(c - Vector2(r, r), Vector2(r * 2, r * 2)), HERO_LETTER.get(a.hero, "?"), 30)
+    if a.get("loan", false):
+        _tag(c + Vector2(-r - 6, -r - 10), flow.text("loan"))
     var name: String = flow.hero_names.get(a.hero, a.hero)
     draw_string(font, c + Vector2(-r - 20, r + 34), name + (" ·主" if a.role == "lead" else ""),
         HORIZONTAL_ALIGNMENT_CENTER, r * 2 + 40, 20, Color("cfe3f5"))
@@ -571,6 +597,8 @@ func _layer_overlay():
         "result":
             _dim()
             _result_panel()
+        "prepare":
+            _prepare_panel()
 
 func _dim():
     draw_rect(Rect2(0, 0, 720, 1280), Color(0, 0, 0, 0.5))
@@ -605,3 +633,67 @@ func _result_panel():
     button(buttons.retry, flow.text("retry"), 34)
     if buttons.has("next"):
         button(buttons.next, flow.text("next_stage"), 34, Color("2f6a3f"))
+    button(BattleFlow.rect(flow.ui.layout.result_team), flow.text("team"), 34)
+
+# Small "试用" style badge.
+func _tag(p: Vector2, s: String):
+    var r := Rect2(p, Vector2(56, 26))
+    draw_rect(r, Color("f2c84b"))
+    center_label(r, s, 18, Color("10233a"))
+
+func _hero_icon(c: Vector2, id: String, r: float):
+    var col: Color = HERO_COLORS.get(id, Color.WHITE)
+    draw_circle(c, r + 4, C_FRIEND)
+    match id:
+        "bruno":
+            draw_rect(Rect2(c - Vector2(r, r) * 0.7, Vector2(r, r) * 1.4), col)
+        "penny":
+            draw_circle(c, r * 0.75, col)
+        "nick":
+            draw_colored_polygon(Shapes.regular(c, r * 0.9, 4, 0), col)
+        "astra":
+            _astra_body(c, r * 0.85, Vector2.RIGHT)
+    center_label(Rect2(c - Vector2(r, r), Vector2(r * 2, r * 2)), HERO_LETTER.get(id, "?"), int(r * 0.7))
+
+# K04 prepare screen: three slots in battle order (left aid, lead, right aid), the faction
+# line, the last rejection, one card per selectable hero, back and start.
+func _prepare_panel():
+    var m: Dictionary = flow.prepare_model()
+    var L: Dictionary = flow.ui.layout
+    draw_rect(Rect2(0, 0, 720, 1280), C_PANEL)
+    center_label(Rect2(0, 40, 720, 80), flow.text("prepare_title"), 44, Color("ffc865"))
+    for sl in m.slots:
+        var r: Rect2 = BattleFlow.rect(L.prepare_slots[sl.key])
+        draw_rect(r, C_BTN)
+        draw_rect(r, Color("f2c84b") if sl.selected else C_BTN_EDGE, false, 5 if sl.selected else 3)
+        center_label(Rect2(r.position + Vector2(0, 8), Vector2(r.size.x, 36)), sl.label, 26,
+            Color("ffd166") if sl.index == 0 else Color("7bead3"))
+        if sl.hero == "":
+            center_label(Rect2(r.position + Vector2(0, 80), Vector2(r.size.x, 60)), sl.name, 30, Color("6f8aa5"))
+            continue
+        _hero_icon(r.position + Vector2(r.size.x * 0.5, 104), sl.hero, 38)
+        center_label(Rect2(r.position + Vector2(0, 150), Vector2(r.size.x, 36)), sl.name, 26)
+        center_label(Rect2(r.position + Vector2(0, 188), Vector2(r.size.x, 32)), sl.skill, 22,
+            Color("cfe3f5") if sl.triggers else Color("6f8aa5"))
+        if not sl.triggers:
+            center_label(Rect2(r.position + Vector2(0, 220), Vector2(r.size.x, 30)), flow.text("no_trigger"), 20, Color("ff9c8a"))
+        if sl.loan:
+            _tag(r.position + Vector2(8, 46), flow.text("loan"))
+    center_label(BattleFlow.rect(L.prepare_faction), "  ".join(m.factions), 24, Color("7bead3"))
+    if m.notice != "":
+        center_label(BattleFlow.rect(L.prepare_notice), m.notice, 24, Color("ff9c8a"))
+    for i in range(m.cards.size()):
+        var cd: Dictionary = m.cards[i]
+        var r: Rect2 = BattleFlow.rect(L.prepare_cards[i])
+        draw_rect(r, Color("1c3652"))
+        draw_rect(r, Color("f2c84b") if cd.slot >= 0 else C_BTN_EDGE, false, 3)
+        _hero_icon(r.position + Vector2(62, r.size.y * 0.5), cd.hero, 40)
+        label(r.position + Vector2(124, 38), "%s  %s · %s" % [cd.name, cd.tier, cd.faction], 26)
+        if cd.loan:
+            _tag(r.position + Vector2(r.size.x - 150, 14), flow.text("loan"))
+        if cd.slot >= 0:
+            _tag(r.position + Vector2(r.size.x - 84, 14), flow.text("in_team"))
+        draw_multiline_string(font, r.position + Vector2(124, 72), cd.desc, HORIZONTAL_ALIGNMENT_LEFT,
+            r.size.x - 140, 20, 2, Color("cfe3f5"))
+    button(BattleFlow.rect(L.prepare_back), flow.text("back"), 32)
+    button(BattleFlow.rect(L.prepare_start), flow.text("start"), 34, Color("2f6a3f") if m.can_start else C_BTN)

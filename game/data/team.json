@@ -1,0 +1,16 @@
+{
+ "schema":1,
+ "max_aids":2,
+ "pair_count":2,
+ "banner_count":3,
+ "factions":{
+  "wing":{"name":"金翼","desc":"破甲 +1 秒","pair":{"break_sec":1.0},"benefits":"break"},
+  "tusk":{"name":"赤獠","desc":"击退 +25%","pair":{"knockback_mult":1.25},"benefits":"knockback"},
+  "storm":{"name":"风暴","desc":"跳雷距离 +20%","pair":{"jump_mult":1.20},"benefits":"jump"}
+ },
+ "start":{
+  "owned":{"bruno":{"stars":1}},
+  "loans":{"penny":"tutorial","nick":"tutorial","astra":"trial"}
+ },
+ "selectable":["bruno","penny","nick","astra"]
+}

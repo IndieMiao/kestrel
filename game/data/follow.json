@@ -9,9 +9,16 @@
   "lock_extra": 16, "lock_grace_sec": 0.25,
   "goal_line_min": 24,
   "slots": [
-    {"id":"bruno","offset":[0,-72],"speed":410,"range":80,"damage":24,"cd":0.55,"windup":0.1,"melee":true},
-    {"id":"penny","offset":[-82,42],"speed":370,"range":218,"damage":15,"cd":0.8,"windup":0.1,"melee":false},
-    {"id":"nick","offset":[82,42],"speed":380,"range":205,"damage":13,"cd":0.6,"windup":0.1,"melee":false}
+    {"id":"lead","offset":[0,-72]},
+    {"id":"left","offset":[-82,42]},
+    {"id":"right","offset":[82,42]}
   ],
+  "heroes": {
+    "bruno":{"speed":410,"range":80,"damage":24,"cd":0.55,"windup":0.1,"melee":true},
+    "penny":{"speed":370,"range":218,"damage":15,"cd":0.8,"windup":0.1,"melee":false},
+    "nick":{"speed":380,"range":205,"damage":13,"cd":0.6,"windup":0.1,"melee":false},
+    "astra":{"speed":400,"range":165,"damage":18,"cd":0.7,"windup":0.1,"melee":false}
+  },
+  "team": {"lead":"bruno","aids":["penny","nick"]},
   "lab": {"mob_count":24, "wave_size":6, "wave_interval_sec":6, "mob_hp":42, "mob_speed":86, "mob_hold":80}
 }

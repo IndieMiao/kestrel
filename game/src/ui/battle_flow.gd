@@ -5,14 +5,19 @@ extends RefCounted
 # later stage (1-1 -> 1-2). Retry replays the same stage.
 #
 # Overlays: "" (fighting), "pause", "confirm" (retry or quit from pause), "choice"
-# (wave 2 pick) and "result". Any overlay swallows touches that miss its buttons, so a
-# press on a panel never moves the squad. The pause button wins even while another
-# finger steers (docs/02). The view only draws hud()/result_model() and forwards input.
+# (wave 2 pick), "result" and "prepare" (K04 team change before the next battle, opened
+# from the result). Any overlay swallows touches that miss its buttons, so a press on a
+# panel never moves the squad. The pause button wins even while another finger steers
+# (docs/02). The view only draws hud()/result_model()/prepare_model() and forwards input.
+# The team cannot change during a battle; a new team starts a fresh run.
 # K03d: the pause panel's sound toggle is kept in a ConfigFile (settings_path), so it
 # survives a restart.
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
 const Content = preload("res://src/battle/battle_content.gd")
+const RosterState = preload("res://src/meta/roster_state.gd")
+const TeamRules = preload("res://src/meta/team_rules.gd")
+const SLOT_KEYS := ["lead", "left", "right"]
 const SETTINGS_PATH := "user://settings.cfg"
 
 var data: Dictionary
@@ -29,6 +34,11 @@ var first_cleared := {}           # stage id -> true once its first clear reward
 var runs := 0
 var team_damage_by_unit := {}     # unit id -> damage taken this run (after shield)
 var hero_names := {}              # hero id -> display name (roster.json)
+var heroes_info := {}             # hero id -> roster.json entry
+var roster                        # RosterState: owned heroes, loans, current team
+var draft := {}                   # team being edited on the prepare screen
+var pick_slot := -1               # selected slot index on the prepare screen, -1 none
+var notice := ""                  # last rejection reason shown on the prepare screen
 var _result := {}
 
 static func load_ui(path := "res://data/ui.json") -> Dictionary:
@@ -46,9 +56,10 @@ func _init(content: Dictionary = {}, ui_cfg: Dictionary = {}, settings := SETTIN
     settings_path = settings
     sfx_on = bool(_settings().get_value("audio", "sfx_on", bool(ui.sfx_default)))
     stage_id = str(ui.stage)
-    var roster = JSON.parse_string(FileAccess.get_file_as_string("res://data/roster.json"))
-    for h in roster:
+    for h in data.roster:
         hero_names[h.id] = h.name
+        heroes_info[h.id] = h
+    roster = RosterState.new(data)
     new_run()
 
 func layout(key: String) -> Rect2:
@@ -64,7 +75,7 @@ func first_clear_open(id := "") -> bool:
 func new_run(id := ""):
     if id != "":
         stage_id = id
-    sim = BattleSim.new(data, stage_id, {"first_clear": first_clear_open()})
+    sim = BattleSim.new(data, stage_id, {"first_clear": first_clear_open(), "team": roster.team})
     input = RallyInput.new(sim, layout("field"))
     input.set_lift_mode(lift_mode)
     overlay = ""
@@ -126,7 +137,12 @@ func press(p: Vector2, id: int) -> String:
             if buttons.retry.has_point(p):
                 retry()
                 return "retry"
+            if rect(ui.layout.result_team).has_point(p):
+                open_prepare()
+                return "team"
             return "blocked"
+        "prepare":
+            return _press_prepare(p)
         "choice":
             for key in ui.layout.choice_cards:
                 if rect(ui.layout.choice_cards[key]).has_point(p) and sim.choose(key):
@@ -195,6 +211,9 @@ func back() -> String:
         "":
             pause()
             return "pause"
+        "prepare":
+            overlay = "result"
+            return "back"
         "pause":
             resume()
             return "resume"
@@ -275,6 +294,127 @@ func quit():
     overlay = ""
     _open_result()
 
+# ---- prepare screen (K04): pick lead and two aids from the selectable heroes ----
+
+func open_prepare():
+    if overlay != "result":
+        return
+    overlay = "prepare"
+    draft = roster.team.duplicate(true)
+    pick_slot = -1
+    notice = ""
+
+func selectable() -> Array:
+    return data.team.selectable
+
+func _press_prepare(p: Vector2) -> String:
+    var L: Dictionary = ui.layout
+    for i in range(SLOT_KEYS.size()):
+        if rect(L.prepare_slots[SLOT_KEYS[i]]).has_point(p):
+            return tap_slot(i)
+    var cards: Array = L.prepare_cards
+    for i in range(mini(cards.size(), selectable().size())):
+        if rect(cards[i]).has_point(p):
+            return tap_hero(str(selectable()[i]))
+    if rect(L.prepare_start).has_point(p):
+        return start_team()
+    if rect(L.prepare_back).has_point(p):
+        overlay = "result"
+        return "back"
+    return "blocked"
+
+# First tap selects a slot, tapping it again deselects, tapping another slot swaps the two.
+func tap_slot(i: int) -> String:
+    notice = ""
+    if pick_slot < 0:
+        pick_slot = i
+        return "slot:%d" % i
+    if pick_slot == i:
+        pick_slot = -1
+        return "slot:none"
+    var ids := TeamRules.slots(draft)
+    var t = ids[pick_slot]
+    ids[pick_slot] = ids[i]
+    ids[i] = t
+    draft = TeamRules.from_slots(ids)
+    pick_slot = -1
+    return "swap"
+
+# Puts a hero into the selected slot (or the first empty one) and clears the selection.
+# Tapping the hero already in that slot empties it. A hero already in another slot is
+# refused with the reason; the draft and the selection stay as they were.
+func tap_hero(id: String) -> String:
+    var ids := TeamRules.slots(draft)
+    var slot := pick_slot
+    if slot < 0:
+        slot = ids.find(null)
+        if slot < 0:
+            notice = text("team_pick_slot")
+            return "rejected"
+    ids[slot] = null if ids[slot] == id else id
+    var cand := TeamRules.from_slots(ids)
+    var r := TeamRules.validate(cand, roster, data, false)
+    if not r.ok:
+        notice = reason_text(r)
+        return "rejected"
+    draft = cand
+    notice = ""
+    pick_slot = -1
+    return "hero:" + id
+
+# Fields the draft if the roster accepts it; otherwise shows why and changes nothing.
+func start_team() -> String:
+    var r: Dictionary = roster.set_team(draft)
+    if not r.ok:
+        notice = reason_text(r)
+        return "rejected"
+    new_run()
+    return "start"
+
+func reason_text(r: Dictionary) -> String:
+    var t := text("team_err_" + str(r.code))
+    return t % hero_names.get(r.hero, r.hero) if "%s" in t else t
+
+func _skill_entry(id, role: String) -> Dictionary:
+    if id == null:
+        return {}
+    var sid = data.skills.heroes[id].get(role)
+    return {} if sid == null else data.skills.skills[sid]
+
+func prepare_model() -> Dictionary:
+    var ids := TeamRules.slots(draft)
+    var slots: Array = []
+    for i in range(ids.size()):
+        var id = ids[i]
+        var role := "lead" if i == 0 else "assist"
+        var sk := _skill_entry(id, role)
+        slots.append({"index": i, "key": SLOT_KEYS[i], "label": text("slot_" + SLOT_KEYS[i]),
+            "hero": "" if id == null else id, "name": text("slot_empty") if id == null else hero_names[id],
+            "skill": str(sk.get("name", "")), "selected": pick_slot == i,
+            "triggers": id == null or i == 0 or TeamRules.assist_triggers(draft, data, id),
+            "loan": id != null and roster.status(id) not in ["owned", ""]})
+    var cards: Array = []
+    var desc_key := "assist" if pick_slot > 0 else "lead"
+    for id in selectable():
+        var info: Dictionary = heroes_info[id]
+        var f := str(info.faction)
+        cards.append({"hero": id, "name": hero_names[id], "tier": str(info.tier),
+            "faction": str(data.team.factions[f].name), "loan": roster.status(id) not in ["owned", ""],
+            "slot": ids.find(id), "role": desc_key, "skill": str(_skill_entry(id, desc_key).get("name", "")),
+            "desc": str(info[desc_key])})
+    var lines: Array = []
+    var fx := TeamRules.factions(draft, data)
+    for f in fx.active:
+        var cfg: Dictionary = data.team.factions[f]
+        if TeamRules.faction_benefits(draft, data, f):
+            lines.append(text("faction_pair") % [cfg.name, cfg.desc])
+        else:
+            lines.append(text("faction_none") % cfg.name)
+    if fx.banner != "":
+        lines.append(text("banner"))
+    return {"slots": slots, "cards": cards, "factions": lines, "notice": notice,
+        "can_start": TeamRules.validate(draft, roster, data).ok}
+
 # ---- models for the view ----
 
 # Ledger gold kept if the run ended now (kills and whole waves; never the win bonus).
@@ -308,15 +448,24 @@ func hud() -> Dictionary:
     }
 
 # Bottom row: left assist, lead, right assist (docs/02). progress 0..1 fills the ring;
-# pips counts a passive's hits toward its trigger.
+# pips counts a passive's hits toward its trigger. An empty aid slot shows hero "".
+# loan marks a borrowed hero ("试用", docs/03).
 func avatars() -> Array:
     var order := [1, 0, 2]
     var out: Array = []
     for i in order:
-        var h: Dictionary = sim.heroes[i]
+        var h := {}
+        for x in sim.heroes:
+            if x.slot == i:
+                h = x
+        if h.is_empty():
+            out.append({"hero": "", "index": i, "role": "assist", "progress": 0.0, "ready": false, "pips": -1,
+                "pips_max": 0, "returning": false, "loan": false, "empty": true})
+            continue
         var id: String = h.stats.id
         var a := {"hero": id, "index": i, "role": "lead" if i == 0 else "assist",
-            "progress": 1.0, "ready": true, "pips": -1, "pips_max": 0, "returning": h.returning}
+            "progress": 1.0, "ready": true, "pips": -1, "pips_max": 0, "returning": h.returning,
+            "loan": roster.status(id) not in ["owned", ""], "empty": false}
         if i == 0:
             var full: int = sim.ticks(sim.bcfg.leader_cd)
             a.progress = 1.0 - float(sim.lead_cd) / full
