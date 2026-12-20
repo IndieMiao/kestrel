@@ -1,0 +1,11 @@
+.godot/
+__pycache__/
+*.pyc
+*.keystore
+*.p12
+*.mobileprovision
+.env
+.env.*
+art/work/
+build/
+.DS_Store

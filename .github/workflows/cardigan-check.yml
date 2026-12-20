@@ -69,15 +69,51 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
+      # Godot 4.8 stable (official build), pinned by SHA-512 from the release's SHA512-SUMS.txt.
       - name: install
-        run: 'true'
+        run: |
+          set -euo pipefail
+          url=https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          sum=3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b
+          dir="$RUNNER_TEMP/godot-4.8"
+          mkdir -p "$dir"
+          curl -fsSL --retry 3 -o "$dir/godot.zip" "$url"
+          echo "$sum  $dir/godot.zip" | sha512sum -c -
+          unzip -q "$dir/godot.zip" -d "$dir"
+          chmod +x "$dir/Godot_v4.8-stable_linux.x86_64"
+          echo "GODOT_BIN=$dir/Godot_v4.8-stable_linux.x86_64" >> "$GITHUB_ENV"
       - name: build
-        run: 'true'
+        run: |
+          set -euo pipefail
+          python3 --version
+          "$GODOT_BIN" --version
       - name: test
-        run: 'true'
+        run: |
+          set -euo pipefail
+          godot_run() {
+            local token="$1"; shift
+            local log="$RUNNER_TEMP/godot-run.log"
+            "$GODOT_BIN" "$@" 2>&1 | tee "$log"
+            if grep -q 'ERROR:' "$log"; then echo "::error::Godot reported ERROR"; exit 1; fi
+            if ! grep -qF "$token" "$log"; then echo "::error::missing '$token'"; exit 1; fi
+          }
+          python3 tools/verify.py
+          godot_run 'SQUAD_LAB failures=0' --headless --path game --script res://tests/smoke.gd
+          godot_run 'INPUT_LAB failures=0' --headless --path game --script res://tests/input_smoke.gd
       - name: lint
-        run: 'true'
+        run: |
+          set -euo pipefail
+          python3 tools/check.py 2>&1 | tee "$RUNNER_TEMP/check.log"
+          grep -qx 'KESTREL BASELINE PASS' "$RUNNER_TEMP/check.log"
       - name: deps
-        run: 'true'
+        run: |
+          set -euo pipefail
+          version=$("$GODOT_BIN" --version)
+          echo "$version"
+          [[ "$version" == 4.8.stable.* ]]
       - name: e2e
-        run: 'true'
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/quit-after.log"
+          "$GODOT_BIN" --headless --path game --quit-after 4 2>&1 | tee "$log"
+          if grep -q 'ERROR:' "$log"; then echo "::error::Godot reported ERROR"; exit 1; fi

@@ -1,0 +1,7 @@
+{
+ "schema":1,"odds_bp":{"UR":200,"SSR":1800,"SR":8000},"max_gap":{"UR":50,"SSR_plus":10},
+ "pools":{"standard":{"ticket":"blue","UR":["aurelia","gron"]},"event":{"ticket":"gold","UR":["astra"]}},
+ "permanent_after_event":{"hero":"astra","requires":"chapter_03"},
+ "rank_up_cost":[20,40,60,80],"duplicate":20,"max_star_universal":5,"new_ur_selector":50,
+ "weekly":{"blue":10,"gold":5,"selector":10},"first_event_gold":10,"event_days":14
+}

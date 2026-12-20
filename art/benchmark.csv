@@ -1,0 +1,3 @@
+hero,route,status,model,attempts,minutes,paid_cost,currency,manual_interventions,frames_expected,frames_passed,MB,device,p95_ms,notes
+bruno,pixel,not_run,,,,,,,272,,,,,
+bruno,render,not_run,,,,,,,272,,,,,

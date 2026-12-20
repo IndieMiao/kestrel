@@ -1,0 +1,10 @@
+{
+  "shared":"Original western cartoon fantasy. Cool cobalt enamel, warm gold bevels, large expressive brows, strong readable silhouettes. No logos, UI, text, ground or other characters. Consistent body proportions and palette across views.",
+  "bruno":"Adult stocky royal shield knight, silver helmet with white wing ornaments, square chin, cobalt cloak with gold wing crest, brown gloves and boots, round blue gold-rimmed buckler on anatomical left forearm. Three-head-tall chibi silhouette. Front, back, side and 3/4 neutral turnaround, same scale.",
+  "penny":"Adult red-haired inventor, high orange ponytail, oversized brass goggles and leather tool belt. A round black bomb with a short orange fuse, compact running silhouette.",
+  "nick":"Adult storm mage, dark teal hood with yellow lightning motif and short staff tipped with cyan arc. Open face with a playful smirk.",
+  "astra":"Adult storm captain, deep brown skin, tall asymmetric white ponytail, gold shoulder plates, cobalt armor and large turquoise lightning hammer. Split foreground hair, cloak, hands, hammer, pupils and eye lids for animation.",
+  "pixel":"Crisp native pixel clusters, limited palette, no blur or gradient. 45 degree high camera, consistent foot point, transparent background. One actor per sprite.",
+  "render":"Neutral A-pose, separate shield and cape. Readable elbows, knees and wrists, no fused props or lighting baked into skin textures. Orthographic render, consistent key light.",
+  "avoid":["mirrored weapon","missing helmet wings","clipped cape","floor shadow baked into sprite","UI on character","changing identity between directions"]
+}
