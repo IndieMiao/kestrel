@@ -1,5 +1,5 @@
 """Run from any directory. Exit on failed checks or missing Godot."""
-import os,shutil,subprocess,sys,json,tempfile
+import os,shutil,subprocess,sys,json,tempfile,hashlib
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 def run(*argv,expected=None):
@@ -33,11 +33,24 @@ try:
         sys.exit('Godot missing, set GODOT_BIN to its executable. Engine checks not run.')
     run(engine,'--version')
     for s,token in [('smoke','SQUAD_LAB'),('input_smoke','INPUT_LAB'),('k02_follow','K02_FOLLOW'),('k02_replay','K02_REPLAY'),('k03_battle','K03_BATTLE'),('k03_runs','K03_RUNS'),('k03b_ui','K03B_UI'),('k03b_autoplay','K03B_AUTOPLAY'),('k05_battle','K05_BATTLE'),('k05_runs','K05_RUNS'),
-                     ('k04_default','K04_DEFAULT'),('k04_skills','K04_SKILLS'),('k04_hits','K04_HITS'),('k04_team','K04_TEAM')]:
+                     ('k04_default','K04_DEFAULT'),('k04_skills','K04_SKILLS'),('k04_hits','K04_HITS'),('k04_team','K04_TEAM'),('k03d_av','K03D_AV')]:
         run(engine,'--headless','--path','game','--script','res://tests/'+s+'.gd',expected=token+' failures=0')
     for meta in metas:
         run(engine,'--headless','--path','game','--script','res://tests/asset_pack_smoke.gd','--',meta,expected='ASSET_PACK failures=0')
     run(engine,'--headless','--path','game','--quit-after','4')
+    # K03d export: pack a scratch copy with the Linux preset, read the font and its license back
+    # out of the pack from an empty project, then boot the packed game.
+    proj,pck,probe=work/'proj',work/'kestrel.pck',work/'probe'
+    shutil.copytree(root/'game',proj,ignore=shutil.ignore_patterns('.godot'))
+    run(engine,'--headless','--path',str(proj),'--export-pack','Linux',str(pck))
+    probe.mkdir()
+    (probe/'project.godot').write_text('config_version=5\n',encoding='utf-8')
+    shutil.copy(root/'game'/'tests'/'export_pack_probe.gd',probe)
+    font=json.loads((root/'game'/'data'/'ui.json').read_text(encoding='utf-8'))['font_file']
+    lic=font.rsplit('/',1)[0]+'/OFL.txt'
+    sha=lambda r:hashlib.sha256((root/'game'/r.removeprefix('res://')).read_bytes()).hexdigest()
+    run(engine,'--headless','--path',str(probe),'--script','res://export_pack_probe.gd','--',str(pck),font,sha(font),lic,sha(lic),expected='EXPORT_PACK failures=0')
+    run(engine,'--headless','--main-pack',str(pck),'--quit-after','4')
 finally:
     shutil.rmtree(work,ignore_errors=True)
 print('KESTREL BASELINE PASS')

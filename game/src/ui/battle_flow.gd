@@ -10,12 +10,15 @@ extends RefCounted
 # panel never moves the squad. The pause button wins even while another finger steers
 # (docs/02). The view only draws hud()/result_model()/prepare_model() and forwards input.
 # The team cannot change during a battle; a new team starts a fresh run.
+# K03d: the pause panel's sound toggle is kept in a ConfigFile (settings_path), so it
+# survives a restart.
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const RosterState = preload("res://src/meta/roster_state.gd")
 const TeamRules = preload("res://src/meta/team_rules.gd")
 const SLOT_KEYS := ["lead", "left", "right"]
+const SETTINGS_PATH := "user://settings.cfg"
 
 var data: Dictionary
 var ui: Dictionary
@@ -24,6 +27,8 @@ var input
 var overlay := ""
 var confirm_action := ""          # "retry" or "quit" while overlay == "confirm"
 var lift_mode := true
+var sfx_on := true
+var settings_path := SETTINGS_PATH
 var stage_id := ""
 var first_cleared := {}           # stage id -> true once its first clear reward was shown
 var runs := 0
@@ -44,10 +49,12 @@ static func load_ui(path := "res://data/ui.json") -> Dictionary:
 static func rect(a: Array) -> Rect2:
     return Rect2(a[0], a[1], a[2], a[3])
 
-func _init(content: Dictionary = {}, ui_cfg: Dictionary = {}):
+func _init(content: Dictionary = {}, ui_cfg: Dictionary = {}, settings := SETTINGS_PATH):
     data = content if not content.is_empty() else Content.load_all()
     ui = ui_cfg if not ui_cfg.is_empty() else load_ui()
     lift_mode = bool(ui.lift_default)
+    settings_path = settings
+    sfx_on = bool(_settings().get_value("audio", "sfx_on", bool(ui.sfx_default)))
     stage_id = str(ui.stage)
     for h in data.roster:
         hero_names[h.id] = h.name
@@ -119,7 +126,7 @@ func _open_result():
 # ---- input ----
 
 # Returns what handled the press: "pause", "resume", "retry", "quit", "confirm_retry",
-# "confirm_quit", "cancel", "lift", "next_wave", "choice:<id>", "rally", "blocked" or "none".
+# "confirm_quit", "cancel", "lift", "sfx", "next_wave", "choice:<id>", "rally", "blocked" or "none".
 func press(p: Vector2, id: int) -> String:
     match overlay:
         "result":
@@ -163,6 +170,9 @@ func press(p: Vector2, id: int) -> String:
             if rect(b.lift).has_point(p):
                 set_lift_mode(not lift_mode)
                 return "lift"
+            if rect(b.sfx).has_point(p):
+                set_sfx(not sfx_on)
+                return "sfx"
             if rect(b.retry).has_point(p):
                 overlay = "confirm"
                 confirm_action = "retry"
@@ -229,6 +239,19 @@ func resume():
 func set_lift_mode(on: bool):
     lift_mode = on
     input.set_lift_mode(on)
+
+# Missing or unreadable settings file -> defaults; a failed save keeps the in-memory value.
+func _settings() -> ConfigFile:
+    var c := ConfigFile.new()
+    if FileAccess.file_exists(settings_path):
+        c.load(settings_path)
+    return c
+
+func set_sfx(on: bool):
+    sfx_on = on
+    var c := _settings()
+    c.set_value("audio", "sfx_on", on)
+    c.save(settings_path)
 
 func retry():
     new_run()

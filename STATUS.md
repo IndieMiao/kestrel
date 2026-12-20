@@ -1,6 +1,6 @@
 # 当前快照 · 交接日 2026-12-20
 
-K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、K01 资产管线离线部分（validate / pack / 占位图集）已合入，K03b 1-1 可玩切片（画面与流程）已交付待审（见下方续作记录），K03c 修复 macOS 上界面字体读取失败（mac-mini 上 check.py 恢复通过），K05a 1-2 弓手关已交付待审（1-1 胜利后点“下一关”进入，见下方续作记录），K04 四人编队（阿斯特拉加入、拥有与借用分开、结算页换队、四人主将技与援技、阵营双人效果、命中序列回放）已交付待审，尚未完成 M0。启动 `godot --path game` 直接进入 1-1，结算页“换队”可换主将与援军。下一步按 08 节依赖做 K05b（1-3 首领、星章与选关，KES-C-17），之后 K06；K01 真实供应商部分待授权。工作项定义见 docs/08_delivery.md。
+K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、K01 资产管线离线部分（validate / pack / 占位图集）已合入，K03b 1-1 可玩切片（画面与流程）已交付待审（见下方续作记录），K03c 修复 macOS 上界面字体读取失败（mac-mini 上 check.py 恢复通过），K05a 1-2 弓手关已交付待审（1-1 胜利后点“下一关”进入，见下方续作记录），K04 四人编队（阿斯特拉加入、拥有与借用分开、结算页换队、四人主将技与援技、阵营双人效果、命中序列回放）已交付待审，K03d 内置开源中文字体与合成提示音（KES-C-24），尚未完成 M0。启动 `godot --path game` 直接进入 1-1，结算页“换队”可换主将与援军。下一步按 08 节依赖做 K05b（1-3 首领、星章与选关，KES-C-17），之后 K06；K01 真实供应商部分待授权。工作项定义见 docs/08_delivery.md。
 
 | 状态 | 范围 |
 |---|---|
@@ -11,13 +11,36 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
 | 已运行（K03b） | 主场景 game/scenes/battle.tscn：1-1 几何占位画面、红色斜纹预警（在接敌圈之上）、波次进度、共用生命与护盾、倒计时、暂停面板（继续、指尖模式、重试、退出，重试与退出需确认）、底部三头像冷却与被动进度、下一波按钮、第 2 波二选一面板、胜负结算与奖励预览、重试；无窗口合成触摸从开局打到结算再重试。Xvfb + llvmpipe 软件渲染截图已人工查看（非实体屏幕）。 |
 | 已运行（K05a） | 1-2 pine_02：弓手瞄准线、开场与每第三箭的蓄力齐射、背击 ×1.5 与打断齐射、第 2 波两翼弓手；1-1 胜利后“下一关”进 1-2，失败重试；原地不动、绕后、撤退三种打法脚本对局（game/tests/k05_runs.gd）与弓手单元测试（k05_battle.gd）；1-1 脚本对局数值锁定在 k03_runs.gd。 |
 | 已运行（K04） | game/src/meta/team_rules.gd、roster_state.gd：编队校验（重复、缺主将、未拥有未借用、未知英雄、超员均拒绝并给原因，状态不变）、拥有与教学借用／试用分开、阵营双人效果与队旗；battle_sim 按阵容出战，布鲁诺回旋盾／盾护、佩妮弹跳炸弹／挂弹、尼克弧光／破甲补雷、阿斯特拉雷锤／余电；结算页“换队”界面；固定阵容与三套换位阵容的命中序列回放；默认阵容 1-1 三条脚本对局与合并前逐事件一致。均为无窗口测试，画面未目视。 |
-| 待开发 | K01 真实供应商生成与 AI 视觉复核。食人魔行为、装备掉落、存档、营地、酒馆、音频、支付均未接入运行时。正式美术、动画、渲染插值未做。 |
+| 已运行（K03d） | 内置 Noto Sans SC 子集字体（OFL，系统字体退为后备），导出 .pck 含字体与授权文件；命中、受伤、破盾、波次开始、胜负六种程序合成提示音，暂停面板“音效”开关存入 user://settings.cfg。字形覆盖与 CPU 字形图检查，非实体屏幕；声音未试听。 |
+| 待开发 | K01 真实供应商生成与 AI 视觉复核。食人魔行为、装备掉落、存档、营地、酒馆、正式音效与音乐、支付均未接入运行时。正式美术、动画、渲染插值未做。 |
 | 未验证 | macOS arm64 上基线检查曾因系统字体 PingFang 读取失败而不通过（见 K00c），K03c 已修复，mac-mini 上 check.py 通过；macOS 上中文实际画面未目视。实体屏幕显示、Android / iOS 包、真机手感、低端机性能、资产成本、AI 供应商与立绘插件、真实样品画质、留存与收入。 |
 
 续作记录格式：日期 / 任务 ID / 改动 / 已跑命令与结果 / 仍待验证 / 下一步。禁止把设计目标当作已完成项。
 
 ## 续作记录
 
+### 2026-12-20 / K03d / 内置开源中文字体与合成提示音（KES-C-24）
+
+- **字体**：
+  - 新增 game/assets/fonts/：NotoSansSC-Medium.subset.ttf（google/fonts a85815a 的 NotoSansSC[wght].ttf，SHA-256 a3041811…，固定字重 500 后裁子集：ASCII、GB2312 全部 7,445 字、仓库数据与脚本里的其它字符，共 7,543 个码位，去 hinting，2,430,896 字节，SHA-256 fe653133…）、OFL.txt（授权原文）、README.md（来源、哈希、重建命令）、.import（keep，原样导出）。tools/font_subset.py 可重建（需 fonttools，不在 check.py 里跑；同一来源两次输出逐字节一致）。
+  - ui_font.gd：`make(names, file)` 先读 ui.json 新增的 font_file，系统字体选择（K03c 逻辑不变）退为第一后备、Godot 默认字体最后；内置文件缺失时与 K03c 相同。battle_view 传入 font_file。
+  - 导出：新增 game/export_presets.cfg（Linux 预设，include_filter 带 assets/fonts/*.txt 与 data/*.json，排除 tests/）。check.py 在 `--quit-after 4` 之后新增：复制 game/ 到临时目录 `--export-pack Linux`，在空工程里跑 game/tests/export_pack_probe.gd 挂载 .pck，核对包内字体与 OFL.txt 和仓库 SHA-256 一致、包内 ui.json 指向它、字体可读且覆盖 ui.json 全部文字（EXPORT_PACK failures=0），再 `--main-pack` 启动导出包 4 帧。无需导出模板。
+- **提示音**：新增 game/data/sfx.json 与 game/src/ui/sfx.gd，运行时合成 16 位单声道 PCM，不带音频文件。damage→命中，team_damage→受伤，sunder→破盾，wave_start→波次开始，结算面板打开→胜利／失败（主动退出按失败）。同批有破盾时不放命中，命中 80 ms 内合并，8 路轮流。暂停面板新增“音效：开／关”（面板改为 [100,320,520,680]，五个按钮间距 112），关闭立即停音；BattleFlow 把开关写进 user://settings.cfg 的 [audio] sfx_on，重开流程或重建战斗场景仍为关闭；ui.json 新增 sfx_default、text.sfx_on／sfx_off。无窗口 Dummy 音频驱动下只装音不调用 play（该驱动不混音，开始的播放退出时报泄漏）。
+- **测试**：
+  - 新增 game/tests/k03d_av.gd（K03D_AV）：六个音逐个合成，长度、峰值（>0.05 且 ≤1）、首尾近静音、两次合成字节一致、AudioStreamWAV 格式与缓存；事件映射；命中合并（2 帧合并、5 帧再响）、破盾吞命中、关闭后无音；原地 1-1 对局出现命中、受伤、破盾、波次开始四类，胜利音，命中最小间隔 ≥5 帧；退出→失败音；设置文件：默认开、只在暂停面板生效、关闭后新流程仍关、重试仍关、再开后新流程为开、保存不丢其它段；战斗场景：8 路播放器、首个音为波次开始、关闭后 10 秒对局与退出均无音、新场景读到关闭、再开后退出放失败音且只放一次、重试清空记录。接入 check.py 与远程检查 test 步。
+  - k03b_ui.gd：面板按钮含 sfx 且不重叠；新增 test_bundled_font：字体与 OFL、keep 导入存在，内置字体单独（无后备）覆盖 game/data/*.json 与 game/src/**/*.gd 里全部 458 个字符，测量中文宽度，make() 返回内置字体、后备顺序为系统选择→Godot 默认，内置缺失时退回 K03c；战斗场景用内置字体绘制；面板遍历加 sfx 一步。
+  - tools/verify.py：test_ui 校验 sfx_default、font_file（TrueType 文件头）、OFL、keep；新增 test_sfx（六个音、段字段与范围、重叠段增益和 ≤1、≤12 路）。共 12 项。
+  - 新增 game/tests/font_sheet.gd（取证工具，不在 check.py）：只用内置字体在 CPU 上把 ui.json 全部文字、敌人名、提示与 12 名英雄名栅格化成 PNG，并统计会变方框的字（字形号 0）。
+- **已跑命令与结果**（mac-mini-2，macOS 27.0 arm64，`GODOT_BIN=/opt/godot-4.8/Godot.app/Contents/MacOS/Godot`，4.8.stable.official.6b1d9928d，Python 3.14.11）：
+  - `python3 tools/check.py`：退出码 0，输出 0 处 ERROR、0 处 WARNING，verify.py 12 项 OK，SQUAD_LAB、INPUT_LAB、K02_FOLLOW、K02_REPLAY、K03_BATTLE、K03_RUNS、K03B_UI、K03B_AUTOPLAY、K03D_AV、两条 ASSET_PACK、EXPORT_PACK 均 failures=0，`--quit-after 4` 与 `--main-pack` 启动无错误，KESTREL BASELINE PASS（约 10 秒）。K03D_FONT bundled=Noto Sans SC Medium covers=458 fallback=Hiragino Sans GB。
+  - 数值未变：K03a 三局与 K03b 自动对局的用时、剩余生命、金币 164、经验 20 与既有记录一致（见 check 输出）。
+  - `godot --headless --path game --script res://tests/font_sheet.gd -- <png>`：49 行、687 个字形、0 个方框；图片已人工查看，全部中文正常（附在卡片上）。
+  - 变异检查（临时改代码后复原）：make() 不用内置字体 → k03b_ui 3 项失败；命中不合并 → k03d_av 3 项失败；开关不写文件 → 5 项失败；视图不同步开关 → 2 项失败；导出预设去掉 OFL → EXPORT_PACK 3 项失败。
+  - 失败与恢复：首版视图在无窗口下调用 play，退出时报 AudioStreamPlaybackWAV 泄漏（WARNING），改为 Dummy 驱动下不调用 play；verify 的“段增益和 ≤1”误把先后排列的音符也相加，改为只算重叠段。
+- **仍待验证**：声音没有试听（无窗口、无音频设备），音色与音量是否刺耳、是否过密需在有声设备上听；cardigan-ci 上未亲自运行（覆盖检查只依赖内置字体本身，与机器无关，Linux 以远程预检为准）；mac-mini（非 -2）未运行；实体屏幕画面、Android/iOS 导出包未验证；切后台静音、分总线、其余提示音事件未做。
+- **下一步**：K09a 加 Android 预设时沿用 export_presets 的 include_filter；K06a 做设置页或存档时并入 settings.cfg。
+- **合入基线**：f923f76（含 K05a 1-2 弓手关，KES-C-16）。解冲突：工作流 test 步与 check.py 同时保留 K05_BATTLE、K05_RUNS 与 K03D_AV；verify.py 文案键合并；BattleFlow 同时保留关卡字段与音效设置。合入后 mac-mini-2 上 `python3 tools/check.py` 退出码 0、0 处 ERROR／WARNING，K05_BATTLE、K05_RUNS、K03D_AV、EXPORT_PACK 均 failures=0，KESTREL BASELINE PASS；内置字体覆盖字符数随 1-2 文案由 458 增至 459，无缺字；1-1 数值不变。
+- **再合入基线**：b16a9de（含 K04 四人编队，KES-C-18）。解冲突：check.py 同时保留 K04 四项与 K03D_AV；BattleFlow 文件头注释与常量两边都保留（RosterState、TeamRules、SLOT_KEYS 与 SETTINGS_PATH）；K04 未改工作流，test 步仍为 K05 两项加 K03D_AV（K04 四项由 lint 步的 check.py 覆盖）。合入后 mac-mini-2 上 `python3 tools/check.py` 退出码 0、0 处 ERROR／WARNING，K04_DEFAULT、K04_SKILLS、K04_HITS、K04_TEAM、K05_BATTLE、K05_RUNS、K03D_AV、EXPORT_PACK 均 failures=0，KESTREL BASELINE PASS；内置字体覆盖字符数随 K04 文案增至 479，无缺字；1-1 数值不变。
 ### 2026-12-20 / K04 / 四人编队：阿斯特拉加入、战前换队、主将与援技（KES-C-18）
 
 - **启动**：`godot --path game` 仍直接进 1-1（默认布鲁诺主将、佩妮左援、尼克右援，佩妮与尼克头像标“试用”）。打完或在暂停里退出后，结算页点“换队”：上方三格为左援、主将、右援，点一格再点另一格交换；点一格再点英雄卡放入，点格里已有的同一人清空该格；“出战”用新阵容重开 1-1，“返回”放弃修改。

@@ -5,6 +5,10 @@ extends RefCounted
 # whose faces only have Apple's hvgl outlines; Godot 4.8 then logs
 # "FreeType: Error loading font: 'unknown file format'" on every draw, so such files are
 # skipped here instead of being handed to SystemFont. Nothing found -> Godot default font.
+#
+# K03d: the bundled Noto Sans SC subset (ui.json font_file, OFL, kept as a raw file by its
+# .import "keep" mode so exports carry it) comes first; the system pick and the Godot
+# default font become its fallbacks for anything outside the subset.
 
 const OUTLINE_TABLES := ["glyf", "CFF ", "CFF2"]
 const SFNT_VERSIONS := [0x00010000, 0x4F54544F, 0x74727565]   # 1.0, "OTTO", "true"
@@ -13,7 +17,25 @@ const WOFF_TAGS := [0x774F4646, 0x774F4632]                  # "wOFF", "wOF2"
 const MAX_FACES := 256
 const MAX_TABLES := 512
 
-static func make(names: Array) -> Font:
+static func make(names: Array, file := "") -> Font:
+    var sys := system(names)
+    var f := bundled(file)
+    if f == null:
+        return sys
+    f.fallbacks = [ThemeDB.fallback_font] if sys == ThemeDB.fallback_font else [sys, ThemeDB.fallback_font]
+    return f
+
+# The bundled font file, or null when the path is empty, missing or not a font.
+static func bundled(file: String) -> FontFile:
+    if file == "" or not FileAccess.file_exists(file):
+        return null
+    var f := FontFile.new()
+    if f.load_dynamic_font(file) != OK or f.get_font_name() == "":
+        return null
+    return f
+
+# SystemFont bound to the first usable candidate, or the Godot default font.
+static func system(names: Array) -> Font:
     var name := pick(names)
     if name == "":
         return ThemeDB.fallback_font
