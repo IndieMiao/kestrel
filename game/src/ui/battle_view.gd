@@ -56,6 +56,8 @@ var _still_ticks := 0
 var _last_center := Vector2.INF
 var _voice := 0
 var _result_cued := 0          # flow.runs whose result cue has played
+var _tavern_view = null        # K07 dev tavern drawer, loaded on first use
+const TAVERN_VIEW_PATH := "res://src/dev/tavern_view.gd"
 
 func _ready():
     flow = BattleFlow.new({}, {}, settings_path, save_dir)
@@ -706,6 +708,8 @@ func _layer_overlay():
             _prepare_panel()
         "grow":
             _grow_panel()
+        "tavern":
+            _tavern_panel()
         "notice":
             _dim()
             var r: Rect2 = flow.layout("notice_panel")
@@ -760,6 +764,8 @@ func _result_panel():
         center_label(Rect2(x, y + 620, r.size.x, 36), m.hint, 24, Color("ffc865"))
     if m.save_failed:
         center_label(Rect2(x, y + 665, r.size.x, 36), flow.text("save_failed"), 24, Color("ff9c8a"))
+    if m.trial:
+        center_label(Rect2(x, y + 665, r.size.x, 36), flow.text("trial_result"), 24, Color("ffc865"))
     var buttons: Dictionary = flow.result_buttons()
     button(buttons.retry, flow.text("retry"), 34)
     button(buttons.map, flow.text("map"), 34)
@@ -791,6 +797,8 @@ func _map():
     draw_rect(Rect2(318, 170, 84, 70), Color("4a2f1f"))
     center_label(BattleFlow.rect(L.map_title), flow.text("map_title"), 44, Color("ffc865"))
     center_label(BattleFlow.rect(L.map_wallet), flow.wallet_line(), 28, Color("ffd166"))
+    if flow.tavern_available():
+        button(flow.layout("map_tavern"), flow.text("tavern"), 32)
     var nodes: Array = flow.map_model()
     for i in range(nodes.size() - 1):
         draw_dashed_line(nodes[i].rect.get_center(), nodes[i + 1].rect.get_center(), Color("6f9ac0"), 6, 18)
@@ -816,6 +824,12 @@ func _map():
             draw_arc(c + Vector2(0, -14), 16, PI, TAU, 16, Color("8aa2b8"), 5)
             draw_rect(Rect2(c + Vector2(-22, -14), Vector2(44, 36)), Color("8aa2b8"))
             draw_circle(c + Vector2(0, 2), 5, Color("1c3045"))
+
+# K07 dev tavern (src/dev/tavern_view.gd, present in development builds only).
+func _tavern_panel():
+    if _tavern_view == null:
+        _tavern_view = load(TAVERN_VIEW_PATH).new()
+    _tavern_view.draw(self, flow.tavern)
 
 # Small "试用" style badge.
 func _tag(p: Vector2, s: String):
@@ -890,7 +904,7 @@ func _grow_panel():
     draw_rect(Rect2(0, 0, 720, 1280), C_PANEL)
     center_label(BattleFlow.rect(L.grow_title), flow.text("grow_title"), 40, Color("ffc865"))
     center_label(BattleFlow.rect(L.grow_info), m.info, 26, Color("ffd166"))
-    center_label(BattleFlow.rect(L.grow_stats), m.stats, 20, Color("7bead3"))
+    center_label(BattleFlow.rect(L.grow_stats), m.stats, 18, Color("7bead3"))
     for sl in m.slots:
         var r: Rect2 = BattleFlow.rect(L.grow_slots[sl.slot])
         draw_rect(r, C_BTN)

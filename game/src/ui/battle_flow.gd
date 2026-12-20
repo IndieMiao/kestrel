@@ -29,6 +29,11 @@ extends RefCounted
 # equip into the three slots, talent ranks and their reset. Every spend is one Progression
 # transaction with its own request ID, applied and saved in one commit; a rejection keeps
 # the profile and shows why. Changes apply from the next run.
+# K07: in development builds the map has a "酒馆" button opening the dev tavern overlay
+# ("tavern", src/dev/dev_tavern.gd, loaded only if present; formal exports leave src/dev out,
+# so the button is not there). The tavern keeps its own test profile and never touches
+# this flow's profile. Its "试玩" starts a trial run with the test team: same battle, but the
+# result books nothing (no coins, XP, first clear, stars or unlocks) and offers no next stage.
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
 const Content = preload("res://src/battle/battle_content.gd")
@@ -41,6 +46,7 @@ const Progression = preload("res://src/meta/progression.gd")
 const SLOT_KEYS := ["lead", "left", "right"]
 const SETTINGS_PATH := "user://settings.cfg"
 const SAVE_DIR := "user://save"
+const DEV_TAVERN_PATH := "res://src/dev/dev_tavern.gd"
 
 var data: Dictionary
 var ui: Dictionary
@@ -71,6 +77,10 @@ var grow_notice := ""             # last growth result or rejection reason (K06b
 var grow_notice_ok := true
 var grow_focus := ""              # gear or talent ID whose description the grow panel shows
 var last_op := {}                 # last Progression result, for tests
+var dev_tavern_path := DEV_TAVERN_PATH   # "" hides the dev tavern (as in a formal build)
+var tavern = null                 # dev tavern flow while it has been opened (K07)
+var trial := false                # this run is a tavern trial: nothing is booked
+var trial_team := {}
 var _result := {}
 
 static func load_ui(path := "res://data/ui.json") -> Dictionary:
@@ -146,15 +156,20 @@ func text(key: String) -> String:
 func first_clear_open(id := "") -> bool:
     return not Profile.first_done(profile, id if id != "" else stage_id)
 
-func new_run(id := ""):
+# t: a tavern trial team ({} for a normal run with the profile's team).
+func new_run(id := "", t: Dictionary = {}):
     if id != "":
         stage_id = id
     if save_dirty:
         save()
-    run_id = new_id("run")
+    trial = not t.is_empty()
+    trial_team = t.duplicate(true)
+    run_id = new_id("trial" if trial else "run")
     receipt = {}
+    var team: Dictionary = trial_team if trial else roster.team
+    # K06b: the shared gear, talents and level apply to every team, a trial one included.
     var opts: Dictionary = Progression.loadout(profile, data)
-    opts.merge({"first_clear": first_clear_open(), "team": roster.team, "seed": hash(run_id)}, true)
+    opts.merge({"first_clear": first_clear_open() and not trial, "team": team, "seed": hash(run_id)}, true)
     sim = BattleSim.new(data, stage_id, opts)
     input = RallyInput.new(sim, layout("field"))
     input.set_lift_mode(lift_mode)
@@ -169,6 +184,8 @@ func new_run(id := ""):
 # Advances the battle by real seconds (whole 60 Hz ticks inside the sim) unless a panel
 # is open. Returns the drained sim events for the view's effects.
 func advance(seconds: float) -> Array:
+    if overlay == "tavern":
+        tavern.advance(seconds)
     if overlay != "":
         return []
     sim.advance(seconds)
@@ -201,7 +218,7 @@ func _open_result():
     input.clear()
     var before: Dictionary = campaign.stars_of(stage_id)
     _settle()
-    var best: Dictionary = campaign.record(stage_id, sim.stars())
+    var best: Dictionary = before if trial else campaign.record(stage_id, sim.stars())
     _result = _build_result()
     _result.merge({"best_before": before, "best": best, "best_count": Campaign.count(best)}, true)
 
@@ -209,6 +226,10 @@ func _open_result():
 # the map and back, or a replayed settle all read the same receipt.
 func _settle() -> Dictionary:
     if not receipt.is_empty():
+        return receipt
+    if trial:
+        receipt = {"run": run_id, "stage": stage_id, "outcome": str(sim.outcome), "coins": 0, "xp": 0, "first": "",
+            "first_key": "", "drops": [], "scrap": 0, "trial": true}
         return receipt
     var s: Dictionary = Profile.settle(profile, run_id, sim.result(), str(sim.stage.get("reward", "")), store.cfg, data)
     receipt = s.receipt
@@ -254,7 +275,17 @@ func press(p: Vector2, id: int) -> String:
                 overlay = ""
                 return "notice_ok"
             return "blocked"
+        "tavern":
+            var what: String = tavern.press(p)
+            if what == "close":
+                overlay = "map"
+            elif what == "trial":
+                start_trial()
+            return "tavern:" + what
         "map":
+            if tavern_available() and layout("map_tavern").has_point(p):
+                open_tavern()
+                return "tavern"
             for n in map_model():
                 if n.rect.has_point(p):
                     if not n.unlocked:
@@ -337,6 +368,10 @@ func back() -> String:
         "prepare", "map", "grow":
             overlay = "result"
             return "back"
+        "tavern":
+            if tavern.back() == "close":
+                overlay = "map"
+            return "back"
         "notice":
             overlay = ""
             return "notice_ok"
@@ -382,11 +417,11 @@ func set_sfx(on: bool):
 func retry():
     if sim.outcome == "":
         _abandon()
-    new_run()
+    new_run("", trial_team if trial else {})
 
 # Stage after this one in ui.json stage_order, offered only after a victory; "" otherwise.
 func next_stage_id() -> String:
-    if sim.outcome != "victory":
+    if sim.outcome != "victory" or trial:
         return ""
     var order: Array = ui.stage_order
     var i := order.find(stage_id)
@@ -438,6 +473,34 @@ func map_model() -> Array:
             "count": Campaign.count(campaign.stars_of(id)), "unlocked": campaign.unlocked(id),
             "cleared": campaign.cleared(id), "current": id == stage_id, "rect": rect(ui.layout.map_nodes[id])})
     return out
+
+# ---- dev tavern (K07, development builds only) ----
+
+func tavern_available() -> bool:
+    return dev_tavern_path != "" and ResourceLoader.exists(dev_tavern_path)
+
+# Opens the dev tavern from the map; the test profile lives next to the formal one under
+# the same save folder, in its own file ("" keeps it in memory as well).
+func open_tavern() -> bool:
+    if overlay != "map" or not tavern_available():
+        return false
+    if tavern == null:
+        tavern = load(dev_tavern_path).new(data, store.dir, Content.read("tavern"), store.cfg)
+    else:
+        tavern.state = "main"
+    overlay = "tavern"
+    input.clear()
+    return true
+
+# "试玩": the tavern's test team in a trial run of the tavern's trial stage.
+func start_trial() -> bool:
+    if tavern == null:
+        return false
+    var t: Dictionary = tavern.team()
+    if not TeamRules.validate(t, tavern.roster(), data).ok:
+        return false
+    new_run(str(tavern.cfg.trial_stage), t)
+    return true
 
 # Voluntary exit settles as a defeat and shows the result.
 func quit():
@@ -628,7 +691,7 @@ func avatars() -> Array:
         var id: String = h.stats.id
         var a := {"hero": id, "index": i, "role": "lead" if i == 0 else "assist",
             "progress": 1.0, "ready": true, "pips": -1, "pips_max": 0, "returning": h.returning,
-            "loan": roster.status(id) not in ["owned", ""], "empty": false}
+            "loan": trial or roster.status(id) not in ["owned", ""], "empty": false}
         if i == 0:
             var full: int = sim.lead_cd_full()
             a.progress = 1.0 - float(sim.lead_cd) / full
@@ -698,7 +761,7 @@ func _build_result() -> Dictionary:
         "run_id": run_id, "save_failed": save_dirty, "coins_total": coins(), "xp_total": xp_total(),
         "worst_unit": worst, "worst_damage": worst_dmg,
         "worst_name": str(ui.unit_names.get(worst, worst)), "hint": hint,
-        "stars": r.stars, "star_labels": star_labels(),
+        "stars": r.stars, "star_labels": star_labels(), "trial": trial,
         "drops": receipt.get("drops", []).duplicate(true), "scrap": int(receipt.get("scrap", 0)),
         "drops_line": text("drops") % "、".join(drop_parts) if not drop_parts.is_empty() else "",
     }
