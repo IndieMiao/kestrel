@@ -96,6 +96,26 @@ class Validation(unittest.TestCase):
         for stage in b['stages']:
             for w in stage['waves']:
                 self.assertIn(w['pattern'],patterns)
+                # K05a: optional extra groups, each with its own pattern and unit counts.
+                for g in w.get('extra',[]):
+                    self.assertEqual(set(g),{'pattern','units'},g)
+                    self.assertIn(g['pattern'],patterns)
+                    self.assertTrue(g['units'] and all(k in b['units'] and n>0 for k,n in g['units'].items()),g)
+        self.assertFalse(any('extra' in w for w in b['stages'][0]['waves']),'1-1 waves unchanged (no extra groups)')
+        # K05a archer: aim line, facing, back attack bonus and the charged volley.
+        a=b['units']['archer']
+        self.assertEqual((a['hp'],a['speed'],a['hit'],a['reach'],a['cd'],a['tell'],a['radius']),(42,62,15,320,2.8,0.8,68),'02 archer row')
+        self.assertTrue(a['aim'] is True and a['face_lock']>0 and 0<a['back_deg']<=360 and a['back_bonus']>1)
+        v=a['volley']
+        self.assertTrue(isinstance(v['every'],int) and v['every']>=2,'a volley is not every shot')
+        self.assertTrue(v['tell']>a['tell'] and v['radius']>a['radius'] and v['hit']>a['hit'],'volley: longer, wider, heavier')
+        self.assertIsInstance(v['back_interrupt'],bool)
+        # Dodgeable: at hero speed the squad can leave the widest volley circle well inside the tell.
+        slowest=min(x['speed'] for x in f['slots'])
+        self.assertLess((v['radius']+f['radius'])/slowest,v['tell'],'volley circle can be left before it lands')
+        for uid,u in b['units'].items():
+            if uid!='archer':
+                self.assertFalse({'aim','face_lock','back_bonus','volley'}&set(u),uid+' keeps the 1-1 rules')
         # Skills: explicit IDs per prototype hero, no natural-language parsing at runtime.
         roster_ids={h['id'] for h in roster}
         for hid,slots in sk['heroes'].items():
@@ -119,20 +139,35 @@ class Validation(unittest.TestCase):
     def test_stage_reward(self):
         b=read('battle')
         p=read('progression')
+        def count(s):
+            return sum(sum(w['units'].values())+sum(sum(g['units'].values()) for g in w.get('extra',[])) for w in s['waves'])
         s=next(x for x in b['stages'] if x['id']=='pine_01')
-        enemies=sum(sum(w['units'].values()) for w in s['waves'])
+        enemies=count(s)
         self.assertEqual(enemies,27)
         gold=enemies*p['kill_gold']+len(s['waves'])*p['wave_gold']+p['win_gold']
         self.assertEqual((gold,p['stage_xp']),(164,20))
+        # K05a 1-2: 28 enemies (flank archers in wave 2 included) -> 166 gold, 20 xp.
+        s2=next(x for x in b['stages'] if x['id']=='pine_02')
+        self.assertEqual(count(s2),28)
+        self.assertEqual(count(s2)*p['kill_gold']+len(s2['waves'])*p['wave_gold']+p['win_gold'],166)
+        w2=s2['waves'][1]
+        self.assertEqual((w2['pattern'],w2['units'],w2['extra']),('gate',{'guard':3},[{'pattern':'flanks','units':{'archer':2}}]))
     def test_ui(self):
         u=read('ui')
         b=read('battle')
         f=read('follow')
-        self.assertIn(u['stage'],[s['id'] for s in b['stages']])
+        ids=[s['id'] for s in b['stages']]
+        self.assertIn(u['stage'],ids)
+        # K05a: playable stage order starts at the launch stage, follows battle.json order.
+        order=u['stage_order']
+        self.assertEqual(order[0],u['stage'])
+        self.assertEqual(order,[i for i in ids if i in order],'stage_order follows battle.json')
+        self.assertEqual(len(set(order)),len(order))
+        self.assertTrue(set(u['stage_clear'])<=set(ids) and all(u['stage_clear'].values()))
         L=u['layout']
         def inside(r):
             return r[0]>=0 and r[1]>=0 and r[2]>0 and r[3]>0 and r[0]+r[2]<=720 and r[1]+r[3]<=1280
-        rects=[L[k] for k in ('field','top_bar','bottom_bar','pause','next_wave','waves','hp','timer','panel','result_panel','result_retry')]
+        rects=[L[k] for k in ('field','top_bar','bottom_bar','pause','next_wave','waves','hp','timer','panel','result_panel','result_retry','result_retry_pair','result_next')]
         rects+=list(L['panel_buttons'].values())+list(L['confirm_buttons'].values())+list(L['choice_cards'].values())
         for r in rects:
             self.assertTrue(inside(r),r)
@@ -151,7 +186,7 @@ class Validation(unittest.TestCase):
         self.assertTrue(set(b['units'])<=set(u['unit_names']))
         self.assertTrue(set(u['hints'])<=set(b['units'])|{'time'})
         t=u['text']
-        for k in ('pause','resume','retry','quit','next_wave','victory','defeat','reward','gold','xp','first_clear','yes','no'):
+        for k in ('pause','resume','retry','quit','next_wave','victory','defeat','reward','gold','xp','first_clear','yes','no','next_stage','stage_label'):
             self.assertTrue(t[k],k)
         for k in b['wave_choice']['options']:
             self.assertTrue(t[k] and t[k+'_desc'],k)

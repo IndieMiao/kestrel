@@ -1,6 +1,8 @@
 {
  "schema":1,
  "stage":"pine_01",
+ "stage_order":["pine_01","pine_02"],
+ "stage_clear":{"pine_01":"攻破营道","pine_02":"盾墙已破"},
  "lift_default":true,
  "first_clear_once_per_session":true,
  "font_names":["Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei","PingFang SC","Hiragino Sans GB","Heiti SC",
@@ -20,7 +22,9 @@
   "confirm_buttons":{"yes":[150,780,200,96],"no":[370,780,200,96]},
   "choice_cards":{"rush":[80,540,270,300],"regroup":[370,540,270,300]},
   "result_panel":[60,280,600,720],
-  "result_retry":[160,860,400,100]
+  "result_retry":[160,860,400,100],
+  "result_retry_pair":[90,860,260,100],
+  "result_next":[370,860,260,100]
  },
  "fx":{
   "hit_flash_sec":0.1,"number_sec":0.8,"number_merge_sec":0.1,"blast_sec":0.35,"ray_sec":0.12,
@@ -38,7 +42,7 @@
   "wave":"第 %d/%d 波","hp":"生命 %d/%d","shield":"+%d 盾",
   "victory":"胜利","defeat":"失败","reward":"奖励预览",
   "gold":"金币 +%d","xp":"经验 +%d","first_clear":"首通奖励：%s",
-  "reason_hp":"全队倒下","reason_time":"时间耗尽","reason_quit":"主动退出","reason_clear":"攻破营道",
+  "reason_hp":"全队倒下","reason_time":"时间耗尽","reason_quit":"主动退出","reason_clear":"攻破营道","next_stage":"下一关","stage_label":"1-%d %s",
   "stats":"用时 %s · 剩余生命 %d · 击杀 %d/%d",
   "worst":"受伤最多：%s %d 点","dodge":"躲开"
  },

@@ -7,7 +7,9 @@
  "units":{
   "goblin":{"hp":36,"speed":78,"hit":7,"reach":52,"cd":1.8,"tell":0.32,"shape":"circle","radius":55},
   "guard":{"hp":90,"speed":53,"hit":13,"reach":65,"cd":2.1,"tell":0.5,"shape":"circle","radius":70,"shield":true},
-  "archer":{"hp":42,"speed":62,"hit":15,"reach":320,"cd":2.8,"tell":0.8,"shape":"circle","radius":68},
+  "archer":{"hp":42,"speed":62,"hit":15,"reach":320,"cd":2.8,"tell":0.8,"shape":"circle","radius":68,
+   "aim":true,"face_lock":0.6,"back_deg":180,"back_bonus":1.5,
+   "volley":{"every":3,"tell":1.5,"radius":110,"hit":30,"back_interrupt":true}},
   "runner":{"hp":25,"speed":165,"hit":8,"reach":42,"cd":2.3,"tell":0.3,"shape":"line","length":190,"width":60,"charge_speed":760},
   "ogre":{"hp":620,"speed":45,"hit":54,"reach":245,"cd":4.2,"tell":1.25,"shape":"circle","radius":135}
  },
@@ -20,7 +22,7 @@
    {"at":50,"pattern":"flanks","units":{"goblin":5,"guard":2}}]},
   {"id":"pine_02","name":"突破盾墙","limit":90,"reward":"fuse","barrels":[[200,600],[540,810]],"waves":[
    {"at":0,"pattern":"lanes","units":{"goblin":6}},
-   {"at":12,"pattern":"gate","units":{"guard":3,"archer":2}},
+   {"at":12,"pattern":"gate","units":{"guard":3},"extra":[{"pattern":"flanks","units":{"archer":2}}]},
    {"at":30,"pattern":"flanks","units":{"runner":4,"archer":3}},
    {"at":49,"pattern":"gate","units":{"guard":3,"archer":3,"goblin":4}}]},
   {"id":"pine_03","name":"攻陷松林要塞","limit":90,"reward":"coil","barrels":[[160,420],[555,535]],"waves":[
