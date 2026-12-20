@@ -1,6 +1,6 @@
 # 当前快照 · 交接日 2026-12-20
 
-K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、K01 资产管线离线部分（validate / pack / 占位图集）已合入，K03b 1-1 可玩切片（画面与流程）已交付待审（见下方续作记录），K03c 修复 macOS 上界面字体读取失败（mac-mini 上 check.py 恢复通过），K05a 1-2 弓手关、K04 四人编队（阿斯特拉加入、拥有与借用分开、结算页换队、四人主将技与援技、阵营双人效果、命中序列回放）、K03d 内置开源中文字体与合成提示音（KES-C-24）与 K08a 战斗中四名英雄换上 PixelLab 八向精灵（KES-C-23，敌人与场景仍是占位）已合入，K05b 1-3 首领、星章与选关已交付待审（1-2 胜利后点“下一关”进入 1-3，结算页“选关”打开战役图，见下方续作记录），K06a 本地存档与结算入账（KES-C-19）已交付待审：金币、经验、首通、各关最佳星章、解锁与编队写入 user://save，原子提交、断写恢复、版本迁移与坏档提示。K07 酒馆试抽（KES-C-21）已交付待审：战役图“酒馆”进入开发测试池（蓝池、金池各四人，独立计数），单抽／十连、双保底、碎片与升星、跳过演出、替换主将／放入援军、试玩、招募记录，只写独立测试档 dev_tavern.sav，正式导出包剔除入口，没有真钱入口。K06b 掉落、锻造、三槽装备、等级与天赋（KES-C-20）已交付待审：每波 30% 掉一件普通装备、胜利再掉一件，重复自动拆成锻材；结算页“成长”可锻造、穿戴三槽（武器、护甲、徽记）、花经验升级、花金币点九个天赋，余额不足说明原因且不扣；全部写进同一存档（schema 3），断写与重放不会扣费无物或双发。K09a Android 调试包（KES-C-25）已交付待审：`python3 tools/export_android.py` 在 cardigan-ci 导出调试 APK（57,769,643 字节，包名 dev.kestrel.debug），装机试玩由设备验证项完成，真机性能未测。尚未完成 M0。启动 `godot --path game` 直接进入 1-1，结算页“换队”可换主将与援军，进度退出后保留。下一步按 08 节依赖做 K09 余下部分（真机性能与可用性、iOS 工程）；K01 真实供应商部分待授权。工作项定义见 docs/08_delivery.md。
+K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、K01 资产管线离线部分（validate / pack / 占位图集）已合入，K03b 1-1 可玩切片（画面与流程）已交付待审（见下方续作记录），K03c 修复 macOS 上界面字体读取失败（mac-mini 上 check.py 恢复通过），K05a 1-2 弓手关、K04 四人编队（阿斯特拉加入、拥有与借用分开、结算页换队、四人主将技与援技、阵营双人效果、命中序列回放）、K03d 内置开源中文字体与合成提示音（KES-C-24）与 K08a 战斗中四名英雄换上 PixelLab 八向精灵（KES-C-23，敌人与场景仍是占位）已合入，K05b 1-3 首领、星章与选关已交付待审（1-2 胜利后点“下一关”进入 1-3，结算页“选关”打开战役图，见下方续作记录），K06a 本地存档与结算入账（KES-C-19）已交付待审：金币、经验、首通、各关最佳星章、解锁与编队写入 user://save，原子提交、断写恢复、版本迁移与坏档提示。K07 酒馆试抽（KES-C-21）已交付待审：战役图“酒馆”进入开发测试池（蓝池、金池各四人，独立计数），单抽／十连、双保底、碎片与升星、跳过演出、替换主将／放入援军、试玩、招募记录，只写独立测试档 dev_tavern.sav，正式导出包剔除入口，没有真钱入口。K06b 掉落、锻造、三槽装备、等级与天赋（KES-C-20）已交付待审：每波 30% 掉一件普通装备、胜利再掉一件，重复自动拆成锻材；结算页“成长”可锻造、穿戴三槽（武器、护甲、徽记）、花经验升级、花金币点九个天赋，余额不足说明原因且不扣；全部写进同一存档（schema 3），断写与重放不会扣费无物或双发。K09a Android 调试包（KES-C-25）已交付待审：`python3 tools/export_android.py` 在 cardigan-ci 导出调试 APK（57,769,643 字节，包名 dev.kestrel.debug），装机试玩由设备验证项完成，真机性能未测。0.1.0 录屏（KES-C-28）：`python3 tools/record_tour.py` 在有 Xvfb 的 Linux 机器上自动打 1-1、战前换队、1-2、1-3 并录成无声 mp4，已在 cardigan-ci 的 Xvfb 虚拟屏幕录出约 98.6 秒的无声 mp4（720×1280），上传到 KES-C-28，只给所有者看。尚未完成 M0。启动 `godot --path game` 直接进入 1-1，结算页“换队”可换主将与援军，进度退出后保留。下一步按 08 节依赖做 K09 余下部分（真机性能与可用性、iOS 工程）；K01 真实供应商部分待授权。工作项定义见 docs/08_delivery.md。
 
 | 状态 | 范围 |
 |---|---|
@@ -19,12 +19,40 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
 | 已运行（K07） | game/src/meta/tavern.gd（品质判定、双保底、重复转换、订单去重、编入）与 game/src/dev/（开发测试池界面，正式导出排除）；REC-01～04 GDScript 测试，并与 tools/verify.py 参照逐条比对（fixtures/rec_reference.json）；测试档与正式存档隔离、导出包不含入口。无窗口测试 + Xvfb 软件渲染截图（非实体屏幕）；真实立绘演出未做。 |
 | 已运行（K06b） | game/src/meta/progression.gd（掉落入账、锻造、三槽、等级、天赋、进场属性快照）、profile.gd schema 3 与 2 → 3 迁移、battle_sim 接上 7 件装备与 9 个天赋效果和独立掉落随机流、结算页掉落行与“成长”面板；k06b_growth.gd：每件装备每个天赋在真实战斗模拟上的数值、掉落概率与确定性、ECO-02 各类拒绝不改档、三个断点的锻造中断与重放、6 次真实 SIGKILL 子进程锻造、1-1 连续 20 次（含 4 次暂停重试）账目逐次对齐。无窗口测试 + Xvfb 软件渲染截图（非实体屏幕）；手感与数值平衡未试玩。 |
 | 已运行（K09a） | game/export_presets.cfg“Android Debug”预设与 tools/export_android.py（预检、导出、包内逐文件核对、apksigner 验签）；cardigan-ci 上已导出调试 APK（arm64-v8a、x86_64，调试签名）；check.py 导出该预设的 .pck 并核对全部正式 data JSON、字体与精灵，能从包启动。装机打完 1-1 由设备验证项完成，本记录未亲测；**真机性能未测**（本卡不测）。 |
+| 已运行（C-28） | game/tests/tour_record.gd（录屏用自动对局：1-1 →“下一关”→ 1-2 开局退出到结算页“换队”放入阿斯特拉 →“出战”打 1-2 →“下一关”打 1-3，片头与底条标“非实体屏幕”）与 tools/record_tour.py（xvfb-run + Movie Maker 逐帧渲染，ffmpeg 去音轨转 mp4，ffprobe 核对）；无窗口流程与录屏工具单元测试已跑；cardigan-ci 上已录出 98.6 秒 720×1280 无声 mp4 并逐段抽帧目视（Xvfb + llvmpipe 软件渲染，非实体屏幕）。 |
 | 待开发 | AI 视觉复核。局内断点续玩（07 第 3 条）、营地、正式招募（M3 常驻／活动池）、正式音效与音乐、支付均未接入运行时。正式美术、动画、渲染插值未做。 |
 | 未验证 | macOS arm64 上基线检查曾因系统字体 PingFang 读取失败而不通过（见 K00c），K03c 已修复，mac-mini 上 check.py 通过；macOS 上中文实际画面未目视。实体屏幕显示、Android / iOS 包、真机手感、低端机性能、资产成本、AI 供应商与立绘插件、真实样品画质、留存与收入。 |
 
 续作记录格式：日期 / 任务 ID / 改动 / 已跑命令与结果 / 仍待验证 / 下一步。禁止把设计目标当作已完成项。
 
 ## 续作记录
+
+### 2026-12-21 / C-28 / 0.1.0 录屏：虚拟屏幕自动对局 1-1～1-3 加一次换队（KES-C-28）
+
+- **启动（录屏）**：在有 Xvfb 与 ffmpeg 的 Linux 机器（例如 cardigan-ci）上，仓库根目录运行
+  - `python3 tools/record_tour.py --check`：列出缺的东西（xvfb-run、ffmpeg、ffprobe、GODOT_BIN、非 Linux）。
+  - `GODOT_BIN=/opt/godot-4.8/godot python3 tools/record_tour.py`（cardigan-ci 的 worker 环境已设 GODOT_BIN 时可省略）：输出 build/tour/kestrel-tour.mp4（720×1280、30 帧／秒、无音轨），最后打印 JSON 报告：时长、分辨率、编码、字节数、SHA-256、提交号（工作区有改动时带 +dirty）、机器名、GL 适配器、Godot 版本、三局结果。`--out <路径>` 换输出位置，`--fps 30|60|20` 换帧率。
+  - 只看流程不录：`"$GODOT_BIN" --headless --path game --script res://tests/tour_record.gd`。
+- **改动**：
+  - 新增 game/tests/tour_record.gd：加载主场景（内存存档，不碰玩家存档），只用合成触摸按原速逐帧操作：片头 4 秒 → 1-1 打到结算（第 2 波面板点“重整”、可用时点“下一波”）→“下一关”→ 1-2 开局点暂停、“退出”、确认，到 1-2 结算页 →“换队”→ 点左援位、点阿斯特拉（换下佩妮）→“出战”用新编队打 1-2 →“下一关”打 1-3 → 结算页停 4 秒后退出。片头写“非实体屏幕”、虚拟屏幕、GL 适配器名、提交号、录制机器；全程底部 36 像素条写“非实体屏幕”和当前步骤；点按处画渐隐圆环，拖动的手指画白点。任何一步不符（没打赢、换队没生效、流程走偏）都记失败，退出码 1。
+  - 新增 tools/record_tour.py：预检 → 把 game/ 复制到临时目录（不带 .godot），副本 project.godot 的窗口覆盖改成 720×1280 → `xvfb-run -a -s "-screen 0 1080x1920x24" "$GODOT_BIN" --path <临时>/game --resolution 720x1280 --fixed-fps 30 --write-movie <临时>/tour.avi --script res://tests/tour_record.gd -- --fps 30 --commit <sha> --machine <host> --screen "Xvfb 虚拟屏幕 720×1280"` → 核对日志（failures=0、三关依次胜利、有换队）→ ffprobe 核对原始 AVI 是 720×1280 → `ffmpeg -an` 转 H.264（无 libx264 时 MPEG-4 Part 2）→ ffprobe 核对只有一路 720×1280 视频、没有音轨、时长 60～150 秒。只写本地文件，不上传、不发布。
+  - k03b_autoplay.gd 的屏幕操作策略移到 game/tests/lib/screen_policy.gd 供两者共用，行为不变（k03b_autoplay 三关六局数值与改前逐项相同）。
+  - 新增 tools/test_record_tour.py（10 项：预检、帧率、Godot 命令行、项目分辨率、副本窗口覆盖改写与仓库 project.godot 不变、日志核对的正反例、ffprobe 核对的正反例、编码器选择、真实 ffmpeg 把带声音的合成片段转成无声 mp4）；tools/check.py 运行它，并无窗口跑 tour_record.gd、把输出交给 record_tour.parse_log 核对；工作流 test 步同样加上这两项。
+  - DECISIONS 记 4 条 C-28（流程、Movie Maker、帧率与标记、从副本录制）。玩法与数值未改。
+- **已跑命令与结果**（mac-mini，macOS 26.5 arm64，`GODOT_BIN=/opt/godot-4.8/Godot.app/Contents/MacOS/Godot`，4.8.stable.official.6b1d9928d）：
+  - `"$GODOT_BIN" --headless --path game --script res://tests/tour_record.gd`：TOUR_RECORD failures=0，约 21 秒；1-1 胜利 19.70 秒 284/300（编队布鲁诺、佩妮、尼克），1-2 胜利 23.57 秒 300/300、1-3 胜利 27.48 秒 300/300（编队布鲁诺、阿斯特拉、尼克）；共 2959 帧，按 30 帧／秒约 98.6 秒。
+  - `python3 tools/test_record_tour.py`：8 项 OK（含本机 ffmpeg 真实转码）。
+  - `python3 tools/check.py`：退出码 0，KESTREL BASELINE PASS；TOUR_RECORD failures=0、TOUR_LOG recorder check OK runs=3；K03B_AUTOPLAY 数值与改前相同（1-1 19.70 秒 284/300、66.27 秒 266/300，1-2 22.72 秒、38.78 秒失败，1-3 24.83 秒三星、36.28 秒失败）。
+  - `python3 tools/record_tour.py --check`：退出码 1，缺 xvfb-run，且平台是 Darwin。
+  - 带窗口启动 Godot（`"$GODOT_BIN" --path game --quit-after 10`）：本机会话没有图形界面，20 秒无输出后被结束，所以本机录不了。
+- **已跑命令与结果**（cardigan-ci，Ubuntu 24.04 x86_64，`GODOT_BIN=/opt/godot-4.8/godot`，4.8.stable.official.6b1d9928d，Mesa 25.2.8 llvmpipe）：
+  - 合入 agent/C-28/W-76 的 96fa4d7（快进，无冲突）。`python3 tools/record_tour.py --check`：ok，无缺项。
+  - 首次 `python3 tools/record_tour.py` **失败**：Godot 打完三关（failures=0），但 Movie Maker 按 project.godot 的窗口覆盖录成 405×720，`--resolution 720x1280` 只改窗口不改录制尺寸；转码时 libx264 报“width not divisible by 2 (405x720)”退出。**恢复**：改为从临时副本录制、副本窗口覆盖设为 720×1280，并在转码前核对原始帧尺寸（提交 b42f696）；仓库 project.godot 不变，玩法与数值不变。
+  - 再跑 `python3 tools/record_tour.py`：退出码 0，约 55 秒；Movie Maker 720×1280 @ 30 帧，2959 帧，渲染速度为实时的 217%；输出 build/tour/kestrel-tour.mp4：H.264、720×1280、30 帧／秒、98.63 秒、无音轨、13,347,660 字节，SHA-256 4a40b1e047333ee9a023c8c0e7bfd7ed9e77cbfd915e5fc7a705d08fc38ee06d，画面里的提交号 b42f696b027e；三局：1-1 胜利 19.70 秒 284/300，1-2 胜利 23.57 秒 300/300，1-3 胜利 27.48 秒 300/300（后两局编队布鲁诺、阿斯特拉、尼克），与 mac-mini 无窗口结果相同。
+  - 每 3 秒抽一帧拼图目视：片头写“红隼 0.1.0 自动对局录屏／非实体屏幕”、Xvfb 虚拟屏幕 720×1280、llvmpipe、提交号、cardigan-ci；1-1 开场、波次、二选一、胜利结算；1-2 开局退出确认、编队页（阿斯特拉换下佩妮）；1-2 新编队开场到胜利结算；1-3 开场、首领血条、胜利结算；每帧底条写“非实体屏幕”。没有黑屏、花屏、卡住。
+  - `python3 tools/test_record_tour.py`：10 项 OK（含本机 ffmpeg 真实转码）。`python3 tools/check.py`：退出码 0，KESTREL BASELINE PASS。
+- **仍待验证**：录屏是软件渲染、非实体屏幕，不代表真机画面、手感或帧率；视频只给所有者看，未对外发布。
+- **下一步**：游戏有营地或关前编队入口后，录屏流程改为从那里换队（见 DECISIONS C-28）。
 
 ### 2026-12-20 / K09a / Android 调试包，只供自己装机试玩（KES-C-25）
 
