@@ -36,7 +36,7 @@
  "poll":{"interval_s":5,"timeout_s":900},
  "concurrency":4,
  "content_retries":1,
- "retry_codes":["foot_drift","transparent_frame","missing_frame","extra_frame","duplicate_frame"],
+ "retry_codes":["foot_drift","edge_pixels","transparent_frame","missing_frame","extra_frame","duplicate_frame"],
  "frame_align":{"enabled":true,"actions":["idle","run"],"note":"after the whole-row anchor shift, a row of these actions whose foot drift is still over the contract tolerance is aligned frame by frame onto the anchor (memory art/character-sprites rule 2); the pre-alignment drift stays in manifest.normalize.<row>.drift_row_px"},
  "strip_shadow":{"band_rows":10,"min_value":48,"max_spread":10,"min_share":0.4,"lower_fraction":0.35,"note":"pixen/rotations bake a flat grey ground shadow despite 'no ground shadow'; removed before alignment (docs/06: shadows are drawn by the engine)"},
  "route":"pixel",

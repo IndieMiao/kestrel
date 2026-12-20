@@ -1,0 +1,399 @@
+{
+ "rows": {
+  "idle.SW": {
+   "text": {
+    "dir": "idle_SW_a0",
+    "frames": 6,
+    "returned": 7,
+    "drift_row_px": [
+     0.55,
+     0.0
+    ],
+    "drift_after_frame_align_px": [
+     0.55,
+     0.0
+    ],
+    "pass_without_align": true,
+    "clipped_after_frame_align_px": 0,
+    "ledger_ids": [
+     "bruno-0006"
+    ]
+   },
+   "written": {
+    "dir": "idle_SW_s0w",
+    "frames": 6,
+    "returned": 6,
+    "drift_row_px": [
+     0.0,
+     0.0
+    ],
+    "drift_after_frame_align_px": [
+     0.0,
+     0.0
+    ],
+    "pass_without_align": true,
+    "clipped_after_frame_align_px": 0,
+    "ledger_ids": [
+     "bruno-0008",
+     "bruno-0011"
+    ],
+    "motion_label": "stands idle, breathing"
+   },
+   "pinned": {
+    "dir": "idle_SW_s0p",
+    "frames": 6,
+    "returned": 6,
+    "drift_row_px": [
+     0.0,
+     0.0
+    ],
+    "drift_after_frame_align_px": [
+     0.0,
+     0.0
+    ],
+    "pass_without_align": true,
+    "clipped_after_frame_align_px": 0,
+    "ledger_ids": [
+     "bruno-0014"
+    ],
+    "pin_shift_max": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "idle.N": {
+   "text": {
+    "dir": "idle_N_a0",
+    "frames": 6,
+    "returned": 7,
+    "drift_row_px": [
+     2.4,
+     1.0
+    ],
+    "drift_after_frame_align_px": [
+     0.3,
+     0.0
+    ],
+    "pass_without_align": false,
+    "clipped_after_frame_align_px": 0,
+    "ledger_ids": [
+     "bruno-0003"
+    ]
+   },
+   "written": {
+    "dir": "idle_N_s0w",
+    "frames": 6,
+    "returned": 6,
+    "drift_row_px": [
+     0.24,
+     0.0
+    ],
+    "drift_after_frame_align_px": [
+     0.24,
+     0.0
+    ],
+    "pass_without_align": true,
+    "clipped_after_frame_align_px": 0,
+    "ledger_ids": [
+     "bruno-0004",
+     "bruno-0010"
+    ],
+    "motion_label": "stands idle, breathing"
+   },
+   "pinned": {
+    "dir": "idle_N_s0p",
+    "frames": 6,
+    "returned": 6,
+    "drift_row_px": [
+     0.41,
+     0.0
+    ],
+    "drift_after_frame_align_px": [
+     0.41,
+     0.0
+    ],
+    "pass_without_align": true,
+    "clipped_after_frame_align_px": 0,
+    "ledger_ids": [
+     "bruno-0015"
+    ],
+    "pin_shift_max": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "idle.S": {
+   "text": {
+    "dir": "idle_S_a0",
+    "frames": 6,
+    "returned": 7,
+    "drift_row_px": [
+     1.97,
+     0.0
+    ],
+    "drift_after_frame_align_px": [
+     1.97,
+     0.0
+    ],
+    "pass_without_align": true,
+    "clipped_after_frame_align_px": 0,
+    "ledger_ids": [
+     "bruno-0009"
+    ]
+   },
+   "written": {
+    "dir": "idle_S_s0w",
+    "frames": 6,
+    "returned": 6,
+    "drift_row_px": [
+     0.0,
+     0.0
+    ],
+    "drift_after_frame_align_px": [
+     0.0,
+     0.0
+    ],
+    "pass_without_align": true,
+    "clipped_after_frame_align_px": 0,
+    "ledger_ids": [
+     "bruno-0007",
+     "bruno-0013"
+    ],
+    "motion_label": "stands idle, breathing"
+   },
+   "pinned": {
+    "dir": "idle_S_s0p",
+    "frames": 6,
+    "returned": 6,
+    "drift_row_px": [
+     0.0,
+     0.0
+    ],
+    "drift_after_frame_align_px": [
+     0.0,
+     0.0
+    ],
+    "pass_without_align": true,
+    "clipped_after_frame_align_px": 0,
+    "ledger_ids": [
+     "bruno-0016"
+    ],
+    "pin_shift_max": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "run.S": {
+   "text": {
+    "dir": "run_S_a0",
+    "frames": 8,
+    "returned": 9,
+    "drift_row_px": [
+     2.92,
+     0.0
+    ],
+    "drift_after_frame_align_px": [
+     0.18,
+     0.0
+    ],
+    "pass_without_align": false,
+    "clipped_after_frame_align_px": 0,
+    "ledger_ids": [
+     "bruno-0005"
+    ]
+   },
+   "written": {
+    "dir": "run_S_s0w",
+    "frames": 8,
+    "returned": 8,
+    "drift_row_px": [
+     9.25,
+     3.0
+    ],
+    "drift_after_frame_align_px": [
+     0.67,
+     0.0
+    ],
+    "pass_without_align": false,
+    "clipped_after_frame_align_px": 0,
+    "ledger_ids": [
+     "bruno-0007",
+     "bruno-0012"
+    ],
+    "motion_label": "runs with sword and shield"
+   },
+   "pinned": {
+    "dir": "run_S_s0p",
+    "frames": 8,
+    "returned": 8,
+    "drift_row_px": [
+     10.46,
+     2.5
+    ],
+    "drift_after_frame_align_px": [
+     0.45,
+     0.0
+    ],
+    "pass_without_align": false,
+    "clipped_after_frame_align_px": 0,
+    "ledger_ids": [
+     "bruno-0017"
+    ],
+    "pin_shift_max": [
+     0.0,
+     0.0677
+    ]
+   }
+  },
+  "run.N": {
+   "text": {
+    "dir": "run_N_a0",
+    "frames": 8,
+    "returned": 9,
+    "drift_row_px": [
+     2.83,
+     2.0
+    ],
+    "drift_after_frame_align_px": [
+     0.42,
+     0.0
+    ],
+    "pass_without_align": false,
+    "clipped_after_frame_align_px": 0,
+    "ledger_ids": [
+     "bruno-0018"
+    ]
+   },
+   "written": {
+    "dir": "run_N_s0w",
+    "frames": 8,
+    "returned": 8,
+    "drift_row_px": [
+     3.69,
+     3.0
+    ],
+    "drift_after_frame_align_px": [
+     0.59,
+     0.0
+    ],
+    "pass_without_align": false,
+    "clipped_after_frame_align_px": 0,
+    "ledger_ids": [
+     "bruno-0004",
+     "bruno-0020"
+    ],
+    "motion_label": "runs with shield and sword"
+   },
+   "pinned": {
+    "dir": "run_N_s0p",
+    "frames": 8,
+    "returned": 8,
+    "drift_row_px": [
+     3.0,
+     1.0
+    ],
+    "drift_after_frame_align_px": [
+     0.53,
+     0.0
+    ],
+    "pass_without_align": false,
+    "clipped_after_frame_align_px": 0,
+    "ledger_ids": [
+     "bruno-0022"
+    ],
+    "pin_shift_max": [
+     0.0,
+     0.0682
+    ]
+   }
+  },
+  "run.SW": {
+   "text": {
+    "dir": "run_SW_a0",
+    "frames": 8,
+    "returned": 9,
+    "drift_row_px": [
+     2.71,
+     1.5
+    ],
+    "drift_after_frame_align_px": [
+     0.4,
+     0.0
+    ],
+    "pass_without_align": false,
+    "clipped_after_frame_align_px": 0,
+    "ledger_ids": [
+     "bruno-0019"
+    ]
+   },
+   "written": {
+    "dir": "run_SW_s0w",
+    "frames": 8,
+    "returned": 8,
+    "drift_row_px": [
+     2.91,
+     3.5
+    ],
+    "drift_after_frame_align_px": [
+     0.49,
+     0.0
+    ],
+    "pass_without_align": false,
+    "clipped_after_frame_align_px": 0,
+    "ledger_ids": [
+     "bruno-0008",
+     "bruno-0021"
+    ],
+    "motion_label": "runs with shield and sword"
+   },
+   "pinned": {
+    "dir": "run_SW_s0p",
+    "frames": 8,
+    "returned": 8,
+    "drift_row_px": [
+     3.4,
+     1.5
+    ],
+    "drift_after_frame_align_px": [
+     0.41,
+     0.0
+    ],
+    "pass_without_align": false,
+    "clipped_after_frame_align_px": 0,
+    "ledger_ids": [
+     "bruno-0023"
+    ],
+    "pin_shift_max": [
+     0.0104,
+     0.0729
+    ]
+   }
+  }
+ },
+ "summary": {
+  "text": {
+   "rows": 6,
+   "rows_pass_2px": 2,
+   "worst_drift_px_median": 2.5549999999999997,
+   "worst_drift_px_max": 2.92,
+   "cost_usd": 0.086371
+  },
+  "written": {
+   "rows": 6,
+   "rows_pass_2px": 3,
+   "worst_drift_px_median": 1.87,
+   "worst_drift_px_max": 9.25,
+   "cost_usd": 0.0918
+  },
+  "pinned": {
+   "rows": 6,
+   "rows_pass_2px": 3,
+   "worst_drift_px_median": 1.705,
+   "worst_drift_px_max": 10.46,
+   "cost_usd": 0.063804
+  }
+ }
+}

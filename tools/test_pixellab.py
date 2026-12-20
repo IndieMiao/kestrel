@@ -341,6 +341,15 @@ class Profile(unittest.TestCase):
         self.assertEqual(f[2][(14 * w + 13) * 4:(14 * w + 13) * 4 + 3], bytes([93, 94, 93]))
         self.assertGreater(n, 100)
 
+    def test_source_edge(self):
+        w = h = 10
+        px = bytearray(w * h * 4)
+        self.assertEqual(pixellab.source_edge((w, h, px)), 0)
+        px[(0 * w + 4) * 4 + 3] = 255            # top row: the generator cut the sprite here
+        px[(5 * w + 9) * 4 + 3] = 255            # right column
+        px[(5 * w + 5) * 4 + 3] = 255            # inside: not counted
+        self.assertEqual(pixellab.source_edge((w, h, px)), 2)
+
     def test_normalize_row_frame_align(self):
         frames = [pngio.decode_any(frame_png('run', 'S', k, (k % 3) * 2, 0)) for k in range(8)]
         _, row = pixellab.normalize_row(frames, 96, 96, assets.CONTRACT['anchor'])
@@ -428,6 +437,7 @@ class Live(unittest.TestCase):
         self.assertEqual((m['directions'], [a['action'] for a in m['assets']]),
                          (assets.CONTRACT['directions'], list(assets.CONTRACT['actions'])))
         self.assertEqual(m['normalize']['run.S']['returned'], 9)
+        self.assertEqual((m['normalize']['run.S']['source_edge_frames'], m['normalize']['run.S']['source_edge_px']), ([], 0))
         self.assertEqual(m['normalize']['run.S']['shift_px'], [-5, 3])
         # a jittering run row is aligned frame by frame, the before value kept; attack is never frame-aligned
         jit = m['normalize']['run.N']
@@ -504,6 +514,16 @@ class Live(unittest.TestCase):
         retry = [x for x in self.ledger()['entries'] if x.get('content_retry')]
         self.assertEqual([(x['action'], x['dir'], x['seed']) for x in retry], [('idle', 'S', 1101 + 2 + 100)])
         self.assertIn('transparent_frame', retry[0]['retry_reason'])
+        # a resumed run that retries the same row again takes the next seed, not the one already bought
+        picks['idle.S'] = {'dir': 'idle_S_a0', 'ledger_ids': picks['idle.S']['ledger_ids'][:1], 'animator': 'text'}
+        (self.out / 'bruno' / 'picks.json').write_text(json.dumps(picks))
+        fake.blank_once.add(('idle', 'S'))
+        save = pixellab.save_raw(self.out / 'bruno', 'idle_S_a0', [frame_png('idle', 'S', 0, blank=True)] +
+                                 [frame_png('idle', 'S', k, 5, -3, blank=(k == 1)) for k in range(6)])
+        self.assertTrue(save.is_dir())
+        self.live(fake, p)
+        retry = [x for x in self.ledger()['entries'] if x.get('content_retry')]
+        self.assertEqual([(x['content_retry'], x['seed']) for x in retry], [(1, 1203), (2, 1303)])
 
     def test_shield_hand_is_a_warning_not_a_retry(self):
         p = profile()

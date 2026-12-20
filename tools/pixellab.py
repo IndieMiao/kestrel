@@ -616,14 +616,24 @@ def load_frames(raw_dir, want):
     return frames, len(files), dropped
 
 
+def source_edge(frame):
+    """Opaque pixels on the border of a raw provider frame: the generator itself may have cut the sprite
+    there (validate only sees the normalised frame, where such a frame need not touch the border)."""
+    w, h, px = frame
+    return sum(1 for y in range(h) for x in range(w)
+               if (x in (0, w - 1) or y in (0, h - 1)) and px[(y * w + x) * 4 + 3])
+
+
 def prepare_row(p, frames, action):
     w, h = assets.CONTRACT['routes'][p['route']]['content_px']
+    edges = [source_edge(f) for f in frames]
     shadow = [strip_shadow(f, p.get('strip_shadow')) for f in frames]
     frames = [f for f, _, _ in shadow]
     fa = p['frame_align']
     pxs, info = normalize_row(frames, w, h, assets.CONTRACT['anchor'],
                               frame_align=fa['enabled'] and action in fa['actions'])
-    info.update(shadow_removed_px=sum(n for _, n, _ in shadow),
+    info.update(source_edge_frames=[i + 1 for i, e in enumerate(edges) if e], source_edge_px=sum(edges),
+                shadow_removed_px=sum(n for _, n, _ in shadow),
                 shadow_colors=sorted({tuple(c) for _, _, c in shadow if c}))
     return pxs, info
 
@@ -992,8 +1002,13 @@ def run_live(p, hero, out, key, transport=urllib_transport, sleep=time.sleep, cl
 
             def retry(k, attempt=attempt, bad=bad):
                 kind = picks[k].get('animator', 'text')
-                tag, ids, info = animate_row(s, hero, hero_dir, k, imgs, kind, attempt,
-                                             {'content_retry': attempt, 'retry_reason': bad[k]})
+                # numbering continues across resumed runs, so a seed is never bought twice
+                with s.ledger.lock:
+                    before = sum(1 for e in s.ledger.entries if e.get('hero') == hero and e.get('content_retry')
+                                 and e.get('status') == 'ok' and f"{e.get('action')}.{e.get('dir')}" == k)
+                n = before + 1
+                tag, ids, info = animate_row(s, hero, hero_dir, k, imgs, kind, n,
+                                             {'content_retry': n, 'retry_reason': bad[k]})
                 return k, tag, ids, kind, info
             done, errs, stop = parallel(s, [(k, (lambda k=k: retry(k))) for k in sorted(bad)])
             for k in sorted(done):
@@ -1288,6 +1303,7 @@ def report(p, out, ledger_path):
             s['rows_frame_aligned'] = sorted(k for k, v in norm.items() if v.get('align') == 'frame')
             s['drift_row_px_max'] = {k: max(v['drift_row_px']) for k, v in norm.items() if v.get('drift_row_px')}
             s['drift_final_px_max'] = {k: max(v['drift_final_px']) for k, v in norm.items() if v.get('drift_final_px')}
+            s['source_edge_frames'] = {k: v['source_edge_frames'] for k, v in norm.items() if v.get('source_edge_frames')}
         for name, field in (('run.json', 'run'), ('validate.json', 'validate')):
             f = out / hero / name
             if f.is_file():

@@ -7396,7 +7396,3122 @@
     "status",
     "type"
    ]
+  },
+  {
+   "step": "skeleton_estimate",
+   "dir": "E",
+   "hero": "bruno",
+   "id": "bruno-0024",
+   "attempt": 1,
+   "endpoint": "POST /v2/estimate-skeleton",
+   "model": "estimate-skeleton",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "image": {
+     "base64_sha256": "60764ced489eeac1f3621dc60e6607b96b87b9584b05ac4b08b02ebeb45a7b41",
+     "type": "base64"
+    }
+   },
+   "request_sha256": "dfacb07b712c6669379d7ae06ca81cbda9431e2082ec4bb9b4c8e26e900637f1",
+   "input_sha256": [
+    "60764ced489eeac1f3621dc60e6607b96b87b9584b05ac4b08b02ebeb45a7b41"
+   ],
+   "started_at": "2026-12-20T10:55:21Z",
+   "status": "ok",
+   "output_sha256": [],
+   "usage": {
+    "type": "usd",
+    "usd": 0.005007920278443231
+   },
+   "cost_usd": 0.005008,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": null,
+   "output_keypoints_sha256": "3d0b2b2f0845e34684c10374b1346c754ec7205901d2850d367354c6cdcf27ab",
+   "elapsed_s": 2.63,
+   "response_keys": [
+    "keypoints",
+    "usage"
+   ]
+  },
+  {
+   "step": "skeleton_estimate",
+   "dir": "W",
+   "hero": "bruno",
+   "id": "bruno-0025",
+   "attempt": 1,
+   "endpoint": "POST /v2/estimate-skeleton",
+   "model": "estimate-skeleton",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "image": {
+     "base64_sha256": "b462a355e051a22de7f75c03be5ec7b2b5c51ef2b08a85c8fdbec63c1eeeb140",
+     "type": "base64"
+    }
+   },
+   "request_sha256": "432265f8f74e58d229d77fa3d71726c5c59210b1790075abbd75b93a72961d13",
+   "input_sha256": [
+    "b462a355e051a22de7f75c03be5ec7b2b5c51ef2b08a85c8fdbec63c1eeeb140"
+   ],
+   "started_at": "2026-12-20T10:55:21Z",
+   "status": "ok",
+   "output_sha256": [],
+   "usage": {
+    "type": "usd",
+    "usd": 0.005011513716644711
+   },
+   "cost_usd": 0.005012,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": null,
+   "output_keypoints_sha256": "995cce7224d3e5c2b9ef9b854c2a8232661b45df741d41636468a024f0922ae2",
+   "elapsed_s": 3.2,
+   "response_keys": [
+    "keypoints",
+    "usage"
+   ]
+  },
+  {
+   "step": "skeleton_estimate",
+   "dir": "NE",
+   "hero": "bruno",
+   "id": "bruno-0026",
+   "attempt": 1,
+   "endpoint": "POST /v2/estimate-skeleton",
+   "model": "estimate-skeleton",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "image": {
+     "base64_sha256": "e7fa1af7c4b433605c074f3957d1ebd43db096d88e9c655afcbdb0015a1d6122",
+     "type": "base64"
+    }
+   },
+   "request_sha256": "ea6e0cdc27b6c466f357ce44bcc0d1aab151be1ed027d5a9b6ce2697b04713f7",
+   "input_sha256": [
+    "e7fa1af7c4b433605c074f3957d1ebd43db096d88e9c655afcbdb0015a1d6122"
+   ],
+   "started_at": "2026-12-20T10:55:21Z",
+   "status": "ok",
+   "output_sha256": [],
+   "usage": {
+    "type": "usd",
+    "usd": 0.005007392247517904
+   },
+   "cost_usd": 0.005007,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": null,
+   "output_keypoints_sha256": "a498c4e6ca0bdd9784238b33ca1d6810651b8ecb8c3cde315e383c6b54548f08",
+   "elapsed_s": 3.25,
+   "response_keys": [
+    "keypoints",
+    "usage"
+   ]
+  },
+  {
+   "step": "skeleton_estimate",
+   "dir": "NW",
+   "hero": "bruno",
+   "id": "bruno-0027",
+   "attempt": 1,
+   "endpoint": "POST /v2/estimate-skeleton",
+   "model": "estimate-skeleton",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "image": {
+     "base64_sha256": "97051251fc7a3dfc104f8bc76679e4fe93ad1d2c93008f4d2bfb276bf3afe765",
+     "type": "base64"
+    }
+   },
+   "request_sha256": "f1bd6f1507da92e7e6142b0a921f234a5bc98a44a048ee8421765b75eb68c99a",
+   "input_sha256": [
+    "97051251fc7a3dfc104f8bc76679e4fe93ad1d2c93008f4d2bfb276bf3afe765"
+   ],
+   "started_at": "2026-12-20T10:55:21Z",
+   "status": "ok",
+   "output_sha256": [],
+   "usage": {
+    "type": "usd",
+    "usd": 0.0050116687417030336
+   },
+   "cost_usd": 0.005012,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": null,
+   "output_keypoints_sha256": "ce720d0fdc1be02f5ae527f49239da15524d68d198886082e87cf599c7dac341",
+   "elapsed_s": 3.98,
+   "response_keys": [
+    "keypoints",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "idle",
+   "dir": "E",
+   "hero": "bruno",
+   "seed": 1159,
+   "animator": "skeleton",
+   "variant": "written",
+   "id": "bruno-0028",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-skeleton-v3",
+   "model": "animate-with-skeleton-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "description": "stocky shield knight with a winged silver helmet, cobalt cloak, round blue gold-rimmed buckler on the left forearm and a short sword in the right hand",
+    "action": "idle",
+    "direction": "east",
+    "view": "high top-down",
+    "first_frame": {
+     "base64_sha256": "60764ced489eeac1f3621dc60e6607b96b87b9584b05ac4b08b02ebeb45a7b41",
+     "type": "base64"
+    },
+    "first_frame_keypoints": [
+     {
+      "label": "NOSE",
+      "x": 0.5877,
+      "y": 0.3833,
+      "z_index": 0
+     },
+     {
+      "label": "LEFT EYE",
+      "x": 0.6182,
+      "y": 0.341,
+      "z_index": -1
+     },
+     {
+      "label": "RIGHT EYE",
+      "x": 0.536,
+      "y": 0.3551,
+      "z_index": -1
+     },
+     {
+      "label": "LEFT EAR",
+      "x": 0.6041,
+      "y": 0.2987,
+      "z_index": -2
+     },
+     {
+      "label": "RIGHT EAR",
+      "x": 0.3997,
+      "y": 0.2846,
+      "z_index": -2
+     },
+     {
+      "label": "LEFT SHOULDER",
+      "x": 0.6253,
+      "y": 0.3786,
+      "z_index": -1
+     },
+     {
+      "label": "RIGHT SHOULDER",
+      "x": 0.3762,
+      "y": 0.4585,
+      "z_index": -1
+     },
+     {
+      "label": "LEFT ELBOW",
+      "x": 0.6793,
+      "y": 0.4914,
+      "z_index": 0
+     },
+     {
+      "label": "RIGHT ELBOW",
+      "x": 0.3457,
+      "y": 0.5924,
+      "z_index": 0
+     },
+     {
+      "label": "LEFT ARM",
+      "x": 0.7334,
+      "y": 0.5877,
+      "z_index": 0
+     },
+     {
+      "label": "RIGHT ARM",
+      "x": 0.3598,
+      "y": 0.6982,
+      "z_index": 0
+     },
+     {
+      "label": "LEFT HIP",
+      "x": 0.5924,
+      "y": 0.623,
+      "z_index": -1
+     },
+     {
+      "label": "RIGHT HIP",
+      "x": 0.4585,
+      "y": 0.6653,
+      "z_index": -1
+     },
+     {
+      "label": "LEFT KNEE",
+      "x": 0.6276,
+      "y": 0.7287,
+      "z_index": 0
+     },
+     {
+      "label": "RIGHT KNEE",
+      "x": 0.435,
+      "y": 0.7945,
+      "z_index": 0
+     },
+     {
+      "label": "LEFT LEG",
+      "x": 0.5947,
+      "y": 0.8039,
+      "z_index": -1
+     },
+     {
+      "label": "RIGHT LEG",
+      "x": 0.4115,
+      "y": 0.8909,
+      "z_index": -1
+     },
+     {
+      "label": "NECK",
+      "x": 0.5008,
+      "y": 0.4186,
+      "z_index": -1
+     }
+    ],
+    "template_id": "mannequin",
+    "seed": 1159,
+    "no_background": true,
+    "write_motion_frames": 6
+   },
+   "request_sha256": "02c04ca3bbd620f01ac6d0eefcbbe4661d27582c4ced28b9a547b2d02eb65068",
+   "input_sha256": [
+    "60764ced489eeac1f3621dc60e6607b96b87b9584b05ac4b08b02ebeb45a7b41"
+   ],
+   "started_at": "2026-12-20T10:55:23Z",
+   "status": "ok",
+   "output_sha256": [
+    "d2e4f2dabe584cd3c41302b4e148ac8e9e047181072f64457efc2b48582ed5c6",
+    "21c13b67e96b8a990c0d25afa7931abf46763fb8d98e43ca8ba3cb5bf05785ff",
+    "c78512cabcce5b82c2ee99a36cc2f96df34e1a1a9b258142be8fc12cb3a1cd10",
+    "12c52911d9a63bb2716ce9e3ea0f672624a6b77b14b502b01ac81228b717ecc9",
+    "9c51c6a03e4a7ec5f069b7d3f0ae6e4dc13180d846285d11823210bbeb64d013",
+    "e67a25aedf2396ab1aa36f05c32cd6d7c425787b9f5d4cd64b049e70cb6727c5"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.010046613521046108
+   },
+   "cost_usd": 0.010047,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "d8f2e454-5ad0-4fdd-b57b-a557322bd08c",
+   "wait_s": 34.47,
+   "output_keypoints_sha256": "88b14679fa8013e6940fe55f176bb67e5f460a0b491ea89c9b76f43f326a196c",
+   "elapsed_s": 35.98,
+   "response_keys": [
+    "action",
+    "billing_charged",
+    "billing_usage",
+    "estimated_wait_seconds",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "keypoints",
+    "motion_label",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "idle",
+   "dir": "NE",
+   "hero": "bruno",
+   "seed": 1158,
+   "animator": "skeleton",
+   "variant": "written",
+   "id": "bruno-0029",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-skeleton-v3",
+   "model": "animate-with-skeleton-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "description": "stocky shield knight with a winged silver helmet, cobalt cloak, round blue gold-rimmed buckler on the left forearm and a short sword in the right hand",
+    "action": "idle",
+    "direction": "north-east",
+    "view": "high top-down",
+    "first_frame": {
+     "base64_sha256": "e7fa1af7c4b433605c074f3957d1ebd43db096d88e9c655afcbdb0015a1d6122",
+     "type": "base64"
+    },
+    "first_frame_keypoints": [
+     {
+      "label": "NOSE",
+      "x": 0.6402,
+      "y": 0.3288,
+      "z_index": -2
+     },
+     {
+      "label": "LEFT EYE",
+      "x": 0.6129,
+      "y": 0.2841,
+      "z_index": -3
+     },
+     {
+      "label": "RIGHT EYE",
+      "x": 0.6229,
+      "y": 0.299,
+      "z_index": -1
+     },
+     {
+      "label": "LEFT EAR",
+      "x": 0.5162,
+      "y": 0.2618,
+      "z_index": -4
+     },
+     {
+      "label": "RIGHT EAR",
+      "x": 0.5584,
+      "y": 0.2965,
+      "z_index": 0
+     },
+     {
+      "label": "LEFT SHOULDER",
+      "x": 0.4046,
+      "y": 0.3684,
+      "z_index": -4
+     },
+     {
+      "label": "RIGHT SHOULDER",
+      "x": 0.5286,
+      "y": 0.4602,
+      "z_index": 0
+     },
+     {
+      "label": "LEFT ELBOW",
+      "x": 0.4145,
+      "y": 0.5148,
+      "z_index": -4
+     },
+     {
+      "label": "RIGHT ELBOW",
+      "x": 0.5336,
+      "y": 0.5917,
+      "z_index": 0
+     },
+     {
+      "label": "LEFT ARM",
+      "x": 0.4443,
+      "y": 0.6165,
+      "z_index": -4
+     },
+     {
+      "label": "RIGHT ARM",
+      "x": 0.5857,
+      "y": 0.7008,
+      "z_index": 0
+     },
+     {
+      "label": "LEFT HIP",
+      "x": 0.4244,
+      "y": 0.6314,
+      "z_index": -3
+     },
+     {
+      "label": "RIGHT HIP",
+      "x": 0.5187,
+      "y": 0.671,
+      "z_index": -1
+     },
+     {
+      "label": "LEFT KNEE",
+      "x": 0.4418,
+      "y": 0.7256,
+      "z_index": -3
+     },
+     {
+      "label": "RIGHT KNEE",
+      "x": 0.5311,
+      "y": 0.7951,
+      "z_index": -1
+     },
+     {
+      "label": "LEFT LEG",
+      "x": 0.4567,
+      "y": 0.8224,
+      "z_index": -3
+     },
+     {
+      "label": "RIGHT LEG",
+      "x": 0.5013,
+      "y": 0.9042,
+      "z_index": -1
+     },
+     {
+      "label": "NECK",
+      "x": 0.4666,
+      "y": 0.4143,
+      "z_index": -2
+     }
+    ],
+    "template_id": "mannequin",
+    "seed": 1158,
+    "no_background": true,
+    "write_motion_frames": 6
+   },
+   "request_sha256": "9df249a29d23ac2b99e05b72e6062ae5d7e9fc6d655c4bb33a1259615e8b8e19",
+   "input_sha256": [
+    "e7fa1af7c4b433605c074f3957d1ebd43db096d88e9c655afcbdb0015a1d6122"
+   ],
+   "started_at": "2026-12-20T10:55:24Z",
+   "status": "ok",
+   "output_sha256": [
+    "78d810563ce71c15f8a9c7442046e98dd075387e059b27f0cf83ece3381dc87a",
+    "850b3895e6e19446111c92551df30659c4aa9c8c4d187bd726cc48b02e5bb582",
+    "985693fa285f2f7ebf40337dd1d20cee136ce4a70b37e5b98b84ad2168113cc5",
+    "fbe417d5a556518329467246215a374fa9d0b822e9d7bf24a0911b5e262fc83e",
+    "04d4225f2499559f01cd12edd91a6ff2b03586a7950145aa71769080f0fbefcb",
+    "8b14001de34448b1c1e5da9ed6c7a2fccbf9325eb2f45a73b30596dbf024d599"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.009882580551836224
+   },
+   "cost_usd": 0.009883,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "6a7ef823-f62e-437a-96f8-86e588759193",
+   "wait_s": 37.9,
+   "output_keypoints_sha256": "65d0346f2db37a817ba288cdde31ee300c706b3f326d781a2ff1b14901a5b720",
+   "elapsed_s": 39.07,
+   "response_keys": [
+    "action",
+    "billing_charged",
+    "billing_usage",
+    "estimated_wait_seconds",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "keypoints",
+    "motion_label",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type"
+   ]
+  },
+  {
+   "step": "skeleton_estimate",
+   "dir": "SE",
+   "hero": "bruno",
+   "id": "bruno-0030",
+   "attempt": 1,
+   "endpoint": "POST /v2/estimate-skeleton",
+   "model": "estimate-skeleton",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "image": {
+     "base64_sha256": "0637403199b8cc0d6d6ca0ff04c8fbda5c47a6ee714f238654fd3ed8b5bd86e0",
+     "type": "base64"
+    }
+   },
+   "request_sha256": "cc55acf6d370e95b351c3e2bbcb57e0aa912239b6ca65a57e93b962f096ec65f",
+   "input_sha256": [
+    "0637403199b8cc0d6d6ca0ff04c8fbda5c47a6ee714f238654fd3ed8b5bd86e0"
+   ],
+   "started_at": "2026-12-20T10:55:59Z",
+   "status": "ok",
+   "output_sha256": [],
+   "usage": {
+    "type": "usd",
+    "usd": 0.005002689898014069
+   },
+   "cost_usd": 0.005003,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": null,
+   "output_keypoints_sha256": "ba6320f40cfad3da54e64719db31cf70b3ed7c843ffe6dfe8849d91862fac1e7",
+   "elapsed_s": 3.96,
+   "response_keys": [
+    "keypoints",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "idle",
+   "dir": "W",
+   "hero": "bruno",
+   "seed": 1155,
+   "animator": "skeleton",
+   "variant": "written",
+   "id": "bruno-0031",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-skeleton-v3",
+   "model": "animate-with-skeleton-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "description": "stocky shield knight with a winged silver helmet, cobalt cloak, round blue gold-rimmed buckler on the left forearm and a short sword in the right hand",
+    "action": "idle",
+    "direction": "west",
+    "view": "high top-down",
+    "first_frame": {
+     "base64_sha256": "b462a355e051a22de7f75c03be5ec7b2b5c51ef2b08a85c8fdbec63c1eeeb140",
+     "type": "base64"
+    },
+    "first_frame_keypoints": [
+     {
+      "label": "NOSE",
+      "x": 0.4005,
+      "y": 0.2611,
+      "z_index": -2
+     },
+     {
+      "label": "LEFT EYE",
+      "x": 0.3958,
+      "y": 0.2564,
+      "z_index": -1
+     },
+     {
+      "label": "RIGHT EYE",
+      "x": 0.4522,
+      "y": 0.2329,
+      "z_index": -1
+     },
+     {
+      "label": "LEFT EAR",
+      "x": 0.4451,
+      "y": 0.2729,
+      "z_index": 0
+     },
+     {
+      "label": "RIGHT EAR",
+      "x": 0.5344,
+      "y": 0.2353,
+      "z_index": 0
+     },
+     {
+      "label": "LEFT SHOULDER",
+      "x": 0.424,
+      "y": 0.4656,
+      "z_index": -1
+     },
+     {
+      "label": "RIGHT SHOULDER",
+      "x": 0.6354,
+      "y": 0.3575,
+      "z_index": -1
+     },
+     {
+      "label": "LEFT ELBOW",
+      "x": 0.3981,
+      "y": 0.5995,
+      "z_index": -2
+     },
+     {
+      "label": "RIGHT ELBOW",
+      "x": 0.666,
+      "y": 0.4891,
+      "z_index": -2
+     },
+     {
+      "label": "LEFT ARM",
+      "x": 0.337,
+      "y": 0.6747,
+      "z_index": -2
+     },
+     {
+      "label": "RIGHT ARM",
+      "x": 0.626,
+      "y": 0.583,
+      "z_index": -2
+     },
+     {
+      "label": "LEFT HIP",
+      "x": 0.4733,
+      "y": 0.6864,
+      "z_index": 0
+     },
+     {
+      "label": "RIGHT HIP",
+      "x": 0.6143,
+      "y": 0.6441,
+      "z_index": 0
+     },
+     {
+      "label": "LEFT KNEE",
+      "x": 0.4428,
+      "y": 0.7828,
+      "z_index": -1
+     },
+     {
+      "label": "RIGHT KNEE",
+      "x": 0.5744,
+      "y": 0.7334,
+      "z_index": -1
+     },
+     {
+      "label": "LEFT LEG",
+      "x": 0.4404,
+      "y": 0.8932,
+      "z_index": 0
+     },
+     {
+      "label": "RIGHT LEG",
+      "x": 0.5885,
+      "y": 0.8251,
+      "z_index": 0
+     },
+     {
+      "label": "NECK",
+      "x": 0.5297,
+      "y": 0.4115,
+      "z_index": 0
+     }
+    ],
+    "template_id": "mannequin",
+    "seed": 1155,
+    "no_background": true,
+    "write_motion_frames": 6
+   },
+   "request_sha256": "5ad9194e728683be5d6e9f395ab44dc490cfeb0f4888378fcc63928bfe9569b3",
+   "input_sha256": [
+    "b462a355e051a22de7f75c03be5ec7b2b5c51ef2b08a85c8fdbec63c1eeeb140"
+   ],
+   "started_at": "2026-12-20T10:55:24Z",
+   "status": "ok",
+   "output_sha256": [
+    "cedb2161c559a270304d762558d12716129c1062fb45eef02ea34f0fe90f11c6",
+    "4d1fef2c154cac2c7febaf007c5ab2388091bd3f8c7904e6fcc890d195b5fd47",
+    "12824a18b8e3f8dd3a9ea9246f7f3842e8e7196de6b8791337626a8e9e0f4095",
+    "1aa132063f30c341cff23c1e09cf0f27f714a23b57418ee62f95f3c582c79dba",
+    "4639ef8b0685174376435739574484696b6d2cf170b6fdf6afb5c0c3490f57ae",
+    "cbca4a321c4f4cf0023b1d07e68a672cd38fc500eb8d4f7e8f726185c921dba9"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.010072096506754558
+   },
+   "cost_usd": 0.010072,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "0f6ad77e-bf56-4690-88ea-067c8801af23",
+   "wait_s": 39.09,
+   "output_keypoints_sha256": "bdd53d22435ec0df4c66e3c0ea479c0a841705285195ceaede740c7774028224",
+   "elapsed_s": 40.22,
+   "response_keys": [
+    "action",
+    "billing_charged",
+    "billing_usage",
+    "estimated_wait_seconds",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "keypoints",
+    "motion_label",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "idle",
+   "dir": "NW",
+   "hero": "bruno",
+   "seed": 1156,
+   "animator": "skeleton",
+   "variant": "written",
+   "id": "bruno-0032",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-skeleton-v3",
+   "model": "animate-with-skeleton-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "description": "stocky shield knight with a winged silver helmet, cobalt cloak, round blue gold-rimmed buckler on the left forearm and a short sword in the right hand",
+    "action": "idle",
+    "direction": "north-west",
+    "view": "high top-down",
+    "first_frame": {
+     "base64_sha256": "97051251fc7a3dfc104f8bc76679e4fe93ad1d2c93008f4d2bfb276bf3afe765",
+     "type": "base64"
+    },
+    "first_frame_keypoints": [
+     {
+      "label": "NOSE",
+      "x": 0.4952,
+      "y": 0.2652,
+      "z_index": -2
+     },
+     {
+      "label": "LEFT EYE",
+      "x": 0.4376,
+      "y": 0.2422,
+      "z_index": -1
+     },
+     {
+      "label": "RIGHT EYE",
+      "x": 0.5483,
+      "y": 0.2422,
+      "z_index": -1
+     },
+     {
+      "label": "LEFT EAR",
+      "x": 0.3869,
+      "y": 0.2606,
+      "z_index": 0
+     },
+     {
+      "label": "RIGHT EAR",
+      "x": 0.6036,
+      "y": 0.2583,
+      "z_index": 0
+     },
+     {
+      "label": "LEFT SHOULDER",
+      "x": 0.3615,
+      "y": 0.3966,
+      "z_index": -1
+     },
+     {
+      "label": "RIGHT SHOULDER",
+      "x": 0.6428,
+      "y": 0.392,
+      "z_index": -1
+     },
+     {
+      "label": "LEFT ELBOW",
+      "x": 0.3039,
+      "y": 0.5119,
+      "z_index": -2
+     },
+     {
+      "label": "RIGHT ELBOW",
+      "x": 0.6958,
+      "y": 0.5142,
+      "z_index": -2
+     },
+     {
+      "label": "LEFT ARM",
+      "x": 0.2901,
+      "y": 0.6018,
+      "z_index": -2
+     },
+     {
+      "label": "RIGHT ARM",
+      "x": 0.7073,
+      "y": 0.5995,
+      "z_index": -2
+     },
+     {
+      "label": "LEFT HIP",
+      "x": 0.4122,
+      "y": 0.671,
+      "z_index": 0
+     },
+     {
+      "label": "RIGHT HIP",
+      "x": 0.5782,
+      "y": 0.6663,
+      "z_index": 0
+     },
+     {
+      "label": "LEFT KNEE",
+      "x": 0.4169,
+      "y": 0.7609,
+      "z_index": -1
+     },
+     {
+      "label": "RIGHT KNEE",
+      "x": 0.5828,
+      "y": 0.7424,
+      "z_index": -1
+     },
+     {
+      "label": "LEFT LEG",
+      "x": 0.4192,
+      "y": 0.8669,
+      "z_index": 0
+     },
+     {
+      "label": "RIGHT LEG",
+      "x": 0.5851,
+      "y": 0.8323,
+      "z_index": 0
+     },
+     {
+      "label": "NECK",
+      "x": 0.5022,
+      "y": 0.3943,
+      "z_index": 0
+     }
+    ],
+    "template_id": "mannequin",
+    "seed": 1156,
+    "no_background": true,
+    "write_motion_frames": 6
+   },
+   "request_sha256": "b2ab0ebd31e55af0a87e7009acc9ea4d650c3117844f36abae60980c67b41ea8",
+   "input_sha256": [
+    "97051251fc7a3dfc104f8bc76679e4fe93ad1d2c93008f4d2bfb276bf3afe765"
+   ],
+   "started_at": "2026-12-20T10:55:25Z",
+   "status": "ok",
+   "output_sha256": [
+    "3bfebdb8360cf064bf7675be4a4e2a22cb904f1cf4e5cf41caebca9b7e4078bb",
+    "598b03d192a24ee33daf7a9e8204826da8083c4315ba39b046a26bf24c62022b",
+    "013173e5fbaf4344d327277ce4d255a33b80a996dd09fc98876c2d95fdffe5a5",
+    "d9376e5c3598def7a99f9609476ba2fa9d6eb29f019982fad95f4b418d25ee83",
+    "6fd1c916cea441a6e3873dec6cf6d924c7c8babe24426812a06d1f9172bdd641",
+    "1055585a15e9305cba3fe900e8b65ac5dd186ef827a156e16b051ed5b7057334"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.009693952328628963
+   },
+   "cost_usd": 0.009694,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "db96a909-12ea-497f-b0f2-4cace63eb392",
+   "wait_s": 37.17,
+   "output_keypoints_sha256": "5f9a44d91b0cb2d8da5dc5afe87aa3dcbf30c21278a83647757e048fb7335288",
+   "elapsed_s": 40.07,
+   "response_keys": [
+    "action",
+    "billing_charged",
+    "billing_usage",
+    "estimated_wait_seconds",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "keypoints",
+    "motion_label",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "run",
+   "dir": "NE",
+   "hero": "bruno",
+   "seed": 1116,
+   "animator": "text",
+   "id": "bruno-0033",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "e7fa1af7c4b433605c074f3957d1ebd43db096d88e9c655afcbdb0015a1d6122",
+     "type": "base64"
+    },
+    "action": "running in place, facing up-right (north-east, three-quarter back view), seamless loop, feet return to the same ground point, round shield stays on the left forearm, sword stays in the right hand",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1116
+   },
+   "request_sha256": "603d291d8042eed5e714c15fd6b9ef9e026a7b9106b7d65448013eab04c6550d",
+   "input_sha256": [
+    "e7fa1af7c4b433605c074f3957d1ebd43db096d88e9c655afcbdb0015a1d6122"
+   ],
+   "started_at": "2026-12-20T10:56:05Z",
+   "status": "ok",
+   "output_sha256": [
+    "e7fa1af7c4b433605c074f3957d1ebd43db096d88e9c655afcbdb0015a1d6122",
+    "ed23ec7997a2e3c4b76cf665cfa791d8b954aab1ff649a34d340186f5ae5791d",
+    "d70925656f916a4722fdc6298ad1108fc16430ee20f1a40b18357e8a7cf646cc",
+    "7539bfecd893423a7eaf1d9679d85a3b2b79f915210a0b5144427e787762009e",
+    "f158533cf902a2e3f675e3ea3bcb4d6625dce32af969112763355a3bb7c5134d",
+    "312ee83e1ba592d7d2e461dd70c04eb10f2fe020ec24ce075c45d5944a582b69",
+    "50357359b5ce5c19ee105389b0eed22e76b913490ea0f69442d0f844e03638ab",
+    "bfc47cb9322cc44b73d49f8360dfa8d5643e6e0185f695156565c61dca535031",
+    "17519d2109d595294a1195f17ef911f6517a8b2f8d4cb13c628bc576ad730fad"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.013718679951296912
+   },
+   "cost_usd": 0.013719,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "eb15b496-0547-4aa4-b3ad-35fe51f854ad",
+   "wait_s": 29.31,
+   "elapsed_s": 32.39,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "run",
+   "dir": "W",
+   "hero": "bruno",
+   "seed": 1113,
+   "animator": "text",
+   "id": "bruno-0034",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "b462a355e051a22de7f75c03be5ec7b2b5c51ef2b08a85c8fdbec63c1eeeb140",
+     "type": "base64"
+    },
+    "action": "running in place, facing left (west, side view), seamless loop, feet return to the same ground point, round shield stays on the left forearm, sword stays in the right hand",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1113
+   },
+   "request_sha256": "846512f5bb95be97738ac714a6055eb59af00e0e989fe6b2daf7b60c18333ff4",
+   "input_sha256": [
+    "b462a355e051a22de7f75c03be5ec7b2b5c51ef2b08a85c8fdbec63c1eeeb140"
+   ],
+   "started_at": "2026-12-20T10:56:03Z",
+   "status": "ok",
+   "output_sha256": [
+    "b462a355e051a22de7f75c03be5ec7b2b5c51ef2b08a85c8fdbec63c1eeeb140",
+    "b1f85c33ebf7eafe68b13f3a47b4a37022c2b305c10b159d3270276d1ab1aa77",
+    "fd6e52f6425590716f8dbd3b6691e8d3986723dc1115e542b1e9dd688d330d8c",
+    "6f9cc2f69dfa73732d2a83cfcfe4fdb4bce94438adcfce782b3659aa9cdcdcb2",
+    "634420b51069e254955142de68926a6062e83eb6f769baf2ba37e1ff3c7b91ab",
+    "aa3644f41d7e4fb72dab1079aef51536bdaf837137df043db331b94702183d38",
+    "843707d264a7417080180cfc267e173702c7d10b6fa5317f4bab342e044def24",
+    "d4bb821a1721551aa942f1a0478052d31d679228a096d14886db527872f91d1f",
+    "72556aa4816bc41598eceae3e8e383afb573264f3d2ac1310d21451f4de770a1"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.013775772704018486
+   },
+   "cost_usd": 0.013776,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "067c2a34-998a-4523-b2be-a406f346cb4c",
+   "wait_s": 33.06,
+   "elapsed_s": 35.02,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "idle",
+   "dir": "SE",
+   "hero": "bruno",
+   "seed": 1160,
+   "animator": "skeleton",
+   "variant": "written",
+   "id": "bruno-0035",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-skeleton-v3",
+   "model": "animate-with-skeleton-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "description": "stocky shield knight with a winged silver helmet, cobalt cloak, round blue gold-rimmed buckler on the left forearm and a short sword in the right hand",
+    "action": "idle",
+    "direction": "south-east",
+    "view": "high top-down",
+    "first_frame": {
+     "base64_sha256": "0637403199b8cc0d6d6ca0ff04c8fbda5c47a6ee714f238654fd3ed8b5bd86e0",
+     "type": "base64"
+    },
+    "first_frame_keypoints": [
+     {
+      "label": "NOSE",
+      "x": 0.5347,
+      "y": 0.3734,
+      "z_index": 0
+     },
+     {
+      "label": "LEFT EYE",
+      "x": 0.5911,
+      "y": 0.3305,
+      "z_index": -1
+     },
+     {
+      "label": "RIGHT EYE",
+      "x": 0.4782,
+      "y": 0.3282,
+      "z_index": -1
+     },
+     {
+      "label": "LEFT EAR",
+      "x": 0.625,
+      "y": 0.283,
+      "z_index": -2
+     },
+     {
+      "label": "RIGHT EAR",
+      "x": 0.3856,
+      "y": 0.2718,
+      "z_index": -2
+     },
+     {
+      "label": "LEFT SHOULDER",
+      "x": 0.6702,
+      "y": 0.3937,
+      "z_index": -1
+     },
+     {
+      "label": "RIGHT SHOULDER",
+      "x": 0.3495,
+      "y": 0.4208,
+      "z_index": -1
+     },
+     {
+      "label": "LEFT ELBOW",
+      "x": 0.7154,
+      "y": 0.5202,
+      "z_index": 0
+     },
+     {
+      "label": "RIGHT ELBOW",
+      "x": 0.2998,
+      "y": 0.5676,
+      "z_index": 0
+     },
+     {
+      "label": "LEFT ARM",
+      "x": 0.7537,
+      "y": 0.606,
+      "z_index": 0
+     },
+     {
+      "label": "RIGHT ARM",
+      "x": 0.2931,
+      "y": 0.685,
+      "z_index": 0
+     },
+     {
+      "label": "LEFT HIP",
+      "x": 0.6002,
+      "y": 0.6399,
+      "z_index": -1
+     },
+     {
+      "label": "RIGHT HIP",
+      "x": 0.4285,
+      "y": 0.6511,
+      "z_index": -1
+     },
+     {
+      "label": "LEFT KNEE",
+      "x": 0.6453,
+      "y": 0.7415,
+      "z_index": 0
+     },
+     {
+      "label": "RIGHT KNEE",
+      "x": 0.3879,
+      "y": 0.7595,
+      "z_index": 0
+     },
+     {
+      "label": "LEFT LEG",
+      "x": 0.6182,
+      "y": 0.8115,
+      "z_index": -1
+     },
+     {
+      "label": "RIGHT LEG",
+      "x": 0.3743,
+      "y": 0.8363,
+      "z_index": -1
+     },
+     {
+      "label": "NECK",
+      "x": 0.5098,
+      "y": 0.4073,
+      "z_index": -1
+     }
+    ],
+    "template_id": "mannequin",
+    "seed": 1160,
+    "no_background": true,
+    "write_motion_frames": 6
+   },
+   "request_sha256": "332c23b7beb119a0d34434df590e4b9e55dbdbb4671936f9a5b2f3cb5a190912",
+   "input_sha256": [
+    "0637403199b8cc0d6d6ca0ff04c8fbda5c47a6ee714f238654fd3ed8b5bd86e0"
+   ],
+   "started_at": "2026-12-20T10:56:03Z",
+   "status": "ok",
+   "output_sha256": [
+    "f4fb30b30a802b2964ecd13858a3f2bbeba768380bb00b990593bc5319601541",
+    "334d2abdc889f361a80759db0aad6a1b41ba6cc1e5fbe9ae01ce4a866ed480df",
+    "77a703a4f25b6c7b636e39c39b3841ff69f6a25728b548cf63b81a2eb57cd34b",
+    "2eb04f98b0fd944e6ab1ffeb681d653e4f247e8182b4235c7f1d3aa3eda8a327",
+    "237b5585bc985921767b4ccd0ff4dea5cdd071d27e55fb46e5cd5336ae09b11f",
+    "98b86d26d467b880f5f2c13fdade910177bb734700a4c3cab2f0eea325dfc6f4"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.009771422717306348
+   },
+   "cost_usd": 0.009771,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "b5c2fbc8-f8ae-46db-b3ad-63e2ca3f785b",
+   "wait_s": 34.3,
+   "output_keypoints_sha256": "b7163e825dce7d1d3db808cb8e3cbeab3cb768216e2b353ba9cb94512ec6a627",
+   "elapsed_s": 35.46,
+   "response_keys": [
+    "action",
+    "billing_charged",
+    "billing_usage",
+    "estimated_wait_seconds",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "keypoints",
+    "motion_label",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "run",
+   "dir": "NW",
+   "hero": "bruno",
+   "seed": 1114,
+   "animator": "text",
+   "id": "bruno-0036",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "97051251fc7a3dfc104f8bc76679e4fe93ad1d2c93008f4d2bfb276bf3afe765",
+     "type": "base64"
+    },
+    "action": "running in place, facing up-left (north-west, three-quarter back view), seamless loop, feet return to the same ground point, round shield stays on the left forearm, sword stays in the right hand",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1114
+   },
+   "request_sha256": "285e22a3d47706434a2607f942799fd46427c8198d5bd967de487741d0436f2e",
+   "input_sha256": [
+    "97051251fc7a3dfc104f8bc76679e4fe93ad1d2c93008f4d2bfb276bf3afe765"
+   ],
+   "started_at": "2026-12-20T10:56:04Z",
+   "status": "ok",
+   "output_sha256": [
+    "97051251fc7a3dfc104f8bc76679e4fe93ad1d2c93008f4d2bfb276bf3afe765",
+    "35f3e69aae3a9efdca45fb19ac9c8a2a3281b9c91b0955372cfa2fb245656539",
+    "0a3f8f1554a12069a8403b3e3cb2ded1fb9bfc9701b36929f7092db864f5ec41",
+    "b3c8264723ce1827192e9fc2cb214e562bc57680146b8e88ddd59004e8c268ce",
+    "03fde3438a81304f9b97c71f14df4a70c917490fb761d70846779af10f86f1d2",
+    "a6af201607ede4fada60c34f42976820ebdfb8444fbfc7e5c3549ce11d656a6c",
+    "58859d39ce7985f1bb58848bdd959ed87744713c26a8236a96bf52d5be25f1ac",
+    "0f657a6cfc3cdf6156a67dd0fd645b4150b020f98d51237099d40c92820fa880",
+    "ac3b5de66dea8b36175bb76caa86df4de57375b33518cb3ddc9ccebaa8add8ae"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.0139392006860839
+   },
+   "cost_usd": 0.013939,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "8dbcc55f-6db5-46b8-ad15-eb7b41d1b7f9",
+   "wait_s": 38.52,
+   "elapsed_s": 40.46,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "run",
+   "dir": "E",
+   "hero": "bruno",
+   "seed": 1117,
+   "animator": "text",
+   "id": "bruno-0037",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "60764ced489eeac1f3621dc60e6607b96b87b9584b05ac4b08b02ebeb45a7b41",
+     "type": "base64"
+    },
+    "action": "running in place, facing right (east, side view), seamless loop, feet return to the same ground point, round shield stays on the left forearm, sword stays in the right hand",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1117
+   },
+   "request_sha256": "c66c74999c4065c708fff450b10fe0dd3e914d7623e78f600c6773c8e6c75ddc",
+   "input_sha256": [
+    "60764ced489eeac1f3621dc60e6607b96b87b9584b05ac4b08b02ebeb45a7b41"
+   ],
+   "started_at": "2026-12-20T10:56:37Z",
+   "status": "ok",
+   "output_sha256": [
+    "60764ced489eeac1f3621dc60e6607b96b87b9584b05ac4b08b02ebeb45a7b41",
+    "013550d0ac6744d533459cd07d39ffc87d9aca4607881679bf2584ab8361ffc1",
+    "6b7bb095a5fad827829ed4b03a1afeb5072bb32eb9f34894b7a00157c49eb253",
+    "2734f8eb8a4a5f9240ada2034cd925c47e966335fd9aa4a40d552ca4f4951c4b",
+    "a98a8a860f4ab0c4794cb57cfa6a90b710cd818a7545aa1402f50c0e76829737",
+    "53689057a11d678921195803e53a964d9dd6501754e14026eb079b2e83a7c396",
+    "3f837ad1808575adef62d50aa9532a178dde49c9dc8f1c236d2a6f4a8fcdeb72",
+    "1ce9beee8eb0952b272c66366cf932e158f12e834f0b77dfc45e7e88c7f804d5",
+    "08367556848fa6c4ac363aa64e1117f6c21d419c42eb395aa72318b51f6dc5f6"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.01431651308801439
+   },
+   "cost_usd": 0.014317,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "f897b34f-64d5-4a92-aa60-d07c8ea4caa2",
+   "wait_s": 32.55,
+   "elapsed_s": 33.75,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "run",
+   "dir": "SE",
+   "hero": "bruno",
+   "seed": 1118,
+   "animator": "text",
+   "id": "bruno-0038",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "0637403199b8cc0d6d6ca0ff04c8fbda5c47a6ee714f238654fd3ed8b5bd86e0",
+     "type": "base64"
+    },
+    "action": "running in place, facing down-right (south-east, three-quarter front view), seamless loop, feet return to the same ground point, round shield stays on the left forearm, sword stays in the right hand",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1118
+   },
+   "request_sha256": "a20e076172adca9ec4a2a95e56d8439a71ca2108f0ed43c30059b5275a7abcf9",
+   "input_sha256": [
+    "0637403199b8cc0d6d6ca0ff04c8fbda5c47a6ee714f238654fd3ed8b5bd86e0"
+   ],
+   "started_at": "2026-12-20T10:56:38Z",
+   "status": "ok",
+   "output_sha256": [
+    "0637403199b8cc0d6d6ca0ff04c8fbda5c47a6ee714f238654fd3ed8b5bd86e0",
+    "b132b48217ec5d04f65bf4309959015da1d83d5e3768d072e2afca76ca54f1b9",
+    "50e6496789781d6f5f5eb0ee2cdc575fb7c86c9899f6bfaedcf75e002d5860aa",
+    "b35ef5ff3944e9097764e11ff0dc0c700bba05bcc53f1c8dd1234e045dee9398",
+    "4241a9fe18ab93e355438d126e573247a9e9a91ee7cc2ae2045d356c7231b114",
+    "cc6b973204eb54329d90b29e7d8bee150ed7b4ca3807e6d4e48535e53cace222",
+    "c26f3bf07ac4220f03d44c96fc7cdffd24a750adac4875f28c838dbedb8d9b21",
+    "c0246aea761242130e146e7d4beb0ea668d27506758f3f4243e0a6578e9e2501",
+    "28b2e28f666c706b325a93ecc98cd864089d9b378e37aa52bdc64c85b27bc6ab"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.013949855506420136
+   },
+   "cost_usd": 0.01395,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "977a6935-11d1-408e-8539-7294f0829161",
+   "wait_s": 42.11,
+   "elapsed_s": 44.26,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "attack",
+   "dir": "SW",
+   "hero": "bruno",
+   "seed": 1120,
+   "animator": "text",
+   "id": "bruno-0039",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "debf562bae18fbf6704b0efcf8a3039dca3b54c58d3c41aec0d82240d7e2b5d3",
+     "type": "base64"
+    },
+    "action": "slashes the short sword in his right hand forward, round shield kept on the left forearm, facing down-left (south-west, three-quarter front view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1120
+   },
+   "request_sha256": "baf5c01a04d36f4b9edcf8365a94a306073f6999d4b3a56726ebb495f1d36d99",
+   "input_sha256": [
+    "debf562bae18fbf6704b0efcf8a3039dca3b54c58d3c41aec0d82240d7e2b5d3"
+   ],
+   "started_at": "2026-12-20T10:56:45Z",
+   "status": "ok",
+   "output_sha256": [
+    "debf562bae18fbf6704b0efcf8a3039dca3b54c58d3c41aec0d82240d7e2b5d3",
+    "f3ee57824207c590955c075fd41b4223d509cb538ba43a64864e4083a9f2f1d5",
+    "a4fe8ccef039207d3e85c8c319dfda6217bf178af953ec987ae15f73af8a8727",
+    "22a50e9959cdb86390fed3111c7c324082317a82d569af370b3ca16cedab626d",
+    "fdbb73ed9f1f7e19194e0ac30e6cde2860a63c01c1f79cd2ba9b0915b3348699",
+    "fa3db5027a25f216bfa36a55f83b4f5607c99083eadfe52449d6e55c28b554c0",
+    "54c2889bf2fcd9bc196f9f3b367144ea8b58a825e88a64ae23c74f12ac3dcf4e",
+    "62ccbc1debededd4062bbeb08d7cb0c356f94046a89875931a774cc2c1f8d900",
+    "3cf9940b7ed8cf31b969b132d2a6e5bd6aeb56b61b5e71b79d5269b900af81cf"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.014754561007022857
+   },
+   "cost_usd": 0.014755,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "29d0d074-3721-45a9-9a85-93fe7d27a9d7",
+   "wait_s": 39.39,
+   "elapsed_s": 41.54,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "attack",
+   "dir": "S",
+   "hero": "bruno",
+   "seed": 1119,
+   "animator": "text",
+   "id": "bruno-0040",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "35b6de699506c3475849e16c5cc4232f033db7bc11191253da961a46bba5d29d",
+     "type": "base64"
+    },
+    "action": "slashes the short sword in his right hand forward, round shield kept on the left forearm, facing the viewer (south), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1119
+   },
+   "request_sha256": "b85a6640e825d96ed472bbd7febf54ec27f0b37a1a652dcf61d240d28857697d",
+   "input_sha256": [
+    "35b6de699506c3475849e16c5cc4232f033db7bc11191253da961a46bba5d29d"
+   ],
+   "started_at": "2026-12-20T10:56:39Z",
+   "status": "ok",
+   "output_sha256": [
+    "35b6de699506c3475849e16c5cc4232f033db7bc11191253da961a46bba5d29d",
+    "9d5600be28331e04b4acab0284418fe5e8669b7224bb5f2f4f169f55cad5009b",
+    "159d492e5274eb8addbf92f56c019228f1ff5cf26bfe30829bf41de8ee4305e4",
+    "723c2d69179448c41d98ec5d7dbd17db6bd81a00ad78c4ea3ae8533c9c6bfddd",
+    "8ba2f1360af985942d850c6e2644c1df1f74b3a2bda3efe590db5f831d550abb",
+    "1ecf473c5fb30b4e5f9e75a462efa09b6f849554da9248ef6a1091e085be6218",
+    "2ec00b4da1f635003af09c5159a37a14cc6e484f57c29195536fb1547ad6ec93",
+    "78aa8d911e99291e939d5bb6f4772c68d1cabde16fddd0f46eb0702ab739f6c6",
+    "ab53869e55944fbe103cfb0b5ee4f8bb8d344d5d1f1d600992379e79473ef552"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.02034429248836305
+   },
+   "cost_usd": 0.020344,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "fc0c6dd6-d1c7-483f-a957-bfd92bf1e348",
+   "wait_s": 64.64,
+   "elapsed_s": 65.84,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "attack",
+   "dir": "W",
+   "hero": "bruno",
+   "seed": 1121,
+   "animator": "text",
+   "id": "bruno-0041",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "b462a355e051a22de7f75c03be5ec7b2b5c51ef2b08a85c8fdbec63c1eeeb140",
+     "type": "base64"
+    },
+    "action": "slashes the short sword in his right hand forward, round shield kept on the left forearm, facing left (west, side view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1121
+   },
+   "request_sha256": "d7fecd8a6b78f46f052348a6126bbd96c1b5546e54388821b0923a5391ed2b31",
+   "input_sha256": [
+    "b462a355e051a22de7f75c03be5ec7b2b5c51ef2b08a85c8fdbec63c1eeeb140"
+   ],
+   "started_at": "2026-12-20T10:57:11Z",
+   "status": "ok",
+   "output_sha256": [
+    "b462a355e051a22de7f75c03be5ec7b2b5c51ef2b08a85c8fdbec63c1eeeb140",
+    "65d9ce256446e537fb57df5d4a42131be905d48b94dc424caf7cad1283a1ad5e",
+    "e06f2933568b9f2fa68a7e40299889d06ffef686e6502c687f760963b70d3e8e",
+    "96ead917c682cb126e4fe80669f180138e11cef6527a26475732aa2cde08a465",
+    "94e98de219f4537cdf1662e97386298b707c891a31e6c0b55fb049559d91cb20",
+    "9e3797babc0923d8e626c88edcb98dcf88f8297ab93480dd0b0f6837072690fe",
+    "747ea611abd2241825b35a527d74d8f5aedd1258ef3615458323b3ca8b7fbd97",
+    "452c5d7d64330a6c369d25843e5a7432ea106eb22d57c6b4e1a0c4b0a5eb57ad",
+    "87813d81b6c870685ed7a97448a4702edfbfb6017857193b24054ab79aec9f8a"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.014292777286635505
+   },
+   "cost_usd": 0.014293,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "ac3c5d48-922d-4029-aa79-25e3e5f47fe6",
+   "wait_s": 37.21,
+   "elapsed_s": 39.09,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "attack",
+   "dir": "N",
+   "hero": "bruno",
+   "seed": 1123,
+   "animator": "text",
+   "id": "bruno-0042",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "03c604fd2b6d4ee378b20c6f30229efc46169ed61bbbcbfbe731e68de4af62d5",
+     "type": "base64"
+    },
+    "action": "slashes the short sword in his right hand forward, round shield kept on the left forearm, facing away from the viewer (north, back view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1123
+   },
+   "request_sha256": "5aa3390f911dc2b4376540cd3871e8dadb82653d773925f9a7667048dc5ad00d",
+   "input_sha256": [
+    "03c604fd2b6d4ee378b20c6f30229efc46169ed61bbbcbfbe731e68de4af62d5"
+   ],
+   "started_at": "2026-12-20T10:57:26Z",
+   "status": "ok",
+   "output_sha256": [
+    "03c604fd2b6d4ee378b20c6f30229efc46169ed61bbbcbfbe731e68de4af62d5",
+    "e5686fb1838d511e19eda72372a40bf5334694da6f72e921746a6a04a36653b8",
+    "cc879b37f04adcffe5997e708fc2ffb1fb2bbf9f775beca9219146f1eb5e9c33",
+    "7d6b20dbfc9da26bfaf10848d6679a5bd43bd58a89d9f228057178f854b9b452",
+    "9815231592e3c67a0d9a734022aa05e10632093525b64eb04e11afb66fd1dbf8",
+    "f8846a2023b98753099bf6c122837e965b98dd33ac9931ac3cabb8fe51e992a6",
+    "472c38f5f990870f68275cba63381219032a413c717b5737b6bbeaec46f3e2ab",
+    "3e1be81caf58799a8e94b802c8640dcc2b8a0a4a74a4a4f54443f6de09eccc35",
+    "1f94eb1de114216714669efc93ce251deeab9b93d46b1b174b589b95be53e6b6"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.014197305401166281
+   },
+   "cost_usd": 0.014197,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "037b8861-dbd4-4fa6-a8c8-9786555b91d8",
+   "wait_s": 30.82,
+   "elapsed_s": 32.24,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "attack",
+   "dir": "NW",
+   "hero": "bruno",
+   "seed": 1122,
+   "animator": "text",
+   "id": "bruno-0043",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "97051251fc7a3dfc104f8bc76679e4fe93ad1d2c93008f4d2bfb276bf3afe765",
+     "type": "base64"
+    },
+    "action": "slashes the short sword in his right hand forward, round shield kept on the left forearm, facing up-left (north-west, three-quarter back view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1122
+   },
+   "request_sha256": "dd7b3e621a8211721aa81287f2c0426e131190137eec39f1a23d3641893ce200",
+   "input_sha256": [
+    "97051251fc7a3dfc104f8bc76679e4fe93ad1d2c93008f4d2bfb276bf3afe765"
+   ],
+   "started_at": "2026-12-20T10:57:22Z",
+   "status": "ok",
+   "output_sha256": [
+    "97051251fc7a3dfc104f8bc76679e4fe93ad1d2c93008f4d2bfb276bf3afe765",
+    "06270a06fbc387a35a9366152391bc345fe50690830a1049f0c05644fab88448",
+    "7d400c1d3f0db9f91c421e5134f7f455280033dbe84c25e24dbc1018846af1b1",
+    "346809c5cdf6384601fc820315d412230f6358a70c6259938add5086fdc67655",
+    "b947b34f7981af8f0bf71f7d8143f9dd861adcbeecc0d0aea2b3b46d8ada33e0",
+    "efea16f59266429788cc5a4f996f13d2870980fca32c1ea129f7b45a05ddfb79",
+    "6ecca784a0bd1f024e6e97865443ee278d09815872ea8b9b939d571fa4277528",
+    "d0eb46e2e2c7171710c9fbaf49bc5a9ae3763d883ab763d02b069f9c83d90653",
+    "4dee296190871ca92fa1a51e10be99c70bc8ab75c5ec4c27111a03d1524f1ead"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.015350659522745344
+   },
+   "cost_usd": 0.015351,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "8736ae3b-ef5f-4d4a-a306-91cc104544aa",
+   "wait_s": 41.26,
+   "elapsed_s": 43.24,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "attack",
+   "dir": "NE",
+   "hero": "bruno",
+   "seed": 1124,
+   "animator": "text",
+   "id": "bruno-0044",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "e7fa1af7c4b433605c074f3957d1ebd43db096d88e9c655afcbdb0015a1d6122",
+     "type": "base64"
+    },
+    "action": "slashes the short sword in his right hand forward, round shield kept on the left forearm, facing up-right (north-east, three-quarter back view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1124
+   },
+   "request_sha256": "fdef28fc32e4dcae2de3782f9eabe6fb2922d18442cb558df4a8738c15be4669",
+   "input_sha256": [
+    "e7fa1af7c4b433605c074f3957d1ebd43db096d88e9c655afcbdb0015a1d6122"
+   ],
+   "started_at": "2026-12-20T10:57:45Z",
+   "status": "ok",
+   "output_sha256": [
+    "e7fa1af7c4b433605c074f3957d1ebd43db096d88e9c655afcbdb0015a1d6122",
+    "1843341c5139ce9b2e020c947650fcf780d840b64c41c543e71e60fa017f5f6f",
+    "eaadbab7ac17e9715f500b19bd9a34838c05b6db26174f213aab4302ade1690e",
+    "b2505e52db8bef8919108224d601e614b4daedca78569d10dcc2a20bd57dbb7e",
+    "f41bfe5a773a00e5cb61fc0e3b260449b50487621a53a6628c744783c96aa63d",
+    "abc6e426f6f43d92ea4d1141788be49b76eb17ceda64896b681e7942a11869e3",
+    "a94a1a1045998c47e4dedde0224753bf1eb8fbc2e04f96554bb3e7a7dede508b",
+    "6331befd41d63a8023de256af7e2a45208480a3e73afd4328050f17e7c354bad",
+    "748c63ec3b0c4881ebe72a6029122e2be072d52f8fa2afc8ac3d59640557d684"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.014057049214839936
+   },
+   "cost_usd": 0.014057,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "0997b10b-5d8b-4d78-9102-2c117d1849cb",
+   "wait_s": 28.48,
+   "elapsed_s": 29.74,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "attack",
+   "dir": "E",
+   "hero": "bruno",
+   "seed": 1125,
+   "animator": "text",
+   "id": "bruno-0045",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "60764ced489eeac1f3621dc60e6607b96b87b9584b05ac4b08b02ebeb45a7b41",
+     "type": "base64"
+    },
+    "action": "slashes the short sword in his right hand forward, round shield kept on the left forearm, facing right (east, side view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1125
+   },
+   "request_sha256": "2e847fb4e23119c688451782d7a6dbd9e00e5b4bee3a7dc5930fc365202bfa12",
+   "input_sha256": [
+    "60764ced489eeac1f3621dc60e6607b96b87b9584b05ac4b08b02ebeb45a7b41"
+   ],
+   "started_at": "2026-12-20T10:57:50Z",
+   "status": "ok",
+   "output_sha256": [
+    "60764ced489eeac1f3621dc60e6607b96b87b9584b05ac4b08b02ebeb45a7b41",
+    "53e6e28f7beaf67a16e52952015d264a4b0fd4a0d2294a6081f8974d1c8a25a9",
+    "a057d9ba29d97a8124d7b458f52110c1192a9897a9e51ccde78789e1a2641038",
+    "3e43ef7902ad652f4cbf4c921102220ca2b7a063c33ea76d3d5bb49609422ad8",
+    "1bab9390e25a7bab5642892ea2ca8a6802d439cd56e0f2cf32ca3e69f9581417",
+    "c107dae2a77e01acd9a4540228c58fca4e7de86a7ffa12e1b7ee938c93724d30",
+    "ee8451b8c0374ae58bcdb6c94535ac9286e3c35b69fadfb6f73da5a1ec360354",
+    "118dabdecf0d91b9eb73b653e1ec0396d150376728bc350298118420629aafa9",
+    "c75e1f54fe0deeb2d68b78433579ad29ba49272c04890bb259f2c45a2e805d3f"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.01444877310593923
+   },
+   "cost_usd": 0.014449,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "9cd35a2c-991b-46c0-b2af-4bd0b97add04",
+   "wait_s": 36.92,
+   "elapsed_s": 37.87,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "hit",
+   "dir": "S",
+   "hero": "bruno",
+   "seed": 1127,
+   "animator": "text",
+   "id": "bruno-0046",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "35b6de699506c3475849e16c5cc4232f033db7bc11191253da961a46bba5d29d",
+     "type": "base64"
+    },
+    "action": "flinches back from a hit, facing the viewer (south), feet planted, recovers to the stance, round shield stays on the left forearm, sword stays in the right hand",
+    "frame_count": 4,
+    "no_background": true,
+    "seed": 1127
+   },
+   "request_sha256": "269f0256f4d1d84327b3ea17ce39cb7c8dc5a79b8534674054a445b90c50631a",
+   "input_sha256": [
+    "35b6de699506c3475849e16c5cc4232f033db7bc11191253da961a46bba5d29d"
+   ],
+   "started_at": "2026-12-20T10:58:06Z",
+   "status": "ok",
+   "output_sha256": [
+    "35b6de699506c3475849e16c5cc4232f033db7bc11191253da961a46bba5d29d",
+    "ac9b37ed21eab1a0f2b0cbf8f26f854d01aafe2fa2f0a1bea5011f720e07bf32",
+    "9a31c21cdce8483c27d0eb04776ce290d530b9a0829daa8502b4a4967b525a33",
+    "f958764a12738a13abe867c7a04954b5586e1d06d8c3c025d80cf8ebcb219023",
+    "f7c0c5e2cca6ac1a4959b6e03ebe13c555b2288f50e94a5e8a9ccfe1e9ea308e"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.013089818206098345
+   },
+   "cost_usd": 0.01309,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "fb149d8e-722f-45f7-bed2-5012c09a62c2",
+   "wait_s": 23.17,
+   "elapsed_s": 24.95,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "attack",
+   "dir": "SE",
+   "hero": "bruno",
+   "seed": 1126,
+   "animator": "text",
+   "id": "bruno-0047",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "0637403199b8cc0d6d6ca0ff04c8fbda5c47a6ee714f238654fd3ed8b5bd86e0",
+     "type": "base64"
+    },
+    "action": "slashes the short sword in his right hand forward, round shield kept on the left forearm, facing down-right (south-east, three-quarter front view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1126
+   },
+   "request_sha256": "c3d58cfa5bc00f1b0b1c9d150c82f43e47b65fe2889a452b2bbc0271595fbc47",
+   "input_sha256": [
+    "0637403199b8cc0d6d6ca0ff04c8fbda5c47a6ee714f238654fd3ed8b5bd86e0"
+   ],
+   "started_at": "2026-12-20T10:57:58Z",
+   "status": "ok",
+   "output_sha256": [
+    "0637403199b8cc0d6d6ca0ff04c8fbda5c47a6ee714f238654fd3ed8b5bd86e0",
+    "2f0939e2c235810ee01e36268145bcf75a9ed3753b1daac766a42854c8420cd9",
+    "1f404a9c309b6ff4cfb55def5c59a86d16fb087692e66dc1be002ce524491924",
+    "f8c6f3aea789ef9128c1993a440f383bb786220959874cc8eee82b539c03bc82",
+    "ab3e0daaa724e0824bfcfa3badeda6fe1014b2a7ea35176fdf54274d2ffb4325",
+    "9e8998e8162e76041bd07ed00430b102c2fc671a47057071bdd52087ce600a30",
+    "1089d54a7bba9853b75819a013db13f02c4ecb453a2776ca665f1584a5e5d28d",
+    "3d65e5c8ec582f0004573e96ea81b4e671e2f99dd02b07f4db96dc5b1b23a78e",
+    "ebbb9bb407c99b8666683e9bed657f3308f373d453b8702f87b9d75002141ca4"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.013818160467677646
+   },
+   "cost_usd": 0.013818,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "a4126bb8-fefb-49db-a74c-caf2fbba33b9",
+   "wait_s": 31.04,
+   "elapsed_s": 33.32,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "hit",
+   "dir": "SW",
+   "hero": "bruno",
+   "seed": 1128,
+   "animator": "text",
+   "id": "bruno-0048",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "debf562bae18fbf6704b0efcf8a3039dca3b54c58d3c41aec0d82240d7e2b5d3",
+     "type": "base64"
+    },
+    "action": "flinches back from a hit, facing down-left (south-west, three-quarter front view), feet planted, recovers to the stance, round shield stays on the left forearm, sword stays in the right hand",
+    "frame_count": 4,
+    "no_background": true,
+    "seed": 1128
+   },
+   "request_sha256": "51c5127a592fc3c70c67e0ea26b929221ea87d65a89cfe25efe67c27a32d0f25",
+   "input_sha256": [
+    "debf562bae18fbf6704b0efcf8a3039dca3b54c58d3c41aec0d82240d7e2b5d3"
+   ],
+   "started_at": "2026-12-20T10:58:14Z",
+   "status": "ok",
+   "output_sha256": [
+    "debf562bae18fbf6704b0efcf8a3039dca3b54c58d3c41aec0d82240d7e2b5d3",
+    "6d2a34dc407ea47bc5465ff7bd81d844e23575c5fac13979aca8279e7ef36d21",
+    "d2455de80a3b14922e2bd6af4cd9592549a88df756d33391bf437a50db45c6d2",
+    "2cff7781401935937e15fc1219cca4e3cd6fe663820cc0d6b92e74c3e8c05a06",
+    "fcfc89a30d4795b06a541c0cc6e20a7ab0df868a182fdff2881bc26af87ea683"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.015341207491026985
+   },
+   "cost_usd": 0.015341,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "81ff1606-2468-4bf0-bd78-aa7a75449bd3",
+   "wait_s": 32.42,
+   "elapsed_s": 34.14,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "hit",
+   "dir": "W",
+   "hero": "bruno",
+   "seed": 1129,
+   "animator": "text",
+   "id": "bruno-0049",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "b462a355e051a22de7f75c03be5ec7b2b5c51ef2b08a85c8fdbec63c1eeeb140",
+     "type": "base64"
+    },
+    "action": "flinches back from a hit, facing left (west, side view), feet planted, recovers to the stance, round shield stays on the left forearm, sword stays in the right hand",
+    "frame_count": 4,
+    "no_background": true,
+    "seed": 1129
+   },
+   "request_sha256": "3ea64b7c0a179b2b2d4b3c5aa85649fd486ea3d3f11fcc1b81539fa292fe239b",
+   "input_sha256": [
+    "b462a355e051a22de7f75c03be5ec7b2b5c51ef2b08a85c8fdbec63c1eeeb140"
+   ],
+   "started_at": "2026-12-20T10:58:28Z",
+   "status": "ok",
+   "output_sha256": [
+    "b462a355e051a22de7f75c03be5ec7b2b5c51ef2b08a85c8fdbec63c1eeeb140",
+    "231f086c1db3a03fede3b086273d454d62ec76a131a3109fe3b85e1eed2825d5",
+    "5e4f0cfacc76b7354de7db3adc82ad6158ab2fe50a8dc709a8d3c26cf917f746",
+    "cab3a824419616af1b93cfd7e67f2b5cd1de499279f620e8846fc7fe118d5697",
+    "a55b0a26209817d80d13e3d81343a0988afd4cab6ed10fe13dd04a4faac37a74"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.013057285567124684
+   },
+   "cost_usd": 0.013057,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "ad1f11a1-6d18-4aed-b264-8f169729ed01",
+   "wait_s": 21.88,
+   "elapsed_s": 23.1,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "hit",
+   "dir": "NW",
+   "hero": "bruno",
+   "seed": 1130,
+   "animator": "text",
+   "id": "bruno-0050",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "97051251fc7a3dfc104f8bc76679e4fe93ad1d2c93008f4d2bfb276bf3afe765",
+     "type": "base64"
+    },
+    "action": "flinches back from a hit, facing up-left (north-west, three-quarter back view), feet planted, recovers to the stance, round shield stays on the left forearm, sword stays in the right hand",
+    "frame_count": 4,
+    "no_background": true,
+    "seed": 1130
+   },
+   "request_sha256": "e238d73f8e320cb59a4e480a323b0c66a56e25859fd0c9171c5a3ea4de72d921",
+   "input_sha256": [
+    "97051251fc7a3dfc104f8bc76679e4fe93ad1d2c93008f4d2bfb276bf3afe765"
+   ],
+   "started_at": "2026-12-20T10:58:31Z",
+   "status": "ok",
+   "output_sha256": [
+    "97051251fc7a3dfc104f8bc76679e4fe93ad1d2c93008f4d2bfb276bf3afe765",
+    "57d10229acf5f18d29d5deabefe680f3193a1cf9acea9697135136e9f91639a9",
+    "8234047147d4c28132b5a3a8fcf2d7b1fdc27b44a221fdf785d42c334af129fc",
+    "43cc1803d06f84e31e43c518593d787d0d9aecbaa750e0bcfed9b72513a250f3",
+    "fc9dfc520a35b1ccb6d38fb7bdaf52a9d62da2194cedc0ed3eee1e727e918344"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.012939330505000221
+   },
+   "cost_usd": 0.012939,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "997fb688-b5e1-448f-801b-6df7b2a895cd",
+   "wait_s": 22.7,
+   "elapsed_s": 26.89,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "hit",
+   "dir": "N",
+   "hero": "bruno",
+   "seed": 1131,
+   "animator": "text",
+   "id": "bruno-0051",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "03c604fd2b6d4ee378b20c6f30229efc46169ed61bbbcbfbe731e68de4af62d5",
+     "type": "base64"
+    },
+    "action": "flinches back from a hit, facing away from the viewer (north, back view), feet planted, recovers to the stance, round shield stays on the left forearm, sword stays in the right hand",
+    "frame_count": 4,
+    "no_background": true,
+    "seed": 1131
+   },
+   "request_sha256": "adc47c8460ac45a308636a156657e69b1c707aa32a364a584ab59a5934143418",
+   "input_sha256": [
+    "03c604fd2b6d4ee378b20c6f30229efc46169ed61bbbcbfbe731e68de4af62d5"
+   ],
+   "started_at": "2026-12-20T10:58:32Z",
+   "status": "ok",
+   "output_sha256": [
+    "03c604fd2b6d4ee378b20c6f30229efc46169ed61bbbcbfbe731e68de4af62d5",
+    "5793096b7723004ff1949a814493dece11e5d6a46e6588ff0a2661bdea51a470",
+    "953801ebd6cc426833f79afed2d58c3d7bde6d34feda670e9a3c08f603b33443",
+    "975d3c7be5dde92131dce2d5d0bf26b3ae81e52e9f66c97a9faf973d226d88d0",
+    "4f804e2a2f5b9e7593a9f7238807410a91c0efc88bc451d5ce8725f9ee6f0f29"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.012879507475429111
+   },
+   "cost_usd": 0.01288,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "0a30793e-8ebe-430a-920a-8f9039e51f92",
+   "wait_s": 27.21,
+   "elapsed_s": 29.2,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "hit",
+   "dir": "E",
+   "hero": "bruno",
+   "seed": 1133,
+   "animator": "text",
+   "id": "bruno-0052",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "60764ced489eeac1f3621dc60e6607b96b87b9584b05ac4b08b02ebeb45a7b41",
+     "type": "base64"
+    },
+    "action": "flinches back from a hit, facing right (east, side view), feet planted, recovers to the stance, round shield stays on the left forearm, sword stays in the right hand",
+    "frame_count": 4,
+    "no_background": true,
+    "seed": 1133
+   },
+   "request_sha256": "df083915128af05c5e2c398e01c8e97cdf67b7a73c17b799f7751b77d60761eb",
+   "input_sha256": [
+    "60764ced489eeac1f3621dc60e6607b96b87b9584b05ac4b08b02ebeb45a7b41"
+   ],
+   "started_at": "2026-12-20T10:58:51Z",
+   "status": "ok",
+   "output_sha256": [
+    "60764ced489eeac1f3621dc60e6607b96b87b9584b05ac4b08b02ebeb45a7b41",
+    "2dd7802f72111a3a4e82961abd36cda124f5037dab488e65fb0ccd85521c41fd",
+    "dbce9b1615873edea35c99febf2f0da611a960ef4d2a9f03ff46166377c5380c",
+    "ef1e01031c5a1abdb5b5f3b10399013ef5af63c2d5ff8dd1aa0fcbd9a01c41e3",
+    "5600b404a507d89c2d091224727fceed035e200544a09b040b8b6d4987ec2eb2"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.012495698855982887
+   },
+   "cost_usd": 0.012496,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "eb69dd26-5d00-485f-9fdd-91a68b6d650d",
+   "wait_s": 20.11,
+   "elapsed_s": 21.24,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "hit",
+   "dir": "NE",
+   "hero": "bruno",
+   "seed": 1132,
+   "animator": "text",
+   "id": "bruno-0053",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "e7fa1af7c4b433605c074f3957d1ebd43db096d88e9c655afcbdb0015a1d6122",
+     "type": "base64"
+    },
+    "action": "flinches back from a hit, facing up-right (north-east, three-quarter back view), feet planted, recovers to the stance, round shield stays on the left forearm, sword stays in the right hand",
+    "frame_count": 4,
+    "no_background": true,
+    "seed": 1132
+   },
+   "request_sha256": "4b2a7dce073c1257229bae6004135a3eff6056bd787b318a6c1aa9305e297fcb",
+   "input_sha256": [
+    "e7fa1af7c4b433605c074f3957d1ebd43db096d88e9c655afcbdb0015a1d6122"
+   ],
+   "started_at": "2026-12-20T10:58:48Z",
+   "status": "ok",
+   "output_sha256": [
+    "e7fa1af7c4b433605c074f3957d1ebd43db096d88e9c655afcbdb0015a1d6122",
+    "8fbb1687195fa85ba1a9e2ba3bbd1f5e6d58fb20a209913099864564e7a4fe4f",
+    "9d24972ff622bcf71fca6b985620a2c18de0f8547d2e3036b7090a6a65da6fe6",
+    "38cc5e821839fe6f3d8494d3f07ff9a0083bd235a16d250bd21e8e91e6914fe1",
+    "635c3468b82c9061c7af6fd2f28cbc141739b98c063031308fd3270889add881"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.012314925962024265
+   },
+   "cost_usd": 0.012315,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "a4be36a2-3b9e-4379-8d6f-cbd2692f3dde",
+   "wait_s": 23.82,
+   "elapsed_s": 25.12,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "hit",
+   "dir": "SE",
+   "hero": "bruno",
+   "seed": 1134,
+   "animator": "text",
+   "id": "bruno-0054",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "0637403199b8cc0d6d6ca0ff04c8fbda5c47a6ee714f238654fd3ed8b5bd86e0",
+     "type": "base64"
+    },
+    "action": "flinches back from a hit, facing down-right (south-east, three-quarter front view), feet planted, recovers to the stance, round shield stays on the left forearm, sword stays in the right hand",
+    "frame_count": 4,
+    "no_background": true,
+    "seed": 1134
+   },
+   "request_sha256": "3cd004ee8dbc2961bc52f0ede0cf258464747deb42c119439e8cf13547240232",
+   "input_sha256": [
+    "0637403199b8cc0d6d6ca0ff04c8fbda5c47a6ee714f238654fd3ed8b5bd86e0"
+   ],
+   "started_at": "2026-12-20T10:58:57Z",
+   "status": "ok",
+   "output_sha256": [
+    "0637403199b8cc0d6d6ca0ff04c8fbda5c47a6ee714f238654fd3ed8b5bd86e0",
+    "cb90649071f24369f7fa588136501631cceb92ca3f9bf308880f3fa00054d0e3",
+    "805f4841b99c6743e3022dfd625e823056295b8d6a28569ec1c3b27fd0e00ba5",
+    "1becae8426dde4189b4b6c0c368d58d92e3729e509a20c2bb39d9788db031124",
+    "16d5f5a7cb6d4d8758da1205cd19ed3178952585790c2507d7b03e4826c4340f"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.01269448098871443
+   },
+   "cost_usd": 0.012694,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "0189f68f-2da9-4d3c-98e5-a4d08d17aaaa",
+   "wait_s": 25.14,
+   "elapsed_s": 26.88,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "down",
+   "dir": "SW",
+   "hero": "bruno",
+   "seed": 1136,
+   "animator": "text",
+   "id": "bruno-0055",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "debf562bae18fbf6704b0efcf8a3039dca3b54c58d3c41aec0d82240d7e2b5d3",
+     "type": "base64"
+    },
+    "action": "collapses and falls to the ground defeated, facing down-left (south-west, three-quarter front view), ends lying still on the ground, round shield stays on the left forearm, sword stays in the right hand",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1136
+   },
+   "request_sha256": "493e08adafcfe7c15a6535facf46df50599014a923eb789523e419dcba8f9286",
+   "input_sha256": [
+    "debf562bae18fbf6704b0efcf8a3039dca3b54c58d3c41aec0d82240d7e2b5d3"
+   ],
+   "started_at": "2026-12-20T10:59:12Z",
+   "status": "ok",
+   "output_sha256": [
+    "debf562bae18fbf6704b0efcf8a3039dca3b54c58d3c41aec0d82240d7e2b5d3",
+    "1b8087903dbe07e220995c0ca9cd2e7cc5a2463d43f91651ce80802e652bfdbf",
+    "a32cd1cb1dbbf29c95311ed50ebfe0a9f5bcbebfb52ee7b75ee8defc98f8ebf2",
+    "19186f88ecb1390bf0deb2892f9f7d8415efb8fc2423d345ae6803a69ed85328",
+    "c77aacd6fc71d7bfc62eb408844230b4fc480df596263ec05fd575dc2b92f968",
+    "17d6173d3959a1c9707331723ea128e6932f0a0d35e01e35410fdf697e9f467d",
+    "8161c81049fb2510fead47b28435e9c4842a930a413f132d3b5046fc29e325cc",
+    "21e36fe840c16874831f3d50f41e3e6e9d37e50fbc43368883162373fd4e9c90",
+    "a0b36b9d3382b67d3d50706c9643255e0440312e2442fcae1770b9ff419de087"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.013915273838573033
+   },
+   "cost_usd": 0.013915,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "11ad0b72-1d81-4980-8d6e-e36984e0f43d",
+   "wait_s": 29.06,
+   "elapsed_s": 31.49,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "down",
+   "dir": "NW",
+   "hero": "bruno",
+   "seed": 1138,
+   "animator": "text",
+   "id": "bruno-0056",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "97051251fc7a3dfc104f8bc76679e4fe93ad1d2c93008f4d2bfb276bf3afe765",
+     "type": "base64"
+    },
+    "action": "collapses and falls to the ground defeated, facing up-left (north-west, three-quarter back view), ends lying still on the ground, round shield stays on the left forearm, sword stays in the right hand",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1138
+   },
+   "request_sha256": "766e2a39aa97bd3933e6af0ae4033df83d7845c3597e592ed6801c2ee9fa0c3f",
+   "input_sha256": [
+    "97051251fc7a3dfc104f8bc76679e4fe93ad1d2c93008f4d2bfb276bf3afe765"
+   ],
+   "started_at": "2026-12-20T10:59:24Z",
+   "status": "ok",
+   "output_sha256": [
+    "97051251fc7a3dfc104f8bc76679e4fe93ad1d2c93008f4d2bfb276bf3afe765",
+    "8a344d4dca6a64e09a72006943dde8f84619079834eafbadeb184de86e2bc040",
+    "40ac65fedb1e907c6c7adb5a0b46b20fc5bc1507d5480656ad1f15645a600d36",
+    "fdcd82e1e0d34fb9c205d422d63eb5d0a39cccbb70219c9a3491c21fcc16f045",
+    "f4da5f060e31b85bbfbb825eb8872ba030d9d120d3830f6270cf6c5efe86986b",
+    "10305d6fd58d3041c7b984536c6b89eeec0c6f8016e2eb14e9991004a776f7e1",
+    "e9caa381d3a6f63f25009e5b31de0b4bbf0ab207654eade7c8a60723b3d830a0",
+    "e3a2638175e3f93ab68d1716b0b629da9ea2b57d22236fd87e4ecf99b24956d1",
+    "59abfb0147c15119829c8950b153786c0dbf2ebba7321c18b0c0a6b3373f5eb6"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.015093943079312642
+   },
+   "cost_usd": 0.015094,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "523ec4ac-5264-45b3-ba1c-9d9364c4a1b5",
+   "wait_s": 36.28,
+   "elapsed_s": 39.16,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "down",
+   "dir": "S",
+   "hero": "bruno",
+   "seed": 1135,
+   "animator": "text",
+   "id": "bruno-0057",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "35b6de699506c3475849e16c5cc4232f033db7bc11191253da961a46bba5d29d",
+     "type": "base64"
+    },
+    "action": "collapses and falls to the ground defeated, facing the viewer (south), ends lying still on the ground, round shield stays on the left forearm, sword stays in the right hand",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1135
+   },
+   "request_sha256": "90260e16c05101d12c13d43ee20c269815cceaa522c3fa674c86e29976a3835b",
+   "input_sha256": [
+    "35b6de699506c3475849e16c5cc4232f033db7bc11191253da961a46bba5d29d"
+   ],
+   "started_at": "2026-12-20T10:59:01Z",
+   "status": "ok",
+   "output_sha256": [
+    "35b6de699506c3475849e16c5cc4232f033db7bc11191253da961a46bba5d29d",
+    "cdb0109ba5f12ede3440c8b4e2a8312f0a4fdcde4792fe7d1b1d04917ad68cbb",
+    "6f53c965732352d81dab0e05a153af4259697e8970e6de44aab4218f566d6ec5",
+    "8704dd019cfc2755ca04a5fe9e3f3d6bb63088848fb29b47572478a8ed35b49a",
+    "dbb2178716c155674576095cfcf586ed0757131e2846d399dc61bd468b90bdee",
+    "aae829e42da90be7c6cecfbe390a7366365cf7c3f319eca794f7cffba691911f",
+    "19f990e6f8a7f82e8120a8215bc5e02f2a5a9543765e511da9c40be7cbcfc129",
+    "af82ef05e1fd772d6fe1ac236d1d8862b5e11cf901664055e2ef3a14d231d6d9",
+    "9e83e2ef2947b6e8761245feab536bc81031cb81c2a3a0c51be66b009441ee1e"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.0199580261376169
+   },
+   "cost_usd": 0.019958,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "8b95d68b-65fb-4118-8b23-8756e2ff0628",
+   "wait_s": 62.18,
+   "elapsed_s": 63.49,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "down",
+   "dir": "W",
+   "hero": "bruno",
+   "seed": 1137,
+   "animator": "text",
+   "id": "bruno-0058",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "b462a355e051a22de7f75c03be5ec7b2b5c51ef2b08a85c8fdbec63c1eeeb140",
+     "type": "base64"
+    },
+    "action": "collapses and falls to the ground defeated, facing left (west, side view), ends lying still on the ground, round shield stays on the left forearm, sword stays in the right hand",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1137
+   },
+   "request_sha256": "06890352e02abb45513810f561a7397dd2239b7fef6bd0eb9fc5983c3a777fce",
+   "input_sha256": [
+    "b462a355e051a22de7f75c03be5ec7b2b5c51ef2b08a85c8fdbec63c1eeeb140"
+   ],
+   "started_at": "2026-12-20T10:59:14Z",
+   "status": "ok",
+   "output_sha256": [
+    "b462a355e051a22de7f75c03be5ec7b2b5c51ef2b08a85c8fdbec63c1eeeb140",
+    "15bb2997187472275b37a09b5c509179d3d060eaee644c91e0aace095688474a",
+    "6ac1eb0eddcaefcea99a43564ece59bcc80560d900c41b08fc3629409e99cb61",
+    "de7e8bb8a17a0f6b0ec5bbf195e9203db1b825e430b455ce17af606b64a19f90",
+    "b26aba04d3f854f9694dc60a7e56da0baa4f8f1e7e698ca9bcaaa2994bdcd395",
+    "9362eb02b1d8de114819b49c120b98404364aa75c4ec28418d4203861011b589",
+    "8bd4a083dac92871b6646a8e315f34f032c7dad99c5883736375292cfa35456c",
+    "b4ba44008e5c2d7db8033e59abf96434f4141d1e75def23ed3e24cf77c2015ea",
+    "624b3589c6481ff9eeea24bcd39148e51153a7099a8a48f733b1882fea680591"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.02032481704817878
+   },
+   "cost_usd": 0.020325,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "67d9764b-d06c-449e-8748-22a21334429e",
+   "wait_s": 67.09,
+   "elapsed_s": 69.48,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "down",
+   "dir": "E",
+   "hero": "bruno",
+   "seed": 1141,
+   "animator": "text",
+   "id": "bruno-0059",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "60764ced489eeac1f3621dc60e6607b96b87b9584b05ac4b08b02ebeb45a7b41",
+     "type": "base64"
+    },
+    "action": "collapses and falls to the ground defeated, facing right (east, side view), ends lying still on the ground, round shield stays on the left forearm, sword stays in the right hand",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1141
+   },
+   "request_sha256": "d4448730e757e05e73232a1b124b358e607fb82efa81c05386bf92461837f937",
+   "input_sha256": [
+    "60764ced489eeac1f3621dc60e6607b96b87b9584b05ac4b08b02ebeb45a7b41"
+   ],
+   "started_at": "2026-12-20T11:00:04Z",
+   "status": "ok",
+   "output_sha256": [
+    "60764ced489eeac1f3621dc60e6607b96b87b9584b05ac4b08b02ebeb45a7b41",
+    "2fabdd4888578b345b603c84dd0b50f2ccd566156a7feb8c2061b3e0156a09ec",
+    "32a62cb5e9dc4ff98038d13c3221ca01b3bbcc1d287181a939e96cbd3d954981",
+    "91a98b5c5950d830430e21c11193313b640f8b95c24868cc063052e5318fef65",
+    "4eb9d78ed9aa6e5a3ab412a6a34a07416a88ed538739001d400e4379d7c6d7af",
+    "0df0f5dc0fc0ec90b0a1e0cda26f18daf0845af77a60c9a71d2adae0c4da4713",
+    "9e15bff6d02d205971ff866612d764cb8ec5049fc7eb34a97c71165f6839cc54",
+    "f343ab2f85d104fc427fea86783c075d0f9819b017132cbe93bf58b65c7f11fe",
+    "afafdeb19cfc13d91c03f3fbc4ace48b0be3cad3cf93e927ed482769b9fe21f0"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.013570969257089827
+   },
+   "cost_usd": 0.013571,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "ecea09ad-3ff6-4681-aab9-e1f357e01553",
+   "wait_s": 27.29,
+   "elapsed_s": 28.41,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "down",
+   "dir": "N",
+   "hero": "bruno",
+   "seed": 1139,
+   "animator": "text",
+   "id": "bruno-0060",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "03c604fd2b6d4ee378b20c6f30229efc46169ed61bbbcbfbe731e68de4af62d5",
+     "type": "base64"
+    },
+    "action": "collapses and falls to the ground defeated, facing away from the viewer (north, back view), ends lying still on the ground, round shield stays on the left forearm, sword stays in the right hand",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1139
+   },
+   "request_sha256": "54fcc3009c021d15778056cbefb140f8bc0d8fd53fa52c3eedf3aee48b87792e",
+   "input_sha256": [
+    "03c604fd2b6d4ee378b20c6f30229efc46169ed61bbbcbfbe731e68de4af62d5"
+   ],
+   "started_at": "2026-12-20T10:59:44Z",
+   "status": "ok",
+   "output_sha256": [
+    "03c604fd2b6d4ee378b20c6f30229efc46169ed61bbbcbfbe731e68de4af62d5",
+    "c61e5e906eca76e59a11d7fcc4b6374b1cea98f0ae3833ba1adf0424059cae75",
+    "62319cd386ce36d44b0e1f718a36bc65da3ac282f3984fd52bacd07faf17be83",
+    "a11b37c504221d368cbd18340d2e855f9e88cd82e1f7c3b44a8169cb82e4e2bc",
+    "be7e658c6e54e1738a4b1a071c60c93d139917fddb8e09ff34bd8feb9578d693",
+    "e16da5e300cdffdc572fe57bd4db45928422239fd0dd98d3723b323fbe47f0ef",
+    "ee95a08c09441f59b805b5f9dd2f164a9159e2a23318515fe0779065f638694c",
+    "1371b9c865672dc33fabf5f132c320de2eea71ad696f0850e66539a8d4b3c829",
+    "6227b5d9d3f9b33c5e8f7d9e461989fa005e323f3d093695bd8dfece907efac2"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.017869768136077456
+   },
+   "cost_usd": 0.01787,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "4e6e35d7-7df5-493f-8ce6-04a9fa87ce39",
+   "wait_s": 50.17,
+   "elapsed_s": 52.61,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "down",
+   "dir": "NE",
+   "hero": "bruno",
+   "seed": 1140,
+   "animator": "text",
+   "id": "bruno-0061",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "e7fa1af7c4b433605c074f3957d1ebd43db096d88e9c655afcbdb0015a1d6122",
+     "type": "base64"
+    },
+    "action": "collapses and falls to the ground defeated, facing up-right (north-east, three-quarter back view), ends lying still on the ground, round shield stays on the left forearm, sword stays in the right hand",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1140
+   },
+   "request_sha256": "6680fe006fa4c72e359f3402a6139e342d2cc11b17582e36cc466a4d6722f3c8",
+   "input_sha256": [
+    "e7fa1af7c4b433605c074f3957d1ebd43db096d88e9c655afcbdb0015a1d6122"
+   ],
+   "started_at": "2026-12-20T11:00:03Z",
+   "status": "ok",
+   "output_sha256": [
+    "e7fa1af7c4b433605c074f3957d1ebd43db096d88e9c655afcbdb0015a1d6122",
+    "2f5c7ec80da8177fc4925827377730e34e8393fdc8d152759771f8675c532556",
+    "4c1823be539bd6601af5e46bb2058c96ce44b98442f4997adf020b91691a61f2",
+    "ff00b9d918c2c1e42e54a326796b52c572ed3e81d50ad74eb2b7813a88ae77ad",
+    "c3f49acf1ddede15d52cc02471d762d43bdd5972bbd6053f442ca8c796964ee9",
+    "c6c93238fbab56041c5e8741ae8959b6b34e384c06db28cdd6a5566611efba68",
+    "b8b14c6f17afc7cd9f93118c0e38afeb466f7df08ac0a2533435a9e510b63ddf",
+    "ab67f50c65c31b6ab8e5c4206392750eb686381220982c121d7acaafd7c13159",
+    "daab02cc4303cf49e094e6fb2ad71af7106bfa8ce483bf7c512a3db513d0d9d4"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.014693688544962141
+   },
+   "cost_usd": 0.014694,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "4e2b2791-0210-460b-8dc5-a2cc30d4f58b",
+   "wait_s": 43.27,
+   "elapsed_s": 46.02,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "down",
+   "dir": "SE",
+   "hero": "bruno",
+   "seed": 1142,
+   "animator": "text",
+   "id": "bruno-0062",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "0637403199b8cc0d6d6ca0ff04c8fbda5c47a6ee714f238654fd3ed8b5bd86e0",
+     "type": "base64"
+    },
+    "action": "collapses and falls to the ground defeated, facing down-right (south-east, three-quarter front view), ends lying still on the ground, round shield stays on the left forearm, sword stays in the right hand",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1142
+   },
+   "request_sha256": "041debb1a0a278483d306a4474b0d4e51f9c1a171640a342a6c859a2cabc7e46",
+   "input_sha256": [
+    "0637403199b8cc0d6d6ca0ff04c8fbda5c47a6ee714f238654fd3ed8b5bd86e0"
+   ],
+   "started_at": "2026-12-20T11:00:23Z",
+   "status": "ok",
+   "output_sha256": [
+    "0637403199b8cc0d6d6ca0ff04c8fbda5c47a6ee714f238654fd3ed8b5bd86e0",
+    "edd75d3944ed4381c3db0111c823ff691d332ed6d2dc25ffa2b4a90963a6be23",
+    "666a50cd2d7212f0904f6b1cd9ef0efc06de7b20dc00dcdc4f78e4e1f0154967",
+    "f642856cb4dcf4346bcd66f50a341a190523a84b9f63f285b75d7a3ce4073824",
+    "5b3cda7cd7297466dbd99beeecacc6b811212d49951ef908612cf9761de14ee3",
+    "8aab0cee7f10cf99e8faaddeaf9f8707d3aaf32b46a877058a23ff5dce286ed1",
+    "28f10ec186f79faeb51202c5c2886d641f8bbcb241af3dd305aa604963b97832",
+    "986a37236dd1fb04b6331b211b792d43df2ccbd1c00e0ee98ffd3b15127fe906",
+    "6b4d22f87394ceab70099524fa18596cfd7221d7f948499222304f5098c95c99"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.013884660283724468
+   },
+   "cost_usd": 0.013885,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "33439210-6b44-42c3-8465-1401f9a557c5",
+   "wait_s": 29.08,
+   "elapsed_s": 30.92,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "attack",
+   "dir": "SW",
+   "hero": "bruno",
+   "seed": 1220,
+   "animator": "text",
+   "content_retry": 1,
+   "retry_reason": [
+    "edge_pixels"
+   ],
+   "id": "bruno-0063",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "debf562bae18fbf6704b0efcf8a3039dca3b54c58d3c41aec0d82240d7e2b5d3",
+     "type": "base64"
+    },
+    "action": "slashes the short sword in his right hand forward, round shield kept on the left forearm, facing down-left (south-west, three-quarter front view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1220
+   },
+   "request_sha256": "0953f9c1007c69a2747c52d824cba2839cd926467fbe0f6ef50dae70bb331f0e",
+   "input_sha256": [
+    "debf562bae18fbf6704b0efcf8a3039dca3b54c58d3c41aec0d82240d7e2b5d3"
+   ],
+   "started_at": "2026-12-20T11:03:10Z",
+   "status": "ok",
+   "output_sha256": [
+    "debf562bae18fbf6704b0efcf8a3039dca3b54c58d3c41aec0d82240d7e2b5d3",
+    "4109d7f5177fc1f1b4d8735a8b7fa5dc95a4a8ca90d593ebbace108d59963fae",
+    "e67d9a005e309b50e92c348fe5bf14a4de1fb8477431c3265792cc3f063e5688",
+    "6a683271661eb306fb11d8c11b68fb3027c8c1739265c84284b25429e41a883b",
+    "371a687e651ad456f80d8daf5b3513ebae43d143c124e7e43fe9fbd8d8e61d45",
+    "0306f66513e65fe62dafa8152da4062183406fa7b48fb6c0b2e49d3ba97b6f0a",
+    "498e590a6676070c61329ac9aca66f05e05a116dee66c568fe6910448a810068",
+    "99f92761a381668931f36cc624abc6a120a3d53dae41bd687b32200d0e0b6a8b",
+    "fe553ba671a3af2b32919b9b8d3f1d3dbf4ef069dc1d94ecc0071272053c9a2b"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.014079971922768487
+   },
+   "cost_usd": 0.01408,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "f5aa0dc0-7ad1-4775-88bd-75acabcc2300",
+   "wait_s": 33.22,
+   "elapsed_s": 34.77,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "run",
+   "dir": "SW",
+   "hero": "bruno",
+   "seed": 1212,
+   "animator": "text",
+   "content_retry": 1,
+   "retry_reason": [
+    "edge_pixels",
+    "edge_pixels"
+   ],
+   "id": "bruno-0064",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "debf562bae18fbf6704b0efcf8a3039dca3b54c58d3c41aec0d82240d7e2b5d3",
+     "type": "base64"
+    },
+    "action": "running in place, facing down-left (south-west, three-quarter front view), seamless loop, feet return to the same ground point, round shield stays on the left forearm, sword stays in the right hand",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1212
+   },
+   "request_sha256": "89388378402a1d264a997dbe309096744db0592e34a9048394737a3f7db7422c",
+   "input_sha256": [
+    "debf562bae18fbf6704b0efcf8a3039dca3b54c58d3c41aec0d82240d7e2b5d3"
+   ],
+   "started_at": "2026-12-20T11:03:10Z",
+   "status": "ok",
+   "output_sha256": [
+    "debf562bae18fbf6704b0efcf8a3039dca3b54c58d3c41aec0d82240d7e2b5d3",
+    "e6c37ae7ec8b0bfc70efefe59ad98021bf84c2c01f05f3ff79c64331ec7dad10",
+    "b06bbbf7bac3f5f9fbcae3f8c1a61d294ae87b9126c7c543c7743070828416d0",
+    "10e2f5c57423e1bc19c3c9982222d5fcf1951ec0298a2dcf46cb5b2cda0f1f5f",
+    "be108739d4fee5cf16ba68d46f544b728f050ae2f0a2be94838a87734fcb715c",
+    "538129e6c5b694725bb4f83fea4d8b7fca8a5f74569cfe3a8ce0d712eb33b66b",
+    "609880fce77db716b3a65b6a91178a5c2233f82500dc3eb4ff78ce1928fd422f",
+    "6d581f04f5978913fb3860fd989dcfdff32e638b46b054eb627a335d50214f71",
+    "25d9753ae3a9904ca6e4da7f96eee3bc87bf0dbd6203e99d022e35336d080096"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.017698700255817837
+   },
+   "cost_usd": 0.017699,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "6066f7ef-1363-4591-a4c0-1afea49b9bf6",
+   "wait_s": 49.96,
+   "elapsed_s": 51.46,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "run",
+   "dir": "SW",
+   "hero": "bruno",
+   "seed": 1312,
+   "animator": "text",
+   "content_retry": 2,
+   "retry_reason": [
+    "edge_pixels",
+    "edge_pixels"
+   ],
+   "id": "bruno-0065",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "debf562bae18fbf6704b0efcf8a3039dca3b54c58d3c41aec0d82240d7e2b5d3",
+     "type": "base64"
+    },
+    "action": "running in place, facing down-left (south-west, three-quarter front view), seamless loop, feet return to the same ground point, round shield stays on the left forearm, sword stays in the right hand",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 1312
+   },
+   "request_sha256": "66a9fc33bd70dc179a5cac8a9770ec2fdd5bc3d4f90847bf4fa871b0fcd6a28b",
+   "input_sha256": [
+    "debf562bae18fbf6704b0efcf8a3039dca3b54c58d3c41aec0d82240d7e2b5d3"
+   ],
+   "started_at": "2026-12-20T11:05:51Z",
+   "status": "ok",
+   "output_sha256": [
+    "debf562bae18fbf6704b0efcf8a3039dca3b54c58d3c41aec0d82240d7e2b5d3",
+    "2727da78b99a07b7b1016c5baa9a4fa817d8b73d971661a96895dd86be7039f9",
+    "4ae88a2c727ec388c3296987740054ee1b8a7a0c5914f3a3ffb65e32a3175882",
+    "e157eab390a99249756153118ca43df718ad318a414aabb17a45d4642ad38883",
+    "207e2e6ff5bde16383e726ed943f19e93f2060c37c90c34478ad27f02480f7fc",
+    "62664f15507d68da1f7f52ad04828ae734ade3082e378f824865948982f13d0b",
+    "f525f2aaaf1a0638d680c8bb715dc7be2c963fbfee33c967282f583cc0aa0a31",
+    "779da6712c692e6d3e26339b19df75278cfa37c76f48f70bd12c6976a2e43d79",
+    "787f51ef0ebb2785e762e0d42c8a448aa8527d8f3a92ddf48eadbe8b131996c6"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.014004117707411449
+   },
+   "cost_usd": 0.014004,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "46352c4a-9b72-4574-9695-a0cab0c0a955",
+   "wait_s": 35.03,
+   "elapsed_s": 36.0,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
   }
  ],
- "spent_usd": 0.248341
+ "spent_usd": 0.793722
 }
