@@ -10,7 +10,7 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
 | 已运行（K03a） | game/src/battle/battle_sim.gd：pine_01 四波 27 敌、哥布林／盾兵／突袭兵预警与攻击、火药桶、三人普攻、布鲁诺回旋盾（含双翼回程）、佩妮挂弹、尼克破甲补雷、共用 300 生命与临时盾、第 2 波二选一、下一波、90 秒时限、胜负与金币经验结算；COM-02、COM-03、COM-05 与脚本对局无窗口测试。 |
 | 已运行（K03b） | 主场景 game/scenes/battle.tscn：1-1 几何占位画面、红色斜纹预警（在接敌圈之上）、波次进度、共用生命与护盾、倒计时、暂停面板（继续、指尖模式、重试、退出，重试与退出需确认）、底部三头像冷却与被动进度、下一波按钮、第 2 波二选一面板、胜负结算与奖励预览、重试；无窗口合成触摸从开局打到结算再重试。Xvfb + llvmpipe 软件渲染截图已人工查看（非实体屏幕）。 |
 | 待开发 | K01 真实供应商生成与 AI 视觉复核。弓手与食人魔行为、装备掉落、存档、营地、酒馆、音频、支付均未接入运行时。正式美术、动画、渲染插值未做。 |
-| 未验证 | 实体屏幕显示、Android / iOS 包、真机手感、低端机性能、资产成本、AI 供应商与立绘插件、真实样品画质、留存与收入。 |
+| 未验证 | macOS arm64 上基线检查曾因系统字体 PingFang 读取失败而不通过（见 K00c），K03c 已修复，mac-mini 上 check.py 通过；macOS 上中文实际画面未目视。实体屏幕显示、Android / iOS 包、真机手感、低端机性能、资产成本、AI 供应商与立绘插件、真实样品画质、留存与收入。 |
 
 续作记录格式：日期 / 任务 ID / 改动 / 已跑命令与结果 / 仍待验证 / 下一步。禁止把设计目标当作已完成项。
 
@@ -30,6 +30,20 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
   - Linux：本机为 macOS，未在 Linux 上实跑；以本卡远程预检（ubuntu-latest，按 KES-C-3#64 口径）为准，结果见交付记录。Linux 上第一个候选仍是 Noto Sans CJK SC，选择顺序与原 SystemFont 相同。
 - **仍待验证**：mac-mini 当前会话没有图形界面，非 headless 截图未能运行，macOS 上中文实际画面未目视（以字形覆盖检查代替）；Windows、Android、iOS 与导出包的字体未验证；文件头正常但 FreeType 仍读不了的其它字体格式未覆盖。
 - **下一步**：同 K03b。
+- **合入基线**：4a0364f（含 K00c macOS 复测记录）。
+
+### 2026-12-20 / K00c / macOS arm64 复测基线（KES-C-9）
+
+- **机器**：mac-mini（Apple M4，macOS 26.5.2 / 25F84，arm64），账号 cg_kestrel。引擎用 worker 环境里的 `GODOT_BIN=/opt/godot-4.8/Godot.app/Contents/MacOS/Godot`（未覆盖，未用 PATH 里的 /opt/homebrew/bin/godot 4.7.2）；Python 3.14.7（只有 python3）。基线 b6b220e（含 K00、K00b、K01、K02、K03a、K03b）。
+- **改动**：只写本条记录。未改 game/、tools/、.github/、数据与主机配置。
+- **已跑命令与结果**：
+  - `"$GODOT_BIN" --version`：4.8.stable.official.6b1d9928d。
+  - `python3 tools/check.py`：**未通过，退出码 1，没有输出 KESTREL BASELINE PASS**（约 6 秒）。verify.py 11 项 OK，ASSET_PLAN OK，test_assets.py 26 项 OK，ASSET_PIPELINE offline validate+pack OK；SQUAD_LAB、INPUT_LAB、K02_FOLLOW、K02_REPLAY、K03_BATTLE、K03_RUNS 均 failures=0，K02 回放签名（ticks=720 events=82 returns=6）与 K03a 三局脚本对局数值和 Linux 记录逐项一致。在 k03b_ui.gd 一步停下：测试本身 K03B_UI failures=0，但输出含 407 行 `ERROR:`，check.py 见 `ERROR:` 即判失败。
+  - 报错：`FreeType: Error loading font: 'unknown file format' (face_index=0..31)`，随后 `_ensure_cache_for_size` / `hb_font is null` 连锁，回溯指向 game/src/ui/battle_view.gd:47 `_make_font` 与 117 `center_label`。原因：SystemFont 候选名里本机只匹配到 “PingFang SC”，系统解析到 /System/Library/PrivateFrameworks/FontServices.framework/Resources/Reserved/PingFangUI.ttc（32 个字面），Godot 4.8 的 FreeType 读不了这个文件（一次性脚本 `FontFile.load_dynamic_font` 返回 0 但字高 0）。同一脚本下 Hiragino Sans GB、Heiti SC（STHeiti Light.ttc）、Songti SC、Arial Unicode MS 均可正常读取（字高 17～23）。
+  - check.py 停下后的余下步骤逐条手动跑（同一 GODOT_BIN，仅供参考，不代替 check.py）：k03b_autoplay.gd K03B_AUTOPLAY failures=0、退出码 0，走位局 19.70 秒 284/300、原地局 66.27 秒 266/300，与 Linux 一致，但含 1067 行同类字体 `ERROR:`；pixel、render 两路 asset_pack_smoke.gd 均 ASSET_PACK failures=0 且无 `ERROR:`；`--headless --path game --quit-after 4` 退出码 0，含 322 行同类字体 `ERROR:`。
+- **结论**：macOS arm64 上模拟、战斗规则、资产管线与界面逻辑测试结果与 Linux 一致；唯一差异是 1-1 主场景的系统字体解析，导致基线检查不通过。按本卡范围未改游戏代码。
+- **仍待验证**：macOS 上 1-1 实际显示的中文是否缺字（无窗口，未观察画面）；字体修复（例如候选名把 Hiragino Sans GB / Heiti SC 排在 PingFang SC 前、读取失败时跳过，或随包附带字体）需另开卡并补 macOS 回归；远程预检在 Linux 上跑，不覆盖本差异。
+- **下一步**：另开卡修 macOS 字体解析后在 mac-mini 复跑 `python3 tools/check.py` 到 KESTREL BASELINE PASS；其余按原计划 K04 / K05。
 
 ### 2026-12-20 / K00b / 检查工作流 Godot 下载重试（KES-C-7）
 
