@@ -6,7 +6,8 @@
 
 Needs a Linux machine with Xvfb (xvfb-run), ffmpeg/ffprobe and Godot 4.8 stable (GODOT_BIN).
 Godot runs game/tests/tour_record.gd inside xvfb-run with Movie Maker (--write-movie, fixed
-fps), so every frame is rendered (Mesa llvmpipe on a box without a GPU) and the game runs at
+fps) from a scratch copy of game/ whose window override is the full viewport (Movie Maker takes
+its frame size from window_width/height_override, not --resolution), so every frame is rendered (Mesa llvmpipe on a box without a GPU) and the game runs at
 its own speed no matter how slow the renderer is. ffmpeg then drops the audio track and
 encodes H.264 (MPEG-4 Part 2 when libx264 is missing). The title card and the bottom strip
 say "非实体屏幕"; the title also shows the commit, the machine and the GL adapter.
@@ -49,10 +50,29 @@ def commit_label(run=subprocess.run):
     dirty=run(['git','status','--porcelain'],cwd=root,capture_output=True,text=True,check=True).stdout.strip()
     return sha+('+dirty' if dirty else '')
 
-def godot_cmd(godot,movie,fps,commit,machine,size=SIZE):
+def movie_settings(text,size=SIZE):
+    """project.godot text with the window override set to size (Movie Maker records at that size)."""
+    w,h=size
+    if not re.search(r'^\[display\]$',text,re.M):
+        raise SystemExit('project.godot has no [display] section')
+    for key,v in (('window_width_override',w),('window_height_override',h)):
+        line='window/size/%s=%d'%(key,v)
+        text,n=re.subn(r'^window/size/%s=.*$'%key,line,text,flags=re.M)
+        if not n:
+            text=re.sub(r'^\[display\]$','[display]\n'+line,text,count=1,flags=re.M)
+    return text
+
+def stage_project(dst,size=SIZE):
+    """Copy game/ to dst (without the .godot cache) and set its window override to size; the repo copy is untouched."""
+    shutil.copytree(root/'game',dst,ignore=shutil.ignore_patterns('.godot'))
+    pg=Path(dst)/'project.godot'
+    pg.write_text(movie_settings(pg.read_text(encoding='utf-8'),size),encoding='utf-8')
+    return Path(dst)
+
+def godot_cmd(godot,movie,fps,commit,machine,size=SIZE,project=None):
     w,h=size
     screen='Xvfb 虚拟屏幕 %d×%d'%(w,h)
-    return ['xvfb-run','-a','-s','-screen 0 '+XVFB_SCREEN,godot,'--path',str(root/'game'),
+    return ['xvfb-run','-a','-s','-screen 0 '+XVFB_SCREEN,godot,'--path',str(project or root/'game'),
             '--resolution','%dx%d'%(w,h),'--fixed-fps',str(fps),'--write-movie',str(movie),
             '--script',SCRIPT,'--','--fps',str(fps),'--commit',commit,'--machine',machine,'--screen',screen]
 
@@ -132,7 +152,8 @@ def main(argv=None):
     work=Path(tempfile.mkdtemp(prefix='kestrel-tour-'))
     try:
         movie=work/'tour.avi'
-        cmd=godot_cmd(godot,movie,fps,commit,a.machine)
+        proj=stage_project(work/'game')
+        cmd=godot_cmd(godot,movie,fps,commit,a.machine,project=proj)
         print('>',' '.join(cmd),flush=True)
         cp=subprocess.run(cmd,cwd=root,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8',errors='replace')
         print(cp.stdout)
@@ -141,6 +162,9 @@ def main(argv=None):
         tour=parse_log(cp.stdout)
         if not movie.exists():
             raise SystemExit('Movie Maker wrote no %s'%movie)
+        raw=[s for s in probe(movie).get('streams',[]) if s.get('codec_type')=='video']
+        if not raw or (raw[0].get('width'),raw[0].get('height'))!=SIZE:
+            raise SystemExit('Movie Maker recorded %s, expected %dx%d'%(['%sx%s'%(v.get('width'),v.get('height')) for v in raw],*SIZE))
         a.out.parent.mkdir(parents=True,exist_ok=True)
         subprocess.run(encode_cmd(movie,a.out,pick_encoder()),check=True)
         facts=check_probe(probe(a.out))

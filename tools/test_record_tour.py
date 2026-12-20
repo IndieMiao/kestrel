@@ -63,6 +63,30 @@ class RecordTour(unittest.TestCase):
         self.assertIn('window/size/viewport_width=%d'%rt.SIZE[0],project)
         self.assertIn('window/size/viewport_height=%d'%rt.SIZE[1],project)
 
+    def test_movie_settings(self):
+        project=(rt.root/'game'/'project.godot').read_text(encoding='utf-8')
+        out=rt.movie_settings(project)
+        self.assertIn('window/size/window_width_override=720\n',out)
+        self.assertIn('window/size/window_height_override=1280\n',out)
+        self.assertNotIn('override=405',out)
+        self.assertEqual(out.count('window_width_override'),1)
+        self.assertEqual(out.replace('override=720','override=405').replace('override=1280','override=720'),project)
+        bare=rt.movie_settings('[application]\nx=1\n\n[display]\nwindow/stretch/mode="canvas_items"\n')
+        self.assertIn('[display]\nwindow/size/window_height_override=1280\nwindow/size/window_width_override=720\n',bare)
+        with self.assertRaises(SystemExit):
+            rt.movie_settings('[application]\n')
+
+    def test_stage_project(self):
+        before=(rt.root/'game'/'project.godot').read_bytes()
+        with tempfile.TemporaryDirectory() as d:
+            proj=rt.stage_project(Path(d)/'game')
+            self.assertTrue((proj/rt.SCRIPT.removeprefix('res://')).exists())
+            self.assertFalse((proj/'.godot').exists())
+            self.assertIn('window_width_override=720',(proj/'project.godot').read_text(encoding='utf-8'))
+            cmd=rt.godot_cmd('/opt/godot','/tmp/t.avi',30,'abc','ci',project=proj)
+            self.assertEqual(cmd[cmd.index('--path')+1],str(proj))
+        self.assertEqual((rt.root/'game'/'project.godot').read_bytes(),before)   # repo settings untouched
+
     def test_parse_log(self):
         r=rt.parse_log(LOG)
         self.assertEqual(len(r['runs']),3)
