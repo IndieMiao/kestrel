@@ -1,0 +1,75 @@
+extends SceneTree
+# K04 regression: the default lineup (Bruno lead, Penny left, Nick right) must play 1-1
+# exactly as before K04. tests/replays/k04_default_baseline.json was recorded on the
+# K03 code (main fbca9cb) and holds, for the three scripted runs of tests/k03_runs.gd,
+# the result() dictionary and every event fingerprint.
+#   godot --headless --path game --script res://tests/k04_default.gd [-- --record]
+const BattleSim = preload("res://src/battle/battle_sim.gd")
+const Finger = preload("res://tests/lib/scripted_finger.gd")
+const PATH := "res://tests/replays/k04_default_baseline.json"
+const MAX_TICKS := 6000
+var failures := 0
+
+func check(ok: bool, what: String):
+    if not ok:
+        failures += 1
+        printerr("FAIL ", what)
+
+func _initialize():
+    var runs := {
+        "still": play(func(_s): pass),
+        "active": play(func(s): Finger.active(s)),
+        "active_no_call": play(func(s): Finger.active(s, false)),
+    }
+    if "--record" in OS.get_cmdline_user_args():
+        var f := FileAccess.open(ProjectSettings.globalize_path(PATH), FileAccess.WRITE)
+        var lines: Array = []
+        for k in runs:
+            var rows: Array = []
+            for row in runs[k].events:
+                rows.append("      " + JSON.stringify(row))
+            lines.append("  %s: {\n    \"result\": %s,\n    \"events\": [\n%s\n    ]\n  }" % [
+                JSON.stringify(k), JSON.stringify(runs[k].result), ",\n".join(rows)])
+        f.store_string("{\n" + ",\n".join(lines) + "\n}\n")
+        f.close()
+        print("K04_DEFAULT recorded ", PATH)
+    else:
+        var want = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+        check(want is Dictionary and want.size() == 3, "load " + PATH)
+        if want is Dictionary:
+            for k in runs:
+                compare(k, runs[k], want.get(k, {}))
+    print("K04_DEFAULT failures=", failures)
+    quit(1 if failures else 0)
+
+func play(policy: Callable) -> Dictionary:
+    var s = BattleSim.new()
+    var events: Array = []
+    while s.outcome == "" and s.tick_count < MAX_TICKS:
+        if s.choice_pending:
+            s.choose("regroup")
+        policy.call(s)
+        s.step()
+        for e in s.drain_events():
+            events.append(Finger.signature(e))
+    var r: Dictionary = s.result()
+    r.time = snappedf(r.time, 0.001)
+    return {"result": r, "events": events}
+
+func compare(name: String, got: Dictionary, want: Dictionary):
+    var wr: Dictionary = want.get("result", {})
+    for key in wr:
+        var a = got.result.get(key)
+        var b = wr[key]
+        var same: bool = (a == b) if not (a is float or a is int) else is_equal_approx(float(a), float(b))
+        check(same, "%s result.%s %s == %s" % [name, key, a, b])
+    var we: Array = want.get("events", [])
+    check(got.events.size() == we.size(), "%s event count %d == %d" % [name, got.events.size(), we.size()])
+    for i in range(mini(got.events.size(), we.size())):
+        var w: Array = we[i]
+        var row := [int(w[0]), str(w[1]), str(w[2]), int(w[3]), str(w[4]), str(w[5]), int(w[6]), int(w[7])]
+        if got.events[i] != row:
+            check(false, "%s first event mismatch at #%d: got %s want %s" % [name, i, got.events[i], row])
+            break
+    print("K04_DEFAULT %s outcome=%s ticks=%d hp=%d kills=%d gold=%d events=%d" % [name, got.result.outcome,
+        got.result.ticks, got.result.hp, got.result.kills, got.result.gold, got.events.size()])
