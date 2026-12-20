@@ -15,6 +15,15 @@ K00 已在接手环境复测通过，K02 跟随模拟已合入，K03a 1-1 战斗
 
 ## 续作记录
 
+### 2026-12-20 / K00b / 检查工作流 Godot 下载重试（KES-C-7）
+
+- **改动**：.github/workflows/cardigan-check.yml 的 install 步下载参数由 `curl -fsSL --retry 3` 改为 `curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 30`，使连接中断、HTTP/2 流中断（退出码 92）等网络错误也会重试。SHA-512 校验值与校验逻辑、全部步骤名称与顺序（含 Setup Node）、permissions、固定版本 action、persist-credentials 均未改。未改玩法、数据和 tools/。
+- **已跑命令与结果**：
+  - 本地模拟（一次性脚本，按工作流原文提取 install 步，指向本机故意中断连接的服务）：前 2 次连接重置后第 3 次成功并写入 GODOT_BIN；每次都中断时共请求 6 次后以退出码 56 失败且不写 GODOT_BIN；校验值被篡改时 sha512sum 失败且不写 GODOT_BIN；重试后成功但校验值被篡改仍失败；旧参数遇 1 次中断即失败（对照）。
+  - `GODOT_BIN=/srv/cardigan-agent/tools/godot-4.8/godot python3 tools/check.py`：KESTREL BASELINE PASS。
+- **仍待验证**：HTTP/2 流中断未在本地复现（本地服务为 HTTP/1.1，以连接重置代替；--retry-all-errors 对任何传输错误生效）；远程 install 实际耗时与日志以远程预检为准。
+- **下一步**：同上，K01 → K02 → K03。
+
 ### 2026-12-20 / K00 / 导入起步包并接通真实检查
 
 - **改动**：起步包 v1.0（Project_Kestrel_Claude_Code_v1.0.zip 解压后的 Kestrel/）原样导入仓库根目录；4 张参考图逐字节一致（SHA-256 已核对）。根目录 README.md 由起步包版本替换（原文件只有标题）。保留 .github/workflows/cardigan-check.yml，并把其中 install / build / test / lint / deps / e2e 六步换成真实检查：install 下载 Godot 4.8 stable 官方 Linux 包并按发布页 SHA-512 校验；build 打印 Python 与 Godot 版本；test 跑 tools/verify.py、smoke.gd、input_smoke.gd；lint 跑 tools/check.py 并要求输出 KESTREL BASELINE PASS；deps 要求 Godot 版本为 4.8.stable；e2e 跑 --quit-after 4。Godot 步骤输出含 `ERROR:` 或缺少 `failures=0` 标记即失败。未改玩法和数据。
