@@ -69,9 +69,10 @@ func reset():
     waves.clear()
     for i in range(stage.waves.size()):
         var w: Dictionary = stage.waves[i]
-        waves.append({"index": i, "at_tick": roundi(float(w.at) * hz), "units": w.units,
-            "pattern": w.pattern, "spawned": false, "alive": 0, "cleared": false,
-            "has_guard": int(w.units.get("guard", 0)) > 0})
+        var all_units := Content.wave_units(w)
+        waves.append({"index": i, "at_tick": roundi(float(w.at) * hz), "units": all_units,
+            "pattern": w.pattern, "src": w, "spawned": false, "alive": 0, "cleared": false,
+            "has_guard": int(all_units.get("guard", 0)) > 0})
     pending.clear()
     effects.clear()
     shots.clear()
@@ -206,7 +207,7 @@ func _spawn():
             continue
         w.spawned = true
         emit("wave_start", {"wave": w.index})
-        for entry in Content.layout(bcfg, {"units": w.units, "pattern": w.pattern}):
+        for entry in Content.layout(bcfg, w.src):
             var m := _make_enemy(entry[0], entry[1], w.index)
             w.alive += 1
             if _near_hero(m.p, bcfg.spawn_safe_dist):
@@ -221,7 +222,7 @@ func _make_enemy(uid: String, p: Vector2, wave: int) -> Dictionary:
     var u: Dictionary = bcfg.units[uid]
     var m := {"id": _next_id, "unit": uid, "p": p, "hp": float(u.hp), "wave": wave, "cd": 0,
         "tell": null, "charge": null, "facing": Vector2.DOWN, "face_lock": 0, "broken": 0,
-        "shield": bool(u.get("shield", false))}
+        "shield": bool(u.get("shield", false)), "shots": 0}
     _next_id += 1
     return m
 
@@ -260,6 +261,12 @@ func _move_mobs():
             if m.face_lock <= 0 and h.p != m.p:
                 m.facing = (h.p - m.p).normalized()
                 m.face_lock = ticks(bcfg.guard_face_lock)
+        elif u.has("face_lock"):
+            # K05a archers: turn to the nearest hero, then hold that facing for face_lock.
+            m.face_lock -= 1
+            if m.face_lock <= 0 and h.p != m.p:
+                m.facing = (h.p - m.p).normalized()
+                m.face_lock = ticks(u.face_lock)
         var d: float = m.p.distance_to(h.p)
         var reach: float = u.reach
         if d > reach:
@@ -276,6 +283,20 @@ func _start_tell(m: Dictionary, u: Dictionary, h: Dictionary):
         tell.merge({"from": m.p, "dir": dir, "to": m.p + dir * float(u.length), "half_width": float(u.width) * 0.5})
     else:
         tell.merge({"center": h.p, "radius": float(u.radius)})
+    if u.get("aim", false):
+        # K05a archer: aim line from the bow to the locked spot; the archer faces its shot
+        # and keeps that facing for the whole tell plus face_lock after it. The opening shot and then every
+        # volley.every-th shot (1st, 4th, 7th...) is a charged volley: longer tell, wider
+        # circle, heavier hit.
+        tell["from"] = m.p
+        if h.p != m.p:
+            m.facing = (h.p - m.p).normalized()
+        m.face_lock = ticks(u.face_lock)
+        m.shots += 1
+        if u.has("volley") and (m.shots - 1) % int(u.volley.every) == 0:
+            var v: Dictionary = u.volley
+            tell.merge({"volley": true, "end_tick": tick_count + ticks(v.tell), "radius": float(v.radius),
+                "damage": int(v.hit)}, true)
     m.tell = tell
     var e := {"target": m.id, "unit": m.unit}
     e.merge(tell)
@@ -550,22 +571,33 @@ func _in_front(m: Dictionary, from: Vector2) -> bool:
         return true
     return m.facing.dot(v.normalized()) >= cos(deg_to_rad(float(bcfg.guard_front_deg) * 0.5)) - 0.000001
 
-# Returns [coefficient, broke]. Front hits on a raised shield take guard_factor; a back-side
-# hit, the return shield or a barrel breaks armor for guard_time at full damage; while
-# broken every hit takes broken_multiplier. Only shield units can be broken.
+# K05a back attack: the attack comes from inside the rear back_deg arc of the unit's facing.
+func _from_back(m: Dictionary, from: Vector2, back_deg: float) -> bool:
+    var v: Vector2 = from - m.p
+    if v.length_squared() < 0.000001:
+        return false
+    return (-m.facing).dot(v.normalized()) >= cos(deg_to_rad(back_deg * 0.5)) - 0.000001
+
+# Returns [coefficient, broke, back]. Front hits on a raised shield take guard_factor; a
+# back-side hit, the return shield or a barrel breaks armor for guard_time at full damage;
+# while broken every hit takes broken_multiplier. Only shield units can be broken.
+# Units with back_bonus (K05a archers) take that multiplier from back-side hits instead.
 func _defense(m: Dictionary, from: Vector2, ignore_front: bool, force_break: bool) -> Array:
     if not m.shield:
-        return [1.0, false]
+        var u := unit(m)
+        if u.has("back_bonus") and _from_back(m, from, float(u.back_deg)):
+            return [float(u.back_bonus), false, true]
+        return [1.0, false, false]
     var front := not ignore_front and _in_front(m, from)
     var qualifies := force_break or not front
     if m.broken > 0:
         if qualifies:
             m.broken = maxi(m.broken, ticks(bcfg.guard_time))
-        return [float(bcfg.broken_multiplier), false]
+        return [float(bcfg.broken_multiplier), false, false]
     if not qualifies:
-        return [float(bcfg.guard_factor), false]
+        return [float(bcfg.guard_factor), false, false]
     m.broken = ticks(bcfg.guard_time)
-    return [1.0, true]
+    return [1.0, true, false]
 
 func _apply(hits: Array) -> Array:
     var out: Array = []
@@ -580,13 +612,28 @@ func _apply(hits: Array) -> Array:
         var amount := maxi(1, roundi(hit.base * scale * d[0]))
         m.hp -= amount
         var r: Dictionary = hit.duplicate()
-        r.merge({"amount": amount, "broke": d[1], "coef": d[0]}, true)
+        r.merge({"amount": amount, "broke": d[1], "coef": d[0], "back": d[2]}, true)
         out.append(r)
         emit("damage", {"root_id": hit.root, "source_id": hit.source, "target": m.id, "target_id": m.id,
-            "tag": hit.tag, "amount": amount, "impact": hit.impact, "coef": d[0], "broke": d[1], "hp": m.hp})
+            "tag": hit.tag, "amount": amount, "impact": hit.impact, "coef": d[0], "broke": d[1], "hp": m.hp,
+            "back": d[2]})
         if d[1]:
             emit("sunder", {"target": m.id, "source_id": hit.source, "root_id": hit.root})
+        if d[2]:
+            _back_hit(m)
     return out
+
+# K05a: a back-side hit on a charging volley cancels it (no damage); the cooldown restarts
+# as if the shot had resolved.
+func _back_hit(m: Dictionary):
+    var u := unit(m)
+    if m.hp <= 0 or m.tell == null or not m.tell.get("volley", false):
+        return
+    if not bool(u.volley.get("back_interrupt", false)):
+        return
+    emit("interrupt", {"target": m.id, "attack_id": m.tell.attack_id, "unit": m.unit})
+    m.tell = null
+    m.cd = ticks(u.cd)
 
 # Assists listen only to the lead's own normal attack or active skill hits; assist, barrel
 # and gear follow-ups never trigger assists again.

@@ -2,6 +2,8 @@ extends SceneTree
 # K03b end-to-end: loads the main battle scene, plays 1-1 from the opening to the result
 # with synthetic touches only (finger 0 steers, finger 1 taps HUD buttons), picks the
 # wave 2 option on the panel, then taps "重试" and plays a second run without input.
+# K05a: after that 1-1 victory taps "下一关", plays 1-2 (pine_02) with the same finger to
+# its result, taps "重试" and plays 1-2 again without input (standing still loses there).
 # The view draws on real frames in between, so draw code runs too.
 #   godot --headless --path game --script res://tests/k03b_autoplay.gd
 # Screenshots (needs a display, not --headless; e.g. xvfb-run):
@@ -56,7 +58,8 @@ func run():
     await shot("result_1")
     # Field press on the result is swallowed; "重试" starts a fresh run.
     check(view.press(Vector2(360, 1000), 0) == "blocked", "result panel blocks field presses")
-    check(tap(flow.ui.layout.result_retry) == "retry", "retry button")
+    check(flow.result_buttons().has("next") == (m1.outcome == "victory"), "next stage offered after the 1-1 win")
+    check(tap_rect(flow.result_buttons().retry) == "retry", "retry button")
     check(flow.runs == 2 and flow.overlay == "" and flow.sim.tick_count == 0 and flow.sim.team_hp == flow.sim.max_hp,
         "retry restarts 1-1 cleanly")
     check(view.fx.items.is_empty(), "retry clears effects")
@@ -68,6 +71,36 @@ func run():
     check(m2.first_clear_name == "" or m1.outcome != "victory", "first clear reward only once per session")
     print("K03B_RUN still outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d xp=%d first=%s" % [
         m2.outcome, m2.reason, m2.time, m2.hp, m2.max_hp, m2.kills, m2.total, m2.gold, m2.xp, m2.first_clear_name])
+    # K05a: 1-1 cleared -> "下一关" opens 1-2.
+    check(m2.outcome == "victory" and m2.next == "pine_02", "1-1 win offers 1-2")
+    await shot("result_2")
+    check(tap_rect(flow.result_buttons().next) == "next", "next stage button")
+    check(flow.sim.stage.id == "pine_02" and flow.overlay == "" and flow.sim.tick_count == 0 and flow.runs == 3,
+        "next stage starts 1-2 cleanly")
+    var stats3 := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0}
+    var r3: Dictionary = await play(true, stats3)
+    var m3: Dictionary = flow.result_model()
+    check(r3.outcome == "victory" and flow.overlay == "result", "scripted finger clears 1-2")
+    check(m3.stage_label == "1-2 突破盾墙" and m3.total == 28, "1-2 result names the stage and counts 28 enemies")
+    check(m3.first_clear_name == "延时引信" and m3.gold == 28 * 2 + 4 * 15 + 50 and m3.xp == 20, "1-2 victory preview")
+    check(not flow.result_buttons().has("next"), "no later playable stage after 1-2 yet")
+    print("K05A_RUN scripted stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d xp=%d first=%s presses=%d next_wave=%d" % [
+        m3.stage, m3.outcome, m3.reason, m3.time, m3.hp, m3.max_hp, m3.kills, m3.total, m3.gold, m3.xp,
+        m3.first_clear_name, stats3.presses, stats3.next_wave])
+    await shot("result_3")
+    check(tap_rect(flow.result_buttons().retry) == "retry" and flow.sim.stage.id == "pine_02" and flow.runs == 4,
+        "retry replays 1-2")
+    var stats4 := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0}
+    var r4: Dictionary = await play(false, stats4)
+    var m4: Dictionary = flow.result_model()
+    check(r4.outcome == "defeat" and m4.hint != "" and m4.worst_unit == "archer", "standing still loses 1-2 to the archers")
+    check(not flow.result_buttons().has("next") and m4.first_clear_name == "", "defeat: retry only, no first clear")
+    print("K05A_RUN still stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d worst=%s %d hint=%s" % [
+        m4.stage, m4.outcome, m4.reason, m4.time, m4.hp, m4.max_hp, m4.kills, m4.total, m4.gold, m4.worst_unit,
+        m4.worst_damage, m4.hint])
+    await shot("result_4")
+    check(tap_rect(flow.result_buttons().retry) == "retry" and flow.sim.stage.id == "pine_02" and flow.overlay == ""
+        and flow.sim.team_hp == flow.sim.max_hp and flow.runs == 5, "failed 1-2 can be retried")
     check(view.draw_count > 0, "view drew frames (%d)" % view.draw_count)
     check(view.layer_log.size() == view.LAYERS.size(), "all layers drawn")
     view.free()
@@ -92,7 +125,10 @@ func drag(id: int, pos: Vector2):
 
 # Taps the middle of a layout rect with finger 1 and returns what the flow did with it.
 func tap(r: Array) -> String:
-    var p := Vector2(r[0] + r[2] * 0.5, r[1] + r[3] * 0.5)
+    return tap_rect(Rect2(r[0], r[1], r[2], r[3]))
+
+func tap_rect(r: Rect2) -> String:
+    var p := r.get_center()
     var what: String = view.press(p, 1)
     touch(1, false, p)
     return what

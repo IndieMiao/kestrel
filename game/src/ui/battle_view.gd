@@ -357,6 +357,14 @@ func _draw_mob(m: Dictionary, alpha: float):
             var tri := Shapes.regular(b, 20, 3, dir.angle())
             draw_colored_polygon(Shapes.regular(b, 24, 3, dir.angle()), outline)
             draw_colored_polygon(tri, Color(1, 1, 1, alpha) if flash else Color(0.9, 0.62, 0.18, alpha))
+        "archer":
+            # Violet hood with a bow drawn on the facing side (back attacks come from the other side).
+            var face: Vector2 = (scr(m.p + m.facing) - f).normalized()
+            draw_circle(b, 17, outline)
+            draw_circle(b, 14, Color(1, 1, 1, alpha) if flash else Color(0.58, 0.36, 0.78, alpha))
+            draw_arc(b + face * 12, 13, face.angle() - 1.2, face.angle() + 1.2, 12, Color(0.95, 0.85, 0.55, alpha), 3)
+            draw_line(b + face * 12 + face.rotated(-1.2) * 13, b + face * 12 + face.rotated(1.2) * 13,
+                Color(0.9, 0.9, 0.9, alpha), 1)
         _:
             draw_circle(b, 17, outline)
             draw_circle(b, 14, Color(1, 1, 1, alpha) if flash else Color(0.62, 0.77, 0.23, alpha))
@@ -424,7 +432,14 @@ func _layer_warn_outline():
             draw_set_transform(Vector2.ZERO)
             label(c + Vector2(-5, -36), "!", 28, Color("ffd166"))
             continue
+        if w.shape == "circle" and w.has("from"):
+            # Archer aim: dashed line from the bow to the locked spot.
+            draw_dashed_line(scr(w.from) + Vector2(0, -24), scr(w.center), Color(1, 0.3, 0.2, 0.9),
+                4 if w.get("volley", false) else 2, 12)
         draw_polyline(closed(warn_poly(w)), Color(1, 0.2, 0.15, 0.95), 3, true)
+        if w.get("volley", false):
+            # Charged volley: second, inner outline so it reads apart from a normal shot.
+            draw_polyline(closed(Shapes.scaled(warn_poly(w), 0.86)), Color(1, 0.85, 0.3, 0.95), 3, true)
 
 func _layer_numbers():
     var now: int = flow.sim.tick_count
@@ -569,7 +584,7 @@ func _result_panel():
     var x := r.position.x
     var y := r.position.y
     center_label(Rect2(x, y + 30, r.size.x, 90), m.title, 64, Color("ffd166") if win else Color("ff6b5e"))
-    center_label(Rect2(x, y + 120, r.size.x, 40), m.reason_text, 26, Color("cfe3f5"))
+    center_label(Rect2(x, y + 120, r.size.x, 40), "%s · %s" % [m.stage_label, m.reason_text], 26, Color("cfe3f5"))
     var mins := floori(m.time / 60.0)
     var t := "%d:%04.1f" % [mins, m.time - mins * 60]
     center_label(Rect2(x, y + 170, r.size.x, 40), flow.text("stats") % [t, m.hp, m.kills, m.total], 24)
@@ -586,4 +601,7 @@ func _result_panel():
         center_label(Rect2(x, y + 440, r.size.x, 36), flow.text("worst") % [m.worst_name, m.worst_damage], 22, Color("cfe3f5"))
     if m.hint != "":
         center_label(Rect2(x, y + 480, r.size.x, 36), m.hint, 24, Color("ffc865"))
-    button(BattleFlow.rect(flow.ui.layout.result_retry), flow.text("retry"), 34)
+    var buttons: Dictionary = flow.result_buttons()
+    button(buttons.retry, flow.text("retry"), 34)
+    if buttons.has("next"):
+        button(buttons.next, flow.text("next_stage"), 34, Color("2f6a3f"))
