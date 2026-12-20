@@ -19,12 +19,31 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
 | 已运行（K07） | game/src/meta/tavern.gd（品质判定、双保底、重复转换、订单去重、编入）与 game/src/dev/（开发测试池界面，正式导出排除）；REC-01～04 GDScript 测试，并与 tools/verify.py 参照逐条比对（fixtures/rec_reference.json）；测试档与正式存档隔离、导出包不含入口。无窗口测试 + Xvfb 软件渲染截图（非实体屏幕）；真实立绘演出未做。 |
 | 已运行（K06b） | game/src/meta/progression.gd（掉落入账、锻造、三槽、等级、天赋、进场属性快照）、profile.gd schema 3 与 2 → 3 迁移、battle_sim 接上 7 件装备与 9 个天赋效果和独立掉落随机流、结算页掉落行与“成长”面板；k06b_growth.gd：每件装备每个天赋在真实战斗模拟上的数值、掉落概率与确定性、ECO-02 各类拒绝不改档、三个断点的锻造中断与重放、6 次真实 SIGKILL 子进程锻造、1-1 连续 20 次（含 4 次暂停重试）账目逐次对齐。无窗口测试 + Xvfb 软件渲染截图（非实体屏幕）；手感与数值平衡未试玩。 |
 | 已运行（K09a） | game/export_presets.cfg“Android Debug”预设与 tools/export_android.py（预检、导出、包内逐文件核对、apksigner 验签）；cardigan-ci 上已导出调试 APK（arm64-v8a、x86_64，调试签名）；check.py 导出该预设的 .pck 并核对全部正式 data JSON、字体与精灵，能从包启动。装机打完 1-1 由设备验证项完成，本记录未亲测；**真机性能未测**（本卡不测）。 |
+| 进行中（C-27） | 0.1.0（代号 finger）三平台自用包：game/export_presets.cfg 新增 macOS（Apple 芯片、ad-hoc 签名、不公证）预设，版本号统一 0.1.0 并显示在战役图右下角；`python3 tools/export_release.py` 从同一提交导出 Linux、macOS、Android 三个包并逐包核对。打包与装机结果见下方 C-27 续作记录。 |
 | 待开发 | AI 视觉复核。局内断点续玩（07 第 3 条）、营地、正式招募（M3 常驻／活动池）、正式音效与音乐、支付均未接入运行时。正式美术、动画、渲染插值未做。 |
 | 未验证 | macOS arm64 上基线检查曾因系统字体 PingFang 读取失败而不通过（见 K00c），K03c 已修复，mac-mini 上 check.py 通过；macOS 上中文实际画面未目视。实体屏幕显示、Android / iOS 包、真机手感、低端机性能、资产成本、AI 供应商与立绘插件、真实样品画质、留存与收入。 |
 
 续作记录格式：日期 / 任务 ID / 改动 / 已跑命令与结果 / 仍待验证 / 下一步。禁止把设计目标当作已完成项。
 
 ## 续作记录
+
+### 2026-12-21 / C-27 / 0.1.0（代号 finger）三平台自用安装包（KES-C-27）
+
+- **启动**：`python3 tools/export_release.py --check` 列出本机缺什么；齐了以后 `python3 tools/export_release.py` 在 build/release/0.1.0/ 生成 kestrel-0.1.0-linux-x86_64.tar.gz、kestrel-0.1.0-macos-arm64.zip、kestrel-0.1.0-android-debug.apk、manifest.json、SHA256SUMS 与版本说明 0.1.0-finger.md。复核已导出的包：`python3 tools/export_release.py --verify build/release/0.1.0`。
+- **改动**：
+  - game/project.godot 加 `application/config/version="0.1.0"`；Android 预设 version/name 由 0.1.0-dev 改为 0.1.0（包名、应用名、调试签名不变）；新增 macOS 预设（arm64、bundle id dev.kestrel.finger、short_version / version 0.1.0、内置 ad-hoc 签名、不公证、证书与团队字段全空，包含与排除规则同另两个预设）。
+  - 战役图右下角显示“版本 0.1.0”（ui.json map_version，BattleFlow.version_line() 读 project.godot）；verify.py 核对它在屏内且不与关卡节点、金币行、酒馆按钮重叠；k06a_save.gd 核对文字。
+  - 新增 tools/export_release.py：`git archive` 取提交里的 game/，依次导出 Linux（发布模板）、macOS（发布模板）、Android（复用 export_android.export_apk，调试签名）；逐包核对版本号、无开发文件、Linux ELF x86_64 与执行权限、macOS Info.plist 版本与 arm64 与 ad-hoc 签名、APK 版本名（aapt2）与 apksigner；桌面包的 .pck 跑 export_pack_probe.gd，Linux 可执行文件无窗口启动 4 帧。export_android.py 拆出 export_apk() 供它复用，并用 aapt2 核对 APK 包名与版本。
+  - export_pack_probe.gd 增可选第 7 个参数：包内 project.binary 里的 application/config/version 必须等于它；check.py 对 Linux、Android Debug、macOS 三个预设都导出 .pck 并带版本号探针。
+  - 新增 tools/test_export_release.py（10 项，离线）；check.py 与远程检查 test 步都运行它。
+  - 版本说明 docs/release/0.1.0-finger.md；README 加一段；DECISIONS 记 5 条 C-27。
+- **已跑命令与结果**（cardigan-ci，Linux x86_64，`GODOT_BIN=/opt/godot-4.8/godot`，4.8.stable.official.6b1d9928d，Python 3.12.3）：
+  - `python3 tools/export_release.py --check`：退出码 2，只缺 ~/.local/share/godot/export_templates/4.8.stable/ 下 linux_debug.x86_64、linux_release.x86_64、macos.zip（Android 所需齐全）。直接 `--export-release Linux` / `--export-release macOS` 报同样的模板缺失，没有其它配置错误；`--export-pack macOS` 成功。
+  - `python3 tools/export_release.py --only android`（临时目录）：退出码 0，APK 57,769,643 字节，versionName 0.1.0，包名 dev.kestrel.debug，apksigner 通过（CN=Android Debug）。
+  - 版本号探针变异：传 0.2.0 → `FAIL pack's application/config/version is 0.2.0, got 0.1.0`，failures=1。
+  - `python3 tools/test_export_release.py` 10 项 OK；`python3 tools/test_export_android.py` OK；`python3 tools/check.py` 退出码 0，KESTREL BASELINE PASS，三个预设 EXPORT_PACK 均 version=0.1.0 failures=0。
+- **仍待验证**：Linux、macOS 两个包要等主机装好模板才能导出；macOS 包在 mac-mini 上启动、Android 包在模拟器或真机上装机打完 1-1 需要对应设备的验证项；手感、真机性能、声音未测。
+- **下一步**：模板装好后导出三个包、上传本卡，在 cardigan-ci 的 Xvfb（虚拟屏幕）上跑 Linux 包打完 1-1。
 
 ### 2026-12-20 / K09a / Android 调试包，只供自己装机试玩（KES-C-25）
 

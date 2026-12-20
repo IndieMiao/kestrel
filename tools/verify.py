@@ -559,6 +559,12 @@ class Validation(unittest.TestCase):
         self.assertTrue(inside(mt) and mt[2]>=96 and mt[3]>=96)
         for r in list(u['layout']['map_nodes'].values())+[u['layout']['map_wallet']]:
             self.assertFalse(overlap(mt,r),'map tavern button overlaps %s'%r)
+        # C-27: the map corner shows the build version from project.godot; it stays on screen
+        # and clear of the tavern button, the stage nodes and the wallet line.
+        mv=u['layout']['map_version']
+        self.assertTrue(inside(mv) and '%s' in u['text']['map_version'])
+        for r in list(u['layout']['map_nodes'].values())+[u['layout']['map_wallet'],mt]:
+            self.assertFalse(overlap(mv,r),'map version overlaps %s'%r)
         # No real money anywhere in the game text (docs/04: virtual test tickets only).
         money=('¥','￥','元','充值','购买','付费','支付','价格','人民币')
         for name in ('ui','dev_tavern'):

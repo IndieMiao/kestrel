@@ -2,6 +2,7 @@ config_version=5
 
 [application]
 config/name="Kestrel"
+config/version="0.1.0"
 run/main_scene="res://scenes/battle.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 config/quit_on_go_back=false

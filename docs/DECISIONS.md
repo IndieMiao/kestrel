@@ -134,3 +134,8 @@
 | K09a | check.py 与远程预检只导出 Android 预设的 .pck 并探针核对（字体、精灵、全部正式 data JSON 逐字节、无开发文件、能从包启动），完整 APK 只由 tools/export_android.py 在装好模板的机器上导出 | 导出模板约 1 GB，不在每次预检下载；.pck 导出不需要模板，与 APK 同一套过滤规则 | 预检要出 APK 时在工作流缓存模板 |
 
 待确认的经营事项：首发地区、设备下限、单批生成额度、动态立绘许可与商业版本日历。开发默认离线与虚拟券，不因这些事项阻塞核心玩法。
+| C-27 | 版本号只在 project.godot 的 application/config/version（0.1.0）定义一处；macOS 预设 short_version / version 与 Android version/name 写同一值，test_export_release.py 与导出脚本核对三处一致；Android versionCode 保持 1；游戏名不改，代号 finger 只出现在版本说明与 manifest | 卡片“版本号统一为 0.1.0，游戏名不改” | 出下一版时三处一起改 |
+| C-27 | 版本号显示在战役图（关卡选择）右下角“版本 0.1.0”（ui.json map_version，22 号灰字），不在战斗界面 | 卡片要求游戏里能看到版本号；战役图底部有空位，不挡关卡节点、金币行与开发酒馆按钮 | 有标题页或设置页后挪过去 |
+| C-27 | macOS 预设用 Godot 内置 ad-hoc 签名（codesign/codesign=1），不配证书、不公证；只出 arm64 | Apple 芯片拒绝启动完全未签名的 arm64 程序，ad-hoc 签名不用证书、不涉及 Apple 账号，符合“不签名不公证”的本意；卡片只要求 Apple 芯片 | 要给别人用时另开卡做证书签名与公证 |
+| C-27 | 桌面包用 --export-release（发布模板），Android 沿用 export_android.py 的 --export-debug 调试包；三个包都从 `git archive <提交>` 解出的 game/ 导出，不读工作区 | 卡片要求“同一个提交”；工作区未提交的改动不会混进包里 | — |
+| C-27 | Linux 包打成 tar.gz（保留可执行权限），顶层目录 kestrel-0.1.0-linux-x86_64，内含 Kestrel.x86_64 与 Kestrel.pck 两个文件（不嵌入 pck，和既有 Linux 预设一致） | zip 在 Linux 上解压常丢执行位 | — |
