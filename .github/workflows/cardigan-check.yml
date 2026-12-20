@@ -102,6 +102,8 @@ jobs:
           godot_run 'INPUT_LAB failures=0' --headless --path game --script res://tests/input_smoke.gd
           godot_run 'K02_FOLLOW failures=0' --headless --path game --script res://tests/k02_follow.gd
           godot_run 'K02_REPLAY failures=0' --headless --path game --script res://tests/k02_replay.gd
+          godot_run 'K03_BATTLE failures=0' --headless --path game --script res://tests/k03_battle.gd
+          godot_run 'K03_RUNS failures=0' --headless --path game --script res://tests/k03_runs.gd
       - name: lint
         run: |
           set -euo pipefail

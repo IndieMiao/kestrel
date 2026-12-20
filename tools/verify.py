@@ -67,6 +67,63 @@ class Validation(unittest.TestCase):
             for w in stage['waves']:
                 self.assertTrue(w['units'].keys()<=b['units'].keys())
                 self.assertTrue(all(i>0 for i in w['units'].values()))
+    def test_battle_rules(self):
+        b=read('battle')
+        p=read('progression')
+        sk=read('skills')
+        f=read('follow')
+        self.assertEqual(set(b['spawn_order']),set(b['units']))
+        for uid,u in b['units'].items():
+            self.assertTrue(u['hp']>0 and u['speed']>=0 and u['hit']>0 and u['reach']>0 and u['cd']>0 and u['tell']>0,uid)
+            self.assertIn(u['shape'],['circle','line'],uid)
+            if u['shape']=='circle':
+                self.assertGreater(u['radius'],0,uid)
+            else:
+                self.assertTrue(u['length']>0 and u['width']>0 and u['charge_speed']>0,uid)
+        self.assertTrue(b['units']['guard'].get('shield'))
+        self.assertTrue(0<b['guard_factor']<1<b['broken_multiplier'] and 0<b['guard_front_deg']<360)
+        self.assertTrue(b['guard_face_lock']>0 and b['guard_time']>0 and b['leader_cd']>0 and b['team_hp']>0)
+        self.assertTrue(b['next_wave_min_gap']>0 and b['spawn_safe_dist']>0 and b['spawn_safe_sec']>0)
+        bar=b['barrel']
+        self.assertTrue(bar['radius']>0 and bar['damage']>0 and bar['fuse']>0 and bar['trigger']>0 and bar['hit_radius']>=0)
+        ch=b['wave_choice']
+        self.assertEqual(set(ch['options']),{'rush','regroup'})
+        self.assertTrue(1<=ch['after_wave']<len(b['stages'][0]['waves']))
+        self.assertTrue(0<ch['options']['rush']['attack_interval']<1)
+        rg=ch['options']['regroup']
+        self.assertTrue(0<rg['heal_ratio']<=1 and rg['shield']>=0 and rg['shield_sec']>=0)
+        patterns={'lanes','flanks','gate','boss'}
+        for stage in b['stages']:
+            for w in stage['waves']:
+                self.assertIn(w['pattern'],patterns)
+        # Skills: explicit IDs per prototype hero, no natural-language parsing at runtime.
+        roster_ids={h['id'] for h in roster}
+        for hid,slots in sk['heroes'].items():
+            self.assertIn(hid,roster_ids)
+            for slot in ('lead','assist'):
+                sid=slots[slot]
+                if sid is not None:
+                    self.assertIn(sid,sk['skills'])
+                    self.assertEqual((sk['skills'][sid]['hero'],sk['skills'][sid]['slot']),(hid,slot))
+        self.assertIsNotNone(sk['heroes'][f['slots'][0]['id']]['lead'],'first slot leads and needs a lead skill')
+        boom=sk['skills']['bruno_boomerang']
+        self.assertEqual((boom['range'],boom['damage_out'],boom['damage_back'],boom['half_width']),(245,28,28,22))
+        self.assertEqual((boom['twin']['offset'],boom['twin']['half_width'],boom['twin']['ratio'],boom['twin']['gear']),(36,16,0.75,'twin'))
+        self.assertIn(boom['twin']['gear'],[g[0] for g in p['gear']])
+        pen=sk['skills']['penny_stick_bomb']
+        self.assertEqual((pen['hits'],pen['fuse'],pen['radius'],pen['damage'],pen['cd']),(3,0.5,90,22,3.0))
+        nk=sk['skills']['nick_sunder_spark']
+        self.assertEqual((nk['damage'],nk['near'],nk['cd'],nk['noshield_interval']),(18,130,2.0,6.0))
+        self.assertEqual(p['star_damage'][0],1.0)
+        self.assertTrue(p['damage_per_level']>=0)
+    def test_stage_reward(self):
+        b=read('battle')
+        p=read('progression')
+        s=next(x for x in b['stages'] if x['id']=='pine_01')
+        enemies=sum(sum(w['units'].values()) for w in s['waves'])
+        self.assertEqual(enemies,27)
+        gold=enemies*p['kill_gold']+len(s['waves'])*p['wave_gold']+p['win_gold']
+        self.assertEqual((gold,p['stage_xp']),(164,20))
     def test_probabilities(self):
         from collections import Counter
         self.assertEqual(Counter(pick((0,0),i)[0] for i in range(10000)),t['odds_bp'])

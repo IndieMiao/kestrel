@@ -17,7 +17,7 @@ engine=os.getenv('GODOT_BIN') or shutil.which('godot') or shutil.which('godot4')
 if not engine:
     sys.exit('Godot missing, set GODOT_BIN to its executable. Engine checks not run.')
 run(engine,'--version')
-for s,token in [('smoke','SQUAD_LAB'),('input_smoke','INPUT_LAB'),('k02_follow','K02_FOLLOW'),('k02_replay','K02_REPLAY')]:
+for s,token in [('smoke','SQUAD_LAB'),('input_smoke','INPUT_LAB'),('k02_follow','K02_FOLLOW'),('k02_replay','K02_REPLAY'),('k03_battle','K03_BATTLE'),('k03_runs','K03_RUNS')]:
     run(engine,'--headless','--path','game','--script','res://tests/'+s+'.gd',expected=token+' failures=0')
 run(engine,'--headless','--path','game','--quit-after','4')
 print('KESTREL BASELINE PASS')

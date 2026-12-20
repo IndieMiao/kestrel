@@ -1,13 +1,17 @@
 {
  "schema":1,"team_hp":300,"leader_cd":4.0,"rally_after_sec":1.4,"guard_time":3.0,"guard_factor":0.30,"broken_multiplier":1.15,
+ "guard_front_deg":120,"guard_face_lock":1.2,
+ "next_wave_min_gap":4.0,"spawn_safe_dist":100,"spawn_safe_sec":0.8,
+ "spawn_order":["guard","goblin","archer","runner","ogre"],
+ "wave_choice":{"after_wave":2,"options":{"rush":{"attack_interval":0.85},"regroup":{"heal_ratio":0.25,"shield":25,"shield_sec":0}}},
  "units":{
-  "goblin":{"hp":36,"speed":78,"hit":7,"reach":52,"cd":1.8,"tell":0.32},
-  "guard":{"hp":90,"speed":53,"hit":13,"reach":65,"cd":2.1,"tell":0.5},
-  "archer":{"hp":42,"speed":62,"hit":15,"reach":320,"cd":2.8,"tell":0.8},
-  "runner":{"hp":25,"speed":165,"hit":8,"reach":42,"cd":2.3,"tell":0.3},
-  "ogre":{"hp":620,"speed":45,"hit":54,"reach":245,"cd":4.2,"tell":1.25}
+  "goblin":{"hp":36,"speed":78,"hit":7,"reach":52,"cd":1.8,"tell":0.32,"shape":"circle","radius":55},
+  "guard":{"hp":90,"speed":53,"hit":13,"reach":65,"cd":2.1,"tell":0.5,"shape":"circle","radius":70,"shield":true},
+  "archer":{"hp":42,"speed":62,"hit":15,"reach":320,"cd":2.8,"tell":0.8,"shape":"circle","radius":68},
+  "runner":{"hp":25,"speed":165,"hit":8,"reach":42,"cd":2.3,"tell":0.3,"shape":"line","length":190,"width":60,"charge_speed":760},
+  "ogre":{"hp":620,"speed":45,"hit":54,"reach":245,"cd":4.2,"tell":1.25,"shape":"circle","radius":135}
  },
- "barrel":{"radius":165,"damage":70,"fuse":0.30},
+ "barrel":{"radius":165,"damage":70,"fuse":0.30,"trigger":55,"hit_radius":18},
  "stages":[
   {"id":"pine_01","name":"冲出营道","limit":90,"reward":"twin","barrels":[[300,680]],"waves":[
    {"at":0,"pattern":"lanes","units":{"goblin":6}},

@@ -1,0 +1,63 @@
+extends RefCounted
+# K03 battle content: loads game/data JSON and expands stage waves into spawn lists.
+# Pure functions; no Node access. Layouts follow docs/02 "波次与结束".
+
+static func read(name: String) -> Dictionary:
+    var path := "res://data/%s.json" % name
+    var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+    assert(parsed is Dictionary, "cannot parse " + path)
+    return parsed
+
+# Everything a battle needs, keyed by file name.
+static func load_all() -> Dictionary:
+    return {
+        "follow": read("follow"),
+        "battle": read("battle"),
+        "skills": read("skills"),
+        "progression": read("progression"),
+    }
+
+static func find_stage(battle: Dictionary, stage_id: String) -> Dictionary:
+    for s in battle.stages:
+        if s.id == stage_id:
+            return s
+    assert(false, "unknown stage " + stage_id)
+    return {}
+
+# Unit IDs of one wave expanded in the fixed spawn order (guard, goblin, archer, runner, ogre).
+static func expand(battle: Dictionary, units: Dictionary) -> Array:
+    var out: Array = []
+    for id in battle.spawn_order:
+        for k in range(int(units.get(id, 0))):
+            out.append(id)
+    for id in units:
+        assert(id in battle.spawn_order, "unit %s missing from spawn_order" % id)
+    return out
+
+# Spawn position of the i-th unit (i from zero over the expanded wave).
+static func position(pattern: String, i: int, unit: String) -> Vector2:
+    match pattern:
+        "lanes":
+            return Vector2(324 if i % 2 == 0 else 396, 820 - 82 * floori(i / 2.0))
+        "flanks":
+            return Vector2(75 if i % 2 == 0 else 645, 340 + 120 * floori(i / 2.0))
+        "gate":
+            var p := Vector2(120 + 120 * (i % 5), 520 - 105 * floori(i / 5.0))
+            if unit == "archer":
+                p.y -= 80
+            return p
+        "boss":
+            # The boss sits at the gate; minions (expanded before the ogre) take the row.
+            if unit == "ogre":
+                return Vector2(360, 205)
+            return Vector2([150, 290, 430, 570][i % 4], 410)
+    assert(false, "unknown pattern " + pattern)
+    return Vector2.ZERO
+
+# [[unit_id, Vector2], ...] for one wave.
+static func layout(battle: Dictionary, wave: Dictionary) -> Array:
+    var ids := expand(battle, wave.units)
+    var out: Array = []
+    for i in range(ids.size()):
+        out.append([ids[i], position(wave.pattern, i, ids[i])])
+    return out
