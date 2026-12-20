@@ -2,13 +2,15 @@ extends SceneTree
 # K03b headless tests for the 1-1 flow and view: HUD model, layout, pause / confirm /
 # choice / result panels intercepting touches, device back and focus loss, finger lift
 # toggle, next wave button, defeat hints, effect bookkeeping, telegraph hatching geometry
-# and the drawing layer order (hatching above the engage circle).
+# and the drawing layer order (hatching above the engage circle). K03c: UI font pick skips
+# system font files without readable outlines and falls back to the Godot default.
 #   godot --headless --path game --script res://tests/k03b_ui.gd
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const BattleFx = preload("res://src/ui/battle_fx.gd")
 const Shapes = preload("res://src/ui/shapes.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
 const Ground = preload("res://src/battle/ground.gd")
+const UiFont = preload("res://src/ui/ui_font.gd")
 const FIELD_PT := Vector2(360, 900)
 var failures := 0
 
@@ -34,6 +36,7 @@ func run():
     test_next_wave_button()
     test_fx()
     test_stripes()
+    test_font()
     await test_view_layers()
     print("K03B_UI failures=", failures)
     quit(1 if failures else 0)
@@ -272,6 +275,108 @@ func test_stripes():
         check(inside, "stripes clipped to the telegraph")
         check(diagonal, "stripes are 45 degree hatching")
     check(Shapes.stripes(PackedVector2Array(), 16).is_empty(), "no polygon, no stripes")
+
+# ---- K03c font pick ----
+
+const FONT_DIR := "user://k03c_fonts"
+const PINGFANG_UI := "/System/Library/PrivateFrameworks/FontServices.framework/Resources/Reserved/PingFangUI.ttc"
+
+func sfnt_face(version: int, tags: Array, declared := -1) -> PackedByteArray:
+    var b := StreamPeerBuffer.new()
+    b.big_endian = true
+    b.put_u32(version)
+    b.put_u16(tags.size() if declared < 0 else declared)
+    b.put_u16(0); b.put_u16(0); b.put_u16(0)
+    for t in tags:
+        b.put_data(str(t).to_ascii_buffer())
+        b.put_u32(0); b.put_u32(0); b.put_u32(0)
+    return b.data_array
+
+func collection(faces: Array) -> PackedByteArray:
+    var b := StreamPeerBuffer.new()
+    b.big_endian = true
+    b.put_u32(0x74746366)
+    b.put_u32(0x00020000)
+    b.put_u32(faces.size())
+    var at := 12 + 4 * faces.size()
+    for f in faces:
+        b.put_u32(at)
+        at += f.size()
+    for f in faces:
+        b.put_data(f)
+    return b.data_array
+
+func font_file(file: String, bytes: PackedByteArray) -> String:
+    var path := FONT_DIR + "/" + file
+    var fa := FileAccess.open(path, FileAccess.WRITE)
+    fa.store_buffer(bytes)
+    fa.close()
+    return path
+
+func test_font():
+    DirAccess.make_dir_recursive_absolute(FONT_DIR)
+    var glyf := sfnt_face(0x00010000, ["OS/2", "cmap", "glyf", "head", "loca"])
+    var hvgl := sfnt_face(0x00010000, ["BASE", "GSUB", "OS/2", "cmap", "fvar", "head", "hvgl", "name"])
+    var cases := {
+        "glyf.ttf": [glyf, true],
+        "cff.otf": [sfnt_face(0x4F54544F, ["CFF ", "OS/2", "cmap"]), true],
+        "cff2.otf": [sfnt_face(0x4F54544F, ["CFF2", "OS/2", "cmap"]), true],
+        "apple_true.ttf": [sfnt_face(0x74727565, ["cmap", "glyf"]), true],
+        "hvgl.ttf": [hvgl, false],
+        "glyf.ttc": [collection([glyf, glyf]), true],
+        "mixed.ttc": [collection([glyf, hvgl]), false],
+        "hvgl.ttc": [collection([hvgl, hvgl, hvgl]), false],
+        "empty.ttc": [collection([]), false],
+        "truncated.ttf": [sfnt_face(0x00010000, ["glyf"], 20), false],
+        "no_tables.ttf": [sfnt_face(0x00010000, []), false],
+        "garbage.ttf": ["hello, font!".to_ascii_buffer(), false],
+        "short.ttf": [PackedByteArray([0, 1, 0, 0]), false],
+        "web.woff": ["wOFF".to_ascii_buffer() + glyf, true],
+    }
+    for file in cases:
+        var path := font_file(file, cases[file][0])
+        check(UiFont.readable(path) == cases[file][1], "font readable check " + file)
+    check(not UiFont.readable(FONT_DIR + "/missing.ttf"), "missing font file is not readable")
+    if FileAccess.file_exists(PINGFANG_UI):
+        check(not UiFont.readable(PINGFANG_UI), "macOS PingFangUI.ttc (hvgl outlines) is skipped")
+    for file in cases:
+        DirAccess.remove_absolute(FONT_DIR + "/" + file)
+    DirAccess.remove_absolute(FONT_DIR)
+
+    # Nothing usable -> Godot default font, still measures text.
+    check(UiFont.pick([]) == "", "no candidates, no pick")
+    var none: Font = UiFont.make([])
+    check(none == ThemeDB.fallback_font, "no usable font falls back to the Godot default")
+    check(none.get_string_size("暂停 3/4").x > 0, "default font measures text")
+
+    # ui.json candidates: every name before the pick is missing or unreadable.
+    var names: Array = BattleFlow.load_ui().font_names
+    var picked := UiFont.pick(names)
+    var font: Font = UiFont.make(names)
+    if picked == "":
+        check(font == ThemeDB.fallback_font, "no system font: default font")
+    else:
+        check(font is SystemFont and Array(font.font_names) == [picked], "SystemFont bound to the picked name only")
+        check(UiFont.readable(OS.get_system_font_path(picked)), "picked font file is readable")
+        for n in names.slice(0, names.find(picked)):
+            var p := OS.get_system_font_path(n)
+            check(p == "" or not UiFont.readable(p), "earlier candidate skipped for a reason: " + n)
+        # With a Chinese system font, every character the UI can show is in that font itself
+        # (no tofu, no system fallback). CI images without CJK fonts only log the gap.
+        var ui := BattleFlow.load_ui()
+        var cjk := "生".unicode_at(0)
+        var missing := ""
+        for group in [ui.text, ui.unit_names, ui.hints]:
+            for k in group:
+                for c in str(group[k]):
+                    if c.strip_edges() != "" and not font.has_char(c.unicode_at(0)) and not missing.contains(c):
+                        missing += c
+        if font.has_char(cjk):
+            check(missing == "", "picked font covers all ui.json text, missing: " + missing)
+        else:
+            print("K03C_FONT no Chinese glyphs in ", picked, "; ui.json text would use fallback or show boxes")
+    check(font.get_string_size("第 1/4 波 · 生命 300/300").x > 0, "UI font measures Chinese text")
+    print("K03C_FONT picked=", picked if picked != "" else "<godot default>", " path=", OS.get_system_font_path(picked) if picked != "" else "")
 
 func test_view_layers():
     var view = load("res://scenes/battle.tscn").instantiate()

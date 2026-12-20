@@ -1,6 +1,6 @@
 # 当前快照 · 交接日 2026-12-20
 
-K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、K01 资产管线离线部分（validate / pack / 占位图集）已合入，K03b 1-1 可玩切片（画面与流程）已交付待审（见下方续作记录），尚未完成 M0。启动 `godot --path game` 直接进入 1-1。下一步按 08 节依赖做 K04（编队与四人主将援技）或 K05（1-2、1-3）；K01 真实供应商部分待授权。工作项定义见 docs/08_delivery.md。
+K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、K01 资产管线离线部分（validate / pack / 占位图集）已合入，K03b 1-1 可玩切片（画面与流程）已交付待审（见下方续作记录），K03c 修复 macOS 上界面字体读取失败（mac-mini 上 check.py 恢复通过），尚未完成 M0。启动 `godot --path game` 直接进入 1-1。下一步按 08 节依赖做 K04（编队与四人主将援技）或 K05（1-2、1-3）；K01 真实供应商部分待授权。工作项定义见 docs/08_delivery.md。
 
 | 状态 | 范围 |
 |---|---|
@@ -15,6 +15,21 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
 续作记录格式：日期 / 任务 ID / 改动 / 已跑命令与结果 / 仍待验证 / 下一步。禁止把设计目标当作已完成项。
 
 ## 续作记录
+
+### 2026-12-20 / K03c / macOS 界面字体读取失败（KES-C-10）
+
+- **原因**：macOS 26.5 上 `OS.get_system_font_path("PingFang SC")` 解析到 /System/Library/PrivateFrameworks/FontServices.framework/Resources/Reserved/PingFangUI.ttc。这个集合的 32 个字形集只有 Apple 新的 hvgl 轮廓表，没有 glyf、CFF 或 CFF2，Godot 4.8 的 FreeType 每次绘制都报 `FreeType: Error loading font: 'unknown file format'`，k03b_ui、k03b_autoplay 和 `--quit-after 4` 因此输出 ERROR:，check.py 判失败（KES-C-9#12、V-18）。前面的 Noto、思源、微软雅黑在 mac-mini 上都不存在，所以原候选表只命中苹方。
+- **改动**：
+  - 新增 game/src/ui/ui_font.gd：按 ui.json `font_names` 的顺序取第一个系统能解析到文件、且文件内每个字形集都带 glyf／CFF／CFF2 的名字（只读文件头，支持 TTC 集合，WOFF 视为可读），返回只绑定这一个名字的 SystemFont，后备为 Godot 默认字体；全部不可用时直接返回 Godot 默认字体。battle_view.gd 改用它，删除原 `_make_font`。
+  - game/data/ui.json 新增 `font_names`：原 7 个候选顺序不变，在苹方之后补冬青黑体简体（Hiragino Sans GB）、黑体-简（Heiti SC）、宋体-简（Songti SC），sans-serif 之前补 Arial Unicode MS。tools/verify.py 的 test_ui 校验它为非空、不重复的字符串列表。docs/05 增“K03c 界面字体”，DECISIONS 记 1 条 K03c。不内置字体文件，未改战斗规则、数值、关卡数据、.github/ 与 check.py。
+  - 测试：k03b_ui.gd 新增 test_font：14 种合成字体文件头（glyf、OTTO+CFF、CFF2、Apple true、只有 hvgl、TTC 全可读／混合／全 hvgl／0 个字形集、表数越界、无表、乱码、过短、WOFF）与缺失文件的判定；本机若有 PingFangUI.ttc 则必须判为不可读；无候选时返回 Godot 默认字体且能量字；ui.json 候选里排在选中项之前的都是“解析不到或不可读”；选中的是中文字体时，ui.json 的 text、unit_names、hints 里每个字都在该字体本身里（不靠系统回退，不出方框）。
+- **已跑命令与结果**：
+  - mac-mini（macOS 26.5.2 arm64，`GODOT_BIN=/opt/godot-4.8/Godot.app/Contents/MacOS/Godot`，4.8.stable.official.6b1d9928d）`python3 tools/check.py`：改前退出码 1，k03b_ui 输出 407 行 ERROR（FreeType unknown file format）；改后退出码 0，输出中 0 处 ERROR，verify.py 11 项 OK，SQUAD_LAB、INPUT_LAB、K02_FOLLOW、K02_REPLAY、K03_BATTLE、K03_RUNS、K03B_UI、K03B_AUTOPLAY、两条 ASSET_PACK 均 failures=0，`--quit-after 4` 无错误，KESTREL BASELINE PASS；K03C_FONT picked=Hiragino Sans GB（/System/Library/Fonts/Hiragino Sans GB.ttc）。
+  - 数值未变：K02 回放 ticks=720 events=82 returns=6 kills=3；K03a 脚本对局原地 66.27 秒 266/300、走位 19.70 秒 284/300、不按下一波 55.00 秒 300/300；K03b 自动对局 19.70 秒 284/300 与 66.27 秒 266/300，金币 164、经验 20，与 K03a／K03b 记录一致。
+  - 变异检查（临时改代码后复原）：读文件头不查轮廓表 → test_font 8 项失败且重新出现 674 行 ERROR；pick 不调用可读检查 → 2 项失败（选中 PingFang SC）。
+  - Linux：本机为 macOS，未在 Linux 上实跑；以本卡远程预检（ubuntu-latest，按 KES-C-3#64 口径）为准，结果见交付记录。Linux 上第一个候选仍是 Noto Sans CJK SC，选择顺序与原 SystemFont 相同。
+- **仍待验证**：mac-mini 当前会话没有图形界面，非 headless 截图未能运行，macOS 上中文实际画面未目视（以字形覆盖检查代替）；Windows、Android、iOS 与导出包的字体未验证；文件头正常但 FreeType 仍读不了的其它字体格式未覆盖。
+- **下一步**：同 K03b。
 
 ### 2026-12-20 / K00b / 检查工作流 Godot 下载重试（KES-C-7）
 

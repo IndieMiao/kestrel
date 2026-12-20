@@ -10,6 +10,7 @@ const BattleFx = preload("res://src/ui/battle_fx.gd")
 const Shapes = preload("res://src/ui/shapes.gd")
 const Ground = preload("res://src/battle/ground.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
+const UiFont = preload("res://src/ui/ui_font.gd")
 
 const LAYERS := ["ground", "decals", "rally_circle", "danger_fill", "warn_stripes", "units", "skills",
     "warn_outline", "numbers", "hud", "overlay"]
@@ -39,15 +40,8 @@ var _last_center := Vector2.INF
 func _ready():
     flow = BattleFlow.new()
     fx = BattleFx.new(flow.ui.fx, flow.sim.hz)
-    font = _make_font()
+    font = UiFont.make(flow.ui.font_names)
     get_tree().quit_on_go_back = false
-
-func _make_font() -> Font:
-    var f := SystemFont.new()
-    f.font_names = PackedStringArray(["Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC",
-        "Noto Sans SC", "WenQuanYi Micro Hei", "sans-serif"])
-    f.fallbacks = [ThemeDB.fallback_font]
-    return f
 
 # ---- time ----
 
