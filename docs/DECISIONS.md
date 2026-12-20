@@ -114,6 +114,7 @@
 | K09a | 不用 Gradle 构建，直接用官方 android_debug.apk 模板；只出 arm64-v8a（真机）与 x86_64（模拟器）两种架构；包名 dev.kestrel.debug、版本 0.1.0-dev，不申请联网等任何权限 | 主机已有 SDK 与 JDK，不需要 Android 构建模板与 Gradle；两种架构覆盖真机与 x86_64 模拟器，包更小 | 要插件、32 位设备或上架时改 Gradle 构建并另定包名 |
 | K09a | 调试签名只用调试密钥库：GODOT_ANDROID_KEYSTORE_DEBUG_* 环境变量优先，否则脚本用 keytool 在 ~/.local/share/kestrel/android/debug.keystore 生成标准 androiddebugkey；预设里密钥库字段全部留空，脚本拒绝仓库内路径 | 验收“仓库里没有签名密钥或证书”；调试包必须签名才能安装 | 发布签名（K11）另行处理，密钥不进仓库 |
 | K09a | project.godot 设 application/config/quit_on_go_back=false，设备返回键交给 BattleFlow.back()（暂停、关面板），不直接退出 | README 已约定“Esc 或设备返回键只退一层”；Godot 默认返回键直接退出 | 加主菜单与退出确认时 |
+| K09a | 开启 import_etc2_astc，加程序化占位启动图标 game/icon.svg（不是正式美术） | Godot 4.8 安卓导出缺这两项会拒绝导出；项目无 VRAM 压缩纹理，开关不改现有资源 | K08 出正式图标时替换 icon.svg |
 | K09a | check.py 与远程预检只导出 Android 预设的 .pck 并探针核对（字体、精灵、全部正式 data JSON 逐字节、无开发文件、能从包启动），完整 APK 只由 tools/export_android.py 在装好模板的机器上导出 | 导出模板约 1 GB，不在每次预检下载；.pck 导出不需要模板，与 APK 同一套过滤规则 | 预检要出 APK 时在工作流缓存模板 |
 
 待确认的经营事项：首发地区、设备下限、单批生成额度、动态立绘许可与商业版本日历。开发默认离线与虚拟券，不因这些事项阻塞核心玩法。

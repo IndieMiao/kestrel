@@ -18,7 +18,7 @@ license sit in assets/ byte for byte, the dev tavern and tests are left out, no 
 certificate file is packed, and apksigner accepts the debug signature. Prints one JSON report
 with the path, size and SHA-256.
 """
-import argparse,hashlib,json,os,platform,shutil,subprocess,sys,zipfile
+import argparse,hashlib,json,os,platform,shutil,subprocess,sys,tempfile,zipfile
 from pathlib import Path
 
 root=Path(__file__).resolve().parents[1]
@@ -174,7 +174,7 @@ def verify_apk(apk,apksigner=None,expected=None):
     if apksigner:
         cp=subprocess.run([str(apksigner),'verify','--print-certs',str(apk)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8',errors='replace')
         rep['apksigner']='ok' if cp.returncode==0 else 'failed'
-        cert=[l.split(':',1)[1].strip() for l in cp.stdout.splitlines() if 'certificate DN' in l]
+        cert=[l.split('certificate DN:',1)[1].strip() for l in cp.stdout.splitlines() if 'certificate DN:' in l]
         rep['signer']=cert[0] if cert else None
         if cp.returncode:
             problems.append('apksigner verify 失败：'+cp.stdout.strip()[-400:])
@@ -206,12 +206,16 @@ def main(argv=None):
         out.unlink()
     out.parent.mkdir(parents=True,exist_ok=True)
     env=dict(os.environ,ANDROID_HOME=st['sdk'],JAVA_HOME=st['java_home'],**ensure_keystore(st))
-    cmd=[st['godot'],'--headless','--path',str(game),'--export-debug',PRESET,str(out.resolve())]
-    print('>',*cmd,file=sys.stderr,flush=True)
-    cp=subprocess.run(cmd,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8',errors='replace',timeout=600)
+    # Export from a scratch copy of game/ so the editor's first scan (.godot/, *.uid) stays out of the repo.
+    with tempfile.TemporaryDirectory(prefix='kestrel-apk-') as work:
+        proj=Path(work)/'game'
+        shutil.copytree(game,proj,ignore=shutil.ignore_patterns('.godot'))
+        cmd=[st['godot'],'--headless','--path',str(proj),'--export-debug',PRESET,str(out.resolve())]
+        print('>',*cmd,file=sys.stderr,flush=True)
+        cp=subprocess.run(cmd,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8',errors='replace',timeout=600)
     errors=[l for l in cp.stdout.splitlines() if 'ERROR:' in l]
     if cp.returncode or errors or not out.is_file():
-        sys.stderr.write(cp.stdout[-4000:])
+        sys.stderr.write('\n'.join(errors)+'\n'+cp.stdout[-2000:])
         sys.exit('Godot export failed (exit %d)'%cp.returncode)
     rep,problems=verify_apk(out,st['apksigner'])
     rep.update(godot=st['godot_version'],preset=PRESET,keystore=env['GODOT_ANDROID_KEYSTORE_DEBUG_PATH'],problems=problems)

@@ -51,9 +51,16 @@ class ExportAndroid(unittest.TestCase):
         with self.assertRaises(KeyError):
             ea.preset_section(text,'iOS')
 
-    def test_project_back_button(self):
+    def test_project_android_settings(self):
         # Android back must reach BattleFlow.back() (pause / close panel), not quit the game.
-        self.assertIn('config/quit_on_go_back=false',(ea.game/'project.godot').read_text(encoding='utf-8'))
+        project=(ea.game/'project.godot').read_text(encoding='utf-8')
+        self.assertIn('config/quit_on_go_back=false',project)
+        # Godot refuses an Android export unless ETC2/ASTC import is on.
+        self.assertIn('textures/vram_compression/import_etc2_astc=true',project)
+        # ...and a project icon (placeholder SVG) for the launcher.
+        self.assertIn('config/icon="res://icon.svg"',project)
+        self.assertTrue((ea.game/'icon.svg').read_text(encoding='utf-8').lstrip().startswith('<svg'))
+        self.assertTrue((ea.game/'icon.svg.import').is_file())
 
     def test_template_version(self):
         self.assertEqual(ea.template_version('4.8.stable.official.6b1d9928d'),'4.8.stable')
