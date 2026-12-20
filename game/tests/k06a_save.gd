@@ -132,7 +132,9 @@ func test_eco01():
     var m := play(f)
     check(m.outcome == "victory", "1-1 standing still is won (%s %s)" % [m.outcome, m.reason])
     check(m.gold == 164 and m.xp == 20 and m.first_clear == "twin" and m.first_clear_name == "双翼徽记", "ECO-01: 164 coins, 20 XP, twin badge")
-    check(f.coins() == 164 and f.xp_total() == 20 and f.profile.gear.owned == ["twin"], "booked into the profile")
+    # K06b: the win also drops a normal template (booked after the badge).
+    check(f.coins() == 164 and f.xp_total() == 20 and f.profile.gear.owned[0] == "twin" and f.profile.gear.owned.count("twin") == 1
+        and f.profile.gear.owned.size() == 1 + f.receipt.drops.filter(func(d): return d.new).size(), "booked into the profile")
     check(f.receipt.run == f.run_id and f.receipt.first_key.ends_with("/pine_01/first"), "receipt keyed by run_id, first by profile/stage/first")
     var rev: int = f.profile.rev
     # Reopening the result in any way books nothing more.
@@ -150,12 +152,12 @@ func test_eco01():
     m = play(f)
     check(m.outcome == "victory" and m.gold == 164 and m.xp == 20 and m.first_clear == "" and m.first_clear_name == "",
         "new run: 164 coins, 20 XP, no badge")
-    check(f.coins() == 328 and f.xp_total() == 40 and f.profile.gear.owned == ["twin"] and f.profile.ledger.size() == 2, "two wins booked")
+    check(f.coins() == 328 and f.xp_total() == 40 and f.profile.gear.owned.count("twin") == 1 and f.profile.ledger.size() == 2, "two wins booked")
     # The run's own preview cannot make a second badge either.
     var fake: Dictionary = f.sim.result()
     fake.first_clear = "twin"
     var s: Dictionary = Profile.settle(f.profile, "run-other", fake, "twin", f.store.cfg)
-    check(s.receipt.first == "" and s.body.gear.owned == ["twin"], "first clear decided by the profile, not the run")
+    check(s.receipt.first == "" and s.body.gear.owned.count("twin") == 1, "first clear decided by the profile, not the run")
     consistent(f.profile, "ECO-01")
     # Defeat: kill and wave gold only, no XP, first clear not used up.
     var g = BattleFlow.new()
@@ -196,7 +198,7 @@ func test_restart():
     check(not g.first_clear_open("pine_01") and g.first_clear_open("pine_02") and g.sim.opts.first_clear == false, "restart: first clear remembered")
     check(g.campaign.stars_of("pine_01") == {"clear": true, "hp": true, "time": true} and g.campaign.unlocked("pine_02"), "restart: best stars and unlock back")
     check(g.map_model()[1].unlocked and g.map_model()[0].count == 3, "restart: map shows them")
-    check(g.wallet_line() == "金币 50 · 经验 20", "map wallet line")
+    check(g.wallet_line() == "等级 1 · 经验 20 · 金币 50 · 锻材 %d" % g.scrap(), "map wallet line")
     check(g.profile.profile_id == f.profile.profile_id and g.profile.rev == f.profile.rev, "same profile, same rev")
     win(g, 100, 6000)
     check(g.result_model().first_clear == "" and g.coins() == 2 * WIN, "second win after restart: no badge, normal reward")
@@ -226,7 +228,7 @@ func test_faults():
         f.store.fault = fault
         win(f)
         var interrupted: String = f.run_id
-        var after: Dictionary = Profile.settle(before, interrupted, f.sim.result(), "twin", f.store.cfg).body
+        var after: Dictionary = Profile.settle(before, interrupted, f.sim.result(), "twin", f.store.cfg, data).body
         after.rev = before.rev + 1
         var o := open(dir)
         var b: Dictionary = o.body
@@ -376,7 +378,7 @@ func test_migration():
     var f = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
     check(not f.first_clear_open("pine_01") and f.campaign.unlocked("pine_03") and f.coins() == 300, "flow on a migrated profile")
     check(Profile.migrate({"rev": 1}, data, "p").code == "bad" and Profile.migrate({"schema": "1"}, data, "p").code == "bad", "no schema number: bad")
-    check(Profile.migrate({"schema": 3}, data, "p").code == "newer", "unknown higher schema: newer")
+    check(Profile.migrate({"schema": Profile.SCHEMA + 1}, data, "p").code == "newer", "unknown higher schema: newer")
 
 func test_bad_team():
     var dir := fresh_dir("bad_team")

@@ -706,6 +706,8 @@ func _layer_overlay():
             _map()
         "prepare":
             _prepare_panel()
+        "grow":
+            _grow_panel()
         "tavern":
             _tavern_panel()
         "notice":
@@ -749,11 +751,13 @@ func _result_panel():
     center_label(Rect2(x, y + 385, r.size.x, 40), flow.text("reward"), 28, Color("7bead3"))
     var lines: Array = [flow.text("gold") % m.gold]
     if m.xp > 0:
-        lines.append(flow.text("xp") % m.xp)
+        lines[0] += " · " + flow.text("xp") % m.xp
     if m.first_clear_name != "":
         lines.append(flow.text("first_clear") % m.first_clear_name)
     for i in range(lines.size()):
         center_label(Rect2(x, y + 435 + i * 44, r.size.x, 40), lines[i], 30, Color("ffd166"))
+    if m.drops_line != "":
+        center_label(Rect2(x, y + 435 + lines.size() * 44, r.size.x, 40), m.drops_line, 24, Color("ffe9a8"))
     if m.worst_unit != "":
         center_label(Rect2(x, y + 580, r.size.x, 36), flow.text("worst") % [m.worst_name, m.worst_damage], 22, Color("cfe3f5"))
     if m.hint != "":
@@ -768,6 +772,7 @@ func _result_panel():
     if buttons.has("next"):
         button(buttons.next, flow.text("next_stage"), 34, Color("2f6a3f"))
     button(BattleFlow.rect(flow.ui.layout.result_team), flow.text("team"), 34)
+    button(flow.layout("result_grow"), flow.text("grow"), 34)
 
 # Star icon: bright when earned now, dim gold when held from before, dark otherwise.
 func _star(c: Vector2, r: float, now: bool, held: bool):
@@ -888,3 +893,57 @@ func _prepare_panel():
             r.size.x - 140, 20, 2, Color("cfe3f5"))
     button(BattleFlow.rect(L.prepare_back), flow.text("back"), 32)
     button(BattleFlow.rect(L.prepare_start), flow.text("start"), 34, Color("2f6a3f") if m.can_start else C_BTN)
+
+# K06b growth screen: level / XP / coins / scrap, the battle stats the loadout gives, the
+# three slots (tap to take off), seven gear cards (tap to equip, take off or forge), the
+# description of the last tapped item, nine talents (tap for the next rank), the last
+# result or rejection, back / level up / reset talents.
+func _grow_panel():
+    var m: Dictionary = flow.grow_model()
+    var L: Dictionary = flow.ui.layout
+    draw_rect(Rect2(0, 0, 720, 1280), C_PANEL)
+    center_label(BattleFlow.rect(L.grow_title), flow.text("grow_title"), 40, Color("ffc865"))
+    center_label(BattleFlow.rect(L.grow_info), m.info, 26, Color("ffd166"))
+    center_label(BattleFlow.rect(L.grow_stats), m.stats, 18, Color("7bead3"))
+    for sl in m.slots:
+        var r: Rect2 = BattleFlow.rect(L.grow_slots[sl.slot])
+        draw_rect(r, C_BTN)
+        draw_rect(r, Color("f2c84b") if sl.gear != "" else C_BTN_EDGE, false, 3)
+        center_label(Rect2(r.position + Vector2(0, 6), Vector2(r.size.x, 34)), sl.label, 22, Color("7bead3"))
+        center_label(Rect2(r.position + Vector2(0, 44), Vector2(r.size.x, 44)), sl.name, 28,
+            Color.WHITE if sl.gear != "" else Color("6f8aa5"))
+    for i in range(m.gear.size()):
+        var g: Dictionary = m.gear[i]
+        var r: Rect2 = BattleFlow.rect(L.grow_gear[i])
+        var fill := Color("1c3652") if g.owned else Color("172a3f")
+        draw_rect(r, fill)
+        var edge := C_BTN_EDGE
+        if g.equipped:
+            edge = Color("f2c84b")
+        elif g.focus:
+            edge = Color("9ff5ff")
+        draw_rect(r, edge, false, 4 if g.equipped or g.focus else 2)
+        label(r.position + Vector2(16, 38), g.name, 26, Color.WHITE if g.owned else Color("8aa2b8"))
+        draw_string(font, r.position + Vector2(0, 38), g.slot_label, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 20,
+            Color("7bead3"))
+        var col := Color("ffd166") if g.state in ["equipped", "owned", "craft"] else Color("8aa2b8")
+        label(r.position + Vector2(16, 78), g.action, 20, col)
+    if m.detail != "":
+        draw_multiline_string(font, BattleFlow.rect(L.grow_detail).position + Vector2(0, 22), m.detail,
+            HORIZONTAL_ALIGNMENT_LEFT, BattleFlow.rect(L.grow_detail).size.x, 20, 3, Color("cfe3f5"))
+    for i in range(m.talents.size()):
+        var t: Dictionary = m.talents[i]
+        var r: Rect2 = BattleFlow.rect(L.grow_talents[i])
+        draw_rect(r, Color("1c3652") if t.rank > 0 else Color("172a3f"))
+        draw_rect(r, Color("9ff5ff") if t.focus else C_BTN_EDGE, false, 3 if t.focus else 2)
+        center_label(Rect2(r.position + Vector2(0, 8), Vector2(r.size.x, 34)), "%s %d/%d" % [t.name, t.rank, t.max], 24)
+        for k in range(t.max):
+            draw_circle(r.position + Vector2(r.size.x * 0.5 + (k - 1) * 26, 52), 8,
+                Color("ffd166") if k < t.rank else Color("2d3f52"))
+        center_label(Rect2(r.position + Vector2(0, 62), Vector2(r.size.x, 30)), t.cost_text, 20,
+            Color("ffd166") if t.cost >= 0 else Color("8aa2b8"))
+    if m.notice != "":
+        center_label(BattleFlow.rect(L.grow_notice), m.notice, 24, Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
+    button(BattleFlow.rect(L.grow_back), flow.text("back"), 30)
+    button(BattleFlow.rect(L.grow_level), m.level_text, 24, Color("2f6a3f") if m.can_level else C_BTN)
+    button(BattleFlow.rect(L.grow_reset), flow.text("grow_reset"), 26)

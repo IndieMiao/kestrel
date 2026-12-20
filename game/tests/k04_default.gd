@@ -2,7 +2,9 @@ extends SceneTree
 # K04 regression: the default lineup (Bruno lead, Penny left, Nick right) must play 1-1
 # exactly as before K04. tests/replays/k04_default_baseline.json was recorded on the
 # K03 code (main fbca9cb) and holds, for the three scripted runs of tests/k03_runs.gd,
-# the result() dictionary and every event fingerprint.
+# the result() dictionary and every event fingerprint. K06b loot events (drawn from their
+# own random stream, they never change the fight) are not in the baseline: they are left
+# out of the comparison and checked on their own (one per drop in result().drops).
 #   godot --headless --path game --script res://tests/k04_default.gd [-- --record]
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
@@ -45,14 +47,19 @@ func _initialize():
 func play(policy: Callable) -> Dictionary:
     var s = BattleSim.new()
     var events: Array = []
+    var loot: Array = []
     while s.outcome == "" and s.tick_count < MAX_TICKS:
         if s.choice_pending:
             s.choose("regroup")
         policy.call(s)
         s.step()
         for e in s.drain_events():
+            if e.type == "loot":
+                loot.append(e.gear)
+                continue
             events.append(Finger.signature(e))
     var r: Dictionary = s.result()
+    check(loot == r.drops and (r.outcome != "victory" or loot.size() >= 1), "loot events match result().drops %s" % [loot])
     r.time = snappedf(r.time, 0.001)
     return {"result": r, "events": events}
 

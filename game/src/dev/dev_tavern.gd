@@ -5,7 +5,7 @@ extends RefCounted
 #
 # Everything here reads and writes its own test profile, <save dir>/dev_tavern.sav
 # (data/dev_tavern.json save_file) through a second SaveStore; the formal profile.sav is
-# never opened. The test profile is a schema 2 profile body plus the tavern section
+# never opened. The test profile is a profile body (schema 3 since K06b) plus the tavern section
 # (src/meta/tavern.gd), with its own heroes, team and tickets. "重置测试档" (after a confirm)
 # writes a fresh one holding the configured blue and gold tickets; a new or unreadable
 # test profile starts the same way.
