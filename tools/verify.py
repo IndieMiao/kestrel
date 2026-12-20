@@ -157,6 +157,9 @@ class Validation(unittest.TestCase):
             self.assertTrue(t[k] and t[k+'_desc'],k)
         for k in ('hp','time','quit','clear'):
             self.assertTrue(t['reason_'+k],k)
+        names=u['font_names']
+        self.assertTrue(names and all(isinstance(n,str) and n.strip() for n in names),'font_names are non-empty strings')
+        self.assertEqual(len(set(names)),len(names),'font_names unique')
     def test_probabilities(self):
         from collections import Counter
         self.assertEqual(Counter(pick((0,0),i)[0] for i in range(10000)),t['odds_bp'])

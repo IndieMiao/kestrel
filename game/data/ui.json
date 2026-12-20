@@ -3,6 +3,8 @@
  "stage":"pine_01",
  "lift_default":true,
  "first_clear_once_per_session":true,
+ "font_names":["Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei","PingFang SC","Hiragino Sans GB","Heiti SC",
+  "Songti SC","Noto Sans SC","WenQuanYi Micro Hei","Arial Unicode MS","sans-serif"],
  "layout":{
   "field":[0,140,720,966],
   "top_bar":[0,0,720,140],
