@@ -14,7 +14,7 @@ extends RefCounted
 # Single and multi pulls run the same draw one by one, so a ten pull equals ten singles and
 # a pity reached mid batch keeps counting.
 #
-# Profile fields used (schema 2 body, see profile.gd; the tavern section is added here):
+# Profile fields used (profile body, schema 3 since K06b, see profile.gd; the tavern section is added here):
 #   wallet.<ticket>: tickets per pool ticket kind ("blue", "gold").
 #   heroes.owned[id] = {stars, shards}; a new hero clears its loan flag.
 #   tavern = {pity: {family: {miss_high, miss_ur}}, universal: {SR, SSR, UR},

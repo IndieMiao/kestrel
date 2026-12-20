@@ -362,13 +362,76 @@ class Validation(unittest.TestCase):
         for k in ('recovered','reset','newer','team','failed'):
             self.assertTrue(t['save_'+k],k)
         self.assertTrue(t['notice_ok'])
-        self.assertEqual(t['map_wallet'].count('%d'),2)
+        self.assertEqual(t['map_wallet'].count('%d'),4)
         np,ok=L['notice_panel'],L['notice_ok']
         self.assertTrue(inside(np) and ok[2]>=96 and ok[3]>=96,'notice button at least 48 dp')
         self.assertTrue(np[0]<=ok[0] and ok[0]+ok[2]<=np[0]+np[2] and np[1]<=ok[1] and ok[1]+ok[3]<=np[1]+np[3],'知道了 inside the notice panel')
         self.assertTrue(inside(L['map_wallet']))
         for r in L['map_nodes'].values():
             self.assertTrue(r[1]+r[3]<=L['map_wallet'][1],'map wallet line below the stage nodes')
+        # K06b growth screen: one card per gear and talent, three slots, every target at least
+        # 48 dp and none overlapping; 成长 on the result panel beside 换队.
+        p=read('progression')
+        self.assertEqual(len(L['grow_gear']),len(p['gear']))
+        self.assertEqual(len(L['grow_talents']),len(p['talents']))
+        self.assertEqual(set(L['grow_slots']),set(p['slots']))
+        gtaps=L['grow_gear']+L['grow_talents']+list(L['grow_slots'].values())+[L['grow_back'],L['grow_level'],L['grow_reset']]
+        for r in gtaps+[L['result_grow']]:
+            self.assertTrue(inside(r) and r[2]>=96 and r[3]>=96,'growth targets at least 48 dp: %s'%r)
+        for i in range(len(gtaps)):
+            for j in range(i+1,len(gtaps)):
+                self.assertFalse(overlap(gtaps[i],gtaps[j]),'growth targets overlap: %s %s'%(gtaps[i],gtaps[j]))
+        for k in ('grow_title','grow_info','grow_stats','grow_detail','grow_notice'):
+            self.assertTrue(inside(L[k]),k)
+            for r in gtaps:
+                self.assertFalse(overlap(L[k],r),'%s over a growth target'%k)
+        for k in ('result_retry','result_retry_pair','result_next','result_map','result_map_pair','result_team'):
+            self.assertFalse(overlap(L[k],L['result_grow']),k)
+        self.assertTrue(rp[0]<=L['result_grow'][0] and L['result_grow'][0]+L['result_grow'][2]<=rp[0]+rp[2] and L['result_grow'][1]+L['result_grow'][3]<=rp[1]+rp[3],'成长 inside the result panel')
+        for k in ('coins','scrap','xp','max_level','max_rank','owned','badge','locked','not_owned','unknown','nothing'):
+            self.assertTrue(t['grow_err_'+k],k)
+        for k in ('craft','equip','unequip','rank','level','reset'):
+            self.assertTrue(t['grow_ok_'+k],k)
+        for s in p['slots']:
+            self.assertTrue(t['slot_'+s],s)
+        for k in ('grow','grow_title','grow_info','grow_stats','grow_level_up','grow_level_max','grow_reset','drops','drop_new','drop_scrap'):
+            self.assertTrue(t[k],k)
+    def test_progression(self):
+        # K06b: gear and talent effects are structured data dispatched by ID (docs/07), one
+        # entry per gear / talent, with the numbers docs/03 gives.
+        p=read('progression')
+        b=read('battle')
+        sk=read('skills')
+        gear={g[0]:g for g in p['gear']}
+        self.assertEqual(len(gear),7)
+        self.assertTrue(all(len(g)==4 and g[2] in p['slots'] for g in p['gear']))
+        self.assertEqual(p['slots'],['weapon','armor','badge'])
+        self.assertEqual(set(gear),set(p['gear_fx']))
+        self.assertEqual([t[0] for t in p['talents']],list(p['talent_fx']))
+        self.assertEqual(len(p['talents']),9)
+        normal=[g[0] for g in p['gear'] if g[2] in p['normal_slots']]
+        self.assertEqual(normal,['edge','spring','plate','boots'])
+        badges=[g[0] for g in p['gear'] if g[2]=='badge']
+        self.assertEqual(sorted(badges),sorted(s['reward'] for s in b['stages']),'each badge is one stage first clear')
+        self.assertIn(p['craft_unlock_stage'],[s['id'] for s in b['stages']])
+        fx=p['gear_fx']
+        self.assertEqual((fx['edge'],fx['spring'],fx['plate'],fx['boots']),
+            ({'normal_add':0.15},{'lead_cd_mult':0.85},{'hp_add':60},{'speed_add':0.10,'anchor_add':0.10}))
+        self.assertEqual(fx['twin']['range_add'],0.15)
+        self.assertEqual(sk['skills'][fx['twin']['twin_skill']]['twin']['gear'],'twin')
+        self.assertEqual((fx['fuse']['delay'],fx['fuse']['ratio'],fx['fuse']['lead_add']),(0.6,0.5,0.10))
+        self.assertTrue(set(fx['fuse']['bomb_skills'])<=set(sk['skills']))
+        self.assertTrue(all(sk['skills'][x]['kind'] in ('bounce_bomb','stick_bomb') for x in fx['fuse']['bomb_skills']))
+        self.assertEqual((fx['coil']['extra_jumps'],fx['coil']['last_decay'],fx['coil']['interval_mult']),(1,0.25,0.92))
+        self.assertTrue(set(fx['coil']['chain_kinds'])<={s['kind'] for s in sk['skills'].values()})
+        self.assertEqual(p['talent_fx'],{'strike':{'normal_add':0.05},'cast':{'skill_add':0.05},'sunder':{'break_sec':0.4},
+            'vigor':{'hp_add':15},'march':{'speed_add':0.04},'rescue':{'wave_heal':6},'purse':{'wave_gold':3},
+            'forge':{'salvage_add':1},'scout':{'radius_add':6}})
+        self.assertEqual((p['cost_per_rank'],p['craft_cost'],p['salvage'],p['xp_per_level'],p['max_level']),([60,120,240],24,6,100,20))
+        self.assertTrue(0<p['gear_drop_per_wave']<1 and p['win_random_gear']>=0)
+        # docs/03: 1-1 expects 4 x 0.3 + 1 = 2.2 normal templates a victory.
+        s1=next(x for x in b['stages'] if x['id']=='pine_01')
+        self.assertAlmostEqual(len(s1['waves'])*p['gear_drop_per_wave']+p['win_random_gear'],2.2)
     def test_save(self):
         # K06a save.json: where and how the profile file is written (docs/07 持久化).
         c=read('save')

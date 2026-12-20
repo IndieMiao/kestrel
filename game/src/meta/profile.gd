@@ -4,17 +4,23 @@ extends RefCounted
 # access (SaveStore does the writing). Every change returns a modified deep copy, so a
 # failed save leaves the caller's state as it was.
 #
-# Schema 2 (current):
+# Schema 3 (current, K06b):
 #   {schema, rev, content, profile_id,
-#    team: {lead, aids:[a, b]}, xp, wallet: {coins, ...},
-#    heroes: {owned: {id: {stars}}, loans: {id: kind}}, gear: {owned: [id]},
+#    team: {lead, aids:[a, b]}, level, xp (unspent), wallet: {coins, scrap, ...},
+#    heroes: {owned: {id: {stars}}, loans: {id: kind}},
+#    gear: {owned: [id], equipped: {weapon, armor, badge: id or ""}}, talents: {id: rank},
 #    stages: {stage_id: {stars: {clear, hp, time}, first: bool}},
-#    settled: [run_id], ledger: [{run, stage, outcome, coins, xp, first, first_key}]}
+#    settled: [run_id],
+#    ledger: [{run, stage, outcome, coins, xp, first, first_key, drops: [{gear, new, scrap}], scrap}],
+#    ops: [{req, op, coins, scrap, xp, ...}] (spending receipts, Progression)}
+# Schema 2 (K06a) had no level, scrap, equipped slots, talents or ops; XP was a running
+# total, now it is the unspent balance (level 1, nothing spent yet).
 # Schema 1 is the docs/07 target example (flat team.level / team.xp, heroes as owned map,
 # stars_by_stage, flags "first:<stage>"), stored as plain JSON. migrate() lifts it step by
 # step; fields schema 2 does not use are carried over untouched, nothing is topped up.
 const TeamRules = preload("res://src/meta/team_rules.gd")
-const SCHEMA := 2
+const Progression = preload("res://src/meta/progression.gd")
+const SCHEMA := 3
 const STAR_KEYS := ["clear", "hp", "time"]
 
 static func empty_stars() -> Dictionary:
@@ -25,9 +31,10 @@ static func fresh(data: Dictionary, cfg: Dictionary, profile_id: String) -> Dict
     return normalize({
         "schema": SCHEMA, "rev": 0, "content": str(cfg.content), "profile_id": profile_id,
         "team": TeamRules.from_slots(TeamRules.slots(data.follow.team)),
-        "xp": 0, "wallet": {"coins": 0},
+        "level": 1, "xp": 0, "wallet": {"coins": 0, "scrap": 0},
         "heroes": {"owned": start.get("owned", {}).duplicate(true), "loans": start.get("loans", {}).duplicate(true)},
-        "gear": {"owned": []}, "stages": {}, "settled": [], "ledger": [],
+        "gear": {"owned": [], "equipped": Progression.empty_slots(data)}, "talents": {},
+        "stages": {}, "settled": [], "ledger": [], "ops": [],
     })
 
 # ---- migration ----
@@ -47,6 +54,8 @@ static func migrate(body: Dictionary, data: Dictionary, profile_id: String) -> D
         match at:
             1:
                 b = _v1_to_v2(b, data, profile_id)
+            2:
+                b = _v2_to_v3(b, data)
         at += 1
     b.schema = SCHEMA
     return {"ok": true, "code": "", "from": from, "body": b}
@@ -63,7 +72,7 @@ static func _v1_to_v2(b: Dictionary, data: Dictionary, profile_id: String) -> Di
     out.team = TeamRules.from_slots(TeamRules.slots(t))
     out.xp = t.get("xp", 0)
     if t.has("level"):
-        out.level = t.level        # K06b decides what to do with it
+        out.level = t.level        # kept in range by _v2_to_v3
     if not out.has("profile_id"):
         out.profile_id = profile_id
     if not out.has("rev"):
@@ -107,6 +116,39 @@ static func _v1_to_v2(b: Dictionary, data: Dictionary, profile_id: String) -> Di
     var old_ledger = b.get("ledger", [])
     if old_ledger is Array and not old_ledger.is_empty():
         out.ledger_v1 = old_ledger
+    return out
+
+# Schema 2 -> 3: level 1 (or a level schema 1 carried, kept in range), the XP total stays
+# as the unspent balance, no scrap, nothing equipped, no talents, no spending receipts.
+# A talents field carried over from schema 1 is kept only if every entry is a known
+# talent with a valid rank; otherwise it moves to talents_v1 untouched. Nothing is topped up.
+static func _v2_to_v3(b: Dictionary, data: Dictionary) -> Dictionary:
+    var out: Dictionary = b.duplicate(true)
+    var lv = b.get("level", 1)
+    var max_level := int(data.progression.max_level)
+    out.level = clampi(int(lv), 1, max_level) if (lv is int or lv is float) else 1
+    var w = out.get("wallet", {})
+    w = w if w is Dictionary else {}
+    if not w.has("scrap"):
+        w.scrap = 0
+    out.wallet = w
+    var g = out.get("gear", {})
+    g = g if g is Dictionary else {}
+    if not (g.get("owned") is Array):
+        g.owned = []
+    g.equipped = Progression.empty_slots(data)
+    out.gear = g
+    var t = b.get("talents", null)
+    var keep := t is Dictionary
+    if keep:
+        for id in t:
+            var r = t[id]
+            if not Progression.talent_ids(data).has(id) or not _count(r) or int(r) > Progression.max_rank(data):
+                keep = false
+    if t != null and not keep:
+        out.talents_v1 = t
+    out.talents = t if keep else {}
+    out.ops = []
     return out
 
 # Schema 1 stored a stage's best either as {clear, hp, time} or as a star count. A count
@@ -160,8 +202,10 @@ static func check(b: Dictionary) -> String:
         return "profile_id"
     if not _count(b.get("xp")):
         return "xp"
+    if not _count(b.get("level")) or int(b.level) < 1:
+        return "level"
     var w = b.get("wallet")
-    if not (w is Dictionary) or not w.has("coins"):
+    if not (w is Dictionary) or not w.has("coins") or not w.has("scrap"):
         return "wallet"
     for k in w:
         if not _count(w[k]):
@@ -175,6 +219,23 @@ static func check(b: Dictionary) -> String:
     for x in g.owned:
         if not (x is String):
             return "gear.owned"
+    if not (g.get("equipped") is Dictionary):
+        return "gear.equipped"
+    for s in g.equipped:
+        var x = g.equipped[s]
+        if not (x is String) or (x != "" and not g.owned.has(x)):
+            return "gear.equipped." + str(s)
+    var tl = b.get("talents")
+    if not (tl is Dictionary):
+        return "talents"
+    for id in tl:
+        if not _count(tl[id]):
+            return "talents." + str(id)
+    if not (b.get("ops") is Array):
+        return "ops"
+    for e in b.ops:
+        if not (e is Dictionary) or not (e.get("req") is String):
+            return "ops"
     var st = b.get("stages")
     if not (st is Dictionary):
         return "stages"
@@ -218,17 +279,21 @@ static func receipt(b: Dictionary, run_id: String) -> Dictionary:
 # ---- transactions (each returns a new body, the input is not touched) ----
 
 # Books one finished run once per run_id. run is BattleSim.result() (stage, outcome, gold,
-# xp, stars). reward is the stage's first clear gear ID; it is granted on the first victory
+# xp, stars, drops). reward is the stage's first clear gear ID; it is granted on the first victory
 # of the stage only (key profile_id/stage_id/first), whatever the run itself previewed.
+# K06b: the run's drops (gear IDs) are booked after the badge: new templates are kept,
+# owned ones dismantled into scrap (Progression.book_drops). data is needed for that; without
+# it (K06a callers) drops are not booked.
 # Returns {body, receipt, duplicate}. A run_id already booked returns the stored receipt
 # and the body unchanged.
-static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: String, cfg: Dictionary) -> Dictionary:
+static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: String, cfg: Dictionary,
+        data: Dictionary = {}) -> Dictionary:
     var old := receipt(b, run_id)
     if not old.is_empty():
         return {"body": b, "receipt": old, "duplicate": true}
     if b.settled.has(run_id):
         return {"body": b, "receipt": {"run": run_id, "stage": str(run.stage), "outcome": str(run.outcome),
-            "coins": 0, "xp": 0, "first": "", "first_key": "", "expired": true}, "duplicate": true}
+            "coins": 0, "xp": 0, "first": "", "first_key": "", "drops": [], "scrap": 0, "expired": true}, "duplicate": true}
     var n: Dictionary = b.duplicate(true)
     var stage := str(run.stage)
     var win: bool = run.outcome == "victory"
@@ -249,8 +314,11 @@ static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: Strin
     var xp := int(run.xp) if win else 0
     n.wallet.coins = int(n.wallet.coins) + coins
     n.xp = int(n.xp) + xp
+    var loot := {"drops": [], "scrap": 0}
+    if not data.is_empty():
+        loot = Progression.book_drops(n, run.get("drops", []), data)
     var e := {"run": run_id, "stage": stage, "outcome": str(run.outcome), "coins": coins, "xp": xp,
-        "first": first, "first_key": first_key}
+        "first": first, "first_key": first_key, "drops": loot.drops, "scrap": int(loot.scrap)}
     n.ledger.append(e)
     n.settled.append(run_id)
     _trim(n.ledger, int(cfg.ledger_keep))

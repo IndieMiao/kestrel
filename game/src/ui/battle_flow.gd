@@ -23,6 +23,12 @@ extends RefCounted
 # kill and wave gold, as the confirm text says. A failed write keeps the live state, shows
 # a line on the result and is tried again before the next run. A damaged or newer save
 # opens the "notice" overlay before the first battle.
+# K06b: each run starts with the profile's loadout (equipped gear, talents, team level) and
+# a loot seed from its run_id; the result books the drops (new templates kept, owned ones
+# dismantled into scrap). "成长" on the result opens the "grow" overlay: level up, forge,
+# equip into the three slots, talent ranks and their reset. Every spend is one Progression
+# transaction with its own request ID, applied and saved in one commit; a rejection keeps
+# the profile and shows why. Changes apply from the next run.
 # K07: in development builds the map has a "酒馆" button opening the dev tavern overlay
 # ("tavern", src/dev/dev_tavern.gd, loaded only if present; formal exports leave src/dev out,
 # so the button is not there). The tavern keeps its own test profile and never touches
@@ -36,6 +42,7 @@ const TeamRules = preload("res://src/meta/team_rules.gd")
 const Campaign = preload("res://src/meta/campaign.gd")
 const Profile = preload("res://src/meta/profile.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
+const Progression = preload("res://src/meta/progression.gd")
 const SLOT_KEYS := ["lead", "left", "right"]
 const SETTINGS_PATH := "user://settings.cfg"
 const SAVE_DIR := "user://save"
@@ -66,6 +73,10 @@ var draft := {}                   # team being edited on the prepare screen
 var pick_slot := -1               # selected slot index on the prepare screen, -1 none
 var notice := ""                  # last rejection reason shown on the prepare screen
 var campaign                      # session stars and unlocks (K05b)
+var grow_notice := ""             # last growth result or rejection reason (K06b)
+var grow_notice_ok := true
+var grow_focus := ""              # gear or talent ID whose description the grow panel shows
+var last_op := {}                 # last Progression result, for tests
 var dev_tavern_path := DEV_TAVERN_PATH   # "" hides the dev tavern (as in a formal build)
 var tavern = null                 # dev tavern flow while it has been opened (K07)
 var trial := false                # this run is a tavern trial: nothing is booked
@@ -156,7 +167,10 @@ func new_run(id := "", t: Dictionary = {}):
     run_id = new_id("trial" if trial else "run")
     receipt = {}
     var team: Dictionary = trial_team if trial else roster.team
-    sim = BattleSim.new(data, stage_id, {"first_clear": first_clear_open() and not trial, "team": team})
+    # K06b: the shared gear, talents and level apply to every team, a trial one included.
+    var opts: Dictionary = Progression.loadout(profile, data)
+    opts.merge({"first_clear": first_clear_open() and not trial, "team": team, "seed": hash(run_id)}, true)
+    sim = BattleSim.new(data, stage_id, opts)
     input = RallyInput.new(sim, layout("field"))
     input.set_lift_mode(lift_mode)
     overlay = ""
@@ -215,9 +229,9 @@ func _settle() -> Dictionary:
         return receipt
     if trial:
         receipt = {"run": run_id, "stage": stage_id, "outcome": str(sim.outcome), "coins": 0, "xp": 0, "first": "",
-            "first_key": "", "trial": true}
+            "first_key": "", "drops": [], "scrap": 0, "trial": true}
         return receipt
-    var s: Dictionary = Profile.settle(profile, run_id, sim.result(), str(sim.stage.get("reward", "")), store.cfg)
+    var s: Dictionary = Profile.settle(profile, run_id, sim.result(), str(sim.stage.get("reward", "")), store.cfg, data)
     receipt = s.receipt
     if not s.duplicate:
         profile = s.body
@@ -252,6 +266,9 @@ func press(p: Vector2, id: int) -> String:
             if rect(ui.layout.result_team).has_point(p):
                 open_prepare()
                 return "team"
+            if layout("result_grow").has_point(p):
+                open_grow()
+                return "grow"
             return "blocked"
         "notice":
             if layout("notice_ok").has_point(p):
@@ -278,6 +295,8 @@ func press(p: Vector2, id: int) -> String:
             return "blocked"
         "prepare":
             return _press_prepare(p)
+        "grow":
+            return _press_grow(p)
         "choice":
             for key in ui.layout.choice_cards:
                 if rect(ui.layout.choice_cards[key]).has_point(p) and sim.choose(key):
@@ -346,7 +365,7 @@ func back() -> String:
         "":
             pause()
             return "pause"
-        "prepare", "map":
+        "prepare", "map", "grow":
             overlay = "result"
             return "back"
         "tavern":
@@ -489,9 +508,12 @@ func quit():
     overlay = ""
     _open_result()
 
-# Map footer: the profile's coins and XP.
+# Map footer: the profile's level, XP, coins and scrap.
 func wallet_line() -> String:
-    return text("map_wallet") % [coins(), xp_total()]
+    return text("map_wallet") % [Progression.level(profile), xp_total(), coins(), scrap()]
+
+func scrap() -> int:
+    return int(profile.wallet.get("scrap", 0))
 
 func notice_text() -> String:
     return text("save_" + save_notice) if save_notice != "" else ""
@@ -671,7 +693,7 @@ func avatars() -> Array:
             "progress": 1.0, "ready": true, "pips": -1, "pips_max": 0, "returning": h.returning,
             "loan": trial or roster.status(id) not in ["owned", ""], "empty": false}
         if i == 0:
-            var full: int = sim.ticks(sim.bcfg.leader_cd)
+            var full: int = sim.lead_cd_full()
             a.progress = 1.0 - float(sim.lead_cd) / full
             a.ready = sim.lead_cd == 0
         else:
@@ -722,11 +744,13 @@ func _build_result() -> Dictionary:
         reason_text = str(ui.stage_clear[stage_id])
     # The first clear shown is what the profile booked, not the run's own preview.
     var first := str(receipt.get("first", ""))
-    var first_name := ""
-    if first != "":
-        for g in data.progression.gear:
-            if g[0] == first:
-                first_name = g[1]
+    var table := Progression.gear_table(data)
+    var first_name: String = table[first].name if table.has(first) else ""
+    # K06b drops as booked: new templates and what was dismantled into scrap.
+    var drop_parts: Array = []
+    for d in receipt.get("drops", []):
+        var nm: String = table[d.gear].name
+        drop_parts.append(text("drop_new") % nm if d.new else text("drop_scrap") % [nm, int(d.scrap)])
     return {
         "outcome": r.outcome, "reason": r.reason, "title": text(r.outcome), "reason_text": reason_text,
         "stage": stage_id, "stage_label": stage_label(), "next": next_stage_id(),
@@ -738,6 +762,8 @@ func _build_result() -> Dictionary:
         "worst_unit": worst, "worst_damage": worst_dmg,
         "worst_name": str(ui.unit_names.get(worst, worst)), "hint": hint,
         "stars": r.stars, "star_labels": star_labels(), "trial": trial,
+        "drops": receipt.get("drops", []).duplicate(true), "scrap": int(receipt.get("scrap", 0)),
+        "drops_line": text("drops") % "、".join(drop_parts) if not drop_parts.is_empty() else "",
     }
 
 func choice_model() -> Array:
@@ -747,3 +773,157 @@ func choice_model() -> Array:
         {"id": "regroup", "title": text("regroup"),
             "desc": text("regroup_desc") % [roundi(float(o.regroup.heal_ratio) * 100), int(o.regroup.shield)]},
     ]
+
+# ---- growth screen (K06b): level, forge, three gear slots, talents ----
+
+func open_grow():
+    if overlay != "result":
+        return
+    overlay = "grow"
+    grow_notice = ""
+    grow_notice_ok = true
+    grow_focus = ""
+
+func _press_grow(p: Vector2) -> String:
+    var L: Dictionary = ui.layout
+    for slot in L.grow_slots:
+        if rect(L.grow_slots[slot]).has_point(p):
+            return grow_unequip(slot)
+    var ids := Progression.gear_ids(data)
+    for i in range(mini(ids.size(), L.grow_gear.size())):
+        if rect(L.grow_gear[i]).has_point(p):
+            return grow_gear(str(ids[i]))
+    var tids := Progression.talent_ids(data)
+    for i in range(mini(tids.size(), L.grow_talents.size())):
+        if rect(L.grow_talents[i]).has_point(p):
+            return grow_rank(str(tids[i]))
+    if layout("grow_level").has_point(p):
+        return grow_level_up()
+    if layout("grow_reset").has_point(p):
+        return grow_reset()
+    if layout("grow_back").has_point(p):
+        overlay = "result"
+        return "back"
+    return "blocked"
+
+# A gear card: equipped -> take it off, owned -> put it on, not owned -> forge it.
+func grow_gear(id: String) -> String:
+    grow_focus = id
+    if not Progression.owns(profile, id):
+        return grow_craft(id)
+    var g: Dictionary = Progression.gear_table(data)[id]
+    if str(profile.gear.equipped.get(g.slot, "")) == id:
+        return grow_unequip(g.slot)
+    return _apply_op(Progression.equip(profile, id, data), "equip", text("grow_ok_equip") % g.name)
+
+func grow_unequip(slot: String) -> String:
+    var id := str(profile.gear.equipped.get(slot, ""))
+    if id == "":
+        grow_notice = text("grow_slot_empty") % text("slot_" + slot)
+        grow_notice_ok = false
+        return "empty"
+    grow_focus = id
+    var nm: String = Progression.gear_table(data)[id].name
+    return _apply_op(Progression.unequip(profile, slot, data), "unequip", text("grow_ok_unequip") % nm)
+
+func grow_craft(id: String) -> String:
+    var r := Progression.craft(profile, new_id("req"), id, data)
+    var nm: String = Progression.gear_table(data).get(id, {}).get("name", id)
+    return _apply_op(r, "craft", text("grow_ok_craft") % [nm, int(r.receipt.get("scrap", 0))])
+
+func grow_rank(id: String) -> String:
+    grow_focus = id
+    var r := Progression.rank_up(profile, new_id("req"), id, data)
+    var nm: String = Progression.talent_table(data).get(id, {}).get("name", id)
+    return _apply_op(r, "rank", text("grow_ok_rank") % [nm, int(r.receipt.get("rank", 0)), int(r.receipt.get("coins", 0))])
+
+func grow_level_up() -> String:
+    var r := Progression.level_up(profile, new_id("req"), data)
+    return _apply_op(r, "level", text("grow_ok_level") % [int(r.receipt.get("level", 0)), int(r.receipt.get("xp", 0))])
+
+func grow_reset() -> String:
+    var r := Progression.reset_talents(profile, new_id("req"), data)
+    return _apply_op(r, "reset", text("grow_ok_reset") % int(r.receipt.get("refund", 0)))
+
+# Accepted: the new body becomes the profile and is saved (a failed write keeps it and
+# retries before the next run, as for settlements). Rejected: nothing changes, the
+# reason is shown.
+func _apply_op(r: Dictionary, what: String, ok_text: String) -> String:
+    last_op = r
+    if not r.ok:
+        grow_notice = op_reason(r)
+        grow_notice_ok = false
+        return "rejected"
+    if not r.duplicate:
+        profile = r.body
+        save()
+    grow_notice = ok_text
+    grow_notice_ok = true
+    return what
+
+func op_reason(r: Dictionary) -> String:
+    var args: Array = []
+    for a in r.args:
+        args.append(stage_label(a) if a is String and data.battle.stages.any(func(x): return x.id == a) else a)
+    var t := text("grow_err_" + str(r.code))
+    return t % args if t.count("%") > 0 else t
+
+func grow_model() -> Dictionary:
+    var p: Dictionary = data.progression
+    var lv := Progression.level(profile)
+    var table := Progression.gear_table(data)
+    var lo := Progression.loadout(profile, data)
+    var aids: Array = []
+    for id in roster.team.aids:
+        if id != null:
+            aids.append(str(data.skills.heroes[id].get("assist", "")))
+    var m := Progression.battle_mods(lo.gear, lo.talents, str(data.skills.heroes[roster.team.lead].get("lead", "")), aids, data)
+    var level_coef := 1.0 + float(p.damage_per_level) * (lv - 1)
+    var slots: Array = []
+    for s in p.slots:
+        var id := str(profile.gear.equipped.get(s, ""))
+        slots.append({"slot": s, "label": text("slot_" + s), "gear": id,
+            "name": table[id].name if table.has(id) else text("slot_empty")})
+    var gear: Array = []
+    for id in Progression.gear_ids(data):
+        var g: Dictionary = table[id]
+        var owned := Progression.owns(profile, id)
+        var on: bool = str(profile.gear.equipped.get(g.slot, "")) == str(id)
+        var state := "equipped" if on else ("owned" if owned else "")
+        var action := text("grow_equipped") if on else text("grow_equip")
+        if not owned:
+            var why := Progression.craft_block(profile, data, id)
+            state = "craft" if why.code in ["", "scrap"] else str(why.code)
+            match state:
+                "badge":
+                    action = text("grow_badge_from") % stage_label(Progression.badge_stage(data, id))
+                "locked":
+                    action = text("grow_locked") % stage_label(str(p.craft_unlock_stage))
+                _:
+                    action = text("grow_craft") % int(p.craft_cost)
+        gear.append({"id": id, "name": g.name, "slot": g.slot, "slot_label": text("slot_" + g.slot), "desc": g.desc,
+            "owned": owned, "equipped": on, "state": state, "action": action, "focus": grow_focus == id})
+    var talents: Array = []
+    var ttable := Progression.talent_table(data)
+    for id in Progression.talent_ids(data):
+        var t: Dictionary = ttable[id]
+        var cost := Progression.talent_cost(profile, data, id)
+        talents.append({"id": id, "name": t.name, "desc": t.desc, "rank": Progression.rank(profile, id),
+            "max": Progression.max_rank(data), "cost": cost,
+            "cost_text": text("grow_talent_max") if cost < 0 else text("grow_talent_cost") % cost, "focus": grow_focus == id})
+    var focus_desc := ""
+    if table.has(grow_focus):
+        focus_desc = "%s：%s" % [table[grow_focus].name, table[grow_focus].desc]
+    elif ttable.has(grow_focus):
+        focus_desc = "%s：%s" % [ttable[grow_focus].name, ttable[grow_focus].desc]
+    var maxed := lv >= int(p.max_level)
+    return {
+        "info": text("grow_info") % [lv, xp_total(), int(p.xp_per_level), coins(), scrap()],
+        "stats": text("grow_stats") % [int(sim.bcfg.team_hp) + int(m.hp_add), roundi(float(m.normal_add) * 100),
+            roundi(float(m.skill_add) * 100), roundi(float(m.speed_add) * 100), roundi(float(data.follow.radius) + float(m.radius_add)), level_coef],
+        "mods": m, "level": lv, "level_text": text("grow_level_max") if maxed else text("grow_level_up") % int(p.xp_per_level),
+        "can_level": not maxed and xp_total() >= int(p.xp_per_level),
+        "slots": slots, "gear": gear, "talents": talents, "detail": focus_desc,
+        "notice": grow_notice, "notice_ok": grow_notice_ok,
+        "can_reset": not Progression.talent_ranks(profile, data).is_empty(),
+    }

@@ -78,6 +78,17 @@ func consume(sim, events: Array):
                 if last_pos.has(e.target):
                     items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec), "pos": last_pos[e.target],
                         "text": "眩晕", "color": "ffd166"})
+            "loot":
+                # K06b: the drop is booked at once; this only shows its name rising from the squad.
+                var names := {}
+                for g in sim.data.progression.gear:
+                    names[g[0]] = g[1]
+                items.append({"kind": "text", "t0": t, "dur": ticks(fx.coin_sec) * 2, "pos": sim.center + Vector2(0, -70),
+                    "text": "+" + str(names.get(e.gear, e.gear)), "color": "ffe9a8"})
+            "heal":
+                if int(e.amount) > 0:
+                    items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec), "pos": sim.center + Vector2(0, -40),
+                        "text": "+%d 生命" % int(e.amount), "color": "9ff5a8"})
             "enemy_miss":
                 items.append({"kind": "text", "t0": t, "dur": ticks(fx.dodge_sec), "pos": sim.center + Vector2(0, -40),
                     "text": "躲开", "color": "9ff5ff"})

@@ -1,5 +1,5 @@
 {
- "schema":1,
+ "schema":2,
  "gear":[
   ["edge","锋刃","weapon","普攻基础伤害 +15%"],
   ["spring","发条","weapon","主将技能冷却乘 0.85"],
@@ -17,5 +17,28 @@
  "cost_per_rank":[60,120,240],"craft_cost":24,"salvage":6,
  "kill_gold":2,"wave_gold":15,"win_gold":50,"stage_xp":20,"damage_per_level":0.02,"star_damage":[1.0],
  "stage_stars":{"hp_ratio":0.5,"time_sec":75},"xp_per_level":100,"max_level":20,
- "gear_drop_per_wave":0.30,"win_random_gear":1
+ "gear_drop_per_wave":0.30,"win_random_gear":1,
+ "slots":["weapon","armor","badge"],
+ "normal_slots":["weapon","armor"],
+ "craft_unlock_stage":"pine_01",
+ "gear_fx":{
+  "edge":{"normal_add":0.15},
+  "spring":{"lead_cd_mult":0.85},
+  "plate":{"hp_add":60},
+  "boots":{"speed_add":0.10,"anchor_add":0.10},
+  "twin":{"twin_skill":"bruno_boomerang","range_add":0.15},
+  "fuse":{"bomb_skills":["penny_bounce_bomb","penny_stick_bomb"],"delay":0.6,"ratio":0.5,"lead_add":0.10},
+  "coil":{"chain_kinds":["chain"],"extra_jumps":1,"last_decay":0.25,"interval_mult":0.92}
+ },
+ "talent_fx":{
+  "strike":{"normal_add":0.05},
+  "cast":{"skill_add":0.05},
+  "sunder":{"break_sec":0.4},
+  "vigor":{"hp_add":15},
+  "march":{"speed_add":0.04},
+  "rescue":{"wave_heal":6},
+  "purse":{"wave_gold":3},
+  "forge":{"salvage_add":1},
+  "scout":{"radius_add":6}
+ }
 }

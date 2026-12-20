@@ -137,8 +137,15 @@ func open_profile(data: Dictionary, new_id: Callable, repair := true) -> Diction
         return {"body": Profile.fresh(data, cfg, new_id.call()), "source": "memory", "notice": "newer", "migrated_from": 0}
     var main_damaged := damaged.any(func(d): return d.source == "main")
     if found.is_empty():
+        # A half written .tmp alone is a first commit killed before it finished (K06b
+        # kill test): nothing was ever committed, so it is dropped, not called damage.
         var notice := ""
-        if not damaged.is_empty():
+        var real: Array = damaged.filter(func(d): return d.source != "tmp")
+        if repair:
+            for d in damaged:
+                if d.source == "tmp" and real.is_empty():
+                    DirAccess.remove_absolute(d.path)
+        if not real.is_empty():
             notice = "reset"
             if repair:
                 for d in damaged:
