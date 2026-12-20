@@ -1,6 +1,8 @@
 extends RefCounted
 # K03b 1-1 flow: owns one BattleSim run plus its RallyInput, the HUD overlays and their
 # touch routing. No Node access, so headless tests drive it with screen positions.
+# K05a: the run's stage is stage_id; a victory offers "下一关" when ui.json stage_order has a
+# later stage (1-1 -> 1-2). Retry replays the same stage.
 #
 # Overlays: "" (fighting), "pause", "confirm" (retry or quit from pause), "choice"
 # (wave 2 pick) and "result". Any overlay swallows touches that miss its buttons, so a
@@ -17,7 +19,8 @@ var input
 var overlay := ""
 var confirm_action := ""          # "retry" or "quit" while overlay == "confirm"
 var lift_mode := true
-var first_clear_available := true
+var stage_id := ""
+var first_cleared := {}           # stage id -> true once its first clear reward was shown
 var runs := 0
 var team_damage_by_unit := {}     # unit id -> damage taken this run (after shield)
 var hero_names := {}              # hero id -> display name (roster.json)
@@ -35,6 +38,7 @@ func _init(content: Dictionary = {}, ui_cfg: Dictionary = {}):
     data = content if not content.is_empty() else Content.load_all()
     ui = ui_cfg if not ui_cfg.is_empty() else load_ui()
     lift_mode = bool(ui.lift_default)
+    stage_id = str(ui.stage)
     var roster = JSON.parse_string(FileAccess.get_file_as_string("res://data/roster.json"))
     for h in roster:
         hero_names[h.id] = h.name
@@ -46,8 +50,14 @@ func layout(key: String) -> Rect2:
 func text(key: String) -> String:
     return str(ui.text[key])
 
-func new_run():
-    sim = BattleSim.new(data, str(ui.stage), {"first_clear": first_clear_available})
+# True while this session has not yet shown the stage's first clear reward.
+func first_clear_open(id := "") -> bool:
+    return not first_cleared.has(id if id != "" else stage_id)
+
+func new_run(id := ""):
+    if id != "":
+        stage_id = id
+    sim = BattleSim.new(data, stage_id, {"first_clear": first_clear_open()})
     input = RallyInput.new(sim, layout("field"))
     input.set_lift_mode(lift_mode)
     overlay = ""
@@ -93,7 +103,7 @@ func _open_result():
     input.clear()
     _result = _build_result()
     if sim.outcome == "victory" and sim.first_clear_reward != "" and bool(ui.first_clear_once_per_session):
-        first_clear_available = false
+        first_cleared[stage_id] = true
 
 # ---- input ----
 
@@ -102,7 +112,11 @@ func _open_result():
 func press(p: Vector2, id: int) -> String:
     match overlay:
         "result":
-            if rect(ui.layout.result_retry).has_point(p):
+            var buttons := result_buttons()
+            if buttons.has("next") and buttons.next.has_point(p):
+                next_stage()
+                return "next"
+            if buttons.retry.has_point(p):
                 retry()
                 return "retry"
             return "blocked"
@@ -200,6 +214,36 @@ func set_lift_mode(on: bool):
 func retry():
     new_run()
 
+# Stage after this one in ui.json stage_order, offered only after a victory; "" otherwise.
+func next_stage_id() -> String:
+    if sim.outcome != "victory":
+        return ""
+    var order: Array = ui.stage_order
+    var i := order.find(stage_id)
+    return str(order[i + 1]) if i >= 0 and i + 1 < order.size() else ""
+
+func next_stage() -> bool:
+    var id := next_stage_id()
+    if id == "":
+        return false
+    new_run(id)
+    return true
+
+# Result panel buttons: "重试" alone, or "重试" + "下一关" side by side after a victory
+# with a later stage.
+func result_buttons() -> Dictionary:
+    if next_stage_id() != "":
+        return {"retry": layout("result_retry_pair"), "next": layout("result_next")}
+    return {"retry": layout("result_retry")}
+
+# "1-2 突破盾墙": chapter 1, stage index from battle.json order.
+func stage_label() -> String:
+    var i := 0
+    for k in range(sim.bcfg.stages.size()):
+        if sim.bcfg.stages[k].id == stage_id:
+            i = k
+    return text("stage_label") % [i + 1, str(sim.stage.name)]
+
 # Voluntary exit settles as a defeat and shows the result.
 func quit():
     sim.resume()
@@ -275,7 +319,7 @@ func _build_result() -> Dictionary:
     var r: Dictionary = sim.result()
     var total := 0
     for w in sim.stage.waves:
-        for n in w.units.values():
+        for n in Content.wave_units(w).values():
             total += int(n)
     var kill_gold := 0
     var wave_gold := 0
@@ -297,13 +341,17 @@ func _build_result() -> Dictionary:
     var hint := ""
     if r.outcome == "defeat":
         hint = str(ui.hints.get(worst, "")) if r.reason == "hp" and worst != "" else (str(ui.hints.time) if r.reason == "time" else "")
+    var reason_text := text("reason_" + r.reason)
+    if r.reason == "clear" and ui.get("stage_clear", {}).has(stage_id):
+        reason_text = str(ui.stage_clear[stage_id])
     var first_name := ""
     if r.first_clear != "":
         for g in data.progression.gear:
             if g[0] == r.first_clear:
                 first_name = g[1]
     return {
-        "outcome": r.outcome, "reason": r.reason, "title": text(r.outcome), "reason_text": text("reason_" + r.reason),
+        "outcome": r.outcome, "reason": r.reason, "title": text(r.outcome), "reason_text": reason_text,
+        "stage": stage_id, "stage_label": stage_label(), "next": next_stage_id(),
         "time": r.time, "hp": r.hp, "max_hp": sim.max_hp, "kills": r.kills, "total": total,
         "gold": r.gold, "kill_gold": kill_gold, "wave_gold": wave_gold, "win_gold": win_gold, "xp": r.xp,
         "first_clear": r.first_clear, "first_clear_name": first_name,

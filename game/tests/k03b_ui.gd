@@ -187,7 +187,7 @@ func test_confirm_quit():
     check(f.overlay == "result" and r.outcome == "defeat" and r.reason == "quit" and r.title == "失败", "quit settles as defeat")
     check(r.gold == kept and r.xp == 0 and r.first_clear_name == "" and r.win_gold == 0, "quit keeps kill and wave gold only")
     check(r.kill_gold == 12 and r.wave_gold == 15, "gold split")
-    check(f.first_clear_available, "a defeat does not use up the first clear")
+    check(f.first_clear_open("pine_01"), "a defeat does not use up the first clear")
     check(f.press(Vector2(360, 1050), 0) == "blocked" and f.step().is_empty(), "result blocks input and time")
     check(f.press(center(f.ui.layout.result_retry), 0) == "retry" and f.overlay == "" and f.sim.tick_count == 0 and f.runs == 2, "retry from result")
 
