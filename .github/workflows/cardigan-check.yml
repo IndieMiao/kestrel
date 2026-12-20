@@ -114,6 +114,7 @@ jobs:
           godot_run 'K05B_RUNS failures=0' --headless --path game --script res://tests/k05b_runs.gd
           godot_run 'K08_SPRITES failures=0' --headless --path game --script res://tests/k08_sprites.gd
           godot_run 'K06A_SAVE failures=0' --headless --path game --script res://tests/k06a_save.gd
+          godot_run 'K07_TAVERN failures=0' --headless --path game --script res://tests/k07_tavern.gd
       - name: lint
         run: |
           set -euo pipefail

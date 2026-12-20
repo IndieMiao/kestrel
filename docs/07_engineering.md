@@ -47,6 +47,8 @@ M2 使用 user:// 下版本化本地存档。示例为目标结构，字段可�
 1. 写入前克隆当前状态、检查版本和余额，按 request_id 去重。包含所有扣费、产出、计数、流水和结果后写临时文件，校验可重读，保留上一版，再原子替换。启动从有效文件中选最新完整 rev。坏档先隔离，不静默重置。
 2. 每场唯一 run_id。临时战利品存 active_run，按 run_id / 波 / 敌人或奖励种类去重。结束后一次性结算 run_id，首通奖励另用 profile_id / stage_id / first。结算界面重开只读同一凭据。攻击结果与结算过程不由客户端展示回调触发。
 3. 波前、强化后和切后台保存物理帧、中心、英雄和敌人、冷却、HP、生成器、机关、子弹、待发效果、随机状态、已领奖记录。优先精确恢复；损坏时回到最近完整波前快照，替换未提交的临时奖励。输入指针永不恢复。版本不兼容时结清已完成波次并退回营地。
+**K07 开发入口与正式构建。** 开发测试池的界面与配置只放在 game/src/dev/ 和 game/data/dev_*.json；export_presets.cfg 的正式预设把两者写进 exclude_filter，BattleFlow 只在 ResourceLoader 能找到 src/dev/dev_tavern.gd 时显示战役图“酒馆”，且用 load() 而非 preload，缺文件不报错。tools/check.py 导出 .pck 后由 export_pack_probe.gd 确认包内没有这三个文件、仍有 battle_flow.gd，并从包启动一次。测试档文件名在 dev_tavern.json save_file，verify.py 要求它与 save.json 的 file 不同。
+
 **K06a 实现。** 存档在 user://save（game/data/save.json：dir、file、magic、content、ledger_keep、settled_keep），代码在 game/src/meta/save_store.gd（文件）与 profile.gd（内容与迁移，纯逻辑）。
 - 文件 profile.sav：首行 `KESTREL-SAVE <正文 SHA-256> <正文字节数>`，其后为正文 JSON。schema 2 正文字段：schema、rev、content、profile_id、team {lead, aids}、xp、wallet {coins, …}、heroes {owned, loans}、gear {owned}、stages {关卡: {stars {clear, hp, time}, first}}、settled（已入账 run_id，保留最近 settled_keep 条）、ledger（收据 {run, stage, outcome, coins, xp, first, first_key}，保留最近 ledger_keep 条）。上方示例记为 schema 1（纯 JSON、无首行）。
 - 提交：写 profile.tmp → 重读校验首行、哈希与 rev → 复制当前 profile.sav 为 profile.bak → 把 profile.tmp 改名覆盖 profile.sav。任一步被杀，磁盘上至少有一份完整文件；启动读 .sav、.tmp、.bak，取校验通过且 rev 最高的一份，完整的 .tmp 视为已提交并补完改名，半截 .tmp 直接删除（不算坏档）。写失败时文件保持上一版，内存中的进度保留，结算页显示“保存失败，下一局开始前会再试”，下一局开打前重写。未做 fsync，断电级别的持久性未保证。
