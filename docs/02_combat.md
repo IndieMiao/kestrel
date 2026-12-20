@@ -26,6 +26,8 @@
 4. 英雄受阻超过 0.5 秒先寻最近可行点。M1 场景只在边缘做阻挡，火药桶与特效不挡路。连续快速转弯不重置攻击冷却。拖动速度不增加伤害。
 5. 八向表现按速度或出手向量取最近扇区，出手锁朝向 0.15 秒，低速保持上一朝向。移动中施法用上身叠层或短攻击帧，不能让角色停在上一个指尖位置。
 
+**K02 实现与 follow.json 字段。** 模拟在 game/src/battle/squad_sim.gd，整数帧步进，配置秒数按 round(秒 × 60) 换算且至少 1 帧；输入在 rally_input.gd，投影在 ground.gd，lab 视图只读状态与事件。新增字段：edge_margin 28（脚点距地图边界下限）、slot_settle 6（槽位 6 u 内记为待机）、separation_radius 34、separation_max_step 4、lock_extra 16、lock_grace_sec 0.25、goal_line_min 24（白点虚线阈值）；每名英雄补 windup（普攻前摇，命中帧前进入强制归队即取消）与 melee；lab 段为实验场 24 个假目标的生成与移动参数，K03 起由 battle.json 取代。
+
 ## 伤害和反馈
 
 - 队伍共用 300 HP，临时护盾先扣。三人始终都在场。同一攻击命中两名英雄只结一次，以 attack_id + team_id 去重。敌人锁定最近英雄，预警开始后固定落点，结算时检查英雄脚点是否仍在范围内。远离红区即可躲开。

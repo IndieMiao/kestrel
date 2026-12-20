@@ -3,9 +3,15 @@
   "world_size": [720,1380], "start": [360,1130],
   "radius": 160, "center_margin": 130, "touch_lift_px": 96,
   "anchor_speed": 525, "leash": 224, "return_at": 96,
-  "return_multiplier": 1.65, "slots": [
-    {"id":"bruno","offset":[0,-72],"speed":410,"range":80,"damage":24,"cd":0.55},
-    {"id":"penny","offset":[-82,42],"speed":370,"range":218,"damage":15,"cd":0.8},
-    {"id":"nick","offset":[82,42],"speed":380,"range":205,"damage":13,"cd":0.6}
-  ]
+  "return_multiplier": 1.65,
+  "edge_margin": 28, "slot_settle": 6,
+  "separation_radius": 34, "separation_max_step": 4,
+  "lock_extra": 16, "lock_grace_sec": 0.25,
+  "goal_line_min": 24,
+  "slots": [
+    {"id":"bruno","offset":[0,-72],"speed":410,"range":80,"damage":24,"cd":0.55,"windup":0.1,"melee":true},
+    {"id":"penny","offset":[-82,42],"speed":370,"range":218,"damage":15,"cd":0.8,"windup":0.1,"melee":false},
+    {"id":"nick","offset":[82,42],"speed":380,"range":205,"damage":13,"cd":0.6,"windup":0.1,"melee":false}
+  ],
+  "lab": {"mob_count":24, "wave_size":6, "wave_interval_sec":6, "mob_hp":42, "mob_speed":86, "mob_hold":80}
 }
