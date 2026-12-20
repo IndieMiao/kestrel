@@ -353,6 +353,49 @@ class Pipeline(unittest.TestCase):
                 if x % cell in (0, 1, 98, 99) or y % cell in (0, 1, 98, 99):
                     self.assertEqual(atlas[(y * w + x) * 4 + 3], 0)
 
+    def test_pack_accept_waiver(self):
+        w, h, px = pngio.read_rgba(self.frame('run_SW_01.png'))
+        px[40 * 4 + 3] = 255                                  # one opaque pixel on the top row
+        pngio.write_rgba(self.frame('run_SW_01.png'), w, h, px)
+        field = 'assets[1].rows[1].frames[0]'
+        out = self.dir / 'pack'
+        self.assertFalse(assets.run_pack(self.path, out)['ok'])
+        waiver = {'field': field, 'code': 'edge_pixels', 'reason': 'reviewed'}
+        result = assets.run_pack(self.path, out, [waiver], 'human: test review')
+        self.assertTrue(result['ok'], result['errors'])
+        self.assertEqual([(x['code'], x['field'], x['accepted']) for x in result['warnings'] if 'accepted' in x],
+                         [('edge_pixels', field, 'reviewed')])
+        meta = json.loads((out / 'bruno.pixel.anim.json').read_text())
+        self.assertEqual(meta['review'], 'human: test review')
+        self.assertEqual([(a['field'], a['code']) for a in meta['accepted']], [(field, 'edge_pixels')])
+        # a waiver must match exactly: another code on the same frame, or a stale field, fails the pack
+        for bad in ({'field': field, 'code': 'frame_size'}, {'field': 'assets[1].rows[1].frames[1]', 'code': 'edge_pixels'}):
+            stale = assets.run_pack(self.path, self.dir / 'pack2', [waiver, bad] if bad['code'] == 'frame_size' else [bad])
+            self.assertFalse(stale['ok'])
+            self.assertIn('accept_unused', [e['code'] for e in stale['errors']])
+            self.assertFalse((self.dir / 'pack2').exists())
+
+    def test_install_compare(self):
+        inst, fresh = self.dir / 'installed', self.dir / 'fresh'
+        assets.run_pack(self.path, inst, (), 'human: test')
+        assets.run_pack(self.path, fresh, (), 'human: test')
+        for png in inst.glob('*.png'):
+            (inst / (png.name + '.import')).write_text(assets.GODOT_KEEP, encoding='utf-8')
+        self.assertEqual(assets._compare_install(fresh, inst), [])
+        (inst / 'bruno.pixel.idle.png.import').unlink()
+        w, h, px = pngio.read_rgba(inst / 'bruno.pixel.run.png')
+        px[(150 * w + 150) * 4:(150 * w + 151) * 4] = bytes((9, 9, 9, 255))
+        pngio.write_rgba(inst / 'bruno.pixel.run.png', w, h, px)
+        meta = json.loads((inst / 'bruno.pixel.anim.json').read_text())
+        meta['animations']['hit']['fps'] = 10
+        (inst / 'bruno.pixel.anim.json').write_text(json.dumps(meta))
+        diff = '\n'.join(assets._compare_install(fresh, inst))
+        for want in ('idle.png.import missing', 'run.png pixels differ', 'run: atlas_sha256 does not match',
+                     'anim.json differs'):
+            self.assertIn(want, diff)
+        (inst / 'bruno.pixel.hit.png').unlink()
+        self.assertIn('files', assets._compare_install(fresh, inst)[0])
+
     def test_pack_refuses_invalid(self):
         self.frame('run_S_01.png').unlink()
         out = self.dir / 'pack'

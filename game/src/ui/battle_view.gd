@@ -6,6 +6,8 @@ extends Node2D
 # red hatching, units sorted by foot y, skills, telegraph outlines, numbers, HUD, panels.
 # Enemy telegraph hatching and outlines are therefore always above the engage circle.
 # K03d: plays synthesized cues (src/ui/sfx.gd) on a small pool of AudioStreamPlayers.
+# K08a: heroes draw as packed eight-direction sprites (src/ui/hero_sprites.gd) with the foot
+# pivot on the sim foot point; a hero without a loadable set keeps its placeholder.
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const BattleFx = preload("res://src/ui/battle_fx.gd")
 const Shapes = preload("res://src/ui/shapes.gd")
@@ -13,6 +15,7 @@ const Ground = preload("res://src/battle/ground.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
 const UiFont = preload("res://src/ui/ui_font.gd")
 const Sfx = preload("res://src/ui/sfx.gd")
+const HeroSprites = preload("res://src/ui/hero_sprites.gd")
 
 const LAYERS := ["ground", "decals", "rally_circle", "danger_fill", "warn_stripes", "units", "skills",
     "warn_outline", "numbers", "hud", "overlay"]
@@ -33,12 +36,14 @@ var flow
 var fx
 var font: Font
 var sfx
+var sprites
 var voices: Array = []         # AudioStreamPlayer pool, round robin
 # The headless Dummy driver never mixes, so started playbacks would leak at exit; there the
 # voices only get their streams.
 var audible: bool = AudioServer.get_driver_name() != "Dummy"
 var manual := false            # headless tests call tick() themselves
 var settings_path: String = BattleFlow.SETTINGS_PATH   # tests point this elsewhere before _ready
+var sprites_path: String = HeroSprites.CONFIG_PATH      # likewise
 var draw_count := 0
 var layer_log: Array = []      # layers drawn in the last frame, in order
 var _cfg: Dictionary
@@ -51,6 +56,8 @@ func _ready():
     flow = BattleFlow.new({}, {}, settings_path)
     fx = BattleFx.new(flow.ui.fx, flow.sim.hz)
     sfx = Sfx.new({}, flow.sim.hz)
+    sprites = HeroSprites.new(HeroSprites.load_config(sprites_path), flow.sim.hz)
+    sprites.observe(flow.sim, [])
     for i in range(int(sfx.cfg.voices)):
         var v := AudioStreamPlayer.new()
         v.volume_db = float(sfx.cfg.volume_db)
@@ -71,6 +78,7 @@ func _process(_delta):
 func tick(delta: float):
     var ev: Array = flow.advance(delta)
     fx.consume(flow.sim, ev)
+    sprites.observe(flow.sim, ev, delta)
     _cue(ev)
     var c: Vector2 = flow.sim.center
     if c.is_equal_approx(_last_center):
@@ -296,11 +304,17 @@ func _draw_hero(h: Dictionary):
     var sim = flow.sim
     var id: String = h.stats.id
     var f := scr(h.p)
-    shadow(f, 20)
-    if flow.input.pointer != RallyInput.NONE:
+    var sprite: bool = sprites.has(id)
+    if not (sprite and sprites.baked_shadow(id)):
+        shadow(f, 20)
+    if flow.input.pointer != RallyInput.NONE or (sprite and h.returning):
         draw_set_transform(f, 0, Vector2(1, 0.5))
-        draw_arc(Vector2.ZERO, 22, 0, TAU, 32, Color(1, 1, 1, 0.85), 2)
+        draw_arc(Vector2.ZERO, 22, 0, TAU, 32, Color("ffc768") if sprite and h.returning else Color(1, 1, 1, 0.85), 2)
         draw_set_transform(Vector2.ZERO)
+    if sprite:
+        var d: Dictionary = sprites.draw_info(sim, h, f)
+        draw_texture_rect_region(d.texture, d.rect, d.region)
+        return
     var b := f + Vector2(0, -24)
     draw_circle(b, 24, Color("ffc768") if h.returning else Color("d8eeff"))
     draw_circle(b, 21, C_FRIEND)

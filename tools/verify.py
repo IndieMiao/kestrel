@@ -290,6 +290,27 @@ class Validation(unittest.TestCase):
         self.assertTrue(font.is_file() and font.read_bytes()[:4]==b'\x00\x01\x00\x00','font_file is a TrueType file')
         self.assertIn('SIL Open Font License',(font.parent/'OFL.txt').read_text(encoding='utf-8'))
         self.assertIn('importer="keep"',(font.parent/(font.name+'.import')).read_text(encoding='utf-8'))
+    def test_sprites(self):
+        # K08a: one installed set per follow.json hero, five contract actions, unmirrored eight rows.
+        s=read('sprites')
+        contract=json.loads((base/'art'/'contract.json').read_text(encoding='utf-8'))
+        self.assertEqual(set(s['heroes']),set(read('follow')['heroes']))
+        self.assertEqual(s['animations'],list(contract['actions']))
+        self.assertIn(s['start_dir'],contract['directions'])
+        self.assertTrue(isinstance(s['scale'],int) and s['scale']>=1,'docs/06: whole-number pixel scale')
+        self.assertTrue(0<s['run_speed_min']<=100 and 0<s['idle_after_sec']<=0.5)
+        self.assertTrue(0<s['turn_step_sec']<=0.1 and 0<=s['dir_hysteresis_deg']<22.5)
+        self.assertTrue(set(s['baked_shadow'])<=set(s['heroes']))
+        for hero,path in s['heroes'].items():
+            meta_path=base/'game'/path.removeprefix('res://')
+            meta=json.loads(meta_path.read_text(encoding='utf-8'))
+            self.assertEqual((meta['kind'],meta['hero'],meta['directions'],meta['anchor']),
+                             ('kestrel.sprite_anim',hero,contract['directions'],contract['anchor']),hero)
+            self.assertTrue(meta['review'].startswith('human:'),hero)
+            for a in s['animations']:
+                png=meta_path.parent/meta['animations'][a]['atlas']
+                self.assertTrue(png.is_file(),png)
+                self.assertIn('importer="keep"',(png.parent/(png.name+'.import')).read_text(encoding='utf-8'))
     def test_sfx(self):
         s=read('sfx')
         self.assertTrue(8000<=s['mix_rate']<=48000 and 1<=s['voices']<=12,'docs/05: at most 12 voices')
