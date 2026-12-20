@@ -112,6 +112,7 @@ jobs:
           godot_run 'K03D_AV failures=0' --headless --path game --script res://tests/k03d_av.gd
           godot_run 'K05B_BATTLE failures=0' --headless --path game --script res://tests/k05b_battle.gd
           godot_run 'K05B_RUNS failures=0' --headless --path game --script res://tests/k05b_runs.gd
+          godot_run 'K08_SPRITES failures=0' --headless --path game --script res://tests/k08_sprites.gd
       - name: lint
         run: |
           set -euo pipefail
@@ -129,3 +130,4 @@ jobs:
           log="$RUNNER_TEMP/quit-after.log"
           "$GODOT_BIN" --headless --path game --quit-after 4 2>&1 | tee "$log"
           if grep -q 'ERROR:' "$log"; then echo "::error::Godot reported ERROR"; exit 1; fi
+          if grep -q 'falls back to the placeholder' "$log"; then echo "::error::hero sprite set missing"; exit 1; fi

@@ -1,11 +1,16 @@
 """Offline asset pipeline. No credentials, no network, no provider calls.
 
 Subcommands (docs/06 M0 交付与脚本接口):
-  plan / generate   work orders only; generate is dry-run by default, --live is refused
+  plan / generate   work orders only; generate is dry-run by default. --provider pixellab hands the
+                    hero to tools/pixellab.py (dry-run plan, or with --live the real run: key file only,
+                    budget gate, ledger, art/source cache); --live without a provider is refused
   validate          check a frame manifest against art/contract.json
+                    (--directions / --actions check an M0 subset, e.g. S,SW,N run,block)
   pack              validate, then write per-action atlases + animation metadata
+  install           pack the reviewed sets listed in art/install.json into game/assets/sprites
+                    (--check: pack to a scratch dir and compare with the installed copy)
   synth             write a procedural placeholder frame set + manifest (test atlas)
-Every report carries provider_requests=0.
+Every report except generate --provider pixellab --live carries provider_requests=0.
 """
 import argparse
 import hashlib
@@ -30,6 +35,12 @@ CONTRACT = load_json('art/contract.json')
 BRIEFS = load_json('art/briefs.json')
 HEROES = [k for k in BRIEFS if k not in NON_HERO_BRIEFS]
 ID_RE = re.compile(r'^hero\.([a-z0-9_]+)\.([a-z]+)\.([a-z]+)\.(v\d{3})$')
+PROBE_ACTIONS = CONTRACT.get('probe_actions', {})
+
+
+def action_spec(action):
+    """Contract action, or an M0 probe action (e.g. block) that is not part of the 272-frame set."""
+    return CONTRACT['actions'].get(action) or PROBE_ACTIONS.get(action)
 
 
 def show(path):
@@ -61,20 +72,29 @@ def plan(hero, route):
 
 # ---------------------------------------------------------------- validate
 class Report:
-    def __init__(self, manifest):
+    def __init__(self, manifest, directions=None, actions=None):
         self.manifest = show(manifest)
         self.errors = []
         self.warnings = []
         self.frames_checked = 0
+        self.directions = list(directions or CONTRACT['directions'])
+        self.actions = list(actions or CONTRACT['actions'])
+        self.subset = self.directions != CONTRACT['directions'] or self.actions != list(CONTRACT['actions'])
+        self.measurements = []
 
     def add(self, file, field, code, message, level='error'):
         (self.errors if level == 'error' else self.warnings).append(
             {'file': file, 'field': field, 'code': code, 'message': message})
 
     def as_dict(self, command):
-        return {'mode': 'offline', 'command': command, 'provider_requests': 0, 'manifest': self.manifest,
-                'ok': not self.errors, 'frames_checked': self.frames_checked,
-                'errors': self.errors, 'warnings': self.warnings}
+        out = {'mode': 'offline', 'command': command, 'provider_requests': 0, 'manifest': self.manifest,
+               'ok': not self.errors, 'frames_checked': self.frames_checked,
+               'errors': self.errors, 'warnings': self.warnings}
+        if self.subset:
+            out['scope'] = {'directions': self.directions, 'actions': self.actions}
+        if self.measurements:
+            out['measurements'] = self.measurements
+        return out
 
 
 def _edge_alpha(w, h, px):
@@ -96,7 +116,7 @@ def _check_header(rep, m, mfile):
     need('hero', m.get('hero') in HEROES, 'hero_unknown', f"hero {m.get('hero')!r} not in art/briefs.json {HEROES}")
     route_ok = need('route', m.get('route') in CONTRACT['routes'], 'route_unknown',
                     f"route {m.get('route')!r} not in {sorted(CONTRACT['routes'])}")
-    want_dirs = CONTRACT['directions']
+    want_dirs = rep.directions
     dirs = m.get('directions')
     if not isinstance(dirs, list):
         rep.add(mfile, 'directions', 'direction_missing', 'directions must be a list ' + ','.join(want_dirs))
@@ -124,9 +144,10 @@ def _check_header(rep, m, mfile):
 def _check_asset(rep, m, mfile, i, a, seen_ids, seen_actions):
     p = f'assets[{i}]'
     action = a.get('action')
-    spec = CONTRACT['actions'].get(action)
+    spec = action_spec(action)
     if spec is None:
-        rep.add(mfile, p + '.action', 'action_unknown', f'action {action!r} not in {list(CONTRACT["actions"])}')
+        rep.add(mfile, p + '.action', 'action_unknown',
+                f'action {action!r} not in {list(CONTRACT["actions"]) + list(PROBE_ACTIONS)}')
     elif action in seen_actions:
         rep.add(mfile, p + '.action', 'action_duplicate', f'action {action!r} already defined at {seen_actions[action]}')
     else:
@@ -159,7 +180,7 @@ def _check_asset(rep, m, mfile, i, a, seen_ids, seen_actions):
 def _check_rows(rep, m, mfile, i, a, spec, root, seen_paths, seen_pixels, pixels):
     p = f'assets[{i}]'
     action = a['action']
-    want_dirs = CONTRACT['directions']
+    want_dirs = rep.directions
     rows = a.get('rows')
     if not isinstance(rows, list):
         rep.add(mfile, p + '.rows', 'missing_row', 'rows must be a list of {dir, frames} in order ' + ','.join(want_dirs))
@@ -188,8 +209,12 @@ def _check_rows(rep, m, mfile, i, a, spec, root, seen_paths, seen_pixels, pixels
                     f'{len(frames)} frames, contract needs {n}; missing frame numbers {list(range(len(frames) + 1, n + 1))}')
         elif len(frames) > n:
             rep.add(mfile, rp + '.frames', 'extra_frame', f'{len(frames)} frames, contract needs {n}')
+        geo = []
         for k, rel in enumerate(frames):
-            _check_frame(rep, m, mfile, f'{rp}.frames[{k}]', action, d, k, rel, root, seen_paths, seen_pixels, pixels)
+            g = _check_frame(rep, m, mfile, f'{rp}.frames[{k}]', action, d, k, rel, root, seen_paths, seen_pixels, pixels)
+            if g:
+                geo.append(g)
+        _check_pose(rep, m, mfile, rp, action, d, geo)
     missing = [d for d in want_dirs if d not in seen_dirs]
     if missing:
         rep.add(mfile, p + '.rows', 'missing_row', f'missing direction rows {missing}')
@@ -234,11 +259,137 @@ def _check_frame(rep, m, mfile, fp, action, d, k, rel, root, seen_paths, seen_pi
     else:
         seen_pixels[digest] = f'{fp} ({file})'
     pixels[fp] = (px, digest)
+    return fp, file, w, h, px
 
 
-def run_validate(manifest, keep_pixels=False):
+# ---------------------------------------------------------------- pose checks (foot point, shield hand)
+def _opaque_rows(w, h, px, alpha_min):
+    return [y for y in range(h) if max(px[y * w * 4 + 3:(y + 1) * w * 4:4]) >= alpha_min]
+
+
+def foot_point(w, h, px, alpha_min, band):
+    """(x, ground): ground is the bottom edge of the lowest opaque row; x is the mean pixel centre of
+    the opaque pixels in the lowest `band` rows (both legs, so a lifted foot still counts).
+    None when nothing reaches alpha_min."""
+    rows = _opaque_rows(w, h, px, alpha_min)
+    if not rows:
+        return None
+    ground = rows[-1] + 1
+    xs = [x + 0.5 for y in range(max(0, ground - band), ground) for x in range(w)
+          if px[(y * w + x) * 4 + 3] >= alpha_min]
+    return sum(xs) / len(xs), ground
+
+
+def key_centroid(w, h, px, colors, tolerance, alpha_min):
+    """(n, x, body_x): count and mean x of opaque pixels within `tolerance` (per channel) of any key
+    colour, and mean x of the other opaque pixels (the body the key colour is judged against)."""
+    n = sx = nb = sb = 0
+    for o in range(0, w * h * 4, 4):
+        if px[o + 3] >= alpha_min:
+            r, g, b = px[o], px[o + 1], px[o + 2]
+            x = (o // 4) % w + 0.5
+            if any(abs(r - c[0]) <= tolerance and abs(g - c[1]) <= tolerance and abs(b - c[2]) <= tolerance
+                   for c in colors):
+                n += 1
+                sx += x
+            else:
+                nb += 1
+                sb += x
+    return n, (sx / n if n else None), (sb / nb if nb else None)
+
+
+def hand_side(d, hand='left'):
+    """+1 when the given hand shows on screen right for facing d, -1 for left, 0 when undecidable
+    (side views W/E put the hand in front of or behind the body, not beside it)."""
+    fx, fy = FACING[d]
+    lx = fy / math.hypot(fx, fy)          # anatomical left, screen x (y down)
+    if abs(lx) < 0.5:
+        return 0
+    side = 1 if lx > 0 else -1
+    return side if hand == 'left' else -side
+
+
+def _median(v):
+    v = sorted(v)
+    n = len(v)
+    return v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2
+
+
+def _check_pose(rep, m, mfile, rp, action, d, geo):
+    if not geo:
+        return
+    w, h = geo[0][2], geo[0][3]
+    scale = w / 96
+    foot = CONTRACT['checks']['foot']
+    tol = foot['tolerance_px'] * scale
+    band = max(1, round(foot['band_px'] * scale))
+    points = [(g, foot_point(g[2], g[3], g[4], foot['alpha_min'], band)) for g in geo]
+    points = [(g, fp) for g, fp in points if fp]
+    if not points:
+        return
+    meas = {'row': rp, 'action': action, 'dir': d}
+    xs = [fp[0] for _, fp in points]
+    gs = [fp[1] for _, fp in points]
+    mx, mg = _median(xs), _median(gs)
+    meas.update(foot_x_median=round(mx, 2), ground_median=mg,
+                foot_dx_max=round(max(abs(x - mx) for x in xs), 2), ground_dy_max=max(abs(g - mg) for g in gs))
+    if action in foot['actions']:
+        worst = max(points, key=lambda t: max(abs(t[1][0] - mx), abs(t[1][1] - mg)))
+        dx, dy = worst[1][0] - mx, worst[1][1] - mg
+        if max(abs(dx), abs(dy)) > tol:
+            rep.add(worst[0][1], worst[0][0], 'foot_drift',
+                    f'foot point drifts {dx:+.1f},{dy:+.0f} px from the row median ({mx:.1f},{mg}); '
+                    f'contract <= {tol:g} px')
+        ax, ay = m['anchor'][0] * w, m['anchor'][1] * h
+        if abs(mx - ax) > tol or abs(mg - ay) > tol:
+            rep.add(mfile, rp, 'foot_anchor',
+                    f'row foot point ({mx:.1f},{mg}) is {mx - ax:+.1f},{mg - ay:+.1f} px from anchor '
+                    f'({ax:g},{ay:g}); contract <= {tol:g} px')
+    sh = CONTRACT['checks']['shield']
+    key = m.get('shield')
+    side = hand_side(d, sh['hand'])
+    if action not in sh['actions'] or not side:
+        rep.measurements.append(meas)
+        return
+    if not isinstance(key, dict):
+        if m.get('hero') in sh['heroes']:
+            rep.add(mfile, rp, 'shield_unchecked',
+                    'manifest has no shield {colors, tolerance}; shield hand not checked', 'warning')
+        rep.measurements.append(meas)
+        return
+    level = sh.get('level', 'error')       # warning: a hint only, the held hand is confirmed by looking
+    offsets = []                           # against the rest of the sprite: the weapon hand sits on the
+    for g, _ in points:                    # other side, so a swing only widens the reading
+        n, cx, bx = key_centroid(g[2], g[3], g[4], key.get('colors', []), key.get('tolerance', 0), sh['alpha_min'])
+        if n < sh['min_pixels'] * scale * scale or bx is None:
+            rep.add(g[1], g[0], 'shield_missing', f'{n} shield-colour pixels, need {sh["min_pixels"]}', level)
+            offsets.append(None)
+            continue
+        off = cx - bx
+        offsets.append(round(off, 2))
+        if off * side < sh['min_offset_px'] * scale:
+            want = 'right' if side > 0 else 'left'
+            rep.add(g[1], g[0], 'shield_side',
+                    f'shield centre {off:+.1f} px from the body centre; {sh["hand"]} hand must show on screen '
+                    f'{want} for {d} (>= {sh["min_offset_px"] * scale:g} px); pixel rule, confirm by looking', level)
+    meas['shield_offsets'] = offsets
+    rep.measurements.append(meas)
+
+
+def run_validate(manifest, keep_pixels=False, directions=None, actions=None):
+    """Validate a frame manifest. directions / actions narrow the check to an M0 subset; directions
+    must keep contract order. pack always validates the full contract."""
     manifest = Path(manifest)
-    rep = Report(manifest)
+    if directions is not None:
+        bad = [d for d in directions if d not in CONTRACT['directions']]
+        order = [d for d in CONTRACT['directions'] if d in directions]
+        if bad or order != list(directions) or not directions:
+            raise ValueError(f'directions {directions} must be a non-empty subset of {CONTRACT["directions"]} in order')
+    if actions is not None:
+        bad = [a for a in actions if action_spec(a) is None]
+        if bad or not actions:
+            raise ValueError(f'unknown actions {bad}; known {list(CONTRACT["actions"]) + list(PROBE_ACTIONS)}')
+    rep = Report(manifest, directions, actions)
     mfile = rep.manifest
     try:
         m = json.loads(manifest.read_text(encoding='utf-8'))
@@ -269,15 +420,35 @@ def run_validate(manifest, keep_pixels=False):
         spec = _check_asset(rep, m, mfile, i, a, seen_ids, seen_actions)
         if spec is not None and route_ok:
             _check_rows(rep, m, mfile, i, a, spec, root, seen_paths, seen_pixels, pixels)
-    missing = [x for x in CONTRACT['actions'] if x not in seen_actions]
+    missing = [x for x in rep.actions if x not in seen_actions]
     if missing:
         rep.add(mfile, 'assets', 'missing_action', f'missing actions {missing}')
     return rep, m, pixels if keep_pixels else {}
 
 
 # ---------------------------------------------------------------- pack
-def run_pack(manifest, out=None):
+def _apply_accept(rep, accept):
+    """Moves validate errors that a reviewed waiver names (exact field + code) to warnings. A waiver
+    that matches nothing is itself an error, so stale waivers surface after a frame is redone."""
+    accepted = []
+    for w in accept:
+        hit = [e for e in rep.errors if e['field'] == w.get('field') and e['code'] == w.get('code')]
+        if not hit:
+            rep.add(rep.manifest, w.get('field', ''), 'accept_unused',
+                    f"waiver for {w.get('code')!r} matches no validate error: {w.get('reason', '')}")
+            continue
+        for e in hit:
+            rep.errors.remove(e)
+            rep.warnings.append(dict(e, accepted=w.get('reason', '')))
+            accepted.append({'field': e['field'], 'code': e['code'], 'file': e['file'], 'reason': w.get('reason', '')})
+    return accepted
+
+
+def run_pack(manifest, out=None, accept=(), review=None):
+    """accept: reviewed waivers [{field, code, reason}] for single validate errors; review: text
+    recorded in the metadata instead of 'pending' (install passes the review record)."""
     rep, m, pixels = run_validate(manifest, keep_pixels=True)
+    accepted = _apply_accept(rep, accept) if m is not None else []
     result = rep.as_dict('pack')
     if rep.errors:
         result['outputs'] = []
@@ -290,10 +461,12 @@ def run_pack(manifest, out=None):
     dirs = CONTRACT['directions']
     anchor = m['anchor']
     meta = {'schema': 1, 'kind': 'kestrel.sprite_anim', 'hero': m['hero'], 'route': m['route'],
-            'review': 'pending', 'source_manifest': rep.manifest, 'directions': dirs,
+            'review': review or 'pending', 'source_manifest': rep.manifest, 'directions': dirs,
             'content_px': [w, h], 'padding_px': pad, 'cell_px': [cw, ch], 'anchor': anchor,
             'pivot_px': [round(pad + anchor[0] * w, 3), round(pad + anchor[1] * h, 3)],
             'animations': {}}
+    if accepted:
+        meta['accepted'] = accepted
     outputs = []
     by_action = {a['action']: (i, a) for i, a in enumerate(m['assets'])}
     for action, spec in CONTRACT['actions'].items():
@@ -326,6 +499,78 @@ def run_pack(manifest, out=None):
     outputs.append(show(out / meta_name))
     result['outputs'] = outputs
     result['metadata'] = show(out / meta_name)
+    return result
+
+
+# ---------------------------------------------------------------- install (reviewed sets -> game/assets)
+INSTALL = 'art/install.json'
+GODOT_KEEP = '[remap]\n\nimporter="keep"\n'
+
+
+def _compare_install(new, dest):
+    """Differences between a fresh pack (new) and the installed copy (dest). PNG bytes may differ
+    with the zlib build, so atlases compare decoded pixels; the metadata compares field by field
+    except atlas_sha256, which must instead match the installed file."""
+    diff = []
+    want = sorted(p.name for p in new.iterdir())
+    have = sorted(p.name for p in dest.iterdir() if p.suffix != '.import') if dest.is_dir() else []
+    if want != have:
+        return [f'files {have} != {want}']
+    for name in want:
+        if name.endswith('.png'):
+            imp = dest / (name + '.import')
+            if not imp.is_file() or imp.read_text(encoding='utf-8') != GODOT_KEEP:
+                diff.append(f'{name}.import missing or not importer="keep"')
+            if pngio.read_rgba(new / name) != pngio.read_rgba(dest / name):
+                diff.append(f'{name} pixels differ from a fresh pack')
+    metas = [n for n in want if n.endswith('.anim.json')]
+    for name in metas:
+        m_new = json.loads((new / name).read_text(encoding='utf-8'))
+        m_have = json.loads((dest / name).read_text(encoding='utf-8'))
+        for action, a in m_have.get('animations', {}).items():
+            if hashlib.sha256((dest / a['atlas']).read_bytes()).hexdigest() != a.get('atlas_sha256'):
+                diff.append(f'{name} {action}: atlas_sha256 does not match {a["atlas"]}')
+        for m in (m_new, m_have):
+            for a in m.get('animations', {}).values():
+                a.pop('atlas_sha256', None)
+        if m_new != m_have:
+            diff.append(f'{name} differs from a fresh pack')
+    return diff
+
+
+def run_install(heroes=None, check=False):
+    """Packs each reviewed hero set listed in art/install.json into game/assets/sprites/<hero>/ with
+    the waivers and review record from that file, and writes importer="keep" .import files so the
+    PNGs ship untouched in exports. check=True packs to a scratch dir and only compares."""
+    import shutil       # noqa: PLC0415
+    import tempfile     # noqa: PLC0415
+    cfg = load_json(INSTALL)
+    names = heroes or list(cfg['heroes'])
+    unknown = [h for h in names if h not in cfg['heroes']]
+    if unknown:
+        raise ValueError(f'heroes {unknown} not in {INSTALL}; known {list(cfg["heroes"])}')
+    result = {'mode': 'offline', 'command': 'install', 'provider_requests': 0, 'check': check, 'ok': True, 'heroes': {}}
+    for hero in names:
+        entry = cfg['heroes'][hero]
+        dest = ROOT / cfg['dest'] / hero
+        work = Path(tempfile.mkdtemp(prefix='kes-install-'))
+        try:
+            rep = run_pack(ROOT / entry['manifest'], work, entry.get('accept', []), entry['review'])
+            info = {'ok': rep['ok'], 'errors': rep['errors'],
+                    'accepted': [w for w in rep['warnings'] if 'accepted' in w], 'dest': show(dest)}
+            if rep['ok'] and check:
+                info['diff'] = _compare_install(work, dest)
+                info['ok'] = not info['diff']
+            elif rep['ok']:
+                shutil.rmtree(dest, ignore_errors=True)
+                shutil.copytree(work, dest)
+                for png in sorted(dest.glob('*.png')):
+                    (dest / (png.name + '.import')).write_text(GODOT_KEEP, encoding='utf-8')
+                info['outputs'] = sorted(show(p) for p in dest.iterdir())
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        result['heroes'][hero] = info
+        result['ok'] = result['ok'] and info['ok']
     return result
 
 
@@ -384,18 +629,19 @@ def draw_frame(hero, route, action, d, k):
     bx = 48 + fx * lunge * 0.5 + lx * 4 * lie
     by = 56 + bob + fy * lunge * 0.5 + 16 * lie
     if lie < 0.6:
-        for side in (-1, 1):
-            c.ellipse((48 + side * 5 + fx * legs * side) * s, (foot_y - 4 + fy * legs * side) * s, 3 * s, 4 * s, (70, 50, 40))
+        for side in (-1, 1):               # the planted leg keeps the foot point; the other one lifts
+            lift = max(0.0, legs * side)
+            c.ellipse((48 + side * 5 + fx * legs * side) * s, (foot_y - 4 - lift) * s, 3 * s, 4 * s, (70, 50, 40))
     c.ellipse(bx * s, by * s, (16 + 8 * lie) * s, (16 - 8 * lie) * s, body)
     hx = bx + lx * 22 * lie
     hy = by - 26 * (1 - lie) + 2 * lie
     c.ellipse(hx * s, hy * s, 11 * s, 11 * s, SKIN)
     c.ellipse((hx + fx * 7) * s, (hy + fy * 7) * s, 3 * s, 3 * s, GOLD)       # facing marker
-    shx, shy = bx + lx * 15, by + ly * 15 * (1 - lie)
+    shx, shy = bx + lx * 15, by + ly * 6 * (1 - lie)                       # forearm height; depth foreshortened
     c.ellipse(shx * s, shy * s, 9 * s, 9 * s, GOLD)                          # shield on anatomical left
     c.ellipse(shx * s, shy * s, 7 * s, 7 * s, body)
     contact = spec.get('contact_frame') and k == spec['contact_frame'] - 1
-    wx, wy = bx + fx * (14 + lunge) - lx * 10, by + fy * (14 + lunge) - ly * 10
+    wx, wy = bx + fx * (14 + lunge) - lx * 10, by + (fy * (14 + lunge) - ly * 10) * 0.4   # depth foreshortened
     c.ellipse(wx * s, wy * s, (6 if contact else 4) * s, (6 if contact else 4) * s, FLASH if contact else STEEL)
     return w, h, c.px
 
@@ -426,6 +672,8 @@ def run_synth(out=None, hero='bruno', route='pixel', version='v001'):
     manifest = {'schema': 1, 'hero': hero, 'route': route, 'directions': CONTRACT['directions'],
                 'content_px': CONTRACT['routes'][route]['content_px'], 'padding_px': CONTRACT['padding_px'],
                 'anchor': CONTRACT['anchor'], 'frames_root': 'frames', 'assets': assets}
+    if hero in CONTRACT['checks']['shield']['heroes']:
+        manifest['shield'] = {'colors': [list(GOLD)], 'tolerance': 0, 'note': 'synth shield rim colour'}
     path = out / 'manifest.json'
     path.write_text(json.dumps(manifest, indent=1) + '\n', encoding='utf-8')
     total = sum(len(r['frames']) for a in assets for r in a['rows'])
@@ -442,25 +690,48 @@ def main(argv=None):
         s.add_argument('--route', choices=['pixel', 'render', 'both'], default='both')
         if name == 'generate':
             s.add_argument('--dry-run', action='store_true', help='default; kept for compatibility')
-            s.add_argument('--live', action='store_true', help='call a provider (refused: none configured)')
+            s.add_argument('--provider', choices=['pixellab'], help='generator; only pixellab (pixel route) is wired')
+            s.add_argument('--live', action='store_true', help='call the provider (refused without --provider)')
+            s.add_argument('--only', help='pixellab: comma list of action.dir rows (default all 40)')
     s = sub.add_parser('validate')
     s.add_argument('--manifest', required=True)
+    s.add_argument('--directions', help='comma list, contract order, e.g. S,SW,N (default all eight)')
+    s.add_argument('--actions', help='comma list, e.g. run,block (default the five contract actions)')
     s = sub.add_parser('pack')
     s.add_argument('--manifest', required=True)
     s.add_argument('--out', help='output directory (default art/work/pack/<hero>.<route>)')
+    s = sub.add_parser('install')
+    s.add_argument('--hero', help='comma list (default every hero in art/install.json)')
+    s.add_argument('--check', action='store_true', help='compare a fresh pack with game/assets, write nothing')
     s = sub.add_parser('synth')
     s.add_argument('--out', help='output directory (default art/work/synth/<hero>.<route>)')
     s.add_argument('--hero', default='bruno', choices=HEROES)
     s.add_argument('--route', choices=sorted(CONTRACT['routes']), default='pixel')
     a = p.parse_args(argv)
+    if a.command == 'generate' and a.provider:
+        if a.route != 'pixel':
+            p.error('--provider pixellab generates the pixel route only; pass --route pixel')
+        import pixellab                    # noqa: PLC0415  (stdlib-only module next to this one)
+        argv2 = ['run', '--hero', a.hero] + (['--live'] if a.live else []) + (['--only', a.only] if a.only else [])
+        return pixellab.main(argv2)
     if a.command == 'generate' and a.live:
-        p.error('No vendor or credentials configured; live generation is disabled. Omit --live for the dry-run plan.')
+        p.error('No vendor configured; live generation needs --provider pixellab. Omit --live for the dry-run plan.')
     if a.command in ('plan', 'generate'):
         result = plan(a.hero, a.route)
     elif a.command == 'validate':
-        result = run_validate(a.manifest)[0].as_dict('validate')
+        split = lambda v: v.split(',') if v else None  # noqa: E731
+        try:
+            rep = run_validate(a.manifest, directions=split(a.directions), actions=split(a.actions))[0]
+        except ValueError as e:
+            p.error(str(e))
+        result = rep.as_dict('validate')
     elif a.command == 'pack':
         result = run_pack(a.manifest, a.out)
+    elif a.command == 'install':
+        try:
+            result = run_install(a.hero.split(',') if a.hero else None, a.check)
+        except ValueError as e:
+            p.error(str(e))
     else:
         result = run_synth(a.out, a.hero, a.route)
     print(json.dumps(result, indent=2, ensure_ascii=True))

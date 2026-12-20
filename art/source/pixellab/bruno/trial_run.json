@@ -1,0 +1,72 @@
+{
+ "mode": "live",
+ "kind": "skeleton_trial",
+ "hero": "bruno",
+ "rows": [
+  "idle.S",
+  "idle.SW",
+  "idle.N",
+  "run.S",
+  "run.SW",
+  "run.N"
+ ],
+ "started_at": "2026-12-20T10:46:19Z",
+ "key_source": "default file ~/.config/kestrel/pixellab-api-key",
+ "template_id": "mannequin",
+ "apicheck": {
+  "mode": "public_spec",
+  "provider_requests": 0,
+  "spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+  "spec_version": "dev",
+  "ok": true,
+  "problems": []
+ },
+ "balance_before": {
+  "credits_usd": 4.76132247069809,
+  "subscription": {
+   "status": "trial",
+   "plan": null,
+   "generations": 0.0,
+   "total": 40.0
+  }
+ },
+ "status": "done",
+ "error": null,
+ "row_errors": null,
+ "result": {
+  "text": {
+   "rows": 6,
+   "rows_pass_2px": 2,
+   "worst_drift_px_median": 2.5549999999999997,
+   "worst_drift_px_max": 2.92,
+   "cost_usd": 0.086371
+  },
+  "written": {
+   "rows": 6,
+   "rows_pass_2px": 3,
+   "worst_drift_px_median": 1.87,
+   "worst_drift_px_max": 9.25,
+   "cost_usd": 0.0918
+  },
+  "pinned": {
+   "rows": 6,
+   "rows_pass_2px": 3,
+   "worst_drift_px_median": 1.705,
+   "worst_drift_px_max": 10.46,
+   "cost_usd": 0.063804
+  }
+ },
+ "balance_after": {
+  "credits_usd": 4.51298230605655,
+  "subscription": {
+   "status": "trial",
+   "plan": null,
+   "generations": 0.0,
+   "total": 40.0
+  }
+ },
+ "finished_at": "2026-12-20T10:52:10Z",
+ "elapsed_s": 351.48,
+ "provider_requests": 138,
+ "spent_usd_total": 0.248341
+}

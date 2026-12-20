@@ -1,6 +1,6 @@
 # 当前快照 · 交接日 2026-12-20
 
-K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、K01 资产管线离线部分（validate / pack / 占位图集）已合入，K03b 1-1 可玩切片（画面与流程）已交付待审（见下方续作记录），K03c 修复 macOS 上界面字体读取失败（mac-mini 上 check.py 恢复通过），K05a 1-2 弓手关、K04 四人编队（阿斯特拉加入、拥有与借用分开、结算页换队、四人主将技与援技、阵营双人效果、命中序列回放）与 K03d 内置开源中文字体与合成提示音（KES-C-24）已合入，K05b 1-3 首领、星章与选关已交付待审（1-2 胜利后点“下一关”进入 1-3，结算页“选关”打开战役图，见下方续作记录），尚未完成 M0。启动 `godot --path game` 直接进入 1-1，结算页“换队”可换主将与援军。下一步按 08 节依赖做 K06a（本地存档与结算入账，KES-C-19，星章与解锁持久化）；K01 真实供应商部分待授权。工作项定义见 docs/08_delivery.md。
+K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、K01 资产管线离线部分（validate / pack / 占位图集）已合入，K03b 1-1 可玩切片（画面与流程）已交付待审（见下方续作记录），K03c 修复 macOS 上界面字体读取失败（mac-mini 上 check.py 恢复通过），K05a 1-2 弓手关、K04 四人编队（阿斯特拉加入、拥有与借用分开、结算页换队、四人主将技与援技、阵营双人效果、命中序列回放）、K03d 内置开源中文字体与合成提示音（KES-C-24）与 K08a 战斗中四名英雄换上 PixelLab 八向精灵（KES-C-23，敌人与场景仍是占位）已合入，K05b 1-3 首领、星章与选关已交付待审（1-2 胜利后点“下一关”进入 1-3，结算页“选关”打开战役图，见下方续作记录），尚未完成 M0。启动 `godot --path game` 直接进入 1-1，结算页“换队”可换主将与援军。下一步按 08 节依赖做 K06a（本地存档与结算入账，KES-C-19，星章与解锁持久化）；K01 真实供应商部分待授权。工作项定义见 docs/08_delivery.md。
 
 | 状态 | 范围 |
 |---|---|
@@ -13,7 +13,9 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
 | 已运行（K04） | game/src/meta/team_rules.gd、roster_state.gd：编队校验（重复、缺主将、未拥有未借用、未知英雄、超员均拒绝并给原因，状态不变）、拥有与教学借用／试用分开、阵营双人效果与队旗；battle_sim 按阵容出战，布鲁诺回旋盾／盾护、佩妮弹跳炸弹／挂弹、尼克弧光／破甲补雷、阿斯特拉雷锤／余电；结算页“换队”界面；固定阵容与三套换位阵容的命中序列回放；默认阵容 1-1 三条脚本对局与合并前逐事件一致。均为无窗口测试，画面未目视。 |
 | 已运行（K03d） | 内置 Noto Sans SC 子集字体（OFL，系统字体退为后备），导出 .pck 含字体与授权文件；命中、受伤、破盾、波次开始、胜负六种程序合成提示音，暂停面板“音效”开关存入 user://settings.cfg。字形覆盖与 CPU 字形图检查，非实体屏幕；声音未试听。 |
 | 已运行（K05b） | 1-3 pine_03：食人魔大锤、第 2／5／8 击铆钉试炼（减伤、两侧铆钉由集结点击碎、眩晕增伤、超时整场预警扣 45 一次）、半血余震；三关星章（通关、生命 ≥50%、用时 ≤75 秒）与本次启动内各项最佳；结算页“选关”与战役图（前关胜利解锁）；打断、不打断、原地三种打法脚本对局（game/tests/k05b_runs.gd）与单元测试（k05b_battle.gd）；k03b_autoplay 打到 1-3 胜利、原地失败与战役图。 |
-| 待开发 | K01 真实供应商生成与 AI 视觉复核。装备掉落、存档（含星章持久化）、营地、酒馆、正式音效与音乐、支付均未接入运行时。正式美术、动画、渲染插值未做。 |
+| 已运行（K01b） | PixelLab 真实出图：布鲁诺、佩妮、尼克、阿斯特拉五动作八向共 1,088 帧，原件与哈希在 art/source/pixellab，报告 art/review/pixellab/report.md。K08a 已打包进 game/assets/sprites。 |
+| 已运行（K08a） | 战斗中四名英雄用八向精灵：待机、跑动、急转逐格转向、出手（接触帧对齐命中逻辑帧）、受击、全灭倒地，脚点对齐模拟脚点，不翻转；缺图集的英雄退回几何占位并告警。无窗口测试与 CPU 合成图（非渲染器截图、非实体屏幕）；Xvfb 截图、真机手感未做。 |
+| 待开发 | AI 视觉复核。装备掉落、存档（含星章持久化）、营地、酒馆、正式音效与音乐、支付均未接入运行时。正式美术、动画、渲染插值未做。 |
 | 未验证 | macOS arm64 上基线检查曾因系统字体 PingFang 读取失败而不通过（见 K00c），K03c 已修复，mac-mini 上 check.py 通过；macOS 上中文实际画面未目视。实体屏幕显示、Android / iOS 包、真机手感、低端机性能、资产成本、AI 供应商与立绘插件、真实样品画质、留存与收入。 |
 
 续作记录格式：日期 / 任务 ID / 改动 / 已跑命令与结果 / 仍待验证 / 下一步。禁止把设计目标当作已完成项。
@@ -48,6 +50,65 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
 - **下一步**：K06a 本地存档与结算入账（KES-C-19，星章与解锁持久化）；阿斯特拉 1-3 试用入口（K04 记录留给 K05，本卡未做）；真机试玩 1-1～1-3 记录手感。
 - **合入基线**：b16a9de（含 K04 四人编队）。合并冲突：结算页同时要放 K04 的“换队”和本卡的“选关”与星章，改为两行按钮（重试／选关／下一关一行，换队另起一行），结算面板改为 [60,140,600,1000]；战役图按返回键回到结算页，与换队界面一致；k03b_ui、k03b_autoplay 中“点结算页空白处被吞掉”的测试点改到 (360,860)。合并后 `python3 tools/check.py` 退出码 0，verify.py 12 项 OK，K04_DEFAULT、K04_SKILLS、K04_HITS、K04_TEAM、K05B_BATTLE、K05B_RUNS 等全部 failures=0，KESTREL BASELINE PASS。
 - **再合入基线**：4f4ebeb（含 K03d 内置字体与合成提示音，KES-C-24）。解冲突：工作流 test 步与 check.py 同时保留 K03D_AV 与 K05B_BATTLE、K05B_RUNS；verify.py 文案键合并（map、map_title、star_clear 与 sfx_on、sfx_off）；BattleFlow 返回值注释、battle_view 文件头两边都保留；STATUS、DECISIONS 两边的记录都保留。K03d 的内置子集字体覆盖本卡新增的全部界面字符（k03b_ui 的覆盖检查扫描 data 与 src 全部字符，通过）。合并后 `python3 tools/check.py` 退出码 0，verify.py 13 项 OK，K03D_AV、EXPORT_PACK、K04 四项、K05B_BATTLE、K05B_RUNS 等全部 failures=0，KESTREL BASELINE PASS；1-1、1-2、1-3 脚本对局数值与上一次合并后相同。
+- **三合入基线**：77571f3（含 K01b 四名英雄出图 KES-C-22、K08a 英雄精灵 KES-C-23）。解冲突：工作流 test 步与 check.py 同时保留 K05B_BATTLE、K05B_RUNS 与 K08_SPRITES；STATUS 状态表保留 K05b、K01b、K08a 三行，“待开发”合并为两边都未做的项；DECISIONS 两边记录都保留；battle_view.gd 自动合并（精灵只替换英雄绘制，首领血条、铆钉、整场预警等 K05b 画面不受影响）。合并后本机 Linux Godot 4.7.2 `python3 tools/check.py` 退出码 0，verify.py 14 项、test_assets.py 37 项、test_pixellab.py 29 项 OK，K05B_BATTLE、K05B_RUNS、K08_SPRITES、六条 ASSET_PACK、EXPORT_PACK（heroes=4 atlases=20）等全部 failures=0，0 处 SCRIPT ERROR，正常启动与导出包启动无精灵退回告警（3 条 WARNING 来自 k08_sprites 故意制造的缺配置与缺图集），KESTREL BASELINE PASS；k03b_autoplay 中 1-3 走位局 24.83 秒 300/300、三星，原地局 36.28 秒失败 0 星，与上次合并后相同。Xvfb 下精灵与首领画面同框未重新截图。
+
+### 2026-12-20 / K08a / 战斗画面换上英雄精灵（KES-C-23）
+
+- **启动**：`godot --path game` 照常进 1-1，四名英雄（换队后的阿斯特拉也是）显示 PixelLab 精灵；敌人、场景、底部头像仍是几何占位。
+- **改动**：
+  - 打包：tools/assets.py 新增 `install [--hero] [--check]`，按新文件 art/install.json 把 art/source/pixellab 的四套帧打包进 game/assets/sprites/<英雄>/（每人 5 张图集 + anim.json，共约 1.5 MB），元数据 `review` 写 K01b 人工复核记录，PNG 的 .import 为 keep。pack 新增逐条豁免 `accept`：布鲁诺 run.SW 第 1 帧翼尖贴边（3 px）豁免后打包，豁免匹配不到即报错。
+  - 运行时：新增 game/src/ui/hero_sprites.gd 与 game/data/sprites.json。动作优先级：倒地（共用生命归零）> 出手（普攻、主将技）> 受击（脚点在该次预警里的英雄）> 跑／待机。普攻前摇 6 帧映射到第 1～4 帧，命中那一帧显示接触帧。移动转向每 2 帧转一个八分方向，急转经过中间朝向；出手直接转向目标；扇区边界 8° 回差。脚点 pivot 取整对齐模拟脚点，1 倍最近邻，不翻转。尼克自带烘焙阴影，不再叠画。缺资源时整名英雄退回 K03b 占位并 push_warning 一次。
+  - 视图：battle_view.gd 画英雄时改用精灵（无精灵时保持原占位代码），归队时脚下圈为橙色；模拟、数值、关卡数据未改。
+  - 检查：tools/check.py 新增 `assets.py install --check`（已入库图集必须等于从 art/source 重新打包的结果）、k08_sprites.gd、对四套已安装图集跑 asset_pack_smoke.gd，正常启动与导出包启动输出里不得出现精灵退回告警；export_pack_probe.gd 核对导出包里 20 张图集的 SHA-256。远程检查 test 步加 K08_SPRITES，e2e 步同样拒绝退回告警。asset_pack_smoke.gd 改为读字节解码（与游戏一致，避免 res:// 图片警告）。
+  - 校验与文档：verify.py 新增 test_sprites；test_assets.py 新增豁免与安装比较 2 项；docs/05 增“K08a 英雄精灵”，docs/06 增 install，DECISIONS 记 7 条 K08a，README 更新启动说明。
+- **测试**：新增 game/tests/k08_sprites.gd（K08_SPRITES）：四套加载无告警、最近邻、复核记录与豁免；绘制矩形让 pivot 落在脚点（≤0.5 px）且不翻转；idle／run 每行中位脚点距 pivot ≤2 px（实测 0.45～0.48 px）；八个方向跑动各自朝向并使用本行，停下转待机；东→西急转逐格经过 SE、S、SW，6 帧完成；回差；出手立即面向目标、命中帧显示第 4 帧、播完回待机、帧号不回退；归队打断出手、主将技播出手；圆形与冲锋预警只让被罩住的英雄受击；超时不倒地、全灭倒地并在模拟停止后播完停在末帧、新战斗重置；脚本手指打 1-1：布鲁诺 24、佩妮 14、尼克 17 次普攻命中全部落在接触帧，三人都播过待机／跑／出手、各朝过 ≥5 个方向；同一脚本对局有无精灵旁观，结果与全部事件逐条相同；删掉佩妮的 run 图集后战斗场景照常运行 240 帧，佩妮退回占位、只有一条告警指名佩妮。新增 game/tests/k08_sheet.gd（取证工具，不在 check.py）：CPU 合成 1-1 四个时刻与急转、四人八向待机对照图。
+- **已跑命令与结果**（mac-mini，macOS 26.5.2 arm64，`GODOT_BIN=/opt/godot-4.8/Godot.app/Contents/MacOS/Godot`，4.8.stable.official.6b1d9928d，Python 3.14）：
+  - 改前 `python3 tools/check.py`：KESTREL BASELINE PASS。
+  - `python3 tools/assets.py install`：四人各 5 张图集，布鲁诺 1 条豁免生效；`install --check`：四人无差异。
+  - 改后 `python3 tools/check.py`：退出码 0，约 34 秒，0 处 ERROR；verify.py 14 项、test_assets.py 37 项、test_pixellab.py 29 项 OK；ASSET_INSTALL 一致；K08_SPRITES 与原有各项 failures=0；六条 ASSET_PACK（两条占位 + 四套已安装）failures=0；EXPORT_PACK sprites heroes=4 atlases=20、failures=0；正常启动与导出包启动无退回告警。输出中 3 条 WARNING 都来自 k08_sprites 故意制造的缺配置与缺图集。
+  - 1-1 数值不变：K03_RUN 原地 66.27 秒 266/300、走位 19.70 秒 284/300、不按下一波 55.00 秒 300/300，金币 164、经验 20；K03B、K04_DEFAULT、K05 全部对局行与改前逐行相同。
+  - 变异检查（临时改代码后复原）：永远用 S 行 → 7 项失败；去掉接触帧映射 → 2；转向一步到位 → 1；不按 pivot 放置 → 4；去掉回差 → 1；受击给所有英雄 → 2。
+  - `godot --headless --path game --script res://tests/k08_sheet.gd -- <目录>`：生成 CPU 合成图（附在卡片上），已人工查看：脚点洋红点都在两脚之间，急转格 SE→S→SW→W。
+  - 失败与恢复：首版测试在第 2 波二选一处死循环（模拟暂停等选择），补上选择后通过；首版 asset_pack_smoke 读 res:// 图片报“导出后不可用”警告，改为读字节；子进程自审指出缺 sprites.json 时每帧报脚本错误、冲锋受击判断整条路径，已改为默认参数并只看本帧扫过的一段，补了测试。
+- **仍待验证**：
+  - Xvfb 截图：本机是 macOS，没有 Xvfb，也没有可用的图形会话（Godot 开窗口失败），渲染器画面未截到；附上的是 CPU 合成图（非渲染器截图、非实体屏幕）。有 Xvfb 的 Linux 机器上用 `xvfb-run "$GODOT_BIN" --path game --script res://tests/k03b_autoplay.gd -- --shots <目录>` 即可补。
+  - 真机手感：逐帧对齐后的 run 微抖、急转速度、1 倍大小在小屏上的可读性、帧耗时都未测。
+  - 美术本身：各英雄 E／SE 行看起来偏向正面、W 行偏背面（PixelLab 八向旋转的取向），K01b 报告第 5 节的画面问题（阿斯特拉攻击力度弱、布鲁诺 down.NE 只塌一半等）未处理；尼克比其他人矮约 15 px；AI 视觉复核未做（docs/06 要求，art/install.json 已注明）。
+  - 跑动动画速度不随移速变化；受伤没有按英雄分摊，hit 只是表现。
+- **下一步**：有 Linux Xvfb 的机器补渲染器截图；真机看手感；美术复核卡判定第 5 节问题后重出单行，`tools/assets.py install` 重新安装即可。
+
+### 2026-12-20 / K01b / 四名英雄出图与骨架动画试验（KES-C-22）
+
+- **改动**：
+  - tools/pixellab.py 从实验版改为正式工具，配置移到 art/pixellab.json；`tools/assets.py generate --provider pixellab` 交给它。
+  - 覆盖四名英雄 × 五动作 × 八朝向，支持断点续跑、并发 4、预算闸门（在途调用先预留上限）。
+  - 新增骨架动画试验 `trial`、缓存 `cache`、校验 `verify`。
+  - 修了两处测量：整行对锚和逐帧对齐都改在 96 格上量脚点，与 validate 一致。
+  - 盾牌像素规则降为 warning；内容重试加上贴边，种子编号接着上次往后排。
+  - 密钥只读专用文件，不读普通环境变量。
+  - docs/06 记接口与规则，DECISIONS 记 K01b 共 10 条，tools/test_pixellab.py 共 29 项（假接口 + 已入库缓存校验）。
+- **已跑命令与结果**（cardigan-ci）：
+  - `python3 tools/pixellab.py trial --hero bruno --live`：骨架试验 6 行。idle 骨架写出动作漂移 0～0.24 px；run 骨架写出 2.9～9.3 px、钉脚 3.0～10.5 px，都超 2 px，见报告第 3 节。
+  - `python3 tools/pixellab.py run --hero bruno|penny|nick|astra --live`：加上佩妮看图退回的 2 行重出（`--redo hit.SW,hit.NW`），共 217 次调用全部成功，0 传输重试，5 次内容重试，花费 $2.5962，余额 4.7613 → 2.1651。
+  - `tools/assets.py validate`（完整合同）：佩妮、尼克、阿斯特拉 0 错误；布鲁诺 1 个 edge_pixels（run.SW 第 1 帧翼尖，已重试 2 次）。
+  - `python3 tools/pixellab.py verify`：2,527 个文件哈希一致，原件全部能对上账本。
+  - `python3 tools/test_pixellab.py`、`python3 tools/test_assets.py`：全部通过。
+  - `python3 tools/assets.py pack --manifest art/source/pixellab/penny/manifest.json` 后，Godot 4.8 asset_pack_smoke.gd 读取真实图集：ASSET_PACK failures=0。布鲁诺的打包被 validate 拦下（1 帧贴边）。
+  - `GODOT_BIN=/opt/godot-4.8/godot python3 tools/check.py`：退出码 0，KESTREL BASELINE PASS，约 25 秒。
+- **失败与恢复**：
+  - 本机起初没有密钥，主机操作员按 H-10 放置后继续。
+  - 假接口测试暴露两个问题，均已修复：账本编号在并发时重复；假接口自身死锁。
+  - 布鲁诺第一轮 3 帧贴边，重试后剩 1 帧。
+  - 佩妮 hit.SW 头发变黄，validate 查不出，看图退回后重出。
+  - 阿斯特拉 idle.SW 因对锚测量带宽不一致偏 2.1 px，改测量后全部重新规范化。
+- **仍待验证**：
+  - 打包进游戏与真机：逐帧对齐后的 run 手感、小屏 1×/2× 可读性、显存与帧耗时；
+  - 尼克脚下的多色调烘焙阴影未去除；
+  - 报告第 5 节列出的画面问题待复核判定；
+  - AI 视觉复核未做，本卡是人工看图。
+- **下一步**：KES-C-23 打包接入战斗画面，换下几何占位。
+- **合入基线**：4f4ebeb（含 K04 四人编队、K05a 1-2 弓手关、K03d 内置字体与提示音）。
+
 
 ### 2026-12-20 / K03d / 内置开源中文字体与合成提示音（KES-C-24）
 

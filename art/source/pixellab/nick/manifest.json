@@ -1,0 +1,2339 @@
+{
+ "schema": 1,
+ "hero": "nick",
+ "route": "pixel",
+ "directions": [
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE",
+  "E",
+  "SE"
+ ],
+ "generated_px": [
+  80,
+  80
+ ],
+ "content_px": [
+  96,
+  96
+ ],
+ "padding_px": 2,
+ "anchor": [
+  0.5,
+  0.82
+ ],
+ "frames_root": "frames",
+ "normalize": {
+  "idle.S": {
+   "shift_px": [
+    10,
+    8
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    0.08,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.08,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 6,
+   "dropped": null,
+   "attempt_dir": "idle_S_s0w",
+   "animator": "skeleton"
+  },
+  "idle.SW": {
+   "shift_px": [
+    9,
+    7
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    0.0,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.0,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 6,
+   "dropped": null,
+   "attempt_dir": "idle_SW_s0w",
+   "animator": "skeleton"
+  },
+  "idle.W": {
+   "shift_px": [
+    6,
+    7
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    0.0,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.0,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 6,
+   "dropped": null,
+   "attempt_dir": "idle_W_s0w",
+   "animator": "skeleton"
+  },
+  "idle.NW": {
+   "shift_px": [
+    7,
+    7
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    0.2,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.2,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 6,
+   "dropped": null,
+   "attempt_dir": "idle_NW_s0w",
+   "animator": "skeleton"
+  },
+  "idle.N": {
+   "shift_px": [
+    8,
+    8
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    0.02,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.02,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [
+    6
+   ],
+   "source_edge_px": 1,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 6,
+   "dropped": null,
+   "attempt_dir": "idle_N_s0w",
+   "animator": "skeleton"
+  },
+  "idle.NE": {
+   "shift_px": [
+    9,
+    7
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    0.35,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.35,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 6,
+   "dropped": null,
+   "attempt_dir": "idle_NE_s0w",
+   "animator": "skeleton"
+  },
+  "idle.E": {
+   "shift_px": [
+    11,
+    6
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    0.59,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.59,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 6,
+   "dropped": null,
+   "attempt_dir": "idle_E_s0w",
+   "animator": "skeleton"
+  },
+  "idle.SE": {
+   "shift_px": [
+    11,
+    6
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    0.0,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.0,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 6,
+   "dropped": null,
+   "attempt_dir": "idle_SE_s0w",
+   "animator": "skeleton"
+  },
+  "run.S": {
+   "shift_px": [
+    10,
+    8
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    0.86,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.86,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "run_S_a0",
+   "animator": "text"
+  },
+  "run.SW": {
+   "shift_px": [
+    9,
+    7
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    1.27,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    1.27,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "run_SW_a0",
+   "animator": "text"
+  },
+  "run.W": {
+   "shift_px": [
+    8,
+    7
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    1.81,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    1.81,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "run_W_a0",
+   "animator": "text"
+  },
+  "run.NW": {
+   "shift_px": [
+    8,
+    7
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    0.78,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.78,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "run_NW_a0",
+   "animator": "text"
+  },
+  "run.N": {
+   "shift_px": [
+    8,
+    8
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    0.98,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.98,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "run_N_a0",
+   "animator": "text"
+  },
+  "run.NE": {
+   "shift_px": [
+    8,
+    8
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    1.73,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    1.73,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "run_NE_a0",
+   "animator": "text"
+  },
+  "run.E": {
+   "shift_px": [
+    8,
+    7
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    1.8,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    1.8,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "run_E_a0",
+   "animator": "text"
+  },
+  "run.SE": {
+   "shift_px": [
+    10,
+    7
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    0.77,
+    2.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.77,
+    2.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "run_SE_a0",
+   "animator": "text"
+  },
+  "attack.S": {
+   "shift_px": [
+    7,
+    8
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    2.22,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    2.22,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "attack_S_a0",
+   "animator": "text"
+  },
+  "attack.SW": {
+   "shift_px": [
+    9,
+    7
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    2.99,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    2.99,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "attack_SW_a0",
+   "animator": "text"
+  },
+  "attack.W": {
+   "shift_px": [
+    7,
+    7
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    1.02,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    1.02,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "attack_W_a0",
+   "animator": "text"
+  },
+  "attack.NW": {
+   "shift_px": [
+    8,
+    7
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    0.96,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.96,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "attack_NW_a0",
+   "animator": "text"
+  },
+  "attack.N": {
+   "shift_px": [
+    10,
+    8
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    3.01,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    3.01,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "attack_N_a0",
+   "animator": "text"
+  },
+  "attack.NE": {
+   "shift_px": [
+    10,
+    8
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    2.04,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    2.04,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "attack_NE_a0",
+   "animator": "text"
+  },
+  "attack.E": {
+   "shift_px": [
+    9,
+    7
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    2.17,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    2.17,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "attack_E_a0",
+   "animator": "text"
+  },
+  "attack.SE": {
+   "shift_px": [
+    9,
+    7
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    5.28,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    5.28,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "attack_SE_a0",
+   "animator": "text"
+  },
+  "hit.S": {
+   "shift_px": [
+    9,
+    8
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    0.67,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.67,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 5,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "hit_S_a0",
+   "animator": "text"
+  },
+  "hit.SW": {
+   "shift_px": [
+    9,
+    7
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    0.89,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.89,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 5,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "hit_SW_a0",
+   "animator": "text"
+  },
+  "hit.W": {
+   "shift_px": [
+    7,
+    7
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    0.16,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.16,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 5,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "hit_W_a0",
+   "animator": "text"
+  },
+  "hit.NW": {
+   "shift_px": [
+    7,
+    7
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    0.58,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.58,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 5,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "hit_NW_a0",
+   "animator": "text"
+  },
+  "hit.N": {
+   "shift_px": [
+    8,
+    8
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    0.27,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.27,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 5,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "hit_N_a0",
+   "animator": "text"
+  },
+  "hit.NE": {
+   "shift_px": [
+    9,
+    8
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    0.97,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.97,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 5,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "hit_NE_a0",
+   "animator": "text"
+  },
+  "hit.E": {
+   "shift_px": [
+    11,
+    7
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    0.67,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.67,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 5,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "hit_E_a0",
+   "animator": "text"
+  },
+  "hit.SE": {
+   "shift_px": [
+    11,
+    6
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    0.58,
+    0.5
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.58,
+    0.5
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 5,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "hit_SE_a0",
+   "animator": "text"
+  },
+  "down.S": {
+   "shift_px": [
+    8,
+    7
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    3.28,
+    1.5
+   ],
+   "align": "row",
+   "drift_final_px": [
+    3.28,
+    1.5
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "down_S_a0",
+   "animator": "text"
+  },
+  "down.SW": {
+   "shift_px": [
+    7,
+    6
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    2.02,
+    0.5
+   ],
+   "align": "row",
+   "drift_final_px": [
+    2.02,
+    0.5
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "down_SW_a0",
+   "animator": "text"
+  },
+  "down.W": {
+   "shift_px": [
+    9,
+    7
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    2.6,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    2.6,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "down_W_a0",
+   "animator": "text"
+  },
+  "down.NW": {
+   "shift_px": [
+    9,
+    7
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    2.55,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    2.55,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "down_NW_a0",
+   "animator": "text"
+  },
+  "down.N": {
+   "shift_px": [
+    8,
+    8
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    2.65,
+    1.5
+   ],
+   "align": "row",
+   "drift_final_px": [
+    2.65,
+    1.5
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "down_N_a0",
+   "animator": "text"
+  },
+  "down.NE": {
+   "shift_px": [
+    9,
+    6
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    3.96,
+    2.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    3.96,
+    2.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "down_NE_a0",
+   "animator": "text"
+  },
+  "down.E": {
+   "shift_px": [
+    10,
+    6
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    4.25,
+    0.5
+   ],
+   "align": "row",
+   "drift_final_px": [
+    4.25,
+    0.5
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "down_E_a0",
+   "animator": "text"
+  },
+  "down.SE": {
+   "shift_px": [
+    9,
+    6
+   ],
+   "source_px": [
+    [
+     80,
+     80
+    ]
+   ],
+   "drift_row_px": [
+    2.69,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    2.69,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "down_SE_a0",
+   "animator": "text"
+  }
+ },
+ "assets": [
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "hero.nick.idle.pixel.v001",
+   "action": "idle",
+   "stage": "generated",
+   "source_brief": "art/pixellab.json#heroes.nick",
+   "frame_count_per_view": 6,
+   "fps": 8,
+   "loop": true,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-skeleton-v3",
+    "pixellab /v2/estimate-skeleton"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    null,
+    3153,
+    null,
+    3154,
+    null,
+    3155,
+    null,
+    3156,
+    null,
+    3157,
+    null,
+    3158,
+    null,
+    3159,
+    null,
+    3160
+   ],
+   "prompt": [
+    "idle"
+   ],
+   "input_hash": [
+    "161b2545d4b5c7feef313f4e304c9961538d03695a1ac7d008153a17557caa62",
+    "161b2545d4b5c7feef313f4e304c9961538d03695a1ac7d008153a17557caa62",
+    "df52e9773d0f4971bfaf55c79e7275e65e88b713892d3e4a631a14f9075c3f39",
+    "df52e9773d0f4971bfaf55c79e7275e65e88b713892d3e4a631a14f9075c3f39",
+    "3009a158ab0820015995801b3850f4ca2e7612a9cdda74c42d9d7a3e950bd157",
+    "3009a158ab0820015995801b3850f4ca2e7612a9cdda74c42d9d7a3e950bd157",
+    "9e15796cab325c007003c9444f84ccfd16c343ca522f4f6c584975a22e9a4280",
+    "9e15796cab325c007003c9444f84ccfd16c343ca522f4f6c584975a22e9a4280",
+    "51640ae3971b2affeed07bab9305c5942a302f363bbfa8313f4e3597af2f4454",
+    "51640ae3971b2affeed07bab9305c5942a302f363bbfa8313f4e3597af2f4454",
+    "673869e201a63e9687a094331b4ea4841a330a9f1fa9184fb5152170ac265d7c",
+    "673869e201a63e9687a094331b4ea4841a330a9f1fa9184fb5152170ac265d7c",
+    "8226f7ceebdaac5db34defbf62f4cd5b07daf5d741566ad024b3fa5f02f22ac9",
+    "8226f7ceebdaac5db34defbf62f4cd5b07daf5d741566ad024b3fa5f02f22ac9",
+    "1e29687ce580e9c4aeb77f95194cc7c83035d5872f093b27e38b885970c92058",
+    "1e29687ce580e9c4aeb77f95194cc7c83035d5872f093b27e38b885970c92058"
+   ],
+   "output_hash": [
+    "6ec86589fa852d6676e4b70ed491bbb25dacbf13bc27ce80d34f98299e43d0f5",
+    "a3e75ed95f1f21a71fcb2b6a704226caf825ed889fbb89032b4d2407d261a0a0",
+    "0526d034277df488c964180d417db7bd81b1305e793a5ffd6537f06260d80f22",
+    "e4dfbbf3b0e1f696f4da13a10e6761f62d4a0ea4e123d7987ac51969314b80b0",
+    "98d037ea98a3737de14128faa3b98ab94fa63df6afa849fa51bd11c92358428f",
+    "b6923ef1427aebc78f6f678c7ab70ab8965abfd5d19bb6f69dfffd16bd362c33",
+    "ead92890f6ca43337911723a4fc4ca761fa3e921b19534d04da97e223d28d7c3",
+    "ba6d9044faed710385d083553f04bcffb53930a8259606be1675a319c74fb7c2",
+    "7df67e8191a7010f69a249e0a5ef24ae60c16a24d46667328536883a00a9486e",
+    "020af6918a4787bb10d5141210cf50c8421cd4e2871883f3a18917aea9dbcba3",
+    "c5be9bfeefdcb2dac909caa299c2e587c61c3ba63d43f7d5fde0848c9c86c17c",
+    "45da2eeb06b5e1a795d3dbbabbc7ff451e6c16ec714f62fdf19a9b2583dea760",
+    "dc8c58202681b47fa8bb03682fadc767e7f56f210a09401f4be7f59a30c1a498",
+    "5f285446b0d16fc540c713670e5adc0eb54034a32792406665685a5d04ea01d8",
+    "2af6bcac8dc92eba46e3e400d9016b7731b51bceeddef68f654d45d63f53a93f",
+    "0a81d9b5e05b4e4d7f2b4ce522395bc1d924e3dcc9430b86b83d45447e4346d5",
+    "795405f888714aeeb500ab92c0bb8ac32a68f4b0be4f5b64d486e00434944876",
+    "37d7c84ce50c28e013a9a3345af61e021e9a2138bf307e638cee5015f9e7056a",
+    "b0cfbf1e31a6dc7273e5d21673985b356ed5149d9f1efc01fd72fe1f75cd4bf5",
+    "58994c7760413024474cc46f81b16ee580e827ddb8b3077d3514bb28b3441179",
+    "8b8cf39059d0653648510db21e0ed435df80c4b9ca10aecb15942d6d5af3b3d0",
+    "b8202bbf08acd613748776368d940f87f0afb588f19c2a859ebf0745307d0067",
+    "3e5883a293f5e4c14342ec0b888f2480713d4eb5d82aca977583d4caa52372db",
+    "76648e2f465be87424be626b450c86c6560d43a4a40014761b817d87a0cb8abd",
+    "5aeee8c43c02c9832a23e10378a18da0f0dd7412460fab58be271311c379807d",
+    "9c6a1eb651257b0f77334870aae603eae082745403be638c6b388065447953ef",
+    "e528070317db10c20d0b407da2d30a701cc965c0d2f4428dd95c7a1ea992bb1f",
+    "f54c05a2dfda1a770b4588fb19537aceaee2078166ac07783a8c594b9ee34c72",
+    "b34e34e1d482d63c7cd43da926c089f4d56a66e086f76127dc44c56014926fc0",
+    "01910dda018f71142a54409a6d2826731fdce27ad0bcc90ba642df94b1ef2137",
+    "13eeaa19337748391375f7285bd80798d19b2fdb3e861baea4f584a338a0bac4",
+    "a1ed03d170eb383a1df732096848998c9ec8f5620a2ae6e4e672c2fe88cb4be2",
+    "2d7161f131db0eb1c05f73178ed0044b77265b1a09b9af5887244e8fda64f469",
+    "6c2446744a2daa474da487695eed7058917330f2578641f5189bf4c59c04ca28",
+    "5265ecee77c99258c5520ebd008a84dffda741f12bd4b98449c9a99a0558258b",
+    "3055243202d3da335908434102280b4af127b0aa5d918762bc80f90b60e59f46",
+    "3ccd3301e7395f36fb9bd1821a4fd00b3cbcc8fd19b13065fc5acf208cc39a8b",
+    "b92db5487aac3e55bb18c852b822108350f63be75b2d1db77b383a7da19f1206",
+    "52f6f61652855f1b4426da18e9e22ba7cc10ab77678d29609d349d0672da4d6b",
+    "08bcbced4e78d4643a7aa08f193204429030b77107998aaae7c8c9ddcb3c1c13",
+    "828795020b3354539339dfd28ecfdd817e07534a2a6df681524a9414cd7e4864",
+    "ca1b7d37590646439bf1c77d52ff4fc19de95603c38e0209536c1598572bcf68",
+    "a4e26b44f35965d9876ac72e8df7c088a4ec4c2df4c54bf21579770da3154621",
+    "eb28f5081de532fd660229c331b8ecc9887230cb51691be3a6585c1f776a1bf5",
+    "6832d4f0645eddb5080f2a0156a038196a16927a4b1aa7acdcc935f990a06594",
+    "ef95a229b7b742f5cd9204c421a8da625d74fb206ca4dee868a449dd3dc868bb",
+    "336d1609da1df5a226073a66a4533f0e47d46ae8a5a0ec2c589a8b8457758350",
+    "d08cc6420c2af47271a34e95b2a305c3474c79567862b40c56a0c4711b86d032"
+   ],
+   "attempts": [
+    "nick-0121",
+    "nick-0128",
+    "nick-0120",
+    "nick-0123",
+    "nick-0118",
+    "nick-0126",
+    "nick-0119",
+    "nick-0122",
+    "nick-0124",
+    "nick-0130",
+    "nick-0125",
+    "nick-0131",
+    "nick-0127",
+    "nick-0132",
+    "nick-0129",
+    "nick-0133"
+   ],
+   "actual_cost": 0.115048,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; no third-party or private source uploaded",
+   "rows": [
+    {
+     "dir": "S",
+     "frames": [
+      "idle_S_01.png",
+      "idle_S_02.png",
+      "idle_S_03.png",
+      "idle_S_04.png",
+      "idle_S_05.png",
+      "idle_S_06.png"
+     ]
+    },
+    {
+     "dir": "SW",
+     "frames": [
+      "idle_SW_01.png",
+      "idle_SW_02.png",
+      "idle_SW_03.png",
+      "idle_SW_04.png",
+      "idle_SW_05.png",
+      "idle_SW_06.png"
+     ]
+    },
+    {
+     "dir": "W",
+     "frames": [
+      "idle_W_01.png",
+      "idle_W_02.png",
+      "idle_W_03.png",
+      "idle_W_04.png",
+      "idle_W_05.png",
+      "idle_W_06.png"
+     ]
+    },
+    {
+     "dir": "NW",
+     "frames": [
+      "idle_NW_01.png",
+      "idle_NW_02.png",
+      "idle_NW_03.png",
+      "idle_NW_04.png",
+      "idle_NW_05.png",
+      "idle_NW_06.png"
+     ]
+    },
+    {
+     "dir": "N",
+     "frames": [
+      "idle_N_01.png",
+      "idle_N_02.png",
+      "idle_N_03.png",
+      "idle_N_04.png",
+      "idle_N_05.png",
+      "idle_N_06.png"
+     ]
+    },
+    {
+     "dir": "NE",
+     "frames": [
+      "idle_NE_01.png",
+      "idle_NE_02.png",
+      "idle_NE_03.png",
+      "idle_NE_04.png",
+      "idle_NE_05.png",
+      "idle_NE_06.png"
+     ]
+    },
+    {
+     "dir": "E",
+     "frames": [
+      "idle_E_01.png",
+      "idle_E_02.png",
+      "idle_E_03.png",
+      "idle_E_04.png",
+      "idle_E_05.png",
+      "idle_E_06.png"
+     ]
+    },
+    {
+     "dir": "SE",
+     "frames": [
+      "idle_SE_01.png",
+      "idle_SE_02.png",
+      "idle_SE_03.png",
+      "idle_SE_04.png",
+      "idle_SE_05.png",
+      "idle_SE_06.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "hero.nick.run.pixel.v001",
+   "action": "run",
+   "stage": "generated",
+   "source_brief": "art/pixellab.json#heroes.nick",
+   "frame_count_per_view": 8,
+   "fps": 12,
+   "loop": true,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    3111,
+    3112,
+    3113,
+    3114,
+    3115,
+    3116,
+    3117,
+    3118
+   ],
+   "prompt": [
+    "running in place, facing away from the viewer (north, back view), seamless loop, feet return to the same ground point, short staff stays in the right hand",
+    "running in place, facing down-left (south-west, three-quarter front view), seamless loop, feet return to the same ground point, short staff stays in the right hand",
+    "running in place, facing down-right (south-east, three-quarter front view), seamless loop, feet return to the same ground point, short staff stays in the right hand",
+    "running in place, facing left (west, side view), seamless loop, feet return to the same ground point, short staff stays in the right hand",
+    "running in place, facing right (east, side view), seamless loop, feet return to the same ground point, short staff stays in the right hand",
+    "running in place, facing the viewer (south), seamless loop, feet return to the same ground point, short staff stays in the right hand",
+    "running in place, facing up-left (north-west, three-quarter back view), seamless loop, feet return to the same ground point, short staff stays in the right hand",
+    "running in place, facing up-right (north-east, three-quarter back view), seamless loop, feet return to the same ground point, short staff stays in the right hand"
+   ],
+   "input_hash": [
+    "161b2545d4b5c7feef313f4e304c9961538d03695a1ac7d008153a17557caa62",
+    "df52e9773d0f4971bfaf55c79e7275e65e88b713892d3e4a631a14f9075c3f39",
+    "3009a158ab0820015995801b3850f4ca2e7612a9cdda74c42d9d7a3e950bd157",
+    "9e15796cab325c007003c9444f84ccfd16c343ca522f4f6c584975a22e9a4280",
+    "51640ae3971b2affeed07bab9305c5942a302f363bbfa8313f4e3597af2f4454",
+    "673869e201a63e9687a094331b4ea4841a330a9f1fa9184fb5152170ac265d7c",
+    "8226f7ceebdaac5db34defbf62f4cd5b07daf5d741566ad024b3fa5f02f22ac9",
+    "1e29687ce580e9c4aeb77f95194cc7c83035d5872f093b27e38b885970c92058"
+   ],
+   "output_hash": [
+    "161b2545d4b5c7feef313f4e304c9961538d03695a1ac7d008153a17557caa62",
+    "79bc411347cc3f30a5cea1e8f0c962b09720b8506b198ab2efe973037cb6678b",
+    "982f1af148848c088a409ae20a7245e9f70ff11c5f93bdee413eb1ca4a313cfa",
+    "29bedaeef5175cc9b78e1b85ec66b8c5eb0998ea01bef06a13d452ed1a04a2bc",
+    "6249f6535d6c4ddcb8acee6193215e83985595552b3ce91f5649ff010fc978b9",
+    "633d9279c986f7e694dc984f630fc1da107d72d0a6e146b179a9ba0a24a4acf6",
+    "337ad743a87cfc99b59f63fe1a65589caaf612e9d96a6010cdca401256e883b3",
+    "95e4f2ebee5a321c76b86dcafee05908f5a3dfbbfe4fac8bbe6689f39e944bf0",
+    "b710096db8b61aec224f7bc8d193bfc108acf5ac7d77279fe415cb959c1b7a6c",
+    "df52e9773d0f4971bfaf55c79e7275e65e88b713892d3e4a631a14f9075c3f39",
+    "f75ff280b1f362695e00f1077ec7a20a290184a129ac4a0dafe42b30ee568bf9",
+    "5750791167e162628b9f51b17abfdf7e2c2e7075b64fcb51ba41ceba57d3d3c9",
+    "9dcf71d702e0522a470fbe84bb0a65b12b4b121ec7daa27f576172b500fec39c",
+    "698bd41095a3dd734897dac2ef2b8876afe3eaef03c0b1443ab28d88d981c80a",
+    "fdb538d5fba3ad394d8c40633e096a10da8094466bf5f1ecaac6812539575387",
+    "4cfabfe1b6e005a225bcc7a35d5d2d3ae81a1836aaf42b7dda2bc0d01202bdac",
+    "be976120d4bb77cd897d9b85b87b64375509209209ecee7cf604b9f8c4badc34",
+    "4688ae33f3d551c8f041777c93b2513a0c0d6862b8ac351f72179afab6429132",
+    "3009a158ab0820015995801b3850f4ca2e7612a9cdda74c42d9d7a3e950bd157",
+    "9f15c26df6febd37b3948acbee2e2c731d1fa33a2a0589cc68a2df05f4eb3ff3",
+    "dcce5ca137d49ca15755e35830e1519fc0889eecd3edec7a74bdc90914fba072",
+    "4a8ae82a3a56c8b7fc95419aaf8c5ad04073931928ef5461be4c2a0cb1997e87",
+    "29b1492785909d12078e4f6eeba49f7edb96aed874296eb55bab6c28c44d30c9",
+    "daf5f687dc509d9cb40ef4588eebbf5da9fdb7176d096a6cca3d2254c06d92e9",
+    "c1cc2e7285d38d855973c14fffd8ed2006d4556d5ff329cc054d9f48e63dbb5a",
+    "c6f91336faffd3a12ca3d645e742ac8dbd87e498264510178e5a2225833a3cc0",
+    "24c09a6bbb4a0f5665275d84e8145a40e1ba850c6d935622d3c783d72808398d",
+    "9e15796cab325c007003c9444f84ccfd16c343ca522f4f6c584975a22e9a4280",
+    "bb90108023ff640cda71a52a6179b99cd459cc213fb850e171945aa192a01d63",
+    "271060f4c42174dee2e54956e6ea92a568ab252c18d271b267d5521ec22b7505",
+    "c58e9a022cc3db8c3f1d3794608766eb7652a04302cd6ed5b0fe6bced06dda29",
+    "7cbad9756fa8c01bcbd25c5a6f8fa06b6c07b32eed741078aa617daa80dd68ff",
+    "5a669301a177952c6a79f181feeb4b738e2a9d3de9808b928b94d099d0553223",
+    "dac795ae9f41db67149df2e0abfd9d3282985b306e06ea3d470d8cc0dd3590f4",
+    "049a6c8cfdfd597a64ae220c5acc6632396449c6ab054aa761739d2b7dbdf064",
+    "4a455e260113574239e8d740c5257c4e8ece989257cfea6383d146f61b901b76",
+    "51640ae3971b2affeed07bab9305c5942a302f363bbfa8313f4e3597af2f4454",
+    "6db42789c591403a35135f2199d89fb6467f91812eb768eb60666d24cfed5faa",
+    "ccc4de30539c40ce53fadfb41ffa582b6f908f7ac9116138d14432a311a16906",
+    "cba1c9ed2133c3a1b6e65b34529d1259e06baf8b3a500c4ef844780ad4931946",
+    "6ab77fa6f184e11dc0644de7b215f147d994103d5e56d76c33c0a40680e14d3a",
+    "1c6e794e0301cde369a6f0304b138406b5f9eb035f49b1b886c1790f20a2deb9",
+    "e877edcbd738cfa624feadb897acce6838a34a55578b2615842562550d50e4f3",
+    "73be42ee42e5d219ef02fd4d1c1d71f6bf231ecea93f4d173063d407c7604e85",
+    "8a7f0e14dd5c04cc3118bf76a5399da98bd449f02c66b3ad73391f286f626817",
+    "673869e201a63e9687a094331b4ea4841a330a9f1fa9184fb5152170ac265d7c",
+    "72994e466e0a55d4af2059e1c55e9975bc190e7932fc32d2121cb422148f5dfa",
+    "1a4a0d9a17f3f0cdf525d4805d06aba9ae659f388950d458cbfd8020aa4fe530",
+    "fa32d40bef441ee3823a72612d12b92e5c035e33389eb37bd3e08251a181fd23",
+    "c0cb8607dc5edad9677c55b63dd19ad28852f9fd4f90a97e6eb1caa3c51f479b",
+    "dce4de7ed3e9f7863fe579a36dccd68372dc7a1c700c118c9af13e29bd447e24",
+    "ac04faf374e91c23b437200645d439717d239dfee175dc273724cc55ef719bdd",
+    "f6d5059fd7a57727d9b8d610fd2006eb9e01ba5aa44d7c9db72c2c7e468b436c",
+    "15895b1fc0f67f13f4cfdd8214d299e797f9d6dffabe9894cc30492b628ac368",
+    "8226f7ceebdaac5db34defbf62f4cd5b07daf5d741566ad024b3fa5f02f22ac9",
+    "361776716e535a76e50b3dd4c9886aa0274114b1a4f37665350b6b189aa81d3f",
+    "c5d8e93f945ca67f1ef819c81ecd847bed74e7614f78d8b2605e6102a713bb6b",
+    "9da748c661e690e6c87098c1a56d89590ee664fcc9076a47520b8a6d9b2695ff",
+    "0932ac30a823653ce837636f9e73d49dc414e524d34f61fb95b0ee209d76ab45",
+    "815cd3c9716de8edf06cb584e8340e36bdd8b22fe5082f292a48723b29b0da12",
+    "9a75b92e51d0dd868637234356d0501fc304c97aa1c5c964280f56ef614088c9",
+    "84b5108886aa3485d85ea834a69d6f5ee518226ac18f4457fd34bd3c629ac20a",
+    "22fd17916be9f1656937dc534dbd4591e2cf9781295384f2864e41e4f53e65a9",
+    "1e29687ce580e9c4aeb77f95194cc7c83035d5872f093b27e38b885970c92058",
+    "4304f8ecdf45f5c27693fb3d74caa9da511c8c8437b3f9628ea9a8d0979312b3",
+    "93ebe6f2c9de8299d663814c5e3401855f609d6e5d4971318ea4a435c2249dba",
+    "6dba14e5879476e26ceefe92855385c6ab4a334e9119595594d852c20ff30861",
+    "4e42bd5ca52db56f1b527aab765ec4ab652d8fc1966049c694b9a7f78672b127",
+    "72235c14217fe4275c30833b716cb81e5ba296033bdd4327f46318b743ad8107",
+    "a727b84aeb10be998359c4bf923b97084ccf0326c3535e0eadbaa0db7af3d226",
+    "ed12b2cd3ae656f88716db39791251d25b2f69b25b37665f0a8a47ce61418b3a",
+    "74ab0a3e1150683fb0ddd27453d1f620710185f9269d4109833c8324143426de"
+   ],
+   "attempts": [
+    "nick-0134",
+    "nick-0135",
+    "nick-0136",
+    "nick-0137",
+    "nick-0138",
+    "nick-0139",
+    "nick-0140",
+    "nick-0141"
+   ],
+   "actual_cost": 0.112949,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; no third-party or private source uploaded",
+   "rows": [
+    {
+     "dir": "S",
+     "frames": [
+      "run_S_01.png",
+      "run_S_02.png",
+      "run_S_03.png",
+      "run_S_04.png",
+      "run_S_05.png",
+      "run_S_06.png",
+      "run_S_07.png",
+      "run_S_08.png"
+     ]
+    },
+    {
+     "dir": "SW",
+     "frames": [
+      "run_SW_01.png",
+      "run_SW_02.png",
+      "run_SW_03.png",
+      "run_SW_04.png",
+      "run_SW_05.png",
+      "run_SW_06.png",
+      "run_SW_07.png",
+      "run_SW_08.png"
+     ]
+    },
+    {
+     "dir": "W",
+     "frames": [
+      "run_W_01.png",
+      "run_W_02.png",
+      "run_W_03.png",
+      "run_W_04.png",
+      "run_W_05.png",
+      "run_W_06.png",
+      "run_W_07.png",
+      "run_W_08.png"
+     ]
+    },
+    {
+     "dir": "NW",
+     "frames": [
+      "run_NW_01.png",
+      "run_NW_02.png",
+      "run_NW_03.png",
+      "run_NW_04.png",
+      "run_NW_05.png",
+      "run_NW_06.png",
+      "run_NW_07.png",
+      "run_NW_08.png"
+     ]
+    },
+    {
+     "dir": "N",
+     "frames": [
+      "run_N_01.png",
+      "run_N_02.png",
+      "run_N_03.png",
+      "run_N_04.png",
+      "run_N_05.png",
+      "run_N_06.png",
+      "run_N_07.png",
+      "run_N_08.png"
+     ]
+    },
+    {
+     "dir": "NE",
+     "frames": [
+      "run_NE_01.png",
+      "run_NE_02.png",
+      "run_NE_03.png",
+      "run_NE_04.png",
+      "run_NE_05.png",
+      "run_NE_06.png",
+      "run_NE_07.png",
+      "run_NE_08.png"
+     ]
+    },
+    {
+     "dir": "E",
+     "frames": [
+      "run_E_01.png",
+      "run_E_02.png",
+      "run_E_03.png",
+      "run_E_04.png",
+      "run_E_05.png",
+      "run_E_06.png",
+      "run_E_07.png",
+      "run_E_08.png"
+     ]
+    },
+    {
+     "dir": "SE",
+     "frames": [
+      "run_SE_01.png",
+      "run_SE_02.png",
+      "run_SE_03.png",
+      "run_SE_04.png",
+      "run_SE_05.png",
+      "run_SE_06.png",
+      "run_SE_07.png",
+      "run_SE_08.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "hero.nick.attack.pixel.v001",
+   "action": "attack",
+   "stage": "generated",
+   "source_brief": "art/pixellab.json#heroes.nick",
+   "frame_count_per_view": 8,
+   "fps": 16,
+   "loop": false,
+   "contact_frame": 4,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    3119,
+    3120,
+    3121,
+    3122,
+    3123,
+    3124,
+    3125,
+    3126
+   ],
+   "prompt": [
+    "thrusts the short staff in his right hand forward and casts a small cyan lightning spark, facing away from the viewer (north, back view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "thrusts the short staff in his right hand forward and casts a small cyan lightning spark, facing down-left (south-west, three-quarter front view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "thrusts the short staff in his right hand forward and casts a small cyan lightning spark, facing down-right (south-east, three-quarter front view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "thrusts the short staff in his right hand forward and casts a small cyan lightning spark, facing left (west, side view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "thrusts the short staff in his right hand forward and casts a small cyan lightning spark, facing right (east, side view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "thrusts the short staff in his right hand forward and casts a small cyan lightning spark, facing the viewer (south), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "thrusts the short staff in his right hand forward and casts a small cyan lightning spark, facing up-left (north-west, three-quarter back view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "thrusts the short staff in his right hand forward and casts a small cyan lightning spark, facing up-right (north-east, three-quarter back view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance"
+   ],
+   "input_hash": [
+    "161b2545d4b5c7feef313f4e304c9961538d03695a1ac7d008153a17557caa62",
+    "df52e9773d0f4971bfaf55c79e7275e65e88b713892d3e4a631a14f9075c3f39",
+    "3009a158ab0820015995801b3850f4ca2e7612a9cdda74c42d9d7a3e950bd157",
+    "9e15796cab325c007003c9444f84ccfd16c343ca522f4f6c584975a22e9a4280",
+    "51640ae3971b2affeed07bab9305c5942a302f363bbfa8313f4e3597af2f4454",
+    "673869e201a63e9687a094331b4ea4841a330a9f1fa9184fb5152170ac265d7c",
+    "8226f7ceebdaac5db34defbf62f4cd5b07daf5d741566ad024b3fa5f02f22ac9",
+    "1e29687ce580e9c4aeb77f95194cc7c83035d5872f093b27e38b885970c92058"
+   ],
+   "output_hash": [
+    "161b2545d4b5c7feef313f4e304c9961538d03695a1ac7d008153a17557caa62",
+    "70d7d78a843675754b4ee2ce2f4800b1b91a85ef3b7229925fadd4fad6341f0b",
+    "1b70d19d86ecf5891481f234515aee320d61d5d355ada8db1b347d15fab8a9d2",
+    "d3d4504f37266106aad709d9680b338d611f8f9ce65265a74b2f6c8f603cb324",
+    "ecf045ee749a4a5d0ee7f036d6b7e6cc3f179c3bd9dd6bf119896d9a89b73e08",
+    "aca381fa3bf7df429e8d5d6998519c6dd6d15c60692d5b03a83597084dfb6b6b",
+    "7f1b19f809e52e386ccae4d7231cb4f1f3ad59d572bd4564d3d4714ccc5eecdf",
+    "394f6cd43edf426c4853197b44848a90dfe81e304fc2bccd1fb510236f4cba91",
+    "cd0885035fb0183d60b74e1c6b9bde6bff0b2f27292c2810c00a6d2227c93845",
+    "df52e9773d0f4971bfaf55c79e7275e65e88b713892d3e4a631a14f9075c3f39",
+    "513932c8b67bc3ecc32e0ab3066bbf92cb50178ff7c80562c6786d4bd5537674",
+    "10c84824b94ec263d323ddcff5b17e68171d9e499d6975e8f09501721fdfe345",
+    "263c17c85be2ced40324b3a9a17bc3993bec1f86d01e0d3bd4c8c75dc997e6e5",
+    "3bbd594e2153a056927d0d549cecd8a3d8b17deb25951c9a8f9dbefc82377812",
+    "c7ff54fa3d417f0ae4b9a39d0fe551b58d25ae425d70e462516fe3d66397e579",
+    "5b41f5396de5bb34644c2af03b8922870ed7b8263a982bd564e7344be031e619",
+    "a9f6a1555ff43850f094536d00946ca835adb8cd08c1000800955a5811e83d83",
+    "3e6120b56fb56f668b62ac537cfba8e946dc9cb7226cf03cb4b0f37599e8a8e6",
+    "3009a158ab0820015995801b3850f4ca2e7612a9cdda74c42d9d7a3e950bd157",
+    "769dfba9f2bc926caf3ba508944fe5cf4657f565cbbf5c2e21fb0be977624eb4",
+    "395b5c3bf99c50cad6e1e545a981a7a54167b6e6edc1620c4d5a0c4fe41fd6fd",
+    "5d4339139b7ea379d861d31c85fe00ce24a1daf792de4391e1710fdbb1611709",
+    "2f5697b36497101f961359c21c86fea5c7264534fb00051cec7ddea2320dd51b",
+    "32297a55b8a968f38a2253df6367844c0becd11859f016d40f7ddf5043e207a8",
+    "d8b84f1fe9f2c2ba541e93b6e0488a37a21e7a338be9b78edee508b1547214f1",
+    "199cb0ec1ac335dad2c0ccf0de36d3f0130b5a489a67a366731edc7cf8478073",
+    "e5d98d4f8632fe1f6defa2363d8b25d4974306a16a8fc25394fd411dfa90b082",
+    "9e15796cab325c007003c9444f84ccfd16c343ca522f4f6c584975a22e9a4280",
+    "47a3df81a35d09cb9a384455951083d7c2d40da0565d3569b3272fd70ff58d42",
+    "06b194a5f85c2ce43127742a98680b4444b4f4410fa8b294cab75df72e24e2cb",
+    "c0ed7244bd1654718e528bedf81fefd15a17f91838347d0a1bc815d5c534213e",
+    "490b00b65c6003613be3702fbad3714d35532866969d807197027570edabf615",
+    "5f824938ff8b7b24c8d7b81cf91acc39289803e6ac51c3a28a052d97313e3949",
+    "4cfc9972454a35e27b179daa62d82668c135d9bcc667f921d8c1532b3510cf86",
+    "f7336e52ace51989cba50d92063378a510e9cd22318b5d731047bcc4c8e09e34",
+    "944c9f295754571be23dd3d28dfbf2e78aebf0db45703e60737504a15cae86e3",
+    "51640ae3971b2affeed07bab9305c5942a302f363bbfa8313f4e3597af2f4454",
+    "d214be33bc995f66c6f0ba058063123e397294a4bc53aaa1194cd97521c790f3",
+    "2e7cde9b07604125b04cd2793f1a886807cbdd4c0725aa5942b880fd9fa94e2a",
+    "68afab66095fe67c0035c5ab1987aea4cd808b7b1578fc4addb1cad9d09c0459",
+    "d0afc1fa5bd2c3ecf3a950fe679e9651628041509aff315cac61e580a6433f50",
+    "f71044053f14b4e87ffdf2f25e9287ab3af6e53c197a02a1c33532531860a697",
+    "61488bd24d193833cde073935e470aa1a0a48e36768dc5291f028cc0e52f4918",
+    "c5f590f4af68cb067d812dd8cd4314ee446604ff36a0d305e5cc35db086633c1",
+    "162b9e7f4f2158baa7077a357ff8f6c2b74ec7b9f9f934e901d08dcf90b5f10a",
+    "673869e201a63e9687a094331b4ea4841a330a9f1fa9184fb5152170ac265d7c",
+    "a221753e77f6043624d4d6b55faaaa5af43dff09f07e143f1c0fa2ca5740a0b5",
+    "6b5d9bd4e91cd59be45eaae418301c5f103d97172ed02be42aa756c84ac79e78",
+    "a7a6f45a106f2827511696e8684a820064fd12823945f571f7de7f6af74a45c2",
+    "f47bffd693f1210964dd9e2d5baeef23dc7e62b026fc0d68e5dc32758087bb40",
+    "c324e21ac651975daa129b0b3c9d68e4d69251e32aeb4f28ec7f2e143a2d52cf",
+    "95dc3a6cb2ab675c2d77a465d9ff6addfb6721ec1d760a43b85de2f283858e7f",
+    "b39f43cb16452c6dccd7eab702594697ad8b47b12ad32ee3884422a4af2fdf10",
+    "a67aa41fd7a74aeb23e6b6f797915252823b4e12bc82478f524bdf52c737dfbe",
+    "8226f7ceebdaac5db34defbf62f4cd5b07daf5d741566ad024b3fa5f02f22ac9",
+    "ac15a6217b337acbaeacec3b1f696454052bb6c0e0b90d738716ab91ea2c8833",
+    "90fa6c26eae5d6cd77f05f9f9db12e63b1d0fa590083ac1a422ac41281830a4c",
+    "d91ba91fe3039b650459afee768aade13c44a2169453f5738f95b50997df0b1a",
+    "fa4955d1c22a8307b548ba3bebdef64cd146e728ee0a7d4962b5bf9a64a9af37",
+    "97b3a406605d35ddd5df3b8207e7547977e367e8469cb545ea2d4a589c850c0f",
+    "6bfd617f30fc5fedb21b54ad49b4338b6fe936b4965e53bed24edf02dcb1b2e8",
+    "90d71c649e37ecb4589fc237c4be1cc4d1d76e8b8cdd8d2567c02f3ceda8a4a0",
+    "e656b9909e34022b20c50d80fa1c105e896b580436bef1f9b73da43e03d705cd",
+    "1e29687ce580e9c4aeb77f95194cc7c83035d5872f093b27e38b885970c92058",
+    "524ec48f9b9c166657f45b67bfd8ba5e737f9585292b72ef790dfdd9c9839e2b",
+    "a051df551f19ebc64359912c1b30dfd15623350b42aa9001aa75aebcd0436900",
+    "6fdc64c516417bff0b9bc14c549e06d5bd9b18e882a15c6c68d67819d4ba0020",
+    "9c949304946ebc8d8b1613f302bc45eedc368bb6926ad91ab0860274c4938c89",
+    "e4afec8c5e2ec3d30442e269c318bcd1c063f5f9a08356b649dddcbc283d3fec",
+    "e084ee9fc863922928deeaa21243289b61ba3bcc993b38eb1d7f85aeca4acf4e",
+    "07486cad99617c70a24335638156d12e101956f0ce49819ecceca729f08c5ade",
+    "d283cdf956c79ea1d1618c15ad02b214ffecdb59fcb94ad27aca0f44b687f888"
+   ],
+   "attempts": [
+    "nick-0143",
+    "nick-0142",
+    "nick-0144",
+    "nick-0145",
+    "nick-0147",
+    "nick-0146",
+    "nick-0148",
+    "nick-0149"
+   ],
+   "actual_cost": 0.112372,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; no third-party or private source uploaded",
+   "rows": [
+    {
+     "dir": "S",
+     "frames": [
+      "attack_S_01.png",
+      "attack_S_02.png",
+      "attack_S_03.png",
+      "attack_S_04.png",
+      "attack_S_05.png",
+      "attack_S_06.png",
+      "attack_S_07.png",
+      "attack_S_08.png"
+     ]
+    },
+    {
+     "dir": "SW",
+     "frames": [
+      "attack_SW_01.png",
+      "attack_SW_02.png",
+      "attack_SW_03.png",
+      "attack_SW_04.png",
+      "attack_SW_05.png",
+      "attack_SW_06.png",
+      "attack_SW_07.png",
+      "attack_SW_08.png"
+     ]
+    },
+    {
+     "dir": "W",
+     "frames": [
+      "attack_W_01.png",
+      "attack_W_02.png",
+      "attack_W_03.png",
+      "attack_W_04.png",
+      "attack_W_05.png",
+      "attack_W_06.png",
+      "attack_W_07.png",
+      "attack_W_08.png"
+     ]
+    },
+    {
+     "dir": "NW",
+     "frames": [
+      "attack_NW_01.png",
+      "attack_NW_02.png",
+      "attack_NW_03.png",
+      "attack_NW_04.png",
+      "attack_NW_05.png",
+      "attack_NW_06.png",
+      "attack_NW_07.png",
+      "attack_NW_08.png"
+     ]
+    },
+    {
+     "dir": "N",
+     "frames": [
+      "attack_N_01.png",
+      "attack_N_02.png",
+      "attack_N_03.png",
+      "attack_N_04.png",
+      "attack_N_05.png",
+      "attack_N_06.png",
+      "attack_N_07.png",
+      "attack_N_08.png"
+     ]
+    },
+    {
+     "dir": "NE",
+     "frames": [
+      "attack_NE_01.png",
+      "attack_NE_02.png",
+      "attack_NE_03.png",
+      "attack_NE_04.png",
+      "attack_NE_05.png",
+      "attack_NE_06.png",
+      "attack_NE_07.png",
+      "attack_NE_08.png"
+     ]
+    },
+    {
+     "dir": "E",
+     "frames": [
+      "attack_E_01.png",
+      "attack_E_02.png",
+      "attack_E_03.png",
+      "attack_E_04.png",
+      "attack_E_05.png",
+      "attack_E_06.png",
+      "attack_E_07.png",
+      "attack_E_08.png"
+     ]
+    },
+    {
+     "dir": "SE",
+     "frames": [
+      "attack_SE_01.png",
+      "attack_SE_02.png",
+      "attack_SE_03.png",
+      "attack_SE_04.png",
+      "attack_SE_05.png",
+      "attack_SE_06.png",
+      "attack_SE_07.png",
+      "attack_SE_08.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "hero.nick.hit.pixel.v001",
+   "action": "hit",
+   "stage": "generated",
+   "source_brief": "art/pixellab.json#heroes.nick",
+   "frame_count_per_view": 4,
+   "fps": 12,
+   "loop": false,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    3127,
+    3128,
+    3129,
+    3130,
+    3131,
+    3132,
+    3133,
+    3134
+   ],
+   "prompt": [
+    "flinches back from a hit, facing away from the viewer (north, back view), feet planted, recovers to the stance, short staff stays in the right hand",
+    "flinches back from a hit, facing down-left (south-west, three-quarter front view), feet planted, recovers to the stance, short staff stays in the right hand",
+    "flinches back from a hit, facing down-right (south-east, three-quarter front view), feet planted, recovers to the stance, short staff stays in the right hand",
+    "flinches back from a hit, facing left (west, side view), feet planted, recovers to the stance, short staff stays in the right hand",
+    "flinches back from a hit, facing right (east, side view), feet planted, recovers to the stance, short staff stays in the right hand",
+    "flinches back from a hit, facing the viewer (south), feet planted, recovers to the stance, short staff stays in the right hand",
+    "flinches back from a hit, facing up-left (north-west, three-quarter back view), feet planted, recovers to the stance, short staff stays in the right hand",
+    "flinches back from a hit, facing up-right (north-east, three-quarter back view), feet planted, recovers to the stance, short staff stays in the right hand"
+   ],
+   "input_hash": [
+    "161b2545d4b5c7feef313f4e304c9961538d03695a1ac7d008153a17557caa62",
+    "df52e9773d0f4971bfaf55c79e7275e65e88b713892d3e4a631a14f9075c3f39",
+    "3009a158ab0820015995801b3850f4ca2e7612a9cdda74c42d9d7a3e950bd157",
+    "9e15796cab325c007003c9444f84ccfd16c343ca522f4f6c584975a22e9a4280",
+    "51640ae3971b2affeed07bab9305c5942a302f363bbfa8313f4e3597af2f4454",
+    "673869e201a63e9687a094331b4ea4841a330a9f1fa9184fb5152170ac265d7c",
+    "8226f7ceebdaac5db34defbf62f4cd5b07daf5d741566ad024b3fa5f02f22ac9",
+    "1e29687ce580e9c4aeb77f95194cc7c83035d5872f093b27e38b885970c92058"
+   ],
+   "output_hash": [
+    "161b2545d4b5c7feef313f4e304c9961538d03695a1ac7d008153a17557caa62",
+    "c48c66bc49a06e2f1782e7a0e63ea4ab10b74c35c8d23de7c305b4cedafecc45",
+    "40299230abbd9c09042996a97029474bbd39a482f57ed994813e16e58fcd7b2e",
+    "7bb9de905d691563f7056ed87ee00cf01985c38236d4328a7ea41eabdda50267",
+    "d69dd7c579465d85855d6866d894c2c25459726efee2c21046812e509c1c28b7",
+    "df52e9773d0f4971bfaf55c79e7275e65e88b713892d3e4a631a14f9075c3f39",
+    "f2e5461453706c928a00f388dae6f385914c845ef972fe7aa8c0fcf4aab3d9d0",
+    "3865a49135ab81274d61744b5102d85d21153bc99a08053c7b8ec13205790941",
+    "9a072df4373735e1a3a98fc5d02863e913ed61d790189577f2a1f1241db7fad6",
+    "c29c2d339dfb1ff4c3280917d515e6634f8309f815b60f6052ef68953fbe14cf",
+    "3009a158ab0820015995801b3850f4ca2e7612a9cdda74c42d9d7a3e950bd157",
+    "fc83cdc6d03938635ad4822831588aadea28b4b0b6b85323946f62c615b0763a",
+    "cd134e636837cca9fb3f478090d519606d86842d35acefacb756b4e9ef9f730d",
+    "2bbc00b62d4e3c129d488205219eda94e944490c4efc833c0df446b61b423b7b",
+    "7b2b6837d0c68f382daf01ab8a19feb3bb8165a9afa843f2546dd7f5863c9adb",
+    "9e15796cab325c007003c9444f84ccfd16c343ca522f4f6c584975a22e9a4280",
+    "587980aea719c616e34d233490c019bd4de288787598b5fe4c2be1547c3ab891",
+    "e4c26f4946c7b7bf8f3e71e2b99ee030bb16fcabf8e65f2c8c8fbfe1d5eb5acc",
+    "f017c5f9fdc56cdcf10f84b78b3ef55316079e5edff5b745c6788b51210b6055",
+    "320998378f1575eaa52f94e3e9c693450f72f9c681ed3b05c1647a46fc9ce41a",
+    "51640ae3971b2affeed07bab9305c5942a302f363bbfa8313f4e3597af2f4454",
+    "a6042016b469d82285d1686087748c28964fc71c5f82b9cbf5d51b7a99e64c5e",
+    "0f28799e848656088cbe25b968affc19810538e4a0153a2a22b9baed227fb085",
+    "8b9ce15fe30cc2efb317a6a02ff399c8b5e0960e3f46dc0b1e908debede8b356",
+    "93c2a36828f0310967cd881da8a216cb81d965032b2029f74d9bb8198fcb8aeb",
+    "673869e201a63e9687a094331b4ea4841a330a9f1fa9184fb5152170ac265d7c",
+    "5890d4c9155a9f335976fe0fbf50e242fc828470a27e66ffbeb99b00b41e3c14",
+    "b07535ac023780814ddc2d69c07869824be259ad02967326d32b455cdef6ceab",
+    "9baeac6a81e2dd867d61b6abad0c0072a5e0dc30494f3cac515242fee33080d6",
+    "542af6646b9a62274d21850eca2c6fdaf86d946b49e46aa0ee67fa42c926d392",
+    "8226f7ceebdaac5db34defbf62f4cd5b07daf5d741566ad024b3fa5f02f22ac9",
+    "c71364d0403680bfa711751f00740fc990b3f3479a83718393c705241b547d41",
+    "3ebf4465ff62a6b072ff54de25aece336d3a68b678766f1b2a882bebfd8864c4",
+    "c1fe09eb4693a69b69be7da1d8202a47a85534436a370db81379af88a660d957",
+    "e6a447a1d4171de392b89bf454e351e61d16e3732a7526a2bf241c206e256bf9",
+    "1e29687ce580e9c4aeb77f95194cc7c83035d5872f093b27e38b885970c92058",
+    "c77a6ec743f35277ec9ac5844a6847e8b7eef827a757052b98ff1555a925a4f9",
+    "47ee4aa4b1bd5dccd1014e86f084e179dc13940dcf81f594df8d68807f69463b",
+    "a7a2c58a7999c62cf66443a001dc5197f4d7ec94638834c12c9d073f0deacfcd",
+    "edfe786b9bd58fe3fa100083a8ec3f9b0e34cc6c17540f89263cd5a035791494"
+   ],
+   "attempts": [
+    "nick-0152",
+    "nick-0150",
+    "nick-0151",
+    "nick-0153",
+    "nick-0154",
+    "nick-0156",
+    "nick-0155",
+    "nick-0157"
+   ],
+   "actual_cost": 0.102062,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; no third-party or private source uploaded",
+   "rows": [
+    {
+     "dir": "S",
+     "frames": [
+      "hit_S_01.png",
+      "hit_S_02.png",
+      "hit_S_03.png",
+      "hit_S_04.png"
+     ]
+    },
+    {
+     "dir": "SW",
+     "frames": [
+      "hit_SW_01.png",
+      "hit_SW_02.png",
+      "hit_SW_03.png",
+      "hit_SW_04.png"
+     ]
+    },
+    {
+     "dir": "W",
+     "frames": [
+      "hit_W_01.png",
+      "hit_W_02.png",
+      "hit_W_03.png",
+      "hit_W_04.png"
+     ]
+    },
+    {
+     "dir": "NW",
+     "frames": [
+      "hit_NW_01.png",
+      "hit_NW_02.png",
+      "hit_NW_03.png",
+      "hit_NW_04.png"
+     ]
+    },
+    {
+     "dir": "N",
+     "frames": [
+      "hit_N_01.png",
+      "hit_N_02.png",
+      "hit_N_03.png",
+      "hit_N_04.png"
+     ]
+    },
+    {
+     "dir": "NE",
+     "frames": [
+      "hit_NE_01.png",
+      "hit_NE_02.png",
+      "hit_NE_03.png",
+      "hit_NE_04.png"
+     ]
+    },
+    {
+     "dir": "E",
+     "frames": [
+      "hit_E_01.png",
+      "hit_E_02.png",
+      "hit_E_03.png",
+      "hit_E_04.png"
+     ]
+    },
+    {
+     "dir": "SE",
+     "frames": [
+      "hit_SE_01.png",
+      "hit_SE_02.png",
+      "hit_SE_03.png",
+      "hit_SE_04.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "hero.nick.down.pixel.v001",
+   "action": "down",
+   "stage": "generated",
+   "source_brief": "art/pixellab.json#heroes.nick",
+   "frame_count_per_view": 8,
+   "fps": 12,
+   "loop": false,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    3135,
+    3136,
+    3137,
+    3138,
+    3139,
+    3140,
+    3141,
+    3142
+   ],
+   "prompt": [
+    "collapses and falls to the ground defeated, facing away from the viewer (north, back view), ends lying still on the ground, short staff stays in the right hand",
+    "collapses and falls to the ground defeated, facing down-left (south-west, three-quarter front view), ends lying still on the ground, short staff stays in the right hand",
+    "collapses and falls to the ground defeated, facing down-right (south-east, three-quarter front view), ends lying still on the ground, short staff stays in the right hand",
+    "collapses and falls to the ground defeated, facing left (west, side view), ends lying still on the ground, short staff stays in the right hand",
+    "collapses and falls to the ground defeated, facing right (east, side view), ends lying still on the ground, short staff stays in the right hand",
+    "collapses and falls to the ground defeated, facing the viewer (south), ends lying still on the ground, short staff stays in the right hand",
+    "collapses and falls to the ground defeated, facing up-left (north-west, three-quarter back view), ends lying still on the ground, short staff stays in the right hand",
+    "collapses and falls to the ground defeated, facing up-right (north-east, three-quarter back view), ends lying still on the ground, short staff stays in the right hand"
+   ],
+   "input_hash": [
+    "161b2545d4b5c7feef313f4e304c9961538d03695a1ac7d008153a17557caa62",
+    "df52e9773d0f4971bfaf55c79e7275e65e88b713892d3e4a631a14f9075c3f39",
+    "3009a158ab0820015995801b3850f4ca2e7612a9cdda74c42d9d7a3e950bd157",
+    "9e15796cab325c007003c9444f84ccfd16c343ca522f4f6c584975a22e9a4280",
+    "51640ae3971b2affeed07bab9305c5942a302f363bbfa8313f4e3597af2f4454",
+    "673869e201a63e9687a094331b4ea4841a330a9f1fa9184fb5152170ac265d7c",
+    "8226f7ceebdaac5db34defbf62f4cd5b07daf5d741566ad024b3fa5f02f22ac9",
+    "1e29687ce580e9c4aeb77f95194cc7c83035d5872f093b27e38b885970c92058"
+   ],
+   "output_hash": [
+    "161b2545d4b5c7feef313f4e304c9961538d03695a1ac7d008153a17557caa62",
+    "f34439751ff869f2a930510eae98909c63be7adcddd93bc88e3909a0801ef3f6",
+    "f0385aa65023b2507a4f5f7649e9c47936fc63aff1c424ba89171300713d2bc0",
+    "7004278f8b45f2428bcfc326760b1704ada71bd9593bca6e3c3465501af18d33",
+    "cd987fcde8a5ee87acd27a10eb0e1e5d282684d278d0c6d3802bc900d9a5c264",
+    "2dc074964f6385fe8a16906b970053949297a1f79e1910dcd54b96597e2e0c5b",
+    "b1e8b60affc865a32b4074e8c2bc8d54ba57a0665eea77fb30d943213b88ec17",
+    "a421deef901cabb10cd6d6835188a920081a30957d8763edc2aee79775a7fb85",
+    "ec047a6247d2342b102cc048b290fba6171c3065c0d478290e005ada74de6956",
+    "df52e9773d0f4971bfaf55c79e7275e65e88b713892d3e4a631a14f9075c3f39",
+    "e67a3b0e616511bfeeac8bf58029af7d9d535abf8250ea61778594448d3b2f70",
+    "426eb7b3c4113f3ea5a28539ce4fd3ad1ac689d7ee563c3b42c161eedf7b8174",
+    "58f8061c441f5b8b9433f4de7ee63a3690214e3688d5b25dde08353aacdde246",
+    "b44459d39aea28617e12c54e3970097a51350fd4471815869e9be2f45195862d",
+    "9114c4f031e0c8a8c96f059656cff4cdd0c9ef418c28963d2162006733947924",
+    "510a421407e611767b53c2a83b4fdc98e39811a4536752e1e42f7e0530c16d24",
+    "160c46738c28d03887ec008a7f0b7d40dac798f595bd219acdfea0fe7839bb4d",
+    "61f4baaacfa53403d56f4d53f84e75f94eec268b4087e836f1a2451fa18fc4b9",
+    "3009a158ab0820015995801b3850f4ca2e7612a9cdda74c42d9d7a3e950bd157",
+    "50401baa607b39ef989de74fb797a150adfbce60afda23324f5690446976edb9",
+    "792c0c8f70a5fa70887b5a357f8160be4948e7f288676e2602f6d14c684b7338",
+    "eb8f54eccaf6d1b1337c99f5ac3c2868af3e6b8e7eea01a3661312c514d83c9f",
+    "9178f7de84c8a4aae4bafafec9e8c11fae12f4b284aacf50225da49ba9d1f99d",
+    "fbd446ecb9e4c8836ba718dac498ba0043d11e194821776e1b51599307c2d426",
+    "fa0b495b130cf6d5f9ebc39c50d4389abf8512cab234fb652446a99dfb605e5e",
+    "249cdbd62735a85ad3081812038da82c042b9b7c76f4388d8bb6952bc9ab767c",
+    "295a64ae7cd07a55706a09623ff5809c53d351b9bd7f426f50ea95c23763a80b",
+    "9e15796cab325c007003c9444f84ccfd16c343ca522f4f6c584975a22e9a4280",
+    "b5502502e2cbf5cc2bd7842ef13c3cb576d296fcb8ead1d67e74cbaa8486051e",
+    "f4a1bffefec6724a33cab7749e4967f6624f0f45e5faa881c75adb0ce914d8d0",
+    "3cdc1dd745cbc599f3d6172d3814936014ad267237eb5a420cc03f0a8ca8c103",
+    "5af5ae19778708e2349cf14b90d65135acf9fa586c5ca9d1b310fe1a6568b66e",
+    "783ce194345e9c00db4c85623360d9cd36f8fb8894557da894f0d405a0e5b50d",
+    "e2fe56dfcec7193fa9e7c76d238368be99db9d8b39f0c84bae4173a0f34bb2d5",
+    "8d9a110a41a949b8f7ea91fb9e05cb0c94a7319b06408c9c848cd8c0604c4c40",
+    "8a686055a8a6f3a7c77dd650936c0c03b6a8e524a8c3ff5a09b0cec920e7d1cf",
+    "51640ae3971b2affeed07bab9305c5942a302f363bbfa8313f4e3597af2f4454",
+    "f7f2939226df4a9222a211c513e5fb6198499c196a94c30b709203c265793f7f",
+    "195141963de545fcf000de896ab8e08ce7aa042fe76bb15406c776eb13039405",
+    "f2b26501298a7543c695d54d9b1a813f0ad6767a69254008cc0701a53da75cda",
+    "63389c71f26299c0a38d7f2568a3b63356444e77f234853d748e72bc9d0bf4a3",
+    "8e0374eca9ed2ab3f593acb9b49818319e8c0112430877236fa8ef128a9c3ae2",
+    "377ecc05a90bcc49a54a78d3a45262974f08fdc0694a10c4ef370b12f1cc062b",
+    "e391ad97715564f6a4ea77f74ef9acf9ad9f5e3852f432504ca2abe572b4d062",
+    "4d50fd5d0f133f757380ddc9021d57597b05c0705bd3ac8de53f84ca45ea54d3",
+    "673869e201a63e9687a094331b4ea4841a330a9f1fa9184fb5152170ac265d7c",
+    "b8305fce932da8fcd869afd2b7feff3a7ddeb7093d7e3487e4e23d27910c9a02",
+    "1963cb685ff45aab050afbad7b6a2edef3c914cb6aea5387e81ec4da3e53ee5a",
+    "18383ac6e49e4480067e79d56569b55829929a7d3be0cd081b6cba1b59df6804",
+    "19983c6a4dccc7e333297b1bdfecb24b64dd56b3802d08d8ea38ccac0bb013e1",
+    "4057d8c35c33ed8e382770e842cc80139429b4610f7f8b02cdfc52236e8606c2",
+    "6deae46940cb20d08016bd447a2978eb65b1f9da365ad65a0a8d0c1945954a1b",
+    "4d4a9a9fd73572464d3baf3ccf87fa277d56f7e632d221e69aae5640c30b73ee",
+    "a6cf9d18a795925ce802338d5c19cf6e8f98606bb98e69f785f78ca8d10cad78",
+    "8226f7ceebdaac5db34defbf62f4cd5b07daf5d741566ad024b3fa5f02f22ac9",
+    "b102df681fcbf72f6cfe9fd0ef2f91fc6f23617c1b1c294d6848a04e9d2895f7",
+    "1c3fd1ac5bf93943ec9707176d7856bb3fdaa7be72bb15f19972aa41e0ab553c",
+    "8befebdd9edffa5a6711eab102b28ff9ca22af338b5dc910713d24aaed5625e6",
+    "70c9fbcd36963c9435ee67daf7af1a99a407025422e0d615ace6013a14c5ef61",
+    "656a794c3f0d5630bbf900786b9f012c89911ca3166f552bcea9f9256da75628",
+    "8dcf56b36027e537b1bf6a298cff4869d29b7ae5bb003523f62b99c2427f5365",
+    "1964a9e95055a5ed86053bc83afcaa4d6dbf511c1dac203f29babc823c613768",
+    "5ab742179457dc941471f8c87df2ff3bdcb86aac97caae9ca1bc1445096edcd9",
+    "1e29687ce580e9c4aeb77f95194cc7c83035d5872f093b27e38b885970c92058",
+    "63736f4f904f8bd9b81cfee569f49d92880acc82ad3136fb1ee94fc5da5253de",
+    "10151eb68cc1066d622d064ed022ed391b41aac3afbb7e45777466c3728ce972",
+    "dd7f8be2676573c0dff582854bc2a1adca180357a101d70025666dbb7a9e8b07",
+    "06432d9a322f75b3415e27bdf31f6469131c2d3ddb5fc7865d0eec2117975882",
+    "5964da36492312a17f2b7906ceddf1d752908a9418d1a03a4945073f552db9ce",
+    "b34d3779d27777a64a70b4cb07dbd9de5eed66abf67816559db3d9855570328b",
+    "fdf5ba1d480e6378d68a25bd46b043b151d3901da00107d857ce3f6bcafdccca",
+    "36a71489773e0def5c5e771e7792377bc8182b1fcc1a8cd614b6d406b69f71ef"
+   ],
+   "attempts": [
+    "nick-0158",
+    "nick-0160",
+    "nick-0159",
+    "nick-0163",
+    "nick-0161",
+    "nick-0162",
+    "nick-0165",
+    "nick-0164"
+   ],
+   "actual_cost": 0.124985,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; no third-party or private source uploaded",
+   "rows": [
+    {
+     "dir": "S",
+     "frames": [
+      "down_S_01.png",
+      "down_S_02.png",
+      "down_S_03.png",
+      "down_S_04.png",
+      "down_S_05.png",
+      "down_S_06.png",
+      "down_S_07.png",
+      "down_S_08.png"
+     ]
+    },
+    {
+     "dir": "SW",
+     "frames": [
+      "down_SW_01.png",
+      "down_SW_02.png",
+      "down_SW_03.png",
+      "down_SW_04.png",
+      "down_SW_05.png",
+      "down_SW_06.png",
+      "down_SW_07.png",
+      "down_SW_08.png"
+     ]
+    },
+    {
+     "dir": "W",
+     "frames": [
+      "down_W_01.png",
+      "down_W_02.png",
+      "down_W_03.png",
+      "down_W_04.png",
+      "down_W_05.png",
+      "down_W_06.png",
+      "down_W_07.png",
+      "down_W_08.png"
+     ]
+    },
+    {
+     "dir": "NW",
+     "frames": [
+      "down_NW_01.png",
+      "down_NW_02.png",
+      "down_NW_03.png",
+      "down_NW_04.png",
+      "down_NW_05.png",
+      "down_NW_06.png",
+      "down_NW_07.png",
+      "down_NW_08.png"
+     ]
+    },
+    {
+     "dir": "N",
+     "frames": [
+      "down_N_01.png",
+      "down_N_02.png",
+      "down_N_03.png",
+      "down_N_04.png",
+      "down_N_05.png",
+      "down_N_06.png",
+      "down_N_07.png",
+      "down_N_08.png"
+     ]
+    },
+    {
+     "dir": "NE",
+     "frames": [
+      "down_NE_01.png",
+      "down_NE_02.png",
+      "down_NE_03.png",
+      "down_NE_04.png",
+      "down_NE_05.png",
+      "down_NE_06.png",
+      "down_NE_07.png",
+      "down_NE_08.png"
+     ]
+    },
+    {
+     "dir": "E",
+     "frames": [
+      "down_E_01.png",
+      "down_E_02.png",
+      "down_E_03.png",
+      "down_E_04.png",
+      "down_E_05.png",
+      "down_E_06.png",
+      "down_E_07.png",
+      "down_E_08.png"
+     ]
+    },
+    {
+     "dir": "SE",
+     "frames": [
+      "down_SE_01.png",
+      "down_SE_02.png",
+      "down_SE_03.png",
+      "down_SE_04.png",
+      "down_SE_05.png",
+      "down_SE_06.png",
+      "down_SE_07.png",
+      "down_SE_08.png"
+     ]
+    }
+   ]
+  }
+ ]
+}

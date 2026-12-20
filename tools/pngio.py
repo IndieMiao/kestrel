@@ -100,6 +100,74 @@ def read_rgba(path):
     return w, h, out
 
 
+CHANNELS = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
+
+
+def decode_any(data):
+    """Decode an 8-bit grayscale / RGB / indexed / gray+alpha / RGBA PNG (bytes) to (w, h, RGBA).
+    Used only to import provider output; frames on disk stay strict RGBA (read_rgba)."""
+    header, idat, plte, trns = None, [], b'', b''
+    for kind, body in _chunks(data):
+        if kind == b'IHDR':
+            header = struct.unpack('>IIBBBBB', body)
+        elif kind == b'IDAT':
+            idat.append(body)
+        elif kind == b'PLTE':
+            plte = body
+        elif kind == b'tRNS':
+            trns = body
+    if header is None:
+        raise PngError('png_corrupt', 'missing IHDR chunk')
+    w, h, depth, ctype, _comp, _filt, interlace = header
+    if depth != 8 or ctype not in CHANNELS:
+        raise PngError('png_unsupported', f'{depth}-bit {COLOR_TYPES.get(ctype, "unknown")} not supported')
+    if interlace:
+        raise PngError('png_interlaced', 'interlaced PNG is not supported')
+    try:
+        raw = zlib.decompress(b''.join(idat))
+    except zlib.error as e:
+        raise PngError('png_corrupt', 'IDAT decompress failed: ' + str(e)) from None
+    bpp = CHANNELS[ctype]
+    stride = w * bpp
+    if len(raw) != h * (stride + 1):
+        raise PngError('png_corrupt', 'pixel data length does not match IHDR size')
+    out = bytearray(w * h * 4)
+    prev = bytearray(stride)
+    for y in range(h):
+        base = y * (stride + 1)
+        ftype = raw[base]
+        line = bytearray(raw[base + 1:base + 1 + stride])
+        for i in range(stride):
+            left = line[i - bpp] if i >= bpp else 0
+            up_left = prev[i - bpp] if i >= bpp else 0
+            if ftype == 0:
+                break
+            pred = (0, left, prev[i], (left + prev[i]) >> 1, _paeth(left, prev[i], up_left))[ftype] if ftype < 5 else None
+            if pred is None:
+                raise PngError('png_corrupt', f'unknown filter type {ftype} on row {y}')
+            line[i] = (line[i] + pred) & 255
+        prev = line
+        for x in range(w):
+            o, s = (y * w + x) * 4, x * bpp
+            if ctype == 6:
+                out[o:o + 4] = line[s:s + 4]
+            elif ctype == 2:
+                rgb = bytes(line[s:s + 3])
+                a = 0 if len(trns) == 6 and rgb == bytes(trns[1::2]) else 255
+                out[o:o + 4] = rgb + bytes((a,))
+            elif ctype == 3:
+                i = line[s]
+                if 3 * i + 3 > len(plte):
+                    raise PngError('png_corrupt', f'palette index {i} out of range')
+                out[o:o + 4] = plte[3 * i:3 * i + 3] + bytes((trns[i] if i < len(trns) else 255,))
+            elif ctype == 4:
+                out[o:o + 4] = bytes((line[s], line[s], line[s], line[s + 1]))
+            else:
+                a = 0 if len(trns) == 2 and line[s] == trns[1] else 255
+                out[o:o + 4] = bytes((line[s], line[s], line[s], a))
+    return w, h, out
+
+
 def _filter_row(ftype, line, prev, bpp):
     if ftype == 0:
         return bytes(line)

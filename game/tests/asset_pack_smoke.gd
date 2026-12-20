@@ -1,6 +1,7 @@
 extends SceneTree
 ## Reads a real `tools/assets.py pack` output. Usage:
 ## godot --headless --path game --script res://tests/asset_pack_smoke.gd -- <path/to/hero.route.anim.json>
+## K08a: check.py also runs it on the four sets installed under res://assets/sprites/.
 const AnimAtlas=preload("res://src/anim_atlas.gd")
 const DIRS:=["S","SW","W","NW","N","NE","E","SE"]
 const SPEC:={"idle":[6,8,true],"run":[8,12,true],"attack":[8,16,false],"hit":[4,12,false],"down":[8,12,false]}
@@ -37,7 +38,9 @@ func run(path:String):
         var a:Dictionary=atlas.meta.animations[anim]
         var n:int=SPEC[anim][0]
         check(atlas.frame_count(anim)==n and int(a.fps)==SPEC[anim][1] and a.loop==SPEC[anim][2],anim+" frames/fps/loop")
-        var img:=Image.load_from_file(atlas.atlas_path(anim))
+        # Bytes, as the game reads them (hero_sprites.gd): installed atlases are importer="keep" files.
+        var img:=Image.new()
+        img.load_png_from_buffer(FileAccess.get_file_as_bytes(atlas.atlas_path(anim)))
         check(img!=null and not img.is_empty(),anim+" atlas loads")
         if img==null or img.is_empty():
             continue

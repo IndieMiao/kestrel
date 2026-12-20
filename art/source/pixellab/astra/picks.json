@@ -1,0 +1,322 @@
+{
+ "idle.SW": {
+  "dir": "idle_SW_s0w",
+  "ledger_ids": [
+   "astra-0168",
+   "astra-0172"
+  ],
+  "animator": "skeleton",
+  "skeleton": {
+   "written_dir": "idle_SW_s0w",
+   "motion_label": "stands idle, breathing"
+  }
+ },
+ "idle.NW": {
+  "dir": "idle_NW_s0w",
+  "ledger_ids": [
+   "astra-0170",
+   "astra-0173"
+  ],
+  "animator": "skeleton",
+  "skeleton": {
+   "written_dir": "idle_NW_s0w",
+   "motion_label": "stands idle, breathing"
+  }
+ },
+ "idle.S": {
+  "dir": "idle_S_s0w",
+  "ledger_ids": [
+   "astra-0171",
+   "astra-0176"
+  ],
+  "animator": "skeleton",
+  "skeleton": {
+   "written_dir": "idle_S_s0w",
+   "motion_label": "stands idle, breathing"
+  }
+ },
+ "idle.W": {
+  "dir": "idle_W_s0w",
+  "ledger_ids": [
+   "astra-0169",
+   "astra-0178"
+  ],
+  "animator": "skeleton",
+  "skeleton": {
+   "written_dir": "idle_W_s0w",
+   "motion_label": "stands idly, breathing"
+  }
+ },
+ "idle.N": {
+  "dir": "idle_N_s0w",
+  "ledger_ids": [
+   "astra-0174",
+   "astra-0180"
+  ],
+  "animator": "skeleton",
+  "skeleton": {
+   "written_dir": "idle_N_s0w",
+   "motion_label": "stands idle, breathing"
+  }
+ },
+ "idle.NE": {
+  "dir": "idle_NE_s0w",
+  "ledger_ids": [
+   "astra-0175",
+   "astra-0181"
+  ],
+  "animator": "skeleton",
+  "skeleton": {
+   "written_dir": "idle_NE_s0w",
+   "motion_label": "stands idle, breathing"
+  }
+ },
+ "idle.E": {
+  "dir": "idle_E_s0w",
+  "ledger_ids": [
+   "astra-0177",
+   "astra-0182"
+  ],
+  "animator": "skeleton",
+  "skeleton": {
+   "written_dir": "idle_E_s0w",
+   "motion_label": "stands idle, breathing"
+  }
+ },
+ "idle.SE": {
+  "dir": "idle_SE_s0w",
+  "ledger_ids": [
+   "astra-0179",
+   "astra-0183"
+  ],
+  "animator": "skeleton",
+  "skeleton": {
+   "written_dir": "idle_SE_s0w",
+   "motion_label": "stands idle, breathing"
+  }
+ },
+ "run.S": {
+  "dir": "run_S_a0",
+  "ledger_ids": [
+   "astra-0184"
+  ],
+  "animator": "text"
+ },
+ "run.SW": {
+  "dir": "run_SW_a0",
+  "ledger_ids": [
+   "astra-0185"
+  ],
+  "animator": "text"
+ },
+ "run.W": {
+  "dir": "run_W_a0",
+  "ledger_ids": [
+   "astra-0186"
+  ],
+  "animator": "text"
+ },
+ "run.N": {
+  "dir": "run_N_a0",
+  "ledger_ids": [
+   "astra-0187"
+  ],
+  "animator": "text"
+ },
+ "run.NE": {
+  "dir": "run_NE_a0",
+  "ledger_ids": [
+   "astra-0188"
+  ],
+  "animator": "text"
+ },
+ "run.E": {
+  "dir": "run_E_a0",
+  "ledger_ids": [
+   "astra-0189"
+  ],
+  "animator": "text"
+ },
+ "run.NW": {
+  "dir": "run_NW_a0",
+  "ledger_ids": [
+   "astra-0190"
+  ],
+  "animator": "text"
+ },
+ "run.SE": {
+  "dir": "run_SE_a0",
+  "ledger_ids": [
+   "astra-0191"
+  ],
+  "animator": "text"
+ },
+ "attack.W": {
+  "dir": "attack_W_a0",
+  "ledger_ids": [
+   "astra-0192"
+  ],
+  "animator": "text"
+ },
+ "attack.SW": {
+  "dir": "attack_SW_a0",
+  "ledger_ids": [
+   "astra-0193"
+  ],
+  "animator": "text"
+ },
+ "attack.S": {
+  "dir": "attack_S_a0",
+  "ledger_ids": [
+   "astra-0194"
+  ],
+  "animator": "text"
+ },
+ "attack.NW": {
+  "dir": "attack_NW_a0",
+  "ledger_ids": [
+   "astra-0195"
+  ],
+  "animator": "text"
+ },
+ "attack.N": {
+  "dir": "attack_N_a0",
+  "ledger_ids": [
+   "astra-0196"
+  ],
+  "animator": "text"
+ },
+ "attack.NE": {
+  "dir": "attack_NE_a0",
+  "ledger_ids": [
+   "astra-0197"
+  ],
+  "animator": "text"
+ },
+ "hit.SW": {
+  "dir": "hit_SW_a0",
+  "ledger_ids": [
+   "astra-0198"
+  ],
+  "animator": "text"
+ },
+ "hit.S": {
+  "dir": "hit_S_a0",
+  "ledger_ids": [
+   "astra-0199"
+  ],
+  "animator": "text"
+ },
+ "attack.SE": {
+  "dir": "attack_SE_a0",
+  "ledger_ids": [
+   "astra-0200"
+  ],
+  "animator": "text"
+ },
+ "attack.E": {
+  "dir": "attack_E_a0",
+  "ledger_ids": [
+   "astra-0201"
+  ],
+  "animator": "text"
+ },
+ "hit.NW": {
+  "dir": "hit_NW_a0",
+  "ledger_ids": [
+   "astra-0202"
+  ],
+  "animator": "text"
+ },
+ "hit.W": {
+  "dir": "hit_W_a0",
+  "ledger_ids": [
+   "astra-0203"
+  ],
+  "animator": "text"
+ },
+ "hit.NE": {
+  "dir": "hit_NE_a0",
+  "ledger_ids": [
+   "astra-0204"
+  ],
+  "animator": "text"
+ },
+ "hit.E": {
+  "dir": "hit_E_a0",
+  "ledger_ids": [
+   "astra-0205"
+  ],
+  "animator": "text"
+ },
+ "hit.N": {
+  "dir": "hit_N_a0",
+  "ledger_ids": [
+   "astra-0206"
+  ],
+  "animator": "text"
+ },
+ "down.SW": {
+  "dir": "down_SW_a0",
+  "ledger_ids": [
+   "astra-0207"
+  ],
+  "animator": "text"
+ },
+ "hit.SE": {
+  "dir": "hit_SE_a0",
+  "ledger_ids": [
+   "astra-0208"
+  ],
+  "animator": "text"
+ },
+ "down.W": {
+  "dir": "down_W_a0",
+  "ledger_ids": [
+   "astra-0209"
+  ],
+  "animator": "text"
+ },
+ "down.S": {
+  "dir": "down_S_a0",
+  "ledger_ids": [
+   "astra-0210"
+  ],
+  "animator": "text"
+ },
+ "down.NW": {
+  "dir": "down_NW_a0",
+  "ledger_ids": [
+   "astra-0211"
+  ],
+  "animator": "text"
+ },
+ "down.N": {
+  "dir": "down_N_a0",
+  "ledger_ids": [
+   "astra-0212"
+  ],
+  "animator": "text"
+ },
+ "down.NE": {
+  "dir": "down_NE_a0",
+  "ledger_ids": [
+   "astra-0213"
+  ],
+  "animator": "text"
+ },
+ "down.SE": {
+  "dir": "down_SE_a0",
+  "ledger_ids": [
+   "astra-0214"
+  ],
+  "animator": "text"
+ },
+ "down.E": {
+  "dir": "down_E_a0",
+  "ledger_ids": [
+   "astra-0215"
+  ],
+  "animator": "text"
+ }
+}

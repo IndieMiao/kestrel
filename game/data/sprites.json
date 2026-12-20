@@ -1,0 +1,18 @@
+{
+ "schema": 1,
+ "note": "K08a hero battle sprites (src/ui/hero_sprites.gd). Presentation only, never read by the simulation. A hero whose metadata or atlases fail to load falls back to the K03b placeholder with a warning. Change docs/05, docs/DECISIONS.md and tools/verify.py together.",
+ "heroes": {
+  "bruno": "res://assets/sprites/bruno/bruno.pixel.anim.json",
+  "penny": "res://assets/sprites/penny/penny.pixel.anim.json",
+  "nick": "res://assets/sprites/nick/nick.pixel.anim.json",
+  "astra": "res://assets/sprites/astra/astra.pixel.anim.json"
+ },
+ "animations": ["idle", "run", "attack", "hit", "down"],
+ "scale": 1,
+ "start_dir": "N",
+ "run_speed_min": 40,
+ "idle_after_sec": 0.1,
+ "turn_step_sec": 0.033,
+ "dir_hysteresis_deg": 8,
+ "baked_shadow": ["nick"]
+}
