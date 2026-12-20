@@ -3,8 +3,8 @@ extends RefCounted
 # attack rays, sparks, blasts, coins and dodge marks. View-only: nothing here feeds back
 # into the simulation. Ages are counted in sim ticks, so effects freeze while paused.
 #
-# Item: {kind, t0, dur, pos (ground), ...}. kinds: number, ray, slash, spark, blast,
-# coin, text, team_hit.
+# Item: {kind, t0, dur, pos (ground), ...}. kinds: number, ray, slash, spark, chain,
+# shield, blast, coin, text, team_hit.
 var fx: Dictionary
 var hz := 60
 var items: Array = []
@@ -46,11 +46,18 @@ func consume(sim, events: Array):
                             melee = bool(h.stats.melee)
                     items.append({"kind": "slash" if melee else "ray", "t0": t, "dur": ticks(fx.ray_sec),
                         "from": from, "pos": e.impact, "hero": e.source_id})
-                elif str(e.tag).begins_with("spark") and from != null:
+                elif (str(e.tag).begins_with("spark") or e.tag == "aftershock") and from != null:
                     items.append({"kind": "spark", "t0": t, "dur": ticks(fx.spark_sec), "from": from, "pos": e.impact})
                 if e.broke:
                     items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec), "pos": e.impact,
                         "text": "破甲", "color": "ffd166"})
+            "chain":
+                items.append({"kind": "chain", "t0": t, "dur": ticks(fx.spark_sec), "pos": e.points[-1],
+                    "points": e.points, "tag": e.tag})
+            "guard_shield":
+                items.append({"kind": "shield", "t0": t, "dur": ticks(fx.team_hit_sec), "pos": sim.center})
+                items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec), "pos": sim.center + Vector2(0, -40),
+                    "text": "+%d 盾" % int(e.amount), "color": "bfe6ff"})
             "blast":
                 items.append({"kind": "blast", "t0": t, "dur": ticks(fx.blast_sec), "pos": e.pos,
                     "radius": float(e.radius), "blast": e.kind})

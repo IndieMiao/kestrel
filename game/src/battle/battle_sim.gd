@@ -41,7 +41,7 @@ var faction := {}            # TeamRules.factions(): counts, active pair bonuses
 var break_ticks := 0         # armor break length incl. the wing pair bonus
 var jump_mult := 1.0         # chain jump distance factor (storm pair)
 var lead_last_hit := {}      # enemy IDs the previous lead skill hit (hammer prefers others)
-var lead_cast := {}          # current lead cast {root, targets, shielded} for the guard shield
+var lead_cast := {}          # current lead cast {root, targets} for the guard shield
 var gear: Array = []
 var attack_mult := 1.0
 var choice_pending := false
@@ -788,18 +788,17 @@ func _dispatch_assists(applied: Array):
     _apply(follow)
 
 # Bruno assist: one lead skill cast (same root) hitting two different enemies gives the team
-# a temporary shield for shield_sec; at most once per cast, then cd.
+# a temporary shield for shield_sec, then cd (6 s, longer than any cast, so once per cast).
 func _guard_shield(a: Dictionary, lead_hits: Array):
     var sk: Dictionary = a.skill
     for r in lead_hits:
         if r.kind != "skill":
             continue
         if lead_cast.get("root", -1) != r.root:
-            lead_cast = {"root": r.root, "targets": {}, "shielded": false}
+            lead_cast = {"root": r.root, "targets": {}}
         lead_cast.targets[r.target] = true
-    if lead_cast.is_empty() or lead_cast.shielded or a.cd > 0 or lead_cast.targets.size() < int(sk.targets):
+    if lead_cast.is_empty() or a.cd > 0 or lead_cast.targets.size() < int(sk.targets):
         return
-    lead_cast.shielded = true
     a.cd = ticks(sk.cd)
     add_shield(int(sk.shield), ticks(sk.shield_sec))
     emit("guard_shield", {"hero": a.hero.stats.id, "root_id": lead_cast.root, "amount": int(sk.shield),

@@ -17,6 +17,7 @@ Windows 下如果 Godot 未加入 PATH，可在 PowerShell 把 $env:GODOT_BIN �
 
 - 启动直接进入 1-1「冲出营道」（K03b，几何占位）。按住并拖动战区移动集结点，B 为布鲁诺（主将），P 为佩妮，N 为尼克。薄荷色圈自动接敌，红色斜纹是敌方预警，橙色外框表示强制回归。鼠标和单指都可控制。
 - 右上暂停（继续、指尖上移／直控、重试、退出），Esc 或设备返回键只退一层。第 2 波清空后二选一，打完显示胜负和奖励预览，可重试。
+- 结算页“换队”（K04）：从布鲁诺、佩妮、尼克、阿斯特拉（A）里选主将和两名援军。点一格再点另一格交换，点一格再点英雄卡放入；同一人不能编两次，被拒时显示原因。“出战”用新阵容重开 1-1。
 - 跟随实验仍可单独启动：`godot --path game res://squad_lab.tscn`（24 个无伤目标，右下切换指尖模式，左下重开）。
 - 只有 Python 时运行 python tools/verify.py 和 python tools/assets.py plan --hero bruno。前者核对配置及招募参考规则，后者打印两条路线的任务，不生成图像、不扣费。资产校验与打包见 docs/06：`python tools/assets.py synth`、`validate --manifest <path>`、`pack --manifest <path>`，测试为 `python tools/test_assets.py`。
 

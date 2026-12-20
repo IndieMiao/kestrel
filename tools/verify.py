@@ -35,7 +35,9 @@ class Validation(unittest.TestCase):
         self.assertEqual(len(ids),len(roster))
         self.assertEqual([sum(h['tier']==q for h in roster) for q in ['SR','SSR','UR']],[6,3,3])
         self.assertEqual({h['id'] for h in roster if h['tier']=='UR'},set(sum([x['UR'] for x in t['pools'].values()],[])))
-        self.assertTrue({s['id'] for s in read('follow')['slots']}<=ids)
+        f=read('follow')
+        self.assertTrue(set(f['heroes'])<=ids)
+        self.assertTrue({h['faction'] for h in roster}<=set(read('team')['factions']))
     def test_follow(self):
         f=read('follow')
         self.assertEqual(f['tick_hz'],60)
@@ -43,16 +45,29 @@ class Validation(unittest.TestCase):
         self.assertTrue(f['separation_radius']>0 and 0<f['separation_max_step']<=f['separation_radius'])
         self.assertTrue(0<=f['lock_extra']<f['leash']-f['radius'] and 0<f['lock_grace_sec']<=1)
         self.assertTrue(0<f['edge_margin']<f['center_margin'] and f['slot_settle']>0 and f['goal_line_min']>=0)
+        self.assertEqual([s['id'] for s in f['slots']],['lead','left','right'])
         offsets=[tuple(s['offset']) for s in f['slots']]
         self.assertEqual(len(set(offsets)),3)
         for a in range(3):
             for b in range(a+1,3):
                 d=((offsets[a][0]-offsets[b][0])**2+(offsets[a][1]-offsets[b][1])**2)**.5
                 self.assertGreaterEqual(d,f['separation_radius'],'slots overlap separation radius')
-        for s in f['slots']:
-            self.assertTrue(s['speed']>0 and s['range']>0 and s['damage']>0)
-            self.assertTrue(0<s['windup']<s['cd'],s['id'])
+        for hid,s in f['heroes'].items():
+            self.assertTrue(s['speed']>0 and s['range']>0 and s['damage']>0,hid)
+            self.assertTrue(0<s['windup']<s['cd'],hid)
             self.assertIsInstance(s['melee'],bool)
+            self.assertNotIn('offset',s,'positions belong to slots, not heroes')
+        # docs/03 M2 four-hero table: speed / range / damage / interval.
+        table={'bruno':(410,80,24,0.55),'penny':(370,218,15,0.80),'nick':(380,205,13,0.60),'astra':(400,165,18,0.70)}
+        self.assertEqual(set(f['heroes']),set(table))
+        for hid,(spd,rng,dmg,cd) in table.items():
+            h=f['heroes'][hid]
+            self.assertEqual((h['speed'],h['range'],h['damage']),(spd,rng,dmg),hid)
+            self.assertTrue(isclose(h['cd'],cd),hid)
+        team=f['team']
+        ids=[team['lead']]+team['aids']
+        self.assertEqual(ids,['bruno','penny','nick'],'default lineup Bruno lead, Penny left, Nick right')
+        self.assertLessEqual(len(team['aids']),2)
         lab=f['lab']
         self.assertTrue(lab['mob_count']>0 and 0<lab['wave_size']<=lab['mob_count'] and lab['mob_hp']>0)
         self.assertTrue(lab['mob_hold']<f['radius'],'lab mobs must stop inside the engage circle')
@@ -105,7 +120,26 @@ class Validation(unittest.TestCase):
                 if sid is not None:
                     self.assertIn(sid,sk['skills'])
                     self.assertEqual((sk['skills'][sid]['hero'],sk['skills'][sid]['slot']),(hid,slot))
-        self.assertIsNotNone(sk['heroes'][f['slots'][0]['id']]['lead'],'first slot leads and needs a lead skill')
+        self.assertIsNotNone(sk['heroes'][f['team']['lead']]['lead'],'the default lead needs a lead skill')
+        # K04: every fielded hero has both a lead skill and an assist, dispatched by kind.
+        lead_kinds={'boomerang','bounce_bomb','chain'}
+        assist_kinds={'guard_shield','stick_bomb','sunder_spark','aftershock'}
+        self.assertEqual(set(sk['heroes']),set(f['heroes']))
+        lead_tags=set()
+        for hid,slots in sk['heroes'].items():
+            lead,assist=sk['skills'][slots['lead']],sk['skills'][slots['assist']]
+            self.assertIn(lead['kind'],lead_kinds,hid)
+            self.assertIn(assist['kind'],assist_kinds,hid)
+            self.assertTrue(lead['name'] and assist['name'],hid)
+            lead_tags|=set(lead.get('tags',[]))
+        kinds=[sk['skills'][sk['heroes'][h]['assist']]['kind'] for h in sk['heroes']]
+        self.assertEqual(len(set(kinds)),len(kinds),'assist kinds are unique (one slot each)')
+        for sid,x in sk['skills'].items():
+            if 'needs_lead_tag' in x:
+                self.assertIn(x['needs_lead_tag'],lead_tags,sid)
+        for x in sk['skills'].values():
+            for t in x.get('tags',[]):
+                self.assertIn(t,{'break','blast','jump','knockback'})
         boom=sk['skills']['bruno_boomerang']
         self.assertEqual((boom['range'],boom['damage_out'],boom['damage_back'],boom['half_width']),(245,28,28,22))
         self.assertEqual((boom['twin']['offset'],boom['twin']['half_width'],boom['twin']['ratio'],boom['twin']['gear']),(36,16,0.75,'twin'))
@@ -114,8 +148,41 @@ class Validation(unittest.TestCase):
         self.assertEqual((pen['hits'],pen['fuse'],pen['radius'],pen['damage'],pen['cd']),(3,0.5,90,22,3.0))
         nk=sk['skills']['nick_sunder_spark']
         self.assertEqual((nk['damage'],nk['near'],nk['cd'],nk['noshield_interval']),(18,130,2.0,6.0))
+        bb=sk['skills']['penny_bounce_bomb']
+        self.assertEqual((bb['count_radius'],bb['fuse'],bb['radius'],bb['damage']),(105,0.35,105,48))
+        arc=sk['skills']['nick_arc']
+        self.assertEqual((arc['damage'],arc['jumps'],arc['jump_range'],arc['decay'],arc['target']),(42,2,150,0.2,'nearest'))
+        hm=sk['skills']['astra_hammer']
+        self.assertEqual((hm['damage'],hm['jumps'],hm['jump_range'],hm['decay'],hm['target']),(38,3,145,0.2,'fresh'))
+        gs=sk['skills']['bruno_guard']
+        self.assertEqual((gs['targets'],gs['shield'],gs['shield_sec'],gs['cd']),(2,18,3.0,6.0))
+        af=sk['skills']['astra_aftershock']
+        self.assertEqual((af['min_hits'],af['targets'],af['damage'],af['cd'],af['needs_lead_tag']),(2,2,20,3.0,'blast'))
         self.assertEqual(p['star_damage'][0],1.0)
         self.assertTrue(p['damage_per_level']>=0)
+    def test_team(self):
+        tm=read('team')
+        f=read('follow')
+        sk=read('skills')
+        ids={h['id'] for h in roster}
+        self.assertEqual(tm['max_aids'],2)
+        self.assertTrue(2<=tm['pair_count']<tm['banner_count']<=3)
+        fx=tm['factions']
+        self.assertEqual(set(fx),{'wing','tusk','storm'})
+        self.assertEqual(fx['wing']['pair'],{'break_sec':1.0})
+        self.assertEqual(fx['tusk']['pair'],{'knockback_mult':1.25})
+        self.assertEqual(fx['storm']['pair'],{'jump_mult':1.2})
+        for v in fx.values():
+            self.assertTrue(v['name'] and v['desc'] and v['benefits'] in {'break','blast','jump','knockback'})
+        start=tm['start']
+        self.assertTrue(set(start['owned'])<=ids and set(start['loans'])<=ids)
+        self.assertFalse(set(start['owned'])&set(start['loans']),'a hero is either owned or loaned')
+        self.assertTrue(set(start['loans'].values())<={'tutorial','trial'})
+        fieldable=set(start['owned'])|set(start['loans'])
+        team=f['team']
+        self.assertTrue({team['lead']}|set(team['aids'])<=fieldable,'default team must be fieldable at start')
+        self.assertEqual(sorted(tm['selectable']),sorted(f['heroes']))
+        self.assertTrue(set(tm['selectable'])<=fieldable and set(tm['selectable'])<=set(sk['heroes']))
     def test_stage_reward(self):
         b=read('battle')
         p=read('progression')
@@ -132,8 +199,21 @@ class Validation(unittest.TestCase):
         L=u['layout']
         def inside(r):
             return r[0]>=0 and r[1]>=0 and r[2]>0 and r[3]>0 and r[0]+r[2]<=720 and r[1]+r[3]<=1280
-        rects=[L[k] for k in ('field','top_bar','bottom_bar','pause','next_wave','waves','hp','timer','panel','result_panel','result_retry')]
+        rects=[L[k] for k in ('field','top_bar','bottom_bar','pause','next_wave','waves','hp','timer','panel','result_panel','result_retry',
+            'result_team','prepare_faction','prepare_notice','prepare_back','prepare_start')]
         rects+=list(L['panel_buttons'].values())+list(L['confirm_buttons'].values())+list(L['choice_cards'].values())
+        rects+=list(L['prepare_slots'].values())+L['prepare_cards']
+        self.assertEqual(set(L['prepare_slots']),{s['id'] for s in f['slots']})
+        self.assertGreaterEqual(len(L['prepare_cards']),len(read('team')['selectable']))
+        for r in L['prepare_cards']+list(L['prepare_slots'].values())+[L['prepare_back'],L['prepare_start'],L['result_team']]:
+            self.assertTrue(r[2]>=96 and r[3]>=96,'prepare targets at least 48 dp: %s'%r)
+        def overlap(a,b):
+            return a[0]<b[0]+b[2] and b[0]<a[0]+a[2] and a[1]<b[1]+b[3] and b[1]<a[1]+a[3]
+        taps=L['prepare_cards']+list(L['prepare_slots'].values())+[L['prepare_back'],L['prepare_start']]
+        for i in range(len(taps)):
+            for j in range(i+1,len(taps)):
+                self.assertFalse(overlap(taps[i],taps[j]),'prepare targets overlap: %s %s'%(taps[i],taps[j]))
+        self.assertFalse(overlap(L['result_retry'],L['result_team']))
         for r in rects:
             self.assertTrue(inside(r),r)
         field=L['field']
@@ -157,6 +237,11 @@ class Validation(unittest.TestCase):
             self.assertTrue(t[k] and t[k+'_desc'],k)
         for k in ('hp','time','quit','clear'):
             self.assertTrue(t['reason_'+k],k)
+        for k in ('duplicate','lead_missing','unavailable','unknown','too_many'):
+            self.assertTrue(t['team_err_'+k],k)
+        for k in ('team','prepare_title','start','back','slot_lead','slot_left','slot_right','slot_empty','loan','in_team',
+                  'no_trigger','banner','faction_pair','faction_none','team_pick_slot'):
+            self.assertTrue(t[k],k)
         names=u['font_names']
         self.assertTrue(names and all(isinstance(n,str) and n.strip() for n in names),'font_names are non-empty strings')
         self.assertEqual(len(set(names)),len(names),'font_names unique')
