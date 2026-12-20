@@ -11,7 +11,7 @@
 - 骨架动画接口：**idle 达标，run 不达标**。
   - idle 用骨架写出动作，3 行脚点漂移 0～0.24 px，不需对齐，已用于四人全部 idle。
   - run 用骨架写出 2.9～9.3 px，钉脚后 3.0～10.5 px，都超过 2 px，而且身体中途转向、剑消失。run 仍用文字动画，整行对锚后逐帧对齐。
-- 花费：215 次调用全部一次成功，共 **$2.5712**。账户余额 4.7613 → 2.1901，与账本一致。没有超过 4.76 美元余额，也远低于 10 美元上限，没有充值或订阅。
+- 花费：217 次调用全部一次成功，共 **$2.5962**。账户余额 4.7613 → 2.1651，与账本一致。没有超过 4.76 美元余额，也远低于 10 美元上限，没有充值或订阅。
 - 密钥：只从 `~/.config/kestrel/pixellab-api-key` 读取。仓库、账本、清单、报告和运行日志中都没有密钥，也没有 Authorization 头（test_pixellab.py 的 Committed 用例逐条检查）。
 
 ## 2. 做法
@@ -24,6 +24,7 @@ python3 tools/pixellab.py run --hero bruno --live          # 其余 34 行（试
 python3 tools/pixellab.py run --hero bruno --live          # 续跑：只对贴边行换种子重试
 python3 tools/pixellab.py run --hero bruno --live --only run.SW   # run.SW 第 2 次重试
 python3 tools/pixellab.py run --hero penny|nick|astra --live
+python3 tools/pixellab.py run --hero penny --live --redo hit.SW,hit.NW   # 看图退回的两行各重出一次
 python3 tools/pixellab.py normalize --hero <英雄>; cache --hero <英雄>; verify; report
 ```
 
@@ -83,7 +84,8 @@ python3 tools/pixellab.py normalize --hero <英雄>; cache --hero <英雄>; veri
 内容重试：
 - 布鲁诺 attack.SW 1 次，保留新结果，贴边消失；
 - 布鲁诺 run.SW 2 次，第 2 次保留，贴边从 3 帧降到 1 帧；
-- 其余英雄 0 次。
+- 佩妮 hit.SW、hit.NW 各 1 次，validate 通过但看图退回，用 `--redo` 重出：hit.SW 头发颜色恢复；hit.NW 只剩第 1 帧有火光；
+- 尼克、阿斯特拉 0 次。
 
 ## 5. 看图复核（持械手）
 
@@ -105,8 +107,8 @@ python3 tools/pixellab.py normalize --hero <英雄>; cache --hero <英雄>; veri
 - 佩妮
   - attack.SE 像把炸弹丢在脚下，第 6 帧有灰色烟团；
   - attack.E 第 4 帧有一条暗色碎片；
-  - hit.SW 整行头发由橙红变成黄色，身份漂移，建议重出；
-  - hit.NW 身上冒出橙色爆炸火团。
+  - hit.SW 原来整行头发由橙红变成黄色（身份漂移），已重出，新的一行正常；
+  - hit.NW 原来身上冒出橙色爆炸火团，重出后只剩第 1 帧头发上有火光，接受。
 - 尼克
   - 脚下有 2～3 行多色调灰色地面阴影，现有去阴影规则只去单色平涂，没去掉。引擎若再画影子会叠成两层。
   - 他的人物比其他三人矮：基准图不透明像素高 61 px；布鲁诺、佩妮 76 px，阿斯特拉 72 px。
@@ -121,10 +123,10 @@ python3 tools/pixellab.py normalize --hero <英雄>; cache --hero <英雄>; veri
 | 英雄 | 成功调用 | 失败 | 传输重试 | 内容重试 | 花费 | 调用耗时合计 | 墙钟 |
 |---|---|---|---|---|---|---|---|
 | 布鲁诺（含试验 15 次） | 65 | 0 | 0 | 3 | $0.7937 | 2,183 s | 351 s（试验）+ 380 s + 101 s + 109 s |
-| 佩妮 | 50 | 0 | 0 | 0 | $0.5898 | 1,440 s | 469 s |
+| 佩妮 | 52 | 0 | 0 | 2 | $0.6148 | 1,481 s | 469 s + 重出约 1 分钟 |
 | 尼克 | 50 | 0 | 0 | 0 | $0.5889 | 1,477 s | 492 s |
 | 阿斯特拉 | 50 | 0 | 0 | 0 | $0.5987 | 1,617 s | 514 s |
-| 合计 | 215 | 0 | 0 | 3 | **$2.5712** | | |
+| 合计 | 217 | 0 | 0 | 5 | **$2.5962** | | |
 
 分类单价（usage.usd 实测平均）：
 
@@ -132,12 +134,12 @@ python3 tools/pixellab.py normalize --hero <英雄>; cache --hero <英雄>; veri
 |---|---|---|
 | pixen | 4 | $0.0073 |
 | 八向旋转 | 4 | $0.0140 |
-| 文字动画 | 134 | $0.0143 |
+| 文字动画 | 136 | $0.0143 |
 | 估骨架 | 32 | $0.0050 |
 | 骨架动画 | 41 | $0.0100 |
 
 - 单次调用 1.5～72 s，并发 4。
-- 新增一名英雄（佩妮、尼克、阿斯特拉）每人约 $0.59、8 分钟、不改代码，只在 art/pixellab.json 加一段描述。
+- 新增一名英雄（佩妮、尼克、阿斯特拉）首轮每人约 $0.59、8 分钟、不改代码，只在 art/pixellab.json 加一段描述。
 - 预算闸门（余额 4.76 − 预留 0.25）没有触发。
 
 ## 7. 可复现与入库

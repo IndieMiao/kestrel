@@ -987,7 +987,7 @@
   },
   "hit.SW": {
    "shift_px": [
-    7,
+    8,
     1
    ],
    "source_px": [
@@ -997,12 +997,12 @@
     ]
    ],
    "drift_row_px": [
-    0.45,
+    0.24,
     0.0
    ],
    "align": "row",
    "drift_final_px": [
-    0.45,
+    0.24,
     0.0
    ],
    "clipped_px": 0,
@@ -1012,7 +1012,7 @@
    "shadow_colors": [],
    "returned": 5,
    "dropped": "first (reference frame returned with the animation)",
-   "attempt_dir": "hit_SW_a0",
+   "attempt_dir": "hit_SW_a1",
    "animator": "text"
   },
   "hit.W": {
@@ -1057,13 +1057,13 @@
     ]
    ],
    "drift_row_px": [
-    0.09,
-    0.0
+    0.16,
+    1.0
    ],
    "align": "row",
    "drift_final_px": [
-    0.09,
-    0.0
+    0.16,
+    1.0
    ],
    "clipped_px": 0,
    "source_edge_frames": [],
@@ -1072,7 +1072,7 @@
    "shadow_colors": [],
    "returned": 5,
    "dropped": "first (reference frame returned with the animation)",
-   "attempt_dir": "hit_NW_a0",
+   "attempt_dir": "hit_NW_a1",
    "animator": "text"
   },
   "hit.N": {
@@ -2147,8 +2147,10 @@
    "seed": [
     2127,
     2128,
+    2228,
     2129,
     2130,
+    2230,
     2131,
     2132,
     2133,
@@ -2167,7 +2169,9 @@
    "input_hash": [
     "19267ddaacde396815253a61f831ba57ba661c33be13716641f1cdfdae261981",
     "49d78066a63b470bc67daa4846814e70348a230adc2e3e03119689b6c802e844",
+    "49d78066a63b470bc67daa4846814e70348a230adc2e3e03119689b6c802e844",
     "b6950c260433dd0c2735b5d8ebb5b59168e743115f5e03b90e3d7b614201c3a3",
+    "bffb0fa69ee5578a113c756ec6e971e51e6fd3e1448885d824de6da065669835",
     "bffb0fa69ee5578a113c756ec6e971e51e6fd3e1448885d824de6da065669835",
     "ca55ebdb37c6b8def619424645f3488b07bc503d5b68c5f254a1bd40f716ce12",
     "e5137593808a35f2a1e9404ee96b59e7783398f82e0559581eb9ca5171476a72",
@@ -2185,6 +2189,11 @@
     "0bf208e2fcbe2224547375a4233968fa58513ae902af781b80443085830d6486",
     "ce056dffb950873ea72cca4e0bd5c3c4cceb8bfdd1e52017ae1396abca3a5cca",
     "2b125a2468e2987b742b67e24fd1bd0515c539a6224ec3f28f3d0ea90af0b715",
+    "49d78066a63b470bc67daa4846814e70348a230adc2e3e03119689b6c802e844",
+    "3cfe3762c5a69f0499ede0a0a218dba1678f4dde7eac20512da0efcfe52b57f4",
+    "9fd5099c4445f035f346ac18b40d7cee24471219b30e0bc671f2febd547e2cd3",
+    "a4f049fc2afce9880b9e8cabd6bee2cfe6f2bacb7bd2c35430747b3d8c00c00d",
+    "88eac0d3c0b07724ba271454f1c33632fd6238a7f10bf0d047deff9d4f46e06b",
     "b6950c260433dd0c2735b5d8ebb5b59168e743115f5e03b90e3d7b614201c3a3",
     "f5546da777c8da22f808fe6a6eb37bf8e311a6f18e2e31b10094da6f26e77e02",
     "efedc5725bd793542ea4053bc1315ca3101aef2849b2967bc5109d60d9916513",
@@ -2195,6 +2204,11 @@
     "56716f4fe54c9980e83f3a34e386d71e6fb7f5520cd79ffda9aa8372f90bb350",
     "fea96f1c0073d78a8876d691c80df892cce79a08fd6280774c9b8993e9b3d5c2",
     "b13b1bd4a07d9eafdcf7e30f88f779014302436652b0ad3a86b849f210b28d5d",
+    "bffb0fa69ee5578a113c756ec6e971e51e6fd3e1448885d824de6da065669835",
+    "51c499894c6a22bfe02e023565d4f36fb081584dbe0edefdb4b5075e73f37ed5",
+    "5119f166a0dd6d811671164d69e7be697128ca6b38cc278dac334fa711e0a7d5",
+    "a91f53c6240c3e44760cda6bbe9975b26bf8c0fb3c50cc718870f6b24958c98e",
+    "cb110eaa4ee1efddcf6212e4fbb15c40c348ec46659f1b70ce2e3e96ebaf3805",
     "ca55ebdb37c6b8def619424645f3488b07bc503d5b68c5f254a1bd40f716ce12",
     "ce1243c83001918ecad3f12ccd654d9361b4b4e2e46be94b7dfb0981158a7e6e",
     "89129001c7b68785c19b026345d372d1479e6f982e1a170b71ecb3ebafb8cec3",
@@ -2219,14 +2233,16 @@
    "attempts": [
     "penny-0098",
     "penny-0101",
+    "penny-0217",
     "penny-0103",
     "penny-0105",
+    "penny-0216",
     "penny-0102",
     "penny-0104",
     "penny-0106",
     "penny-0107"
    ],
-   "actual_cost": 0.10386,
+   "actual_cost": 0.128876,
    "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; no third-party or private source uploaded",
    "rows": [
     {

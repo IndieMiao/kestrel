@@ -29,7 +29,7 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
   - docs/06 记接口与规则，DECISIONS 记 K01b 共 10 条，tools/test_pixellab.py 共 28 项（假接口 + 已入库缓存校验）。
 - **已跑命令与结果**（cardigan-ci）：
   - `python3 tools/pixellab.py trial --hero bruno --live`：骨架试验 6 行。idle 骨架写出动作漂移 0～0.24 px；run 骨架写出 2.9～9.3 px、钉脚 3.0～10.5 px，都超 2 px，见报告第 3 节。
-  - `python3 tools/pixellab.py run --hero bruno|penny|nick|astra --live`：215 次调用全部成功，0 传输重试，3 次内容重试，花费 $2.5712，余额 4.7613 → 2.1901。
+  - `python3 tools/pixellab.py run --hero bruno|penny|nick|astra --live`：加上佩妮看图退回的 2 行重出（`--redo hit.SW,hit.NW`），共 217 次调用全部成功，0 传输重试，5 次内容重试，花费 $2.5962，余额 4.7613 → 2.1651。
   - `tools/assets.py validate`（完整合同）：佩妮、尼克、阿斯特拉 0 错误；布鲁诺 1 个 edge_pixels（run.SW 第 1 帧翼尖，已重试 2 次）。
   - `python3 tools/pixellab.py verify`：2,527 个文件哈希一致，原件全部能对上账本。
   - `python3 tools/test_pixellab.py`、`python3 tools/test_assets.py`：全部通过。
@@ -39,6 +39,7 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
   - 本机起初没有密钥，主机操作员按 H-10 放置后继续。
   - 假接口测试暴露两个问题，均已修复：账本编号在并发时重复；假接口自身死锁。
   - 布鲁诺第一轮 3 帧贴边，重试后剩 1 帧。
+  - 佩妮 hit.SW 头发变黄，validate 查不出，看图退回后重出。
   - 阿斯特拉 idle.SW 因对锚测量带宽不一致偏 2.1 px，改测量后全部重新规范化。
 - **仍待验证**：
   - 打包进游戏与真机：逐帧对齐后的 run 手感、小屏 1×/2× 可读性、显存与帧耗时；

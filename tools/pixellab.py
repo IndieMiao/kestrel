@@ -954,7 +954,9 @@ def parallel(s, jobs):
 
 
 def run_live(p, hero, out, key, transport=urllib_transport, sleep=time.sleep, clock=time.monotonic, key_source=None,
-             only=None, ledger_path=None):
+             only=None, ledger_path=None, redo=None):
+    """redo: rows rejected by looking (e.g. identity drift) that validate passes; each gets one new take,
+    kept unless it has more validate errors than the old one. Counts as a content retry."""
     out = Path(out)
     hero_dir = out / hero
     hero_dir.mkdir(parents=True, exist_ok=True)
@@ -997,8 +999,11 @@ def run_live(p, hero, out, key, transport=urllib_transport, sleep=time.sleep, cl
         result = normalize(p, hero, out, ledger_path)
         manifest = json.loads((hero_dir / 'manifest.json').read_text())
         retries = {}
-        for attempt in range(1, p['content_retries'] + 1):
+        for attempt in range(1, p['content_retries'] + 1 + (1 if redo else 0)):
             bad = {k: v for k, v in row_errors(result, manifest, p.get('retry_codes')).items() if k in picks}
+            if redo and attempt == 1:            # a visual redo pass replaces the automatic one
+                base_err = row_errors(result, manifest)
+                bad = {k: ['visual_review'] for k in sorted(redo) if k in picks}
             if not bad:
                 break
 
@@ -1020,7 +1025,10 @@ def run_live(p, hero, out, key, transport=urllib_transport, sleep=time.sleep, cl
                 write_json(picks_path, trial)
                 res2 = normalize(p, hero, out, ledger_path)
                 m2 = json.loads((hero_dir / 'manifest.json').read_text())
-                kept = len(row_errors(res2, m2, p.get('retry_codes')).get(k, [])) < len(bad[k])
+                if bad[k] == ['visual_review']:
+                    kept = len(row_errors(res2, m2).get(k, [])) <= len(base_err.get(k, []))
+                else:
+                    kept = len(row_errors(res2, m2, p.get('retry_codes')).get(k, [])) < len(bad[k])
                 if kept:
                     picks, result, manifest = trial, res2, m2
                 else:                       # keep the earlier take but still account for this attempt
@@ -1354,6 +1362,7 @@ def main(argv=None, transport=urllib_transport, environ=os.environ, home=None):
         if name == 'run':
             s.add_argument('--only', help='comma list of action.dir rows, e.g. run.S,idle.N (default all 40)')
             s.add_argument('--content-retries', type=int, help='override profile content_retries')
+            s.add_argument('--redo', help='comma list of rows rejected by looking; one new take each (kept unless worse)')
         else:
             s.add_argument('--rows', help='comma list of action.dir rows (default profile skeleton.trial_rows)')
             s.add_argument('--remeasure', action='store_true', help='offline: re-measure raw trial output, write a sheet')
@@ -1397,7 +1406,11 @@ def main(argv=None, transport=urllib_transport, environ=os.environ, home=None):
             ap.error(f'缺密钥 / missing API key: {source}; nothing was sent. Omit --live for the dry-run plan.')
         if a.command == 'run':
             only = set(a.only.split(',')) if a.only else None
-            result = run_live(p, heroes[0], a.out, key, transport, key_source=source, only=only, ledger_path=ledger_path)
+            redo = set(a.redo.split(',')) if a.redo else None
+            if redo and not redo <= set(action_keys(p)):
+                ap.error(f'unknown rows {sorted(redo - set(action_keys(p)))}')
+            result = run_live(p, heroes[0], a.out, key, transport, key_source=source, only=only, ledger_path=ledger_path,
+                              redo=redo)
         else:
             result = run_trial(p, heroes[0], a.out, key, rows, transport, key_source=source, ledger_path=ledger_path)
     elif a.command == 'normalize':

@@ -215,9 +215,10 @@
   "animator": "text"
  },
  "hit.SW": {
-  "dir": "hit_SW_a0",
+  "dir": "hit_SW_a1",
   "ledger_ids": [
-   "penny-0101"
+   "penny-0101",
+   "penny-0217"
   ],
   "animator": "text"
  },
@@ -243,9 +244,10 @@
   "animator": "text"
  },
  "hit.NW": {
-  "dir": "hit_NW_a0",
+  "dir": "hit_NW_a1",
   "ledger_ids": [
-   "penny-0105"
+   "penny-0105",
+   "penny-0216"
   ],
   "animator": "text"
  },

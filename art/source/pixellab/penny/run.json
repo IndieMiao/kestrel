@@ -1,7 +1,7 @@
 {
  "mode": "live",
  "hero": "penny",
- "started_at": "2026-12-20T11:07:21Z",
+ "started_at": "2026-12-20T11:38:04Z",
  "key_source": "default file ~/.config/kestrel/pixellab-api-key",
  "settings": {
   "image_size": [
@@ -34,7 +34,7 @@
   "problems": []
  },
  "balance_before": {
-  "credits_usd": 3.9676046638555,
+  "credits_usd": 2.19013457213507,
   "subscription": {
    "status": "trial",
    "plan": null,
@@ -43,19 +43,32 @@
   }
  },
  "adopted_from_trial": [],
- "resumed_rows": 0,
+ "resumed_rows": 40,
  "picked_rows_ok": true,
  "status": "done",
  "validate_ok": true,
  "errors": 0,
  "error_codes": {},
- "content_retries": {},
+ "content_retries": {
+  "hit.NW": [
+   {
+    "attempt": 1,
+    "kept": true
+   }
+  ],
+  "hit.SW": [
+   {
+    "attempt": 1,
+    "kept": true
+   }
+  ]
+ },
  "steps": {
-  "base": "penny-0066",
-  "rotations": "penny-0067"
+  "base": "reused",
+  "rotations": "reused"
  },
  "balance_after": {
-  "credits_usd": 3.3778098695808,
+  "credits_usd": 2.1651182876163,
   "subscription": {
    "status": "trial",
    "plan": null,
@@ -63,8 +76,8 @@
    "total": 40.0
   }
  },
- "finished_at": "2026-12-20T11:15:10Z",
- "elapsed_s": 468.67,
- "provider_requests": 263,
- "spent_usd_total": 1.383516
+ "finished_at": "2026-12-20T11:40:23Z",
+ "elapsed_s": 139.27,
+ "provider_requests": 11,
+ "spent_usd_total": 2.596202
 }

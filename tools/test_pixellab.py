@@ -541,6 +541,22 @@ class Live(unittest.TestCase):
         retry = [x for x in self.ledger()['entries'] if x.get('content_retry')]
         self.assertEqual([(x['content_retry'], x['seed']) for x in retry], [(1, 1203), (2, 1303)])
 
+    def test_visual_redo(self):
+        p = profile()
+        fake = FakePixelLab(p)
+        self.live(fake, p)
+        n = len(self.posts(fake))
+        with contextlib.redirect_stdout(io.StringIO()):
+            res = pixellab.run_live(p, 'bruno', self.out, KEY, fake, sleep=lambda s: None, clock=Clock(),
+                                    only=self.ROWS, ledger_path=self.led, redo={'hit.E'})
+        self.assertEqual(res['content_retries'], {'hit.E': [{'attempt': 1, 'kept': True}]})
+        self.assertEqual(len(self.posts(fake)), n + 1)
+        retry = [x for x in self.ledger()['entries'] if x.get('content_retry')]
+        self.assertEqual([(x['action'], x['dir'], x['retry_reason'], x['seed']) for x in retry],
+                         [('hit', 'E', ['visual_review'], 1101 + pixellab.slot(p, 'hit.E') + 100)])
+        picks = json.loads((self.out / 'bruno' / 'picks.json').read_text())
+        self.assertEqual((picks['hit.E']['dir'], len(picks['hit.E']['ledger_ids'])), ('hit_E_a1', 2))
+
     def test_shield_hand_is_a_warning_not_a_retry(self):
         p = profile()
         fake = FakePixelLab(p)

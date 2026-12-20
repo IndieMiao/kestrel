@@ -22088,7 +22088,135 @@
     "type",
     "usage"
    ]
+  },
+  {
+   "step": "animate",
+   "action": "hit",
+   "dir": "NW",
+   "hero": "penny",
+   "seed": 2230,
+   "animator": "text",
+   "content_retry": 1,
+   "retry_reason": [
+    "visual_review"
+   ],
+   "id": "penny-0216",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "bffb0fa69ee5578a113c756ec6e971e51e6fd3e1448885d824de6da065669835",
+     "type": "base64"
+    },
+    "action": "flinches back from a hit, facing up-left (north-west, three-quarter back view), feet planted, recovers to the stance, bomb stays in the right hand",
+    "frame_count": 4,
+    "no_background": true,
+    "seed": 2230
+   },
+   "request_sha256": "794835707fa0e02d06623329d398a17f057d46f3d5d0529363ebc28130bd44e1",
+   "input_sha256": [
+    "bffb0fa69ee5578a113c756ec6e971e51e6fd3e1448885d824de6da065669835"
+   ],
+   "started_at": "2026-12-20T11:39:51Z",
+   "status": "ok",
+   "output_sha256": [
+    "bffb0fa69ee5578a113c756ec6e971e51e6fd3e1448885d824de6da065669835",
+    "51c499894c6a22bfe02e023565d4f36fb081584dbe0edefdb4b5075e73f37ed5",
+    "5119f166a0dd6d811671164d69e7be697128ca6b38cc278dac334fa711e0a7d5",
+    "a91f53c6240c3e44760cda6bbe9975b26bf8c0fb3c50cc718870f6b24958c98e",
+    "cb110eaa4ee1efddcf6212e4fbb15c40c348ec46659f1b70ce2e3e96ebaf3805"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.012552182310157351
+   },
+   "cost_usd": 0.012552,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "f5d26eb3-52ca-4d05-8f5c-ab469fdc58ad",
+   "wait_s": 16.04,
+   "elapsed_s": 18.21,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "step": "animate",
+   "action": "hit",
+   "dir": "SW",
+   "hero": "penny",
+   "seed": 2228,
+   "animator": "text",
+   "content_retry": 1,
+   "retry_reason": [
+    "visual_review"
+   ],
+   "id": "penny-0217",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "49d78066a63b470bc67daa4846814e70348a230adc2e3e03119689b6c802e844",
+     "type": "base64"
+    },
+    "action": "flinches back from a hit, facing down-left (south-west, three-quarter front view), feet planted, recovers to the stance, bomb stays in the right hand",
+    "frame_count": 4,
+    "no_background": true,
+    "seed": 2228
+   },
+   "request_sha256": "22c5473bf9dd7d299cd241143f6451cfb7a019c6cd76caadfca866ed8826be3f",
+   "input_sha256": [
+    "49d78066a63b470bc67daa4846814e70348a230adc2e3e03119689b6c802e844"
+   ],
+   "started_at": "2026-12-20T11:39:51Z",
+   "status": "ok",
+   "output_sha256": [
+    "49d78066a63b470bc67daa4846814e70348a230adc2e3e03119689b6c802e844",
+    "3cfe3762c5a69f0499ede0a0a218dba1678f4dde7eac20512da0efcfe52b57f4",
+    "9fd5099c4445f035f346ac18b40d7cee24471219b30e0bc671f2febd547e2cd3",
+    "a4f049fc2afce9880b9e8cabd6bee2cfe6f2bacb7bd2c35430747b3d8c00c00d",
+    "88eac0d3c0b07724ba271454f1c33632fd6238a7f10bf0d047deff9d4f46e06b"
+   ],
+   "usage": {
+    "type": "usd",
+    "usd": 0.01246410220861435
+   },
+   "cost_usd": 0.012464,
+   "cost_basis": "usage.usd",
+   "http_status": 200,
+   "job_id": "23dcab62-88d1-474e-ac20-48cfddbbe6b0",
+   "wait_s": 21.39,
+   "elapsed_s": 22.6,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
   }
  ],
- "spent_usd": 2.571186
+ "spent_usd": 2.596202
 }

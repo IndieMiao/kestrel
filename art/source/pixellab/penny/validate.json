@@ -237,9 +237,9 @@
    "row": "assets[3].rows[1]",
    "action": "hit",
    "dir": "SW",
-   "foot_x_median": 47.67,
+   "foot_x_median": 48.46,
    "ground_median": 79.0,
-   "foot_dx_max": 0.45,
+   "foot_dx_max": 0.24,
    "ground_dy_max": 0.0
   },
   {
@@ -255,10 +255,10 @@
    "row": "assets[3].rows[3]",
    "action": "hit",
    "dir": "NW",
-   "foot_x_median": 47.9,
+   "foot_x_median": 47.73,
    "ground_median": 79.0,
-   "foot_dx_max": 0.09,
-   "ground_dy_max": 0.0
+   "foot_dx_max": 0.16,
+   "ground_dy_max": 1.0
   },
   {
    "row": "assets[3].rows[4]",
