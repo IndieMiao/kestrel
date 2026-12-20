@@ -35,13 +35,13 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
   - 战役图右下角显示“版本 0.1.0”（ui.json map_version，BattleFlow.version_line() 读 project.godot）；verify.py 核对它在屏内且不与关卡节点、金币行、酒馆按钮重叠；k06a_save.gd 核对文字。
   - 新增 tools/export_release.py：`git archive` 取提交里的 game/，依次导出 Linux（发布模板）、macOS（发布模板）、Android（复用 export_android.export_apk，调试签名）；逐包核对版本号、无开发文件、Linux ELF x86_64 与执行权限、macOS Info.plist 版本与 arm64 与 ad-hoc 签名、APK 版本名（aapt2）与 apksigner；桌面包的 .pck 跑 export_pack_probe.gd，Linux 可执行文件无窗口启动 4 帧。export_android.py 拆出 export_apk() 供它复用，并用 aapt2 核对 APK 包名与版本。
   - export_pack_probe.gd 增可选第 7 个参数：包内 project.binary 里的 application/config/version 必须等于它；check.py 对 Linux、Android Debug、macOS 三个预设都导出 .pck 并带版本号探针。
-  - 新增 tools/test_export_release.py（10 项，离线）；check.py 与远程检查 test 步都运行它。
+  - 新增 tools/test_export_release.py（11 项，离线）；check.py 与远程检查 test 步都运行它。
   - 版本说明 docs/release/0.1.0-finger.md；README 加一段；DECISIONS 记 5 条 C-27。
 - **已跑命令与结果**（cardigan-ci，Linux x86_64，`GODOT_BIN=/opt/godot-4.8/godot`，4.8.stable.official.6b1d9928d，Python 3.12.3）：
   - `python3 tools/export_release.py --check`：退出码 2，只缺 ~/.local/share/godot/export_templates/4.8.stable/ 下 linux_debug.x86_64、linux_release.x86_64、macos.zip（Android 所需齐全）。直接 `--export-release Linux` / `--export-release macOS` 报同样的模板缺失，没有其它配置错误；`--export-pack macOS` 成功。
   - `python3 tools/export_release.py --only android`（临时目录）：退出码 0，APK 57,769,643 字节，versionName 0.1.0，包名 dev.kestrel.debug，apksigner 通过（CN=Android Debug）。
   - 版本号探针变异：传 0.2.0 → `FAIL pack's application/config/version is 0.2.0, got 0.1.0`，failures=1。
-  - `python3 tools/test_export_release.py` 10 项 OK；`python3 tools/test_export_android.py` OK；`python3 tools/check.py` 退出码 0，KESTREL BASELINE PASS，三个预设 EXPORT_PACK 均 version=0.1.0 failures=0。
+  - `python3 tools/test_export_release.py` 11 项 OK；`python3 tools/test_export_android.py` OK；`python3 tools/check.py` 退出码 0，KESTREL BASELINE PASS，三个预设 EXPORT_PACK 均 version=0.1.0 failures=0。
 - **仍待验证**：Linux、macOS 两个包要等主机装好模板才能导出；macOS 包在 mac-mini 上启动、Android 包在模拟器或真机上装机打完 1-1 需要对应设备的验证项；手感、真机性能、声音未测。
 - **下一步**：模板装好后导出三个包、上传本卡，在 cardigan-ci 的 Xvfb（虚拟屏幕）上跑 Linux 包打完 1-1。
 

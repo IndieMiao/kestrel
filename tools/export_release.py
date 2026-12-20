@@ -167,12 +167,14 @@ def git(*argv):
     return subprocess.run(['git',*argv],cwd=root,stdout=subprocess.PIPE,stderr=subprocess.PIPE,encoding='utf-8',check=True).stdout.strip()
 
 def archive_game(ref,dest):
-    """Extract game/ of the commit into dest (dest/game) and return the commit SHA."""
+    """Extract game/ of the commit into dest (dest/game); return (commit SHA, tree SHA of its game/).
+    A later commit with the same game/ tree builds the same game."""
     commit=git('rev-parse','--verify',ref+'^{commit}')
+    tree=git('rev-parse',commit+':game')
     data=subprocess.run(['git','archive','--format=tar',commit,'game'],cwd=root,stdout=subprocess.PIPE,check=True).stdout
     with tarfile.open(fileobj=io.BytesIO(data)) as t:
         t.extractall(dest,filter='data')
-    return commit
+    return commit,tree
 
 def godot(engine,*argv,env=None,timeout=600,forbid=None):
     cmd=[engine,'--headless',*argv]
@@ -293,7 +295,7 @@ def main(argv=None):
         (out/f).unlink(missing_ok=True)
     with tempfile.TemporaryDirectory(prefix='kestrel-rel-') as work:
         work=Path(work)
-        commit=archive_game(args.ref,work/'src')
+        commit,tree=archive_game(args.ref,work/'src')
         proj=work/'src'/'game'
         if 'linux' in args.only:
             top=work/'linux'/('kestrel-%s-linux-x86_64'%version)
@@ -310,7 +312,7 @@ def main(argv=None):
             (out/(names['android']+'.idsig')).unlink(missing_ok=True)   # apksigner's v4 sidecar, not needed to install
         reps=verify_all(st['godot'],out,version,args.only,st['apksigner'],work)
     problems=[q for r in reps.values() for q in r['problems']]
-    man={'version':version,'codename':CODENAME,'commit':commit,'ref':args.ref,'godot':st['godot_version'],
+    man={'version':version,'codename':CODENAME,'commit':commit,'game_tree':tree,'ref':args.ref,'godot':st['godot_version'],
          'built_at':datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
          'notes':NOTES.relative_to(root).as_posix(),
          'packages':[dict(platform=p,preset=PRESETS[p],**{k:v for k,v in reps[p].items() if k!='entries'}) for p in args.only],

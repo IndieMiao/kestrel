@@ -139,6 +139,13 @@ class ExportRelease(unittest.TestCase):
         self.assertEqual(er.macho_arches(fat),[0x01000007,er.ARM64])
         self.assertEqual(er.macho_arches(ELF),[])
 
+    def test_archive_game(self):
+        commit,tree=er.archive_game('HEAD',self.tmp)
+        self.assertEqual(commit,er.git('rev-parse','HEAD'))
+        self.assertEqual(tree,er.git('rev-parse','HEAD:game'))
+        self.assertTrue((self.tmp/'game'/'project.godot').is_file())
+        self.assertFalse((self.tmp/'game'/'.godot').exists())
+
     def test_badging(self):
         line="package: name='dev.kestrel.debug' versionCode='1' versionName='0.1.0' platformBuildVersionName=''\nsdkVersion:'24'"
         self.assertEqual((ea.badging_field(line,'name'),ea.badging_field(line,'versionName')),('dev.kestrel.debug','0.1.0'))
