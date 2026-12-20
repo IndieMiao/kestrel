@@ -36,6 +36,26 @@ class Validation(unittest.TestCase):
         self.assertEqual([sum(h['tier']==q for h in roster) for q in ['SR','SSR','UR']],[6,3,3])
         self.assertEqual({h['id'] for h in roster if h['tier']=='UR'},set(sum([x['UR'] for x in t['pools'].values()],[])))
         self.assertTrue({s['id'] for s in read('follow')['slots']}<=ids)
+    def test_follow(self):
+        f=read('follow')
+        self.assertEqual(f['tick_hz'],60)
+        self.assertTrue(0<f['return_at']<f['radius']<f['leash'])
+        self.assertTrue(f['separation_radius']>0 and 0<f['separation_max_step']<=f['separation_radius'])
+        self.assertTrue(0<=f['lock_extra']<f['leash']-f['radius'] and 0<f['lock_grace_sec']<=1)
+        self.assertTrue(0<f['edge_margin']<f['center_margin'] and f['slot_settle']>0 and f['goal_line_min']>=0)
+        offsets=[tuple(s['offset']) for s in f['slots']]
+        self.assertEqual(len(set(offsets)),3)
+        for a in range(3):
+            for b in range(a+1,3):
+                d=((offsets[a][0]-offsets[b][0])**2+(offsets[a][1]-offsets[b][1])**2)**.5
+                self.assertGreaterEqual(d,f['separation_radius'],'slots overlap separation radius')
+        for s in f['slots']:
+            self.assertTrue(s['speed']>0 and s['range']>0 and s['damage']>0)
+            self.assertTrue(0<s['windup']<s['cd'],s['id'])
+            self.assertIsInstance(s['melee'],bool)
+        lab=f['lab']
+        self.assertTrue(lab['mob_count']>0 and 0<lab['wave_size']<=lab['mob_count'] and lab['mob_hp']>0)
+        self.assertTrue(lab['mob_hold']<f['radius'],'lab mobs must stop inside the engage circle')
     def test_stages(self):
         b=read('battle')
         p=read('progression')

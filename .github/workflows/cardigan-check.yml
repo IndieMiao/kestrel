@@ -98,8 +98,11 @@ jobs:
             if ! grep -qF "$token" "$log"; then echo "::error::missing '$token'"; exit 1; fi
           }
           python3 tools/verify.py
+          python3 tools/test_assets.py
           godot_run 'SQUAD_LAB failures=0' --headless --path game --script res://tests/smoke.gd
           godot_run 'INPUT_LAB failures=0' --headless --path game --script res://tests/input_smoke.gd
+          godot_run 'K02_FOLLOW failures=0' --headless --path game --script res://tests/k02_follow.gd
+          godot_run 'K02_REPLAY failures=0' --headless --path game --script res://tests/k02_replay.gd
       - name: lint
         run: |
           set -euo pipefail
