@@ -1,0 +1,16 @@
+{
+ "attempt": 1,
+ "redo_reason": "只有一条细线",
+ "history": [
+  {
+   "raw": "a0",
+   "ledger_ids": [
+    "hammer_strike-0303"
+   ]
+  }
+ ],
+ "raw": "a1",
+ "ledger_ids": [
+  "hammer_strike-0325"
+ ]
+}

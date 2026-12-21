@@ -1,0 +1,23 @@
+{
+ "effect_id": "5f432f8d-7a9a-41a8-a6a0-4cff83bff309",
+ "name": "kestrel-guard_bubble",
+ "message": "A 48x48 pale blue shield bubble: a bold 2-pixel rim with a thin inner ring and a faint blue tint inside, looping over 8 frames at 10 fps. The rim brightens and dims as it shimmers, and three small sparkle glints orbit it. Try the rim brightness and the glint count if you want more or less shimmer.",
+ "canvas": {
+  "h": 48,
+  "w": 48
+ },
+ "frames": 8,
+ "fps": 10,
+ "loop": true,
+ "anchor": {
+  "x": 24,
+  "y": 24,
+  "kind": "origin"
+ },
+ "parts": [],
+ "files": {
+  "kestrel-guard-bubble.gif": "https://api.pixellab.ai/mcp/pixel-tools/fde44b1b-6c3e-4a1f-8802-ee941422a2b1/kestrel-guard-bubble.gif",
+  "kestrel-guard-bubble.png": "https://api.pixellab.ai/mcp/pixel-tools/fde44b1b-6c3e-4a1f-8802-ee941422a2b1/kestrel-guard-bubble.png",
+  "kestrel-guard-bubble.json": "https://api.pixellab.ai/mcp/pixel-tools/fde44b1b-6c3e-4a1f-8802-ee941422a2b1/kestrel-guard-bubble.json"
+ }
+}

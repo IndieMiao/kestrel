@@ -1,0 +1,23 @@
+{
+ "effect_id": "4d4d10c9-d04c-4b9c-ad87-cb2bb08f846b",
+ "name": "kestrel-spawn_portal",
+ "message": "I made a 48x48 one-shot portal on the ground: it opens from a small dot to a dark purple disc over about 0.4 of the run, holds, then closes back to nothing over 12 frames at 12 fps, with a transparent background and a few hard single-pixel shades. Be aware the swirl is weak at this size: at 1x it reads more as a dark purple disc with a dashed ring than as a clear spiral. If you want more swirl, try the portal's spin or turn count, or ask me for a bolder spiral arm.",
+ "canvas": {
+  "h": 48,
+  "w": 48
+ },
+ "frames": 12,
+ "fps": 12,
+ "loop": false,
+ "anchor": {
+  "x": 24,
+  "y": 24,
+  "kind": "origin"
+ },
+ "parts": [],
+ "files": {
+  "kestrel-spawn-portal.gif": "https://api.pixellab.ai/mcp/pixel-tools/78f43ba5-6e5f-402f-9836-34b3b5b42430/kestrel-spawn-portal.gif",
+  "kestrel-spawn-portal.png": "https://api.pixellab.ai/mcp/pixel-tools/78f43ba5-6e5f-402f-9836-34b3b5b42430/kestrel-spawn-portal.png",
+  "kestrel-spawn-portal.json": "https://api.pixellab.ai/mcp/pixel-tools/78f43ba5-6e5f-402f-9836-34b3b5b42430/kestrel-spawn-portal.json"
+ }
+}

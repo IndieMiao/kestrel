@@ -1,60 +1,732 @@
 {
- "schema":1,
- "note":"Old-school pixel art (KES-C-36; memory art/character-sprites). Read by tools/pixelart.py on top of the provider settings in art/pixellab.json (api hosts, http, poll, prices). Step 1 = grain sample: 2 heroes + 3 mobs at 32x32 and 24x24, one comparison sheet for the owner. Change docs/06, docs/DECISIONS.md and tools/test_pixelart.py together.",
- "card":"KES-C-36",
- "owner_cap_usd":30,
- "cap_decision":"Q-34",
- "budget_usd":30,
- "budget_note":"Q-34: PixelLab cap for this card is 30 USD. A phase may not spend more than its cap_usd; before any call the account credit (GET /balance, free) must cover the phase estimate, otherwise stop and report to PM. No top-ups, no subscription.",
- "stop_margin_usd":0.25,
- "phases":{"sample":{"cap_usd":1.0}},
- "palette":{
-  "name":"kestrel32",
-  "note":"Original 32-colour palette made for this project (not copied from a published palette). Every output pixel is snapped to it in CIE Lab; alpha is cut to 0 or 255.",
-  "colors":["#140c1c","#3b2d3f","#6b5a6e","#a89aa6","#f2ece4",
-            "#5a2e1e","#8c4a2c","#c77b45","#eab486","#ffe0b8",
-            "#6e1a26","#b4283a","#e8503c","#ff9070",
-            "#e07a1c","#f5b331","#fff07a","#c8962e",
-            "#1e3a2a","#2f6b3a","#5aa83c","#a8dc54",
-            "#1a4a5a","#2a8a8a","#5ee0d0",
-            "#1c2a6e","#2e52b8","#5a8ae8","#a0c8ff",
-            "#4a2468","#8a4ab8","#d68ae0"]
+ "schema": 1,
+ "note": "Old-school pixel art (KES-C-36; memory art/character-sprites). Read by tools/pixelart.py on top of the provider settings in art/pixellab.json (api hosts, http, poll, prices). Step 1 = grain sample: 2 heroes + 3 mobs at 32x32 and 24x24, one comparison sheet for the owner. Step 2 (full, after Q-35 = grain_32): heroes 8 directions, mobs and boss facing left, backgrounds, UI, projectiles, effects, pixel font. Change docs/06, docs/DECISIONS.md and tools/test_pixelart.py together.",
+ "card": "KES-C-36",
+ "owner_cap_usd": 30,
+ "cap_decision": "Q-34",
+ "budget_usd": 30,
+ "budget_note": "Q-34: PixelLab cap for this card is 30 USD. A phase may not spend more than its cap_usd; before any call the account credit (GET /balance, free) must cover the phase estimate, otherwise stop and report to PM. No top-ups, no subscription.",
+ "stop_margin_usd": 0.25,
+ "phases": {
+  "sample": {
+   "cap_usd": 1.0
+  },
+  "full": {
+   "cap_usd": 10.0
+  }
  },
- "alpha_cut":128,
- "sizes":[32,24],
- "display_px":96,
- "display_note":"Shown at the same on-screen size as the current 96 px heroes (sprites.json scale 1): 32 px x3, 24 px x4, nearest neighbour.",
- "view":"high top-down",
- "outline":"single color black outline",
- "detail":"low detail",
- "style":"Old-school 16-bit era chunky pixel art sprite, bold readable silhouette, very few pixels, limited palette, flat shading, no blur, no gradient, no anti-aliasing, transparent background, one actor, no ground shadow, no text.",
- "frames":{"idle":6,"run":8},
- "fps":{"idle":8,"run":12},
- "facing":{"S":"facing the viewer (south)","W":"facing left (west, side view)"},
- "pixen_direction":{"S":"south","W":"west"},
- "actions":{
-  "idle":"standing idle, {facing}, gentle breathing, feet planted on the same ground point, seamless loop, {hold}",
-  "run":"running in place, {facing}, seamless loop, feet return to the same ground point, {hold}"
+ "palette": {
+  "name": "kestrel32",
+  "note": "Original 32-colour palette made for this project (not copied from a published palette). Every output pixel is snapped to it in CIE Lab; alpha is cut to 0 or 255.",
+  "colors": [
+   "#140c1c",
+   "#3b2d3f",
+   "#6b5a6e",
+   "#a89aa6",
+   "#f2ece4",
+   "#5a2e1e",
+   "#8c4a2c",
+   "#c77b45",
+   "#eab486",
+   "#ffe0b8",
+   "#6e1a26",
+   "#b4283a",
+   "#e8503c",
+   "#ff9070",
+   "#e07a1c",
+   "#f5b331",
+   "#fff07a",
+   "#c8962e",
+   "#1e3a2a",
+   "#2f6b3a",
+   "#5aa83c",
+   "#a8dc54",
+   "#1a4a5a",
+   "#2a8a8a",
+   "#5ee0d0",
+   "#1c2a6e",
+   "#2e52b8",
+   "#5a8ae8",
+   "#a0c8ff",
+   "#4a2468",
+   "#8a4ab8",
+   "#d68ae0"
+  ]
  },
- "subjects":{
-  "bruno":{"kind":"hero","seed":36100,"dir":"S","actions":["idle","run"],
-   "base":"Stocky royal shield knight, silver helmet with small white wing ornaments, cobalt blue cloak, round blue gold-rimmed buckler on his LEFT forearm, short sword in his RIGHT hand. Chibi, full body standing, feet visible, facing the viewer.",
-   "hold":"round shield stays on the left forearm, sword stays in the right hand"},
-  "penny":{"kind":"hero","seed":36200,"dir":"S","actions":["idle","run"],
-   "base":"Red-haired inventor girl, high orange ponytail, big brass goggles on her forehead, brown leather tool belt, round black bomb with an orange fuse in her RIGHT hand. Chibi, full body standing, feet visible, facing the viewer.",
-   "hold":"bomb stays in the right hand"},
-  "goblin":{"kind":"mob","seed":36300,"dir":"W","actions":["idle"],
-   "base":"Small green goblin raider, big pointed ears, ragged brown tunic, rusty short knife in its hand. Chibi, full body standing, feet visible, side view facing left.",
-   "hold":"knife stays in its hand"},
-  "guard":{"kind":"mob","seed":36400,"dir":"W","actions":["idle"],
-   "base":"Stocky green goblin guard in a dented iron helmet, holding a big red wooden shield in front of its body and a short spear. Chibi, full body standing, feet visible, side view facing left.",
-   "hold":"red shield stays in front of the body"},
-  "archer":{"kind":"mob","seed":36500,"dir":"W","actions":["idle"],
-   "base":"Lean goblin archer in a purple hood, holding a short wooden bow, quiver of arrows on its back. Chibi, full body standing, feet visible, side view facing left.",
-   "hold":"bow stays in its hand"}
+ "alpha_cut": 128,
+ "sizes": [
+  32,
+  24
+ ],
+ "display_px": 96,
+ "display_note": "Shown at the same on-screen size as the current 96 px heroes (sprites.json scale 1): 32 px x3, 24 px x4, nearest neighbour.",
+ "view": "high top-down",
+ "outline": "single color black outline",
+ "detail": "low detail",
+ "style": "Old-school 16-bit era chunky pixel art sprite, bold readable silhouette, very few pixels, limited palette, flat shading, no blur, no gradient, no anti-aliasing, transparent background, one actor, no ground shadow, no text.",
+ "frames": {
+  "idle": 6,
+  "run": 8
  },
- "anim_pad_px":32,
- "anim_pad_note":"animate-with-text-v3 has no documented minimum size; if it refuses a native canvas (4xx, not charged) the frame is centred on this canvas, animated there and cropped back, so the pixel size stays the same",
- "now_reference":{"bruno":"art/source/pixellab/bruno/frames/idle_S_01.png","penny":"art/source/pixellab/penny/frames/idle_S_01.png"},
- "rights_record":"PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded"
+ "fps": {
+  "idle": 8,
+  "run": 12
+ },
+ "facing": {
+  "S": "facing the viewer (south)",
+  "W": "facing left (west, side view)"
+ },
+ "pixen_direction": {
+  "S": "south",
+  "W": "west"
+ },
+ "actions": {
+  "idle": "standing idle, {facing}, gentle breathing, feet planted on the same ground point, seamless loop, {hold}",
+  "run": "running in place, {facing}, seamless loop, feet return to the same ground point, {hold}"
+ },
+ "subjects": {
+  "bruno": {
+   "kind": "hero",
+   "seed": 36100,
+   "dir": "S",
+   "actions": [
+    "idle",
+    "run"
+   ],
+   "base": "Stocky royal shield knight, silver helmet with small white wing ornaments, cobalt blue cloak, round blue gold-rimmed buckler on his LEFT forearm, short sword in his RIGHT hand. Chibi, full body standing, feet visible, facing the viewer.",
+   "hold": "round shield stays on the left forearm, sword stays in the right hand"
+  },
+  "penny": {
+   "kind": "hero",
+   "seed": 36200,
+   "dir": "S",
+   "actions": [
+    "idle",
+    "run"
+   ],
+   "base": "Red-haired inventor girl, high orange ponytail, big brass goggles on her forehead, brown leather tool belt, round black bomb with an orange fuse in her RIGHT hand. Chibi, full body standing, feet visible, facing the viewer.",
+   "hold": "bomb stays in the right hand"
+  },
+  "goblin": {
+   "kind": "mob",
+   "seed": 36300,
+   "dir": "W",
+   "actions": [
+    "idle"
+   ],
+   "base": "Small green goblin raider, big pointed ears, ragged brown tunic, rusty short knife in its hand. Chibi, full body standing, feet visible, side view facing left.",
+   "hold": "knife stays in its hand"
+  },
+  "guard": {
+   "kind": "mob",
+   "seed": 36400,
+   "dir": "W",
+   "actions": [
+    "idle"
+   ],
+   "base": "Stocky green goblin guard in a dented iron helmet, holding a big red wooden shield in front of its body and a short spear. Chibi, full body standing, feet visible, side view facing left.",
+   "hold": "red shield stays in front of the body"
+  },
+  "archer": {
+   "kind": "mob",
+   "seed": 36500,
+   "dir": "W",
+   "actions": [
+    "idle"
+   ],
+   "base": "Lean goblin archer in a purple hood, holding a short wooden bow, quiver of arrows on its back. Chibi, full body standing, feet visible, side view facing left.",
+   "hold": "bow stays in its hand"
+  }
+ },
+ "anim_pad_px": 32,
+ "anim_pad_note": "animate-with-text-v3 has no documented minimum size; if it refuses a native canvas (4xx, not charged) the frame is centred on this canvas, animated there and cropped back, so the pixel size stays the same",
+ "now_reference": {
+  "bruno": "art/source/pixellab/bruno/frames/idle_S_01.png",
+  "penny": "art/source/pixellab/penny/frames/idle_S_01.png"
+ },
+ "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+ "grain_decision": "Q-35",
+ "full": {
+  "note": "Q-35 chose grain_32: heroes and mobs on a 32x32 canvas shown x3, boss 64x64, backgrounds 240x427 shown x3, one fixed palette (kestrel32). Characters are generated gen_px square (smaller than the canvas because pixen fills its canvas: 28 on 32; the boss 56 on 64 after the 60 px take clipped the hammer) and centred on the canvas with the feet on the route anchor before rotations / animation, so motion has room. Mobs and boss face left (W) only; facing right is the engine's mirror (C-29#16).",
+  "version": "v001",
+  "work_budget_usd": 10.0,
+  "work_budget_note": "Ledger total (sample included) may not pass work_budget_usd - stop_margin_usd; phases.full.cap_usd is the same 10 USD. Q-34 caps the card at 30 USD; going past 10 needs a stop and a PM report first.",
+  "credit_note": "Before spending: account credit + subscription generations x usd_per_generation must cover the estimate + stop margin (GET /balance, free).",
+  "typical_usd": {
+   "create-image-pixen": 0.008,
+   "generate-8-rotations-v3": 0.024,
+   "animate-with-text-v3": 0.008,
+   "vfx": 0.008
+  },
+  "ceiling_generations": {
+   "create-image-pixen": 20,
+   "generate-8-rotations-v3": 3,
+   "animate-with-text-v3": 6,
+   "vfx": 2
+  },
+  "ceiling_note": "pixen ceiling 20 covers the 240x428 backgrounds (price grows with area); vfx is charged the quote, never more than 2x (lite new effect = 1 generation)",
+  "expected_retry_share": 0.25,
+  "concurrency": 4,
+  "content_retries": 1,
+  "retry_codes": [
+   "foot_drift",
+   "foot_anchor",
+   "edge_pixels",
+   "transparent_frame",
+   "missing_frame",
+   "extra_frame",
+   "duplicate_frame"
+  ],
+  "frame_align": {
+   "enabled": true,
+   "actions": [
+    "idle",
+    "run"
+   ],
+   "note": "as art/pixellab.json: a row of these actions still drifting after the whole-row shift is aligned frame by frame"
+  },
+  "kinds": {
+   "heroes": {
+    "route": "pixel32",
+    "size": 32,
+    "gen_px": 28,
+    "base_dir": "S",
+    "asset_kind": "hero",
+    "directions": [
+     "S",
+     "SW",
+     "W",
+     "NW",
+     "N",
+     "NE",
+     "E",
+     "SE"
+    ],
+    "actions": [
+     "idle",
+     "run",
+     "attack",
+     "hit",
+     "down"
+    ]
+   },
+   "mobs": {
+    "route": "pixel32",
+    "size": 32,
+    "gen_px": 28,
+    "base_dir": "W",
+    "asset_kind": "mob",
+    "directions": [
+     "W"
+    ],
+    "actions": [
+     "idle",
+     "attack",
+     "hit",
+     "down"
+    ]
+   },
+   "boss": {
+    "route": "pixel64",
+    "size": 64,
+    "gen_px": 56,
+    "base_dir": "W",
+    "asset_kind": "boss",
+    "directions": [
+     "W"
+    ],
+    "actions": [
+     "idle",
+     "attack",
+     "cast",
+     "hit",
+     "down"
+    ]
+   }
+  },
+  "actions": {
+   "idle": "standing idle, {facing}, gentle breathing, feet planted on the same ground point, seamless loop, {hold}",
+   "run": "running in place, {facing}, seamless loop, feet return to the same ground point, {hold}",
+   "attack": "{attack}, {facing}, feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+   "cast": "{cast}, {facing}, feet planted, returns to the stance",
+   "hit": "flinches back from a hit, {facing}, feet planted, recovers to the stance, {hold}",
+   "down": "collapses and falls to the ground defeated, {facing}, ends lying still on the ground, {hold}"
+  },
+  "subjects": {
+   "bruno": {
+    "kind": "heroes",
+    "seed": 37100,
+    "base": "Stocky royal shield knight, silver helmet with small white wing ornaments, cobalt blue cloak, round blue gold-rimmed buckler on his LEFT forearm, short sword in his RIGHT hand. Chibi, full body standing, feet visible, facing the viewer.",
+    "look": "stocky shield knight with a winged silver helmet, cobalt cloak, round blue gold-rimmed buckler on the left forearm and a short sword in the right hand",
+    "hold": "round shield stays on the left forearm, sword stays in the right hand",
+    "attack": "slashes the short sword in his right hand forward, round shield kept on the left forearm",
+    "shield": {
+     "colors": "auto",
+     "tolerance": 24,
+     "auto": {
+      "min_dx_px": 12,
+      "min_share": 0.6,
+      "top_colors": 3,
+      "ignore_dark_below": 48
+     }
+    }
+   },
+   "penny": {
+    "kind": "heroes",
+    "seed": 38100,
+    "base": "Red-haired inventor girl, high orange ponytail, big brass goggles on her forehead, brown leather tool belt, round black bomb with an orange fuse in her RIGHT hand. Chibi, full body standing, feet visible, facing the viewer.",
+    "look": "red-haired inventor girl with a high orange ponytail, brass goggles, leather tool belt and a round black bomb in the right hand",
+    "hold": "bomb stays in the right hand",
+    "attack": "throws the round black bomb forward with her right hand"
+   },
+   "nick": {
+    "kind": "heroes",
+    "seed": 39100,
+    "base": "Young storm mage, dark teal hood with a yellow lightning bolt sign, playful smirk, short wooden staff tipped with a glowing cyan crystal in his RIGHT hand. Chibi, full body standing, feet visible, facing the viewer.",
+    "look": "young storm mage in a dark teal hood with a yellow lightning sign, short staff tipped with a cyan crystal in the right hand",
+    "hold": "short staff stays in the right hand",
+    "attack": "thrusts the short staff in his right hand forward and casts a small cyan lightning spark"
+   },
+   "astra": {
+    "kind": "heroes",
+    "seed": 40100,
+    "base": "Storm captain woman, deep brown skin, tall white ponytail, gold shoulder plates, cobalt blue armor, big turquoise lightning hammer in her RIGHT hand. Chibi, full body standing, feet visible, facing the viewer.",
+    "look": "storm captain woman with deep brown skin, tall white ponytail, gold shoulder plates, cobalt armor and a big turquoise hammer in the right hand",
+    "hold": "hammer stays in the right hand",
+    "attack": "swings the big turquoise hammer in her right hand down in front of her"
+   },
+   "goblin": {
+    "kind": "mobs",
+    "seed": 41100,
+    "base": "Small green goblin raider, big pointed ears, ragged brown tunic, rusty short knife in its hand. Chibi, full body standing, feet visible, side view facing left.",
+    "look": "small green goblin raider with big pointed ears, ragged brown tunic and a rusty short knife",
+    "hold": "knife stays in its hand",
+    "attack": "slashes the rusty knife forward to the left"
+   },
+   "guard": {
+    "kind": "mobs",
+    "seed": 42100,
+    "base": "Stocky green goblin guard in a dented iron helmet, big red wooden shield held out in front of it on the left side of the picture, short spear. Chibi, full body standing, feet visible, side view, the goblin faces left.",
+    "look": "stocky green goblin guard with a dented iron helmet, a big red wooden shield in front and a short spear",
+    "hold": "red shield stays in front of the body, facing left",
+    "attack": "thrusts the short spear forward to the left past the red shield"
+   },
+   "archer": {
+    "kind": "mobs",
+    "seed": 43100,
+    "base": "Lean green goblin archer with pointed ears in a purple hood, holding a short wooden bow, quiver of arrows on its back. Chibi monster, full body standing, feet visible, side view facing left.",
+    "look": "lean green goblin archer in a purple hood with a short wooden bow",
+    "hold": "bow stays in its hand",
+    "attack": "draws the bow and shoots an arrow to the left"
+   },
+   "runner": {
+    "kind": "mobs",
+    "seed": 44100,
+    "base": "Wiry green goblin raider with a red bandana and two short daggers, leaning forward ready to sprint. Chibi, full body standing, feet visible, side view facing left.",
+    "look": "wiry green goblin raider with a red bandana and two short daggers",
+    "hold": "daggers stay in its hands",
+    "attack": "lunges forward to the left and stabs with both daggers, then hops back"
+   },
+   "shaman": {
+    "kind": "mobs",
+    "seed": 45100,
+    "base": "Old green goblin shaman with a bone mask, feather headdress and a crooked wooden staff topped with a glowing green skull. Chibi, full body standing, feet visible, side view facing left.",
+    "look": "old green goblin shaman with a bone mask, feather headdress and a skull-topped staff",
+    "hold": "staff stays in its hand",
+    "attack": "raises the skull staff and casts a green magic spark forward to the left"
+   },
+   "bomber": {
+    "kind": "mobs",
+    "seed": 46100,
+    "base": "Green goblin sapper with leather goggles carrying a round black powder keg with a lit fuse on its shoulder. Chibi, full body standing, feet visible, side view facing left.",
+    "look": "green goblin sapper with leather goggles and a lit powder keg on its shoulder",
+    "hold": "powder keg stays on its shoulder",
+    "attack": "throws the lit powder keg forward to the left"
+   },
+   "ogre": {
+    "kind": "boss",
+    "seed": 47100,
+    "base": "Huge hulking fortress ogre boss, grey-green skin, big tusks, spiked iron helmet, iron-banded belly armor, giant iron-studded wooden war hammer resting on its shoulder. Full body standing, feet visible, side view facing left, the whole body and the hammer inside the picture with empty space around them.",
+    "look": "huge fortress ogre with grey-green skin, tusks, spiked iron helmet and a giant war hammer",
+    "hold": "war hammer stays on its shoulder or in both hands",
+    "attack": "raises the giant war hammer overhead and slams it down to the ground in front",
+    "cast": "roars with its head thrown back and pounds its chest with one fist, calling for help"
+   }
+  },
+  "image_style": "Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+  "backgrounds": {
+   "note": "pixen 240x428 opaque (pixen sizes must be divisible by 4), cropped to 240x427 and shown x3 (720x1281 covers the 720x1280 view)",
+   "gen_px": [
+    240,
+    428
+   ],
+   "size": [
+    240,
+    427
+   ],
+   "items": {
+    "pine_01": {
+     "seed": 48100,
+     "prompt": "Top-down battle map: a wide sandy dirt road leading out of a goblin camp in a pine forest. Open trampled earth in the middle with grass tufts and small stones; pine trees, bushes and a broken wooden palisade only along the left and right edges. Empty ground, no characters."
+    },
+    "pine_02": {
+     "seed": 48200,
+     "prompt": "Top-down battle map: a forest crossroads of packed brown earth, broken wooden barricades and dropped red shields along the edges, pine trees at the sides, open empty ground in the middle. No characters."
+    },
+    "pine_03": {
+     "seed": 48300,
+     "prompt": "Top-down battle map: the courtyard in front of a pine-log fortress; the dark log wall with a big wooden gate across the top edge, torches beside the gate, packed earth and grey flagstones in the middle, pine trees at the lower sides. Empty courtyard, no characters."
+    }
+   }
+  },
+  "ui": {
+   "note": "pixen with transparent background; sizes divisible by 4, square below 32; panels, buttons and frames are 9-slice candidates for C-37",
+   "items": {
+    "panel": {
+     "size": [
+      64,
+      64
+     ],
+     "seed": 49100,
+     "prompt": "Square wooden UI panel frame seen straight on, dark brown wood border with gold corner rivets, flat dark parchment centre. Game UI element, blank."
+    },
+    "button": {
+     "size": [
+      96,
+      32
+     ],
+     "seed": 49110,
+     "prompt": "Wide rectangular wooden game button seen straight on, gold trim border, flat warm brown face, blank, no text."
+    },
+    "button_pressed": {
+     "size": [
+      96,
+      32
+     ],
+     "seed": 49120,
+     "prompt": "Wide rectangular wooden game button seen straight on in its pressed state: darker brown face, thin gold trim border, one single centred button, blank, no text."
+    },
+    "banner": {
+     "size": [
+      128,
+      32
+     ],
+     "seed": 49130,
+     "prompt": "Horizontal red cloth ribbon banner with gold edges and folded ends, blank, no text."
+    },
+    "slot": {
+     "size": [
+      32,
+      32
+     ],
+     "seed": 49140,
+     "prompt": "Square empty inventory slot, dark stone inset with a thin gold border."
+    },
+    "bar_frame": {
+     "size": [
+      96,
+      32
+     ],
+     "seed": 49150,
+     "prompt": "Long thin empty health bar frame, dark iron border with rivets at both ends, hollow black inside."
+    },
+    "card": {
+     "size": [
+      64,
+      96
+     ],
+     "seed": 49160,
+     "prompt": "Vertical hero card frame, blue enamel border with gold corners, empty dark centre. Blank."
+    },
+    "icon_gold": {
+     "size": [
+      24,
+      24
+     ],
+     "seed": 49200,
+     "prompt": "Single shiny gold coin icon."
+    },
+    "icon_ticket": {
+     "size": [
+      24,
+      24
+     ],
+     "seed": 49210,
+     "prompt": "Paper ticket stub icon: a cream rectangle with torn short edges and a red star stamp in the middle."
+    },
+    "icon_star": {
+     "size": [
+      24,
+      24
+     ],
+     "seed": 49220,
+     "prompt": "Single bright yellow star icon."
+    },
+    "icon_heart": {
+     "size": [
+      24,
+      24
+     ],
+     "seed": 49230,
+     "prompt": "Single red heart icon."
+    },
+    "icon_sword": {
+     "size": [
+      24,
+      24
+     ],
+     "seed": 49240,
+     "prompt": "Single steel short sword icon, diagonal."
+    },
+    "icon_shield": {
+     "size": [
+      24,
+      24
+     ],
+     "seed": 49250,
+     "prompt": "Single round blue shield with gold rim icon."
+    },
+    "icon_bolt": {
+     "size": [
+      24,
+      24
+     ],
+     "seed": 49260,
+     "prompt": "Single cyan lightning bolt icon."
+    },
+    "icon_bomb": {
+     "size": [
+      24,
+      24
+     ],
+     "seed": 49270,
+     "prompt": "Single round black bomb with a lit orange fuse icon."
+    },
+    "icon_skull": {
+     "size": [
+      24,
+      24
+     ],
+     "seed": 49280,
+     "prompt": "Single horned boss skull icon."
+    },
+    "icon_xp": {
+     "size": [
+      24,
+      24
+     ],
+     "seed": 49290,
+     "prompt": "Single glowing green experience gem icon."
+    },
+    "icon_anvil": {
+     "size": [
+      24,
+      24
+     ],
+     "seed": 49300,
+     "prompt": "Single iron anvil with a hammer icon."
+    },
+    "icon_talent": {
+     "size": [
+      24,
+      24
+     ],
+     "seed": 49310,
+     "prompt": "Single glowing blue rune stone icon."
+    },
+    "icon_lock": {
+     "size": [
+      24,
+      24
+     ],
+     "seed": 49320,
+     "prompt": "Single closed iron padlock icon."
+    },
+    "icon_pause": {
+     "size": [
+      24,
+      24
+     ],
+     "seed": 49330,
+     "prompt": "Pause icon: two thick vertical cream bars on a round dark wooden button."
+    },
+    "icon_clock": {
+     "size": [
+      24,
+      24
+     ],
+     "seed": 49340,
+     "prompt": "Single brass hourglass icon with sand."
+    },
+    "icon_tavern": {
+     "size": [
+      24,
+      24
+     ],
+     "seed": 49350,
+     "prompt": "Single wooden beer mug with foam icon."
+    },
+    "icon_chest": {
+     "size": [
+      24,
+      24
+     ],
+     "seed": 49360,
+     "prompt": "Single small wooden treasure chest with gold bands icon."
+    }
+   }
+  },
+  "projectiles": {
+   "note": "pixen with transparent background, flying objects for the engine to move",
+   "items": {
+    "arrow": {
+     "size": [
+      16,
+      16
+     ],
+     "seed": 49500,
+     "prompt": "A single wooden arrow with grey feathers, flying horizontally pointing left."
+    },
+    "bomb": {
+     "size": [
+      16,
+      16
+     ],
+     "seed": 49510,
+     "prompt": "A single small round black bomb with a lit orange fuse."
+    },
+    "keg": {
+     "size": [
+      16,
+      16
+     ],
+     "seed": 49520,
+     "prompt": "A single small round black powder keg with a lit fuse."
+    },
+    "hex_orb": {
+     "size": [
+      16,
+      16
+     ],
+     "seed": 49530,
+     "prompt": "A single small glowing green magic orb with a skull face."
+    },
+    "rivet": {
+     "size": [
+      24,
+      24
+     ],
+     "seed": 49540,
+     "prompt": "A single big iron rivet bolt stuck in the ground, glowing orange cracks."
+    }
+   }
+  },
+  "fx": {
+   "note": "POST /vfx lite (1 generation for a new effect up to 128 px, never more than 2x the quote); spritesheet PNG + JSON downloaded, then palette and alpha cut like the sprites",
+   "style": "Old-school chunky low-resolution pixel art game effect: bold and easy to read, filling most of the canvas, thick 2-pixel strokes, crisp single pixels, few colours, no anti-aliasing, no soft glow, transparent background.",
+   "items": {
+    "hit_slash": {
+     "px": 32,
+     "prompt": "A big bold white and yellow crescent slash arc sweeping across the whole canvas, then breaking into sparks."
+    },
+    "hit_impact": {
+     "px": 32,
+     "prompt": "A small round impact burst, white core with orange sparks flying out."
+    },
+    "hit_crit": {
+     "px": 48,
+     "prompt": "A big star-shaped critical hit flash, yellow and white."
+    },
+    "shield_spin": {
+     "px": 32,
+     "loop": true,
+     "prompt": "A round blue shield with a gold rim spinning fast in place, looping."
+    },
+    "guard_bubble": {
+     "px": 48,
+     "loop": true,
+     "prompt": "A pale blue protective shield bubble shimmering in place, looping."
+    },
+    "bomb_blast": {
+     "px": 64,
+     "prompt": "An orange and red explosion with black smoke puffs."
+    },
+    "fuse_spark": {
+     "px": 24,
+     "loop": true,
+     "prompt": "A tiny sputtering orange fuse spark, looping."
+    },
+    "arc_bolt": {
+     "px": 64,
+     "prompt": "A cyan electric lightning bolt zapping horizontally from left to right."
+    },
+    "arc_spark": {
+     "px": 32,
+     "prompt": "A small yellow and cyan electric spark burst."
+    },
+    "hammer_strike": {
+     "px": 64,
+     "prompt": "A thick turquoise lightning bolt striking down from the top into the ground, with a big bright turquoise and white impact flash burst at the bottom."
+    },
+    "aftershock_ring": {
+     "px": 64,
+     "prompt": "An expanding turquoise electric ring on the ground."
+    },
+    "freeze_burst": {
+     "px": 48,
+     "prompt": "Ice shards bursting outward, light blue and white."
+    },
+    "burn": {
+     "px": 32,
+     "loop": true,
+     "prompt": "Small flickering orange and yellow flames, looping."
+    },
+    "poison_cloud": {
+     "px": 48,
+     "loop": true,
+     "prompt": "A small bubbling green poison cloud, looping."
+    },
+    "heal_up": {
+     "px": 32,
+     "prompt": "Green plus signs and sparkles rising upward."
+    },
+    "level_up": {
+     "px": 48,
+     "prompt": "A golden light pillar rising with sparkles."
+    },
+    "death_poof": {
+     "px": 32,
+     "prompt": "A round puff of white and light grey smoke clouds expanding outward and fading away."
+    },
+    "spawn_portal": {
+     "px": 48,
+     "prompt": "A dark purple swirling portal opening on the ground, then closing."
+    },
+    "coin_burst": {
+     "px": 32,
+     "prompt": "Five big shiny gold coins bursting upward and outward from the centre, spinning, then falling."
+    },
+    "boss_slam": {
+     "px": 64,
+     "prompt": "A heavy ground slam shockwave: brown dust ring and flying earth debris."
+    },
+    "warn_ring": {
+     "px": 64,
+     "loop": true,
+     "prompt": "A pulsing red danger warning circle outline on the ground, looping."
+    }
+   }
+  },
+  "font": {
+   "note": "Not generated: PixelLab generate-font-pro draws 80 Latin glyphs only and the game text is Chinese. Fusion Pixel Font 12 px proportional zh_hans (SIL OFL 1.1) is cut to the same character set as tools/font_subset.py.",
+   "name": "Fusion Pixel Font 12px proportional zh_hans",
+   "release": "2026.11.10",
+   "zip_url": "https://github.com/TakWolf/fusion-pixel-font/releases/download/2026.11.10/fusion-pixel-font-12px-proportional-ttf-v2026.11.10.zip",
+   "zip_sha256": "aa6b4da3f80d95af45f41d74b37db0fa3a832d7f428adeb7234b4758d50bbae9",
+   "member": "fusion-pixel-12px-proportional-zh_hans.ttf",
+   "out": "art/source/pixelart/font/fusion-pixel-12px-proportional-zh_hans.subset.ttf",
+   "license": "SIL Open Font License 1.1",
+   "member_sha256": "7e93fedda2c55bb37badb2262aaf43b08e3cb5976a0e3de2d90986ce59fe902e"
+  }
+ }
 }

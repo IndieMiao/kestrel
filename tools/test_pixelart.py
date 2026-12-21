@@ -12,6 +12,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from collections import Counter
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -342,6 +343,230 @@ class Live(unittest.TestCase):
                           environ={'PIXELLAB_API_KEY_FILE': str(self.tmp / 'absent')})
 
 
+PAL = [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in pixelart.load_profile()['palette']['colors']]
+
+
+def figure_k(n, k, salt=0):
+    """figure(n) moved a little per frame k, plus a dark marker pixel whose place depends on k and two palette
+    colour pixels from salt (one per fake call): unique frames across the whole set."""
+    m = min(n, 40)                       # figure() colours overflow past ~48 px: bigger canvases get a 40 px one
+    w, h, px = pngio.decode_any(figure(m, dx=(k % 3) - 1, dy=-(k % 2)))
+    px = pixelart.pixellab.to_canvas((w, h, px), (n - m) // 2, n - m, n, n)[0]
+    c = n // 2
+    x, y = c - n // 6 + k % 4, n // 4 + 1 + k // 4
+    px[(y * n + x) * 4:(y * n + x) * 4 + 4] = bytes((20, 12, 28, 255))
+    for j, col in enumerate((PAL[salt % 32], PAL[(salt // 32) % 32])):
+        o = ((n - 8) * n + c - 1 + j) * 4
+        px[o:o + 4] = bytes(col + (255,))
+    return pngio.encode_rgba(n, n, px)
+
+
+def opaque(w, h):
+    px = bytearray()
+    for y in range(h):
+        for x in range(w):
+            px += bytes((90 + (x * 7) % 60, 120 + (y * 3) % 50, 60, 255))
+    return pngio.encode_rgba(w, h, px)
+
+
+class FullFake(Fake):
+    """Adds generate-8-rotations-v3, /vfx (202 + job with spritesheet links on the download host) and those
+    downloads; animate frames are unique per frame so validate has no duplicate rows."""
+
+    def __init__(self, spec, **kw):
+        super().__init__(spec, **kw)
+        self.files = {}
+
+    def __call__(self, method, url, headers, body, timeout):
+        u = urlsplit(url)
+        if u.hostname == 'supabase.pixellab.ai':
+            with self.lock:
+                self.log.append((method, u.path, dict(headers)))
+            if 'Authorization' in headers:
+                return 403, b'{}'
+            return (200, self.files[u.path]) if u.path in self.files else (404, b'')
+        path = urlsplit(url).path[len('/v2'):]
+        req = json.loads(body) if body else {}
+        if path == '/create-image-pixen' and headers.get('Authorization') == 'Bearer ' + KEY:
+            with self.lock:
+                self.log.append((method, u.path, dict(headers)))
+            w, h = req['image_size']['width'], req['image_size']['height']
+            if req.get('no_background'):     # a figure of at most 32 px centred on any canvas
+                n = min(w, h, 32)
+                fw, fh, fp = pngio.decode_any(figure(n, soft=True))
+                img = pngio.encode_rgba(w, h, pixelart.pixellab.to_canvas((fw, fh, fp), (w - n) // 2, (h - n) // 2, w, h)[0])
+            else:
+                img = opaque(w, h)
+            return 200, json.dumps({'image': b64(img), 'usage': {'type': 'usd', 'usd': self.usd}}).encode()
+        if path == '/animate-with-text-v3' and headers.get('Authorization') == 'Bearer ' + KEY:
+            with self.lock:
+                self.log.append((method, u.path, dict(headers)))
+            w, h, _ = pngio.decode_any(base64.b64decode(req['first_frame']['base64']))
+            with self.lock:
+                jid = f'job-{len(self.jobs) + 1}'
+                frames = [b64(figure_k(w, k, len(self.jobs))) for k in range(req['frame_count'])]
+                self.jobs[jid] = {'images': frames}
+            return 200, json.dumps({'background_job_id': jid}).encode()
+        if path == '/generate-8-rotations-v3' and headers.get('Authorization') == 'Bearer ' + KEY:
+            with self.lock:
+                self.log.append((method, u.path, dict(headers)))
+            w, h, _ = pngio.decode_any(base64.b64decode(req['first_frame']['base64']))
+            with self.lock:
+                jid = f'job-{len(self.jobs) + 1}'
+                self.jobs[jid] = {'images': [b64(figure_k(w, k, len(self.jobs))) for k in range(8)]}
+            return 200, json.dumps({'background_job_id': jid}).encode()
+        if path == '/vfx' and headers.get('Authorization') == 'Bearer ' + KEY:
+            with self.lock:
+                self.log.append((method, u.path, dict(headers)))
+                jid = f'job-{len(self.jobs) + 1}'
+                name = req['name']
+                cells = [figure_k(24, k) for k in range(6)]
+                sheet = bytearray(24 * 6 * 24 * 4)
+                for k, c in enumerate(cells):
+                    _, _, cp = pngio.decode_any(c)
+                    for y in range(24):
+                        o = (y * 24 * 6 + 24 * k) * 4
+                        sheet[o:o + 96] = cp[y * 96:(y + 1) * 96]
+                self.files[f'/fx/{name}.png'] = pngio.encode_rgba(24 * 6, 24, sheet)
+                self.files[f'/fx/{name}.json'] = json.dumps({'frames': [
+                    {'frame': {'x': 24 * k, 'y': 0, 'w': 24, 'h': 24}, 'duration': 83} for k in range(6)]}).encode()
+                base_url = 'https://supabase.pixellab.ai/fx/' + name
+                self.jobs[jid] = {'files': {name + '.gif': base_url + '.gif', name + '.png': base_url + '.png',
+                                            name + '.json': base_url + '.json'},
+                                  'effect_id': 'e-' + jid, 'fps': 12, 'loop': False, 'conversation': 'secret-ish'}
+            return 202, json.dumps({'background_job_id': jid, 'quoted_generations': 1}).encode()
+        return super().__call__(method, url, headers, body, timeout)
+
+
+def full_spec_bytes():
+    spec = json.loads(spec_bytes())
+
+    def body(props, required):
+        return {'requestBody': {'content': {'application/json': {'schema': {'properties': props, 'required': required}}}}}
+    rot = {k: {} for k in ('first_frame', 'first_frame_direction', 'description', 'no_background', 'seed')}
+    vfx = {k: {} for k in ('description', 'name')}
+    vfx['artist'] = {'enum': ['lite', 'pro']}
+    spec['paths']['/generate-8-rotations-v3'] = {'post': body(rot, ['first_frame'])}
+    spec['paths']['/vfx'] = {'post': body(vfx, ['description'])}
+    return json.dumps(spec).encode()
+
+
+def small_full(p):
+    """One hero, one mob, the boss and two items of each prop group: a quick full run."""
+    f = p['full']
+    f['subjects'] = {k: v for k, v in f['subjects'].items() if k in ('bruno', 'goblin', 'ogre')}
+    for g in ('backgrounds', 'ui', 'projectiles', 'fx'):
+        f[g]['items'] = dict(list(f[g]['items'].items())[:2])
+    return p
+
+
+class Full(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix='pixelart-full-'))
+        self.out = self.tmp / 'source' / 'full'
+        self.ledger = self.tmp / 'source' / 'ledger.json'
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def live(self, fake, p=None, only=None, redo=None):
+        return pixelart.full_live(p or small_full(profile()), KEY, self.out, self.ledger, only, redo, fake,
+                                  sleep=lambda s: None, key_source='test file')
+
+    def test_plan_counts(self):
+        r = pixelart.full_plan(profile())
+        self.assertEqual(r['provider_requests'], 0)
+        self.assertEqual(r['by_model']['generate-8-rotations-v3'], 4)          # heroes only
+        self.assertEqual(r['by_model']['animate-with-text-v3'], 4 * 40 + 6 * 4 + 5)
+        self.assertTrue(r['fits_budget'])
+        self.assertLess(r['expected_usd_with_retries'], profile()['phases']['full']['cap_usd'])
+
+    def test_char_profile_routes(self):
+        p = profile()
+        h = pixelart.char_profile(p, 'bruno')
+        self.assertEqual((h['route'], h['image_size'], h['base_canvas'], len(h['directions'])),
+                         ('pixel32', [28, 28], [32, 32], 8))
+        m = pixelart.char_profile(p, 'guard')
+        self.assertEqual((m['directions'], m['base_dir'], m['asset_kind']), (['W'], 'W', 'mob'))
+        self.assertEqual(pixellab_base_dir(m), 'west')
+        b = pixelart.char_profile(p, 'ogre', take=2)
+        self.assertEqual((b['route'], b['image_size'], list(b['actions'])),
+                         ('pixel64', [56, 56], ['idle', 'attack', 'cast', 'hit', 'down']))
+        self.assertEqual(b['heroes']['ogre']['seed'], p['full']['subjects']['ogre']['seed'] + 400000)
+        self.assertTrue(pixelart.apicheck(p, full_spec_bytes(), pixelart.full_apicheck_bodies(p))['ok'])
+
+    def test_full_run_process_validate_verify(self):
+        fake = FullFake(full_spec_bytes())
+        r = self.live(fake)
+        self.assertEqual(r['status'], 'done', r)
+        self.assertEqual(sorted(r['characters']), ['bruno', 'goblin', 'ogre'])
+        self.assertTrue(all(v['validate_ok'] for v in r['characters'].values()), r['characters'])
+        posts = Counter(x[1].rsplit('/', 1)[1] for x in fake.log if x[0] == 'POST')
+        self.assertEqual(posts['generate-8-rotations-v3'], 1)                  # mobs and boss: no rotations
+        self.assertEqual(posts['animate-with-text-v3'], 40 + 4 + 5)
+        self.assertEqual(posts['vfx'], 2)
+        self.assertEqual(files_contain(self.tmp, KEY), [])
+        self.assertEqual(files_contain(self.tmp, 'secret-ish'), [])             # the artist conversation is dropped
+        downloads = [x for x in fake.log if x[1].startswith('/fx/')]
+        self.assertTrue(downloads and all('Authorization' not in x[2] for x in downloads))
+        ledger = json.loads(self.ledger.read_text())['entries']
+        self.assertTrue(all(e.get('phase') == 'full' for e in ledger))
+        vfx = [e for e in ledger if e['model'] == 'vfx']
+        self.assertTrue(all(len(e['output_sha256']) == 2 for e in vfx))
+        res = pixelart.full_process(small_full(profile()), self.out, self.ledger)
+        self.assertTrue(all(v['ok'] for v in res['characters'].values()), res)
+        self.assertTrue(all(v['ok'] for v in res['props'].values()), res)
+        m = json.loads((self.out / 'mobs/goblin/manifest.json').read_text())
+        self.assertEqual((m['route'], m['directions'], m['anchor']), ('pixel32', ['W'], [0.5, 0.94]))
+        self.assertEqual(m['assets'][0]['asset_id'], 'mob.goblin.idle.pixel32.v001')
+        b = json.loads((self.out / 'boss/ogre/manifest.json').read_text())
+        self.assertEqual((b['content_px'], [a['action'] for a in b['assets']]),
+                         ([64, 64], ['idle', 'attack', 'cast', 'hit', 'down']))
+        bg = json.loads((self.out / 'bg/manifest.json').read_text())
+        self.assertEqual(bg['items'][0]['size'], [240, 427])
+        fx = json.loads((self.out / 'fx/manifest.json').read_text())
+        self.assertEqual(len(fx['items'][0]['frames']), 6)
+        sh = pixelart.full_sheet(small_full(profile()), self.out, self.tmp / 'review')
+        self.assertIn('full_characters.gif', ' '.join(sh['written']))
+        pixelart.write_hashes(self.out)
+        v = pixelart.verify(self.out, self.ledger)
+        self.assertTrue(v['ok'], v['problems'])
+        # resume: a second run buys nothing
+        n = len([x for x in fake.log if x[0] == 'POST'])
+        self.assertEqual(self.live(fake)['status'], 'done')
+        self.assertEqual(len([x for x in fake.log if x[0] == 'POST']), n)
+
+    def test_redo_takes(self):
+        fake = FullFake(full_spec_bytes())
+        p = small_full(profile())
+        self.live(fake, p, only={'goblin', 'ui'})
+        r = self.live(fake, p, redo={'goblin': 'faces right', 'ui.panel': 'too busy'})
+        self.assertEqual(r['status'], 'done', r)
+        d = self.out / 'mobs/goblin'
+        self.assertEqual(json.loads((d / 'take.json').read_text())['take'], 1)
+        self.assertTrue((d / 'rejected/take0/raw/base/frame_01.png').is_file())
+        picks = json.loads((self.out / 'ui/panel/picks.json').read_text())
+        self.assertEqual((picks['attempt'], picks['raw'], picks['redo_reason']), (1, 'a1', 'too busy'))
+        seeds = [e['request']['seed'] for e in json.loads(self.ledger.read_text())['entries']
+                 if e.get('hero') == 'goblin' and e['step'] == 'base']
+        self.assertEqual(len(set(seeds)), 2)
+        pixelart.full_process(p, self.out, self.ledger)
+        pixelart.write_hashes(self.out)
+        self.assertTrue(pixelart.verify(self.out, self.ledger)['ok'])
+
+    def test_low_credit_counts_subscription_and_spends_nothing(self):
+        p = small_full(profile())
+        self.assertEqual(pixelart.available_usd(p, {'credits_usd': 1.0, 'subscription': {'generations': 100}}), 1.8)
+        fake = FullFake(full_spec_bytes(), credit=0.05)
+        r = self.live(fake, p)
+        self.assertEqual(r['status'], 'low_credit')
+        self.assertFalse([x for x in fake.log if x[0] == 'POST'])
+
+
+def pixellab_base_dir(prof):
+    return pixelart.pixellab.base_body(prof, next(iter(prof['heroes'])))['direction']
+
+
 class Lzw(unittest.TestCase):
     def test_round_trip_long_and_table_resets(self):
         import random
@@ -367,6 +592,27 @@ class Committed(unittest.TestCase):
         r = pixelart.verify(root)
         self.assertTrue(r['ok'], r['problems'])
         self.assertEqual(files_contain(root.parent, 'Bearer '), [])
+
+    def test_full_cache(self):
+        """Q-35 full set: hashes and ledger match, every subject and prop group is there, validate reports
+        only the failure written in art/review/pixelart/full.md (penny idle.N edge)."""
+        root = pixelart.FULL_ROOT
+        if not (root / 'hashes.json').is_file():
+            self.skipTest('no committed full set yet')
+        r = pixelart.verify(root)
+        self.assertTrue(r['ok'], r['problems'])
+        p = pixelart.load_profile()
+        errors = {}
+        for sid, s in p['full']['subjects'].items():
+            v = json.loads((root / s['kind'] / sid / 'validate.json').read_text())
+            errors.update({f"{sid}:{e['field']}": e['code'] for e in v['errors']})
+        self.assertEqual(errors, {'penny:assets[0].rows[4].frames[3]': 'edge_pixels'})
+        for g in pixelart.PROP_GROUPS:
+            v = json.loads((root / pixelart.PROP_DIRS[g] / 'validate.json').read_text())
+            self.assertTrue(v['ok'], (g, v['errors']))
+            self.assertEqual(v['items_checked'], len(p['full'][g]['items']))
+        ledger = json.loads((root.parent / 'ledger.json').read_text())['entries']
+        self.assertLessEqual(sum(e['cost_usd'] for e in ledger), p['phases']['full']['cap_usd'])
 
 
 if __name__ == '__main__':

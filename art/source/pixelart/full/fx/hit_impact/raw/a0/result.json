@@ -1,0 +1,23 @@
+{
+ "effect_id": "f0992f80-7f04-49b7-aef8-7e440982a139",
+ "name": "kestrel-hit_impact",
+ "message": "A 32x32 impact burst: a hard white core with eight orange rays and orange sparks flung out, on a transparent background, in four flat colours with no glow or anti-aliasing. It plays once over about half a second, flashing at the start and fading out. Try the spark speed or count sliders to make the spray denser; keep the speed low so the sparks stay inside the canvas.",
+ "canvas": {
+  "h": 32,
+  "w": 32
+ },
+ "frames": 7,
+ "fps": 14,
+ "loop": false,
+ "anchor": {
+  "x": 16,
+  "y": 16,
+  "kind": "origin"
+ },
+ "parts": [],
+ "files": {
+  "kestrel-hit-impact.gif": "https://api.pixellab.ai/mcp/pixel-tools/80e17f9d-a5a5-4aaa-a244-d9f8b27fda03/kestrel-hit-impact.gif",
+  "kestrel-hit-impact.png": "https://api.pixellab.ai/mcp/pixel-tools/80e17f9d-a5a5-4aaa-a244-d9f8b27fda03/kestrel-hit-impact.png",
+  "kestrel-hit-impact.json": "https://api.pixellab.ai/mcp/pixel-tools/80e17f9d-a5a5-4aaa-a244-d9f8b27fda03/kestrel-hit-impact.json"
+ }
+}

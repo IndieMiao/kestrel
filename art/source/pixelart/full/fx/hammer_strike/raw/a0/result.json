@@ -1,0 +1,23 @@
+{
+ "effect_id": "fd77c4ba-1053-4d3c-9f36-9b6c8cadbac3",
+ "name": "kestrel-hammer_strike",
+ "message": "A 64x64 turquoise lightning strike: a jagged bolt with a branch drops from the top, hits the ground at frame 6 with a bright flash, a ring and a few sparks, then fades. It is a one-shot, 12 frames at 14 fps, with a transparent background and four colours and no outline. You can nudge the bolt's jaggedness or the flash size with the page sliders if you want it bolder.",
+ "canvas": {
+  "h": 64,
+  "w": 64
+ },
+ "frames": 12,
+ "fps": 14,
+ "loop": false,
+ "anchor": {
+  "x": 32,
+  "y": 32,
+  "kind": "origin"
+ },
+ "parts": [],
+ "files": {
+  "kestrel-hammer-strike.gif": "https://api.pixellab.ai/mcp/pixel-tools/4fbd5e9f-9849-4464-9c14-32252d21f569/kestrel-hammer-strike.gif",
+  "kestrel-hammer-strike.png": "https://api.pixellab.ai/mcp/pixel-tools/4fbd5e9f-9849-4464-9c14-32252d21f569/kestrel-hammer-strike.png",
+  "kestrel-hammer-strike.json": "https://api.pixellab.ai/mcp/pixel-tools/4fbd5e9f-9849-4464-9c14-32252d21f569/kestrel-hammer-strike.json"
+ }
+}

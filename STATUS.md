@@ -21,6 +21,7 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
 | 已运行（K09a） | game/export_presets.cfg“Android Debug”预设与 tools/export_android.py（预检、导出、包内逐文件核对、apksigner 验签）；cardigan-ci 上已导出调试 APK（arm64-v8a、x86_64，调试签名）；check.py 导出该预设的 .pck 并核对全部正式 data JSON、字体与精灵，能从包启动。装机打完 1-1 由设备验证项完成，本记录未亲测；**真机性能未测**（本卡不测）。 |
 | 已交付待审（C-27） | 0.1.0（代号 finger）三平台自用包：game/export_presets.cfg 新增 macOS（Apple 芯片、ad-hoc 签名、不公证）预设，版本号统一 0.1.0 并显示在战役图右下角；`python3 tools/export_release.py` 从同一提交导出 Linux、macOS、Android 三个包并逐包核对。三个包已导出；Linux 包在 Xvfb 虚拟屏幕上打完 1-1；macOS 启动与 Android 装机由设备验证项做。见下方 C-27 续作记录。 |
 | 已运行（C-28） | game/tests/tour_record.gd（录屏用自动对局：1-1 →“下一关”→ 1-2 开局退出到结算页“换队”放入阿斯特拉 →“出战”打 1-2 →“下一关”打 1-3，片头与底条标“非实体屏幕”）与 tools/record_tour.py（xvfb-run + Movie Maker 逐帧渲染，ffmpeg 去音轨转 mp4，ffprobe 核对）；无窗口流程与录屏工具单元测试已跑；cardigan-ci 上已录出 98.6 秒 720×1280 无声 mp4 并逐段抽帧目视（Xvfb + llvmpipe 软件渲染，非实体屏幕）。 |
+| 已运行（C-36 全量） | 所有者在 Q-35 选 32×32 后全量出图：四名英雄八向五动作（各 272 帧，32×32）、六类怪与首领朝左（怪 32×32 各 26 帧、ogre 64×64 34 帧）、三关背景 240×427、界面 24 件、飞行物 5 件、特效 21 个，统一 kestrel32 调色板；像素字体用开源 Fusion Pixel 12 像素简体子集。原件、帧、清单、账本与哈希在 art/source/pixelart/full 与 font，报告 art/review/pixelart/full.md；校验只剩佩妮 idle.N 一帧贴边。未接进游戏（KES-C-37）。 |
 | 已运行（C-36 样品） | 老派像素颗粒度样品：tools/pixelart.py 用 PixelLab 为布鲁诺、佩妮和三类怪各出 32×32 与 24×24 两种画布（英雄朝南待机 + 跑动，怪朝左待机），固定 32 色调色板、透明度二值化、脚点对齐；原件与账本在 art/source/pixelart，报告 art/review/pixelart/sample.md；对照图已上传 KES-C-36 等所有者选颗粒度。未接进游戏，全量出图待选定后做。 |
 | 待开发 | AI 视觉复核。局内断点续玩（07 第 3 条）、营地、正式招募（M3 常驻／活动池）、正式音效与音乐、支付均未接入运行时。正式美术、动画、渲染插值未做。 |
 | 未验证 | macOS arm64 上基线检查曾因系统字体 PingFang 读取失败而不通过（见 K00c），K03c 已修复，mac-mini 上 check.py 通过；macOS 上中文实际画面未目视。实体屏幕显示、Android / iOS 包、真机手感、低端机性能、资产成本、AI 供应商与立绘插件、真实样品画质、留存与收入。 |
@@ -28,6 +29,18 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
 续作记录格式：日期 / 任务 ID / 改动 / 已跑命令与结果 / 仍待验证 / 下一步。禁止把设计目标当作已完成项。
 
 ## 续作记录
+
+### 2026-12-21 / C-36 / 老派像素全量出图（KES-C-36 第二步，Q-35 = 32×32）
+
+- **启动**：`python3 tools/pixelart.py full-plan`（不联网）；`python3 tools/pixelart.py full-run --live`（读 ~/.config/kestrel/pixellab-api-key，可续跑）；看图退回 `--redo 'ogre=<原因>'`（整套）、`--redo 'penny:idle.N=<原因>'`（单行）、`--redo 'fx.burn=<原因>'`（单项）；`full-process` → `full-sheet`（总览写到 art/work/pixelart/full，不入库）→ `full-hash` → `full-verify`；字体 `font --source <ttf>`（需要 fontTools）。
+- **改动**：art/contract.json 新增 pixel32 / pixel64 路线（锚 0.5, 0.94）、试验动作 cast、mobs 名单；tools/assets.py 支持路线锚点、mob./boss. 资产号、调色板与 0／255 透明度检查和新命令 validate-props；tools/pixellab.py 的 run_live 加可选项（base_dir、base_canvas、palette、asset_kind、ledger_tags、spec_checked，/vfx 的 202 应答），默认行为不变；tools/pixelart.py 加 full-* 与 font 命令；art/pixelart.json 加 full 段（角色提示词、背景、界面、飞行物、特效、字体来源与哈希、全量工作上限 10 美元）。入库 art/source/pixelart/full（heroes、mobs、boss、bg、ui、proj、fx，各自 raw、frames、picks、manifest、validate，run.json、hashes.json）与 art/source/pixelart/font；报告 art/review/pixelart/full.md；docs/06 加一段，DECISIONS 记 10 条 C-36。游戏代码与数据未改。
+- **已跑命令与结果**（mac-mini-2，macOS arm64，Python 3.14.11）：
+  - `full-run --live` 四次：先试跑 goblin、一张背景、一个图标、一个特效（101.6 秒），再跑其余全部（2482 秒），再退回 10 项重出（240.2 秒），佩妮 idle.N 再重出一次（55.3 秒）；共 295 次调用全部成功，账本折算全量 2.4027 美元（连样品 2.6747），实际从订阅扣（1966 → 1665.66 次），美元余额 2.1651 不变；未碰到 Q-34 的 30 美元，也远低于本阶段 10 美元。
+  - `full-process`：英雄 4 × 272 帧、怪 6 × 26 帧、首领 34 帧过 validate，唯一错误是佩妮 idle.N 第 4 帧马尾贴画布上边（重出两次仍贴）；背景、界面、飞行物、特效过 validate-props（只有贴边和特效定格帧提示）。`full-verify`：3,480 个文件哈希一致，原件都出自账本里的成功调用；样品目录 289 个文件仍一致。仓库与临时输出里搜不到密钥。
+  - 字体：Fusion Pixel Font 2026.11.10 zip 与其中 zh_hans TTF 按 SHA-256 核对后裁子集（7,541 个请求码位，得 7,474），游戏文本里的“≤”“≥”缺字。
+  - `python3 tools/test_pixelart.py`（19 项）、`python3 tools/test_assets.py`（44 项）、`python3 tools/test_pixellab.py`（29 项）全部 OK。
+- **仍待验证**：只看了接触表和总览图，没有接进游戏、没有真机；特效偏小偏淡；首领绿色肤色不明显；字体缺“≤”“≥”。接入、满场特效和真机观察在 KES-C-37。
+- **下一步**：KES-C-37 把这些素材装进游戏（整数倍放大、最近邻、像素字体）；记忆 art/character-sprites 的尺寸规则已在卡上提议修改，等 PM 和所有者确认。
 
 ### 2026-12-21 / C-36 / 老派像素颗粒度样品（KES-C-36 第一步）
 

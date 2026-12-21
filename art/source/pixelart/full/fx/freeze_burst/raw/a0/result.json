@@ -1,0 +1,23 @@
+{
+ "effect_id": "e83656fc-fe1d-4f71-8e4d-14ffa4dbd550",
+ "name": "kestrel-freeze_burst",
+ "message": "A 48x48 burst: a hard white-blue starburst flash, then 16 chunky ice shards and 8 larger chunks flying outward and tumbling down over about 0.8 seconds, on a transparent background with no glow or outline. To tune it, try the shard count and speed sliders in the layer settings; the burst is one-shot, so it plays once.",
+ "canvas": {
+  "h": 48,
+  "w": 48
+ },
+ "frames": 10,
+ "fps": 12,
+ "loop": false,
+ "anchor": {
+  "x": 24,
+  "y": 24,
+  "kind": "origin"
+ },
+ "parts": [],
+ "files": {
+  "kestrel-freeze-burst.gif": "https://api.pixellab.ai/mcp/pixel-tools/43f424ee-ed75-48c5-92d1-2e3aba521940/kestrel-freeze-burst.gif",
+  "kestrel-freeze-burst.png": "https://api.pixellab.ai/mcp/pixel-tools/43f424ee-ed75-48c5-92d1-2e3aba521940/kestrel-freeze-burst.png",
+  "kestrel-freeze-burst.json": "https://api.pixellab.ai/mcp/pixel-tools/43f424ee-ed75-48c5-92d1-2e3aba521940/kestrel-freeze-burst.json"
+ }
+}

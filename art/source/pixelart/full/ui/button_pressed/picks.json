@@ -1,0 +1,16 @@
+{
+ "attempt": 1,
+ "redo_reason": "画成了几块拼贴，不是单个按钮",
+ "history": [
+  {
+   "raw": "a0",
+   "ledger_ids": [
+    "button_pressed-0265"
+   ]
+  }
+ ],
+ "raw": "a1",
+ "ledger_ids": [
+  "button_pressed-0323"
+ ]
+}

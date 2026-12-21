@@ -1,0 +1,23 @@
+{
+ "effect_id": "adf9e291-5fba-47cb-82ed-91a94ab0d1e7",
+ "name": "kestrel-coin_burst",
+ "message": "Five gold coins burst up and out from the centre of a 32x32 transparent canvas, spin, and fall back over about 0.75 seconds, then the effect ends. The coins are small pixel discs in four gold shades with no glow or anti-aliasing. Try the Coins slider for count and the Throw speed slider for how high they fly. The coins are only about 5 px each, so they read as small sparkles rather than the bold 2-pixel strokes you asked for; I couldn't make them chunkier and still keep all five inside the 32x32 canvas.",
+ "canvas": {
+  "h": 32,
+  "w": 32
+ },
+ "frames": 9,
+ "fps": 12,
+ "loop": false,
+ "anchor": {
+  "x": 16,
+  "y": 16,
+  "kind": "origin"
+ },
+ "parts": [],
+ "files": {
+  "kestrel-coin-burst.gif": "https://api.pixellab.ai/mcp/pixel-tools/df7f837e-0442-47de-a3db-43db793e14e5/kestrel-coin-burst.gif",
+  "kestrel-coin-burst.png": "https://api.pixellab.ai/mcp/pixel-tools/df7f837e-0442-47de-a3db-43db793e14e5/kestrel-coin-burst.png",
+  "kestrel-coin-burst.json": "https://api.pixellab.ai/mcp/pixel-tools/df7f837e-0442-47de-a3db-43db793e14e5/kestrel-coin-burst.json"
+ }
+}

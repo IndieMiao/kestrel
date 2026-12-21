@@ -1,0 +1,25 @@
+{
+ "effect_id": "8ca5a8fa-73d0-41b8-ae72-535ebba966e7",
+ "name": "kestrel-bomb_blast",
+ "message": "A 64x64 chunky one-shot explosion: a white-hot flash that turns into orange and red fireballs, then dark grey smoke puffs that break apart and fade on the last frames. The colours are limited to four per material, with hard edges and no glow or dithering. Try the Colour and Throw sliders for the fire, and Smoke for how much smoke shows.",
+ "canvas": {
+  "h": 64,
+  "w": 64
+ },
+ "frames": 12,
+ "fps": 12,
+ "loop": false,
+ "anchor": {
+  "x": 30,
+  "y": 37,
+  "kind": "origin"
+ },
+ "parts": [
+  "cartoon_boom"
+ ],
+ "files": {
+  "kestrel-bomb-blast.gif": "https://api.pixellab.ai/mcp/pixel-tools/e2da2a5a-f08b-4704-acfc-10a4d8d842c6/kestrel-bomb-blast.gif",
+  "kestrel-bomb-blast.png": "https://api.pixellab.ai/mcp/pixel-tools/e2da2a5a-f08b-4704-acfc-10a4d8d842c6/kestrel-bomb-blast.png",
+  "kestrel-bomb-blast.json": "https://api.pixellab.ai/mcp/pixel-tools/e2da2a5a-f08b-4704-acfc-10a4d8d842c6/kestrel-bomb-blast.json"
+ }
+}

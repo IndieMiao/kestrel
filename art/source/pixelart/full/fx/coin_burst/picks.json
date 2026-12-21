@@ -1,0 +1,16 @@
+{
+ "attempt": 1,
+ "redo_reason": "金币太小",
+ "history": [
+  {
+   "raw": "a0",
+   "ledger_ids": [
+    "coin_burst-0307"
+   ]
+  }
+ ],
+ "raw": "a1",
+ "ledger_ids": [
+  "coin_burst-0327"
+ ]
+}

@@ -9,6 +9,15 @@ Dry-run by default: no network, no credentials, provider_requests 0.
                             foot alignment onto the base sprite -> frames/ + manifest.json per sample
   sheet                     offline: side-by-side comparison PNG + animated GIF (same on-screen size for both grains)
   hash | verify             offline: hashes.json for the sample tree; re-hash and match every raw original with the ledger
+Step 2, full set after the owner chose grain_32 (Q-35; art/pixelart.json full):
+  full-plan [--only ...]    calls, estimate, work budget (ledger shared with the sample)
+  full-run [--live]         heroes (pixen base 28 px centred on 32, 8 rotations, 5 actions x 8 directions), mobs and
+           [--redo U=WHY]   boss (facing W, 4-5 actions) through tools/pixellab.py run_live with the palette route
+                            pixel32 / pixel64; then backgrounds, UI, projectiles (pixen) and effects (/vfx); resumable
+  full-process              offline: characters re-normalised + validated, props palette-cut + validate-props
+  full-sheet                offline: contact sheets, overview PNGs and a GIF in art/work/pixelart/full
+  full-hash | full-verify   offline: hashes.json for art/source/pixelart/full; raw originals matched with the ledger
+  font --source <ttf>       cut the OFL Fusion Pixel 12 px zh_hans font (needs fontTools)
 --live reads the token the same way as tools/pixellab.py (key file only, never printed or stored). Every attempt is
 appended to the ledger (default art/source/pixelart/ledger.json). A call is refused when it could pass the phase cap
 or the card budget; the account credit (GET /balance, free) must cover the phase estimate before anything is spent.
@@ -16,6 +25,7 @@ or the card budget; the account credit (GET /balance, free) must cover the phase
 import argparse
 import json
 import os
+import shutil
 import struct
 import sys
 import time
@@ -31,11 +41,12 @@ ROOT = assets.ROOT
 PROFILE_PATH = ROOT / 'art/pixelart.json'
 SOURCE_ROOT = ROOT / 'art/source/pixelart'
 SAMPLE_ROOT = SOURCE_ROOT / 'sample'
+FULL_ROOT = SOURCE_ROOT / 'full'
+LEDGER_PATH = SOURCE_ROOT / 'ledger.json'
 REVIEW_ROOT = ROOT / 'art/work/pixelart'      # comparison sheets: card attachments, not committed (DECISIONS K01b)
 PROVIDER_KEYS = ('provider', 'api_base', 'api_hosts', 'download_hosts', 'api_doc', 'api_doc_sha256', 'key_file_env',
                  'key_file_default', 'usd_per_generation', 'ceiling_generations', 'typical_usd', 'http', 'poll',
                  'concurrency', 'expected_retry_share')
-USED = ('/create-image-pixen', '/animate-with-text-v3')
 BudgetStop, CallFailed = pixellab.BudgetStop, pixellab.CallFailed
 
 
@@ -44,11 +55,6 @@ def load_profile(path=PROFILE_PATH, provider_path=pixellab.PROFILE_PATH):
     p = {k: prov[k] for k in PROVIDER_KEYS}
     p.update(json.loads(Path(path).read_text(encoding='utf-8')))
     return p
-
-
-def hex_rgb(c):
-    c = c.lstrip('#')
-    return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
 
 
 # ---------------------------------------------------------------- ledger with a phase cap
@@ -134,10 +140,11 @@ def plan(p, only=None, ledger=None):
             'fits_phase_cap': spent + expected <= cap, 'calls': calls}
 
 
-def apicheck(p, spec_bytes):
-    """The public spec still has every endpoint and field this tool sends (enums included)."""
-    bodies = {'/create-image-pixen': base_body(p, next(iter(p['subjects'])), p['sizes'][0]),
-              '/animate-with-text-v3': anim_body(p, next(iter(p['subjects'])), p['sizes'][0], 'idle', b'')}
+def apicheck(p, spec_bytes, bodies=None):
+    """The public spec still has every endpoint and field this tool sends (enums included).
+    bodies: {path: request body}; default the two sample requests."""
+    bodies = bodies or {'/create-image-pixen': base_body(p, next(iter(p['subjects'])), p['sizes'][0]),
+                        '/animate-with-text-v3': anim_body(p, next(iter(p['subjects'])), p['sizes'][0], 'idle', b'')}
     spec = json.loads(spec_bytes)
     schemas = spec.get('components', {}).get('schemas', {})
 
@@ -146,7 +153,7 @@ def apicheck(p, spec_bytes):
             sch = schemas.get(sch['$ref'].rsplit('/', 1)[-1], {})
         return sch or {}
     problems = []
-    for path in USED:
+    for path in bodies:
         op = spec.get('paths', {}).get(path, {}).get('post')
         if op is None:
             problems.append(f'POST {path} missing')
@@ -280,50 +287,7 @@ def finish(live, summary, t0, clock, out):
 
 
 # ---------------------------------------------------------------- palette snap and frames (offline)
-def _lin(c):
-    c /= 255
-    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-
-
-def lab(rgb):
-    r, g, b = (_lin(float(v)) for v in rgb)
-    x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047
-    y = 0.2126 * r + 0.7152 * g + 0.0722 * b
-    z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883
-
-    def f(t):
-        return t ** (1 / 3) if t > 216 / 24389 else (24389 / 27 * t + 16) / 116
-    fx, fy, fz = f(x), f(y), f(z)
-    return 116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)
-
-
-class Palette:
-    def __init__(self, colors):
-        self.rgb = [hex_rgb(c) for c in colors]
-        self.lab = [lab(c) for c in self.rgb]
-        self.memo = {}
-
-    def nearest(self, rgb):
-        i = self.memo.get(rgb)
-        if i is None:
-            L = lab(rgb)
-            i = min(range(len(self.lab)), key=lambda j: sum((a - b) ** 2 for a, b in zip(L, self.lab[j])))
-            self.memo[rgb] = i
-        return i
-
-
-def clean(frame, pal, alpha_cut):
-    """Alpha to 0/255 at alpha_cut, every opaque pixel snapped to the palette. Returns (frame, used Counter)."""
-    w, h, px = frame
-    out = bytearray(w * h * 4)
-    used = Counter()
-    for o in range(0, w * h * 4, 4):
-        if px[o + 3] >= alpha_cut:
-            i = pal.nearest(tuple(px[o:o + 3]))
-            used[i] += 1
-            out[o:o + 3] = bytes(pal.rgb[i])
-            out[o + 3] = 255
-    return (w, h, out), used
+hex_rgb, lab, Palette, clean = pixellab.hex_rgb, pixellab.lab, pixellab.Palette, pixellab.clean
 
 
 def crop(frame, x0, y0, n):
@@ -664,12 +628,625 @@ def verify(out=SAMPLE_ROOT, ledger_path=None):
             'files_checked': len(have)}
 
 
+# ---------------------------------------------------------------- full set (step 2, after Q-35)
+CHAR_KINDS = ('heroes', 'mobs', 'boss')
+PROP_GROUPS = ('backgrounds', 'ui', 'projectiles', 'fx')
+PROP_DIRS = {'backgrounds': 'bg', 'ui': 'ui', 'projectiles': 'proj', 'fx': 'fx'}
+
+
+def full_ids(p, only=None):
+    """Work units in order: character subject ids, then '<group>.<item>'. only: ids, kinds or groups."""
+    f = p['full']
+    out = [sid for k in CHAR_KINDS for sid, s in f['subjects'].items() if s['kind'] == k]
+    out += [f'{g}.{i}' for g in PROP_GROUPS for i in f[g]['items']]
+    if not only:
+        return out
+    return [u for u in out if u in only or u.split('.')[0] in only or f['subjects'].get(u, {}).get('kind') in only]
+
+
+def take_of(char_dir):
+    path = Path(char_dir) / 'take.json'
+    return json.loads(path.read_text()) if path.is_file() else {'take': 0, 'rejected': []}
+
+
+def char_profile(p, sid, take=0):
+    """pixellab.run_live / normalize profile for one character subject (pixel32 / pixel64 route)."""
+    f = p['full']
+    s = f['subjects'][sid]
+    k = f['kinds'][s['kind']]
+    prov = pixellab.load_profile()
+    out = {key: p[key] for key in PROVIDER_KEYS}
+    out.update(card=p['card'], budget_usd=f['work_budget_usd'], owner_cap_usd=p['owner_cap_usd'],
+               stop_margin_usd=p['stop_margin_usd'], typical_usd=f['typical_usd'],
+               ceiling_generations=f['ceiling_generations'], expected_retry_share=f['expected_retry_share'],
+               concurrency=f['concurrency'], content_retries=f['content_retries'], retry_codes=f['retry_codes'],
+               frame_align=f['frame_align'], strip_shadow=None, route=k['route'], version=f['version'],
+               rights_record=p['rights_record'], image_size=[k['gen_px'], k['gen_px']],
+               base_canvas=[k['size'], k['size']], base_dir=k['base_dir'], view=p['view'], outline=p['outline'],
+               detail=p['detail'], directions=k['directions'], rotation_order=prov['rotation_order'],
+               direction_words=prov['direction_words'], animator={'default': 'text'},
+               actions={a: {'prompt': f['actions'][a]} for a in k['actions']},
+               palette=p['palette']['colors'], palette_name=p['palette']['name'], alpha_cut=p['alpha_cut'],
+               asset_kind=k['asset_kind'], brief_ref='art/pixelart.json#full.subjects.',
+               ledger_tags={'phase': 'full', 'kind': s['kind']})
+    h = {x: s[x] for x in ('look', 'hold', 'attack', 'cast', 'shield') if x in s}
+    h.update(seed=s['seed'] + 200000 * take, base=s['base'] + ' ' + p['style'], cast=s.get('cast', ''))
+    h.setdefault('shield', None)
+    out['heroes'] = {sid: h}
+    return out
+
+
+def prop_spec(p, unit):
+    g, i = unit.split('.', 1)
+    return g, i, p['full'][g]['items'][i]
+
+
+def prop_body(p, unit, attempt=0):
+    f = p['full']
+    g, _, spec = prop_spec(p, unit)
+    if g == 'fx':
+        return {'description': f"{spec['prompt']} About {spec['px']}x{spec['px']} pixels. {f['fx']['style']}",
+                'artist': 'lite', 'name': 'kestrel-' + unit.split('.', 1)[1]}
+    w, h = f[g].get('gen_px') or spec['size']
+    body = {'description': spec['prompt'] + ' ' + f['image_style'], 'image_size': {'width': w, 'height': h},
+            'no_background': g != 'backgrounds', 'outline': p['outline'], 'detail': p['detail'],
+            'seed': spec['seed'] + 1000 * attempt}
+    if g == 'backgrounds':
+        body['view'] = p['view']
+    return body
+
+
+def full_plan(p, only=None, ledger=None):
+    f = p['full']
+    calls = []
+    for u in full_ids(p, only):
+        if u in f['subjects']:
+            s = f['subjects'][u]
+            k = f['kinds'][s['kind']]
+            calls.append({'unit': u, 'step': 'base', 'model': 'create-image-pixen'})
+            if k['directions'] != [k['base_dir']]:
+                calls.append({'unit': u, 'step': 'rotations', 'model': 'generate-8-rotations-v3'})
+            calls += [{'unit': u, 'step': 'animate', 'row': f'{a}.{d}', 'model': 'animate-with-text-v3'}
+                      for a in k['actions'] for d in k['directions']]
+        else:
+            g = u.split('.')[0]
+            calls.append({'unit': u, 'step': 'vfx' if g == 'fx' else 'image',
+                          'model': 'vfx' if g == 'fx' else 'create-image-pixen',
+                          'big': g == 'backgrounds'})
+    for c in calls:                     # a background is priced by area: plan it at the pixen ceiling
+        gens = f['ceiling_generations'][c['model']]
+        c['typical_usd'] = round(gens * p['usd_per_generation'], 4) if c.pop('big', False) else f['typical_usd'][c['model']]
+    typical = sum(c['typical_usd'] for c in calls)
+    anim = sum(c['typical_usd'] for c in calls if c['step'] == 'animate')
+    expected = round(typical + f['expected_retry_share'] * anim, 4)
+    spent = ledger.spent() if ledger else 0
+    limit = round(f['work_budget_usd'] - p['stop_margin_usd'], 4)
+    return {'mode': 'dry_run', 'provider_requests': 0, 'phase': 'full', 'grain_decision': p.get('grain_decision'),
+            'units': full_ids(p, only), 'first_pass_calls': len(calls), 'typical_usd_first_pass': round(typical, 4),
+            'expected_usd_with_retries': expected, 'ledger_spent_usd': spent, 'stop_at_usd': limit,
+            'phase_cap_usd': p['phases']['full']['cap_usd'], 'owner_cap_usd': p['owner_cap_usd'],
+            'cap_decision': p.get('cap_decision'), 'fits_budget': spent + expected <= limit,
+            'by_model': dict(Counter(c['model'] for c in calls)), 'calls': calls}
+
+
+def full_apicheck_bodies(p):
+    f = p['full']
+    sid = next(iter(f['subjects']))
+    cp = char_profile(p, sid)
+    hero = next(u for u in f['subjects'] if f['subjects'][u]['kind'] == 'heroes')
+    hp = char_profile(p, hero)
+    k = next(iter(cp['actions']))
+    return {'/create-image-pixen': prop_body(p, next(u for u in full_ids(p) if u.startswith('backgrounds.'))),
+            '/generate-8-rotations-v3': pixellab.rotations_body(hp, hero, b''),
+            '/animate-with-text-v3': pixellab.text_body(cp, sid, f'{k}.{cp["directions"][0]}', b''),
+            '/vfx': prop_body(p, next(u for u in full_ids(p) if u.startswith('fx.')))}
+
+
+def available_usd(p, bal):
+    """Account credit plus subscription generations at usd_per_generation (GET /balance numbers)."""
+    credit = bal.get('credits_usd') if isinstance(bal, dict) else None
+    sub = (bal or {}).get('subscription') or {}
+    gens = sub.get('generations') if isinstance(sub.get('generations'), (int, float)) else 0
+    if not isinstance(credit, (int, float)):
+        return None
+    return round(credit + gens * p['usd_per_generation'], 4)
+
+
+def _files(result):
+    """[(name, url)] from a /vfx result's files (a {name: url} map or a list of {name, url})."""
+    files = (result or {}).get('files')
+    if isinstance(files, dict):
+        return [(n, u if isinstance(u, str) else (u or {}).get('url')) for n, u in files.items()]
+    if isinstance(files, list):
+        return [(x.get('name') or x.get('filename') or '', x.get('url')) for x in files if isinstance(x, dict)]
+    return []
+
+
+def fx_download(s, d, tag, entry):
+    """Spritesheet PNG + JSON of a delivered /vfx job (raw/<tag>/result.json); hashes go into its ledger entry."""
+    result = json.loads((d / 'raw' / tag / 'result.json').read_text())
+    files = _files(result)
+    png = next(((n, u) for n, u in files if n.endswith('.png') and not n.endswith('-normals.png')), None)
+    meta = next(((n, u) for n, u in files if n.endswith('.json')), None)
+    if not png or not meta:
+        raise CallFailed(f'vfx result without spritesheet PNG + JSON: {[n for n, _ in files]}')
+    data = {'sheet.png': s.api.download(png[1]), 'sheet.json': s.api.download(meta[1])}
+    for name, b in data.items():
+        (d / 'raw' / tag / name).write_bytes(b)
+    with s.ledger.lock:
+        entry['output_sha256'] = [pixellab.sha(data['sheet.png']), pixellab.sha(data['sheet.json'])]
+        entry['files'] = [png[0], meta[0]]
+        s.ledger.save()
+
+
+def prop_one(s, p, unit, out, redo=None):
+    """One background / UI element / projectile (pixen) or effect (/vfx). redo: a new take after looking;
+    earlier (paid) takes stay under raw/ and in picks.history. Resumes a delivered effect's download."""
+    g, item, spec = prop_spec(p, unit)
+    d = Path(out) / PROP_DIRS[g] / item
+    picks_path = d / 'picks.json'
+    picks = json.loads(picks_path.read_text()) if picks_path.is_file() else {}
+    if redo and picks:
+        picks = {'attempt': picks.get('attempt', 0) + 1, 'redo_reason': redo,
+                 'history': picks.pop('history', []) + [{x: v for x, v in picks.items() if x != 'redo_reason'}]}
+        pixellab.write_json(picks_path, picks)
+    attempt = picks.get('attempt', 0)
+    tag = f'a{attempt}'
+    if picks.get('raw') == tag and not picks.get('pending_download'):
+        return unit
+    meta = {'hero': item, 'unit': unit, 'step': 'vfx' if g == 'fx' else 'image', 'take': attempt}
+    if g == 'fx':
+        if not picks.get('pending_download'):
+            _, result, entry = s.api.call('vfx', prop_body(p, unit, attempt), meta, want='result')
+            keep = {x: result.get(x) for x in ('effect_id', 'name', 'message', 'canvas', 'frames', 'fps', 'loop',
+                                               'anchor', 'parts', 'files') if isinstance(result, dict)}
+            pixellab.write_json(d / 'raw' / tag / 'result.json', keep)
+            picks.update(raw=tag, ledger_ids=[entry['id']], pending_download=True)
+            pixellab.write_json(picks_path, picks)
+        with s.ledger.lock:
+            entry = next(e for e in s.ledger.entries if e['id'] == picks['ledger_ids'][-1])
+        fx_download(s, d, tag, entry)
+        picks.pop('pending_download')
+    else:
+        pngs, _, entry = s.api.call('create-image-pixen', prop_body(p, unit, attempt), meta)
+        pixellab.save_raw(d, tag, pngs[:1])
+        picks.update(raw=tag, ledger_ids=[entry['id']])
+    pixellab.write_json(picks_path, picks)
+    return unit
+
+
+def char_one(p, sid, out, key, transport, sleep, clock, key_source, ledger_path, redo=None, spec_checked=None):
+    """One character through pixellab.run_live. redo: 'reason' = whole new take (base and every row; the
+    old take moves to rejected/take<N>), or {row: reason} = those rows again (kept unless validate is worse)."""
+    s = p['full']['subjects'][sid]
+    kind_dir = Path(out) / s['kind']
+    d = kind_dir / sid
+    t = take_of(d)
+    if isinstance(redo, str) and d.is_dir():
+        dest = d / 'rejected' / f'take{t["take"]}'
+        dest.mkdir(parents=True, exist_ok=True)
+        for name in ('raw', 'picks.json', 'manifest.json', 'validate.json', 'run.json'):
+            if (d / name).exists():
+                shutil.move(str(d / name), str(dest / name))
+        shutil.rmtree(d / 'frames', ignore_errors=True)
+        t = {'take': t['take'] + 1, 'rejected': t['rejected'] + [{'take': t['take'], 'reason': redo}]}
+        pixellab.write_json(d / 'take.json', t)
+    rows = set(redo) if isinstance(redo, dict) else None
+    prof = dict(char_profile(p, sid, t['take']), spec_checked=spec_checked)
+    res = pixellab.run_live(prof, sid, kind_dir, key, transport, sleep, clock, key_source, ledger_path=ledger_path,
+                            redo=rows)
+    shutil.rmtree(d / 'sheets', ignore_errors=True)        # review copies: `full-sheet` writes them to art/work
+    if rows:
+        res['redo_reasons'] = redo
+    return res
+
+
+def full_live(p, key, out=FULL_ROOT, ledger_path=LEDGER_PATH, only=None, redo=None,
+              transport=pixellab.urllib_transport, sleep=time.sleep, clock=time.monotonic, key_source=None):
+    """Characters one after another (each runs its rows in parallel), then props in parallel. Stops before
+    spending when the API drifted or the account cannot cover the estimate."""
+    out, ledger_path = Path(out), Path(ledger_path)
+    redo = redo or {}
+    units = full_ids(p, only)
+    if redo:
+        units = [u for u in units if u in redo]
+    t0 = clock()
+    prof = char_profile(p, next(iter(p['full']['subjects'])))
+    sess = pixellab.Session(prof, out, key, transport, sleep, clock, ledger_path, key_source)
+    summary = {'mode': 'live', 'phase': 'full', 'started_at': pixellab.now(), 'key_source': key_source,
+               'units': units, 'redo': redo or None}
+    try:
+        status, spec = transport('GET', p['api_doc'], {'Accept': 'application/json'}, None, p['http']['timeout_s'])
+        check = apicheck(p, spec, full_apicheck_bodies(p)) if status == 200 else {'ok': None, 'problems': [f'spec HTTP {status}']}
+    except (OSError, ValueError) as e:
+        check = {'ok': None, 'problems': [sess.api.redact(e)]}
+    summary['apicheck'] = check
+    if check['ok'] is False:
+        summary['status'] = 'api_drift'
+        return full_finish(sess, summary, t0, clock, out)
+    est = full_plan(p, set(units), sess.ledger)
+    summary['estimate_usd'] = est['expected_usd_with_retries']
+    summary['balance_before'] = bal = sess.api.balance()
+    have = available_usd(p, bal)
+    if have is None or have < est['expected_usd_with_retries'] + p['stop_margin_usd']:
+        summary.update(status='low_credit', error=f'account credit + subscription ${have} does not cover the estimate '
+                       f'${est["expected_usd_with_retries"]} + margin ${p["stop_margin_usd"]}; nothing generated, '
+                       'report to PM (no top-up by the tool)')
+        return full_finish(sess, summary, t0, clock, out)
+    if not est['fits_budget']:
+        summary.update(status='budget_stop', error=f'ledger ${est["ledger_spent_usd"]} + estimate '
+                       f'${est["expected_usd_with_retries"]} would pass ${est["stop_at_usd"]}; nothing generated')
+        return full_finish(sess, summary, t0, clock, out)
+    chars = {}
+    for u in units:
+        if u in p['full']['subjects']:
+            r = char_one(p, u, out, key, transport, sleep, clock, key_source, ledger_path, redo.get(u), check)
+            chars[u] = {x: r.get(x) for x in ('status', 'validate_ok', 'errors', 'error_codes', 'error', 'row_errors',
+                                              'content_retries', 'redo_reasons')}
+            if r.get('status') == 'budget_stop':
+                summary.update(status='budget_stop', error=r.get('error'), characters=chars)
+                return full_finish(sess, summary, t0, clock, out)
+    summary['characters'] = chars
+    sess.ledger = pixellab.Ledger(ledger_path, prof)    # re-read: the character runs appended to the file
+    sess.api.ledger = sess.ledger
+    props = [u for u in units if u not in p['full']['subjects']]
+    done, errors, stop = pixellab.parallel(sess, [(u, (lambda u=u: prop_one(sess, p, u, out, redo.get(u)))) for u in props])
+    bad = [u for u, r in chars.items() if r.get('status') != 'done']
+    summary.update(props_done=sorted(done), props_errors=errors or None, error=stop or summary.get('error'),
+                   status='budget_stop' if stop else ('incomplete' if errors or bad else 'done'))
+    return full_finish(sess, summary, t0, clock, out)
+
+
+def full_finish(sess, summary, t0, clock, out):
+    summary['balance_after'] = sess.api.balance() if summary.get('status') not in ('api_drift',) else None
+    ledger = pixellab.Ledger(sess.ledger.path, sess.p)
+    summary.update(finished_at=pixellab.now(), elapsed_s=round(clock() - t0, 2),
+                   provider_requests=sess.api.requests, spent_usd_total=ledger.spent(),
+                   full_spent_usd=round(sum(e.get('cost_usd') or 0 for e in ledger.entries if e.get('phase') == 'full'), 6))
+    path = Path(out) / 'run.json'
+    runs = json.loads(path.read_text()).get('runs', []) if path.is_file() else []
+    pixellab.write_json(path, {'runs': runs + [summary]})
+    return summary
+
+
+# ---------------------------------------------------------------- full set: offline processing
+def fx_frames(d, tag):
+    """Frames of a /vfx spritesheet: Aseprite-style JSON frames {frame: {x, y, w, h}, duration} when present,
+    else equal cells along the longer side (count from 'frames'). Returns ([(w, h, px)], [ms], meta)."""
+    sheet = pngio.decode_any((d / 'raw' / tag / 'sheet.png').read_bytes())
+    doc = json.loads((d / 'raw' / tag / 'sheet.json').read_text())
+    W, H, px = sheet
+    fr = doc.get('frames')
+    rects, durs = [], []
+    if isinstance(fr, dict):
+        fr = list(fr.values())
+    if isinstance(fr, list) and fr and isinstance(fr[0], dict) and 'frame' in fr[0]:
+        for x in fr:
+            r = x['frame']
+            rects.append((r['x'], r['y'], r['w'], r['h']))
+            durs.append(x.get('duration'))
+    else:
+        n = fr if isinstance(fr, int) else len(fr) if isinstance(fr, list) and fr else 1
+        horiz = W >= H
+        cw, ch = (W // n, H) if horiz else (W, H // n)
+        rects = [((i * cw, 0, cw, ch) if horiz else (0, i * ch, cw, ch)) for i in range(n)]
+        durs = [x.get('duration') if isinstance(x, dict) else None for x in (fr if isinstance(fr, list) else [None] * n)]
+    frames = []
+    for x0, y0, w, h in rects:
+        out = bytearray(w * h * 4)
+        for y in range(h):
+            o = ((y0 + y) * W + x0) * 4
+            out[y * w * 4:(y + 1) * w * 4] = px[o:o + w * 4]
+        frames.append((w, h, out))
+    return frames, durs, doc
+
+
+def process_props(p, group, out=FULL_ROOT, ledger_path=LEDGER_PATH):
+    """raw take -> palette / alpha cut (backgrounds cropped to size) -> <group>/manifest.json + validate.json."""
+    f = p['full']
+    gdir = Path(out) / PROP_DIRS[group]
+    entries = json.loads(Path(ledger_path).read_text())['entries'] if Path(ledger_path).is_file() else []
+    by_id = {e['id']: e for e in entries}
+    pal = Palette(p['palette']['colors'])
+    items = []
+    for item, spec in f[group]['items'].items():
+        d = gdir / item
+        if not (d / 'picks.json').is_file():
+            continue
+        picks = json.loads((d / 'picks.json').read_text())
+        if 'raw' not in picks or picks.get('pending_download'):
+            continue
+        tag = picks['raw']
+        rejected = [i for h in picks.get('history', []) for i in h.get('ledger_ids', [])]
+        es = [by_id.get(i, {}) for i in picks['ledger_ids']]
+        rec = {'id': item, 'take': picks.get('attempt', 0), 'redo_reason': picks.get('redo_reason'),
+               'raw_dir': f'{item}/raw/{tag}', 'ledger_ids': picks['ledger_ids'], 'rejected_ledger_ids': rejected,
+               'cost_usd': round(sum(e.get('cost_usd') or 0 for e in es + [by_id.get(i, {}) for i in rejected]), 6),
+               'prompt': (es[0].get('request') or {}).get('description') if es else None,
+               'seed': (es[0].get('request') or {}).get('seed') if es else None,
+               'output_sha256': [h for e in es for h in e.get('output_sha256', [])]}
+        for old in d.glob('*.png'):
+            old.unlink()
+        if group == 'fx':
+            fdir = d / 'frames'
+            fdir.mkdir(exist_ok=True)
+            for old in fdir.glob('*.png'):
+                old.unlink()
+            frames, durs, doc = fx_frames(d, tag)
+            dropped = 0                       # a one-shot effect may fade out to an empty last frame: drop it
+            while not spec.get('loop') and len(frames) > 1 and max(frames[-1][2][3::4]) < p['alpha_cut']:
+                frames, durs, dropped = frames[:-1], durs[:-1], dropped + 1
+            names, used = [], Counter()
+            for i, fr in enumerate(frames):
+                c, u = clean(fr, pal, p['alpha_cut'])
+                used.update(u)
+                name = f'{item}_{i + 1:02d}.png'
+                pngio.write_rgba(fdir / name, c[0], c[1], c[2])
+                names.append(f'{item}/frames/{name}')
+            res = json.loads((d / 'raw' / tag / 'result.json').read_text())
+            ms = [x for x in durs if isinstance(x, (int, float))]
+            fps = res.get('fps') or (round(1000 / (sum(ms) / len(ms))) if ms else 12)
+            rec.update(frames=names, size=[frames[0][0], frames[0][1]] if frames else None, fps=fps,
+                       loop=bool(spec.get('loop', res.get('loop', False))), anchor=res.get('anchor'),
+                       durations_ms=durs, dropped_empty_tail=dropped, effect_id=res.get('effect_id'),
+                       message=res.get('message'),
+                       colors_used=len(used))
+        else:
+            raw = pngio.decode_any((d / 'raw' / tag / 'frame_01.png').read_bytes())
+            c, used = clean(raw, pal, p['alpha_cut'])
+            if group == 'backgrounds':
+                w, h = f[group]['size']
+                if c[0] == w and c[1] >= h:     # pixen sizes are multiples of 4: drop the extra bottom rows
+                    c = (w, h, bytes(c[2][:w * h * 4]))
+            name = f'{item}.png'
+            pngio.write_rgba(d / name, c[0], c[1], c[2])
+            rec.update(file=f'{item}/{name}', size=[c[0], c[1]], raw_size=[raw[0], raw[1]], colors_used=len(used),
+                       opaque=group == 'backgrounds')
+        items.append(rec)
+    manifest = {'schema': 1, 'kind': 'kestrel.pixel_props', 'card': p['card'], 'group': group,
+                'grain_decision': p.get('grain_decision'), 'palette': {'name': p['palette']['name'],
+                                                                       'colors': p['palette']['colors']},
+                'alpha_cut': p['alpha_cut'], 'display_scale': 3, 'rights_record': p['rights_record'],
+                'note': f[group]['note'], 'items': items}
+    mpath = gdir / 'manifest.json'
+    pixellab.write_json(mpath, manifest)
+    rep = assets.run_validate_props(mpath)
+    pixellab.write_json(gdir / 'validate.json', rep)
+    return rep
+
+
+def full_process(p, out=FULL_ROOT, ledger_path=LEDGER_PATH):
+    """Offline: every character re-normalised (pixellab.normalize + validate) and every prop group."""
+    out = Path(out)
+    result = {'mode': 'offline', 'provider_requests': 0, 'characters': {}, 'props': {}}
+    for sid, s in p['full']['subjects'].items():
+        d = out / s['kind'] / sid
+        if not (d / 'picks.json').is_file():
+            continue
+        r = pixellab.normalize(char_profile(p, sid, take_of(d)['take']), sid, out / s['kind'], ledger_path)
+        result['characters'][sid] = {'ok': r['ok'], 'frames': r['frames_checked'], 'errors': len(r['errors']),
+                                     'error_codes': dict(Counter(e['code'] for e in r['errors'])),
+                                     'warnings': len(r['warnings'])}
+    for g in PROP_GROUPS:
+        if (out / PROP_DIRS[g]).is_dir():
+            r = process_props(p, g, out, ledger_path)
+            result['props'][g] = {'ok': r['ok'], 'items': r['items_checked'], 'errors': len(r['errors']),
+                                  'error_codes': dict(Counter(e['code'] for e in r['errors'])),
+                                  'warnings': len(r['warnings'])}
+    return result
+
+
+# ---------------------------------------------------------------- full set: review sheets (art/work, not committed)
+def _char_manifests(p, out):
+    for sid, s in p['full']['subjects'].items():
+        mf = Path(out) / s['kind'] / sid / 'manifest.json'
+        if mf.is_file():
+            yield sid, s, json.loads(mf.read_text()), mf.parent
+
+
+def _row_frames(d, m, action, direction):
+    a = next((x for x in m['assets'] if x['action'] == action), None)
+    row = next((r for r in (a or {}).get('rows', []) if r['dir'] == direction), None)
+    return [pngio.read_rgba(d / 'frames' / x) for x in (row or {}).get('frames', [])]
+
+
+def full_sheet(p, out=FULL_ROOT, review=REVIEW_ROOT / 'full'):
+    """Contact sheet per character (every row, x3), one overview PNG for the characters, one for the props,
+    and an animated GIF of the main loops. Same-size cells, nearest neighbour."""
+    out, review = Path(out), Path(review)
+    review.mkdir(parents=True, exist_ok=True)
+    written = []
+    chars = list(_char_manifests(p, out))
+    for sid, s, m, d in chars:
+        path = review / f'{s["kind"]}_{sid}.png'
+        pixellab.sheet(m, m['assets'], d / 'frames', path, scale=3)
+        written.append(path)
+    pad, gap, S = 16, 8, 3
+    # characters: heroes = idle frame 1 in the eight directions; mobs / boss = idle, attack contact, hit, down end
+    lines = []
+    for sid, s, m, d in chars:
+        n = m['content_px'][0]
+        if s['kind'] == 'heroes':
+            cells = [(_row_frames(d, m, 'idle', x) or [None])[0] for x in m['directions']]
+            labels = m['directions']
+        else:
+            acts = [a['action'] for a in m['assets']]
+            cells, labels = [], []
+            for a in acts:
+                fr = _row_frames(d, m, a, 'W')
+                pick = {'idle': 0, 'attack': 3, 'cast': 3, 'hit': 1}.get(a, len(fr) - 1)
+                cells.append(fr[min(pick, len(fr) - 1)] if fr else None)
+                labels.append(a)
+        lines.append((sid, n, cells, labels))
+    W = pad * 2 + 120 + max([len(c) * (n * S + gap) for _, n, c, _ in lines] + [400])
+    H = 56 + sum(n * S + 40 for _, n, _, _ in lines) + 30
+    cv = Canvas(W, H, [SHEET_BG, SHEET_INK, SHEET_DIM, SHEET_CELL])
+    cv.text(pad, 12, f'KESTREL PIXEL ART KES-C-36  GRAIN 32 X3  BOSS 64 X3', 1, 3)
+    y = 56
+    anim = []
+    for sid, n, cells, labels in lines:
+        cv.text(pad, y + 4, sid.upper(), 1, 2)
+        for c, (fr, lab_) in enumerate(zip(cells, labels)):
+            x = pad + 120 + c * (n * S + gap)
+            cv.rect(x, y, n * S, n * S, 3)
+            if fr:
+                cv.sprite(x, y, fr, S)
+            cv.text(x, y + n * S + 4, lab_.upper(), 2, 2)
+        y += n * S + 40
+    cv.text(pad, H - 22, 'PALETTE ' + p['palette']['name'].upper() + '  NEAREST NEIGHBOUR  NO SMOOTHING', 2, 2)
+    path = review / 'full_characters.png'
+    pngio.write_rgba(path, W, H, cv.rgba())
+    written.append(path)
+    # props: backgrounds x1, UI x2, projectiles x3, effects first / middle / last frame x2
+    groups = {}
+    for g in PROP_GROUPS:
+        mf = out / PROP_DIRS[g] / 'manifest.json'
+        if mf.is_file():
+            groups[g] = (json.loads(mf.read_text()), mf.parent)
+    W2, blocks = 1400, []
+    for g, (m, d) in groups.items():
+        scale = {'backgrounds': 1, 'ui': 2, 'projectiles': 3, 'fx': 2}[g]
+        tiles = []
+        for it in m['items']:
+            if 'frames' in it:
+                fr = it['frames']
+                for k in sorted({0, len(fr) // 2, len(fr) - 1}):
+                    tiles.append((it['id'] if k == 0 else '', pngio.read_rgba(d / fr[k])))
+            else:
+                tiles.append((it['id'], pngio.read_rgba(d / it['file'])))
+        blocks.append((g, scale, tiles))
+    placed, y = [], 56
+    for g, scale, tiles in blocks:
+        placed.append(('title', g.upper(), pad, y))
+        y += 22
+        x, row_h = pad, 0
+        for name, fr in tiles:
+            w, h = fr[0] * scale, fr[1] * scale
+            if x + w > W2 - pad:
+                x, y, row_h = pad, y + row_h + 26, 0
+            placed.append(('tile', (name, fr, scale), x, y))
+            x += max(w, len(name) * 8) + gap
+            row_h = max(row_h, h)
+        y += row_h + 40
+    cv2 = Canvas(W2, y + 10, [SHEET_BG, SHEET_INK, SHEET_DIM, SHEET_CELL])
+    cv2.text(pad, 12, 'KESTREL PIXEL PROPS KES-C-36', 1, 3)
+    for kind, v, x, yy in placed:
+        if kind == 'title':
+            cv2.text(x, yy, v, 1, 2)
+        else:
+            name, fr, scale = v
+            cv2.rect(x, yy, fr[0] * scale, fr[1] * scale, 3)
+            cv2.sprite(x, yy, fr, scale)
+            cv2.text(x, yy + fr[1] * scale + 4, name.upper(), 2, 2)
+    path = review / 'full_props.png'
+    pngio.write_rgba(path, cv2.w, cv2.h, cv2.rgba())
+    written.append(path)
+    # GIF: heroes idle / run / attack facing S, mobs and boss idle / attack facing W
+    cells = []
+    for sid, s, m, d in chars:
+        n = m['content_px'][0]
+        dirn = 'S' if s['kind'] == 'heroes' else 'W'
+        for a in (('idle', 'run', 'attack') if s['kind'] == 'heroes' else ('idle', 'attack')):
+            fr = _row_frames(d, m, a, dirn)
+            if fr:
+                cells.append((sid, a, n, fr, assets.action_spec(a)['fps']))
+    if cells:
+        cols, cw = 6, 96 + gap
+        rows_ = []
+        x = y = 0
+        row_h = 0
+        for c in cells:
+            size = c[2] * S
+            if x + size > cols * cw:
+                x, y, row_h = 0, y + row_h + 24, 0
+            rows_.append((x, y, c))
+            x += max(size, cw) + gap
+            row_h = max(row_h, size)
+        GW, GH = cols * cw + 2 * pad + 120, y + row_h + 24 + 2 * pad
+        base = Canvas(GW, GH, [SHEET_BG, SHEET_INK, SHEET_DIM, SHEET_CELL])
+        for x, y, (sid, a, n, fr, fps) in rows_:
+            base.rect(pad + x, pad + y, n * S, n * S, 3)
+            base.text(pad + x, pad + y + n * S + 4, f'{sid} {a}'.upper(), 2, 2)
+        frames, ticks = [], 24
+        for t in range(ticks):
+            c = Canvas(GW, GH, [])
+            c.colors = base.colors
+            c.px[:] = base.px
+            for x, y, (sid, a, n, fr, fps) in rows_:
+                c.sprite(pad + x, pad + y, fr[int(t * fps / 12) % len(fr)], S)
+            frames.append(bytes(c.px))
+        if len(base.colors) > 256:
+            raise ValueError(f'GIF needs {len(base.colors)} colours, a GIF holds 256')
+        path = review / 'full_characters.gif'
+        gif(path, GW, GH, base.colors, frames, [8 if t % 3 != 2 else 9 for t in range(ticks)])
+        written.append(path)
+    return {'mode': 'offline', 'provider_requests': 0, 'written': [assets.show(x) for x in written],
+            'sha256': {assets.show(x): pixellab.sha(x.read_bytes()) for x in written if x.name.startswith('full_')}}
+
+
+# ---------------------------------------------------------------- pixel font (OFL, not generated)
+def font(p, source, out=None):
+    """Cut the Fusion Pixel 12 px zh_hans TTF (checked by SHA-256) to the tools/font_subset.py character set.
+    Needs fontTools. Writes the subset, OFL.txt (from the source folder) and font.json."""
+    spec = p['full']['font']
+    src = Path(source)
+    if pixellab.sha(src.read_bytes()) != spec['member_sha256']:
+        raise ValueError(f'source SHA-256 mismatch; take {spec["member"]} from {spec["zip_url"]}')
+    import font_subset                                    # noqa: PLC0415
+    from fontTools import subset                          # noqa: PLC0415
+    from fontTools.ttLib import TTFont                    # noqa: PLC0415
+    chars = font_subset.charset()
+    ttf = TTFont(str(src))
+    opts = subset.Options()
+    opts.layout_features = ['*']
+    opts.hinting = False
+    opts.name_IDs = ['*']
+    opts.name_languages = ['*']
+    opts.notdef_outline = True
+    sub = subset.Subsetter(opts)
+    sub.populate(unicodes=[ord(c) for c in chars])
+    sub.subset(ttf)
+    dest = Path(out or ROOT / spec['out'])
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    ttf.recalcTimestamp = False
+    ttf.save(str(dest))
+    shutil.copyfile(src.parent / 'OFL.txt', dest.parent / 'OFL.txt')
+    cmap = TTFont(str(dest)).getBestCmap()
+    info = {'schema': 1, 'card': p['card'], 'name': spec['name'], 'release': spec['release'], 'license': spec['license'],
+            'zip_url': spec['zip_url'], 'zip_sha256': spec['zip_sha256'], 'member': spec['member'],
+            'member_sha256': spec['member_sha256'], 'file': dest.name, 'sha256': pixellab.sha(dest.read_bytes()),
+            'bytes': dest.stat().st_size, 'requested': len(chars), 'cmap': len(cmap),
+            'missing_in_source': [c for c in chars if ord(c) not in cmap and not c.isspace()],
+            'charset': 'ASCII + GB2312 + every non-ASCII character in game/data/*.json and game/src/**/*.gd '
+                       '(tools/font_subset.py charset)', 'note': spec['note']}
+    pixellab.write_json(dest.parent / 'font.json', info)
+    return dict(info, mode='offline', provider_requests=0, missing_in_source=len(info['missing_in_source']))
+
+
 # ---------------------------------------------------------------- cli
+def parse_full_redo(p, items):
+    """'bruno=why' (new take of the whole character), 'bruno:attack.N=why' (rows), 'ui.panel=why' (prop)."""
+    out = {}
+    for x in items or ():
+        unit, reason = x.split('=', 1)
+        if ':' in unit:
+            sid, row = unit.split(':', 1)
+            if sid not in p['full']['subjects']:
+                raise ValueError(f'unknown character {sid!r}')
+            out.setdefault(sid, {})[row] = reason
+        elif unit in full_ids(p):
+            out[unit] = reason
+        else:
+            raise ValueError(f'unknown unit {unit!r}')
+    return out
+
+
 def main(argv=None, transport=pixellab.urllib_transport, environ=os.environ, home=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--profile', default=str(PROFILE_PATH))
     ap.add_argument('--out', default=str(SAMPLE_ROOT), help='sample tree (default art/source/pixelart/sample, committed)')
-    ap.add_argument('--ledger', help='call ledger (default <out>/../ledger.json)')
+    ap.add_argument('--full-out', default=str(FULL_ROOT), help='full set tree (default art/source/pixelart/full, committed)')
+    ap.add_argument('--ledger', help='call ledger (default <out>/../ledger.json, shared by sample and full)')
     ap.add_argument('--review', default=str(REVIEW_ROOT))
     sub = ap.add_subparsers(dest='command', required=True)
     sub.add_parser('plan')
@@ -678,35 +1255,75 @@ def main(argv=None, transport=pixellab.urllib_transport, environ=os.environ, hom
     s.add_argument('--only', help='comma list of <subject>.<size>, e.g. bruno.32,goblin.24')
     s.add_argument('--redo', action='append', metavar='SAMPLE=REASON',
                    help='new take of a sample rejected by looking, e.g. guard.32="faces right"; repeatable')
-    for name in ('process', 'sheet', 'hash', 'verify'):
+    for name in ('process', 'sheet', 'hash', 'verify', 'full-process', 'full-sheet', 'full-hash', 'full-verify'):
         sub.add_parser(name)
+    for name in ('full-plan', 'full-run'):
+        s = sub.add_parser(name)
+        s.add_argument('--only', help='comma list of subjects, kinds or groups, e.g. bruno,mobs,ui.panel,fx')
+        if name == 'full-run':
+            s.add_argument('--live', action='store_true', help='call PixelLab (needs the key file); default dry-run')
+            s.add_argument('--redo', action='append', metavar='UNIT=REASON',
+                           help='after looking: bruno=why (new take), bruno:attack.N=why (row), fx.burn=why; repeatable')
+    s = sub.add_parser('font')
+    s.add_argument('--source', required=True, help=' the zh_hans TTF from the Fusion Pixel 12px proportional zip')
     a = ap.parse_args(argv)
     p = load_profile(a.profile)
     only = set(a.only.split(',')) if getattr(a, 'only', None) else None
-    redo = dict(x.split('=', 1) for x in a.redo) if getattr(a, 'redo', None) else None
-    for sel in (only, set(redo or ())):
-        if sel and not sel <= set(keys(p)):
-            ap.error(f'unknown samples {sorted(sel - set(keys(p)))}; have {keys(p)}')
+    full_cmd = a.command.startswith('full-')
+    if full_cmd:
+        try:
+            redo = parse_full_redo(p, getattr(a, 'redo', None))
+        except ValueError as e:
+            ap.error(str(e))
+        if only and not full_ids(p, only):
+            ap.error(f'--only {sorted(only)} matches nothing; have {full_ids(p)}')
+    else:
+        redo = dict(x.split('=', 1) for x in a.redo) if getattr(a, 'redo', None) else None
+        for sel in (only, set(redo or ())):
+            if sel and not sel <= set(keys(p)):
+                ap.error(f'unknown samples {sorted(sel - set(keys(p)))}; have {keys(p)}')
     ledger_path = Path(a.ledger) if a.ledger else Path(a.out).parent / 'ledger.json'
     if a.command == 'plan' or (a.command == 'sample' and not a.live):
         ledger = PhaseLedger(ledger_path, p, 'sample') if ledger_path.is_file() else None
         result = plan(p, set(redo) if redo else only, ledger)
-    elif a.command == 'sample':
+    elif a.command == 'full-plan' or (a.command == 'full-run' and not a.live):
+        ledger = pixellab.Ledger(ledger_path, char_profile(p, next(iter(p['full']['subjects'])))) \
+            if ledger_path.is_file() else None
+        result = full_plan(p, set(redo) if redo else only, ledger)
+    elif a.command in ('sample', 'full-run'):
         key, source = pixellab.resolve_key(p, environ, home)
         if not key:
             ap.error(f'缺密钥 / missing API key: {source}; nothing was sent. Omit --live for the dry-run plan.')
-        result = sample_live(p, key, a.out, ledger_path, only, transport, key_source=source, redo=redo)
+        if a.command == 'sample':
+            result = sample_live(p, key, a.out, ledger_path, only, transport, key_source=source, redo=redo)
+        else:
+            result = full_live(p, key, a.full_out, ledger_path, only, redo, transport, key_source=source)
     elif a.command == 'process':
         result = process(p, a.out, ledger_path)
     elif a.command == 'sheet':
         result = sheet(p, a.out, a.review)
     elif a.command == 'hash':
         result = write_hashes(a.out)
-    else:
+    elif a.command == 'verify':
         result = verify(a.out, ledger_path)
+    elif a.command == 'full-process':
+        result = full_process(p, a.full_out, ledger_path)
+    elif a.command == 'full-sheet':
+        result = full_sheet(p, a.full_out, Path(a.review) / 'full')
+    elif a.command == 'full-hash':
+        result = write_hashes(a.full_out)
+    elif a.command == 'full-verify':
+        result = verify(a.full_out, ledger_path)
+    else:
+        try:
+            result = font(p, a.source)
+        except ValueError as e:
+            ap.error(str(e))
     print(json.dumps(result, indent=2, ensure_ascii=False, default=str))
-    if a.command == 'sample' and a.live:
+    if a.command in ('sample', 'full-run') and getattr(a, 'live', False):
         return {'done': 0, 'budget_stop': 3, 'low_credit': 3}.get(result.get('status'), 1)
+    if a.command == 'full-process':
+        return 0 if all(v['ok'] for g in ('characters', 'props') for v in result[g].values()) else 1
     return 0 if result.get('ok', True) else 1
 
 

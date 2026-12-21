@@ -1,0 +1,23 @@
+{
+ "effect_id": "31692f8b-8faf-4edb-820c-7f954b453761",
+ "name": "kestrel-shield_spin",
+ "message": "A 32x32 round blue shield with a 2-pixel gold rim, spinning in place as a seamless 8-frame loop (it turns edge-on and back). Flat blue with no glow, no anti-aliasing, transparent background. I left out a sparkle because it cluttered the shield at this size; the spin speed is set by the frame rate (12 fps).",
+ "canvas": {
+  "h": 32,
+  "w": 32
+ },
+ "frames": 8,
+ "fps": 12,
+ "loop": true,
+ "anchor": {
+  "x": 16,
+  "y": 16,
+  "kind": "origin"
+ },
+ "parts": [],
+ "files": {
+  "kestrel-shield-spin.gif": "https://api.pixellab.ai/mcp/pixel-tools/9135792e-5eab-4f20-a48d-d7f29f46ae80/kestrel-shield-spin.gif",
+  "kestrel-shield-spin.png": "https://api.pixellab.ai/mcp/pixel-tools/9135792e-5eab-4f20-a48d-d7f29f46ae80/kestrel-shield-spin.png",
+  "kestrel-shield-spin.json": "https://api.pixellab.ai/mcp/pixel-tools/9135792e-5eab-4f20-a48d-d7f29f46ae80/kestrel-shield-spin.json"
+ }
+}

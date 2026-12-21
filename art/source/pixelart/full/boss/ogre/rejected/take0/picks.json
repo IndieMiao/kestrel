@@ -1,0 +1,42 @@
+{
+ "hit.W": {
+  "dir": "hit_W_a0",
+  "ledger_ids": [
+   "ogre-0252",
+   "ogre-0257"
+  ],
+  "animator": "text"
+ },
+ "cast.W": {
+  "dir": "cast_W_a0",
+  "ledger_ids": [
+   "ogre-0253",
+   "ogre-0258"
+  ],
+  "animator": "text"
+ },
+ "idle.W": {
+  "dir": "idle_W_a0",
+  "ledger_ids": [
+   "ogre-0254",
+   "ogre-0261"
+  ],
+  "animator": "text"
+ },
+ "attack.W": {
+  "dir": "attack_W_a0",
+  "ledger_ids": [
+   "ogre-0255",
+   "ogre-0259"
+  ],
+  "animator": "text"
+ },
+ "down.W": {
+  "dir": "down_W_a0",
+  "ledger_ids": [
+   "ogre-0256",
+   "ogre-0260"
+  ],
+  "animator": "text"
+ }
+}

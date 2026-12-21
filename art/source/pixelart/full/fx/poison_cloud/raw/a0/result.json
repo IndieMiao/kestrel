@@ -1,0 +1,25 @@
+{
+ "effect_id": "9c2ca2b3-fd31-41ff-af85-8b32b39c36e6",
+ "name": "kestrel-poison_cloud",
+ "message": "A looping 48x48 green poison cloud: a chunky four-tone green puff with bubbles rising and popping and bright specks on top. It is scaled to sit inside the canvas; the cloud drifts a few pixels as it loops and may come close to the border. The speed, colour, amount and thickness sliders on the page will adjust it.",
+ "canvas": {
+  "h": 48,
+  "w": 48
+ },
+ "frames": 20,
+ "fps": 12,
+ "loop": true,
+ "anchor": {
+  "x": 24,
+  "y": 24,
+  "kind": "origin"
+ },
+ "parts": [
+  "poison_cloud"
+ ],
+ "files": {
+  "kestrel-poison-cloud.gif": "https://api.pixellab.ai/mcp/pixel-tools/c15a6383-fc24-4ae5-8528-94d9318c0909/kestrel-poison-cloud.gif",
+  "kestrel-poison-cloud.png": "https://api.pixellab.ai/mcp/pixel-tools/c15a6383-fc24-4ae5-8528-94d9318c0909/kestrel-poison-cloud.png",
+  "kestrel-poison-cloud.json": "https://api.pixellab.ai/mcp/pixel-tools/c15a6383-fc24-4ae5-8528-94d9318c0909/kestrel-poison-cloud.json"
+ }
+}

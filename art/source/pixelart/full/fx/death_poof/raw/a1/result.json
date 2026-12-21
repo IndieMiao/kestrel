@@ -1,0 +1,23 @@
+{
+ "effect_id": "e3c45811-06aa-4036-8eed-a3880bba6f19",
+ "name": "kestrel-death_poof",
+ "message": "A 32x32 chunky smoke puff: a round white-to-light-grey cloud that starts as a small bright core, swells to about 16 px across, then breaks up and fades over about half a second on a transparent background, with no glow. The Intensity and Size sliders are the ones to try; the last frame is a clean empty end.",
+ "canvas": {
+  "h": 32,
+  "w": 32
+ },
+ "frames": 6,
+ "fps": 12,
+ "loop": false,
+ "anchor": {
+  "x": 16,
+  "y": 16,
+  "kind": "origin"
+ },
+ "parts": [],
+ "files": {
+  "kestrel-death-poof.gif": "https://api.pixellab.ai/mcp/pixel-tools/d8adec33-8df0-4d04-b79e-323c3cd147a1/kestrel-death-poof.gif",
+  "kestrel-death-poof.png": "https://api.pixellab.ai/mcp/pixel-tools/d8adec33-8df0-4d04-b79e-323c3cd147a1/kestrel-death-poof.png",
+  "kestrel-death-poof.json": "https://api.pixellab.ai/mcp/pixel-tools/d8adec33-8df0-4d04-b79e-323c3cd147a1/kestrel-death-poof.json"
+ }
+}

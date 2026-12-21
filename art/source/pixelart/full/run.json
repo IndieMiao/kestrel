@@ -1,0 +1,688 @@
+{
+ "runs": [
+  {
+   "mode": "live",
+   "phase": "full",
+   "started_at": "2026-12-21T03:29:37Z",
+   "key_source": "default file ~/.config/kestrel/pixellab-api-key",
+   "units": [
+    "goblin",
+    "backgrounds.pine_01",
+    "ui.icon_gold",
+    "fx.hit_slash"
+   ],
+   "redo": null,
+   "apicheck": {
+    "mode": "public_spec",
+    "provider_requests": 0,
+    "spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+    "ok": true,
+    "problems": []
+   },
+   "estimate_usd": 0.224,
+   "balance_before": {
+    "credits_usd": 2.1651182876163,
+    "subscription": {
+     "status": "active",
+     "plan": "Tier 1: Pixel Apprentice",
+     "generations": 1966.0,
+     "total": 2000.0
+    }
+   },
+   "characters": {
+    "goblin": {
+     "status": "done",
+     "validate_ok": true,
+     "errors": 0,
+     "error_codes": {},
+     "error": null,
+     "row_errors": null,
+     "content_retries": {},
+     "redo_reasons": null
+    }
+   },
+   "props_done": [
+    "backgrounds.pine_01",
+    "fx.hit_slash",
+    "ui.icon_gold"
+   ],
+   "props_errors": null,
+   "error": null,
+   "status": "done",
+   "balance_after": {
+    "credits_usd": 2.1651182876163,
+    "subscription": {
+     "status": "active",
+     "plan": "Tier 1: Pixel Apprentice",
+     "generations": 1958.0,
+     "total": 2000.0
+    }
+   },
+   "finished_at": "2026-12-21T03:31:18Z",
+   "elapsed_s": 101.63,
+   "provider_requests": 11,
+   "spent_usd_total": 0.336,
+   "full_spent_usd": 0.064
+  },
+  {
+   "mode": "live",
+   "phase": "full",
+   "started_at": "2026-12-21T03:31:56Z",
+   "key_source": "default file ~/.config/kestrel/pixellab-api-key",
+   "units": [
+    "bruno",
+    "penny",
+    "nick",
+    "astra",
+    "goblin",
+    "guard",
+    "archer",
+    "runner",
+    "shaman",
+    "bomber",
+    "ogre",
+    "backgrounds.pine_01",
+    "backgrounds.pine_02",
+    "backgrounds.pine_03",
+    "ui.panel",
+    "ui.button",
+    "ui.button_pressed",
+    "ui.banner",
+    "ui.slot",
+    "ui.bar_frame",
+    "ui.card",
+    "ui.icon_gold",
+    "ui.icon_ticket",
+    "ui.icon_star",
+    "ui.icon_heart",
+    "ui.icon_sword",
+    "ui.icon_shield",
+    "ui.icon_bolt",
+    "ui.icon_bomb",
+    "ui.icon_skull",
+    "ui.icon_xp",
+    "ui.icon_anvil",
+    "ui.icon_talent",
+    "ui.icon_lock",
+    "ui.icon_pause",
+    "ui.icon_clock",
+    "ui.icon_tavern",
+    "ui.icon_chest",
+    "projectiles.arrow",
+    "projectiles.bomb",
+    "projectiles.keg",
+    "projectiles.hex_orb",
+    "projectiles.rivet",
+    "fx.hit_slash",
+    "fx.hit_impact",
+    "fx.hit_crit",
+    "fx.shield_spin",
+    "fx.guard_bubble",
+    "fx.bomb_blast",
+    "fx.fuse_spark",
+    "fx.arc_bolt",
+    "fx.arc_spark",
+    "fx.hammer_strike",
+    "fx.aftershock_ring",
+    "fx.freeze_burst",
+    "fx.burn",
+    "fx.poison_cloud",
+    "fx.heal_up",
+    "fx.level_up",
+    "fx.death_poof",
+    "fx.spawn_portal",
+    "fx.coin_burst",
+    "fx.boss_slam",
+    "fx.warn_ring"
+   ],
+   "redo": null,
+   "apicheck": {
+    "mode": "public_spec",
+    "provider_requests": 0,
+    "spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+    "ok": true,
+    "problems": []
+   },
+   "estimate_usd": 2.954,
+   "balance_before": {
+    "credits_usd": 2.1651182876163,
+    "subscription": {
+     "status": "active",
+     "plan": "Tier 1: Pixel Apprentice",
+     "generations": 1958.0,
+     "total": 2000.0
+    }
+   },
+   "characters": {
+    "bruno": {
+     "status": "done",
+     "validate_ok": true,
+     "errors": 0,
+     "error_codes": {},
+     "error": null,
+     "row_errors": null,
+     "content_retries": {
+      "idle.SE": [
+       {
+        "attempt": 1,
+        "kept": true
+       }
+      ],
+      "run.W": [
+       {
+        "attempt": 1,
+        "kept": true
+       }
+      ]
+     },
+     "redo_reasons": null
+    },
+    "penny": {
+     "status": "done",
+     "validate_ok": false,
+     "errors": 2,
+     "error_codes": {
+      "edge_pixels": 2
+     },
+     "error": null,
+     "row_errors": null,
+     "content_retries": {
+      "down.SW": [
+       {
+        "attempt": 1,
+        "kept": false
+       }
+      ],
+      "idle.N": [
+       {
+        "attempt": 1,
+        "kept": true
+       }
+      ],
+      "idle.NE": [
+       {
+        "attempt": 1,
+        "kept": true
+       }
+      ],
+      "run.N": [
+       {
+        "attempt": 1,
+        "kept": true
+       }
+      ],
+      "run.NE": [
+       {
+        "attempt": 1,
+        "kept": true
+       }
+      ]
+     },
+     "redo_reasons": null
+    },
+    "nick": {
+     "status": "done",
+     "validate_ok": false,
+     "errors": 1,
+     "error_codes": {
+      "duplicate_frame": 1
+     },
+     "error": null,
+     "row_errors": null,
+     "content_retries": {
+      "down.N": [
+       {
+        "attempt": 1,
+        "kept": true
+       }
+      ],
+      "down.NE": [
+       {
+        "attempt": 1,
+        "kept": false
+       }
+      ],
+      "down.S": [
+       {
+        "attempt": 1,
+        "kept": true
+       }
+      ],
+      "run.S": [
+       {
+        "attempt": 1,
+        "kept": true
+       }
+      ]
+     },
+     "redo_reasons": null
+    },
+    "astra": {
+     "status": "done",
+     "validate_ok": true,
+     "errors": 0,
+     "error_codes": {},
+     "error": null,
+     "row_errors": null,
+     "content_retries": {
+      "down.SW": [
+       {
+        "attempt": 1,
+        "kept": true
+       }
+      ],
+      "down.W": [
+       {
+        "attempt": 1,
+        "kept": true
+       }
+      ],
+      "hit.E": [
+       {
+        "attempt": 1,
+        "kept": true
+       }
+      ]
+     },
+     "redo_reasons": null
+    },
+    "goblin": {
+     "status": "done",
+     "validate_ok": true,
+     "errors": 0,
+     "error_codes": {},
+     "error": null,
+     "row_errors": null,
+     "content_retries": {},
+     "redo_reasons": null
+    },
+    "guard": {
+     "status": "done",
+     "validate_ok": true,
+     "errors": 0,
+     "error_codes": {},
+     "error": null,
+     "row_errors": null,
+     "content_retries": {
+      "attack.W": [
+       {
+        "attempt": 1,
+        "kept": true
+       }
+      ]
+     },
+     "redo_reasons": null
+    },
+    "archer": {
+     "status": "done",
+     "validate_ok": true,
+     "errors": 0,
+     "error_codes": {},
+     "error": null,
+     "row_errors": null,
+     "content_retries": {},
+     "redo_reasons": null
+    },
+    "runner": {
+     "status": "done",
+     "validate_ok": true,
+     "errors": 0,
+     "error_codes": {},
+     "error": null,
+     "row_errors": null,
+     "content_retries": {},
+     "redo_reasons": null
+    },
+    "shaman": {
+     "status": "done",
+     "validate_ok": true,
+     "errors": 0,
+     "error_codes": {},
+     "error": null,
+     "row_errors": null,
+     "content_retries": {},
+     "redo_reasons": null
+    },
+    "bomber": {
+     "status": "done",
+     "validate_ok": true,
+     "errors": 0,
+     "error_codes": {},
+     "error": null,
+     "row_errors": null,
+     "content_retries": {},
+     "redo_reasons": null
+    },
+    "ogre": {
+     "status": "done",
+     "validate_ok": false,
+     "errors": 26,
+     "error_codes": {
+      "edge_pixels": 26
+     },
+     "error": null,
+     "row_errors": null,
+     "content_retries": {
+      "attack.W": [
+       {
+        "attempt": 1,
+        "kept": false
+       }
+      ],
+      "cast.W": [
+       {
+        "attempt": 1,
+        "kept": false
+       }
+      ],
+      "down.W": [
+       {
+        "attempt": 1,
+        "kept": false
+       }
+      ],
+      "hit.W": [
+       {
+        "attempt": 1,
+        "kept": false
+       }
+      ],
+      "idle.W": [
+       {
+        "attempt": 1,
+        "kept": false
+       }
+      ]
+     },
+     "redo_reasons": null
+    }
+   },
+   "props_done": [
+    "backgrounds.pine_01",
+    "backgrounds.pine_02",
+    "backgrounds.pine_03",
+    "fx.aftershock_ring",
+    "fx.arc_bolt",
+    "fx.arc_spark",
+    "fx.bomb_blast",
+    "fx.boss_slam",
+    "fx.burn",
+    "fx.coin_burst",
+    "fx.death_poof",
+    "fx.freeze_burst",
+    "fx.fuse_spark",
+    "fx.guard_bubble",
+    "fx.hammer_strike",
+    "fx.heal_up",
+    "fx.hit_crit",
+    "fx.hit_impact",
+    "fx.hit_slash",
+    "fx.level_up",
+    "fx.poison_cloud",
+    "fx.shield_spin",
+    "fx.spawn_portal",
+    "fx.warn_ring",
+    "projectiles.arrow",
+    "projectiles.bomb",
+    "projectiles.hex_orb",
+    "projectiles.keg",
+    "projectiles.rivet",
+    "ui.banner",
+    "ui.bar_frame",
+    "ui.button",
+    "ui.button_pressed",
+    "ui.card",
+    "ui.icon_anvil",
+    "ui.icon_bolt",
+    "ui.icon_bomb",
+    "ui.icon_chest",
+    "ui.icon_clock",
+    "ui.icon_gold",
+    "ui.icon_heart",
+    "ui.icon_lock",
+    "ui.icon_pause",
+    "ui.icon_shield",
+    "ui.icon_skull",
+    "ui.icon_star",
+    "ui.icon_sword",
+    "ui.icon_talent",
+    "ui.icon_tavern",
+    "ui.icon_ticket",
+    "ui.icon_xp",
+    "ui.panel",
+    "ui.slot"
+   ],
+   "props_errors": null,
+   "error": null,
+   "status": "done",
+   "balance_after": {
+    "credits_usd": 2.1651182876163,
+    "subscription": {
+     "status": "active",
+     "plan": "Tier 1: Pixel Apprentice",
+     "generations": 1684.9715830625,
+     "total": 2000.0
+    }
+   },
+   "finished_at": "2026-12-21T04:13:18Z",
+   "elapsed_s": 2481.99,
+   "provider_requests": 198,
+   "spent_usd_total": 2.520227,
+   "full_spent_usd": 2.248227
+  },
+  {
+   "mode": "live",
+   "phase": "full",
+   "started_at": "2026-12-21T04:14:54Z",
+   "key_source": "default file ~/.config/kestrel/pixellab-api-key",
+   "units": [
+    "penny",
+    "nick",
+    "ogre",
+    "ui.button_pressed",
+    "ui.icon_ticket",
+    "fx.hit_slash",
+    "fx.hammer_strike",
+    "fx.death_poof",
+    "fx.coin_burst"
+   ],
+   "redo": {
+    "ogre": "锤头被 60 格画布左边切掉（26 帧贴边）",
+    "penny": {
+     "idle.N": "马尾贴画布边",
+     "down.SW": "倒地最后一帧贴画布边"
+    },
+    "nick": {
+     "down.NE": "倒地最后两帧完全相同"
+    },
+    "ui.button_pressed": "画成了几块拼贴，不是单个按钮",
+    "ui.icon_ticket": "像一张脸，看不出是票",
+    "fx.hit_slash": "太小太散，看不清",
+    "fx.hammer_strike": "只有一条细线",
+    "fx.death_poof": "像一块石头，不像烟",
+    "fx.coin_burst": "金币太小"
+   },
+   "apicheck": {
+    "mode": "public_spec",
+    "provider_requests": 0,
+    "spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+    "ok": true,
+    "problems": []
+   },
+   "estimate_usd": 0.97,
+   "balance_before": {
+    "credits_usd": 2.1651182876163,
+    "subscription": {
+     "status": "active",
+     "plan": "Tier 1: Pixel Apprentice",
+     "generations": 1684.9715830625,
+     "total": 2000.0
+    }
+   },
+   "characters": {
+    "penny": {
+     "status": "done",
+     "validate_ok": false,
+     "errors": 1,
+     "error_codes": {
+      "edge_pixels": 1
+     },
+     "error": null,
+     "row_errors": null,
+     "content_retries": {
+      "down.SW": [
+       {
+        "attempt": 1,
+        "kept": true
+       }
+      ],
+      "idle.N": [
+       {
+        "attempt": 1,
+        "kept": true
+       },
+       {
+        "attempt": 2,
+        "kept": false
+       }
+      ]
+     },
+     "redo_reasons": {
+      "idle.N": "马尾贴画布边",
+      "down.SW": "倒地最后一帧贴画布边"
+     }
+    },
+    "nick": {
+     "status": "done",
+     "validate_ok": true,
+     "errors": 0,
+     "error_codes": {},
+     "error": null,
+     "row_errors": null,
+     "content_retries": {
+      "down.NE": [
+       {
+        "attempt": 1,
+        "kept": true
+       }
+      ]
+     },
+     "redo_reasons": {
+      "down.NE": "倒地最后两帧完全相同"
+     }
+    },
+    "ogre": {
+     "status": "done",
+     "validate_ok": true,
+     "errors": 0,
+     "error_codes": {},
+     "error": null,
+     "row_errors": null,
+     "content_retries": {},
+     "redo_reasons": null
+    }
+   },
+   "props_done": [
+    "fx.coin_burst",
+    "fx.death_poof",
+    "fx.hammer_strike",
+    "fx.hit_slash",
+    "ui.button_pressed",
+    "ui.icon_ticket"
+   ],
+   "props_errors": null,
+   "error": null,
+   "status": "done",
+   "balance_after": {
+    "credits_usd": 2.1651182876163,
+    "subscription": {
+     "status": "active",
+     "plan": "Tier 1: Pixel Apprentice",
+     "generations": 1667.662516645833,
+     "total": 2000.0
+    }
+   },
+   "finished_at": "2026-12-21T04:18:54Z",
+   "elapsed_s": 240.2,
+   "provider_requests": 42,
+   "spent_usd_total": 2.658699,
+   "full_spent_usd": 2.386699
+  },
+  {
+   "mode": "live",
+   "phase": "full",
+   "started_at": "2026-12-21T04:19:13Z",
+   "key_source": "default file ~/.config/kestrel/pixellab-api-key",
+   "units": [
+    "penny"
+   ],
+   "redo": {
+    "penny": {
+     "idle.N": "马尾在第 4 帧贴画布上边"
+    }
+   },
+   "apicheck": {
+    "mode": "public_spec",
+    "provider_requests": 0,
+    "spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+    "ok": true,
+    "problems": []
+   },
+   "estimate_usd": 0.432,
+   "balance_before": {
+    "credits_usd": 2.1651182876163,
+    "subscription": {
+     "status": "active",
+     "plan": "Tier 1: Pixel Apprentice",
+     "generations": 1667.662516645833,
+     "total": 2000.0
+    }
+   },
+   "characters": {
+    "penny": {
+     "status": "done",
+     "validate_ok": false,
+     "errors": 1,
+     "error_codes": {
+      "edge_pixels": 1
+     },
+     "error": null,
+     "row_errors": null,
+     "content_retries": {
+      "idle.N": [
+       {
+        "attempt": 1,
+        "kept": false
+       },
+       {
+        "attempt": 2,
+        "kept": false
+       }
+      ]
+     },
+     "redo_reasons": {
+      "idle.N": "马尾在第 4 帧贴画布上边"
+     }
+    }
+   },
+   "props_done": [],
+   "props_errors": null,
+   "error": null,
+   "status": "done",
+   "balance_after": {
+    "credits_usd": 2.1651182876163,
+    "subscription": {
+     "status": "active",
+     "plan": "Tier 1: Pixel Apprentice",
+     "generations": 1665.662516645833,
+     "total": 2000.0
+    }
+   },
+   "finished_at": "2026-12-21T04:20:08Z",
+   "elapsed_s": 55.3,
+   "provider_requests": 2,
+   "spent_usd_total": 2.674699,
+   "full_spent_usd": 2.402699
+  }
+ ]
+}

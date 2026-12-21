@@ -1,0 +1,23 @@
+{
+ "effect_id": "992b2b27-9f29-4e88-8ec1-106ed7499641",
+ "name": "kestrel-hit_slash",
+ "message": "A 32x32 hit spark: a white-to-yellow slash arc sweeps across the upper left, with a bright white core and four short yellow rays at the impact point, and a few sparks scatter and fade. It is a 6-frame one-shot on a transparent-style canvas, four colours, hard pixels, no glow. If you want it bigger or quicker, try the arc and ray lengths or the timing.",
+ "canvas": {
+  "h": 32,
+  "w": 32
+ },
+ "frames": 6,
+ "fps": 9,
+ "loop": false,
+ "anchor": {
+  "x": 16,
+  "y": 16,
+  "kind": "origin"
+ },
+ "parts": [],
+ "files": {
+  "kestrel-hit-slash.gif": "https://api.pixellab.ai/mcp/pixel-tools/dd0ca8f8-1228-4eae-968a-11cf8a0ae707/kestrel-hit-slash.gif",
+  "kestrel-hit-slash.png": "https://api.pixellab.ai/mcp/pixel-tools/dd0ca8f8-1228-4eae-968a-11cf8a0ae707/kestrel-hit-slash.png",
+  "kestrel-hit-slash.json": "https://api.pixellab.ai/mcp/pixel-tools/dd0ca8f8-1228-4eae-968a-11cf8a0ae707/kestrel-hit-slash.json"
+ }
+}

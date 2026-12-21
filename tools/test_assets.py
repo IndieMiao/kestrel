@@ -405,6 +405,129 @@ class Pipeline(unittest.TestCase):
         self.assertFalse(out.exists())
 
 
+GREEN, INK = (0x5a, 0xa8, 0x3c), (0x14, 0x0c, 0x1c)
+PALETTE = ['#5aa83c', '#140c1c', '#f2ece4']
+
+
+def pixel_frame(n, k, ground):
+    """n x n palette figure: body x n/2-4 .. n/2+3, feet on row ground-1, one ink marker that moves with k."""
+    px = bytearray(n * n * 4)
+    for y in range(ground - 20, ground):
+        for x in range(n // 2 - 4, n // 2 + 4):
+            px[(y * n + x) * 4:(y * n + x) * 4 + 4] = bytes(GREEN + (255,))
+    x, y = n // 2 - 3 + k % 6, ground - 18 + k // 6
+    px[(y * n + x) * 4:(y * n + x) * 4 + 4] = bytes(INK + (255,))
+    return px
+
+
+class PixelRoutes(unittest.TestCase):
+    """KES-C-36: pixel32 / pixel64 routes with their own anchor, mob and boss subjects, palette checks, props."""
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp(prefix='kes-pixel-'))
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def mob(self, sid='goblin', route='pixel32', kind='mob'):
+        n = assets.CONTRACT['routes'][route]['content_px'][0]
+        ground = round(assets.route_anchor(route)[1] * n)
+        (self.dir / 'frames').mkdir(exist_ok=True)
+        acts, k0 = [], 0
+        for action in ('idle', 'attack', 'hit', 'down'):
+            spec = assets.action_spec(action)
+            names = []
+            for k in range(spec['frames']):
+                name = f'{action}_W_{k + 1:02d}.png'
+                pngio.write_rgba(self.dir / 'frames' / name, n, n, pixel_frame(n, k0 + k, ground))
+                names.append(name)
+            k0 += spec['frames']
+            acts.append({'asset_id': f'{kind}.{sid}.{action}.{route}.v001', 'action': action,
+                         'frame_count_per_view': spec['frames'], 'fps': spec['fps'], 'loop': spec['loop'],
+                         'contact_frame': spec.get('contact_frame'), 'rows': [{'dir': 'W', 'frames': names}]})
+        m = {'schema': 1, 'hero': sid, 'route': route, 'directions': ['W'], 'content_px': [n, n],
+             'padding_px': assets.CONTRACT['padding_px'], 'anchor': assets.route_anchor(route), 'frames_root': 'frames',
+             'palette': {'name': 't', 'colors': PALETTE, 'alpha_cut': 128}, 'assets': acts}
+        path = self.dir / 'manifest.json'
+        path.write_text(json.dumps(m))
+        return path, m
+
+    def check(self, path):
+        return assets.run_validate(path, directions=['W'], actions=['idle', 'attack', 'hit', 'down'])[0]
+
+    def test_routes(self):
+        r = assets.CONTRACT['routes']
+        self.assertEqual((r['pixel32']['content_px'], r['pixel64']['content_px']), ([32, 32], [64, 64]))
+        self.assertEqual(assets.route_anchor('pixel32'), [0.5, 0.94])
+        self.assertEqual(assets.route_anchor('pixel'), assets.CONTRACT['anchor'])
+        self.assertEqual(assets.action_spec('cast'), {'frames': 8, 'fps': 12, 'loop': False})
+        self.assertTrue({'goblin', 'guard', 'archer', 'runner', 'ogre'} <= set(assets.MOBS))
+
+    def test_mob_subset_is_valid(self):
+        path, _ = self.mob()
+        rep = self.check(path)
+        self.assertEqual(rep.errors, [], codes(rep))
+        self.assertEqual(rep.frames_checked, 26)
+
+    def test_boss_route(self):
+        path, _ = self.mob('ogre', 'pixel64', 'boss')
+        self.assertEqual(self.check(path).errors, [])
+
+    def test_global_anchor_rejected_on_pixel32(self):
+        path, m = self.mob()
+        m['anchor'] = assets.CONTRACT['anchor']
+        path.write_text(json.dumps(m))
+        self.assertIn('anchor_contract', [c for c, _, _ in codes(self.check(path))])
+
+    def test_unknown_subject_and_kind_prefix(self):
+        path, m = self.mob()
+        m['hero'] = 'dragon'
+        m['assets'][0]['asset_id'] = 'npc.dragon.idle.pixel32.v001'
+        path.write_text(json.dumps(m))
+        got = [c for c, _, _ in codes(self.check(path))]
+        self.assertIn('hero_unknown', got)
+        self.assertIn('asset_id', got)
+
+    def test_palette_and_alpha(self):
+        path, _ = self.mob()
+        f = self.dir / 'frames' / 'idle_W_02.png'
+        w, h, px = pngio.read_rgba(f)
+        o = (24 * w + 15) * 4
+        px[o:o + 4] = bytes((1, 2, 3, 255))
+        o = (24 * w + 16) * 4
+        px[o + 3] = 100
+        pngio.write_rgba(f, w, h, px)
+        got = {(c, fld) for c, fld, _ in codes(self.check(path))}
+        self.assertEqual(got, {('off_palette', 'assets[0].rows[0].frames[1]'),
+                               ('alpha_not_binary', 'assets[0].rows[0].frames[1]')})
+
+    def props(self, items):
+        m = {'schema': 1, 'kind': 'kestrel.pixel_props', 'palette': {'colors': PALETTE}, 'items': items}
+        path = self.dir / 'props.json'
+        path.write_text(json.dumps(m))
+        return assets.run_validate_props(path)
+
+    def test_props(self):
+        opaque = bytes(GREEN + (255,)) * (8 * 6)
+        pngio.write_rgba(self.dir / 'bg.png', 8, 6, opaque)
+        pngio.write_rgba(self.dir / 'icon.png', 8, 8, bytes(GREEN + (255,)) * 64)
+        holed = bytearray(opaque)
+        holed[3] = 0
+        pngio.write_rgba(self.dir / 'hole.png', 8, 6, holed)
+        for k in range(3):
+            pngio.write_rgba(self.dir / f'fx_{k}.png', 32, 32, pixel_frame(32, k % 2, 28))
+        r = self.props([{'id': 'bg', 'file': 'bg.png', 'size': [8, 6], 'opaque': True},
+                        {'id': 'icon', 'file': 'icon.png', 'size': [8, 8]},
+                        {'id': 'fx', 'frames': ['fx_0.png', 'fx_1.png', 'fx_2.png'], 'size': [32, 32]}])
+        self.assertTrue(r['ok'], r['errors'])
+        self.assertEqual((r['items_checked'], r['frames_checked'], r['provider_requests']), (3, 5, 0))
+        self.assertEqual(sorted({w['code'] for w in r['warnings']}), ['duplicate_frame', 'edge_pixels'])
+        r = self.props([{'id': 'bg', 'file': 'hole.png', 'size': [8, 6], 'opaque': True},
+                        {'id': 'icon', 'file': 'icon.png', 'size': [16, 16]},
+                        {'id': 'gone', 'file': 'nope.png'}])
+        self.assertEqual(sorted(e['code'] for e in r['errors']), ['background_hole', 'frame_size', 'missing_frame'])
+
+
 class Cli(unittest.TestCase):
     def run_cli(self, *args):
         env = {k: v for k, v in os.environ.items() if not k.endswith(('_KEY', '_TOKEN', '_SECRET'))}

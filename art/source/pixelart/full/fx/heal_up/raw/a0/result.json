@@ -1,0 +1,23 @@
+{
+ "effect_id": "51cd78f5-9e78-431e-9d56-bef945583ec1",
+ "name": "kestrel-heal_up",
+ "message": "A 32x32 looping heal effect: green plus signs and pale sparkles drift up from the bottom, with a few-colour green ramp and crisp pixels on a transparent background. Try the Speed or Count sliders to make the rise quicker or busier.",
+ "canvas": {
+  "h": 32,
+  "w": 32
+ },
+ "frames": 16,
+ "fps": 12,
+ "loop": true,
+ "anchor": {
+  "x": 16,
+  "y": 16,
+  "kind": "origin"
+ },
+ "parts": [],
+ "files": {
+  "kestrel-heal-up.gif": "https://api.pixellab.ai/mcp/pixel-tools/4742c30f-8410-4180-99a3-ba820b42239d/kestrel-heal-up.gif",
+  "kestrel-heal-up.png": "https://api.pixellab.ai/mcp/pixel-tools/4742c30f-8410-4180-99a3-ba820b42239d/kestrel-heal-up.png",
+  "kestrel-heal-up.json": "https://api.pixellab.ai/mcp/pixel-tools/4742c30f-8410-4180-99a3-ba820b42239d/kestrel-heal-up.json"
+ }
+}

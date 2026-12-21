@@ -1,0 +1,422 @@
+{
+ "schema": 1,
+ "hero": "shaman",
+ "route": "pixel32",
+ "directions": [
+  "W"
+ ],
+ "generated_px": [
+  28,
+  28
+ ],
+ "content_px": [
+  32,
+  32
+ ],
+ "padding_px": 2,
+ "anchor": [
+  0.5,
+  0.94
+ ],
+ "frames_root": "frames",
+ "normalize": {
+  "idle.W": {
+   "shift_px": [
+    -1,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.94,
+    0.0
+   ],
+   "align": "frame",
+   "frame_shift_px": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "drift_final_px": [
+    0.59,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 7,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "idle_W_a0",
+   "animator": "text"
+  },
+  "attack.W": {
+   "shift_px": [
+    -2,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.81,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    1.81,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "attack_W_a0",
+   "animator": "text"
+  },
+  "hit.W": {
+   "shift_px": [
+    -1,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.16,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.16,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 5,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "hit_W_a0",
+   "animator": "text"
+  },
+  "down.W": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.78,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.78,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "down_W_a0",
+   "animator": "text"
+  }
+ },
+ "assets": [
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "mob.shaman.idle.pixel32.v001",
+   "action": "idle",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.shaman",
+   "frame_count_per_view": 6,
+   "fps": 8,
+   "loop": true,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    45102
+   ],
+   "prompt": [
+    "standing idle, facing left (west, side view), gentle breathing, feet planted on the same ground point, seamless loop, staff stays in its hand"
+   ],
+   "input_hash": [
+    "134135069d297799f4c3fd4b8a0b91edd9115cb09e42881882ad6d883c4f26ea"
+   ],
+   "output_hash": [
+    "717b8408015467e01fdc5ababf1db26622ab89ed87a3c3a29ca092b6deecf2c7",
+    "44cd7d59162c01ff5e6e97bc11c52e0828bf8ddbf37fb0baa86a6e44c5ff9533",
+    "25d0905cee40284d0dee0512872e210970911d754334ec1dcfe4299095f14694",
+    "33c21d169de418882649ef58234bd4c5d6a040c7da03de3a69fe5d9796ec3336",
+    "ca8e87f458604f7395ea01dcc0e7d04864e51c0ab7d6b752e3dc90571bb6f289",
+    "6306f4de21f801e052cf2096e843ed03e9d5fe3e6824b7d66cf5092bd8d7ba86",
+    "b2bb834c33d86d21ee31d4e500206f8ed8b3f837f8f95cb2720b486695cf0b89"
+   ],
+   "attempts": [
+    "shaman-0243"
+   ],
+   "actual_cost": 0.008,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "idle_W_01.png",
+      "idle_W_02.png",
+      "idle_W_03.png",
+      "idle_W_04.png",
+      "idle_W_05.png",
+      "idle_W_06.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "mob.shaman.attack.pixel32.v001",
+   "action": "attack",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.shaman",
+   "frame_count_per_view": 8,
+   "fps": 16,
+   "loop": false,
+   "contact_frame": 4,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    45103
+   ],
+   "prompt": [
+    "raises the skull staff and casts a green magic spark forward to the left, facing left (west, side view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance"
+   ],
+   "input_hash": [
+    "134135069d297799f4c3fd4b8a0b91edd9115cb09e42881882ad6d883c4f26ea"
+   ],
+   "output_hash": [
+    "717b8408015467e01fdc5ababf1db26622ab89ed87a3c3a29ca092b6deecf2c7",
+    "23e859640140a905fdbb5e5f5da955820847b132547152c81ae83e5d330790a2",
+    "568f91a0f42155e4d3ab6d4a121be4c9b1bc408d01e7b08e4fc26020e7b9e2d1",
+    "57f68daeb2f07ab8fc72307965ca3913e867f7780885d92cdeaa0881f4481e09",
+    "1ced39fbd80d9ec9d1ebb68423d31f3b2082dfb1a47b2ca125c17ac6a7591b6c",
+    "633a9f7432918aaf4de6022e48b02e33f790eb18dab21c175cf23325ab5f0999",
+    "c4e6655849afdf918a9fc44bb86a3a5bb7c8aa78cfcef7b76c4003664980e643",
+    "fbcf5951d1632cf76889f1b92350bb70f058b35f58f9840c184d5a83116552ba",
+    "7dfdb6514807aa63f821f1159ed6d6c9ed01a9a8b3c906032919117d00c5ffeb"
+   ],
+   "attempts": [
+    "shaman-0244"
+   ],
+   "actual_cost": 0.008,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "attack_W_01.png",
+      "attack_W_02.png",
+      "attack_W_03.png",
+      "attack_W_04.png",
+      "attack_W_05.png",
+      "attack_W_06.png",
+      "attack_W_07.png",
+      "attack_W_08.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "mob.shaman.hit.pixel32.v001",
+   "action": "hit",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.shaman",
+   "frame_count_per_view": 4,
+   "fps": 12,
+   "loop": false,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    45104
+   ],
+   "prompt": [
+    "flinches back from a hit, facing left (west, side view), feet planted, recovers to the stance, staff stays in its hand"
+   ],
+   "input_hash": [
+    "134135069d297799f4c3fd4b8a0b91edd9115cb09e42881882ad6d883c4f26ea"
+   ],
+   "output_hash": [
+    "717b8408015467e01fdc5ababf1db26622ab89ed87a3c3a29ca092b6deecf2c7",
+    "58d52673ba6a1310affa0a2da2e51dce15f808351f29bca965bb0e374cc613ce",
+    "8cff8c1d686682c7dda992c6425d79aeb75833a189dc605a1dbf259f883d488d",
+    "d182a6bb4c183903b90d12426a50cb42ad5859a5785a215704ee34175e82c04b",
+    "8a2682274a34540a094604376a4e6b8d51ff4b6429f44005dc199a6da47f634e"
+   ],
+   "attempts": [
+    "shaman-0242"
+   ],
+   "actual_cost": 0.008,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "hit_W_01.png",
+      "hit_W_02.png",
+      "hit_W_03.png",
+      "hit_W_04.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "mob.shaman.down.pixel32.v001",
+   "action": "down",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.shaman",
+   "frame_count_per_view": 8,
+   "fps": 12,
+   "loop": false,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    45105
+   ],
+   "prompt": [
+    "collapses and falls to the ground defeated, facing left (west, side view), ends lying still on the ground, staff stays in its hand"
+   ],
+   "input_hash": [
+    "134135069d297799f4c3fd4b8a0b91edd9115cb09e42881882ad6d883c4f26ea"
+   ],
+   "output_hash": [
+    "717b8408015467e01fdc5ababf1db26622ab89ed87a3c3a29ca092b6deecf2c7",
+    "9b286f43cb1eef59de44b2349d1d12202e665779185c4bee5e65fcf13f03be69",
+    "9af53c5100320f71327539191ea0a3b750ee769fab91d5e89c84555a54ae3e6a",
+    "517d19f7bce1cebbeeeab5f0e16474a8ad03a08f79b9149443279dc1986e8ba0",
+    "e972c6e15c222453d404eaf74f6e5f3c37967aea9288800f52892a18b15197fd",
+    "a43c79a5fc6d83d7ee6ee4919edb3abaf067b60b63e00a8ed8103d0e657f2e63",
+    "496f794b1dc5007f24cfdd46134deaf4320b6df49bbe2b4bea3bba9c1f69db6d",
+    "713559c5aaff3234491a382fbf37fd87c4983030ff7357c2dc761a81348e5919",
+    "db6879cbf724bf7cd2bbe3970710412c1ed21fca3f826dcd2cb4c1d01dead1d4"
+   ],
+   "attempts": [
+    "shaman-0245"
+   ],
+   "actual_cost": 0.008,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "down_W_01.png",
+      "down_W_02.png",
+      "down_W_03.png",
+      "down_W_04.png",
+      "down_W_05.png",
+      "down_W_06.png",
+      "down_W_07.png",
+      "down_W_08.png"
+     ]
+    }
+   ]
+  }
+ ],
+ "palette": {
+  "name": "kestrel32",
+  "colors": [
+   "#140c1c",
+   "#3b2d3f",
+   "#6b5a6e",
+   "#a89aa6",
+   "#f2ece4",
+   "#5a2e1e",
+   "#8c4a2c",
+   "#c77b45",
+   "#eab486",
+   "#ffe0b8",
+   "#6e1a26",
+   "#b4283a",
+   "#e8503c",
+   "#ff9070",
+   "#e07a1c",
+   "#f5b331",
+   "#fff07a",
+   "#c8962e",
+   "#1e3a2a",
+   "#2f6b3a",
+   "#5aa83c",
+   "#a8dc54",
+   "#1a4a5a",
+   "#2a8a8a",
+   "#5ee0d0",
+   "#1c2a6e",
+   "#2e52b8",
+   "#5a8ae8",
+   "#a0c8ff",
+   "#4a2468",
+   "#8a4ab8",
+   "#d68ae0"
+  ],
+  "alpha_cut": 128
+ }
+}
