@@ -16,6 +16,7 @@ extends SceneTree
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const Profile = preload("res://src/meta/profile.gd")
+const Progression = preload("res://src/meta/progression.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
 const ROOT := "user://k06a_test"
 const WIN := 50
@@ -109,7 +110,7 @@ func consistent(b: Dictionary, what: String):
     check(int(b.wallet.coins) == coins and int(b.xp) == xp, "%s: wallet %d / xp %d match the ledger %d / %d" % [what, b.wallet.coins, b.xp, coins, xp])
     check(b.settled.slice(b.settled.size() - runs.size()) == runs, what + ": every receipt is in the dedup list")
     var firsts: Array = b.ledger.filter(func(e): return e.first != "")
-    check(firsts.size() == (1 if Profile.first_done(b, "pine_01") else 0) and b.gear.owned.count("twin") <= 1,
+    check(firsts.size() == (1 if Profile.first_done(b, "pine_01") else 0) and Progression.total(b, "twin") <= 1,
         what + ": first clear booked at most once")
 
 # ---- tests ----
@@ -133,8 +134,12 @@ func test_eco01():
     check(m.outcome == "victory", "1-1 standing still is won (%s %s)" % [m.outcome, m.reason])
     check(m.gold == 164 and m.xp == 20 and m.first_clear == "twin" and m.first_clear_name == "双翼徽记", "ECO-01: 164 coins, 20 XP, twin badge")
     # K06b: the win also drops a normal template (booked after the badge).
-    check(f.coins() == 164 and f.xp_total() == 20 and f.profile.gear.owned[0] == "twin" and f.profile.gear.owned.count("twin") == 1
-        and f.profile.gear.owned.size() == 1 + f.receipt.drops.filter(func(d): return d.new).size(), "booked into the profile")
+    # C-33: every drop is kept as a copy, repeats included.
+    var copies := 0
+    for id in f.profile.gear.stock:
+        copies += Progression.total(f.profile, id)
+    check(f.coins() == 164 and f.xp_total() == 20 and Progression.count(f.profile, "twin", 0) == 1 and Progression.total(f.profile, "twin") == 1
+        and copies == 1 + f.receipt.drops.size(), "booked into the profile")
     check(f.receipt.run == f.run_id and f.receipt.first_key.ends_with("/pine_01/first"), "receipt keyed by run_id, first by profile/stage/first")
     var rev: int = f.profile.rev
     # Reopening the result in any way books nothing more.
@@ -152,12 +157,12 @@ func test_eco01():
     m = play(f)
     check(m.outcome == "victory" and m.gold == 164 and m.xp == 20 and m.first_clear == "" and m.first_clear_name == "",
         "new run: 164 coins, 20 XP, no badge")
-    check(f.coins() == 328 and f.xp_total() == 40 and f.profile.gear.owned.count("twin") == 1 and f.profile.ledger.size() == 2, "two wins booked")
+    check(f.coins() == 328 and f.xp_total() == 40 and Progression.total(f.profile, "twin") == 1 and f.profile.ledger.size() == 2, "two wins booked")
     # The run's own preview cannot make a second badge either.
     var fake: Dictionary = f.sim.result()
     fake.first_clear = "twin"
     var s: Dictionary = Profile.settle(f.profile, "run-other", fake, "twin", f.store.cfg)
-    check(s.receipt.first == "" and s.body.gear.owned.count("twin") == 1, "first clear decided by the profile, not the run")
+    check(s.receipt.first == "" and Progression.total(s.body, "twin") == 1, "first clear decided by the profile, not the run")
     consistent(f.profile, "ECO-01")
     # Defeat: kill and wave gold only, no XP, first clear not used up.
     var g = BattleFlow.new()
@@ -371,6 +376,7 @@ func test_migration():
     check(b.heroes.owned == {"bruno": {"stars": 1, "shards": 0}} and b.heroes.loans == {"penny": "tutorial", "nick": "tutorial", "astra": "trial"}, "owned kept, start loans for the rest")
     check(b.flags == {"tutorial_done": true} and b.ledger.is_empty() and b.ledger_v1 == [{"id": "old"}], "other flags and the old ledger kept")
     check(b.universal == {"SR": 0, "SSR": 0, "UR": 0} and b.pity.standard == [0, 0], "unused schema 1 fields kept")
+    check(b.gear.stock == {"twin": [1, 0, 0, 0, 0]} and b.gear.preset == {} and not b.gear.has("owned"), "the badge as one white copy (C-33)")
     check(b.rev == 8, "migration written as the next rev")
     check(FileAccess.get_file_as_string(dir.path_join("profile.schema1")) == text, "original schema 1 file kept once")
     check(FileAccess.get_file_as_string(dir.path_join("profile.sav")).begins_with("KESTREL-SAVE "), "main file now in the current format")
@@ -478,7 +484,7 @@ func test_kill():
         var n := int(b.wallet.coins) / 164
         check(int(b.wallet.coins) == 164 * n and int(b.xp) == 20 * n and n == int(b.rev), "kill %d: %d wins, 164 coins and 20 XP each, one rev each" % [i, n])
         var firsts: int = b.ledger.filter(func(e): return e.first != "").size()
-        check(b.gear.owned == ["twin"] and Profile.first_done(b, "pine_01") and firsts <= 1 and (firsts == 1 or n > b.ledger.size()),
+        check(b.gear.stock.keys() == ["twin"] and Progression.total(b, "twin") == 1 and Profile.first_done(b, "pine_01") and firsts <= 1 and (firsts == 1 or n > b.ledger.size()),
             "kill %d: badge once" % i)
         check(b.settled.slice(b.settled.size() - b.ledger.size()) == b.ledger.map(func(e): return e.run), "kill %d: receipts deduplicated" % i)
         last_rev = int(b.rev)

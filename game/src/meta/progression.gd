@@ -13,6 +13,13 @@ extends RefCounted
 #     The receipt is appended to body.ops.
 #   - a request ID already in body.ops returns the stored receipt and the body unchanged.
 # equip / unequip cost nothing and are idempotent, so they take no request ID.
+#
+# C-33 qualities: every gear copy has a quality (white, green, blue, purple, gold; index 0-4
+# in progression.json qualities). The profile keeps a stock of copies per template and
+# quality (gear.stock {id: [count per quality]}); drops can repeat a template and add a
+# white copy. merge turns merge_count copies of one template and quality into one copy a
+# quality higher (merge_scrap scrap fee), up to gold; dismantle turns one copy into scrap.
+# A slot holds a template; it always uses the best quality of that template in stock.
 const OPS_KEEP := 64
 
 # ---- tables ----
@@ -54,6 +61,109 @@ static func badge_stage(data: Dictionary, id: String) -> String:
             return str(s.id)
     return ""
 
+# ---- qualities (C-33) ----
+
+static func quality_count(data: Dictionary) -> int:
+    return data.progression.qualities.size()
+
+static func max_quality(data: Dictionary) -> int:
+    return quality_count(data) - 1
+
+static func quality_name(data: Dictionary, q: int) -> String:
+    var qs: Array = data.progression.qualities
+    return str(qs[q][1]) if q >= 0 and q < qs.size() else "?"
+
+static func quality_mult(data: Dictionary, q: int) -> float:
+    var m: Array = data.progression.quality_mult
+    return float(m[clampi(q, 0, m.size() - 1)])
+
+# Scrap fee to merge copies of quality q into one of quality q + 1 (-1: q is the top).
+static func merge_fee(data: Dictionary, q: int) -> int:
+    var fees: Array = data.progression.merge_scrap
+    return int(fees[q]) if q >= 0 and q < fees.size() and q < max_quality(data) else -1
+
+# "锋刃·蓝"
+static func item_name(data: Dictionary, id: String, q: int) -> String:
+    var t := gear_table(data)
+    return "%s·%s" % [t[id].name if t.has(id) else id, quality_name(data, q)]
+
+# Stock counts of a template, one per quality (zeros when none).
+static func stock_of(b: Dictionary, id: String, data: Dictionary) -> Array:
+    var out: Array = []
+    out.resize(quality_count(data))
+    out.fill(0)
+    var have = b.gear.get("stock", {}).get(id, [])
+    if have is Array:
+        for q in range(mini(have.size(), out.size())):
+            out[q] = int(have[q])
+    return out
+
+static func count(b: Dictionary, id: String, q: int) -> int:
+    var have = b.gear.get("stock", {}).get(id, [])
+    return int(have[q]) if have is Array and q >= 0 and q < have.size() else 0
+
+static func total(b: Dictionary, id: String) -> int:
+    var have = b.gear.get("stock", {}).get(id, [])
+    var n := 0
+    if have is Array:
+        for c in have:
+            n += int(c)
+    return n
+
+# Best quality of a template in stock, -1 when there is none.
+static func best_quality(b: Dictionary, id: String) -> int:
+    var have = b.gear.get("stock", {}).get(id, [])
+    if have is Array:
+        for q in range(have.size() - 1, -1, -1):
+            if int(have[q]) > 0:
+                return q
+    return -1
+
+# Templates in stock, in progression.json order (IDs this build does not know are skipped).
+static func owned_ids(b: Dictionary, data: Dictionary) -> Array:
+    return gear_ids(data).filter(func(id): return owns(b, id))
+
+# Adds k (may be negative) copies of id at quality q, in place. The row is padded to the
+# quality count (data may be {} for K06a callers: then only up to q).
+static func _add(n: Dictionary, id: String, q: int, k: int, data: Dictionary):
+    if not (n.gear.get("stock") is Dictionary):
+        n.gear.stock = {}
+    var have = n.gear.stock.get(id, [])
+    var row: Array = have.duplicate() if have is Array else []
+    var size := maxi(quality_count(data) if not data.is_empty() else 0, q + 1)
+    while row.size() < size:
+        row.append(0)
+    row[q] = int(row[q]) + k
+    n.gear.stock[id] = row
+
+# One template's effect at quality q: base (gear_fx scaled by quality_mult; for the
+# multiplier keys the distance from 1 is scaled) and extra (gear_extra, from extra_from
+# up, unscaled). Badges have no qualities above white in play and are not scaled.
+const ADD_KEYS := ["normal_add", "skill_add", "speed_add", "anchor_add", "radius_add", "break_sec"]
+const INT_KEYS := ["hp_add", "wave_heal", "wave_gold"]
+const MULT_KEYS := ["lead_cd_mult", "interval_mult"]
+
+static func gear_fx_at(data: Dictionary, id: String, q: int) -> Dictionary:
+    var p: Dictionary = data.progression
+    var base := {}
+    var extra := {}
+    if not normal_pool(data).has(id):
+        return {"base": p.gear_fx.get(id, {}).duplicate(true), "extra": extra}
+    var k := quality_mult(data, q)
+    var fx: Dictionary = p.gear_fx.get(id, {})
+    for key in fx:
+        if k == 1.0:
+            base[key] = fx[key]          # white: the table value exactly (replays stay identical)
+        elif MULT_KEYS.has(key):
+            base[key] = 1.0 - (1.0 - float(fx[key])) * k
+        elif INT_KEYS.has(key):
+            base[key] = roundi(float(fx[key]) * k)
+        else:
+            base[key] = float(fx[key]) * k
+    if q >= int(p.extra_from):
+        extra = p.get("gear_extra", {}).get(id, {}).duplicate(true)
+    return {"base": base, "extra": extra}
+
 # ---- reads ----
 
 static func level(b: Dictionary) -> int:
@@ -63,7 +173,7 @@ static func rank(b: Dictionary, id: String) -> int:
     return int(b.get("talents", {}).get(id, 0))
 
 static func owns(b: Dictionary, id: String) -> bool:
-    return b.gear.owned.has(id)
+    return total(b, id) > 0
 
 static func empty_slots(data: Dictionary) -> Dictionary:
     var out := {}
@@ -93,14 +203,20 @@ static func talent_ranks(b: Dictionary, data: Dictionary) -> Dictionary:
             out[id] = r
     return out
 
-# What a new battle starts with (BattleSim options).
+# What a new battle starts with (BattleSim options). gear_q: the quality each equipped
+# template is used at (its best copy).
 static func loadout(b: Dictionary, data: Dictionary) -> Dictionary:
-    return {"gear": equipped_ids(b, data), "talents": talent_ranks(b, data),
+    var ids := equipped_ids(b, data)
+    var gq := {}
+    for id in ids:
+        gq[id] = best_quality(b, id)
+    return {"gear": ids, "gear_q": gq, "talents": talent_ranks(b, data),
         "level": clampi(level(b), 1, int(data.progression.max_level))}
 
-static func salvage_value(b: Dictionary, data: Dictionary) -> int:
+# Scrap from dismantling one copy of quality q: (salvage + 精炼 ranks) x (q + 1).
+static func salvage_value(b: Dictionary, data: Dictionary, q := 0) -> int:
     var p: Dictionary = data.progression
-    return int(p.salvage) + rank(b, "forge") * int(p.talent_fx.forge.salvage_add)
+    return (int(p.salvage) + rank(b, "forge") * int(p.talent_fx.forge.salvage_add)) * (q + 1)
 
 static func talent_cost(b: Dictionary, data: Dictionary, id: String) -> int:
     var r := rank(b, id)
@@ -169,8 +285,75 @@ static func craft(b: Dictionary, req: String, id: String, data: Dictionary) -> D
     var n: Dictionary = b.duplicate(true)
     var cost := int(data.progression.craft_cost)
     n.wallet.scrap = int(n.wallet.scrap) - cost
-    n.gear.owned.append(id)
-    return _done(n, {"req": req, "op": "craft", "gear": id, "scrap": cost, "coins": 0, "xp": 0})
+    _add(n, id, 0, 1, data)
+    return _done(n, {"req": req, "op": "craft", "gear": id, "q": 0, "scrap": cost, "coins": 0, "xp": 0})
+
+# Why merge_count copies of id at quality q cannot be merged now ("" when they can):
+# unknown, badge (one copy only, never merged), max_quality (gold is the top), count
+# (fewer than merge_count copies), scrap (the fee).
+static func merge_block(b: Dictionary, data: Dictionary, id: String, q: int) -> Dictionary:
+    var table := gear_table(data)
+    if not table.has(id) or q < 0 or q > max_quality(data):
+        return {"code": "unknown", "args": [id]}
+    if not normal_pool(data).has(id):
+        return {"code": "merge_badge", "args": [table[id].name]}
+    if q >= max_quality(data):
+        return {"code": "max_quality", "args": [item_name(data, id, q)]}
+    var need := int(data.progression.merge_count)
+    if count(b, id, q) < need:
+        return {"code": "count", "args": [need, item_name(data, id, q), count(b, id, q)]}
+    var fee := merge_fee(data, q)
+    if int(b.wallet.get("scrap", 0)) < fee:
+        return {"code": "scrap", "args": [fee, int(b.wallet.get("scrap", 0))]}
+    return {"code": "", "args": []}
+
+# merge_count copies of id at quality q -> one copy at q + 1, for merge_scrap[q] scrap,
+# in one body (one commit): never the copies taken without the new one, never twice.
+static func merge(b: Dictionary, req: String, id: String, q: int, data: Dictionary) -> Dictionary:
+    var again := _replay(b, req)
+    if not again.is_empty():
+        return again
+    var why := merge_block(b, data, id, q)
+    if why.code != "":
+        return _reject(b, why.code, why.args)
+    var n: Dictionary = b.duplicate(true)
+    var fee := merge_fee(data, q)
+    var need := int(data.progression.merge_count)
+    n.wallet.scrap = int(n.wallet.scrap) - fee
+    _add(n, id, q, -need, data)
+    _add(n, id, q + 1, 1, data)
+    return _done(n, {"req": req, "op": "merge", "gear": id, "from": q, "to": q + 1, "used": need,
+        "scrap": fee, "coins": 0, "xp": 0})
+
+# Why one copy of id at quality q cannot be dismantled ("" when it can): unknown,
+# merge_badge (badges are kept), none (no such copy), equipped (the last copy of a
+# template in a slot).
+static func dismantle_block(b: Dictionary, data: Dictionary, id: String, q: int) -> Dictionary:
+    var table := gear_table(data)
+    if not table.has(id) or q < 0 or q > max_quality(data):
+        return {"code": "unknown", "args": [id]}
+    if not normal_pool(data).has(id):
+        return {"code": "keep_badge", "args": [table[id].name]}
+    if count(b, id, q) < 1:
+        return {"code": "none", "args": [item_name(data, id, q)]}
+    var slot := str(table[id].slot)
+    if total(b, id) == 1 and str(b.gear.get("equipped", {}).get(slot, "")) == id:
+        return {"code": "equipped", "args": [item_name(data, id, q)]}
+    return {"code": "", "args": []}
+
+# One copy of id at quality q -> salvage_value(q) scrap.
+static func dismantle(b: Dictionary, req: String, id: String, q: int, data: Dictionary) -> Dictionary:
+    var again := _replay(b, req)
+    if not again.is_empty():
+        return again
+    var why := dismantle_block(b, data, id, q)
+    if why.code != "":
+        return _reject(b, why.code, why.args)
+    var n: Dictionary = b.duplicate(true)
+    var gain := salvage_value(b, data, q)
+    _add(n, id, q, -1, data)
+    n.wallet.scrap = int(n.wallet.scrap) + gain
+    return _done(n, {"req": req, "op": "dismantle", "gear": id, "q": q, "gain": gain, "scrap": 0, "coins": 0, "xp": 0})
 
 # Next talent rank for cost_per_rank[current rank] coins.
 static func rank_up(b: Dictionary, req: String, id: String, data: Dictionary) -> Dictionary:
@@ -244,26 +427,22 @@ static func unequip(b: Dictionary, slot: String, data: Dictionary) -> Dictionary
     return {"ok": true, "body": n, "receipt": {}, "code": "", "args": [], "duplicate": false}
 
 # Loot of one settled run, in drop order, into the body n (in place; Profile.settle passes
-# its own copy). A template not yet owned is kept (and locked: it is never dismantled);
-# one already owned, also earlier in the same run, is dismantled into scrap at once.
-# Returns {drops: [{gear, new, scrap}], scrap}. Unknown IDs are ignored.
+# its own copy). C-33: every drop is kept as one copy at drop_quality (white), a repeat of
+# a template already owned too (nothing is dismantled automatically any more); new marks
+# the first copy of a template. Returns {drops: [{gear, q, new, scrap: 0}], scrap: 0}.
+# Unknown IDs are ignored.
 static func book_drops(n: Dictionary, drops: Array, data: Dictionary) -> Dictionary:
     var table := gear_table(data)
     var out: Array = []
-    var scrap := 0
-    var each := salvage_value(n, data)
+    var q := clampi(int(data.progression.get("drop_quality", 0)), 0, max_quality(data))
     for id in drops:
         id = str(id)
         if not table.has(id):
             continue
-        if owns(n, id):
-            out.append({"gear": id, "new": false, "scrap": each})
-            scrap += each
-        else:
-            n.gear.owned.append(id)
-            out.append({"gear": id, "new": true, "scrap": 0})
-    n.wallet.scrap = int(n.wallet.get("scrap", 0)) + scrap
-    return {"drops": out, "scrap": scrap}
+        var first := not owns(n, id)
+        _add(n, id, q, 1, data)
+        out.append({"gear": id, "q": q, "new": first, "scrap": 0})
+    return {"drops": out, "scrap": 0}
 
 # ---- battle snapshot ----
 
@@ -271,15 +450,17 @@ static func book_drops(n: Dictionary, drops: Array, data: Dictionary) -> Diction
 #时做快照). Additive percentages of the same stat add up first (edge + strike, boots +
 # march, cast + fuse); different kinds multiply. lead_skill / assist_skills are the skill
 # entries fielded (skills.json), so the badges can check what the team actually has.
+# gear_q: quality per gear ID (C-33; missing means white), scaling the normal templates and
+# adding their purple+ extra (gear_fx_at).
 static func battle_mods(gear: Array, talents: Dictionary, lead_skill_id: String, assist_skill_ids: Array,
-        data: Dictionary) -> Dictionary:
+        data: Dictionary, gear_q: Dictionary = {}) -> Dictionary:
     var p: Dictionary = data.progression
     var gfx: Dictionary = p.gear_fx
     var tfx: Dictionary = p.talent_fx
     var m := {"normal_add": 0.0, "skill_add": 0.0, "lead_add": 0.0, "lead_cd_mult": 1.0, "hp_add": 0,
         "speed_add": 0.0, "anchor_add": 0.0, "break_sec": 0.0, "wave_heal": 0, "wave_gold": 0, "radius_add": 0.0,
         "interval_mult": 1.0, "twin": false, "range_add": 0.0, "fuse": {}, "coil": {}, "gear": gear.duplicate(),
-        "talents": talents.duplicate()}
+        "talents": talents.duplicate(), "gear_q": {}}
     for id in talents:
         if not tfx.has(id):
             continue
@@ -314,11 +495,18 @@ static func battle_mods(gear: Array, talents: Dictionary, lead_skill_id: String,
                 else:
                     m.interval_mult *= float(fx.interval_mult)
             _:
-                for k in ["normal_add", "speed_add", "anchor_add"]:
-                    if fx.has(k):
-                        m[k] += float(fx[k])
-                if fx.has("hp_add"):
-                    m.hp_add += int(fx.hp_add)
-                if fx.has("lead_cd_mult"):
-                    m.lead_cd_mult *= float(fx.lead_cd_mult)
+                var q := clampi(int(gear_q.get(id, 0)), 0, max_quality(data))
+                m.gear_q[id] = q
+                var at := gear_fx_at(data, id, q)
+                _apply_fx(m, at.base)
+                _apply_fx(m, at.extra)
     return m
+
+static func _apply_fx(m: Dictionary, fx: Dictionary):
+    for k in fx:
+        if ADD_KEYS.has(k):
+            m[k] += float(fx[k])
+        elif INT_KEYS.has(k):
+            m[k] += int(fx[k])
+        elif MULT_KEYS.has(k):
+            m[k] *= float(fx[k])

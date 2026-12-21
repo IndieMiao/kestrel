@@ -23,7 +23,7 @@ func _initialize():
         var store = SaveStore.new(sub)
         var body: Dictionary = store.open_profile(data, func(): return "p-writer").body
         body.stages["pine_01"] = {"stars": {"clear": true, "hp": false, "time": false}, "first": true}
-        body.gear.owned = ["twin"]
+        body.gear.stock = {"twin": [1, 0, 0, 0, 0]}
         body.wallet.scrap = 24
         var w: Dictionary = store.commit(body)
         if not w.ok:

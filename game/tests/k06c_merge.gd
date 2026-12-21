@@ -1,0 +1,534 @@
+extends SceneTree
+# C-33 headless tests: gear qualities and merging (docs/03 装备品质与合成).
+#  - AC1: in the workshop, three copies of one template and quality merge into one a
+#    quality higher (scrap fee); the higher copy is stronger in the real BattleSim
+#    (gear_fx x quality_mult, purple and gold add gear_extra); gold cannot be merged again.
+#  - AC2: too few copies or too little scrap is refused with the reason and nothing
+#    changes (also on disk); a merge commit stopped at each step opens as before or after,
+#    a replayed request never merges twice; a real child SIGKILLed while it keeps merging
+#    (k06c_writer.gd) leaves only whole states: never the copies gone without the new one.
+#  - AC3: drops repeat templates and every copy is booked (no automatic dismantling); real
+#    1-1 runs through BattleFlow, the stock always equals the receipts.
+#  - AC4: a schema 3 file (K06b, one copy per template) migrates: gear, equipped slots and
+#    scrap kept; the game opens it and plays on.
+#   godot --headless --path game --script res://tests/k06c_merge.gd
+# Screenshots of the growth screen and the workshop (needs a display, e.g. xvfb-run):
+#   godot --path game --script res://tests/k06c_merge.gd -- --shots /tmp/k06c
+const BattleSim = preload("res://src/battle/battle_sim.gd")
+const BattleFlow = preload("res://src/ui/battle_flow.gd")
+const Content = preload("res://src/battle/battle_content.gd")
+const Profile = preload("res://src/meta/profile.gd")
+const Progression = preload("res://src/meta/progression.gd")
+const SaveStore = preload("res://src/meta/save_store.gd")
+const ROOT := "user://k06c_test"
+var failures := 0
+var data: Dictionary
+var cfg: Dictionary
+var kills_mid_commit := 0
+var shots_dir := ""
+
+func check(ok: bool, what: String):
+    if not ok:
+        failures += 1
+        printerr("FAIL ", what)
+
+func _initialize():
+    run.call_deferred()
+
+func run():
+    var args := OS.get_cmdline_user_args()
+    var i := args.find("--shots")
+    if i >= 0 and i + 1 < args.size():
+        shots_dir = args[i + 1]
+        DirAccess.make_dir_recursive_absolute(shots_dir)
+    data = Content.load_all()
+    cfg = SaveStore.load_config()
+    test_data()
+    test_merge_rules()
+    test_quality_in_battle()
+    test_workshop_screen()
+    test_refusals_on_disk()
+    test_merge_faults()
+    test_repeat_drops()
+    test_migration_v3()
+    await test_view()
+    test_kill()
+    wipe(ROOT)
+    print("K06C_MERGE failures=%d" % failures)
+    quit(1 if failures else 0)
+
+# ---- helpers ----
+
+func wipe(dir: String):
+    if not DirAccess.dir_exists_absolute(dir):
+        return
+    for f in DirAccess.get_files_at(dir):
+        DirAccess.remove_absolute(dir.path_join(f))
+    for d in DirAccess.get_directories_at(dir):
+        wipe(dir.path_join(d))
+    DirAccess.remove_absolute(dir)
+
+func fresh_dir(name: String) -> String:
+    var d := ROOT.path_join(name)
+    wipe(d)
+    DirAccess.make_dir_recursive_absolute(d)
+    return d
+
+func open(dir: String, repair := true) -> Dictionary:
+    return SaveStore.new(dir).open_profile(data, BattleFlow.new_id.bind("p"), repair)
+
+# A body that has cleared 1-1 with the badge, the given stock and scrap.
+func body(stock: Dictionary, scrap := 0) -> Dictionary:
+    var b := Profile.fresh(data, cfg, "p-test")
+    b.stages["pine_01"] = {"stars": {"clear": true, "hp": false, "time": false}, "first": true}
+    b.gear.stock = {"twin": [1, 0, 0, 0, 0]}
+    b.gear.stock.merge(stock.duplicate(true), true)
+    b.wallet.scrap = scrap
+    return Profile.normalize(b)
+
+func rejected(r: Dictionary, before: Dictionary, code: String, what: String):
+    check(not r.ok and r.code == code, "%s: refused with %s (got %s)" % [what, code, r.code])
+    check(r.body == before, what + ": profile unchanged")
+
+# First full-damage hit of Bruno's normal attack on a goblin standing in front.
+func first_normal(opts: Dictionary) -> int:
+    var c: Dictionary = data.duplicate(true)
+    for id in c.battle.units:
+        c.battle.units[id].speed = 0
+        c.battle.units[id].cd = 999
+    var s = BattleSim.new(c, "pine_01", opts)
+    for w in s.waves:
+        w.spawned = true
+        w.cleared = true
+    s.waves.append({"index": s.waves.size(), "at_tick": 0, "units": {}, "pattern": "lanes", "spawned": true,
+        "alive": 0, "cleared": false, "has_guard": false})
+    s.barrels = []
+    s.choice = "test"
+    var m: Dictionary = s._make_enemy("goblin", s.center + Vector2(0, -150), s.waves.size() - 1)
+    m.hp = 99999.0
+    m.cd = 1000000
+    s.mobs.append(m)
+    s.waves[-1].alive += 1
+    for i in range(600):
+        s.step()
+        for e in s.drain_events():
+            if e.type == "damage" and e.source_id == "bruno" and e.tag == "normal" and is_equal_approx(float(e.coef), 1.0):
+                return int(e.amount)
+    return -1
+
+# Stock agrees with the receipts (badge, drops, craft, merge, dismantle) and scrap with
+# the spending; start is what the test body began with.
+func stock_consistent(b: Dictionary, what: String, start_stock: Dictionary, start_scrap: int):
+    var got := {}
+    for id in start_stock:
+        got[id] = Progression.stock_of({"gear": {"stock": start_stock}}, id, data)
+    var put := func(id: String, q: int, k: int):
+        if not got.has(id):
+            got[id] = [0, 0, 0, 0, 0]
+        got[id][q] += k
+    var scrap := start_scrap
+    for e in b.ledger:
+        if e.first != "":
+            put.call(e.first, 0, 1)
+        for d in e.get("drops", []):
+            put.call(d.gear, int(d.q), 1)
+        scrap += int(e.get("scrap", 0))
+    for o in b.ops:
+        match str(o.op):
+            "craft":
+                put.call(o.gear, 0, 1)
+                scrap -= int(o.scrap)
+            "merge":
+                put.call(o.gear, int(o.from), -int(o.used))
+                put.call(o.gear, int(o.to), 1)
+                scrap -= int(o.scrap)
+            "dismantle":
+                put.call(o.gear, int(o.q), -1)
+                scrap += int(o.gain)
+    var stock := {}
+    for id in b.gear.stock:
+        stock[id] = Progression.stock_of(b, id, data)
+    check(stock == got and int(b.wallet.scrap) == scrap, "%s: stock %s / scrap %d match the receipts %s / %d" % [what, stock, b.wallet.scrap, got, scrap])
+    check(Profile.check(b) == "", "%s: shape check (%s)" % [what, Profile.check(b)])
+
+# ---- data ----
+
+func test_data():
+    var p: Dictionary = data.progression
+    check(Progression.quality_count(data) == 5 and p.qualities.map(func(x): return str(x[1])) == ["白", "绿", "蓝", "紫", "金"], "five qualities white..gold")
+    var mult: Array = p.quality_mult
+    var rising := true
+    for q in range(1, mult.size()):
+        rising = rising and float(mult[q]) > float(mult[q - 1])
+    check(mult.size() == 5 and float(mult[0]) == 1.0 and rising, "quality multipliers rise from 1.0: %s" % [mult])
+    check(int(p.merge_count) == 3 and p.merge_scrap.size() == 4 and int(p.extra_from) == 3, "three to merge, four fees, extra from purple")
+    for id in Progression.normal_pool(data):
+        check(p.gear_extra.has(id), "purple+ extra for " + id)
+        check(Progression.gear_fx_at(data, id, 2).extra.is_empty() and not Progression.gear_fx_at(data, id, 3).extra.is_empty(), id + ": extra only from purple")
+    check(Progression.item_name(data, "edge", 2) == "锋刃·蓝", "item name")
+    # A dismantled merge is always worth less than what went in (no scrap loop).
+    for q in range(4):
+        var inputs := 3 * Progression.salvage_value(body({}), data, q) + Progression.merge_fee(data, q)
+        check(Progression.salvage_value(body({}), data, q + 1) < inputs, "quality %d: merge then dismantle loses scrap" % q)
+    check(int(p.craft_cost) > Progression.salvage_value(body({}), data, 0), "forging costs more than a white copy gives back")
+
+# ---- AC1 / AC2 rules ----
+
+func test_merge_rules():
+    var b := body({"edge": [3, 0, 0, 0, 0]}, 4)
+    var r := Progression.merge(b, "m1", "edge", 0, data)
+    check(r.ok and Progression.stock_of(r.body, "edge", data) == [0, 1, 0, 0, 0] and int(r.body.wallet.scrap) == 0, "3 white 锋刃 + 4 scrap -> 1 green")
+    check(r.receipt.op == "merge" and r.receipt.from == 0 and r.receipt.to == 1 and r.receipt.used == 3 and r.receipt.scrap == 4, "merge receipt %s" % [r.receipt])
+    var again := Progression.merge(r.body, "m1", "edge", 0, data)
+    check(again.ok and again.duplicate and again.body == r.body, "same request: the stored receipt, not twice")
+    var snap: Dictionary = r.body.duplicate(true)
+    rejected(Progression.merge(r.body, "m2", "edge", 1, data), snap, "count", "one green copy")
+    check(Progression.merge(r.body, "m2", "edge", 1, data).args == [3, "锋刃·绿", 1], "count args: need, item, have")
+    rejected(Progression.merge(body({"edge": [2, 0, 0, 0, 0]}, 99), "m3", "edge", 0, data), body({"edge": [2, 0, 0, 0, 0]}, 99), "count", "two white copies")
+    rejected(Progression.merge(body({"edge": [3, 0, 0, 0, 0]}, 3), "m4", "edge", 0, data), body({"edge": [3, 0, 0, 0, 0]}, 3), "scrap", "3 scrap for a 4 fee")
+    rejected(Progression.merge(body({"edge": [0, 0, 0, 0, 9]}, 999), "m5", "edge", 4, data), body({"edge": [0, 0, 0, 0, 9]}, 999), "max_quality", "nine gold copies")
+    rejected(Progression.merge(body({}, 99), "m6", "twin", 0, data), body({}, 99), "merge_badge", "the badge")
+    rejected(Progression.merge(body({}, 99), "m7", "nope", 0, data), body({}, 99), "unknown", "unknown template")
+    # White all the way to gold: 81 white copies and the four fees.
+    var fees := 0
+    for q in range(4):
+        fees += Progression.merge_fee(data, q)
+    var c := body({"plate": [81, 0, 0, 0, 0]}, fees)
+    var n := 0
+    for q in range(4):
+        while Progression.count(c, "plate", q) >= 3:
+            var m := Progression.merge(c, "up-%d" % n, "plate", q, data)
+            n += 1
+            if not m.ok and m.code == "scrap":
+                break
+            c = m.body
+    check(n >= 4 and Progression.count(c, "plate", 1) + Progression.count(c, "plate", 2) + Progression.count(c, "plate", 3) + Progression.count(c, "plate", 4) > 0,
+        "plate climbed by merging (%s, %d merges)" % [Progression.stock_of(c, "plate", data), n])
+    stock_consistent(c, "white to gold", {"twin": [1, 0, 0, 0, 0], "plate": [81, 0, 0, 0, 0]}, fees)
+    var g := body({"plate": [0, 0, 0, 3, 0]}, 999)
+    var gm := Progression.merge(g, "to-gold", "plate", 3, data)
+    check(gm.ok and Progression.count(gm.body, "plate", 4) == 1, "3 purple -> 1 gold")
+    check(Progression.merge_block(gm.body, data, "plate", 4).code == "max_quality", "gold cannot be merged again")
+    # Dismantle: one copy for (6 + 精炼) x (q + 1); the last copy of an equipped template stays.
+    var d := body({"boots": [1, 2, 0, 0, 0]}, 0)
+    d.gear.equipped.armor = "boots"
+    var x := Progression.dismantle(d, "d1", "boots", 1, data)
+    check(x.ok and x.receipt.gain == 12 and int(x.body.wallet.scrap) == 12 and Progression.stock_of(x.body, "boots", data) == [1, 1, 0, 0, 0], "green 疾行靴 -> 12 scrap")
+    x = Progression.dismantle(x.body, "d2", "boots", 1, data)
+    x = Progression.dismantle(x.body, "d3", "boots", 0, data)
+    rejected(x, x.body, "equipped", "the last 疾行靴 while equipped")
+    rejected(Progression.dismantle(d, "d4", "twin", 0, data), d, "keep_badge", "dismantle the badge")
+    rejected(Progression.dismantle(d, "d5", "boots", 4, data), d, "none", "no gold copy")
+
+# ---- AC1: the higher quality is stronger in the battle ----
+
+func test_quality_in_battle():
+    # 重甲: 60 x quality_mult HP; purple adds the wave heal, gold more HP.
+    var hp: Array = []
+    for q in range(5):
+        var s = BattleSim.new(data, "pine_01", {"gear": ["plate"], "gear_q": {"plate": q}})
+        hp.append(int(s.max_hp))
+        check(int(s.max_hp) == 300 + roundi(60 * float(data.progression.quality_mult[q])), "重甲·%s: %d HP" % [Progression.quality_name(data, q), s.max_hp])
+        check((int(s.mods.wave_heal) > 0) == (q >= 3), "重甲·%s: extra wave heal %d" % [Progression.quality_name(data, q), s.mods.wave_heal])
+    check(hp == [360, 384, 408, 438, 480], "重甲 white..gold HP %s" % [hp])
+    # 锋刃: Bruno's normal attack grows with quality; purple also attacks faster.
+    var hits: Array = []
+    for q in range(5):
+        hits.append(first_normal({"gear": ["edge"], "gear_q": {"edge": q}}))
+    check(hits[0] == 28 and hits[1] < hits[2] and hits[2] < hits[3] and hits[3] < hits[4] and hits[1] > hits[0], "锋刃 white..gold Bruno normal %s" % [hits])
+    var purple = BattleSim.new(data, "pine_01", {"gear": ["edge"], "gear_q": {"edge": 3}})
+    check(is_equal_approx(float(purple.mods.interval_mult), 0.92), "锋刃·紫: attack interval x0.92")
+    # 发条: cooldown multiplier closer to 0 with quality; purple adds skill damage.
+    var cds: Array = []
+    for q in range(5):
+        var m := Progression.battle_mods(["spring"], {}, "bruno_boomerang", [], data, {"spring": q})
+        cds.append(snappedf(float(m.lead_cd_mult), 0.001))
+        check(is_equal_approx(float(m.skill_add), 0.10 if q >= 3 else 0.0), "发条·%d skill extra" % q)
+    check(cds[0] == 0.85 and cds[4] < cds[3] and cds[3] < cds[2] and cds[2] < cds[1] and cds[1] < cds[0], "发条 cooldown %s" % [cds])
+    # 疾行靴 gold: speed +30% and rally radius +6 (extra).
+    var base = BattleSim.new(data, "pine_01", {})
+    var gold = BattleSim.new(data, "pine_01", {"gear": ["boots"], "gear_q": {"boots": 4}})
+    check(is_equal_approx(float(gold.mods.speed_add), 0.30) and is_equal_approx(float(gold.cfg.radius), float(base.cfg.radius) + 6), "疾行靴·金: +30% speed, radius +6")
+    # Badges stay as they are whatever the table says.
+    var tw := Progression.battle_mods(["twin"], {}, "penny_bounce_bomb", [], data, {"twin": 4})
+    check(is_equal_approx(float(tw.range_add), 0.15), "badges are not scaled")
+    # The profile's loadout uses the best copy of the equipped template.
+    var b := body({"edge": [2, 0, 1, 0, 0]})
+    b.gear.equipped.weapon = "edge"
+    var lo := Progression.loadout(b, data)
+    check(lo.gear == ["edge"] and lo.gear_q == {"edge": 2}, "loadout: the blue 锋刃 is used")
+
+# ---- AC1 / AC2 through the workshop ----
+
+func test_workshop_screen():
+    var f = BattleFlow.new()
+    f.profile = body({"edge": [3, 0, 0, 0, 0]}, 10)
+    f.profile.gear.equipped.weapon = "edge"
+    f.retry()
+    var hit_before := int(f.sim.mods.normal_add * 100)
+    f.quit()
+    var L: Dictionary = f.ui.layout
+    check(f.press(f.layout("result_grow").get_center(), 0) == "grow", "result: 成长")
+    var gm: Dictionary = f.grow_model()
+    check(gm.gear[0].name == "锋刃·白" and gm.slots[0].name == "锋刃·白", "growth screen: white 锋刃 in the slot")
+    check(f.press(f.layout("grow_workshop").get_center(), 0) == "workshop" and f.overlay == "workshop", "成长: 工坊 opens the workshop")
+    var m: Dictionary = f.workshop_model()
+    check(m.cells.size() == 20 and m.cells[0].name == "锋刃·白" and m.cells[0].count == 3 and m.cells[0].mergeable and m.cells[0].equipped, "grid: 3 white 锋刃, mergeable, equipped")
+    check(m.info == "锻材 10" and m.qualities == ["白", "绿", "蓝", "紫", "金"], "workshop info %s" % m.info)
+    check(f.press(BattleFlow.rect(L.ws_merge).get_center(), 0) == "rejected" and f.grow_notice == "先选一格装备", "merge with nothing selected")
+    check(f.press(BattleFlow.rect(L.ws_cells[0]).get_center(), 0) == "select", "select white 锋刃")
+    m = f.workshop_model()
+    check(m.detail.begins_with("锋刃·白 ×3：普攻 +15%") and m.detail.find("3 件合成 锋刃·绿：普攻 +21%") > 0 and m.merge_text == "合成 -4 锻材" and m.can_merge,
+        "detail shows now and after: %s" % m.detail)
+    var rev: int = f.profile.rev
+    check(f.press(BattleFlow.rect(L.ws_merge).get_center(), 0) == "merge", "merge")
+    check(f.grow_notice == "3 件锋刃·白合成了锋刃·绿，锻材 -4" and f.grow_notice_ok, "merge notice: %s" % f.grow_notice)
+    check(Progression.stock_of(f.profile, "edge", data) == [0, 1, 0, 0, 0] and f.scrap() == 6 and f.profile.rev == rev + 1, "one commit: 1 green, 6 scrap")
+    check(f.ws_sel == {"id": "edge", "q": 1}, "selection follows the new copy")
+    # Too few copies: the reason, nothing changes.
+    var before: Dictionary = f.profile.duplicate(true)
+    check(f.press(BattleFlow.rect(L.ws_merge).get_center(), 0) == "rejected" and f.grow_notice == "材料不足：需要 3 件锋刃·绿，现有 1 件" and not f.grow_notice_ok,
+        "too few: %s" % f.grow_notice)
+    check(f.profile == before, "refused: profile unchanged")
+    # Gold: no merge, ever.
+    check(f.press(BattleFlow.rect(L.ws_cells[4]).get_center(), 0) == "select" and f.workshop_model().detail.ends_with("已是最高品质"), "gold detail")
+    check(f.press(BattleFlow.rect(L.ws_merge).get_center(), 0) == "rejected" and f.grow_notice == "锋刃·金 已是最高品质，不能再合成", "gold refused: %s" % f.grow_notice)
+    check(f.press(BattleFlow.rect(L.ws_dismantle).get_center(), 0) == "rejected" and f.grow_notice == "没有锋刃·金", "dismantle none: %s" % f.grow_notice)
+    check(f.press(BattleFlow.rect(L.ws_cells[1]).get_center(), 0) == "select" and f.press(BattleFlow.rect(L.ws_dismantle).get_center(), 0) == "rejected"
+        and f.grow_notice == "锋刃·绿 是装备中的最后一件，先卸下再拆解", "last equipped copy kept: %s" % f.grow_notice)
+    check(f.press(Vector2(700, 1270), 0) == "blocked", "a miss is swallowed")
+    check(f.back() == "back" and f.overlay == "grow" and f.grow_notice == "", "back returns to the growth screen, the workshop line cleared")
+    gm = f.grow_model()
+    check(gm.slots[0].name == "锋刃·绿" and gm.gear[0].name == "锋刃·绿" and gm.stats.find("普攻 +21%") > 0, "growth screen: green 锋刃, +21%%: %s" % gm.stats)
+    f.back()
+    f.retry()
+    check(f.sim.opts.gear_q == {"edge": 1} and int(round(f.sim.mods.normal_add * 100)) == 21 and hit_before == 15, "next battle uses the green copy")
+    stock_consistent(f.profile, "workshop", {"twin": [1, 0, 0, 0, 0], "edge": [3, 0, 0, 0, 0]}, 10)
+
+# AC2 on a real save folder: refusals write nothing; a merge is one commit.
+func test_refusals_on_disk():
+    var dir := fresh_dir("refuse")
+    var f = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    f.profile = body({"spring": [2, 3, 0, 0, 0]}, 7)
+    f.save()
+    f.quit()
+    f.open_grow()
+    f.open_workshop()
+    var before: Dictionary = f.profile.duplicate(true)
+    var L: Dictionary = f.ui.layout
+    f.press(BattleFlow.rect(L.ws_cells[5]).get_center(), 0)      # 发条·白 x2
+    check(f.press(BattleFlow.rect(L.ws_merge).get_center(), 0) == "rejected" and f.grow_notice == "材料不足：需要 3 件发条·白，现有 2 件", "2 white: %s" % f.grow_notice)
+    f.press(BattleFlow.rect(L.ws_cells[6]).get_center(), 0)      # 发条·绿 x3, fee 8
+    check(f.press(BattleFlow.rect(L.ws_merge).get_center(), 0) == "rejected" and f.grow_notice == "锻材不足：需要 8，现有 7", "7 scrap: %s" % f.grow_notice)
+    check(f.profile == before and open(dir, false).body == before, "refusals: profile and file unchanged")
+    f.press(BattleFlow.rect(L.ws_cells[5]).get_center(), 0)
+    check(f.press(BattleFlow.rect(L.ws_dismantle).get_center(), 0) == "dismantle" and f.grow_notice == "已拆解发条·白，锻材 +6" and f.scrap() == 13, "dismantle: +6")
+    f.press(BattleFlow.rect(L.ws_cells[6]).get_center(), 0)
+    check(f.press(BattleFlow.rect(L.ws_merge).get_center(), 0) == "merge" and Progression.stock_of(f.profile, "spring", data) == [1, 0, 1, 0, 0] and f.scrap() == 5, "3 green -> blue")
+    check(open(dir, false).body == f.profile, "the file equals the live profile")
+    var g = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    check(g.profile == f.profile and g.save_notice == "", "restart: the same profile")
+
+# ---- AC2: SAVE-01 for merging ----
+
+func test_merge_faults():
+    for fault in ["tmp_partial", "tmp_written", "backup_copied", "write_fail"]:
+        var dir := fresh_dir("merge_" + fault)
+        var f = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+        f.profile = body({"edge": [3, 0, 0, 0, 0]}, 4)
+        f.save()
+        var before: Dictionary = f.profile.duplicate(true)
+        var req: String = "req-" + fault
+        var r := Progression.merge(f.profile, req, "edge", 0, data)
+        f.store.fault = fault
+        var w: Dictionary = f.store.commit(r.body)
+        check(not w.ok, fault + ": commit interrupted")
+        var after: Dictionary = r.body.duplicate(true)
+        after.rev = before.rev + 1
+        var o := open(dir)
+        var b: Dictionary = o.body
+        var lost: bool = fault in ["tmp_partial", "write_fail"]
+        check(b == (before if lost else Profile.normalize(after)), "%s: opens as the state %s the merge" % [fault, "before" if lost else "after"])
+        check(o.notice == "", fault + ": not a damaged save")
+        var whites := Progression.count(b, "edge", 0)
+        var greens := Progression.count(b, "edge", 1)
+        check((whites == 3 and greens == 0 and int(b.wallet.scrap) == 4) or (whites == 0 and greens == 1 and int(b.wallet.scrap) == 0),
+            "%s: either nothing taken or all taken and the green given (stock %s, scrap %d)" % [fault, b.gear.stock, b.wallet.scrap])
+        # The game restarts and the same request is sent again.
+        var again := Progression.merge(b, req, "edge", 0, data)
+        check(again.ok and again.duplicate == (not lost), "%s: replay is %s" % [fault, "the merge" if lost else "a duplicate"])
+        check(Progression.stock_of(again.body, "edge", data) == [0, 1, 0, 0, 0] and int(again.body.wallet.scrap) == 0, "%s: merged once, paid once" % fault)
+        check(Progression.merge(again.body, "req-new", "edge", 0, data).code == "count", fault + ": a second tap cannot merge again")
+
+# ---- AC3: repeated drops ----
+
+func test_repeat_drops():
+    var b := body({}, 4)
+    var s := Profile.settle(b, "run-r", {"stage": "pine_01", "outcome": "victory", "gold": 0, "xp": 0, "stars": {}, "drops": ["boots", "boots", "boots"]}, "twin", cfg, data)
+    check(Progression.stock_of(s.body, "boots", data) == [3, 0, 0, 0, 0] and s.receipt.scrap == 0 and int(s.body.wallet.scrap) == 4, "three 疾行靴 drops: three white copies, nothing dismantled")
+    check(s.receipt.drops.map(func(d): return d.new) == [true, false, false], "first copy marked new")
+    check(Progression.merge(s.body, "r-m", "boots", 0, data).code == "", "three dropped copies can be merged")
+    # Real 1-1 runs through the flow until some template dropped twice.
+    var dir := fresh_dir("drops")
+    var f = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    var dropped := {}
+    var runs := 0
+    var rush: Rect2 = BattleFlow.rect(f.ui.layout.choice_cards.rush)
+    while runs < 12 and (dropped.is_empty() or dropped.values().max() < 2):
+        for i in range(int(f.sim.limit_ticks) + 10):
+            if f.overlay == "choice":
+                f.press(rush.get_center(), 0)
+            f.step()
+            if f.overlay == "result":
+                break
+        var m: Dictionary = f.result_model()
+        for d in f.receipt.drops:
+            dropped[d.gear] = int(dropped.get(d.gear, 0)) + 1
+        check(m.drops.size() == f.sim.drops().size(), "run %d: every drop booked" % runs)
+        runs += 1
+        f.retry()
+    var twice: Array = dropped.keys().filter(func(id): return dropped[id] >= 2)
+    check(not twice.is_empty(), "a template dropped twice within %d runs: %s" % [runs, dropped])
+    for id in dropped:
+        check(Progression.count(f.profile, id, 0) == int(dropped[id]), "%s: %d drops = %d white copies" % [id, dropped[id], Progression.count(f.profile, id, 0)])
+    stock_consistent(f.profile, "real drops", {}, 0)
+    check(open(dir, false).body == f.profile, "the file equals the live profile")
+    print("K06C_DROPS runs=%d dropped=%s" % [runs, dropped])
+
+# ---- AC4: schema 3 -> 4 ----
+
+func test_migration_v3():
+    var v3 := Profile.fresh(data, cfg, "p-old")
+    v3.schema = 3
+    v3.rev = 12
+    v3.gear = {"owned": ["twin", "edge", "plate", "retired_gear"], "equipped": {"weapon": "edge", "armor": "plate", "badge": "twin"}}
+    v3.wallet = {"coins": 333, "scrap": 37}
+    v3.level = 3
+    v3.xp = 40
+    v3.talents = {"forge": 1}
+    v3.stages["pine_01"] = {"stars": {"clear": true, "hp": true, "time": false}, "first": true}
+    v3.ops = [{"req": "old-1", "op": "craft", "gear": "edge", "scrap": 24, "coins": 0, "xp": 0}]
+    var m := Profile.migrate(v3, data, "p-new")
+    var b: Dictionary = m.body
+    check(m.ok and m.from == 3 and b.schema == 4, "3 -> 4")
+    check(b.gear.stock == {"twin": [1, 0, 0, 0, 0], "edge": [1, 0, 0, 0, 0], "plate": [1, 0, 0, 0, 0], "retired_gear": [1, 0, 0, 0, 0]}
+        and not b.gear.has("owned"), "every owned template one white copy, an unknown one too")
+    check(b.gear.equipped == {"weapon": "edge", "armor": "plate", "badge": "twin"}, "equipped slots kept")
+    check(b.wallet == {"coins": 333, "scrap": 37} and b.level == 3 and b.xp == 40 and b.talents == {"forge": 1} and b.ops.size() == 1, "scrap, coins, level, talents, receipts as they were")
+    check(Profile.check(b) == "", "migrated body passes the check")
+    var bad := v3.duplicate(true)
+    bad.gear.equipped.weapon = "spring"
+    check(Profile.migrate(bad, data, "p").body.gear.equipped.weapon == "", "an equipped template not owned is taken off, not invented")
+    # On disk, through the game.
+    var dir := fresh_dir("v3")
+    var store := SaveStore.new(dir)
+    var raw := store.encode(v3)
+    var w := FileAccess.open(dir.path_join("profile.sav"), FileAccess.WRITE)
+    w.store_string(raw)
+    w.close()
+    var f = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    check(f.save_notice == "" and f.profile.schema == 4 and f.profile.rev == 13 and f.scrap() == 37, "the game opens the old file (rev 13, 37 scrap)")
+    check(FileAccess.get_file_as_string(dir.path_join("profile.schema3")) == raw, "original schema 3 file kept once")
+    check(f.sim.opts.gear == ["edge", "plate", "twin"] and f.sim.max_hp == 360, "first battle carries the old loadout")
+    f.quit()
+    f.open_grow()
+    var gm: Dictionary = f.grow_model()
+    check(gm.slots[0].name == "锋刃·白" and gm.gear[0].name == "锋刃·白", "growth screen shows the migrated gear")
+    f.open_workshop()
+    check(f.workshop_model().cells[0].count == 1, "workshop shows the migrated copy")
+    var g = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    check(g.profile == f.profile and g.save_notice == "", "second open: no migration, same profile")
+
+# ---- view ----
+
+func test_view():
+    var view = load("res://scenes/battle.tscn").instantiate()
+    view.manual = true
+    view.save_dir = ""
+    root.add_child(view)
+    var f = view.flow
+    f.profile = body({"edge": [3, 1, 1, 1, 1], "boots": [0, 0, 0, 0, 2]}, 50)
+    f.profile.gear.equipped.weapon = "edge"
+    f.quit()
+    f.open_grow()
+    view.tick(1.0 / 60)
+    await process_frame
+    check(view.layer_log.size() == view.LAYERS.size(), "growth screen with qualities drawn")
+    await shot(view, "grow")
+    f.open_workshop()
+    f.ws_select("edge", 0)
+    view.tick(1.0 / 60)
+    await process_frame
+    check(view.layer_log.size() == view.LAYERS.size() and f.overlay == "workshop", "workshop drawn")
+    await shot(view, "workshop_select")
+    f.ws_merge()
+    view.tick(1.0 / 60)
+    await process_frame
+    await shot(view, "workshop_merged")
+    f.ws_select("edge", 4)
+    f.ws_merge()
+    view.tick(1.0 / 60)
+    await process_frame
+    await shot(view, "workshop_gold_refused")
+    f.back()
+    view.tick(1.0 / 60)
+    await process_frame
+    await shot(view, "grow_after")
+    root.remove_child(view)
+    view.free()
+
+func shot(view, name: String):
+    if shots_dir == "" or DisplayServer.get_name() == "headless":
+        return
+    view.queue_redraw()
+    await RenderingServer.frame_post_draw
+    var img: Image = root.get_texture().get_image()
+    var path := "%s/%s.png" % [shots_dir, name]
+    img.save_png(path)
+    print("SHOT ", path)
+
+# ---- AC2: real forced exits while merging ----
+
+# A child Godot keeps merging in fresh sub-folders (seed three white 锋刃 and 4 scrap, then
+# merge) and is SIGKILLed at a random moment, six times. Every folder must open as no
+# profile, the seeded one or the merged one.
+func test_kill():
+    var dir := fresh_dir("kill")
+    var exe := OS.get_executable_path()
+    var proj := ProjectSettings.globalize_path("res://")
+    var rng := RandomNumberGenerator.new()
+    rng.seed = 33
+    var seen := {"none": 0, "seeded": 0, "merged": 0}
+    for i in range(6):
+        var sub := dir.path_join("k%d" % i)
+        DirAccess.make_dir_recursive_absolute(sub)
+        var pid := OS.create_process(exe, ["--headless", "--path", proj, "--script", "res://tests/k06c_writer.gd", "--",
+            ProjectSettings.globalize_path(sub), "15"])
+        check(pid > 0, "writer started")
+        var t0 := Time.get_ticks_msec()
+        while Time.get_ticks_msec() - t0 < 15000 and DirAccess.get_directories_at(sub).size() < 2:
+            OS.delay_msec(5)
+        OS.delay_msec(rng.randi_range(0, 30))
+        check(OS.kill(pid) == OK, "writer %d killed" % i)
+        OS.delay_msec(50)
+        for d in DirAccess.get_directories_at(sub):
+            var p := sub.path_join(d)
+            if FileAccess.file_exists(p.path_join("profile.tmp")):
+                kills_mid_commit += 1
+            var o := open(p)
+            var b: Dictionary = o.body
+            check(o.notice == "" and Profile.check(b) == "", "kill %d/%s: complete profile (%s)" % [i, d, o.notice])
+            var st := Progression.stock_of(b, "edge", data)
+            var state := "none"
+            if int(b.rev) == 2:
+                state = "merged"
+                check(st == [0, 1, 0, 0, 0] and int(b.wallet.scrap) == 0 and b.ops.size() == 1 and b.gear.equipped.weapon == "edge",
+                    "kill %d/%s: merged and paid once (%s)" % [i, d, st])
+            elif int(b.rev) == 1:
+                state = "seeded"
+                check(st == [3, 0, 0, 0, 0] and int(b.wallet.scrap) == 4 and b.ops.is_empty(), "kill %d/%s: seeded, nothing taken (%s)" % [i, d, st])
+            else:
+                check(int(b.rev) == 0 and Progression.total(b, "edge") == 0, "kill %d/%s: nothing committed yet" % [i, d])
+            seen[state] += 1
+    check(seen.merged >= 6, "every writer merged at least once: %s" % [seen])
+    print("K06C_KILL kills=6 folders=%s tmp_left_at_kill=%d" % [seen, kills_mid_commit])
