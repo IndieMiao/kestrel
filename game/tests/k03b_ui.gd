@@ -648,8 +648,8 @@ func test_home_from_result():
     f.press(center(L.home_map), 0)
     check(f.press(f.map_model()[0].rect.get_center(), 0) == "stage:pine_01" and f.overlay == "", "a stage from the map")
     f.sim.team_hp = 0
-    f.step()
-    check(f.overlay == "result" and f.press(center(L.result_home), 0) == "home", "回主页 on a defeat")
+    check(until(f, func(x): return x.overlay == "result", 600), "wiped out: result after the fall (KES-C-52)")
+    check(f.result_model().outcome == "defeat" and f.press(center(L.result_home), 0) == "home", "回主页 on a defeat")
 
 # The game opens on home: drawn with every layer, 设置 drawn over it, 出战 starts the battle;
 # no battle track at home (no home track recorded yet) and the battle track in the battle.
