@@ -435,16 +435,18 @@ func win(f, hp := 300, ticks := 3000):
 
 func test_flow_stars_and_map():
     var f = BattleFlow.new()
-    check(f.ui.stage_order == ["pine_01", "pine_02", "pine_03"], "three stages in order")
+    check(f.ui.stage_order == ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"], "five stages in order (KES-C-39)")
     # 1-1 defeat: 0 stars, map shows 1-2 and 1-3 locked.
     f.quit()
     var m: Dictionary = f.result_model()
     check(Campaign.count(m.stars) == 0 and m.best_count == 0, "1-1 defeat: 0 stars")
-    check(m.star_labels == {"clear": "通关", "hp": "生命 50%以上", "time": "45 秒内"}, "star labels from the thresholds (KES-C-30: 1-1 star_time 45)")
+    check(m.star_labels == {"clear": "通关", "hp": "生命 50%以上", "time": "30 秒内"}, "star labels from the thresholds (KES-C-39: 1-1 star_time 30; KES-C-37 wording without ≥ ≤)")
     check(f.result_buttons().has("map") and not f.result_buttons().has("next"), "defeat: retry + map")
     check(f.press(center(f.result_buttons().map), 0) == "map" and f.overlay == "map", "map opens")
     var nodes: Array = f.map_model()
-    check(nodes.size() == 3 and nodes[0].label == "1-1 冲出营道" and nodes[2].label == "1-3 攻陷松林要塞", "map labels")
+    check(nodes.size() == 5 and nodes[0].label == "1-1 冲出营道" and nodes[2].label == "1-3 攻陷松林要塞"
+        and nodes[3].label == "1-4 夜袭伐木场" and nodes[4].label == "1-5 食人魔王座", "map labels")
+    check(nodes.slice(1).all(func(n): return not n.unlocked), "1-2 to 1-5 locked at the start")
     check(nodes[0].unlocked and not nodes[1].unlocked and not nodes[2].unlocked, "1-2, 1-3 locked before any win")
     check(f.press(center(nodes[1].rect), 0) == "locked" and f.overlay == "map", "locked stage cannot start")
     check(f.press(Vector2(20, 20), 0) == "blocked" and f.step().is_empty(), "map swallows other presses and holds time")
@@ -466,7 +468,7 @@ func test_flow_stars_and_map():
     m = f.result_model()
     check(Campaign.count(m.stars) == 0 and m.best_count == 2, "a defeat keeps 2 best stars")
     f.retry()
-    win(f, 100, 2700)
+    win(f, 100, 1700)
     check(f.result_model().best_count == 3, "time star added by a third run")
     # 1-2 now open; 1-3 still locked.
     f.press(center(f.result_buttons().map), 0)
@@ -485,10 +487,29 @@ func test_flow_stars_and_map():
     win(f, 300, 3000)
     m = f.result_model()
     check(m.stage_label == "1-3 攻陷松林要塞" and m.reason_text == "要塞攻陷" and Campaign.count(m.stars) == 3, "1-3 result with stars")
-    check(m.next == "" and not f.result_buttons().has("next"), "no stage after 1-3")
+    check(m.next == "pine_04" and f.result_buttons().has("next"), "1-3 win offers 1-4 (KES-C-39)")
     check(f.press(center(f.result_buttons().retry), 0) == "retry" and f.sim.stage.id == "pine_03", "retry stays on 1-3")
     f.quit()
     check(f.result_model().best_count == 3 and f.campaign.stars_of("pine_02").clear, "best per stage kept")
+    # KES-C-39: 1-3 opens 1-4, 1-4 opens 1-5, and 1-5 is the last stage.
+    f.retry()
+    win(f, 300, 3000)
+    m = f.result_model()
+    check(m.next == "pine_04" and f.campaign.unlocked("pine_04") and not f.campaign.unlocked("pine_05"), "1-3 win opens 1-4")
+    check(f.press(center(f.result_buttons().next), 0) == "next" and f.sim.stage.id == "pine_04", "next goes to 1-4")
+    f.quit()
+    check(not f.campaign.unlocked("pine_05"), "1-4 defeat keeps 1-5 locked")
+    f.retry()
+    win(f, 300, 2400)
+    m = f.result_model()
+    check(m.stage_label == "1-4 夜袭伐木场" and m.reason_text == "伐木场肃清" and m.next == "pine_05", "1-4 result opens 1-5")
+    check(f.press(center(f.result_buttons().next), 0) == "next" and f.sim.stage.id == "pine_05", "next goes to 1-5")
+    win(f, 300, 3000)
+    m = f.result_model()
+    check(m.stage_label == "1-5 食人魔王座" and m.reason_text == "食人魔王倒下" and m.next == "" and not f.result_buttons().has("next"),
+        "no stage after 1-5")
+    f.press(center(f.result_buttons().map), 0)
+    check(f.map_model().all(func(n): return n.unlocked and n.cleared), "map: all five cleared")
 
 func test_layout():
     var ui := BattleFlow.load_ui()

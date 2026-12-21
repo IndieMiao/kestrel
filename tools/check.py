@@ -52,7 +52,7 @@ try:
                      ('k04_default','K04_DEFAULT'),('k04_skills','K04_SKILLS'),('k04_hits','K04_HITS'),('k04_team','K04_TEAM'),('k03d_av','K03D_AV'),
                      ('k05b_battle','K05B_BATTLE'),('k05b_runs','K05B_RUNS'),('k08_sprites','K08_SPRITES'),('k08_pixel','K08_PIXEL'),
                      ('k06a_save','K06A_SAVE'),('k07_tavern','K07_TAVERN'),('k07b_recruit','K07B_RECRUIT'),('k06b_growth','K06B_GROWTH'),('k06c_merge','K06C_MERGE'),('c30_field','C30_FIELD'),('c31_boss','C31_BOSS'),
-                     ('talent_tree','TALENT_TREE'),('c32_upgrades','C32_UPGRADES'),('c32_perf','C32_PERF')]:
+                     ('talent_tree','TALENT_TREE'),('c32_upgrades','C32_UPGRADES'),('c32_perf','C32_PERF'),('c39_balance','C39_BALANCE')]:
         run(engine,'--headless','--path','game','--script','res://tests/'+s+'.gd',expected=token+' failures=0')
     # KES-C-28: the recorded tour, headless (flow only); its output must satisfy the recorder's log check.
     sys.path.insert(0,str(root/'tools'))

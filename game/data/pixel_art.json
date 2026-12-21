@@ -29,7 +29,7 @@
  },
  "fills": {"panel": "140c1c", "card": "1c2a6e", "bar_frame": "140c1c"},
  "fill_alpha": 1.0,
- "stage_bg": {"pine_01": "bg.pine_01", "pine_02": "bg.pine_02", "pine_03": "bg.pine_03"},
+ "stage_bg": {"pine_01": "bg.pine_01", "pine_02": "bg.pine_02", "pine_03": "bg.pine_03", "pine_04": "bg.pine_01", "pine_05": "bg.pine_03"},
  "menu_bg": "bg.pine_03",
  "menu_dim": 0.72,
  "mobs": {

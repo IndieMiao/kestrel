@@ -5,12 +5,13 @@ extends RefCounted
 # boss kit (KES-C-31) it hands over to tests/lib/boss_finger.gd.
 const BossFinger = preload("res://tests/lib/boss_finger.gd")
 
-static func active(s, call_waves := true):
+# seen (KES-C-39): reaction delay in ticks; a red telegraph younger than that is not dodged yet.
+static func active(s, call_waves := true, seen := 0):
     if call_waves and s.can_call_next_wave():
         s.call_next_wave()
     if not s.kit.is_empty():
         # KES-C-31: against a boss kit, the boss-aware finger (dodge skills, break rivets).
-        var g = BossFinger.dodge(s)
+        var g = BossFinger.dodge(s, seen)
         if g == null:
             s.release()
         else:
@@ -19,6 +20,8 @@ static func active(s, call_waves := true):
     # 1. Dodge: any hero foot inside (or near) a red telegraph -> push the rally point away.
     var push := Vector2.ZERO
     for w in s.warnings():
+        if seen > 0 and s.tick_count - int(w.get("start_tick", s.tick_count)) < seen:
+            continue
         for h in s.heroes:
             if w.shape == "circle" and h.p.distance_to(w.center) <= w.radius + 20:
                 push += (h.p - w.center).normalized() if h.p != w.center else Vector2.DOWN

@@ -1,0 +1,57 @@
+extends RefCounted
+# KES-C-39 scripted players for the five-stage balance runs (tests/c39_balance.gd). Each
+# style decides from the visible state once per tick; none of them stands for a real hand.
+#   still   原地不动: no input at all (the squad stays at the start).
+#   park    站桩: walk to the middle of the field once, then lift the finger for good.
+#   random  乱划: a new random spot on the field every 0.4-0.9 s (seeded), no dodging.
+#   active  走位: tests/lib/scripted_finger.gd (dodge red telegraphs after `seen` ticks,
+#           walk at the nearest enemy; against a boss kit tests/lib/boss_finger.gd).
+# Level-up offers are taken with tests/lib/levelup.gd and a build's preference list.
+const BattleSim = preload("res://src/battle/battle_sim.gd")
+const Finger = preload("res://tests/lib/scripted_finger.gd")
+const LevelUp = preload("res://tests/lib/levelup.gd")
+const MAX_TICKS := 9000
+const PARK := Vector2(360, 690)
+
+# Plays one run to its end. o: {style, seed (finger and sim), seen (ticks), build (prefs),
+# opts (BattleSim options: gear, gear_q, talents, level, upgrades...)}.
+static func play(stage: String, o: Dictionary) -> Dictionary:
+    var opts: Dictionary = o.get("opts", {}).duplicate(true)
+    opts["seed"] = int(o.get("seed", 1))
+    var s = BattleSim.new({}, stage, opts)
+    var rng := RandomNumberGenerator.new()
+    rng.seed = hash("c39:%s:%d" % [stage, int(o.get("seed", 1))])
+    var style := str(o.get("style", "active"))
+    var prefs: Array = o.get("build", [])
+    var seen := int(o.get("seen", 0))
+    var next_swipe := 0
+    var hits := 0
+    var taken := 0
+    while s.outcome == "" and s.tick_count < MAX_TICKS:
+        LevelUp.sim(s, prefs)
+        match style:
+            "active":
+                Finger.active(s, false, seen)
+            "park":
+                if s.tick_count == 0:
+                    s.set_goal(PARK)
+                elif s.center.distance_to(PARK) < 2.0:
+                    s.release()
+            "random":
+                if s.tick_count >= next_swipe:
+                    s.set_goal(Vector2(rng.randf_range(130, 590), rng.randf_range(250, 1250)))
+                    next_swipe = s.tick_count + rng.randi_range(24, 54)
+        s.step()
+        for e in s.drain_events():
+            if e.type == "team_damage":
+                hits += 1
+                taken += int(e.damage) + int(e.get("absorbed", 0))
+    var r: Dictionary = s.result()
+    r["max_hp"] = s.max_hp
+    r["hits"] = hits
+    r["taken"] = taken
+    r["boss_left"] = 0.0
+    if s.boss_id >= 0:
+        var b = s.find_mob(s.boss_id)
+        r["boss_left"] = 0.0 if b == null or s.boss_dead else float(b.hp) / float(b.max_hp)
+    return r

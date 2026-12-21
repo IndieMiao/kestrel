@@ -981,7 +981,8 @@ func grow_craft(id: String) -> String:
 
 func grow_level_up() -> String:
     var r := Progression.level_up(profile, new_id("req"), data)
-    return _apply_op(r, "level", text("grow_ok_level") % [int(r.receipt.get("level", 0)), int(r.receipt.get("xp", 0))])
+    return _apply_op(r, "level", text("grow_ok_level") % [int(r.receipt.get("level", 0)), int(r.receipt.get("xp", 0)),
+        int(r.receipt.get("coins", 0))])
 
 # Accepted: the new body becomes the profile and is saved (a failed write keeps it and
 # retries before the next run, as for settlements). Rejected: nothing changes, the
@@ -1154,7 +1155,9 @@ func grow_model() -> Dictionary:
         "stats": text("grow_stats") % [int(sim.bcfg.team_hp) + int(m.hp_add), roundi(float(m.normal_add) * 100),
             roundi(float(m.skill_add) * 100), roundi(float(m.speed_add) * 100), roundi(float(data.follow.radius) + float(m.radius_add)), level_coef],
         "mods": m, "level": lv, "level_text": text("grow_level_max") if maxed else text("grow_level_up") % int(p.xp_per_level),
-        "can_level": not maxed and xp_total() >= int(p.xp_per_level),
+        # KES-C-39: the level's coin price on a second line ("" when free or maxed).
+        "level_coins_text": "" if maxed or Progression.level_coins(profile, data) <= 0 else text("grow_level_coins") % Progression.level_coins(profile, data),
+        "can_level": not maxed and xp_total() >= int(p.xp_per_level) and coins() >= Progression.level_coins(profile, data),
         "slots": slots, "gear": gear, "branches": branches, "detail": focus_desc,
         "notice": grow_notice, "notice_ok": grow_notice_ok,
         "points": Progression.points_free(profile, data),

@@ -1427,9 +1427,9 @@ func _map():
         else:
             draw_rect(r, C_BTN if n.unlocked else Color("1c3045"))
             draw_rect(r, Color("f2c84b") if n.current else C_BTN_EDGE, false, 4 if n.current else 3)
-        label(r.position + Vector2(96, 72), n.label, 32, Color.WHITE if n.unlocked else Color("8aa2b8"))
-        var pole := r.position + Vector2(42, 36)
-        draw_rect(Rect2(pole, Vector2(6, 90)), Color("cfc6b8") if n.unlocked else Color("55606b"))
+        label(r.position + Vector2(96, 64), n.label, 32, Color.WHITE if n.unlocked else Color("8aa2b8"))
+        var pole := r.position + Vector2(42, 30)
+        draw_rect(Rect2(pole, Vector2(6, r.size.y - 60)), Color("cfc6b8") if n.unlocked else Color("55606b"))
         var flag := Color("55606b")
         if n.cleared:
             flag = Color("2e52b8")
@@ -1439,7 +1439,7 @@ func _map():
         if n.unlocked:
             var keys := ["clear", "hp", "time"]
             for k in range(3):
-                _star(r.position + Vector2(140 + k * 78, 120), 22, false, n.stars[keys[k]])
+                _star(r.position + Vector2(140 + k * 78, r.size.y - 44), 22, false, n.stars[keys[k]])
         elif not icon("icon_lock", r.position + Vector2(r.size.x - 80, r.size.y * 0.5)):
             var c := r.position + Vector2(r.size.x - 70, r.size.y * 0.5)
             draw_arc(c + Vector2(0, -14), 16, PI, TAU, 16, Color("8aa2b8"), 5)
@@ -1569,7 +1569,14 @@ func _grow_panel():
     if m.notice != "":
         center_label(BattleFlow.rect(L.grow_notice), m.notice, 24, Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
     button(BattleFlow.rect(L.grow_back), flow.text("back"), 30)
-    button(BattleFlow.rect(L.grow_level), m.level_text, 24, C_GO if m.can_level else C_BTN)
+    if m.level_coins_text == "":
+        button(BattleFlow.rect(L.grow_level), m.level_text, 24, C_GO if m.can_level else C_BTN)
+    else:
+        # KES-C-39: XP and coin price on two lines.
+        var lr := BattleFlow.rect(L.grow_level)
+        button(lr, "", 24, C_GO if m.can_level else C_BTN)
+        center_label(lr, m.level_text, 22, Color.WHITE, -16)
+        center_label(lr, m.level_coins_text, 22, Color("ffd166"), 18)
     button(BattleFlow.rect(L.grow_ws), flow.text("workshop"), 28)
     button(BattleFlow.rect(L.grow_tree), m.tree_text, 24, C_GO if m.points > 0 else C_BTN)
 

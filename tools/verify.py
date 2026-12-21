@@ -102,11 +102,20 @@ class Validation(unittest.TestCase):
     def test_stages(self):
         b=read('battle')
         p=read('progression')
-        self.assertEqual((len(b['stages']),len(p['gear']),len(p['talents'])),(3,7,18))
-        # KES-C-30 field stages: static enemies kept at a density, kill or boss goal, 60/75/90 s.
-        self.assertEqual([(x['id'],x['limit']) for x in b['stages']],[('pine_01',60),('pine_02',75),('pine_03',90)])
+        self.assertEqual((len(b['stages']),len(p['gear']),len(p['talents'])),(5,7,18))
+        # KES-C-30 field stages: static enemies kept at a density, kill or boss goal; KES-C-39
+        # five stages, limits tuned to 45/50/90/65/100 s.
+        self.assertEqual([(x['id'],x['limit']) for x in b['stages']],
+            [('pine_01',45),('pine_02',50),('pine_03',90),('pine_04',65),('pine_05',100)])
         for stage in b['stages']:
-            self.assertIn(stage['reward'],[v[0] for v in p['gear']])
+            # KES-C-39: 1-4 and 1-5 give no badge (reward ""), only gold, XP and tickets.
+            self.assertIn(stage['reward'],[v[0] for v in p['gear']]+[''])
+            sc=stage['field'].get('scale',{})
+            self.assertTrue(set(sc)<={'hp','hit'} and all(0<v<=3 for v in sc.values()),stage['id']+' field scale')
+            pay=stage.get('pay',{})
+            self.assertTrue(set(pay)<={'kill','wave','win','xp'} and all(isinstance(v,int) and v>=0 for v in pay.values()),stage['id']+' pay')
+            if 'boss' in stage['field']:
+                self.assertTrue(0<stage['field']['boss'].get('hit',1)<=3,stage['id']+' boss hit scale')
             self.assertNotIn('waves',stage,'field stages have no timed waves')
             fd,goal=stage['field'],stage['goal']
             self.assertTrue(0<fd['initial']<=fd['cap'] and fd['respawn_sec']>0,stage['id'])
@@ -122,7 +131,16 @@ class Validation(unittest.TestCase):
                 self.assertIn(fd['boss']['unit'],b['units'])
                 self.assertTrue(fd['boss']['hp']>0 and len(fd['boss']['pos'])==2)
             self.assertTrue(0<stage['star_time']<stage['limit'])
-        self.assertEqual([list(x['goal'].items())[0] for x in b['stages']],[('kills',45),('kills',50),('boss','ogre')])
+        self.assertEqual([list(x['goal'].items())[0] for x in b['stages']],
+            [('kills',45),('kills',50),('boss','ogre'),('kills',60),('boss','ogre')])
+        # KES-C-39: later stages pay at least as much for a win (win gold and XP).
+        pay=lambda s,k,g:s.get('pay',{}).get(k,p[g])
+        wins=[(pay(s,'win','win_gold'),pay(s,'xp','stage_xp')) for s in b['stages']]
+        self.assertEqual(wins,sorted(wins),'win pay rises stage by stage')
+        # The two boss stages use different kits; the later one is tougher.
+        bs=[s['field']['boss'] for s in b['stages'] if 'boss' in s['field']]
+        self.assertEqual(len({x['kit'] for x in bs}),len(bs),'each boss stage has its own skill mix')
+        self.assertEqual([x['hp'] for x in bs],sorted(x['hp'] for x in bs))
         fr=b['field_rules']
         g=fr['grid']
         self.assertTrue(g['rows']>0 and g['dy']>0 and g['cols'] and g['cols_odd'] and fr['slot_gap']>0 and fr['stride']>0)
@@ -203,51 +221,53 @@ class Validation(unittest.TestCase):
         # KES-C-31 boss kit of the 1-3 field boss: three or more red-warned skills besides the
         # rivet trial, HP-ratio phases that change the mix, every skill dodgeable in its tell.
         kits=b['boss_kits']
-        boss=b['stages'][2]['field']['boss']
-        self.assertIn(boss['kit'],kits)
-        for st in b['stages'][:2]:
-            self.assertNotIn('boss',st['field'])
-        kit=kits[boss['kit']]
-        self.assertTrue(kit['reach']>0 and kit['roar_sec']>0 and kit['banner_sec']>0 and kit['death_sec']>0)
-        ph=kit['phases']
-        self.assertGreaterEqual(len(ph),2)
-        self.assertNotIn('below',ph[0])
-        belows=[x['below'] for x in ph[1:]]
-        self.assertTrue(all(0<v<1 for v in belows) and belows==sorted(belows,reverse=True) and len(set(belows))==len(belows),'phase thresholds fall')
-        used=set()
-        for i,x in enumerate(ph):
-            self.assertTrue(x['rest']>0 and x['rotation'] and 'trial' in x['rotation'],'phase %d keeps the weak point'%i)
-            self.assertTrue(set(x['rotation'])<=set(kit['skills'])|{'trial'})
-            self.assertTrue(set(x.get('skills',{}))<=set(kit['skills']))
-            if i:
-                self.assertNotEqual(x['rotation'],ph[i-1]['rotation'],'phase %d changes the skill mix'%i)
-            used|=set(x['rotation'])-{'trial'}
-        self.assertGreaterEqual(len(used),3,'three different boss skills')
-        self.assertTrue(set(kit['skills'])-{'aftershock'}<=used)
-        if any(x.get('aftershock') for x in ph):
-            self.assertTrue(0<kit['skills']['aftershock']['ratio']<=1 and kit['skills']['aftershock']['tell']>0)
-        hero_speed=min(h['speed'] for h in f['heroes'].values())
-        for i,x in enumerate(ph):
-            ks={k:dict(v,**x.get('skills',{}).get(k,{})) for k,v in kit['skills'].items()}
-            for sid in set(x['rotation'])-{'trial'}:
-                self.assertTrue(ks[sid]['tell']>0 and ks[sid]['hit']>0,sid)
-            # Circles under the squad: the slowest hero can walk out within the tell.
-            for sid in ('slam','summon'):
-                self.assertLess((ks[sid]['radius']+30)/hero_speed,ks[sid]['tell'],'%s dodgeable in phase %d'%(sid,i))
-            self.assertIn(ks['summon']['unit'],b['units'])
-            sw=ks['sweep']
-            self.assertTrue(sw['lines']>=1 and sw['width']>0 and sw['length']>0 and 0<sw['spread_deg']*(sw['lines']-1)<180)
-            self.assertLess((sw['width']/2+90)/hero_speed,sw['tell'],'sweep: step aside in time')
-            br=ks['barrage']
-            slot_r=max((o['offset'][0]**2+o['offset'][1]**2)**.5 for o in f['slots'])
-            self.assertGreater(br['safe_radius'],slot_r+f['slot_settle'],'a safe circle holds the whole squad')
-            for spots in br['safe_sets']:
-                self.assertTrue(spots)
-                for x0,y0 in spots:
-                    self.assertTrue(lo<=x0<=hi[0] and lo<=y0<=hi[1],'safe circle (%s,%s) reachable'%(x0,y0))
-                # From anywhere the rally point can be, some safe circle of the set is reachable in time.
-                worst=max(min(((cx-x0)**2+(cy-y0)**2)**.5 for x0,y0 in spots) for cx in (lo,360,hi[0]) for cy in (lo,700,hi[1]))
-                self.assertLess(max(0,worst-br['safe_radius']+slot_r)/hero_speed,br['tell'],'barrage set %s dodgeable'%spots)
+        for st in b['stages']:
+            self.assertEqual('boss' in st['field'],'boss' in st['goal'],st['id'])
+        # KES-C-39: every kit a boss stage uses (1-3 pine_ogre, 1-5 pine_ogre_ii) passes the same checks.
+        used_kits=[st['field']['boss']['kit'] for st in b['stages'] if 'boss' in st['field']]
+        self.assertTrue(used_kits and set(used_kits)<=set(kits))
+        for kit_id in used_kits:
+            kit=kits[kit_id]
+            self.assertTrue(kit['reach']>0 and kit['roar_sec']>0 and kit['banner_sec']>0 and kit['death_sec']>0)
+            ph=kit['phases']
+            self.assertGreaterEqual(len(ph),2)
+            self.assertNotIn('below',ph[0])
+            belows=[x['below'] for x in ph[1:]]
+            self.assertTrue(all(0<v<1 for v in belows) and belows==sorted(belows,reverse=True) and len(set(belows))==len(belows),'phase thresholds fall')
+            used=set()
+            for i,x in enumerate(ph):
+                self.assertTrue(x['rest']>0 and x['rotation'] and 'trial' in x['rotation'],'phase %d keeps the weak point'%i)
+                self.assertTrue(set(x['rotation'])<=set(kit['skills'])|{'trial'})
+                self.assertTrue(set(x.get('skills',{}))<=set(kit['skills']))
+                if i:
+                    self.assertNotEqual(x['rotation'],ph[i-1]['rotation'],'phase %d changes the skill mix'%i)
+                used|=set(x['rotation'])-{'trial'}
+            self.assertGreaterEqual(len(used),3,'three different boss skills')
+            self.assertTrue(set(kit['skills'])-{'aftershock'}<=used)
+            if any(x.get('aftershock') for x in ph):
+                self.assertTrue(0<kit['skills']['aftershock']['ratio']<=1 and kit['skills']['aftershock']['tell']>0)
+            hero_speed=min(h['speed'] for h in f['heroes'].values())
+            for i,x in enumerate(ph):
+                ks={k:dict(v,**x.get('skills',{}).get(k,{})) for k,v in kit['skills'].items()}
+                for sid in set(x['rotation'])-{'trial'}:
+                    self.assertTrue(ks[sid]['tell']>0 and ks[sid]['hit']>0,sid)
+                # Circles under the squad: the slowest hero can walk out within the tell.
+                for sid in ('slam','summon'):
+                    self.assertLess((ks[sid]['radius']+30)/hero_speed,ks[sid]['tell'],'%s dodgeable in phase %d'%(sid,i))
+                self.assertIn(ks['summon']['unit'],b['units'])
+                sw=ks['sweep']
+                self.assertTrue(sw['lines']>=1 and sw['width']>0 and sw['length']>0 and 0<sw['spread_deg']*(sw['lines']-1)<180)
+                self.assertLess((sw['width']/2+90)/hero_speed,sw['tell'],'sweep: step aside in time')
+                br=ks['barrage']
+                slot_r=max((o['offset'][0]**2+o['offset'][1]**2)**.5 for o in f['slots'])
+                self.assertGreater(br['safe_radius'],slot_r+f['slot_settle'],'a safe circle holds the whole squad')
+                for spots in br['safe_sets']:
+                    self.assertTrue(spots)
+                    for x0,y0 in spots:
+                        self.assertTrue(lo<=x0<=hi[0] and lo<=y0<=hi[1],'safe circle (%s,%s) reachable'%(x0,y0))
+                    # From anywhere the rally point can be, some safe circle of the set is reachable in time.
+                    worst=max(min(((cx-x0)**2+(cy-y0)**2)**.5 for x0,y0 in spots) for cx in (lo,360,hi[0]) for cy in (lo,700,hi[1]))
+                    self.assertLess(max(0,worst-br['safe_radius']+slot_r)/hero_speed,br['tell'],'barrage set %s dodgeable'%spots)
         # Skills: explicit IDs per prototype hero, no natural-language parsing at runtime.
         roster_ids={h['id'] for h in roster}
         for hid,slots in sk['heroes'].items():
@@ -330,8 +350,11 @@ class Validation(unittest.TestCase):
         b=read('battle')
         p=read('progression')
         st={x['id']:x for x in b['stages']}
-        win=lambda s:s['goal']['kills']*p['kill_gold']+len(s['field']['milestones'])*p['wave_gold']+p['win_gold']
+        pay=lambda s,k,g:s.get('pay',{}).get(k,p[g])
+        win=lambda s:s['goal']['kills']*pay(s,'kill','kill_gold')+len(s['field']['milestones'])*pay(s,'wave','wave_gold')+pay(s,'win','win_gold')
         self.assertEqual((win(st['pine_01']),win(st['pine_02']),p['stage_xp']),(185,195,20))
+        # KES-C-39: 1-4 pays 60 x 2 + 3 x 20 + 80 = 260 gold and 30 XP for a win.
+        self.assertEqual((win(st['pine_04']),pay(st['pine_04'],'xp','stage_xp')),(260,30))
         self.assertTrue(0<p['defeat_gold']<p['win_gold'])
         b={'stages':json.loads((base/'game'/'tests'/'fixtures'/'wave_stages.json').read_text(encoding='utf-8'))['stages']}
         def count(s):
@@ -417,7 +440,7 @@ class Validation(unittest.TestCase):
         self.assertTrue(set(b['units'])<=set(u['unit_names']))
         self.assertTrue(set(u['hints'])<=set(b['units'])|{'time'})
         t=u['text']
-        # K05b: all three stages playable in order; one map node per stage; star labels.
+        # K05b: every stage playable in order (five since KES-C-39); one map node per stage; star labels.
         self.assertEqual(order,ids)
         self.assertEqual(set(L['map_nodes']),set(order))
         self.assertEqual(len(L['result_star_x']),3)
@@ -559,7 +582,7 @@ class Validation(unittest.TestCase):
         normal=[g[0] for g in p['gear'] if g[2] in p['normal_slots']]
         self.assertEqual(normal,['edge','spring','plate','boots'])
         badges=[g[0] for g in p['gear'] if g[2]=='badge']
-        self.assertEqual(sorted(badges),sorted(s['reward'] for s in b['stages']),'each badge is one stage first clear')
+        self.assertEqual(sorted(badges),sorted(s['reward'] for s in b['stages'] if s['reward']),'each badge is one stage first clear')
         self.assertIn(p['craft_unlock_stage'],[s['id'] for s in b['stages']])
         fx=p['gear_fx']
         self.assertEqual((fx['edge'],fx['spring'],fx['plate'],fx['boots']),
@@ -572,6 +595,10 @@ class Validation(unittest.TestCase):
         self.assertEqual((fx['coil']['extra_jumps'],fx['coil']['last_decay'],fx['coil']['interval_mult']),(1,0.25,0.92))
         self.assertTrue(set(fx['coil']['chain_kinds'])<={s['kind'] for s in sk['skills'].values()})
         self.assertEqual((p['craft_cost'],p['salvage'],p['xp_per_level'],p['max_level']),(24,6,100,20))
+        # KES-C-39: a team level also costs base + step x (level - 1) coins: 150 .. 1950, 19950 in all.
+        lc=p['level_coins']
+        self.assertEqual((lc['base'],lc['step']),(150,100))
+        self.assertEqual(sum(lc['base']+lc['step']*k for k in range(p['max_level']-1)),19950)
         self.assertNotIn('cost_per_rank',p)
         self.assertTrue(0<p['gear_drop_per_wave']<1 and p['win_random_gear']>=0)
         # C-33 qualities and merging: five qualities white..gold, rising multipliers from 1.0,
