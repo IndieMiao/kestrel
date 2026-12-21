@@ -1,7 +1,9 @@
 extends RefCounted
-# K07 dev tavern drawing. Called from battle_view.gd's overlay layer with the view node (for
-# its draw helpers and font) and the dev tavern flow; only reads the flow's models.
-# Development builds only, like dev_tavern.gd. Cards are geometric placeholders (hero icon,
+# K07 tavern drawing. Called from battle_view.gd's overlay layer with the view node (for
+# its draw helpers and font) and the open tavern flow (src/meta/tavern_flow.gd: the formal
+# tavern, or the dev test pool in development builds); only reads the flow's models. The
+# main screen draws the buttons the flow lists (main_model().buttons); the red badge only
+# when the flow has a label ("开发测试池"). Cards are geometric placeholders (hero icon,
 # tier frame); the docs/04 reveal art (SR flip, SSR blink, UR gate) is not made yet, only its
 # timing: the frame fills over the tier's reveal time and 跳过 ends it.
 const TIER_COLORS := {"SR": Color("4f8fd6"), "SSR": Color("b066e8"), "UR": Color("f2b33d")}
@@ -30,12 +32,14 @@ func draw(v: Node2D, t):
         "records":
             _records(v, t)
 
-# Header with the always visible "开发测试池" badge.
+# Header; the dev test pool adds its always visible "开发测试池" badge.
 func _header(v: Node2D, t):
     v.center_label(t.layout("title"), t.text("title"), 44, Color("ffc865"))
+    if t.label() == "":
+        return
     var b: Rect2 = t.layout("badge")
     v.draw_rect(b, Color("c0392b"))
-    v.center_label(b, str(t.cfg.label), 28, Color.WHITE)
+    v.center_label(b, t.label(), 28, Color.WHITE)
 
 func _main(v: Node2D, t):
     var m: Dictionary = t.main_model()
@@ -63,10 +67,10 @@ func _main(v: Node2D, t):
         v.center_label(t.layout("notice"), m.notice, 26, C_WARN)
     v.button(t.layout("single"), m.single, 32, Color("2f6a3f") if m.can_single else Color("2a3646"))
     v.button(t.layout("multi"), m.multi, 32, Color("2f6a3f") if m.can_multi else Color("2a3646"))
-    v.button(t.layout("records"), t.text("records"), 28)
-    v.button(t.layout("trial"), t.text("trial"), 28)
-    v.button(t.layout("reset"), t.text("reset"), 26)
-    v.button(t.layout("back"), t.text("back"), 32)
+    var sizes := {"records": 28, "trial": 28, "reset": 26, "back": 32}
+    for k in sizes:
+        if m.buttons.has(k):
+            v.button(t.layout(k), t.text(k), sizes[k])
 
 func _confirm(v: Node2D, t):
     v.draw_rect(Rect2(0, 0, 720, 1280), Color(0, 0, 0, 0.5))
