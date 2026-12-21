@@ -1,0 +1,23 @@
+{
+ "effect_id": "6f1de7b4-139e-463d-8cea-e799852f9a3a",
+ "name": "kestrel-arc_bolt",
+ "message": "A 64x64 cyan lightning bolt that zaps left to right, flickering through 8 looping frames with a jagged, crisp-pixel shape, no glow and a transparent background. It spans most of the width and now stays inside the canvas. The flicker slider is the one to try if you want it calmer or busier.",
+ "canvas": {
+  "h": 64,
+  "w": 64
+ },
+ "frames": 8,
+ "fps": 12,
+ "loop": true,
+ "anchor": {
+  "x": 32,
+  "y": 32,
+  "kind": "origin"
+ },
+ "parts": [],
+ "files": {
+  "kestrel-arc-bolt.gif": "https://api.pixellab.ai/mcp/pixel-tools/94a9d5ca-afc8-45f3-b625-3096a35bdc27/kestrel-arc-bolt.gif",
+  "kestrel-arc-bolt.png": "https://api.pixellab.ai/mcp/pixel-tools/94a9d5ca-afc8-45f3-b625-3096a35bdc27/kestrel-arc-bolt.png",
+  "kestrel-arc-bolt.json": "https://api.pixellab.ai/mcp/pixel-tools/94a9d5ca-afc8-45f3-b625-3096a35bdc27/kestrel-arc-bolt.json"
+ }
+}

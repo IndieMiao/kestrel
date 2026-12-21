@@ -1,0 +1,116 @@
+{
+ "schema": 1,
+ "card": "KES-C-36",
+ "sample": "penny.32",
+ "subject": "penny",
+ "kind": "hero",
+ "size_px": 32,
+ "display_scale": 3,
+ "palette": "kestrel32",
+ "palette_colors_used": 22,
+ "alpha_cut": 128,
+ "base_foot": [
+  14.0,
+  32
+ ],
+ "rows": {
+  "idle.S": {
+   "frames": [
+    "idle_S_01.png",
+    "idle_S_02.png",
+    "idle_S_03.png",
+    "idle_S_04.png",
+    "idle_S_05.png",
+    "idle_S_06.png"
+   ],
+   "raw_dir": "idle_S_a2",
+   "returned": 7,
+   "dropped": "first (reference frame returned with the animation)",
+   "padded_to": null,
+   "shift_px": [
+    0,
+    0
+   ],
+   "clipped_px": 0,
+   "foot_drift_px": [
+    0.0,
+    0.0
+   ],
+   "fps": 8,
+   "loop": true
+  },
+  "run.S": {
+   "frames": [
+    "run_S_01.png",
+    "run_S_02.png",
+    "run_S_03.png",
+    "run_S_04.png",
+    "run_S_05.png",
+    "run_S_06.png",
+    "run_S_07.png",
+    "run_S_08.png"
+   ],
+   "raw_dir": "run_S_a2",
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "padded_to": null,
+   "shift_px": [
+    0,
+    0
+   ],
+   "clipped_px": 0,
+   "foot_drift_px": [
+    0.65,
+    1.0
+   ],
+   "fps": 12,
+   "loop": true
+  }
+ },
+ "take": 2,
+ "redo_reason": "green grass patch baked under the feet",
+ "ledger_ids": [
+  "penny-0032",
+  "penny-0033",
+  "penny-0034"
+ ],
+ "rejected_ledger_ids": [
+  "penny-0002",
+  "penny-0006",
+  "penny-0013",
+  "penny-0025",
+  "penny-0028",
+  "penny-0031"
+ ],
+ "cost_usd": 0.072,
+ "seeds": [
+  38232,
+  38242,
+  38252
+ ],
+ "prompts": [
+  "Red-haired inventor girl, high orange ponytail, big brass goggles on her forehead, brown leather tool belt, round black bomb with an orange fuse in her RIGHT hand. Chibi, full body standing, feet visible, facing the viewer. Old-school 16-bit era chunky pixel art sprite, bold readable silhouette, very few pixels, limited palette, flat shading, no blur, no gradient, no anti-aliasing, transparent background, one actor, no ground shadow, no text.",
+  "running in place, facing the viewer (south), seamless loop, feet return to the same ground point, bomb stays in the right hand",
+  "standing idle, facing the viewer (south), gentle breathing, feet planted on the same ground point, seamless loop, bomb stays in the right hand"
+ ],
+ "output_sha256": [
+  "b5d3480d1c20d141dd62bb0d330f603031a223505998847434ef4e03614d2d0f",
+  "b5d3480d1c20d141dd62bb0d330f603031a223505998847434ef4e03614d2d0f",
+  "d62a778d9c2ad2b4697e027bc091126cbac3a8c7e0ed3f293eeee1be3cc42919",
+  "9db52725001fade19c5f94f21dbf12616f4945b185218ae66c5cc05d11a7e8af",
+  "ddeb9e15c1ec51915f4a94e284f180dad770a5a95665414bc522989168c3c8ec",
+  "02e172123005efe2266d8ba1c6bdae166f08982d610d1a0030269f60ae711394",
+  "2ad08b97a43ad79e969897359ab53b07020ea9f57a7d363cd350f43a6dd96a77",
+  "fa36712f15ba9d1f322e054a7b923637c2a7c495ee5dc596bd5c5e16d40af727",
+  "b5d3480d1c20d141dd62bb0d330f603031a223505998847434ef4e03614d2d0f",
+  "22f6bd73f5d801bf1419879795d637adacc25b0d777093a7b391af918719606c",
+  "1bf12c035601ddc62bc073b8a69fb2f74ccf1bdb6d3785c3be645bfd69826c91",
+  "12fce7127f91e1df32e8c738b9c0e5006e2fd64681ff88e11294e6564b0f5a2e",
+  "c9fae5938524feab70723c652fb1a0042126274ae346287e77888f0260f9cd16",
+  "87def621a4062eb9b67c5a87cad677c5bf9238a3e5b6c1d11da5db72a238adc2",
+  "45a11075ef26d4dcba8f91aee39a07c30b40dac95ff876f016411c87b65b1a66",
+  "33752560ba1189003ecfd68e9e851269cf025edf2be6fbd66a69816fb0cad6e4",
+  "82d8a975d6187ca4cef1a05e32c39cd06d85e1c0399ba1724420e3f38f16cc9c"
+ ],
+ "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded"
+}

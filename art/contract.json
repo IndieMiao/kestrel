@@ -9,13 +9,18 @@
   "hit":{"frames":4,"fps":12,"loop":false},
   "down":{"frames":8,"fps":12,"loop":false}
  },
- "routes":{"pixel":{"content_px":[96,96]},"render":{"content_px":[192,192]}},
+ "routes":{"pixel":{"content_px":[96,96]},"render":{"content_px":[192,192]},
+  "pixel32":{"content_px":[32,32],"anchor":[0.5,0.94],"note":"KES-C-36 / Q-35 old-school grain: heroes and mobs, shown x3; route anchor replaces the global one"},
+  "pixel64":{"content_px":[64,64],"anchor":[0.5,0.94],"note":"KES-C-36 / Q-35: boss, shown x3"}},
  "padding_px":2,
  "anchor":[0.5,0.82],
  "frame_name":"{action}_{dir}_{n:02d}.png",
  "probe_actions":{
-  "block":{"frames":4,"fps":12,"loop":false}
+  "block":{"frames":4,"fps":12,"loop":false},
+  "cast":{"frames":8,"fps":12,"loop":false}
  },
+ "mobs":["goblin","guard","archer","runner","shaman","bomber","ogre"],
+ "mobs_note":"KES-C-36: mob and boss subjects validate like heroes (asset ids mob.<id>... / boss.<id>...) on a subset of directions and actions",
  "checks":{"edge_pixels":"error","duplicate_frames":"error",
   "foot":{"tolerance_px":2,"band_px":12,"alpha_min":128,"actions":["idle","run","block"]},
   "shield":{"level":"warning","hand":"left","min_pixels":12,"min_offset_px":2,"alpha_min":128,"actions":["idle","run","attack","hit","block"],"heroes":["bruno"]}}

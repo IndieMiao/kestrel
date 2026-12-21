@@ -1,0 +1,23 @@
+{
+ "effect_id": "b2c6d6f9-93a2-48cc-850d-cb8b9b529e12",
+ "name": "kestrel-hammer_strike",
+ "message": "A 64x64 chunky turquoise lightning bolt strikes down from the top into a bright white-and-turquoise impact burst with rays and sparks, a one-shot of 8 frames (about 0.7 s) on a transparent background. It uses four colours with hard edges and no outline or glow, and the bolt now starts a few pixels inside the top edge so nothing is cut off. If you want the bolt thicker or the impact bigger, I can adjust those.",
+ "canvas": {
+  "h": 64,
+  "w": 64
+ },
+ "frames": 8,
+ "fps": 12,
+ "loop": false,
+ "anchor": {
+  "x": 32,
+  "y": 32,
+  "kind": "origin"
+ },
+ "parts": [],
+ "files": {
+  "kestrel-hammer-strike.gif": "https://api.pixellab.ai/mcp/pixel-tools/cbec892e-696e-408a-a552-cfaf6dbf50ff/kestrel-hammer-strike.gif",
+  "kestrel-hammer-strike.png": "https://api.pixellab.ai/mcp/pixel-tools/cbec892e-696e-408a-a552-cfaf6dbf50ff/kestrel-hammer-strike.png",
+  "kestrel-hammer-strike.json": "https://api.pixellab.ai/mcp/pixel-tools/cbec892e-696e-408a-a552-cfaf6dbf50ff/kestrel-hammer-strike.json"
+ }
+}

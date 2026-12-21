@@ -5,7 +5,9 @@ Subcommands (docs/06 M0 交付与脚本接口):
                     hero to tools/pixellab.py (dry-run plan, or with --live the real run: key file only,
                     budget gate, ledger, art/source cache); --live without a provider is refused
   validate          check a frame manifest against art/contract.json
-                    (--directions / --actions check an M0 subset, e.g. S,SW,N run,block)
+                    (--directions / --actions check an M0 subset, e.g. S,SW,N run,block); a manifest with a
+                    palette (KES-C-36) also needs 0/255 alpha and palette-only colours
+  validate-props    check a KES-C-36 prop manifest (backgrounds, UI, projectiles, effects)
   pack              validate, then write per-action atlases + animation metadata
   install           pack the reviewed sets listed in art/install.json into game/assets/sprites
                     (--check: pack to a scratch dir and compare with the installed copy)
@@ -34,13 +36,19 @@ def load_json(rel):
 CONTRACT = load_json('art/contract.json')
 BRIEFS = load_json('art/briefs.json')
 HEROES = [k for k in BRIEFS if k not in NON_HERO_BRIEFS]
-ID_RE = re.compile(r'^hero\.([a-z0-9_]+)\.([a-z]+)\.([a-z]+)\.(v\d{3})$')
+MOBS = CONTRACT.get('mobs', [])
+ID_RE = re.compile(r'^(?:hero|mob|boss)\.([a-z0-9_]+)\.([a-z]+)\.([a-z0-9]+)\.(v\d{3})$')
 PROBE_ACTIONS = CONTRACT.get('probe_actions', {})
 
 
 def action_spec(action):
     """Contract action, or an M0 probe action (e.g. block) that is not part of the 272-frame set."""
     return CONTRACT['actions'].get(action) or PROBE_ACTIONS.get(action)
+
+
+def route_anchor(route):
+    """Foot anchor of a route: its own (pixel32 / pixel64, KES-C-36) or the contract-wide one."""
+    return CONTRACT['routes'].get(route, {}).get('anchor', CONTRACT['anchor'])
 
 
 def show(path):
@@ -113,7 +121,8 @@ def _check_header(rep, m, mfile):
         return ok
 
     need('schema', m.get('schema') == 1, 'schema', f"expected schema 1, got {m.get('schema')!r}")
-    need('hero', m.get('hero') in HEROES, 'hero_unknown', f"hero {m.get('hero')!r} not in art/briefs.json {HEROES}")
+    need('hero', m.get('hero') in HEROES + MOBS, 'hero_unknown',
+         f"hero {m.get('hero')!r} not in art/briefs.json {HEROES} or contract mobs {MOBS}")
     route_ok = need('route', m.get('route') in CONTRACT['routes'], 'route_unknown',
                     f"route {m.get('route')!r} not in {sorted(CONTRACT['routes'])}")
     want_dirs = rep.directions
@@ -136,8 +145,9 @@ def _check_header(rep, m, mfile):
              f"content_px {m.get('content_px')!r} != contract {want_px} for route {m['route']}")
     need('padding_px', m.get('padding_px') == CONTRACT['padding_px'], 'padding_contract',
          f"padding_px {m.get('padding_px')!r} != contract {CONTRACT['padding_px']}")
-    need('anchor', m.get('anchor') == CONTRACT['anchor'], 'anchor_contract',
-         f"anchor {m.get('anchor')!r} != contract {CONTRACT['anchor']}")
+    want_anchor = route_anchor(m.get('route'))
+    need('anchor', m.get('anchor') == want_anchor, 'anchor_contract',
+         f"anchor {m.get('anchor')!r} != contract {want_anchor}")
     return route_ok
 
 
@@ -155,7 +165,7 @@ def _check_asset(rep, m, mfile, i, a, seen_ids, seen_actions):
     aid = a.get('asset_id')
     mt = ID_RE.match(aid) if isinstance(aid, str) else None
     if not mt:
-        rep.add(mfile, p + '.asset_id', 'asset_id', f'{aid!r} does not match hero.<hero>.<action>.<route>.v###')
+        rep.add(mfile, p + '.asset_id', 'asset_id', f'{aid!r} does not match hero|mob|boss.<id>.<action>.<route>.v###')
     else:
         for part, want in zip(mt.groups()[:3], (m.get('hero'), action, m.get('route'))):
             if part != want:
@@ -252,6 +262,8 @@ def _check_frame(rep, m, mfile, fp, action, d, k, rel, root, seen_paths, seen_pi
     if _edge_alpha(w, h, px):
         rep.add(file, fp, 'edge_pixels', 'opaque pixels touch the frame border (possible clipping)',
                 CONTRACT['checks']['edge_pixels'])
+    if isinstance(m.get('palette'), dict):
+        _check_palette(rep, file, fp, px, m['palette'].get('colors') or [])
     digest = hashlib.sha256(px).hexdigest()
     if digest in seen_pixels:
         rep.add(file, fp, 'duplicate_frame', f'pixels identical to {seen_pixels[digest]}',
@@ -260,6 +272,85 @@ def _check_frame(rep, m, mfile, fp, action, d, k, rel, root, seen_paths, seen_pi
         seen_pixels[digest] = f'{fp} ({file})'
     pixels[fp] = (px, digest)
     return fp, file, w, h, px
+
+
+def _hex_set(colors):
+    return {tuple(int(c.lstrip('#')[i:i + 2], 16) for i in (0, 2, 4)) for c in colors}
+
+
+def _check_palette(rep, file, field, px, colors):
+    """KES-C-36 fixed palette: alpha only 0 or 255, every opaque pixel one of the palette colours."""
+    pal = _hex_set(colors)
+    soft = sum(1 for a in px[3::4] if 0 < a < 255)
+    off = {tuple(px[o:o + 3]) for o in range(0, len(px), 4) if px[o + 3] and tuple(px[o:o + 3]) not in pal}
+    if soft:
+        rep.add(file, field, 'alpha_not_binary', f'{soft} pixels with partial alpha; the palette route cuts to 0/255')
+    if off:
+        rep.add(file, field, 'off_palette', f'{len(off)} colours not in the palette, e.g. {sorted(off)[:3]}')
+
+
+# ---------------------------------------------------------------- props (backgrounds, UI, projectiles, effects)
+def run_validate_props(manifest):
+    """KES-C-36 prop manifest (kind kestrel.pixel_props): files exist and decode at the declared size, alpha
+    0/255, colours on the palette, nothing blank; backgrounds fully opaque; effects list their frames.
+    Edge contact and repeated effect frames are warnings (a UI frame touches its border by design)."""
+    manifest = Path(manifest)
+    rep = Report(manifest)
+    mfile = rep.manifest
+    try:
+        m = json.loads(manifest.read_text(encoding='utf-8'))
+    except (FileNotFoundError, json.JSONDecodeError) as e:
+        rep.add(mfile, '', 'manifest_missing' if isinstance(e, FileNotFoundError) else 'manifest_json', str(e))
+        return dict(rep.as_dict('validate-props'), items_checked=0)
+    if m.get('schema') != 1 or m.get('kind') != 'kestrel.pixel_props':
+        rep.add(mfile, 'kind', 'schema', f"expected schema 1 kind kestrel.pixel_props, got {m.get('schema')!r} {m.get('kind')!r}")
+    colors = (m.get('palette') or {}).get('colors') or []
+    if not colors:
+        rep.add(mfile, 'palette', 'palette_missing', 'palette.colors is required')
+    items = m.get('items')
+    if not isinstance(items, list) or not items:
+        rep.add(mfile, 'items', 'missing_item', 'items must be a non-empty list')
+        return dict(rep.as_dict('validate-props'), items_checked=0)
+    root = manifest.resolve().parent
+    seen = set()
+    for i, it in enumerate(items):
+        f = f'items[{i}]'
+        if it.get('id') in seen:
+            rep.add(mfile, f + '.id', 'item_duplicate', f"{it.get('id')!r} listed twice")
+        seen.add(it.get('id'))
+        files = it.get('frames') if 'frames' in it else [it.get('file')]
+        if not files or not all(isinstance(x, str) and x for x in files):
+            rep.add(mfile, f, 'missing_frame', 'file / frames must name PNG files')
+            continue
+        digests = {}
+        for k, rel in enumerate(files):
+            fp = f'{f}.frames[{k}]' if 'frames' in it else f + '.file'
+            path = root / rel
+            file = show(path)
+            if not path.is_file():
+                rep.add(file, fp, 'missing_frame', 'file does not exist')
+                continue
+            try:
+                w, h, px = pngio.read_rgba(path)
+            except pngio.PngError as e:
+                rep.add(file, fp, e.code, str(e))
+                continue
+            rep.frames_checked += 1
+            if it.get('size') and [w, h] != list(it['size']):
+                rep.add(file, fp, 'frame_size', f"{w}x{h}, manifest {it['size']}")
+            if max(px[3::4]) == 0:
+                rep.add(file, fp, 'transparent_frame', 'every pixel has alpha 0')
+                continue
+            if it.get('opaque') and min(px[3::4]) < 255:
+                rep.add(file, fp, 'background_hole', 'a background must be fully opaque')
+            if not it.get('opaque') and _edge_alpha(w, h, px):
+                rep.add(file, fp, 'edge_pixels', 'opaque pixels touch the border (check by looking)', 'warning')
+            _check_palette(rep, file, fp, px, colors)
+            dg = hashlib.sha256(px).hexdigest()
+            if dg in digests:
+                rep.add(file, fp, 'duplicate_frame', f'same pixels as frame {digests[dg] + 1}', 'warning')
+            digests.setdefault(dg, k)
+    return dict(rep.as_dict('validate-props'), items_checked=len(items))
 
 
 # ---------------------------------------------------------------- pose checks (foot point, shield hand)
@@ -706,7 +797,9 @@ def main(argv=None):
     s = sub.add_parser('synth')
     s.add_argument('--out', help='output directory (default art/work/synth/<hero>.<route>)')
     s.add_argument('--hero', default='bruno', choices=HEROES)
-    s.add_argument('--route', choices=sorted(CONTRACT['routes']), default='pixel')
+    s.add_argument('--route', choices=['pixel', 'render'], default='pixel')
+    s = sub.add_parser('validate-props')
+    s.add_argument('--manifest', required=True)
     a = p.parse_args(argv)
     if a.command == 'generate' and a.provider:
         if a.route != 'pixel':
@@ -725,6 +818,8 @@ def main(argv=None):
         except ValueError as e:
             p.error(str(e))
         result = rep.as_dict('validate')
+    elif a.command == 'validate-props':
+        result = run_validate_props(a.manifest)
     elif a.command == 'pack':
         result = run_pack(a.manifest, a.out)
     elif a.command == 'install':

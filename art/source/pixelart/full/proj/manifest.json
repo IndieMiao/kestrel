@@ -1,0 +1,185 @@
+{
+ "schema": 1,
+ "kind": "kestrel.pixel_props",
+ "card": "KES-C-36",
+ "group": "projectiles",
+ "grain_decision": "Q-35",
+ "palette": {
+  "name": "kestrel32",
+  "colors": [
+   "#140c1c",
+   "#3b2d3f",
+   "#6b5a6e",
+   "#a89aa6",
+   "#f2ece4",
+   "#5a2e1e",
+   "#8c4a2c",
+   "#c77b45",
+   "#eab486",
+   "#ffe0b8",
+   "#6e1a26",
+   "#b4283a",
+   "#e8503c",
+   "#ff9070",
+   "#e07a1c",
+   "#f5b331",
+   "#fff07a",
+   "#c8962e",
+   "#1e3a2a",
+   "#2f6b3a",
+   "#5aa83c",
+   "#a8dc54",
+   "#1a4a5a",
+   "#2a8a8a",
+   "#5ee0d0",
+   "#1c2a6e",
+   "#2e52b8",
+   "#5a8ae8",
+   "#a0c8ff",
+   "#4a2468",
+   "#8a4ab8",
+   "#d68ae0"
+  ]
+ },
+ "alpha_cut": 128,
+ "display_scale": 3,
+ "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+ "note": "pixen with transparent background, flying objects for the engine to move",
+ "items": [
+  {
+   "id": "arrow",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "arrow/raw/a0",
+   "ledger_ids": [
+    "arrow-0287"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "A single wooden arrow with grey feathers, flying horizontally pointing left. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49500,
+   "output_sha256": [
+    "3c885ec145efecf31de2b82810a23a40fcd8bdce9b86aabae739b42c9f521980"
+   ],
+   "file": "arrow/arrow.png",
+   "size": [
+    16,
+    16
+   ],
+   "raw_size": [
+    16,
+    16
+   ],
+   "colors_used": 5,
+   "opaque": false
+  },
+  {
+   "id": "bomb",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "bomb/raw/a0",
+   "ledger_ids": [
+    "bomb-0290"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "A single small round black bomb with a lit orange fuse. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49510,
+   "output_sha256": [
+    "b79e35709d1e827a66425e3a9381d95bd3efee1c1e6fc9a9a35b1fb405f71188"
+   ],
+   "file": "bomb/bomb.png",
+   "size": [
+    16,
+    16
+   ],
+   "raw_size": [
+    16,
+    16
+   ],
+   "colors_used": 6,
+   "opaque": false
+  },
+  {
+   "id": "keg",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "keg/raw/a0",
+   "ledger_ids": [
+    "keg-0288"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "A single small round black powder keg with a lit fuse. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49520,
+   "output_sha256": [
+    "92e71adf092f8c08493844427141c5c2355b860d303446348b33e047ebe4d377"
+   ],
+   "file": "keg/keg.png",
+   "size": [
+    16,
+    16
+   ],
+   "raw_size": [
+    16,
+    16
+   ],
+   "colors_used": 8,
+   "opaque": false
+  },
+  {
+   "id": "hex_orb",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "hex_orb/raw/a0",
+   "ledger_ids": [
+    "hex_orb-0289"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "A single small glowing green magic orb with a skull face. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49530,
+   "output_sha256": [
+    "39398ef9a6e1f17bc595a35e9456aa95014c2eb36198916603d9214487cbdda6"
+   ],
+   "file": "hex_orb/hex_orb.png",
+   "size": [
+    16,
+    16
+   ],
+   "raw_size": [
+    16,
+    16
+   ],
+   "colors_used": 5,
+   "opaque": false
+  },
+  {
+   "id": "rivet",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "rivet/raw/a0",
+   "ledger_ids": [
+    "rivet-0291"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "A single big iron rivet bolt stuck in the ground, glowing orange cracks. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49540,
+   "output_sha256": [
+    "2bd5ab6a6cd8635ceec903dd387103b4d8c78b5e598557a0d08f09c48f55bf4d"
+   ],
+   "file": "rivet/rivet.png",
+   "size": [
+    24,
+    24
+   ],
+   "raw_size": [
+    24,
+    24
+   ],
+   "colors_used": 7,
+   "opaque": false
+  }
+ ]
+}

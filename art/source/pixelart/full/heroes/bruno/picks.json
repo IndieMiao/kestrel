@@ -1,0 +1,284 @@
+{
+ "idle.W": {
+  "dir": "idle_W_a0",
+  "ledger_ids": [
+   "bruno-0045"
+  ],
+  "animator": "text"
+ },
+ "idle.S": {
+  "dir": "idle_S_a0",
+  "ledger_ids": [
+   "bruno-0046"
+  ],
+  "animator": "text"
+ },
+ "idle.NW": {
+  "dir": "idle_NW_a0",
+  "ledger_ids": [
+   "bruno-0047"
+  ],
+  "animator": "text"
+ },
+ "idle.SW": {
+  "dir": "idle_SW_a0",
+  "ledger_ids": [
+   "bruno-0048"
+  ],
+  "animator": "text"
+ },
+ "idle.N": {
+  "dir": "idle_N_a0",
+  "ledger_ids": [
+   "bruno-0049"
+  ],
+  "animator": "text"
+ },
+ "idle.E": {
+  "dir": "idle_E_a0",
+  "ledger_ids": [
+   "bruno-0050"
+  ],
+  "animator": "text"
+ },
+ "idle.NE": {
+  "dir": "idle_NE_a0",
+  "ledger_ids": [
+   "bruno-0051"
+  ],
+  "animator": "text"
+ },
+ "idle.SE": {
+  "dir": "idle_SE_a1",
+  "ledger_ids": [
+   "bruno-0052",
+   "bruno-0086"
+  ],
+  "animator": "text"
+ },
+ "run.NW": {
+  "dir": "run_NW_a0",
+  "ledger_ids": [
+   "bruno-0053"
+  ],
+  "animator": "text"
+ },
+ "run.S": {
+  "dir": "run_S_a0",
+  "ledger_ids": [
+   "bruno-0054"
+  ],
+  "animator": "text"
+ },
+ "run.W": {
+  "dir": "run_W_a1",
+  "ledger_ids": [
+   "bruno-0055",
+   "bruno-0085"
+  ],
+  "animator": "text"
+ },
+ "run.SW": {
+  "dir": "run_SW_a0",
+  "ledger_ids": [
+   "bruno-0056"
+  ],
+  "animator": "text"
+ },
+ "run.N": {
+  "dir": "run_N_a0",
+  "ledger_ids": [
+   "bruno-0057"
+  ],
+  "animator": "text"
+ },
+ "run.NE": {
+  "dir": "run_NE_a0",
+  "ledger_ids": [
+   "bruno-0058"
+  ],
+  "animator": "text"
+ },
+ "attack.S": {
+  "dir": "attack_S_a0",
+  "ledger_ids": [
+   "bruno-0059"
+  ],
+  "animator": "text"
+ },
+ "run.SE": {
+  "dir": "run_SE_a0",
+  "ledger_ids": [
+   "bruno-0060"
+  ],
+  "animator": "text"
+ },
+ "run.E": {
+  "dir": "run_E_a0",
+  "ledger_ids": [
+   "bruno-0061"
+  ],
+  "animator": "text"
+ },
+ "attack.SW": {
+  "dir": "attack_SW_a0",
+  "ledger_ids": [
+   "bruno-0062"
+  ],
+  "animator": "text"
+ },
+ "attack.W": {
+  "dir": "attack_W_a0",
+  "ledger_ids": [
+   "bruno-0063"
+  ],
+  "animator": "text"
+ },
+ "attack.NW": {
+  "dir": "attack_NW_a0",
+  "ledger_ids": [
+   "bruno-0064"
+  ],
+  "animator": "text"
+ },
+ "attack.E": {
+  "dir": "attack_E_a0",
+  "ledger_ids": [
+   "bruno-0065"
+  ],
+  "animator": "text"
+ },
+ "attack.N": {
+  "dir": "attack_N_a0",
+  "ledger_ids": [
+   "bruno-0066"
+  ],
+  "animator": "text"
+ },
+ "attack.NE": {
+  "dir": "attack_NE_a0",
+  "ledger_ids": [
+   "bruno-0067"
+  ],
+  "animator": "text"
+ },
+ "attack.SE": {
+  "dir": "attack_SE_a0",
+  "ledger_ids": [
+   "bruno-0068"
+  ],
+  "animator": "text"
+ },
+ "hit.SW": {
+  "dir": "hit_SW_a0",
+  "ledger_ids": [
+   "bruno-0069"
+  ],
+  "animator": "text"
+ },
+ "hit.S": {
+  "dir": "hit_S_a0",
+  "ledger_ids": [
+   "bruno-0070"
+  ],
+  "animator": "text"
+ },
+ "hit.W": {
+  "dir": "hit_W_a0",
+  "ledger_ids": [
+   "bruno-0071"
+  ],
+  "animator": "text"
+ },
+ "hit.NW": {
+  "dir": "hit_NW_a0",
+  "ledger_ids": [
+   "bruno-0072"
+  ],
+  "animator": "text"
+ },
+ "hit.N": {
+  "dir": "hit_N_a0",
+  "ledger_ids": [
+   "bruno-0073"
+  ],
+  "animator": "text"
+ },
+ "hit.NE": {
+  "dir": "hit_NE_a0",
+  "ledger_ids": [
+   "bruno-0074"
+  ],
+  "animator": "text"
+ },
+ "hit.E": {
+  "dir": "hit_E_a0",
+  "ledger_ids": [
+   "bruno-0075"
+  ],
+  "animator": "text"
+ },
+ "hit.SE": {
+  "dir": "hit_SE_a0",
+  "ledger_ids": [
+   "bruno-0076"
+  ],
+  "animator": "text"
+ },
+ "down.S": {
+  "dir": "down_S_a0",
+  "ledger_ids": [
+   "bruno-0077"
+  ],
+  "animator": "text"
+ },
+ "down.W": {
+  "dir": "down_W_a0",
+  "ledger_ids": [
+   "bruno-0078"
+  ],
+  "animator": "text"
+ },
+ "down.NW": {
+  "dir": "down_NW_a0",
+  "ledger_ids": [
+   "bruno-0079"
+  ],
+  "animator": "text"
+ },
+ "down.N": {
+  "dir": "down_N_a0",
+  "ledger_ids": [
+   "bruno-0080"
+  ],
+  "animator": "text"
+ },
+ "down.SW": {
+  "dir": "down_SW_a0",
+  "ledger_ids": [
+   "bruno-0081"
+  ],
+  "animator": "text"
+ },
+ "down.NE": {
+  "dir": "down_NE_a0",
+  "ledger_ids": [
+   "bruno-0082"
+  ],
+  "animator": "text"
+ },
+ "down.E": {
+  "dir": "down_E_a0",
+  "ledger_ids": [
+   "bruno-0083"
+  ],
+  "animator": "text"
+ },
+ "down.SE": {
+  "dir": "down_SE_a0",
+  "ledger_ids": [
+   "bruno-0084"
+  ],
+  "animator": "text"
+ }
+}

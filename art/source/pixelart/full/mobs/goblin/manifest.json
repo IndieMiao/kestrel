@@ -1,0 +1,396 @@
+{
+ "schema": 1,
+ "hero": "goblin",
+ "route": "pixel32",
+ "directions": [
+  "W"
+ ],
+ "generated_px": [
+  28,
+  28
+ ],
+ "content_px": [
+  32,
+  32
+ ],
+ "padding_px": 2,
+ "anchor": [
+  0.5,
+  0.94
+ ],
+ "frames_root": "frames",
+ "normalize": {
+  "idle.W": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.0,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.0,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 7,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "idle_W_a0",
+   "animator": "text"
+  },
+  "attack.W": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.0,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.0,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "attack_W_a0",
+   "animator": "text"
+  },
+  "hit.W": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.0,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.0,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 5,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "hit_W_a0",
+   "animator": "text"
+  },
+  "down.W": {
+   "shift_px": [
+    1,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.34,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    1.34,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "down_W_a0",
+   "animator": "text"
+  }
+ },
+ "assets": [
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "mob.goblin.idle.pixel32.v001",
+   "action": "idle",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.goblin",
+   "frame_count_per_view": 6,
+   "fps": 8,
+   "loop": true,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    41102
+   ],
+   "prompt": [
+    "standing idle, facing left (west, side view), gentle breathing, feet planted on the same ground point, seamless loop, knife stays in its hand"
+   ],
+   "input_hash": [
+    "490300582db36b61f904be19368bd1770090c63ce7b4b516ce039efa3974db96"
+   ],
+   "output_hash": [
+    "a03bb04af3fe47391587fd373f18ac0504784bc7fdd1ad28f95c2448e45f7c10",
+    "8c34c430f2d2d1dafbff09987cae494cf3ff7a7b1a477625fce014097f4fec81",
+    "519656ace2a994ad0aa3f9e25269e8047413fc7f25b58c0ae6f6f6ead82afffc",
+    "79347a41ba95d6c924f03a8ee8d6e2d76322ff137b0a88284bce08f1a6a644a1",
+    "d77464711097c81961beac3d02bc4e7004cbc4b214e8a4d9ff706a8d17c369db",
+    "38577ddba7954f050c3af2165e734063a1cd2f3cac53bce337fe97b4c486e19f",
+    "117f98ef254fd0e1dc86a80a45e468b9f0b2fe010a42eaec5e841550ae8750ad"
+   ],
+   "attempts": [
+    "goblin-0038"
+   ],
+   "actual_cost": 0.008,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "idle_W_01.png",
+      "idle_W_02.png",
+      "idle_W_03.png",
+      "idle_W_04.png",
+      "idle_W_05.png",
+      "idle_W_06.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "mob.goblin.attack.pixel32.v001",
+   "action": "attack",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.goblin",
+   "frame_count_per_view": 8,
+   "fps": 16,
+   "loop": false,
+   "contact_frame": 4,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    41103
+   ],
+   "prompt": [
+    "slashes the rusty knife forward to the left, facing left (west, side view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance"
+   ],
+   "input_hash": [
+    "490300582db36b61f904be19368bd1770090c63ce7b4b516ce039efa3974db96"
+   ],
+   "output_hash": [
+    "a03bb04af3fe47391587fd373f18ac0504784bc7fdd1ad28f95c2448e45f7c10",
+    "163d15fdeb6648c7ae3c4e0fe6533100fc5d2d3850bba1b433222968bf0c8144",
+    "6e2622dcfeafa938db07a8785abc5108fc9c6bd26e80629a01357de935409dc7",
+    "55b6ba94495c524030c415704cf3fedc141a62cccb3372f76fb71456176ce7fa",
+    "ef208e3360539d60c22676b40da8381099dbe70d8439d829a907d18043c9261a",
+    "421deee44c1be304289251a1d84904b279b4feb0ba4303d08ab0ef6cee6fea59",
+    "735340d7018e0bb3b1b6d53b6fd5fbc71ca42f10a2cae4a2dc3c835011b9a3ed",
+    "f7b4d07718739f3403afbe5e1cc92b3a1aab32d4249ba3f99ae2ede280010005",
+    "284b75eae54ed32df9553132119ab265155caf299ad4df53e944ffd5477c300e"
+   ],
+   "attempts": [
+    "goblin-0037"
+   ],
+   "actual_cost": 0.008,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "attack_W_01.png",
+      "attack_W_02.png",
+      "attack_W_03.png",
+      "attack_W_04.png",
+      "attack_W_05.png",
+      "attack_W_06.png",
+      "attack_W_07.png",
+      "attack_W_08.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "mob.goblin.hit.pixel32.v001",
+   "action": "hit",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.goblin",
+   "frame_count_per_view": 4,
+   "fps": 12,
+   "loop": false,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    41104
+   ],
+   "prompt": [
+    "flinches back from a hit, facing left (west, side view), feet planted, recovers to the stance, knife stays in its hand"
+   ],
+   "input_hash": [
+    "490300582db36b61f904be19368bd1770090c63ce7b4b516ce039efa3974db96"
+   ],
+   "output_hash": [
+    "a03bb04af3fe47391587fd373f18ac0504784bc7fdd1ad28f95c2448e45f7c10",
+    "eb0535be42fb4f60f28f169b2e5abb67f1fd63aece81c2cc8834f994cf4f34bc",
+    "a5bd025c20263c80b9a036454e9fb5d19f3e1ce9550e902ad6771954f149e63d",
+    "7f3bcc0b0008811fd263e975bc5a747af18ace5988814724e850e5b8e653cbae",
+    "96be78b8f5aad9a2a6551ceaa55c302acf5da5ed8a7c82bd5b1c73e35c66f7cb"
+   ],
+   "attempts": [
+    "goblin-0036"
+   ],
+   "actual_cost": 0.008,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "hit_W_01.png",
+      "hit_W_02.png",
+      "hit_W_03.png",
+      "hit_W_04.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "mob.goblin.down.pixel32.v001",
+   "action": "down",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.goblin",
+   "frame_count_per_view": 8,
+   "fps": 12,
+   "loop": false,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    41105
+   ],
+   "prompt": [
+    "collapses and falls to the ground defeated, facing left (west, side view), ends lying still on the ground, knife stays in its hand"
+   ],
+   "input_hash": [
+    "490300582db36b61f904be19368bd1770090c63ce7b4b516ce039efa3974db96"
+   ],
+   "output_hash": [
+    "a03bb04af3fe47391587fd373f18ac0504784bc7fdd1ad28f95c2448e45f7c10",
+    "15a42c2a1d2fd92d47eeecb778ec00cd662de82cc0fb02c7a5ea8b73554f70a8",
+    "495e3c3ad7c8bff35ecb6856e75593be17a6841faeab9a0813f55e861ace16d3",
+    "2729c6203d7b6cb7e847f66bbca06d975c696cc1e3e8cd90d6f5d9afcc28b34d",
+    "eb97a6e8bd8af4b14fc343cca309b64d108b03980551179de47eae3e673f6f18",
+    "4afa8f33a8ea962a1acb0d3b0ec6713864db1cdabad92e5e1f80df642eb969aa",
+    "8bdc5760d50815a5d2d668dd5ed543963afedad9cda0d5ffcd6ef2d262be9d55",
+    "e16046d2d2c03165c22f188b92a37e5e9b01b21f8a6c77c101d7900a7fbc23c2",
+    "bf9769f08fbec586515d877895f99068dfd445a612b605116e64dc5696ade57c"
+   ],
+   "attempts": [
+    "goblin-0039"
+   ],
+   "actual_cost": 0.008,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "down_W_01.png",
+      "down_W_02.png",
+      "down_W_03.png",
+      "down_W_04.png",
+      "down_W_05.png",
+      "down_W_06.png",
+      "down_W_07.png",
+      "down_W_08.png"
+     ]
+    }
+   ]
+  }
+ ],
+ "palette": {
+  "name": "kestrel32",
+  "colors": [
+   "#140c1c",
+   "#3b2d3f",
+   "#6b5a6e",
+   "#a89aa6",
+   "#f2ece4",
+   "#5a2e1e",
+   "#8c4a2c",
+   "#c77b45",
+   "#eab486",
+   "#ffe0b8",
+   "#6e1a26",
+   "#b4283a",
+   "#e8503c",
+   "#ff9070",
+   "#e07a1c",
+   "#f5b331",
+   "#fff07a",
+   "#c8962e",
+   "#1e3a2a",
+   "#2f6b3a",
+   "#5aa83c",
+   "#a8dc54",
+   "#1a4a5a",
+   "#2a8a8a",
+   "#5ee0d0",
+   "#1c2a6e",
+   "#2e52b8",
+   "#5a8ae8",
+   "#a0c8ff",
+   "#4a2468",
+   "#8a4ab8",
+   "#d68ae0"
+  ],
+  "alpha_cut": 128
+ }
+}

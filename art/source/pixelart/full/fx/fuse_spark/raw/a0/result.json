@@ -1,0 +1,23 @@
+{
+ "effect_id": "f638b704-bde7-42fc-8a4f-92e626991c89",
+ "name": "kestrel-fuse_spark",
+ "message": "A looping 24x24 fuse spark: a hard-edged orange-to-yellow core that pulses, with small chunky 2-pixel sparks flicking up and falling off, on a transparent background with four colours and no glow. Try the Spread and Gravity sliders to make the sparks fly wider or drop faster.",
+ "canvas": {
+  "h": 24,
+  "w": 24
+ },
+ "frames": 8,
+ "fps": 10,
+ "loop": true,
+ "anchor": {
+  "x": 12,
+  "y": 10,
+  "kind": "origin"
+ },
+ "parts": [],
+ "files": {
+  "kestrel-fuse-spark.gif": "https://api.pixellab.ai/mcp/pixel-tools/9590c1bb-8cea-4e12-8253-2279a608e89b/kestrel-fuse-spark.gif",
+  "kestrel-fuse-spark.png": "https://api.pixellab.ai/mcp/pixel-tools/9590c1bb-8cea-4e12-8253-2279a608e89b/kestrel-fuse-spark.png",
+  "kestrel-fuse-spark.json": "https://api.pixellab.ai/mcp/pixel-tools/9590c1bb-8cea-4e12-8253-2279a608e89b/kestrel-fuse-spark.json"
+ }
+}

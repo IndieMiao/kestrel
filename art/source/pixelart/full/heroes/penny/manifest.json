@@ -1,0 +1,2875 @@
+{
+ "schema": 1,
+ "hero": "penny",
+ "route": "pixel32",
+ "directions": [
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE",
+  "E",
+  "SE"
+ ],
+ "generated_px": [
+  28,
+  28
+ ],
+ "content_px": [
+  32,
+  32
+ ],
+ "padding_px": 2,
+ "anchor": [
+  0.5,
+  0.94
+ ],
+ "frames_root": "frames",
+ "normalize": {
+  "idle.S": {
+   "shift_px": [
+    1,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.13,
+    0.0
+   ],
+   "align": "frame",
+   "frame_shift_px": [
+    [
+     2,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     2,
+     0
+    ]
+   ],
+   "drift_final_px": [
+    0.13,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 7,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "idle_S_a0",
+   "animator": "text"
+  },
+  "idle.SW": {
+   "shift_px": [
+    -1,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.76,
+    0.0
+   ],
+   "align": "frame",
+   "frame_shift_px": [
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     0
+    ]
+   ],
+   "drift_final_px": [
+    0.26,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 7,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "idle_SW_a0",
+   "animator": "text"
+  },
+  "idle.W": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.14,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.14,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 7,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "idle_W_a0",
+   "animator": "text"
+  },
+  "idle.NW": {
+   "shift_px": [
+    -1,
+    1
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.15,
+    0.0
+   ],
+   "align": "frame",
+   "frame_shift_px": [
+    [
+     -2,
+     1
+    ],
+    [
+     -1,
+     1
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     -1,
+     1
+    ]
+   ],
+   "drift_final_px": [
+    0.44,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 7,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "idle_NW_a0",
+   "animator": "text"
+  },
+  "idle.N": {
+   "shift_px": [
+    -3,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.37,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.37,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 7,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "idle_N_a2",
+   "animator": "text"
+  },
+  "idle.NE": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    2.85,
+    0.0
+   ],
+   "align": "frame",
+   "frame_shift_px": [
+    [
+     -3,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "drift_final_px": [
+    0.15,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 7,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "idle_NE_a1",
+   "animator": "text"
+  },
+  "idle.E": {
+   "shift_px": [
+    -2,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.1,
+    0.0
+   ],
+   "align": "frame",
+   "frame_shift_px": [
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     -2,
+     0
+    ]
+   ],
+   "drift_final_px": [
+    0.44,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 7,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "idle_E_a0",
+   "animator": "text"
+  },
+  "idle.SE": {
+   "shift_px": [
+    1,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.45,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.45,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 7,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "idle_SE_a0",
+   "animator": "text"
+  },
+  "run.S": {
+   "shift_px": [
+    1,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.41,
+    0.0
+   ],
+   "align": "frame",
+   "frame_shift_px": [
+    [
+     3,
+     0
+    ],
+    [
+     2,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     2,
+     0
+    ]
+   ],
+   "drift_final_px": [
+    0.42,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "run_S_a0",
+   "animator": "text"
+  },
+  "run.SW": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.4,
+    0.0
+   ],
+   "align": "frame",
+   "frame_shift_px": [
+    [
+     1,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "drift_final_px": [
+    0.33,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "run_SW_a0",
+   "animator": "text"
+  },
+  "run.W": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    2.62,
+    2.0
+   ],
+   "align": "frame",
+   "frame_shift_px": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     2
+    ],
+    [
+     3,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     2,
+     1
+    ]
+   ],
+   "drift_final_px": [
+    0.46,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "run_W_a0",
+   "animator": "text"
+  },
+  "run.NW": {
+   "shift_px": [
+    -2,
+    1
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.72,
+    1.0
+   ],
+   "align": "frame",
+   "frame_shift_px": [
+    [
+     -1,
+     1
+    ],
+    [
+     -1,
+     1
+    ],
+    [
+     -1,
+     2
+    ],
+    [
+     -2,
+     1
+    ],
+    [
+     -2,
+     1
+    ],
+    [
+     -3,
+     1
+    ],
+    [
+     -2,
+     2
+    ],
+    [
+     -1,
+     2
+    ]
+   ],
+   "drift_final_px": [
+    0.41,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "run_NW_a0",
+   "animator": "text"
+  },
+  "run.N": {
+   "shift_px": [
+    -1,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.6,
+    1.0
+   ],
+   "align": "frame",
+   "frame_shift_px": [
+    [
+     -2,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     -1,
+     1
+    ],
+    [
+     -1,
+     1
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ]
+   ],
+   "drift_final_px": [
+    0.46,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "run_N_a1",
+   "animator": "text"
+  },
+  "run.NE": {
+   "shift_px": [
+    -1,
+    1
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.45,
+    0.5
+   ],
+   "align": "frame",
+   "frame_shift_px": [
+    [
+     -3,
+     0
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     -1,
+     1
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     1
+    ],
+    [
+     -1,
+     1
+    ],
+    [
+     -2,
+     1
+    ]
+   ],
+   "drift_final_px": [
+    0.55,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "run_NE_a1",
+   "animator": "text"
+  },
+  "run.E": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.98,
+    2.0
+   ],
+   "align": "frame",
+   "frame_shift_px": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     -1,
+     1
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     1
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     0
+    ]
+   ],
+   "drift_final_px": [
+    0.54,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "run_E_a0",
+   "animator": "text"
+  },
+  "run.SE": {
+   "shift_px": [
+    2,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.74,
+    1.0
+   ],
+   "align": "frame",
+   "frame_shift_px": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     2,
+     1
+    ],
+    [
+     2,
+     0
+    ],
+    [
+     2,
+     0
+    ],
+    [
+     2,
+     0
+    ],
+    [
+     2,
+     0
+    ]
+   ],
+   "drift_final_px": [
+    0.46,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "run_SE_a0",
+   "animator": "text"
+  },
+  "attack.S": {
+   "shift_px": [
+    -1,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    3.99,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    3.99,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "attack_S_a0",
+   "animator": "text"
+  },
+  "attack.SW": {
+   "shift_px": [
+    -1,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.58,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    1.58,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "attack_SW_a0",
+   "animator": "text"
+  },
+  "attack.W": {
+   "shift_px": [
+    1,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.73,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.73,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "attack_W_a0",
+   "animator": "text"
+  },
+  "attack.NW": {
+   "shift_px": [
+    0,
+    1
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.69,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.69,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "attack_NW_a0",
+   "animator": "text"
+  },
+  "attack.N": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.13,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.13,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "attack_N_a0",
+   "animator": "text"
+  },
+  "attack.NE": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    2.75,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    2.75,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "attack_NE_a0",
+   "animator": "text"
+  },
+  "attack.E": {
+   "shift_px": [
+    0,
+    1
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.83,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    1.83,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "attack_E_a0",
+   "animator": "text"
+  },
+  "attack.SE": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.02,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    1.02,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "attack_SE_a0",
+   "animator": "text"
+  },
+  "hit.S": {
+   "shift_px": [
+    1,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.6,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.6,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 5,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "hit_S_a0",
+   "animator": "text"
+  },
+  "hit.SW": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.25,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    1.25,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 5,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "hit_SW_a0",
+   "animator": "text"
+  },
+  "hit.W": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.15,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.15,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 5,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "hit_W_a0",
+   "animator": "text"
+  },
+  "hit.NW": {
+   "shift_px": [
+    -1,
+    1
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.04,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    1.04,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 5,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "hit_NW_a0",
+   "animator": "text"
+  },
+  "hit.N": {
+   "shift_px": [
+    -3,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.62,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.62,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 5,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "hit_N_a0",
+   "animator": "text"
+  },
+  "hit.NE": {
+   "shift_px": [
+    -1,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.48,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    1.48,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 5,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "hit_NE_a0",
+   "animator": "text"
+  },
+  "hit.E": {
+   "shift_px": [
+    1,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.25,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    1.25,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 5,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "hit_E_a0",
+   "animator": "text"
+  },
+  "hit.SE": {
+   "shift_px": [
+    1,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.76,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.76,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 5,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "hit_SE_a0",
+   "animator": "text"
+  },
+  "down.S": {
+   "shift_px": [
+    2,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.11,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    1.11,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "down_S_a0",
+   "animator": "text"
+  },
+  "down.SW": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    3.0,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    3.0,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "down_SW_a2",
+   "animator": "text"
+  },
+  "down.W": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    2.55,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    2.55,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "down_W_a0",
+   "animator": "text"
+  },
+  "down.NW": {
+   "shift_px": [
+    0,
+    1
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.84,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    1.84,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "down_NW_a0",
+   "animator": "text"
+  },
+  "down.N": {
+   "shift_px": [
+    -1,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    2.35,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    2.35,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "down_N_a0",
+   "animator": "text"
+  },
+  "down.NE": {
+   "shift_px": [
+    -1,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    2.58,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    2.58,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "down_NE_a0",
+   "animator": "text"
+  },
+  "down.E": {
+   "shift_px": [
+    1,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.99,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.99,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "down_E_a0",
+   "animator": "text"
+  },
+  "down.SE": {
+   "shift_px": [
+    2,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.66,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    1.66,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "down_SE_a0",
+   "animator": "text"
+  }
+ },
+ "assets": [
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "hero.penny.idle.pixel32.v001",
+   "action": "idle",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.penny",
+   "frame_count_per_view": 6,
+   "fps": 8,
+   "loop": true,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    38102,
+    38103,
+    38104,
+    38105,
+    38106,
+    38206,
+    38306,
+    38406,
+    38506,
+    38606,
+    38107,
+    38207,
+    38108,
+    38109
+   ],
+   "prompt": [
+    "standing idle, facing away from the viewer (north, back view), gentle breathing, feet planted on the same ground point, seamless loop, bomb stays in the right hand",
+    "standing idle, facing down-left (south-west, three-quarter front view), gentle breathing, feet planted on the same ground point, seamless loop, bomb stays in the right hand",
+    "standing idle, facing down-right (south-east, three-quarter front view), gentle breathing, feet planted on the same ground point, seamless loop, bomb stays in the right hand",
+    "standing idle, facing left (west, side view), gentle breathing, feet planted on the same ground point, seamless loop, bomb stays in the right hand",
+    "standing idle, facing right (east, side view), gentle breathing, feet planted on the same ground point, seamless loop, bomb stays in the right hand",
+    "standing idle, facing the viewer (south), gentle breathing, feet planted on the same ground point, seamless loop, bomb stays in the right hand",
+    "standing idle, facing up-left (north-west, three-quarter back view), gentle breathing, feet planted on the same ground point, seamless loop, bomb stays in the right hand",
+    "standing idle, facing up-right (north-east, three-quarter back view), gentle breathing, feet planted on the same ground point, seamless loop, bomb stays in the right hand"
+   ],
+   "input_hash": [
+    "9f39e20afeb92d6b9725860a99279af02eca58dab7b4ec58e73c89bae7ede553",
+    "609b6a3210df54ddc07e5846e8c0cf2d258c80e764f3ac9a49108408e2d5fe78",
+    "818b73a8b3928b80c0762bc9ab0116412dfacc52d415e557d2eb5169c4403340",
+    "22e8aedf020ab58bf00219c4c4a2f2ef425698e5cf84f05a1c6860ec09767147",
+    "e681c6322dcefbaed1b72ab6b54f60a5a5ddc2915ef7520fc415d9892fa18ccc",
+    "e681c6322dcefbaed1b72ab6b54f60a5a5ddc2915ef7520fc415d9892fa18ccc",
+    "e681c6322dcefbaed1b72ab6b54f60a5a5ddc2915ef7520fc415d9892fa18ccc",
+    "e681c6322dcefbaed1b72ab6b54f60a5a5ddc2915ef7520fc415d9892fa18ccc",
+    "e681c6322dcefbaed1b72ab6b54f60a5a5ddc2915ef7520fc415d9892fa18ccc",
+    "e681c6322dcefbaed1b72ab6b54f60a5a5ddc2915ef7520fc415d9892fa18ccc",
+    "e934ea4a97b9ec32e91b9d4824bae66e79256ae7136f5a4b4c4cf07025ee9686",
+    "e934ea4a97b9ec32e91b9d4824bae66e79256ae7136f5a4b4c4cf07025ee9686",
+    "84fc4ea08486eba3778fb91eb55ef9add0a9cc00fa543fd59e0cc7dc4dafb150",
+    "a875d53bf8819d5e8227b72e11d0d7c8e012fc74e0d4d3f1668ad2aacf58c840"
+   ],
+   "output_hash": [
+    "b637a059aeecb36170643929e8f05b03df1e9f779f5038149083824e3445ce55",
+    "768728bfad34fb5ee4ddb7acf5c5f711bc837372412b723b1a2a5cb1e9a0cd55",
+    "c89b144a7bb77c6afe0f15293bd4abc8512707aa43a4dc903bb8c565679eb655",
+    "2e17465160af366f80dffc3b3c1728abda597e80d203d93f99b8ab8c5c3e4372",
+    "1cf37d27c1954aa73e5fbb89e9bea1a763c25e603a71b2ce271f0320bf8f3f3b",
+    "655f8abb4bf796856ce45043a25243b5daa63692b0a6b677ac640e33fe58f41f",
+    "3e4a8ac436bec2c20497b0670ac2d26504b1f545c6c29ca49e9dd89b967441da",
+    "609b6a3210df54ddc07e5846e8c0cf2d258c80e764f3ac9a49108408e2d5fe78",
+    "bff006b97c5e9771d91fba11f68da4cfef4376ae7d0516b674136b39b73268e0",
+    "66c0b25481d7cc2c9afb2274039c93cb6353b9cf77f7e613dbbc386fed38ea71",
+    "fad27674b3850d67d0d573ac1d93e8defe8ee880caeabd801422351ffd0140ac",
+    "62ddc83cc667b78c801861bb37f7a15d52ca21c058ab8762da46811720728189",
+    "a81cc9d4b7399a885f1435050798e35d289d551afebb0d3516c88d3e12f9bced",
+    "01a317453fc96ae07597fcbe71face2675017b6f80f8cd5e961e992a25d0a652",
+    "818b73a8b3928b80c0762bc9ab0116412dfacc52d415e557d2eb5169c4403340",
+    "e9835e1b03b69cd07f9abeea3ed87d559c59351a84b9f9873a8d8245d4718f64",
+    "09cce6c680378d60926abeb961769e4c6462bbc941125c775b97b973f63fbbca",
+    "69840df253c0a786efd06c9fa96b76bcfeb50becee8f256bbddd4d3e25947b76",
+    "2f8f6ae5f4202ba7a84b69a222237cfa81d14dc7a57064a8462dd33dbff14e2e",
+    "adf0695b0de2441c40a1269943dc843537ff9a79620cc68a89c1b4eb12e96a9f",
+    "556285fe6d1c9f3bdc42dd57f7252f6b56b021988eb55fa8b89d889cae42d59d",
+    "22e8aedf020ab58bf00219c4c4a2f2ef425698e5cf84f05a1c6860ec09767147",
+    "dd3ef35f50d03dd497062818f51bd9fdea2fea1f8eb2ae8a10a9985de06a3bb8",
+    "320da52bc1918f4e27c312adb8849f25ce5025c520e85392e9030561c1b9a6d4",
+    "21b46847ebbc445fa6d1f3ca85333d30c93d3a36d297ffab49e3136f0017f637",
+    "3f57da32bed354fbe637bacda64f6d0e8a3159db2bb2eafbd0d5de235a21dd88",
+    "05f94c37b2b527d5bc3f5d16354896fbb026fcfd0b8675772b839a17f72c2a4c",
+    "d5ea258207c9712f56575d6b1a5150b64478dfae1f26f0ebc5497df76d9276a9",
+    "e681c6322dcefbaed1b72ab6b54f60a5a5ddc2915ef7520fc415d9892fa18ccc",
+    "2a4caa15260ba17311d38762c08b4d3c616c25f4eb8dfd256619447d93b7f814",
+    "5837ace0007075be7ec2e59d69e3fa106d56eeaf566cf101ab8e22922098b197",
+    "93862677893de2cdfdce5bbd74c531dce24c56e2f40b00954816ee109df1b7a1",
+    "57b2558a1636739d8661d397c439e0804ffbf206cc68e6c9c10860789c554096",
+    "38789e93cf38af0126d01dc00812b687cc5ae8e9f49d88c5f8bf1d3bd4324a1c",
+    "eeb6ae6b7ab5eea39e49698adb04c821f7cb34fa1b2ae770aead449e80d7e4e4",
+    "e681c6322dcefbaed1b72ab6b54f60a5a5ddc2915ef7520fc415d9892fa18ccc",
+    "8e139064c434cebcc0707fb3518c819097607d02a6e6cfbeb29eea1fbb7bc00e",
+    "77137a8fbd604306fdbb730c9d035ac638f1e92c5925693918a40971a9c36806",
+    "c3845220cccc3371b35a53b0f273f70c524cc8529828038fdc7ae31b79030b55",
+    "241564f8d2407b7e05bff2676571fc2ca47736f97e0b640f159cf7f927f5b826",
+    "b6d3e655ec2471881a8add3031456668c0326583e71375a18f86b920363a480e",
+    "16914041bcdb1fc6cbf4b04e98412e10967b3640d240913806a239f312d4931b",
+    "e681c6322dcefbaed1b72ab6b54f60a5a5ddc2915ef7520fc415d9892fa18ccc",
+    "63d4e020102f9ad6d4e7ac19528ade8d340888303795c5d621730d9c336342b9",
+    "b9c980b755073001216e9a259b4ade2cdcb3f91272e64de8c5f7cbc61809c720",
+    "c7b8411af255353fa61fb1ec2b13d321087daf6f7d2851d889da376c07a1b16e",
+    "d6093a64b96a23bc83d79bb9a494e5badb96d4197e98be2dcbc9c73be71ec5a1",
+    "6ad1e6a522adaf801a891cdf0e132afa16ac44e33792c2a8b3da86ef964ed4b6",
+    "5269137baee4077f5cf561967168fe172d39f36d72da3987ca18547e278ba05f",
+    "e681c6322dcefbaed1b72ab6b54f60a5a5ddc2915ef7520fc415d9892fa18ccc",
+    "4b841014a0656d40801f1b8304a63966ee5a1f64c7d1408d46ca606b41ab837e",
+    "95db487a3d7a63fbe5dde765b46e8d98002a1adb70901c82f1736ce4507096e1",
+    "d231775f40e8afa6b0ec95b926d2fa127b1e57a7ad19471a5324be866bf0cd7a",
+    "a17894adc39f13fe20b375e3d2e7933de95da9a920ad54b4d68ec9f4a69900a2",
+    "d639a679b34c03eacb6c8f78508535627c05fc6ab8512ddae36d3d9c197dfa06",
+    "e2f1a7336088032ecb9ed347e4ccc66c9787ff8678fc2c2349f8e14ee0dde210",
+    "e681c6322dcefbaed1b72ab6b54f60a5a5ddc2915ef7520fc415d9892fa18ccc",
+    "587415d85b7fb0d2cddb5786af4dbfb841ed89dd6d7885c87726e35272c24803",
+    "8947b7b0ae3f53d7e55a4e85fc785138ed9f965574027c1dc2d4d42d20ca279d",
+    "0ae923bf099bd8930023c9147aef1975a0c3d0dd7709d5e652f9310d0738ff67",
+    "b53f2ba8106970f5553433122fc9d959171f71bcb4bc1db4e6653bc693920be6",
+    "b90a35211a971190d6a6c7ca2662a9d1aecc2ff0d4745ae45e15fb6a72a0b45d",
+    "c9cdffb0d43a6d198ffe33672f037613269ccec71ea625781e027dc5dfd6ca5d",
+    "e681c6322dcefbaed1b72ab6b54f60a5a5ddc2915ef7520fc415d9892fa18ccc",
+    "49187782c5bd0bc0cda862cb41bb61127d3502905a776520fe9dc3bd4aff33e7",
+    "cbae64792d0a249a163eb79e946a498a6643f637733a92539627c8f275506fcf",
+    "bfe08aa500c8138d07853f854a77781401711cebf4031d00540f6a4de3fdd8b8",
+    "b72985244e349cdbf420648d711abcdcf69beee8ffd07746e689bdd767dd50c9",
+    "58a9e2e06192dcc8dbb10e8a39147ab3606e61af47a35a82f0abefa23c22cefb",
+    "6743a9b2a5fc02642c49e302a792bd2c8280990f8ebe38e754207680db46a23b",
+    "e934ea4a97b9ec32e91b9d4824bae66e79256ae7136f5a4b4c4cf07025ee9686",
+    "a40fd6d5f38684b4e2bc9b77411123e6d5738b80b754d6b0a49060407f008efe",
+    "8335b78aaedb434a80adc2985fb8a2c60fe47b802ca698bca051b33f12d5ad42",
+    "8cb0420286749c6e9aeb7a3b501560a4ca7bc1553c897ed38b8bc424e658c135",
+    "5a6414f2fdfdeff96b298a24bb1441aea71e989c6417c371743d7498b4075854",
+    "4be31cec23ba1a57a69586304742b263ba1d0b6da3ecd1b16551e717a4f769ba",
+    "3a36b008c45541c8afa6c8766a2a95f5032fbae6d62ce5e848975d693baa015e",
+    "e934ea4a97b9ec32e91b9d4824bae66e79256ae7136f5a4b4c4cf07025ee9686",
+    "43ab9a3432780f2ff4f6cf9380514d9a47faaf578df70fa9d9303df579aebb24",
+    "41468cadd29a05d66ecf2d624fa0aec87bec82b0b6ee224ac87da0daecfacacf",
+    "3df30fd5e1644d511c76be6679887f35361b0389c48bb914179b6c47dfb97a59",
+    "c75e9ee6b582bfa725ea5dd3b1e4c09a7f5b0aee538f2deca39e755c9bc114f9",
+    "254bee17fbf7a2c45f6fb08a03122499afe611a504775459c51ccde09dec03da",
+    "ff0928304cf897ccf8b1f85290c11ba7c2a1802e09890a2371096e65c8477f21",
+    "84fc4ea08486eba3778fb91eb55ef9add0a9cc00fa543fd59e0cc7dc4dafb150",
+    "17a70326fd569e1d836a62d48e07316f60af6bc8b169f359d8fe747135a7987f",
+    "e78055d69fb6c82993e3fa07a8054c2a1189c6ef1cae4545c5a6a0f0c7faa788",
+    "e454d528125fa2379c2e54345b0fde3f1daba2af99b993808759648f51d02646",
+    "c1e166dec34c68d8eb756970f27b0904e0a2fbeeea37f9985fae3683352df276",
+    "adc3195853ac7683e09aecd5c3eba2026d6a41521a0e2290ea07e73cac0dca06",
+    "94aaeeed022a92dd3ce129dcfeeff734eb684926408f7a64a8ad517268daa497",
+    "a875d53bf8819d5e8227b72e11d0d7c8e012fc74e0d4d3f1668ad2aacf58c840",
+    "81e9c78dca5d9164ce16e5dcfec00feb72a2b601051279591843bfeb40349017",
+    "418902944f29f6d33291b0c1c6b00a2cb05146f50a324345ca9298454b9471c0",
+    "d0a2fe7ce5221d8366ab5795af30868513dfd3fed061dfb44812dfcdfd3a7792",
+    "ca364b1a2a54afa3f4216d528586b73e01b6110d31eb474d0fffba1a67557487",
+    "9be1b937eb509540ab8e34b17689d58e9d57d6001a0be51bc04eb45af1d7794d",
+    "3d8c3ef9119988de3d465fe677e824038ed5ecbbc0b994cb35955576dac51f59"
+   ],
+   "attempts": [
+    "penny-0090",
+    "penny-0092",
+    "penny-0091",
+    "penny-0089",
+    "penny-0093",
+    "penny-0130",
+    "penny-0312",
+    "penny-0314",
+    "penny-0328",
+    "penny-0329",
+    "penny-0094",
+    "penny-0129",
+    "penny-0095",
+    "penny-0096"
+   ],
+   "actual_cost": 0.112,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "S",
+     "frames": [
+      "idle_S_01.png",
+      "idle_S_02.png",
+      "idle_S_03.png",
+      "idle_S_04.png",
+      "idle_S_05.png",
+      "idle_S_06.png"
+     ]
+    },
+    {
+     "dir": "SW",
+     "frames": [
+      "idle_SW_01.png",
+      "idle_SW_02.png",
+      "idle_SW_03.png",
+      "idle_SW_04.png",
+      "idle_SW_05.png",
+      "idle_SW_06.png"
+     ]
+    },
+    {
+     "dir": "W",
+     "frames": [
+      "idle_W_01.png",
+      "idle_W_02.png",
+      "idle_W_03.png",
+      "idle_W_04.png",
+      "idle_W_05.png",
+      "idle_W_06.png"
+     ]
+    },
+    {
+     "dir": "NW",
+     "frames": [
+      "idle_NW_01.png",
+      "idle_NW_02.png",
+      "idle_NW_03.png",
+      "idle_NW_04.png",
+      "idle_NW_05.png",
+      "idle_NW_06.png"
+     ]
+    },
+    {
+     "dir": "N",
+     "frames": [
+      "idle_N_01.png",
+      "idle_N_02.png",
+      "idle_N_03.png",
+      "idle_N_04.png",
+      "idle_N_05.png",
+      "idle_N_06.png"
+     ]
+    },
+    {
+     "dir": "NE",
+     "frames": [
+      "idle_NE_01.png",
+      "idle_NE_02.png",
+      "idle_NE_03.png",
+      "idle_NE_04.png",
+      "idle_NE_05.png",
+      "idle_NE_06.png"
+     ]
+    },
+    {
+     "dir": "E",
+     "frames": [
+      "idle_E_01.png",
+      "idle_E_02.png",
+      "idle_E_03.png",
+      "idle_E_04.png",
+      "idle_E_05.png",
+      "idle_E_06.png"
+     ]
+    },
+    {
+     "dir": "SE",
+     "frames": [
+      "idle_SE_01.png",
+      "idle_SE_02.png",
+      "idle_SE_03.png",
+      "idle_SE_04.png",
+      "idle_SE_05.png",
+      "idle_SE_06.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "hero.penny.run.pixel32.v001",
+   "action": "run",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.penny",
+   "frame_count_per_view": 8,
+   "fps": 12,
+   "loop": true,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    38110,
+    38111,
+    38112,
+    38113,
+    38114,
+    38214,
+    38115,
+    38215,
+    38116,
+    38117
+   ],
+   "prompt": [
+    "running in place, facing away from the viewer (north, back view), seamless loop, feet return to the same ground point, bomb stays in the right hand",
+    "running in place, facing down-left (south-west, three-quarter front view), seamless loop, feet return to the same ground point, bomb stays in the right hand",
+    "running in place, facing down-right (south-east, three-quarter front view), seamless loop, feet return to the same ground point, bomb stays in the right hand",
+    "running in place, facing left (west, side view), seamless loop, feet return to the same ground point, bomb stays in the right hand",
+    "running in place, facing right (east, side view), seamless loop, feet return to the same ground point, bomb stays in the right hand",
+    "running in place, facing the viewer (south), seamless loop, feet return to the same ground point, bomb stays in the right hand",
+    "running in place, facing up-left (north-west, three-quarter back view), seamless loop, feet return to the same ground point, bomb stays in the right hand",
+    "running in place, facing up-right (north-east, three-quarter back view), seamless loop, feet return to the same ground point, bomb stays in the right hand"
+   ],
+   "input_hash": [
+    "9f39e20afeb92d6b9725860a99279af02eca58dab7b4ec58e73c89bae7ede553",
+    "609b6a3210df54ddc07e5846e8c0cf2d258c80e764f3ac9a49108408e2d5fe78",
+    "818b73a8b3928b80c0762bc9ab0116412dfacc52d415e557d2eb5169c4403340",
+    "22e8aedf020ab58bf00219c4c4a2f2ef425698e5cf84f05a1c6860ec09767147",
+    "e681c6322dcefbaed1b72ab6b54f60a5a5ddc2915ef7520fc415d9892fa18ccc",
+    "e681c6322dcefbaed1b72ab6b54f60a5a5ddc2915ef7520fc415d9892fa18ccc",
+    "e934ea4a97b9ec32e91b9d4824bae66e79256ae7136f5a4b4c4cf07025ee9686",
+    "e934ea4a97b9ec32e91b9d4824bae66e79256ae7136f5a4b4c4cf07025ee9686",
+    "84fc4ea08486eba3778fb91eb55ef9add0a9cc00fa543fd59e0cc7dc4dafb150",
+    "a875d53bf8819d5e8227b72e11d0d7c8e012fc74e0d4d3f1668ad2aacf58c840"
+   ],
+   "output_hash": [
+    "b637a059aeecb36170643929e8f05b03df1e9f779f5038149083824e3445ce55",
+    "c226e89b1f6da1b193838431c79cf1a5fba83b4044b4769c948f3b7b6d4222ff",
+    "19c071f7e600d4bc3a1984f7eabd5dd9d50e0dc9c3bad40af2b793e2161fd98f",
+    "4de96a6277adc16ce2cb2f9700a57a382dfa3af881967551f661f2b70ae86c88",
+    "0c43b0c19922039f41d745be882ca1d8f5db6a1febb32bd369bcd922c2203b31",
+    "96e6b763c8676e1a47a503b875062c8c45c9aadeb120872c9433315772b83f02",
+    "e195f626774f0036a4ac20105125bb38840a99248b872b45eaa3c8db23b13458",
+    "3f47f4a03c77aa1ca7635540e79768ad0fd9796a8eb47dbfe3c87749d3c17eb3",
+    "e32d17738c7fc98a933e54932c20d64b22c61164e349de23cdf4a406e4f74b5a",
+    "609b6a3210df54ddc07e5846e8c0cf2d258c80e764f3ac9a49108408e2d5fe78",
+    "0a517b1a8c579650bf4f51d70b2e1ad7d279080e9a69c00cd2dabb4cccb88a08",
+    "b96427f7f0c6865e6ded4af8d45c96fdaa6943a6437edc884305811ac037a228",
+    "f411ece97c382a181782ad71274a7021b7b8bccfa2de03acb9f60e1ee946a8d2",
+    "df90403afc079b9b38447a35a017856bfa1d2cb389822270684282b8eb695f0c",
+    "234b5e245ed3ce0d55859ce72b8d52c99eaf71e05baa8f50a95ab61fcee00b9c",
+    "935ddce4d92b7538311f483623533925d75bc571b6bd09d2cac2fb1a5157c728",
+    "1d5681b33bfe3bf692b838d67bc48e4ede6be03610e5c7fae27f1ce61d17cc36",
+    "3f5c0dacaa5013864bf619f51cbaa3730c937cbd511585d97caac4c940a18472",
+    "818b73a8b3928b80c0762bc9ab0116412dfacc52d415e557d2eb5169c4403340",
+    "a67727b0f4e8170d9465498dcf61de7b9fdcee7c5bd51f11470a108459b28a9e",
+    "43c276cff3be0c04ff07af21827ee9016d10b543c2ffb9b4d4759294ad30b251",
+    "9d66d29c3ee32f6509bdd624df8da3b8003d6091057482be05472728b4622b29",
+    "59174931f286422ec4581ab438014ce3e29c104c01e3d31724717b39a92c6f6d",
+    "18b7dbba1aef32e094a7c2016a4338f1940fe9a053694b58e991b233458aef3e",
+    "d4580afbf0f36e01cf9eae0573e5bd6cb4a0b71d495a0225655d95708cb19661",
+    "e870abfbbeaaa549fcef45b53b47c93d9dfd3914532ce7c041413f3c0d7caaf6",
+    "b33aa04f3e7f0a935643cd5bc9dfcd67bc1a3579c890979d409e2f027cf2a3c4",
+    "22e8aedf020ab58bf00219c4c4a2f2ef425698e5cf84f05a1c6860ec09767147",
+    "a7bf33583cde1f1a277a0be5d7c6f41ba5995ad9bcd6ebd67a91a305880182f0",
+    "55202a857e0308c3cad751d9f56abec251a58f949afcc3d79e4dfa9daa5e3b38",
+    "cd489900cc214c3b5cbb183da0093c014f34a3c1e94026bb49c25cc39e51bfae",
+    "1481e226e3fa428c1ed38aca0dd60908d73d7eb785a4ae5e4c5cd8a56e50ea87",
+    "024b925aa81345d8f5ac62733cf219c3c3fce1bbcf9b77959af7c7b9f72a15b1",
+    "d2569b5bd8d05013e8ffd1c06357ba24967edc799fd04febb41911fbe45fd764",
+    "1890ab5531e8fae14ae0704bce6040adb232221e75101eae56c513c5eaba34bf",
+    "e53936ffaf53564ddf9fd6fa7a6248da35a07f261530723a7213cd94cf2b6b1e",
+    "e681c6322dcefbaed1b72ab6b54f60a5a5ddc2915ef7520fc415d9892fa18ccc",
+    "9aedb0c804266353624fb0179fd6ce200cf0d0b9e689e06eb010f6e66c4da3e0",
+    "633f6a1f49e9c51c2fc7445a253d3f6b878be54e3793e302d3203dde0c6c2d43",
+    "8d7de2da184e0bbead4aafe1514d1ee3e82e829ac6f5e38e419dc792115d59a9",
+    "13639692ddf39c43f450725ed8a537326797dc8243e61a2061be55160b46aa7e",
+    "6d332a2c2f67a1a42def416df484e20776cab5bfcb782ec0602da952fb2b73dc",
+    "dd9a80b766103416bae7e2a2a25c54f1d53f9fa56c9870ae354f8dcef61efbc0",
+    "3b1e1799abdc471120c1613a4e8232c7b09c25cb8bbdb4d252a138ff76dd36ac",
+    "70f2c60963761b79f2cb356ce04288496d0642f036f19039d7c739dde0601c9a",
+    "e681c6322dcefbaed1b72ab6b54f60a5a5ddc2915ef7520fc415d9892fa18ccc",
+    "a99e9f125d9f8f7785a4bbf6ab544e3de81421850d28a000f6fdf85df7c08032",
+    "af57855742c7b2c200c4bbe2fa74ee3c09745f832719d9051b0c80f3252d86c6",
+    "48e25c98990510b1c0b1d7f28cc857e8befd4c2dea174c4c2416600d26970f63",
+    "5db561a43f27bd0e1a286570949e38a1882c3970649b9eabf5eb15797699daff",
+    "62b9d6ca0dd49a52a62456684001fafaf3f35d0204e11967f399ccc79855c8d2",
+    "fa214b0a432f451fe0a39b6160f0197c0549f162e7ce9f5caeb5ca26ff0d1145",
+    "66203998d6f25383164e742070cc00af8c86f27d8e4fb15f03cffd5ffd6ace82",
+    "d61cffef8f05a3e88daa5766fd44d582dbb48bc54efb28ebf650548a15f04da5",
+    "e934ea4a97b9ec32e91b9d4824bae66e79256ae7136f5a4b4c4cf07025ee9686",
+    "4902eb8daa29387a6b6c537264c55bef42a156493a9b3836229fbe0f0cc40fb7",
+    "89d261f1de6e142adcc5404dff397febef543454731c4a2db7d9df195bf82540",
+    "c56cdff6c606c67e8e2cd07c655d9e97138c3dd0de679896ef3027acee67b7c2",
+    "54beecc97fe3d7e901a3a508b974a569e3bbd1f586276a5dd95bfd3e9e5ecde3",
+    "faebd33fc4a369bae96c3ca0d6b4629f3f36151fc7d58353b5fae0cf71460d91",
+    "18b74626c009e986f69068981988390db5adfccdbe903c8be5a90bb8ed79fadf",
+    "91060209803d7e62b39e5bd66b04d00d49d028c68e99cd6a0ffa029560f4117f",
+    "0a77a17c03871b89e2867741f11def575804aeb2803b6f33ef6154699d464fbd",
+    "e934ea4a97b9ec32e91b9d4824bae66e79256ae7136f5a4b4c4cf07025ee9686",
+    "9b818b62fbf47e2c8cc752b1c4716ebf0cdad3e80ad5e3997b50541b3c1ee26a",
+    "fc02debed268f570dc95c2bbdce15419786df7537e6148dd3a541c128cb5dbce",
+    "2e6fd40c0054a93bf65a66c6231c2582d9825175f494d145118276819068ed60",
+    "ec7a864e7862e31bf6dec61d45ff57a305fa9cbbeeab067a8a78d29dfa5fda1c",
+    "f3a273aba69a7820ea8939e9f7d38c62b76f59c43f3a4cbc470cc6065b588b84",
+    "2c2c7342c6220375a614d3d5dd789462fc414031cfc786723413c3fd4a4d09a2",
+    "0a37cf8a820ab8445e4c913f95d4c7d4744563e24209158a708fa4b53914875a",
+    "be855854e58451e0a2fa7f4d1c20ea98c255a2ee7013a135414ae386222748c8",
+    "84fc4ea08486eba3778fb91eb55ef9add0a9cc00fa543fd59e0cc7dc4dafb150",
+    "bdf4095bae9564965be3d5463fb1eb94501eb78a5f58fa8b2ce601c9edece177",
+    "117ad36f5b329631e1c0eee216eba7a5c0ac0f41e6e71023fbdc9ccd23abf2df",
+    "93188959e9da9b38fe7abed5dfb422c3243094207cba477ecf3c7e5050c66f23",
+    "90b8130b31a1307fc8950bfc3d5a893946532c4adff68d186728d2e648b93c75",
+    "9adc34a814597d632a92ea97e9e139f79fe20ee5f37ce35c63eb864ed7beb3d9",
+    "3de0dfd2163da81bfa362a9e5e425a3d0d3ac0c3ea2c03a77767712691e3fc67",
+    "85b7d34e1baf46f52520468e31841d08b34812690d6a4957bc0bf8f93dae78d2",
+    "c689487bbc95154b4ccb59bfcd192d9d75e3dbdb1f2ef0e6f4c73fa944dbea90",
+    "a875d53bf8819d5e8227b72e11d0d7c8e012fc74e0d4d3f1668ad2aacf58c840",
+    "cf75d12200e154e921a61f90735a364b8bf584084788d2b8adf4ae24d7834f69",
+    "39350f8f425acee1102cf72e17b7eb3867dcbd04411cd46a78aa7c1dc88e777f",
+    "f97b4ff2223d159f1fd19d4550dc4b865155cdfabb19d37d72d175556ba1a518",
+    "6e00eec29124f31f08e34aa6459b2cd7409fbca7fc07a88ed064b161cd5286b6",
+    "53532021f5156f4777a1457ae4bc7c3670c98014598546aa8193458cf5fca49f",
+    "550e6d087276996d01f44c7d3dbd23ff2522736414b80af7a49f6ccb9a4c7859",
+    "8174b390263ad6f90417ee7cb4349def0afe890b65fa18d5bf20b238a0864fec",
+    "f14a07c94ebb68068560133ae057919f5043bb6c065353e99556f2b935c489cc"
+   ],
+   "attempts": [
+    "penny-0097",
+    "penny-0098",
+    "penny-0099",
+    "penny-0100",
+    "penny-0101",
+    "penny-0133",
+    "penny-0105",
+    "penny-0132",
+    "penny-0104",
+    "penny-0102"
+   ],
+   "actual_cost": 0.08,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "S",
+     "frames": [
+      "run_S_01.png",
+      "run_S_02.png",
+      "run_S_03.png",
+      "run_S_04.png",
+      "run_S_05.png",
+      "run_S_06.png",
+      "run_S_07.png",
+      "run_S_08.png"
+     ]
+    },
+    {
+     "dir": "SW",
+     "frames": [
+      "run_SW_01.png",
+      "run_SW_02.png",
+      "run_SW_03.png",
+      "run_SW_04.png",
+      "run_SW_05.png",
+      "run_SW_06.png",
+      "run_SW_07.png",
+      "run_SW_08.png"
+     ]
+    },
+    {
+     "dir": "W",
+     "frames": [
+      "run_W_01.png",
+      "run_W_02.png",
+      "run_W_03.png",
+      "run_W_04.png",
+      "run_W_05.png",
+      "run_W_06.png",
+      "run_W_07.png",
+      "run_W_08.png"
+     ]
+    },
+    {
+     "dir": "NW",
+     "frames": [
+      "run_NW_01.png",
+      "run_NW_02.png",
+      "run_NW_03.png",
+      "run_NW_04.png",
+      "run_NW_05.png",
+      "run_NW_06.png",
+      "run_NW_07.png",
+      "run_NW_08.png"
+     ]
+    },
+    {
+     "dir": "N",
+     "frames": [
+      "run_N_01.png",
+      "run_N_02.png",
+      "run_N_03.png",
+      "run_N_04.png",
+      "run_N_05.png",
+      "run_N_06.png",
+      "run_N_07.png",
+      "run_N_08.png"
+     ]
+    },
+    {
+     "dir": "NE",
+     "frames": [
+      "run_NE_01.png",
+      "run_NE_02.png",
+      "run_NE_03.png",
+      "run_NE_04.png",
+      "run_NE_05.png",
+      "run_NE_06.png",
+      "run_NE_07.png",
+      "run_NE_08.png"
+     ]
+    },
+    {
+     "dir": "E",
+     "frames": [
+      "run_E_01.png",
+      "run_E_02.png",
+      "run_E_03.png",
+      "run_E_04.png",
+      "run_E_05.png",
+      "run_E_06.png",
+      "run_E_07.png",
+      "run_E_08.png"
+     ]
+    },
+    {
+     "dir": "SE",
+     "frames": [
+      "run_SE_01.png",
+      "run_SE_02.png",
+      "run_SE_03.png",
+      "run_SE_04.png",
+      "run_SE_05.png",
+      "run_SE_06.png",
+      "run_SE_07.png",
+      "run_SE_08.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "hero.penny.attack.pixel32.v001",
+   "action": "attack",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.penny",
+   "frame_count_per_view": 8,
+   "fps": 16,
+   "loop": false,
+   "contact_frame": 4,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    38118,
+    38119,
+    38120,
+    38121,
+    38122,
+    38123,
+    38124,
+    38125
+   ],
+   "prompt": [
+    "throws the round black bomb forward with her right hand, facing away from the viewer (north, back view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "throws the round black bomb forward with her right hand, facing down-left (south-west, three-quarter front view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "throws the round black bomb forward with her right hand, facing down-right (south-east, three-quarter front view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "throws the round black bomb forward with her right hand, facing left (west, side view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "throws the round black bomb forward with her right hand, facing right (east, side view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "throws the round black bomb forward with her right hand, facing the viewer (south), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "throws the round black bomb forward with her right hand, facing up-left (north-west, three-quarter back view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "throws the round black bomb forward with her right hand, facing up-right (north-east, three-quarter back view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance"
+   ],
+   "input_hash": [
+    "9f39e20afeb92d6b9725860a99279af02eca58dab7b4ec58e73c89bae7ede553",
+    "609b6a3210df54ddc07e5846e8c0cf2d258c80e764f3ac9a49108408e2d5fe78",
+    "818b73a8b3928b80c0762bc9ab0116412dfacc52d415e557d2eb5169c4403340",
+    "22e8aedf020ab58bf00219c4c4a2f2ef425698e5cf84f05a1c6860ec09767147",
+    "e681c6322dcefbaed1b72ab6b54f60a5a5ddc2915ef7520fc415d9892fa18ccc",
+    "e934ea4a97b9ec32e91b9d4824bae66e79256ae7136f5a4b4c4cf07025ee9686",
+    "84fc4ea08486eba3778fb91eb55ef9add0a9cc00fa543fd59e0cc7dc4dafb150",
+    "a875d53bf8819d5e8227b72e11d0d7c8e012fc74e0d4d3f1668ad2aacf58c840"
+   ],
+   "output_hash": [
+    "b637a059aeecb36170643929e8f05b03df1e9f779f5038149083824e3445ce55",
+    "66342602f6d89d9ae54bc63cfddf27a161d1c846829bba0309106d7b8dbed674",
+    "7e7a56b499d0c30202aa81d0251b5439799d08f905d8c867fdec43fc03bc90b1",
+    "f69eba559b24934540315e16a08bb0cfb25d20828d14c1380f7c65591c50f45a",
+    "f35d8d219bed85998e37bf2b427aa0900c9c388a7f593e5b80f95eb1e3716e7e",
+    "1d2fcff6cbe47c0d3563e51c26cc951e1e1fa2cf1e7a5e7da1383f1d6e291463",
+    "2a75edf62887a938ff35698bdb793b1a8d443f723975c3bf515b769b40c4ee61",
+    "1e75ac4f2680e1881ec49ed04b65683ba01f515d3e92faa139406c3e2157b0f3",
+    "db7bea01edc523b2fa1ccd06e540f2a1ccc5f2ef6f6f528dfaea607c248a4181",
+    "609b6a3210df54ddc07e5846e8c0cf2d258c80e764f3ac9a49108408e2d5fe78",
+    "00fe35e24bec38c334bd24824d7f69ca96dc8bd40009f22016e2a9e09a88483e",
+    "858a85abee6dcb6bf34927025773396ade4e28fc1e6b26f03407d09bcde21e44",
+    "04452ff12f6a1fc9b9bb31e4f201648c2d4d4074d7041cad3c11e1f62f46a529",
+    "75608e5ddb8af82b1596e821d64d0caf486cc87f0c096b88429738e5b926bfd2",
+    "30055dccbdf49e1ea7b6644542b8d7189e0504aab2cc2567f7b2fcae5b1f1362",
+    "8557a39eb03d7e9fee3bf03d189f99098ca76ab471bbb9def500906af24e1d9a",
+    "1b3f39b1b3361f542e9e09cba434eaa4bf8dbf8eca11e32e6b1db1813e32be7f",
+    "5d1123923ee1987b68784044197d9642fd3bbdfc1075a477d16aa08b9259a9f4",
+    "818b73a8b3928b80c0762bc9ab0116412dfacc52d415e557d2eb5169c4403340",
+    "6821fc02b4e24c8726f7a0ae94c30d370a1d7973fb7fa3c91864ab76f7183377",
+    "e2f56b84184f75123643db39eb52dcf8daa6c5d9487667e4a7e796292b4c49e7",
+    "15590bfae326e4b69356cb4dc92082704cb4fcd389a32db5372db26eaea245f8",
+    "5552b5543985e73b0395980fd4a4a1c457caee427cd9835c9cb179a3bb24e71d",
+    "21adb53ed103ada37205456535c35fb525744bc80dc49e7094d826cc7c42245f",
+    "485614bfb23659c55caa2ada990d0b3253cd3a5b1745fd529afbb11faab88aff",
+    "e37772389b6343614964717210c18dae290769b3dd6f854abda17353429e767d",
+    "a6d54cab3af9b77c0d7d6a2fe77c92de70f85644c4c42c084dfd5f71d1b4df38",
+    "22e8aedf020ab58bf00219c4c4a2f2ef425698e5cf84f05a1c6860ec09767147",
+    "9efd324fbb4a25f4cf845832b57bafb0fc61b489ca09259a598d135f77c2772d",
+    "1b8a835c0d387b37f6293adecf355adfdf967514eba40dc1f2a9ca9682eac527",
+    "32f1fc6e7cbe3377caeec22bf2782f3f3c881b72e6703d1b1b3765a922764092",
+    "88a8c7236e1f243f6bbeeb9523184dd3e5def6f3b7d9f45c6adbefd55c4a1c7e",
+    "306ce64ea95c2feed7518186071170a9dadb9a49bf322130ff07af0a4195cc7e",
+    "1625dde131ce56d4bafb927f805a774754db2536c09347367b565ce8f4f1c40c",
+    "3e17277fc2860e9358d3895e1eb4af4fcd34446ba6d8809c03525c39a883c1a7",
+    "c0b7abee97717e0728a1c86c4776bcbad38714bec1e3253bf05ae1d94538987b",
+    "e681c6322dcefbaed1b72ab6b54f60a5a5ddc2915ef7520fc415d9892fa18ccc",
+    "9e625108a2168d2f6813c3fe9bda0ceeb3c51911eec1b7a04d89e2e94c0d69d5",
+    "92a7392b1da40446cb13d6d0d6dcc8e5c9503ed84783665984d07bb0b0b79242",
+    "2ed656ab8a608c8180564951d3e49f8222ed0800d581f63a9cb239d8d9dda096",
+    "8d7a3d5d5e1fcb06e9b5a50c2cbe9b5f3e6124ccb0ff29f83022a4fe0bb1a942",
+    "995813d809bc2ef137b340720090d08f9ddf9575e5f0568c0ee6fba95ebfd7c1",
+    "3c6ada9d4330ac8e521fce3ec6df5acc929235c6ba1a6a75018146ea4af8f0e3",
+    "b4656a9c50a792a3d8209c18ec12782bafdcdc54ba95b90d59455180706f8d31",
+    "7a5307c2465a2a9ea55931875fe9337bc313e615c9b42b11ba9e576b9eda991e",
+    "e934ea4a97b9ec32e91b9d4824bae66e79256ae7136f5a4b4c4cf07025ee9686",
+    "2e0780cecf046949cfc6510d9b3ba4dea8d6363bd4f9513cb08be09d99b0b29e",
+    "25f63fb0bdbcf7911baed653dbc3935655fd73189b1400931bfda4f0a212a00e",
+    "7c5e8262de5402ad632d112b21d52b7d88369bb351a9f8655dfeed4f9c59dd2a",
+    "e6c6e144804465bfa43f2c31cf72fb551b96c0bb16b78e850763ed75dcacf1d1",
+    "f6ec9eca2cbc58659f2c7659b25b1453ca5bd1ec80856b61bcb8669ed38410d2",
+    "8236852c38a99304bea9ab8f41b0c8ba2d6ebd561d6ea4aa07d7eeca55db85af",
+    "60e5e876e12ffb294df031e7713a136b86fe46a11277d340685520730aadd883",
+    "456e59c9e5e92b812c9d48377942debb37d4d934814670c2290997ebbc1693e5",
+    "84fc4ea08486eba3778fb91eb55ef9add0a9cc00fa543fd59e0cc7dc4dafb150",
+    "a6bbf00983249ee8743bea0c10907b64726aafb9b7d4a22c0a51ee83cae028cb",
+    "d02f9f47bb148aa4608c0e4a4c5ed1e292e3840294e770ec9b60963d2732ee5f",
+    "65de8a3610595ec849ead6afba2edd72574c6f524eb1ab5fc481f1df5d36d23e",
+    "d8e38716a21d08bf64d2e5656728b67e25bfe4a24c1a83213baeb37e8ca6e9c4",
+    "fc74c42bed4f9be24f00230faaa565ce78a0fa277bd444d27c4dd45b69e35252",
+    "627e6a7b71da60b3519a9fa1fe45651eef8975b51400ca52f0b140aafc7ba43f",
+    "ecbeaa897494d6e2496c354c7c3f1a6148682adad4527013a58ded92f86ce414",
+    "16472c03397adc58410590dcb0612e79e45bdb0b25101597a685dc7ca611ccd1",
+    "a875d53bf8819d5e8227b72e11d0d7c8e012fc74e0d4d3f1668ad2aacf58c840",
+    "86c4c1e74eca02bec24429a1dc9e070bc03595552adc200997692ab8cf6ecba1",
+    "0706da4d804e691c3e06eda471f3109278ed7ee07e2161019347c4b1e5255d85",
+    "6c65660020aafe2714fcd3ce5422632825311f10e5e63aed51aa88521ba255b0",
+    "7ea57d27e4422c01fd6d0482b0ee2ae3494e67324a4a86dfcde12155706a489d",
+    "584290ce03baf9a63841820638e483c11e88234f25ed0a3486edb5f6c723d91e",
+    "f41755f783b6a0cfb69085cb4c632ec5107d918582ad533eaf7838f2d3573666",
+    "e7fca946c26862d75cae0790c6c6987b02007f6e522080a9d4bdfcb58f2574e0",
+    "7f588a0e805facae1d5b758365d93d0cf3220311af7eddde50e1c2869597220a"
+   ],
+   "attempts": [
+    "penny-0103",
+    "penny-0108",
+    "penny-0106",
+    "penny-0107",
+    "penny-0109",
+    "penny-0111",
+    "penny-0112",
+    "penny-0113"
+   ],
+   "actual_cost": 0.064,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "S",
+     "frames": [
+      "attack_S_01.png",
+      "attack_S_02.png",
+      "attack_S_03.png",
+      "attack_S_04.png",
+      "attack_S_05.png",
+      "attack_S_06.png",
+      "attack_S_07.png",
+      "attack_S_08.png"
+     ]
+    },
+    {
+     "dir": "SW",
+     "frames": [
+      "attack_SW_01.png",
+      "attack_SW_02.png",
+      "attack_SW_03.png",
+      "attack_SW_04.png",
+      "attack_SW_05.png",
+      "attack_SW_06.png",
+      "attack_SW_07.png",
+      "attack_SW_08.png"
+     ]
+    },
+    {
+     "dir": "W",
+     "frames": [
+      "attack_W_01.png",
+      "attack_W_02.png",
+      "attack_W_03.png",
+      "attack_W_04.png",
+      "attack_W_05.png",
+      "attack_W_06.png",
+      "attack_W_07.png",
+      "attack_W_08.png"
+     ]
+    },
+    {
+     "dir": "NW",
+     "frames": [
+      "attack_NW_01.png",
+      "attack_NW_02.png",
+      "attack_NW_03.png",
+      "attack_NW_04.png",
+      "attack_NW_05.png",
+      "attack_NW_06.png",
+      "attack_NW_07.png",
+      "attack_NW_08.png"
+     ]
+    },
+    {
+     "dir": "N",
+     "frames": [
+      "attack_N_01.png",
+      "attack_N_02.png",
+      "attack_N_03.png",
+      "attack_N_04.png",
+      "attack_N_05.png",
+      "attack_N_06.png",
+      "attack_N_07.png",
+      "attack_N_08.png"
+     ]
+    },
+    {
+     "dir": "NE",
+     "frames": [
+      "attack_NE_01.png",
+      "attack_NE_02.png",
+      "attack_NE_03.png",
+      "attack_NE_04.png",
+      "attack_NE_05.png",
+      "attack_NE_06.png",
+      "attack_NE_07.png",
+      "attack_NE_08.png"
+     ]
+    },
+    {
+     "dir": "E",
+     "frames": [
+      "attack_E_01.png",
+      "attack_E_02.png",
+      "attack_E_03.png",
+      "attack_E_04.png",
+      "attack_E_05.png",
+      "attack_E_06.png",
+      "attack_E_07.png",
+      "attack_E_08.png"
+     ]
+    },
+    {
+     "dir": "SE",
+     "frames": [
+      "attack_SE_01.png",
+      "attack_SE_02.png",
+      "attack_SE_03.png",
+      "attack_SE_04.png",
+      "attack_SE_05.png",
+      "attack_SE_06.png",
+      "attack_SE_07.png",
+      "attack_SE_08.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "hero.penny.hit.pixel32.v001",
+   "action": "hit",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.penny",
+   "frame_count_per_view": 4,
+   "fps": 12,
+   "loop": false,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    38126,
+    38127,
+    38128,
+    38129,
+    38130,
+    38131,
+    38132,
+    38133
+   ],
+   "prompt": [
+    "flinches back from a hit, facing away from the viewer (north, back view), feet planted, recovers to the stance, bomb stays in the right hand",
+    "flinches back from a hit, facing down-left (south-west, three-quarter front view), feet planted, recovers to the stance, bomb stays in the right hand",
+    "flinches back from a hit, facing down-right (south-east, three-quarter front view), feet planted, recovers to the stance, bomb stays in the right hand",
+    "flinches back from a hit, facing left (west, side view), feet planted, recovers to the stance, bomb stays in the right hand",
+    "flinches back from a hit, facing right (east, side view), feet planted, recovers to the stance, bomb stays in the right hand",
+    "flinches back from a hit, facing the viewer (south), feet planted, recovers to the stance, bomb stays in the right hand",
+    "flinches back from a hit, facing up-left (north-west, three-quarter back view), feet planted, recovers to the stance, bomb stays in the right hand",
+    "flinches back from a hit, facing up-right (north-east, three-quarter back view), feet planted, recovers to the stance, bomb stays in the right hand"
+   ],
+   "input_hash": [
+    "9f39e20afeb92d6b9725860a99279af02eca58dab7b4ec58e73c89bae7ede553",
+    "609b6a3210df54ddc07e5846e8c0cf2d258c80e764f3ac9a49108408e2d5fe78",
+    "818b73a8b3928b80c0762bc9ab0116412dfacc52d415e557d2eb5169c4403340",
+    "22e8aedf020ab58bf00219c4c4a2f2ef425698e5cf84f05a1c6860ec09767147",
+    "e681c6322dcefbaed1b72ab6b54f60a5a5ddc2915ef7520fc415d9892fa18ccc",
+    "e934ea4a97b9ec32e91b9d4824bae66e79256ae7136f5a4b4c4cf07025ee9686",
+    "84fc4ea08486eba3778fb91eb55ef9add0a9cc00fa543fd59e0cc7dc4dafb150",
+    "a875d53bf8819d5e8227b72e11d0d7c8e012fc74e0d4d3f1668ad2aacf58c840"
+   ],
+   "output_hash": [
+    "b637a059aeecb36170643929e8f05b03df1e9f779f5038149083824e3445ce55",
+    "58a89aa5fcecbcb80b2ae232dc700adc97aa444b58ecd63ff4ac83caa73f3ec1",
+    "8ffb205d69fa8d975af6696e0dfd193c89d6fc9ebfa93ca3e9158b58b023fc5c",
+    "8b9a3329f00624f093178bd437e0c15d471b7adb40c94f70d2a511883743bcf4",
+    "32838c31c284b7f2bf164e46d23951f0fbe3072d47da23c34126c7c20a99f3ef",
+    "609b6a3210df54ddc07e5846e8c0cf2d258c80e764f3ac9a49108408e2d5fe78",
+    "a49baffeab08453e839ff328a8a0965701fd6e2e1b77bf29578d28ca243417fb",
+    "9f6b76d1803ba056d76fbf0cc94059c695c355f35ae37f96e01635c3a1d43477",
+    "6b9e993a9e3ee4b9d89fd980e97e8b489b84263674d068bd07d1fc2c8a51225e",
+    "90e0ebc55f3de5d42cfc80d62e0a5f4867c60000e8975f49e7e2a875542eb842",
+    "818b73a8b3928b80c0762bc9ab0116412dfacc52d415e557d2eb5169c4403340",
+    "4d79a058cc003439f51d9ca39ab3a46f095f708d30bb503a99b53559ea00ab16",
+    "d2d923363d751bb0bedee230e9265ea10b532afcdb0e6fce8e7a2dc609bc8e3e",
+    "7942625711b211c15544788620189bcbddde1cc5e3c02ecd9b2dbbb2931ca2aa",
+    "74d31bb071518cc572416ca2af36ebd1f5cf5368648f42540dc7f1959974461f",
+    "22e8aedf020ab58bf00219c4c4a2f2ef425698e5cf84f05a1c6860ec09767147",
+    "6a21b4b028cf4f362141f076d26fe33ce06eb4a51574e0804f746c070d51c005",
+    "067a45b3235ab072506aa460bc54524fbed3eab4041c3a88d962cee764178f69",
+    "799c57141cd6bc72dc9c980cb55daf261e9daf736a1cb3f595d5cb48babe4a69",
+    "b4a864d7ac45910861e6b45ad58c37623cccdff43c5812eff68f2665f2ad8882",
+    "e681c6322dcefbaed1b72ab6b54f60a5a5ddc2915ef7520fc415d9892fa18ccc",
+    "05ba919aee6481b1c9e614de59948b05119736faddf25df5de70e07156f7626a",
+    "1684cfec6957f6cc7db8557f8204570e23a06e89474a16c1ba0a09aa1144a704",
+    "6fd09dd51c40d8e35b21dbefa0b4c63967685988caf420c4bb4e42a4e7d9727f",
+    "97aca623f60eb8be880e7b1397aa38dcf3f8ee2ba1a41e4366c4d502c846e985",
+    "e934ea4a97b9ec32e91b9d4824bae66e79256ae7136f5a4b4c4cf07025ee9686",
+    "203013f5faa515a39f2f25a2c9e330367f85b1b609d7613c69ba3053234a7a78",
+    "76d49301fcfe1f2070dabe3ccac8d25796d2464eacec3d8d82d9c42edc9d166f",
+    "c8b6a45dccc6626f6827c6e2578cd4982f2cb62cbf65dadc0735d6a7df666bdc",
+    "2a4d4239407a1ca201a6795dd8ff957060f097ad0e28f3b1b7ea3c2d84ce718a",
+    "84fc4ea08486eba3778fb91eb55ef9add0a9cc00fa543fd59e0cc7dc4dafb150",
+    "a0ca23614cd84bce354d9956f2f5124f0d9fbfb4148856d806e4799cf9b1d4de",
+    "59191addfdc2775c5610350228cfc98ac5d45be946c83c37ee07f3b55a88df59",
+    "b9d2312c08a8b148097122f1fbc38a72316ff8ff361ea0b72a341788436d24a2",
+    "db6f0422987f0fd82b35821fc32bd3e715116b2542a90cb6c159047af291c011",
+    "a875d53bf8819d5e8227b72e11d0d7c8e012fc74e0d4d3f1668ad2aacf58c840",
+    "6cf2ac01a621d9a79d1315a79f157e680005774ab28b61ad240661cedf11a05d",
+    "369a5b229668843b4bbff03a5421bb6bd6b0bdc83cf480ea804a00f0018eea43",
+    "098bc09f99fc8ffc6bc9577fb4cd0ae95aac6beeffb2fd5628715b87815ac614",
+    "a60e074535ca244c3008650a9364b8ad979dad71cede5b8b9182ad3b45beeb03"
+   ],
+   "attempts": [
+    "penny-0110",
+    "penny-0114",
+    "penny-0115",
+    "penny-0116",
+    "penny-0117",
+    "penny-0118",
+    "penny-0119",
+    "penny-0120"
+   ],
+   "actual_cost": 0.064,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "S",
+     "frames": [
+      "hit_S_01.png",
+      "hit_S_02.png",
+      "hit_S_03.png",
+      "hit_S_04.png"
+     ]
+    },
+    {
+     "dir": "SW",
+     "frames": [
+      "hit_SW_01.png",
+      "hit_SW_02.png",
+      "hit_SW_03.png",
+      "hit_SW_04.png"
+     ]
+    },
+    {
+     "dir": "W",
+     "frames": [
+      "hit_W_01.png",
+      "hit_W_02.png",
+      "hit_W_03.png",
+      "hit_W_04.png"
+     ]
+    },
+    {
+     "dir": "NW",
+     "frames": [
+      "hit_NW_01.png",
+      "hit_NW_02.png",
+      "hit_NW_03.png",
+      "hit_NW_04.png"
+     ]
+    },
+    {
+     "dir": "N",
+     "frames": [
+      "hit_N_01.png",
+      "hit_N_02.png",
+      "hit_N_03.png",
+      "hit_N_04.png"
+     ]
+    },
+    {
+     "dir": "NE",
+     "frames": [
+      "hit_NE_01.png",
+      "hit_NE_02.png",
+      "hit_NE_03.png",
+      "hit_NE_04.png"
+     ]
+    },
+    {
+     "dir": "E",
+     "frames": [
+      "hit_E_01.png",
+      "hit_E_02.png",
+      "hit_E_03.png",
+      "hit_E_04.png"
+     ]
+    },
+    {
+     "dir": "SE",
+     "frames": [
+      "hit_SE_01.png",
+      "hit_SE_02.png",
+      "hit_SE_03.png",
+      "hit_SE_04.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "hero.penny.down.pixel32.v001",
+   "action": "down",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.penny",
+   "frame_count_per_view": 8,
+   "fps": 12,
+   "loop": false,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    38134,
+    38135,
+    38235,
+    38335,
+    38136,
+    38137,
+    38138,
+    38139,
+    38140,
+    38141
+   ],
+   "prompt": [
+    "collapses and falls to the ground defeated, facing away from the viewer (north, back view), ends lying still on the ground, bomb stays in the right hand",
+    "collapses and falls to the ground defeated, facing down-left (south-west, three-quarter front view), ends lying still on the ground, bomb stays in the right hand",
+    "collapses and falls to the ground defeated, facing down-right (south-east, three-quarter front view), ends lying still on the ground, bomb stays in the right hand",
+    "collapses and falls to the ground defeated, facing left (west, side view), ends lying still on the ground, bomb stays in the right hand",
+    "collapses and falls to the ground defeated, facing right (east, side view), ends lying still on the ground, bomb stays in the right hand",
+    "collapses and falls to the ground defeated, facing the viewer (south), ends lying still on the ground, bomb stays in the right hand",
+    "collapses and falls to the ground defeated, facing up-left (north-west, three-quarter back view), ends lying still on the ground, bomb stays in the right hand",
+    "collapses and falls to the ground defeated, facing up-right (north-east, three-quarter back view), ends lying still on the ground, bomb stays in the right hand"
+   ],
+   "input_hash": [
+    "9f39e20afeb92d6b9725860a99279af02eca58dab7b4ec58e73c89bae7ede553",
+    "609b6a3210df54ddc07e5846e8c0cf2d258c80e764f3ac9a49108408e2d5fe78",
+    "609b6a3210df54ddc07e5846e8c0cf2d258c80e764f3ac9a49108408e2d5fe78",
+    "609b6a3210df54ddc07e5846e8c0cf2d258c80e764f3ac9a49108408e2d5fe78",
+    "818b73a8b3928b80c0762bc9ab0116412dfacc52d415e557d2eb5169c4403340",
+    "22e8aedf020ab58bf00219c4c4a2f2ef425698e5cf84f05a1c6860ec09767147",
+    "e681c6322dcefbaed1b72ab6b54f60a5a5ddc2915ef7520fc415d9892fa18ccc",
+    "e934ea4a97b9ec32e91b9d4824bae66e79256ae7136f5a4b4c4cf07025ee9686",
+    "84fc4ea08486eba3778fb91eb55ef9add0a9cc00fa543fd59e0cc7dc4dafb150",
+    "a875d53bf8819d5e8227b72e11d0d7c8e012fc74e0d4d3f1668ad2aacf58c840"
+   ],
+   "output_hash": [
+    "b637a059aeecb36170643929e8f05b03df1e9f779f5038149083824e3445ce55",
+    "564341b840f42eeedbc063c1518cc82ceec9542c7808b530d009792b68e4ac25",
+    "7f817f44657b7e8b7005cf8878ba76c7602d00d37a3d4ac0cb701242b5b25442",
+    "794ebed929835178acf95fafe2d9fc0611da28fb09c682b35b3eb5df7a286a36",
+    "f314a375944f7e6781b5c678b1d2a0cbd2cc6f0c5ebb128af9e759ade587158e",
+    "df07857a629519895601a6a078032653f1fbe1af0f59e1de14a69f7bfcef40f9",
+    "90aa24ae83b832f4a03170228fdea5fdad1debe407e771d7df5f71a3080ffc9c",
+    "ba857dd2ab2a2180c37dec8fb846d9cc89828ba0b288c61568570876078dc0a7",
+    "30c4b1819bc23539b791c54a607ca429252afa8c038d2ab7d2044fc53768a758",
+    "609b6a3210df54ddc07e5846e8c0cf2d258c80e764f3ac9a49108408e2d5fe78",
+    "843db820541cf0a34dfbce26e714cdda385299ccce4d4d0645a6102192298897",
+    "16ff3d66a203ad922cc239b00160de7ff63b48b1a1507cd9fb8350816cb82d53",
+    "b885485c50b301e95fc1c9a705f99437a12b8e8ed926c27e6f710e20f3f6c50e",
+    "6ada066f35e81b7aabad32a76aa8bb3dc4d3569366d4d28255d92e252e20da6b",
+    "64e17ba98c1e968aefdbaad8a8665d299a16d01e190fcb82a2305d2b0b2fd638",
+    "b39c42012121bc2960c79a179e645bc5724ee80c0c1ad9945d426b3e294fa29c",
+    "f646579752c7f0e98df9393b319d7ba37c0fd39aa04a92953b9307dd35c74a94",
+    "bc812e56c8ddf0d117c8647c7184a199f367e1f57bbf24b0352c136899c09292",
+    "609b6a3210df54ddc07e5846e8c0cf2d258c80e764f3ac9a49108408e2d5fe78",
+    "6692d411212d12eb20182c5a159562cbd118adf4fec94123bbcde933f2a846fe",
+    "6bcddaafb029ad260dbb76d372fdfd6f8812b8373dd289956ac330b443eceff4",
+    "4112bc866de8463f4e01d013d0f6d979791dfb4afd021d1e02ca923bebd91e73",
+    "c3815f1967194c22053cafd892a3d15452a27d996421b7fedff3e97fe45c504d",
+    "a0d8b240ebf802c2697c06d61f75c70567c406aec9085307934efe869f46e852",
+    "c46b5dddddb151ac00281143f66c3e5eb81cbaaa185b49c447d73e8f47a75bbe",
+    "e9c64137d772cd47a0a751fb9b278e943003fc91f395162b020ccdfac00b262f",
+    "8d11ed94821806258fe3179c562ea70ce73af0162b8a53e36bf178d4351eb5b0",
+    "609b6a3210df54ddc07e5846e8c0cf2d258c80e764f3ac9a49108408e2d5fe78",
+    "2ef4019d9a5deb521915f28240333240ce83520f672c522ad413ae777f2e7c93",
+    "fa73de999c421763023ad4146e49592357452cce04b9448dcec7922e62ee37d6",
+    "842f4f5b60f9dd9979fc47e47a95002f0051958e5151c0f74f95ffa470344838",
+    "4a0fa13288e6b84060a741e3f8688e4b6c40c9fe4cfd1b2ca25000055a1a855b",
+    "2d2fb6c530dcea6fd7ebe97b1b2709fa560a437f75ae160788eb6ffc0f5c25ab",
+    "20a3bd18cab9a4b77e87509f2fbefd748b647557201965e9115308c0ffe25a43",
+    "d17a846ff0b47c4bea0aee7199a12f140838f90379b38f4926ea6b3bf76df83c",
+    "d69cb6bd8a61b985616ac07ab876fef725ee12fb7878aefef42e93ad6342f043",
+    "818b73a8b3928b80c0762bc9ab0116412dfacc52d415e557d2eb5169c4403340",
+    "fff6724196fbeffdabdbc5b48daad20200b8bcb0bf714164cc033cb4e8e67ede",
+    "1325a2e07a635c6229f7274d99e0d188cc09bbc2dc6af307619772553e768f28",
+    "57cf54346be656c021e72f44b1a228aeeda17c18ea3f78d87dac9d336ab9a8ca",
+    "a94feb1a698dc6624dfa672f0336349488be5f96e9ee8007e606991d2bbd283f",
+    "8a09ff677238b776bbb9dd5bc37c83f3b25673da128256bdb9f45a38a160dcaa",
+    "f1f36c6d4572d9b5f66a78b9c9d9bb9cdd84f6ccd6e0eac7fde02215b2f831f7",
+    "2a1e8ffd5f4462f66e43b431a73145c12105e3fcd08eeacd6a15335f65246d53",
+    "5bd3a68f837b3244912d24725573956a427099d142f6a1bf800bb90d2d596b44",
+    "22e8aedf020ab58bf00219c4c4a2f2ef425698e5cf84f05a1c6860ec09767147",
+    "f93bba9942ba7c9a6518616f2d4c16290a5f2d1a3008109d6c4a9bdbceb654bb",
+    "592141ed75aee9d578c3882bb88d7004c3466cb1e3404c8b1b3aab09f5f79592",
+    "4569282c6e2dfd1ce4ab209f89794f719c865ce8f33ba08e1c8d8faaf3ca2beb",
+    "1a56302367ba170b9ab8ddd2a373a75cb30c6d1020154a13ee8a812937549390",
+    "640b4d58fd1b9b969680ebdc7ee0b96e7f3f3e96b45cda8d9f77e2d0a485281a",
+    "c0da713d6e65c46f3797e5a16dd12d51600a897ad51ef70247ba0180a773d512",
+    "796e7708d7dfa31ae9f905c74fdeb4201067f93f126ca11a6510600814c4922a",
+    "0b6eba194da8c9c961d557095c644ad9fd588aacf7c06e8b429740240cff1d94",
+    "e681c6322dcefbaed1b72ab6b54f60a5a5ddc2915ef7520fc415d9892fa18ccc",
+    "8a083d193a41347dc9c7d17d1d9b339d7ca9882d22432551d8cd0cc8ec9fecf5",
+    "7bdcdcdc22a5ade11fcb72369a9a779c0ef9fff4283d95df867e9834d33d502e",
+    "b25f20becf27a724d83dfd16e51d60fe6a8a439b31f9cc8cc2107e4676c26dcb",
+    "7e1a9f73cb4093968d3bd261ce0c4828388ad1e197326e1c792e06e3400241ca",
+    "46dfb68a2eb4e2dcc3f9bdf7f8c69eb683e00e849a14f98dd6ea1afa12bc4f6a",
+    "fe685ea8245f0babe9f2ed1ff8e87042f741203b23015883477fb99e8c626804",
+    "bf989c4802d73186d2b0215af25e2056e12e2f6232cd321afca7c0d52608a8fa",
+    "da6b38aec505f9bd9f8abf17673c2be0abbc9e5b3cd2551f02bac373ca820153",
+    "e934ea4a97b9ec32e91b9d4824bae66e79256ae7136f5a4b4c4cf07025ee9686",
+    "8a30122b1567834c03e1dd47bbbe0e1a41cf89c53c920df4d0c5dc9840e81c4e",
+    "a03d1d19acc3b0f51b3ed3230e72551ce2443806076bc13bd68f4aa2b6331e80",
+    "ff7fa79b23e52c9d6ff3ac6e5f7b327a75c3a0a68ccbdedfc1493b1a0c5cccc0",
+    "ca45b491cc7b388a6dd5ce7d24763c22f3815d22216bac464c955b3844257540",
+    "0417bcb5beef221ab62539b7bd2a9230c0b48956dd3f0b3ddd45529080a96cc2",
+    "bc0082a34dd60ad3ee76c6bcade9dc12e78f3d6a43c40293669b4184842172a1",
+    "98f9b9eb1754a1e6937a8433e74978acf03dd00702fc8c1584d9a9eba900bfff",
+    "c780005f9d45bb026bb76c804461adc31113942aaf3e2c17a8983d0c31135c8f",
+    "84fc4ea08486eba3778fb91eb55ef9add0a9cc00fa543fd59e0cc7dc4dafb150",
+    "16a1f78f748c3b8d43f3329cee0964eaa8b2871ae464b5ea6871d1b32e2d3214",
+    "7f940ce4ef224603a4f52fbb2c795dd67dbab6b2943e9a112ee354fc317c8c29",
+    "3e69014d9fa00a9374dfa488800ccb3fe4dadbce7125c650e6b286196996b080",
+    "56648519837d58f6402522de7a34ec662756b8ec9ad3dd7c39c5e3ef713c51dc",
+    "88bf1fe7642891390b769f6b5e503b5b02c686644eb64849ca5cc154e0ee1284",
+    "d1b724cbee45b6d5b32897ea7ba495b155c1b96e8e64ca1747ae66f9b1f06511",
+    "c9b6d180b36b6d142b1e2a4573413d7636ff1bf0d042f9734da1a933e6ab01af",
+    "2b7bf703f0093556544249ce969b3b6c20a8182ece32f8126d1ebc9601c4cec6",
+    "a875d53bf8819d5e8227b72e11d0d7c8e012fc74e0d4d3f1668ad2aacf58c840",
+    "d4f5573f41be18cc7542155979a8b95dee06b2e660665d086f6d04faa7d513aa",
+    "26d79f3d6fdf8a25c075500daaf61b7c063e657d63920935bac1ffb043e1d508",
+    "335aa9bc59cca73633d7347dae04298bc8ba818c14be4b1d6d65b96d059cc4a8",
+    "7ba28f023fa6d106531971128fa3aedf18389aa26684f7175689f973bc82aeac",
+    "735f76b0ad9d7fb35aa28138239ea10821954ee64359f0a0e024d54f80834de4",
+    "8cff28dd476bad1b70f5ddcc4aefc76d5f2c6fe812aba8514a0ed889644e1284",
+    "3b9dbcf093278e04945e5e3b9f637e21aba1877163f1102ad50b0796c312def4",
+    "99cadd525672792469db75ec47f23893cfd538d55eaa1a683ddbe42a589ea425"
+   ],
+   "attempts": [
+    "penny-0121",
+    "penny-0122",
+    "penny-0131",
+    "penny-0313",
+    "penny-0123",
+    "penny-0124",
+    "penny-0126",
+    "penny-0125",
+    "penny-0128",
+    "penny-0127"
+   ],
+   "actual_cost": 0.08,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "S",
+     "frames": [
+      "down_S_01.png",
+      "down_S_02.png",
+      "down_S_03.png",
+      "down_S_04.png",
+      "down_S_05.png",
+      "down_S_06.png",
+      "down_S_07.png",
+      "down_S_08.png"
+     ]
+    },
+    {
+     "dir": "SW",
+     "frames": [
+      "down_SW_01.png",
+      "down_SW_02.png",
+      "down_SW_03.png",
+      "down_SW_04.png",
+      "down_SW_05.png",
+      "down_SW_06.png",
+      "down_SW_07.png",
+      "down_SW_08.png"
+     ]
+    },
+    {
+     "dir": "W",
+     "frames": [
+      "down_W_01.png",
+      "down_W_02.png",
+      "down_W_03.png",
+      "down_W_04.png",
+      "down_W_05.png",
+      "down_W_06.png",
+      "down_W_07.png",
+      "down_W_08.png"
+     ]
+    },
+    {
+     "dir": "NW",
+     "frames": [
+      "down_NW_01.png",
+      "down_NW_02.png",
+      "down_NW_03.png",
+      "down_NW_04.png",
+      "down_NW_05.png",
+      "down_NW_06.png",
+      "down_NW_07.png",
+      "down_NW_08.png"
+     ]
+    },
+    {
+     "dir": "N",
+     "frames": [
+      "down_N_01.png",
+      "down_N_02.png",
+      "down_N_03.png",
+      "down_N_04.png",
+      "down_N_05.png",
+      "down_N_06.png",
+      "down_N_07.png",
+      "down_N_08.png"
+     ]
+    },
+    {
+     "dir": "NE",
+     "frames": [
+      "down_NE_01.png",
+      "down_NE_02.png",
+      "down_NE_03.png",
+      "down_NE_04.png",
+      "down_NE_05.png",
+      "down_NE_06.png",
+      "down_NE_07.png",
+      "down_NE_08.png"
+     ]
+    },
+    {
+     "dir": "E",
+     "frames": [
+      "down_E_01.png",
+      "down_E_02.png",
+      "down_E_03.png",
+      "down_E_04.png",
+      "down_E_05.png",
+      "down_E_06.png",
+      "down_E_07.png",
+      "down_E_08.png"
+     ]
+    },
+    {
+     "dir": "SE",
+     "frames": [
+      "down_SE_01.png",
+      "down_SE_02.png",
+      "down_SE_03.png",
+      "down_SE_04.png",
+      "down_SE_05.png",
+      "down_SE_06.png",
+      "down_SE_07.png",
+      "down_SE_08.png"
+     ]
+    }
+   ]
+  }
+ ],
+ "palette": {
+  "name": "kestrel32",
+  "colors": [
+   "#140c1c",
+   "#3b2d3f",
+   "#6b5a6e",
+   "#a89aa6",
+   "#f2ece4",
+   "#5a2e1e",
+   "#8c4a2c",
+   "#c77b45",
+   "#eab486",
+   "#ffe0b8",
+   "#6e1a26",
+   "#b4283a",
+   "#e8503c",
+   "#ff9070",
+   "#e07a1c",
+   "#f5b331",
+   "#fff07a",
+   "#c8962e",
+   "#1e3a2a",
+   "#2f6b3a",
+   "#5aa83c",
+   "#a8dc54",
+   "#1a4a5a",
+   "#2a8a8a",
+   "#5ee0d0",
+   "#1c2a6e",
+   "#2e52b8",
+   "#5a8ae8",
+   "#a0c8ff",
+   "#4a2468",
+   "#8a4ab8",
+   "#d68ae0"
+  ],
+  "alpha_cut": 128
+ }
+}

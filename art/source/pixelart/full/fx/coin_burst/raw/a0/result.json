@@ -1,0 +1,23 @@
+{
+ "effect_id": "76bc130f-6bed-43d7-b727-e55be8ed73af",
+ "name": "kestrel-coin_burst",
+ "message": "A 32x32 one-shot of gold coins bursting up from a point, each a crisp 5x5 pixel coin, with a short starburst flash and twinkling sparks, on a transparent background over 12 frames. It now stays inside the canvas. Try the coin count and throw height sliders to change the pop.",
+ "canvas": {
+  "h": 32,
+  "w": 32
+ },
+ "frames": 12,
+ "fps": 12,
+ "loop": false,
+ "anchor": {
+  "x": 16,
+  "y": 14,
+  "kind": "origin"
+ },
+ "parts": [],
+ "files": {
+  "kestrel-coin-burst.gif": "https://api.pixellab.ai/mcp/pixel-tools/71ce16da-85b1-407d-9019-4c90667932a2/kestrel-coin-burst.gif",
+  "kestrel-coin-burst.png": "https://api.pixellab.ai/mcp/pixel-tools/71ce16da-85b1-407d-9019-4c90667932a2/kestrel-coin-burst.png",
+  "kestrel-coin-burst.json": "https://api.pixellab.ai/mcp/pixel-tools/71ce16da-85b1-407d-9019-4c90667932a2/kestrel-coin-burst.json"
+ }
+}

@@ -1,0 +1,69 @@
+{
+ "mode": "offline",
+ "command": "validate",
+ "provider_requests": 0,
+ "manifest": "art/source/pixelart/full/boss/ogre/manifest.json",
+ "ok": true,
+ "frames_checked": 34,
+ "errors": [],
+ "warnings": [],
+ "scope": {
+  "directions": [
+   "W"
+  ],
+  "actions": [
+   "idle",
+   "attack",
+   "cast",
+   "hit",
+   "down"
+  ]
+ },
+ "measurements": [
+  {
+   "row": "assets[0].rows[0]",
+   "action": "idle",
+   "dir": "W",
+   "foot_x_median": 32.35,
+   "ground_median": 60.0,
+   "foot_dx_max": 0.0,
+   "ground_dy_max": 0.0
+  },
+  {
+   "row": "assets[1].rows[0]",
+   "action": "attack",
+   "dir": "W",
+   "foot_x_median": 32.26,
+   "ground_median": 60.0,
+   "foot_dx_max": 9.86,
+   "ground_dy_max": 0.0
+  },
+  {
+   "row": "assets[2].rows[0]",
+   "action": "cast",
+   "dir": "W",
+   "foot_x_median": 32.5,
+   "ground_median": 60.0,
+   "foot_dx_max": 0.15,
+   "ground_dy_max": 0.0
+  },
+  {
+   "row": "assets[3].rows[0]",
+   "action": "hit",
+   "dir": "W",
+   "foot_x_median": 31.51,
+   "ground_median": 60.0,
+   "foot_dx_max": 0.06,
+   "ground_dy_max": 0.0
+  },
+  {
+   "row": "assets[4].rows[0]",
+   "action": "down",
+   "dir": "W",
+   "foot_x_median": 31.87,
+   "ground_median": 60.0,
+   "foot_dx_max": 3.91,
+   "ground_dy_max": 0.0
+  }
+ ]
+}

@@ -1,0 +1,16 @@
+{
+ "attempt": 1,
+ "redo_reason": "像一块石头，不像烟",
+ "history": [
+  {
+   "raw": "a0",
+   "ledger_ids": [
+    "death_poof-0306"
+   ]
+  }
+ ],
+ "raw": "a1",
+ "ledger_ids": [
+  "death_poof-0326"
+ ]
+}

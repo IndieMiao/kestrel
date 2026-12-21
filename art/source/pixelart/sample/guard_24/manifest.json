@@ -1,0 +1,70 @@
+{
+ "schema": 1,
+ "card": "KES-C-36",
+ "sample": "guard.24",
+ "subject": "guard",
+ "kind": "mob",
+ "size_px": 24,
+ "display_scale": 4,
+ "palette": "kestrel32",
+ "palette_colors_used": 16,
+ "alpha_cut": 128,
+ "base_foot": [
+  14.382352941176471,
+  23
+ ],
+ "rows": {
+  "idle.W": {
+   "frames": [
+    "idle_W_01.png",
+    "idle_W_02.png",
+    "idle_W_03.png",
+    "idle_W_04.png",
+    "idle_W_05.png",
+    "idle_W_06.png"
+   ],
+   "raw_dir": "idle_W_a0",
+   "returned": 7,
+   "dropped": "first (reference frame returned with the animation)",
+   "padded_to": null,
+   "shift_px": [
+    0,
+    1
+   ],
+   "clipped_px": 0,
+   "foot_drift_px": [
+    0.64,
+    1.0
+   ],
+   "fps": 8,
+   "loop": true
+  }
+ },
+ "take": 0,
+ "redo_reason": null,
+ "ledger_ids": [
+  "guard-0016",
+  "guard-0018"
+ ],
+ "rejected_ledger_ids": [],
+ "cost_usd": 0.016,
+ "seeds": [
+  36424,
+  36434
+ ],
+ "prompts": [
+  "Stocky green goblin guard in a dented iron helmet, holding a big red wooden shield in front of its body and a short spear. Chibi, full body standing, feet visible, side view facing left. Old-school 16-bit era chunky pixel art sprite, bold readable silhouette, very few pixels, limited palette, flat shading, no blur, no gradient, no anti-aliasing, transparent background, one actor, no ground shadow, no text.",
+  "standing idle, facing left (west, side view), gentle breathing, feet planted on the same ground point, seamless loop, red shield stays in front of the body"
+ ],
+ "output_sha256": [
+  "a6d0a8d0aaecbf74d13c94b9fac7a4b9b929e70cb1b4ef094818ba3bf8510be6",
+  "a6d0a8d0aaecbf74d13c94b9fac7a4b9b929e70cb1b4ef094818ba3bf8510be6",
+  "e679e0c92070cb6b38e6deff2a97c230de3b86c448fafa2ca5c900d3a51d4351",
+  "01d89b08abe7326ed9c8dd4d2219feb7a48b25b152865d5d85cb72501d28c9d3",
+  "b19fdf4f97063514db7902cba3081efe8f29dba4e80f923a3534c6ec6c5e161a",
+  "9401558f2b8ed0b81be3249e9d5af5b86597f68ee3d91851227fb2d1ccdc7cb0",
+  "986eee8a7c9cbaaa151641ce1d37679cec1ebbbef717074fb87ca36009faf4fc",
+  "561c21d60a853592d4955ecc9290de14a454ed8dbd1327ed4c488e08401554cc"
+ ],
+ "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded"
+}

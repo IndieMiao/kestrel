@@ -252,13 +252,15 @@ class Api:
 
     def call(self, model, body, meta, want='images'):
         """POST /<model>; poll the background job when one is returned; retry transport, 429/5xx and
-        failed jobs up to http.max_attempts. Every attempt is a ledger entry.
-        Returns (pngs, result, entry); want='keypoints' accepts a result without images."""
+        failed jobs up to http.max_attempts. Every attempt is a ledger entry (profile ledger_tags added).
+        Returns (pngs, result, entry); want='keypoints' accepts a result without images; want='result'
+        returns the job result as is (the caller downloads files and records their hashes)."""
         input_hashes = list(_find_hashes(strip_images(body)))
         req_hash = sha(canonical(strip_images(body)))
         last_err = None
         for attempt in range(1, self.p['http']['max_attempts'] + 1):
-            entry = dict(meta, id=None, attempt=attempt, endpoint='POST /v2/' + model, model=model,
+            entry = dict(self.p.get('ledger_tags') or {}, **meta)
+            entry.update(id=None, attempt=attempt, endpoint='POST /v2/' + model, model=model,
                          api_spec_sha256=self.spec_sha256, request=strip_images(body), request_sha256=req_hash,
                          input_sha256=input_hashes, started_at=now(), status='started', output_sha256=[],
                          usage=None, cost_usd=0, cost_basis=None, http_status=None, job_id=None)
@@ -276,7 +278,7 @@ class Api:
                 entry['http_status'] = status
                 if status is None or status == 429 or status >= 500:
                     raise CallFailed(f'HTTP {status}: {self.redact(raw[:300])}')
-                if status != 200 or not isinstance(doc, dict):
+                if not 200 <= status < 300 or not isinstance(doc, dict):      # /vfx answers 202
                     entry.update(status='http_error', error=f'HTTP {status}: {self.redact(raw[:300])}')
                     entry['cost_usd'], entry['cost_basis'] = 0, 'not_charged_4xx'
                     entry['elapsed_s'] = round(self.clock() - t0, 2)
@@ -369,7 +371,8 @@ def _find_hashes(obj):
 def action_prompt(p, hero, action, d):
     h = p['heroes'][hero]
     return p['actions'][action]['prompt'].format(facing=p['direction_words'][d], hold=h['hold'],
-                                                 attack=h.get('attack', ''), guard=h.get('guard', ''))
+                                                 attack=h.get('attack', ''), guard=h.get('guard', ''),
+                                                 cast=h.get('cast', ''))
 
 
 def action_keys(p):
@@ -396,7 +399,7 @@ def animator(p, action):
 def base_body(p, hero):
     w, h = p['image_size']
     return {'description': p['heroes'][hero]['base'], 'image_size': {'width': w, 'height': h},
-            'no_background': True, 'view': p['view'], 'direction': 'south',
+            'no_background': True, 'view': p['view'], 'direction': DIR_NAMES[p.get('base_dir', 'S')],
             'outline': p['outline'], 'detail': p['detail'], 'seed': seed_for(p, hero, 0)}
 
 
@@ -487,6 +490,58 @@ def plan(p, heroes, ledger=None):
             'typical_usd_first_pass': round(typical, 4), 'expected_usd_with_retries': round(expected, 4),
             'spent_usd': spent, 'stop_at_usd': round(limit, 4), 'owner_cap_usd': p.get('owner_cap_usd'),
             'fits_budget': spent + expected <= limit, 'calls': calls}
+
+
+# ---------------------------------------------------------------- fixed palette (KES-C-36 old-school pixel art)
+def hex_rgb(c):
+    c = c.lstrip('#')
+    return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def _lin(c):
+    c /= 255
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def lab(rgb):
+    r, g, b = (_lin(float(v)) for v in rgb)
+    x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047
+    y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883
+
+    def f(t):
+        return t ** (1 / 3) if t > 216 / 24389 else (24389 / 27 * t + 16) / 116
+    fx, fy, fz = f(x), f(y), f(z)
+    return 116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)
+
+
+class Palette:
+    def __init__(self, colors):
+        self.rgb = [hex_rgb(c) for c in colors]
+        self.lab = [lab(c) for c in self.rgb]
+        self.memo = {}
+
+    def nearest(self, rgb):
+        i = self.memo.get(rgb)
+        if i is None:
+            L = lab(rgb)
+            i = min(range(len(self.lab)), key=lambda j: sum((a - b) ** 2 for a, b in zip(L, self.lab[j])))
+            self.memo[rgb] = i
+        return i
+
+
+def clean(frame, pal, alpha_cut):
+    """Alpha to 0/255 at alpha_cut, every opaque pixel snapped to the palette. Returns (frame, used Counter)."""
+    w, h, px = frame
+    out = bytearray(w * h * 4)
+    used = Counter()
+    for o in range(0, w * h * 4, 4):
+        if px[o + 3] >= alpha_cut:
+            i = pal.nearest(tuple(px[o:o + 3]))
+            used[i] += 1
+            out[o:o + 3] = bytes(pal.rgb[i])
+            out[o + 3] = 255
+    return (w, h, out), used
 
 
 # ---------------------------------------------------------------- normalise to the asset contract
@@ -629,10 +684,13 @@ def source_edge(frame):
 def prepare_row(p, frames, action):
     w, h = assets.CONTRACT['routes'][p['route']]['content_px']
     edges = [source_edge(f) for f in frames]
+    if p.get('palette'):                     # KES-C-36: alpha cut to 0/255, every pixel on the fixed palette
+        pal = Palette(p['palette'])
+        frames = [clean(f, pal, p['alpha_cut'])[0] for f in frames]
     shadow = [strip_shadow(f, p.get('strip_shadow')) for f in frames]
     frames = [f for f, _, _ in shadow]
     fa = p['frame_align']
-    pxs, info = normalize_row(frames, w, h, assets.CONTRACT['anchor'],
+    pxs, info = normalize_row(frames, w, h, assets.route_anchor(p['route']),
                               frame_align=fa['enabled'] and action in fa['actions'])
     info.update(source_edge_frames=[i + 1 for i, e in enumerate(edges) if e], source_edge_px=sum(edges),
                 shadow_removed_px=sum(n for _, n, _ in shadow),
@@ -646,7 +704,7 @@ def normalize(p, hero, out, ledger_path, shield_colors=None, sheets=False):
     raw = hero_dir / 'raw'
     picks = json.loads((hero_dir / 'picks.json').read_text())
     w, h = assets.CONTRACT['routes'][p['route']]['content_px']
-    anchor = assets.CONTRACT['anchor']
+    anchor = assets.route_anchor(p['route'])
     frames_dir = hero_dir / 'frames'
     frames_dir.mkdir(parents=True, exist_ok=True)
     for old in frames_dir.glob('*.png'):
@@ -687,8 +745,9 @@ def normalize(p, hero, out, ledger_path, shield_colors=None, sheets=False):
                         gens.add('pixellab /v2/' + e['model'])
             rows.append({'dir': d, 'frames': names})
         asset = {k: example[k] for k in ('reference', 'review')}
-        asset.update(asset_id=f'hero.{hero}.{action}.{p["route"]}.{p["version"]}', action=action, stage='generated',
-                     source_brief='art/pixellab.json#heroes.' + hero, frame_count_per_view=spec['frames'],
+        asset.update(asset_id=f'{p.get("asset_kind", "hero")}.{hero}.{action}.{p["route"]}.{p["version"]}',
+                     action=action, stage='generated',
+                     source_brief=p.get('brief_ref', 'art/pixellab.json#heroes.') + hero, frame_count_per_view=spec['frames'],
                      fps=spec['fps'], loop=spec['loop'], contact_frame=spec.get('contact_frame'),
                      generator=sorted(gens) or None,
                      version='openapi sha256 ' + ','.join(sorted(x for x in specs if x)) if specs else None,
@@ -699,6 +758,8 @@ def normalize(p, hero, out, ledger_path, shield_colors=None, sheets=False):
     manifest = {'schema': 1, 'hero': hero, 'route': p['route'], 'directions': directions,
                 'generated_px': p['image_size'], 'content_px': [w, h], 'padding_px': assets.CONTRACT['padding_px'],
                 'anchor': anchor, 'frames_root': 'frames', 'normalize': norm_log, 'assets': assets_out}
+    if p.get('palette'):                     # validate then checks every pixel against it
+        manifest['palette'] = {'name': p.get('palette_name'), 'colors': p['palette'], 'alpha_cut': p['alpha_cut']}
     sh = p['heroes'][hero].get('shield')
     if sh and shield_colors:
         manifest['shield'] = {'colors': shield_colors, 'tolerance': sh['tolerance'], 'picked': 'command line (manual)'}
@@ -801,12 +862,14 @@ class Session:
         self.key_source = key_source
 
     def preflight(self, summary):
-        try:                                 # free, unauthenticated: stop before spending if the API drifted
-            status, spec = self.transport('GET', self.p['api_doc'], {'Accept': 'application/json'}, None,
-                                          self.p['http']['timeout_s'])
-            check = apicheck(self.p, spec) if status == 200 else {'ok': None, 'problems': [f'spec HTTP {status}']}
-        except (OSError, ValueError) as e:
-            check = {'ok': None, 'problems': [self.api.redact(e)]}
+        check = self.p.get('spec_checked')   # a caller (tools/pixelart.py full-run) checked its own requests
+        if check is None:
+            try:                             # free, unauthenticated: stop before spending if the API drifted
+                status, spec = self.transport('GET', self.p['api_doc'], {'Accept': 'application/json'}, None,
+                                              self.p['http']['timeout_s'])
+                check = apicheck(self.p, spec) if status == 200 else {'ok': None, 'problems': [f'spec HTTP {status}']}
+            except (OSError, ValueError) as e:
+                check = {'ok': None, 'problems': [self.api.redact(e)]}
         summary['apicheck'] = check
         self.api.spec_sha256 = check.get('spec_sha256') or self.api.spec_sha256
         summary['balance_before'] = self.api.balance() if check['ok'] is not False else None
@@ -833,6 +896,16 @@ def ensure_base(s, hero, hero_dir, take_note):
         save_raw(hero_dir, 'base', base)
         take_note('base', entry['id'])
     imgs['base'] = base[0]
+    if p.get('base_canvas'):                 # KES-C-36: generated a little smaller, centred on the content
+        w, h, px = pngio.decode_any(base[0])  # canvas so animation has room; raw/ keeps the original
+        cw, ch = p['base_canvas']
+        foot = assets.foot_point(w, h, px, 1, 1)
+        dy = round(assets.route_anchor(p['route'])[1] * ch) - (foot[1] if foot else h)
+        imgs['base'] = pngio.encode_rgba(cw, ch, to_canvas((w, h, px), (cw - w) // 2, dy, cw, ch)[0])
+    base_dir = p.get('base_dir', 'S')
+    if p['directions'] == [base_dir]:         # mobs and boss: one generated facing, no rotations
+        imgs['rot_' + base_dir] = imgs['base']
+        return imgs
     rots = raw_pngs(hero_dir, 'rotations')
     order = p['rotation_order']
     if len(rots) == len(order):

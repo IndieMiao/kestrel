@@ -1,0 +1,108 @@
+{
+ "mode": "offline",
+ "command": "validate-props",
+ "provider_requests": 0,
+ "manifest": "art/source/pixelart/full/fx/manifest.json",
+ "ok": true,
+ "frames_checked": 190,
+ "errors": [],
+ "warnings": [
+  {
+   "file": "art/source/pixelart/full/fx/hit_slash/frames/hit_slash_02.png",
+   "field": "items[0].frames[1]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the border (check by looking)"
+  },
+  {
+   "file": "art/source/pixelart/full/fx/hit_slash/frames/hit_slash_03.png",
+   "field": "items[0].frames[2]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the border (check by looking)"
+  },
+  {
+   "file": "art/source/pixelart/full/fx/shield_spin/frames/shield_spin_04.png",
+   "field": "items[3].frames[3]",
+   "code": "duplicate_frame",
+   "message": "same pixels as frame 2"
+  },
+  {
+   "file": "art/source/pixelart/full/fx/shield_spin/frames/shield_spin_05.png",
+   "field": "items[3].frames[4]",
+   "code": "duplicate_frame",
+   "message": "same pixels as frame 1"
+  },
+  {
+   "file": "art/source/pixelart/full/fx/shield_spin/frames/shield_spin_06.png",
+   "field": "items[3].frames[5]",
+   "code": "duplicate_frame",
+   "message": "same pixels as frame 2"
+  },
+  {
+   "file": "art/source/pixelart/full/fx/shield_spin/frames/shield_spin_07.png",
+   "field": "items[3].frames[6]",
+   "code": "duplicate_frame",
+   "message": "same pixels as frame 3"
+  },
+  {
+   "file": "art/source/pixelart/full/fx/shield_spin/frames/shield_spin_08.png",
+   "field": "items[3].frames[7]",
+   "code": "duplicate_frame",
+   "message": "same pixels as frame 2"
+  },
+  {
+   "file": "art/source/pixelart/full/fx/burn/frames/burn_05.png",
+   "field": "items[12].frames[4]",
+   "code": "duplicate_frame",
+   "message": "same pixels as frame 1"
+  },
+  {
+   "file": "art/source/pixelart/full/fx/burn/frames/burn_06.png",
+   "field": "items[12].frames[5]",
+   "code": "duplicate_frame",
+   "message": "same pixels as frame 2"
+  },
+  {
+   "file": "art/source/pixelart/full/fx/burn/frames/burn_07.png",
+   "field": "items[12].frames[6]",
+   "code": "duplicate_frame",
+   "message": "same pixels as frame 3"
+  },
+  {
+   "file": "art/source/pixelart/full/fx/burn/frames/burn_08.png",
+   "field": "items[12].frames[7]",
+   "code": "duplicate_frame",
+   "message": "same pixels as frame 4"
+  },
+  {
+   "file": "art/source/pixelart/full/fx/level_up/frames/level_up_05.png",
+   "field": "items[15].frames[4]",
+   "code": "duplicate_frame",
+   "message": "same pixels as frame 1"
+  },
+  {
+   "file": "art/source/pixelart/full/fx/spawn_portal/frames/spawn_portal_12.png",
+   "field": "items[17].frames[11]",
+   "code": "duplicate_frame",
+   "message": "same pixels as frame 1"
+  },
+  {
+   "file": "art/source/pixelart/full/fx/warn_ring/frames/warn_ring_04.png",
+   "field": "items[20].frames[3]",
+   "code": "duplicate_frame",
+   "message": "same pixels as frame 2"
+  },
+  {
+   "file": "art/source/pixelart/full/fx/warn_ring/frames/warn_ring_05.png",
+   "field": "items[20].frames[4]",
+   "code": "duplicate_frame",
+   "message": "same pixels as frame 1"
+  },
+  {
+   "file": "art/source/pixelart/full/fx/warn_ring/frames/warn_ring_08.png",
+   "field": "items[20].frames[7]",
+   "code": "duplicate_frame",
+   "message": "same pixels as frame 6"
+  }
+ ],
+ "items_checked": 21
+}

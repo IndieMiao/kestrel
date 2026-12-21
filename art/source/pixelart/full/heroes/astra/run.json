@@ -1,0 +1,86 @@
+{
+ "mode": "live",
+ "hero": "astra",
+ "started_at": "2026-12-21T03:53:58Z",
+ "key_source": "default file ~/.config/kestrel/pixellab-api-key",
+ "settings": {
+  "image_size": [
+   28,
+   28
+  ],
+  "content_retries": 1,
+  "concurrency": 4,
+  "animator": {
+   "default": "text"
+  },
+  "frame_align": {
+   "enabled": true,
+   "actions": [
+    "idle",
+    "run"
+   ],
+   "note": "as art/pixellab.json: a row of these actions still drifting after the whole-row shift is aligned frame by frame"
+  },
+  "only": null
+ },
+ "apicheck": {
+  "mode": "public_spec",
+  "provider_requests": 0,
+  "spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+  "ok": true,
+  "problems": []
+ },
+ "balance_before": {
+  "credits_usd": 2.1651182876163,
+  "subscription": {
+   "status": "active",
+   "plan": "Tier 1: Pixel Apprentice",
+   "generations": 1821.0,
+   "total": 2000.0
+  }
+ },
+ "adopted_from_trial": [],
+ "resumed_rows": 0,
+ "picked_rows_ok": true,
+ "status": "done",
+ "validate_ok": true,
+ "errors": 0,
+ "error_codes": {},
+ "content_retries": {
+  "down.SW": [
+   {
+    "attempt": 1,
+    "kept": true
+   }
+  ],
+  "down.W": [
+   {
+    "attempt": 1,
+    "kept": true
+   }
+  ],
+  "hit.E": [
+   {
+    "attempt": 1,
+    "kept": true
+   }
+  ]
+ },
+ "steps": {
+  "base": "astra-0180",
+  "rotations": "astra-0181"
+ },
+ "balance_after": {
+  "credits_usd": 2.1651182876163,
+  "subscription": {
+   "status": "active",
+   "plan": "Tier 1: Pixel Apprentice",
+   "generations": 1776.0,
+   "total": 2000.0
+  }
+ },
+ "finished_at": "2026-12-21T04:00:39Z",
+ "elapsed_s": 401.09,
+ "provider_requests": 311,
+ "spent_usd_total": 1.792
+}

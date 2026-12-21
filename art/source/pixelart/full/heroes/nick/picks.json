@@ -1,0 +1,287 @@
+{
+ "idle.W": {
+  "dir": "idle_W_a0",
+  "ledger_ids": [
+   "nick-0136"
+  ],
+  "animator": "text"
+ },
+ "idle.NW": {
+  "dir": "idle_NW_a0",
+  "ledger_ids": [
+   "nick-0137"
+  ],
+  "animator": "text"
+ },
+ "idle.SW": {
+  "dir": "idle_SW_a0",
+  "ledger_ids": [
+   "nick-0138"
+  ],
+  "animator": "text"
+ },
+ "idle.S": {
+  "dir": "idle_S_a0",
+  "ledger_ids": [
+   "nick-0139"
+  ],
+  "animator": "text"
+ },
+ "idle.NE": {
+  "dir": "idle_NE_a0",
+  "ledger_ids": [
+   "nick-0140"
+  ],
+  "animator": "text"
+ },
+ "idle.N": {
+  "dir": "idle_N_a0",
+  "ledger_ids": [
+   "nick-0141"
+  ],
+  "animator": "text"
+ },
+ "idle.E": {
+  "dir": "idle_E_a0",
+  "ledger_ids": [
+   "nick-0142"
+  ],
+  "animator": "text"
+ },
+ "run.SW": {
+  "dir": "run_SW_a0",
+  "ledger_ids": [
+   "nick-0143"
+  ],
+  "animator": "text"
+ },
+ "idle.SE": {
+  "dir": "idle_SE_a0",
+  "ledger_ids": [
+   "nick-0144"
+  ],
+  "animator": "text"
+ },
+ "run.W": {
+  "dir": "run_W_a0",
+  "ledger_ids": [
+   "nick-0145"
+  ],
+  "animator": "text"
+ },
+ "run.S": {
+  "dir": "run_S_a1",
+  "ledger_ids": [
+   "nick-0146",
+   "nick-0177"
+  ],
+  "animator": "text"
+ },
+ "run.NW": {
+  "dir": "run_NW_a0",
+  "ledger_ids": [
+   "nick-0147"
+  ],
+  "animator": "text"
+ },
+ "run.N": {
+  "dir": "run_N_a0",
+  "ledger_ids": [
+   "nick-0148"
+  ],
+  "animator": "text"
+ },
+ "run.NE": {
+  "dir": "run_NE_a0",
+  "ledger_ids": [
+   "nick-0149"
+  ],
+  "animator": "text"
+ },
+ "run.E": {
+  "dir": "run_E_a0",
+  "ledger_ids": [
+   "nick-0150"
+  ],
+  "animator": "text"
+ },
+ "run.SE": {
+  "dir": "run_SE_a0",
+  "ledger_ids": [
+   "nick-0151"
+  ],
+  "animator": "text"
+ },
+ "attack.SW": {
+  "dir": "attack_SW_a0",
+  "ledger_ids": [
+   "nick-0152"
+  ],
+  "animator": "text"
+ },
+ "attack.W": {
+  "dir": "attack_W_a0",
+  "ledger_ids": [
+   "nick-0153"
+  ],
+  "animator": "text"
+ },
+ "attack.S": {
+  "dir": "attack_S_a0",
+  "ledger_ids": [
+   "nick-0154"
+  ],
+  "animator": "text"
+ },
+ "attack.NW": {
+  "dir": "attack_NW_a0",
+  "ledger_ids": [
+   "nick-0155"
+  ],
+  "animator": "text"
+ },
+ "attack.N": {
+  "dir": "attack_N_a0",
+  "ledger_ids": [
+   "nick-0156"
+  ],
+  "animator": "text"
+ },
+ "attack.NE": {
+  "dir": "attack_NE_a0",
+  "ledger_ids": [
+   "nick-0157"
+  ],
+  "animator": "text"
+ },
+ "attack.E": {
+  "dir": "attack_E_a0",
+  "ledger_ids": [
+   "nick-0158"
+  ],
+  "animator": "text"
+ },
+ "attack.SE": {
+  "dir": "attack_SE_a0",
+  "ledger_ids": [
+   "nick-0159"
+  ],
+  "animator": "text"
+ },
+ "hit.S": {
+  "dir": "hit_S_a0",
+  "ledger_ids": [
+   "nick-0160"
+  ],
+  "animator": "text"
+ },
+ "hit.SW": {
+  "dir": "hit_SW_a0",
+  "ledger_ids": [
+   "nick-0161"
+  ],
+  "animator": "text"
+ },
+ "hit.W": {
+  "dir": "hit_W_a0",
+  "ledger_ids": [
+   "nick-0162"
+  ],
+  "animator": "text"
+ },
+ "hit.N": {
+  "dir": "hit_N_a0",
+  "ledger_ids": [
+   "nick-0163"
+  ],
+  "animator": "text"
+ },
+ "hit.NW": {
+  "dir": "hit_NW_a0",
+  "ledger_ids": [
+   "nick-0164"
+  ],
+  "animator": "text"
+ },
+ "hit.NE": {
+  "dir": "hit_NE_a0",
+  "ledger_ids": [
+   "nick-0165"
+  ],
+  "animator": "text"
+ },
+ "hit.E": {
+  "dir": "hit_E_a0",
+  "ledger_ids": [
+   "nick-0166"
+  ],
+  "animator": "text"
+ },
+ "hit.SE": {
+  "dir": "hit_SE_a0",
+  "ledger_ids": [
+   "nick-0167"
+  ],
+  "animator": "text"
+ },
+ "down.S": {
+  "dir": "down_S_a1",
+  "ledger_ids": [
+   "nick-0168",
+   "nick-0178"
+  ],
+  "animator": "text"
+ },
+ "down.W": {
+  "dir": "down_W_a0",
+  "ledger_ids": [
+   "nick-0169"
+  ],
+  "animator": "text"
+ },
+ "down.SW": {
+  "dir": "down_SW_a0",
+  "ledger_ids": [
+   "nick-0170"
+  ],
+  "animator": "text"
+ },
+ "down.NW": {
+  "dir": "down_NW_a0",
+  "ledger_ids": [
+   "nick-0171"
+  ],
+  "animator": "text"
+ },
+ "down.N": {
+  "dir": "down_N_a1",
+  "ledger_ids": [
+   "nick-0172",
+   "nick-0176"
+  ],
+  "animator": "text"
+ },
+ "down.NE": {
+  "dir": "down_NE_a2",
+  "ledger_ids": [
+   "nick-0173",
+   "nick-0179",
+   "nick-0315"
+  ],
+  "animator": "text"
+ },
+ "down.E": {
+  "dir": "down_E_a0",
+  "ledger_ids": [
+   "nick-0174"
+  ],
+  "animator": "text"
+ },
+ "down.SE": {
+  "dir": "down_SE_a0",
+  "ledger_ids": [
+   "nick-0175"
+  ],
+  "animator": "text"
+ }
+}

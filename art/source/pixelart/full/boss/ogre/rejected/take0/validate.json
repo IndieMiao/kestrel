@@ -1,0 +1,226 @@
+{
+ "mode": "offline",
+ "command": "validate",
+ "provider_requests": 0,
+ "manifest": "art/source/pixelart/full/boss/ogre/manifest.json",
+ "ok": false,
+ "frames_checked": 34,
+ "errors": [
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/idle_W_01.png",
+   "field": "assets[0].rows[0].frames[0]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/idle_W_02.png",
+   "field": "assets[0].rows[0].frames[1]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/idle_W_03.png",
+   "field": "assets[0].rows[0].frames[2]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/idle_W_04.png",
+   "field": "assets[0].rows[0].frames[3]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/idle_W_05.png",
+   "field": "assets[0].rows[0].frames[4]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/idle_W_06.png",
+   "field": "assets[0].rows[0].frames[5]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/attack_W_01.png",
+   "field": "assets[1].rows[0].frames[0]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/attack_W_02.png",
+   "field": "assets[1].rows[0].frames[1]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/attack_W_06.png",
+   "field": "assets[1].rows[0].frames[5]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/attack_W_07.png",
+   "field": "assets[1].rows[0].frames[6]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/attack_W_08.png",
+   "field": "assets[1].rows[0].frames[7]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/cast_W_01.png",
+   "field": "assets[2].rows[0].frames[0]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/cast_W_02.png",
+   "field": "assets[2].rows[0].frames[1]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/cast_W_03.png",
+   "field": "assets[2].rows[0].frames[2]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/cast_W_04.png",
+   "field": "assets[2].rows[0].frames[3]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/cast_W_05.png",
+   "field": "assets[2].rows[0].frames[4]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/cast_W_06.png",
+   "field": "assets[2].rows[0].frames[5]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/cast_W_07.png",
+   "field": "assets[2].rows[0].frames[6]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/cast_W_08.png",
+   "field": "assets[2].rows[0].frames[7]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/hit_W_01.png",
+   "field": "assets[3].rows[0].frames[0]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/hit_W_02.png",
+   "field": "assets[3].rows[0].frames[1]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/hit_W_03.png",
+   "field": "assets[3].rows[0].frames[2]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/hit_W_04.png",
+   "field": "assets[3].rows[0].frames[3]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/down_W_01.png",
+   "field": "assets[4].rows[0].frames[0]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/down_W_02.png",
+   "field": "assets[4].rows[0].frames[1]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  },
+  {
+   "file": "art/source/pixelart/full/boss/ogre/frames/down_W_03.png",
+   "field": "assets[4].rows[0].frames[2]",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the frame border (possible clipping)"
+  }
+ ],
+ "warnings": [],
+ "scope": {
+  "directions": [
+   "W"
+  ],
+  "actions": [
+   "idle",
+   "attack",
+   "cast",
+   "hit",
+   "down"
+  ]
+ },
+ "measurements": [
+  {
+   "row": "assets[0].rows[0]",
+   "action": "idle",
+   "dir": "W",
+   "foot_x_median": 31.77,
+   "ground_median": 60.0,
+   "foot_dx_max": 0.0,
+   "ground_dy_max": 0.0
+  },
+  {
+   "row": "assets[1].rows[0]",
+   "action": "attack",
+   "dir": "W",
+   "foot_x_median": 32.37,
+   "ground_median": 60.0,
+   "foot_dx_max": 11.47,
+   "ground_dy_max": 1.0
+  },
+  {
+   "row": "assets[2].rows[0]",
+   "action": "cast",
+   "dir": "W",
+   "foot_x_median": 31.82,
+   "ground_median": 60.0,
+   "foot_dx_max": 0.27,
+   "ground_dy_max": 0.0
+  },
+  {
+   "row": "assets[3].rows[0]",
+   "action": "hit",
+   "dir": "W",
+   "foot_x_median": 31.83,
+   "ground_median": 60.0,
+   "foot_dx_max": 0.15,
+   "ground_dy_max": 0.0
+  },
+  {
+   "row": "assets[4].rows[0]",
+   "action": "down",
+   "dir": "W",
+   "foot_x_median": 32.0,
+   "ground_median": 60.5,
+   "foot_dx_max": 8.21,
+   "ground_dy_max": 1.5
+  }
+ ]
+}

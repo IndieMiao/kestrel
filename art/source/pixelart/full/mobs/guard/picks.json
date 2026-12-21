@@ -1,0 +1,31 @@
+{
+ "idle.W": {
+  "dir": "idle_W_a0",
+  "ledger_ids": [
+   "guard-0226"
+  ],
+  "animator": "text"
+ },
+ "hit.W": {
+  "dir": "hit_W_a0",
+  "ledger_ids": [
+   "guard-0227"
+  ],
+  "animator": "text"
+ },
+ "attack.W": {
+  "dir": "attack_W_a1",
+  "ledger_ids": [
+   "guard-0228",
+   "guard-0230"
+  ],
+  "animator": "text"
+ },
+ "down.W": {
+  "dir": "down_W_a0",
+  "ledger_ids": [
+   "guard-0229"
+  ],
+  "animator": "text"
+ }
+}

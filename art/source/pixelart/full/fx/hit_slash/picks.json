@@ -1,0 +1,16 @@
+{
+ "attempt": 1,
+ "redo_reason": "太小太散，看不清",
+ "history": [
+  {
+   "raw": "a0",
+   "ledger_ids": [
+    "hit_slash-0042"
+   ]
+  }
+ ],
+ "raw": "a1",
+ "ledger_ids": [
+  "hit_slash-0324"
+ ]
+}

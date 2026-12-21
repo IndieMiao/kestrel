@@ -1,0 +1,23 @@
+{
+ "effect_id": "b05bd486-a5f7-448b-bcbe-821a8d5c323e",
+ "name": "kestrel-warn_ring",
+ "message": "A red danger circle on the ground, 64x64 with a transparent background, looping over 8 frames at 10 fps. It has a crisp 2-pixel ring with no glow, three red shades, and no anti-aliasing. The ring swells and dims in a smooth pulse; the rendered frames show the ring filling most of the canvas.",
+ "canvas": {
+  "h": 64,
+  "w": 64
+ },
+ "frames": 8,
+ "fps": 10,
+ "loop": true,
+ "anchor": {
+  "x": 32,
+  "y": 32,
+  "kind": "origin"
+ },
+ "parts": [],
+ "files": {
+  "kestrel-warn-ring.gif": "https://api.pixellab.ai/mcp/pixel-tools/ad0d57e7-ffe5-44ce-b725-a2cbfaaf3622/kestrel-warn-ring.gif",
+  "kestrel-warn-ring.png": "https://api.pixellab.ai/mcp/pixel-tools/ad0d57e7-ffe5-44ce-b725-a2cbfaaf3622/kestrel-warn-ring.png",
+  "kestrel-warn-ring.json": "https://api.pixellab.ai/mcp/pixel-tools/ad0d57e7-ffe5-44ce-b725-a2cbfaaf3622/kestrel-warn-ring.json"
+ }
+}

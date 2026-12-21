@@ -1,0 +1,23 @@
+{
+ "effect_id": "b53cac46-bb4d-45d4-929c-182d487d7d47",
+ "name": "kestrel-aftershock_ring",
+ "message": "An expanding turquoise electric ring on the ground, 64x64 with a transparent background, one shot over about 0.7 s. It grows from a small ring to a wide 2-pixel stroke with a thin inner ring chasing it and a few sparkle pixels flicking off the edge in the first frames. The ring is drawn flat on the ground (camera tilt 0.5), so its width is about 2:1 against its height; the Detail slider adds texture and the camera tilt slider changes how flat it lies.",
+ "canvas": {
+  "h": 64,
+  "w": 64
+ },
+ "frames": 8,
+ "fps": 12,
+ "loop": false,
+ "anchor": {
+  "x": 32,
+  "y": 32,
+  "kind": "origin"
+ },
+ "parts": [],
+ "files": {
+  "kestrel-aftershock-ring.gif": "https://api.pixellab.ai/mcp/pixel-tools/f87c9a8d-8e5a-41e2-87f9-b3e89052ceba/kestrel-aftershock-ring.gif",
+  "kestrel-aftershock-ring.png": "https://api.pixellab.ai/mcp/pixel-tools/f87c9a8d-8e5a-41e2-87f9-b3e89052ceba/kestrel-aftershock-ring.png",
+  "kestrel-aftershock-ring.json": "https://api.pixellab.ai/mcp/pixel-tools/f87c9a8d-8e5a-41e2-87f9-b3e89052ceba/kestrel-aftershock-ring.json"
+ }
+}

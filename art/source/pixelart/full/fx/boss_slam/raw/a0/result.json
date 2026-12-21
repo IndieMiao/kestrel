@@ -1,0 +1,27 @@
+{
+ "effect_id": "69dd8a90-97c9-47bc-8937-28deb7dbe47c",
+ "name": "kestrel-boss_slam",
+ "message": "A 64x64 one-shot ground slam: a brown shockwave ring spreads out along the ground, kicking up a dust ring and flying earth chunks and grit that settle and fade over about one second. The ring is a bit smaller than the full canvas so its edges stay inside the frame; use the Shockwave size or Debris speed sliders to make it bigger or throw the rocks further.",
+ "canvas": {
+  "h": 64,
+  "w": 64
+ },
+ "frames": 12,
+ "fps": 12,
+ "loop": false,
+ "anchor": {
+  "x": 37,
+  "y": 18,
+  "kind": "origin"
+ },
+ "parts": [
+  "crater_dust",
+  "debris_burst",
+  "shockwave_ring"
+ ],
+ "files": {
+  "kestrel-boss-slam.gif": "https://api.pixellab.ai/mcp/pixel-tools/2c48cbc5-a2e9-480a-abb7-3e41f1c9d494/kestrel-boss-slam.gif",
+  "kestrel-boss-slam.png": "https://api.pixellab.ai/mcp/pixel-tools/2c48cbc5-a2e9-480a-abb7-3e41f1c9d494/kestrel-boss-slam.png",
+  "kestrel-boss-slam.json": "https://api.pixellab.ai/mcp/pixel-tools/2c48cbc5-a2e9-480a-abb7-3e41f1c9d494/kestrel-boss-slam.json"
+ }
+}

@@ -1,0 +1,59 @@
+{
+ "mode": "offline",
+ "command": "validate",
+ "provider_requests": 0,
+ "manifest": "art/source/pixelart/full/mobs/guard/manifest.json",
+ "ok": true,
+ "frames_checked": 26,
+ "errors": [],
+ "warnings": [],
+ "scope": {
+  "directions": [
+   "W"
+  ],
+  "actions": [
+   "idle",
+   "attack",
+   "hit",
+   "down"
+  ]
+ },
+ "measurements": [
+  {
+   "row": "assets[0].rows[0]",
+   "action": "idle",
+   "dir": "W",
+   "foot_x_median": 15.72,
+   "ground_median": 30.0,
+   "foot_dx_max": 0.19,
+   "ground_dy_max": 0.0
+  },
+  {
+   "row": "assets[1].rows[0]",
+   "action": "attack",
+   "dir": "W",
+   "foot_x_median": 16.38,
+   "ground_median": 30.0,
+   "foot_dx_max": 4.42,
+   "ground_dy_max": 1.0
+  },
+  {
+   "row": "assets[2].rows[0]",
+   "action": "hit",
+   "dir": "W",
+   "foot_x_median": 15.69,
+   "ground_median": 30.0,
+   "foot_dx_max": 1.22,
+   "ground_dy_max": 0.0
+  },
+  {
+   "row": "assets[3].rows[0]",
+   "action": "down",
+   "dir": "W",
+   "foot_x_median": 15.73,
+   "ground_median": 30.0,
+   "foot_dx_max": 1.1,
+   "ground_dy_max": 0.0
+  }
+ ]
+}

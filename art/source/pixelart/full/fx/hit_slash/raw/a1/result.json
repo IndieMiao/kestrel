@@ -1,0 +1,23 @@
+{
+ "effect_id": "926dfe75-4778-486c-9922-b2351bca2e4d",
+ "name": "kestrel-hit_slash",
+ "message": "A 32x32 one-shot: a thick white-and-yellow crescent slash sweeps across the top of the canvas, then breaks into a cluster of yellow and white sparks that drift down and fade. It has hard pixel edges, no glow, and a transparent background. The slash spans about 23 of the 32 pixels, so it doesn't reach the full width you asked for, and it touches the top edge at its peak. To widen it, raise the radius or sweep sliders; to scale the whole thing down a little, lower the size.",
+ "canvas": {
+  "h": 32,
+  "w": 32
+ },
+ "frames": 9,
+ "fps": 12,
+ "loop": false,
+ "anchor": {
+  "x": 16,
+  "y": 16,
+  "kind": "origin"
+ },
+ "parts": [],
+ "files": {
+  "kestrel-hit-slash.gif": "https://api.pixellab.ai/mcp/pixel-tools/6336ef46-60b2-40ff-ac72-a12a211d3d00/kestrel-hit-slash.gif",
+  "kestrel-hit-slash.png": "https://api.pixellab.ai/mcp/pixel-tools/6336ef46-60b2-40ff-ac72-a12a211d3d00/kestrel-hit-slash.png",
+  "kestrel-hit-slash.json": "https://api.pixellab.ai/mcp/pixel-tools/6336ef46-60b2-40ff-ac72-a12a211d3d00/kestrel-hit-slash.json"
+ }
+}
