@@ -665,7 +665,7 @@ func test_view_home():
     var f = view.flow
     check(f.overlay == "home" and f.sim.tick_count == 0, "the game opens on home")
     view.tick(1.0 / 60)
-    check(f.sim.tick_count == 0 and view.music_scene == "home" and not view.music_wanted, "home: no battle time, home music slot silent")
+    check(f.sim.tick_count == 0 and view.music_scene == "home" and view.music_wanted, "home: no battle time, home theme (KES-C-49)")
     await process_frame
     check(view.layer_log.size() == view.LAYERS.size(), "home drawn")
     for k in ["home_settings", "settings_back", "home_map", "map_back", "home_grow", "grow_back", "home_talent", "tree_back"]:
@@ -677,7 +677,7 @@ func test_view_home():
     check(f.overlay == "home", "back on home")
     check(view.press(center(f.ui.layout.home_go), 1) == "go" and f.overlay == "", "出战")
     view.tick(1.0 / 60)
-    check(f.sim.tick_count > 0 and view.music_scene == "battle", "battle runs with the battle music slot")
+    check(f.sim.tick_count > 0 and view.music_scene == "stage", "battle runs with the stage track (KES-C-49)")
     f.pause()
     f.quit()
     view.tick(1.0 / 60)
