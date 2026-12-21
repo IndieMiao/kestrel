@@ -613,6 +613,7 @@ func _layer_decals():
     if art.stage_bg(str(flow.sim.stage.id)) == "":
         _placeholder_decals()
     _draw_rivet_zones()
+    _draw_boss_move()
     _upgrade_ground()
 
 func _placeholder_decals():
@@ -741,6 +742,38 @@ func _draw_barrel(b: Dictionary):
     draw_rect(Rect2(f + Vector2(-15, -30), Vector2(30, 4)), Color("3b2414"))
     draw_rect(Rect2(f + Vector2(-15, -14), Vector2(30, 4)), Color("3b2414"))
     draw_colored_polygon(Shapes.regular(f + Vector2(0, -20), 7, 4, PI * 0.25), Color("e23b2e"))
+
+# KES-C-51: where the boss is about to walk (under the red warnings, never red): a dashed
+# route with chevrons to a ring at the spot; through the hint the ring fills up, then it
+# stays while the boss walks there.
+func _draw_boss_move():
+    var sim = flow.sim
+    var m = sim.find_mob(sim.boss_id)
+    if m == null or m.get("move") == null:
+        return
+    var mv: Dictionary = m.move
+    var col := Color(str(flow.ui.boss.move_color))
+    var a := scr(m.p)
+    var b := scr(mv.to)
+    var k := clampf(float(sim.tick_count - int(mv.start_tick)) / maxf(1.0, float(int(mv.go_tick) - int(mv.start_tick))), 0.0, 1.0)
+    if a.distance_to(b) > 8.0:
+        draw_line(a, b, Color(C_INK, 0.55), 7)
+        draw_dashed_line(a, b, col, 3, 14)
+        var dir := (b - a).normalized()
+        var step := 46.0
+        var d := fmod(float(sim.tick_count) * 1.5, step)
+        while d < a.distance_to(b) - 24.0:
+            var q := a + dir * d
+            draw_polyline(PackedVector2Array([q - dir.rotated(0.6) * 12, q, q - dir.rotated(-0.6) * 12]), col, 4)
+            d += step
+    var ring := Shapes.ellipse(_cfg, mv.to, 60, 40)
+    draw_colored_polygon(ring, Color(col, 0.12 + 0.1 * k))
+    draw_polyline(closed(ring), Color(C_INK, 0.6), 7, true)
+    draw_polyline(closed(ring), col, 3, true)
+    if k < 1.0:
+        draw_set_transform(b, 0, Vector2(1, sim.cfg.y_scale))
+        draw_arc(Vector2.ZERO, 44, -PI * 0.5, -PI * 0.5 + TAU * k, 40, col, 6)
+        draw_set_transform(Vector2.ZERO)
 
 # K05b rivet trial: each unbroken rivet's zone (rivet_radius on the ground) under the units.
 func _draw_rivet_zones():
@@ -924,6 +957,8 @@ func _draw_mob_sprite(m: Dictionary, alpha: float):
     var u: Dictionary = sim.bcfg.units[m.unit]
     var boss: bool = u.has("trial") or m.has("phase")
     shadow(f, 40.0 if boss else 20.0, Color(0, 0, 0, 0.3 * alpha))
+    if m.get("move") != null and sim.tick_count >= int(m.move.go_tick):
+        f.y -= art.scale if posmod(sim.tick_count, 16) >= 8 else 0   # KES-C-51: no walk frames; the boss bobs one art pixel as it walks
     var b := f + Vector2(0, -84 if boss else -40)
     if m.has("phase") and m.roar > 0 and not flow.low_fx:
         for k in range(3):

@@ -6,13 +6,17 @@ extends SceneTree
 # plays its show (others scatter, nothing hurts, nothing spawns) before the victory, whose
 # time stops at the killing blow. Scripted 1-3 runs compare standing under the boss (tank)
 # with dodging (dodge) and print one line per run plus a summary for STATUS.md.
+# KES-C-51: the boss opens mid-field and walks its route (field.boss.path) in order after a
+# hint, never while a warning is up and never toward a hero (test_walk).
 #   godot --headless --path game --script res://tests/c31_boss.gd
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const BossFinger = preload("res://tests/lib/boss_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
-const MAX_TICKS := 6000
+const BossRoom = preload("res://tests/lib/boss_room.gd")
+const Slots = preload("res://tests/lib/slots.gd")
+const MAX_TICKS := 6900   # KES-C-51: past the 1-3 limit (110 s); the walking boss makes the fight longer
 const DELAYS := [0, 9, 18]
 const CHOICES := ["first", "defense"]   # KES-C-32 level-up picks (tests/lib/levelup.gd), was the wave choice
 const GEARS := [[], ["twin"]]
@@ -35,10 +39,15 @@ func run():
     test_trial_in_kit()
     test_phases()
     test_phase_cancels_warning()
+    test_walk("pine_03")
+    test_walk("pine_05")
+    test_walk_pauses()
     test_death_show()
     test_flow_death()
     test_glyphs()
     await test_view()
+    await test_room("pine_03")
+    await test_room("pine_05")
     test_runs()
     print("C31_BOSS failures=", failures)
     quit(1 if failures else 0)
@@ -77,8 +86,13 @@ func boss_only(rotation: Array = [], attack := false):
         s.lead_cd = NEVER
         for h in s.heroes:
             h.cd = NEVER
-    place(s, Vector2(360, 470))
+    place(s, under(s))
     return s
+
+# KES-C-51: the squad's test spot, as far under the boss as it stood before the boss moved
+# down (265 below it).
+func under(s) -> Vector2:
+    return boss_of(s).p + Vector2(0, 265)
 
 func place(s, c: Vector2):
     s.center = c
@@ -125,13 +139,14 @@ func test_skill(sid: String):
         check(ws.size() == parts[sid], "%s: %d red areas drawn (%d)" % [sid, parts[sid], ws.size()])
         if sid == "barrage":
             check(ws[0].shape == "field" and ws[0].safe.size() >= 1, "barrage: whole field with safe circles")
+        var at: Vector2 = boss_of(s).p
         var got := resolve(s, w.attack_id, dodge)
         var hp_left: int = s.team_hp
         if dodge:
             check(got == "enemy_miss" and hp_left == s.max_hp, "%s: walking out dodges it (%s)" % [sid, got])
         else:
             check(got == "team_damage" and hp_left == s.max_hp - int(w.damage), "%s: standing still takes %d (%s)" % [sid, int(w.damage), got])
-        check(boss_of(s).p == Vector2(360, 205), "%s: the boss never moves" % sid)
+        check(boss_of(s).p == at and at == s.boss_path[0], "%s: the boss stands on its spot while the warning is up" % sid)
 
 func test_summon_minions():
     var s = boss_only(["summon"])
@@ -229,6 +244,98 @@ func test_phase_cancels_warning():
     check(ev.any(func(e): return e.type == "boss_cancel" and e.attack_id == w.attack_id), "phase change calls off the open slam")
     check(resolve(s, w.attack_id, false, 200) == "", "the called-off slam never lands")
 
+# KES-C-51: the boss walks its route point by point, in order, whatever the squad does: a
+# hint of move.tell first (no warning opens), then move.speed to the spot, then it casts.
+func test_walk(stage_id: String):
+    var st := Content.find_stage(Content.load_all().battle, stage_id)
+    var path: Array = st.field.boss.path.map(func(q): return Vector2(q[0], q[1]))
+    var tracks: Array = []
+    for spot in [Vector2(0, 265), Vector2(-200, 300)]:
+        var s = BattleSim.new({}, stage_id, {"upgrades": false})
+        s.field.initial = 0
+        s.field.cap = 0
+        s.barrels = []
+        s.team_hp = 99999
+        s.step()
+        s.lead_cd = NEVER
+        for h in s.heroes:
+            h.cd = NEVER
+        var b := boss_of(s)
+        check(b.p == path[0] and b.p == Vector2(st.field.boss.pos[0], st.field.boss.pos[1]), "%s: the boss opens on its first route point" % stage_id)
+        var mv: Dictionary = s.kit.move
+        var casts := 0
+        var legs: Array = []
+        var bad := []
+        var prev: Vector2 = b.p
+        var hint := {}
+        for i in range(9000):
+            place(s, s.center if i > 0 else b.p + spot)
+            s.step()
+            var moved: float = b.p.distance_to(prev)
+            if moved > float(mv.speed) / 60.0 + 0.001:
+                bad.append("too fast %.2f at %d" % [moved, s.tick_count])
+            if moved > 0.0 and b.tell != null:
+                bad.append("walks with a warning up at %d" % s.tick_count)
+            if moved > 0.0 and (hint.is_empty() or s.tick_count < int(hint.end_tick)):
+                bad.append("walks before the hint ends at %d" % s.tick_count)
+            prev = b.p
+            for e in s.drain_events():
+                match e.type:
+                    "warn":
+                        if e.target == s.boss_id and e.has("skill") and e.skill != "aftershock":
+                            casts += 1
+                            if b.move != null:
+                                bad.append("casts on the way at %d" % s.tick_count)
+                    "trial_start":
+                        casts += 1
+                    "boss_move":
+                        check(casts == int(mv.every) * (legs.size() + 1), "%s: sets off after %d casts (%d)" % [stage_id, int(mv.every), casts])
+                        check(int(e.end_tick) - s.tick_count >= s.ticks(float(mv.tell)) - 1, "%s: hint of %.1f s before walking" % [stage_id, float(mv.tell)])
+                        hint = e
+                        legs.append(e.to)
+                    "boss_arrive":
+                        check(b.p == hint.to and b.move == null, "%s: arrives on the spot" % stage_id)
+            if b.trial != null and b.trial.fail == null:
+                b.trial.end_tick = s.tick_count      # trials time out at once (rotation only)
+            if legs.size() > path.size() and b.move == null:
+                break
+        check(bad.is_empty(), "%s: walk rules hold (%s)" % [stage_id, str(bad.slice(0, 3))])
+        var want: Array = []
+        for k in range(legs.size()):
+            want.append(path[(k + 1) % path.size()])
+        check(legs.size() > path.size() and legs == want, "%s: the route in order and round again (%s)" % [stage_id, str(legs)])
+        tracks.append(legs)
+        check(s.field_slots.all(func(q): return s.path_dist(q) >= float(mv.clear)), "%s: no spawn spot on the route" % stage_id)
+    check(tracks[0] == tracks[1], "%s: same route wherever the squad stands (not toward a hero)" % stage_id)
+
+# A roar (phase change) and frost hold the walk; it goes on afterwards.
+func test_walk_pauses():
+    var s = boss_only(["slam"])
+    s.team_hp = 99999
+    var b := boss_of(s)
+    for i in range(3000):
+        s.step()
+        if b.move != null and s.tick_count > int(b.move.go_tick) + 10:
+            break
+    check(b.move != null, "the boss is walking")
+    b.hp = b.max_hp * float(s.kit.phases[1].below)
+    s.step()
+    var p: Vector2 = b.p
+    var held := true
+    for i in range(s.ticks(float(s.kit.roar_sec)) - 2):
+        s.step()
+        held = held and b.p == p
+    check(b.roar > 0 or held, "roaring")
+    check(held, "the walk waits through the roar")
+    for i in range(10):
+        s.step()
+    check(b.p != p and b.move != null, "then it walks on")
+    b.frozen = 30
+    p = b.p
+    for i in range(20):
+        s.step()
+    check(b.p == p, "frozen: the boss stands")
+
 func test_death_show():
     var s = boss_only([], true)
     var g: Dictionary = s._make_enemy("goblin", Vector2(600, 900), -1)
@@ -303,7 +410,7 @@ func test_view():
     s.lead_cd = NEVER
     for h in s.heroes:
         h.cd = NEVER
-    place(s, Vector2(360, 470))
+    place(s, under(s))
     s.team_hp = 99999      # drawing only: the squad stands in every skill
     for sid in ["barrage", "summon", "sweep", "slam"]:
         for ph in s.kit.phases:
@@ -311,6 +418,7 @@ func test_view():
         var b = s.find_mob(s.boss_id)
         b.tell = null
         b.cd = 0
+        b.since_move = 0       # KES-C-51: the walk is drawn below, after the four skills
         var warned := false
         for i in range(300):
             view.tick(1.0 / 60)
@@ -326,6 +434,18 @@ func test_view():
         await process_frame
         check(view.layer_log.size() == view.LAYERS.size(), "%s landing drawn" % sid)
     var b = s.find_mob(s.boss_id)
+    for i in range(200):
+        view.tick(1.0 / 60)
+        if b.tell == null:
+            break
+    b.since_move = 99      # KES-C-51: the walk hint, then the walk
+    view.tick(1.0 / 60)
+    await process_frame
+    check(b.move != null and view.layer_log.size() == view.LAYERS.size(), "boss walk hint drawn")
+    for i in range(s.ticks(float(s.kit.move.tell)) + 30):
+        view.tick(1.0 / 60)
+    await process_frame
+    check(b.move != null and b.p != b.move.from and view.layer_log.size() == view.LAYERS.size(), "boss walk drawn")
     b.hp = b.max_hp * 0.5
     view.tick(1.0 / 60)
     await process_frame
@@ -340,12 +460,33 @@ func test_view():
     check(f.overlay == "result", "result after the death show")
     view.free()
 
+# KES-C-51 (V-165): on the opening spot there is room above the boss for the whole squad:
+# some rally point straight above it puts every hero sprite under the boss bar and over the
+# boss sprite (tests/lib/boss_room.gd), with at least 30 u of slack.
+func test_room(stage_id: String):
+    var view = load("res://scenes/battle.tscn").instantiate()
+    view.save_dir = ""
+    view.manual = true
+    root.add_child(view)
+    var f = view.flow
+    f.new_run(stage_id)
+    Slots.open_all(f)      # KES-C-47: all three heroes (a new profile fields Bruno alone)
+    f.sim.up.on = false
+    view.tick(1.0 / 60)
+    await process_frame
+    check(f.sim.heroes.size() == 3, "%s: room checked with three heroes" % stage_id)
+    var spots: Array = BossRoom.spots(view, f.sim)
+    print("C31_ROOM %s boss=%s squad_fits_at=%s" % [stage_id, f.sim.find_mob(f.sim.boss_id).p,
+        "none" if spots.is_empty() else "%d..%d u above" % [spots[0], spots[-1]]])
+    check(spots.size() >= 7, "%s: the squad fits above the boss (%d spots)" % [stage_id, spots.size()])
+    view.free()
+
 # ---- scripted runs ----
 
 func play(style: String, delay: int, choice: String, gear: Array, report := true) -> Dictionary:
     var s = BattleSim.new({}, "pine_03", {"gear": gear})
     var st := {"warns": 0, "hits": 0, "boss_hits": 0, "boss_taken": 0, "taken": 0, "dodged": 0, "phases": 0,
-        "trials": 0, "broken": 0, "kill_tick": -1, "skills": {}}
+        "trials": 0, "broken": 0, "kill_tick": -1, "skills": {}, "hit_by": {}, "moves": 0}
     var queue: Array = []
     while s.outcome == "" and s.tick_count < MAX_TICKS:
         LevelUp.sim(s, LevelUp.BUILDS[choice])
@@ -370,19 +511,22 @@ func play(style: String, delay: int, choice: String, gear: Array, report := true
                     if e.target == s.boss_id:
                         st.boss_hits += 1
                         st.boss_taken += int(e.damage) + int(e.absorbed)
+                        var hk := str(e.get("attack_id", "")).get_slice(":", 2)
+                        st.hit_by[hk] = int(st.hit_by.get(hk, 0)) + 1
                 "enemy_miss":
                     if e.target == s.boss_id:
                         st.dodged += 1
                 "boss_phase": st.phases += 1
+                "boss_move": st.moves += 1
                 "trial_start": st.trials += 1
                 "rivet_break": st.broken += 1
                 "boss_death": st.kill_tick = s.tick_count
     var r: Dictionary = s.result()
     r.merge(st)
     if report:
-        print("C31_RUN %s delay=%.2fs choice=%s gear=%s outcome=%s reason=%s time=%.2fs hp=%d/%d phases=%d boss_warns=%d boss_hits=%d dodged=%d boss_taken=%d taken=%d trials=%d rivets=%d skills=%s" % [
+        print("C31_RUN %s delay=%.2fs choice=%s gear=%s outcome=%s reason=%s time=%.2fs hp=%d/%d phases=%d boss_warns=%d boss_hits=%d dodged=%d boss_taken=%d taken=%d trials=%d rivets=%d moves=%d skills=%s hit_by=%s" % [
             style, delay / 60.0, choice, "twin" if gear.has("twin") else "none", r.outcome, r.reason, r.time, r.hp, s.max_hp,
-            r.phases, r.warns, r.boss_hits, r.dodged, r.boss_taken, r.taken, r.trials, r.broken, JSON.stringify(r.skills)])
+            r.phases, r.warns, r.boss_hits, r.dodged, r.boss_taken, r.taken, r.trials, r.broken, r.moves, JSON.stringify(r.skills), JSON.stringify(r.hit_by)])
     return r
 
 func test_runs():

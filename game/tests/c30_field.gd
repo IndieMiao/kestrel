@@ -1,5 +1,6 @@
 extends SceneTree
-# KES-C-30 field gameplay on the shipped stages (game/data/battle.json): enemies never move,
+# KES-C-30 field gameplay on the shipped stages (game/data/battle.json): enemies never move
+# (KES-C-51: but the 1-3 / 1-5 boss walks its route, tests/c31_boss.gd),
 # the field refills as they die, the rally circle is the attack range, a kill goal (1-1,
 # 1-2) or the boss (1-3) wins, time out or a wiped team loses, every fought-out battle pays
 # gold (a win more) and the wallet survives a restart.
@@ -83,7 +84,7 @@ func play(id: String, style: String, report := true) -> Dictionary:
         for m in s.mobs:
             if not home.has(m.id):
                 home[m.id] = m.p
-            elif m.p != home[m.id]:
+            elif m.p != home[m.id] and m.id != s.boss_id:   # KES-C-51: only the boss walks (c31_boss test_walk)
                 moved += 1
             if m.id != s.boss_id:
                 alive += 1
@@ -178,7 +179,7 @@ func test_goals():
     check(s.outcome == "victory" and s.end_reason == "clear", "30 kills win 1-1 (KES-C-45)")
     var t = BattleSim.new({}, "pine_03", {})
     t.step()
-    check(t.boss_id >= 0 and t.mobs.any(func(m): return m.id == t.boss_id and m.max_hp == 2800.0), "1-3 boss on the field (2800 HP, KES-C-39)")
+    check(t.boss_id >= 0 and t.mobs.any(func(m): return m.id == t.boss_id and m.max_hp == 2600.0), "1-3 boss on the field (2600 HP, KES-C-51 two heroes)")
     t.kills = 500
     t._outcome()
     check(t.outcome == "", "kills alone do not win 1-3")

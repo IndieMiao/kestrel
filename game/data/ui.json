@@ -109,7 +109,7 @@
   "circle_dim_after_sec":0.8,"circle_dim_alpha":0.5,"stripe_spacing":16,"stripe_width":3,
   "boss_flash_sec":0.35
  },
- "boss":{"phase_colors":["8c5c40","b8452f","7d3bb8"],"phase_names":["第一阶段","第二阶段 · 狂怒","第三阶段 · 死斗"]},
+ "boss":{"move_color":"ffe7a3","phase_colors":["8c5c40","b8452f","7d3bb8"],"phase_names":["第一阶段","第二阶段 · 狂怒","第三阶段 · 死斗"]},
  "text":{
   "boss_down":"首领倒下",
   "pause":"暂停","resume":"继续","retry":"重试","quit":"退出","next_wave":"下一波",
