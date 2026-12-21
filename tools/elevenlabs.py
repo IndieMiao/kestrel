@@ -1,4 +1,4 @@
-"""ElevenLabs sound effects and battle music (KES-C-38; profile art/elevenlabs.json; approval Q-34).
+"""ElevenLabs sound effects (KES-C-38, approval Q-34) and music loops (KES-C-49, approval Q-59); profile art/elevenlabs.json.
 
 Dry-run by default: no network, no credentials, provider_requests 0.
   plan                         call list, credit ceilings, USD estimate and budget check (offline)
@@ -10,8 +10,11 @@ Dry-run by default: no network, no credentials, provider_requests 0.
                                append a signed correction to a cue's booked credits (offline)
   accept --cue <id> --take <n> replace a cue's accepted original with another kept take (offline, e.g. after
                                the owner listened); the ledger records the switch
-  install [--check]            copy the accepted originals to game/assets/audio/ (importer "keep") and write
-                               game/data/audio_clips.json; --check only compares (offline)
+  loop [--cue <id>|all]        cut a seamless loop from each accepted music original (offline; needs ffmpeg or
+                               macOS afconvert, and GODOT_BIN): game/assets/audio/music/<cue>.res plus
+                               art/source/elevenlabs/loops.json
+  install [--check]            copy the accepted originals to game/assets/audio/ (importer "keep"), point music at
+                               its loop, and write game/data/audio_clips.json; --check only compares (offline)
   verify                       re-hash the cache and match each accepted original with its ledger entry (offline)
   report                       calls, takes, credits and USD per cue from the ledger (offline)
   apicheck                     fetch the public OpenAPI spec (no key, nothing generated) and confirm every
@@ -20,7 +23,8 @@ Dry-run by default: no network, no credentials, provider_requests 0.
 (profile key_file_env / key_file_default), never from a plain environment variable. The key goes only into the
 xi-api-key header of requests to api_hosts; it is never written or printed, and error text is redacted before it is
 stored. Every attempt (failures and budget stops too) is appended to the ledger art/source/elevenlabs/ledger.json
-with prompt, model, request / output hashes, credits and USD.
+with prompt, model, request / output hashes, credits, USD and the card that made it; the budget checks count the
+current card's entries against its round (profile rounds).
 """
 import argparse
 import hashlib
@@ -34,6 +38,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import wave
 from array import array
 from datetime import datetime, timezone
 from pathlib import Path
@@ -44,6 +49,7 @@ CACHE = ROOT / 'art/source/elevenlabs'
 WORK = ROOT / 'art/work/elevenlabs'
 GAME_AUDIO = ROOT / 'game/assets/audio'
 CLIPS_JSON = ROOT / 'game/data/audio_clips.json'
+LOOP_GD = ROOT / 'tools/music_loop.gd'
 SFX_PATH = '/v1/sound-generation'
 MUSIC_PATH = '/v1/music'
 SUB_PATH = '/v1/user/subscription'
@@ -122,7 +128,7 @@ def plan(p, only='all', ledger=None):
     js = jobs(p, only)
     takes = int(p['takes'])
     credits = sum(ceiling_credits(p, j) for j in js)
-    spent = ledger.spent() if ledger else 0.0
+    spent = ledger.spent(p.get('card')) if ledger else 0.0     # this card's round
     rows = [{'cue': j['cue'], 'kind': j['kind'], 'sec': j['sec'], 'ceiling_credits': ceiling_credits(p, j)} for j in js]
     out = {'provider': 'elevenlabs', 'provider_requests': 0, 'cues': len(js), 'calls_min': len(js),
            'calls_max': len(js) * takes, 'ceiling_credits_min': credits, 'ceiling_credits_max': credits * takes,
@@ -151,20 +157,32 @@ class Ledger:
     def entries(self):
         return self.data['entries']
 
-    def spent(self):
-        return round(sum(e.get('cost_usd') or 0 for e in self.entries), 6)
+    def card_of(self, e):
+        """The card an entry was booked for; entries from before KES-C-49 carry none and are legacy_card."""
+        return e.get('card') or self.profile.get('legacy_card') or self.profile.get('card')
 
-    def credits(self):
-        return sum(e.get('credits') or 0 for e in self.entries)
+    def mine(self, card):
+        return [e for e in self.entries if card is None or self.card_of(e) == card]
+
+    def spent(self, card=None):
+        """USD booked, all rounds or one card's."""
+        return round(sum(e.get('cost_usd') or 0 for e in self.mine(card)), 6)
+
+    def credits(self, card=None):
+        return sum(e.get('credits') or 0 for e in self.mine(card))
+
+    def by_card(self):
+        return {c: self.spent(c) for c in sorted({self.card_of(e) for e in self.entries})}
 
     def limit(self):
         return round(self.profile['budget_usd'] - self.profile['stop_margin_usd'], 6)
 
     def check(self, need_usd):
-        if self.spent() + need_usd > self.limit():
-            raise BudgetStop(f'spent ${self.spent():.4f} + ceiling ${need_usd:.4f} would pass ${self.limit():.2f} '
-                             f'(budget ${self.profile["budget_usd"]} - margin ${self.profile["stop_margin_usd"]}); '
-                             'stopped before the call')
+        spent = self.spent(self.profile.get('card'))
+        if spent + need_usd > self.limit():
+            raise BudgetStop(f'{self.profile.get("card")} spent ${spent:.4f} + ceiling ${need_usd:.4f} would pass '
+                             f'${self.limit():.2f} (budget ${self.profile["budget_usd"]} - margin '
+                             f'${self.profile["stop_margin_usd"]}); stopped before the call')
 
     def add(self, entry):
         self.entries.append(entry)
@@ -172,6 +190,7 @@ class Ledger:
 
     def save(self):
         self.data['spent_usd'] = self.spent()
+        self.data['spent_by_card'] = self.by_card()
         write_json(self.path, self.data)
 
 
@@ -298,18 +317,41 @@ def mp3_info(data):
     return {'frames': frames, 'sec': round(samples / rate, 3), 'rate': rate, 'channels': channels}
 
 
-def ffmpeg_pcm(path, rate=22050):
-    """Mono 16-bit PCM via ffmpeg, or None when ffmpeg is missing."""
+def decode_pcm(path, rate=22050, channels=1):
+    """Interleaved 16-bit PCM and the decoder's name via ffmpeg, else macOS afconvert (KES-C-49: mac workers have no
+    ffmpeg); None when neither is installed."""
     exe = shutil.which('ffmpeg')
-    if not exe:
+    if exe:
+        cp = subprocess.run([exe, '-v', 'error', '-i', str(path), '-f', 's16le', '-ac', str(channels), '-ar', str(rate),
+                             '-'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
+        if cp.returncode:
+            raise ValueError('ffmpeg cannot decode: ' + cp.stderr.decode('utf-8', 'replace')[:200])
+        raw = cp.stdout
+        name = 'ffmpeg'
+    elif shutil.which('afconvert'):
+        import tempfile
+        with tempfile.TemporaryDirectory(prefix='kestrel-el-') as tmp:
+            out = Path(tmp) / 'pcm.wav'
+            cp = subprocess.run(['afconvert', '-f', 'WAVE', '-d', f'LEI16@{rate}', '-c', str(channels), str(path),
+                                 str(out)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
+            if cp.returncode:
+                raise ValueError('afconvert cannot decode: ' + cp.stderr.decode('utf-8', 'replace')[:200])
+            with wave.open(str(out), 'rb') as w:
+                if (w.getnchannels(), w.getsampwidth(), w.getframerate()) != (channels, 2, rate):
+                    raise ValueError('afconvert gave an unexpected format')
+                raw = w.readframes(w.getnframes())
+        name = 'afconvert'
+    else:
         return None
-    cp = subprocess.run([exe, '-v', 'error', '-i', str(path), '-f', 's16le', '-ac', '1', '-ar', str(rate), '-'],
-                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
-    if cp.returncode:
-        raise ValueError('ffmpeg cannot decode: ' + cp.stderr.decode('utf-8', 'replace')[:200])
     a = array('h')
-    a.frombytes(cp.stdout[:len(cp.stdout) // 2 * 2])
-    return a, rate
+    a.frombytes(raw[:len(raw) // 2 * 2])
+    return a, name
+
+
+def mono_pcm(path, rate=22050):
+    """Mono 16-bit PCM for the acceptance check, or None without a decoder."""
+    out = decode_pcm(path, rate, 1)
+    return None if out is None else (out[0], rate)
 
 
 def level(pcm, rate):
@@ -322,7 +364,7 @@ def level(pcm, rate):
     return {'peak_dbfs': round(20 * math.log10(peak / 32767), 2), 'lead_silence_sec': round(lead / rate, 3)}
 
 
-def accept_check(p, job, data, path=None, decoder=ffmpeg_pcm):
+def accept_check(p, job, data, path=None, decoder=mono_pcm):
     """Problems list (empty = accepted) and measurements for one take."""
     a = p['accept']
     probs = []
@@ -369,7 +411,7 @@ def counter_delta(before, after):
 
 
 def run_live(p, only='all', takes=None, key=None, transport=urllib_transport, sleep=time.sleep, cache=CACHE,
-             work=WORK, decoder=ffmpeg_pcm, env=os.environ):
+             work=WORK, decoder=mono_pcm, env=os.environ):
     rate = usd_per_credit(p)
     if rate is None:
         raise SystemExit('plan price unknown: set plan.usd_per_month and plan.credits_per_month in art/elevenlabs.json '
@@ -390,13 +432,14 @@ def run_live(p, only='all', takes=None, key=None, transport=urllib_transport, sl
         result = 'rejected'
         for take in range(1, takes + 1):
             need = ceiling_credits(p, job)
-            entry = {'time': now(), 'cue': cid, 'take': take, 'kind': job['kind'], 'endpoint': job['path'],
+            entry = {'time': now(), 'card': p.get('card'), 'cue': cid, 'take': take, 'kind': job['kind'],
+                     'endpoint': job['path'],
                      'model': job['body']['model_id'], 'prompt': job['body'].get('text') or job['body'].get('prompt'),
                      'request': job['body'], 'request_sha256': sha(canonical(job['body'])),
                      'output_format': p['output_format'], 'ceiling_credits': need}
             try:
                 ledger.check(need * rate)
-                used = ledger.credits()
+                used = ledger.credits(p.get('card'))
                 if p.get('max_credits') is not None and used + need > p['max_credits']:
                     raise BudgetStop(f'this card used {used} credits + ceiling {need} would pass max_credits '
                                      f'{p["max_credits"]} (account shared with sensen); stopped before the call')
@@ -434,6 +477,13 @@ def run_live(p, only='all', takes=None, key=None, transport=urllib_transport, sl
             after = api.try_subscription()
             header = hdrs.get('character-cost')
             delta = counter_delta(sub, after)
+            # KES-C-49: music has no cost header and the counter lags it; re-read a few times before booking.
+            waits = list(p.get('music_counter_wait_s', [])) if header in (None, '') else []
+            while waits and not delta:
+                sleep(waits.pop(0))
+                again = api.try_subscription()
+                after = again or after
+                delta = counter_delta(sub, after)
             # The account counter can lag the call (seen 2026-12-21: delta 0 right after a 5-credit sound), so a
             # call without the header and without a positive delta is booked at its ceiling, never as free.
             if header not in (None, ''):
@@ -471,15 +521,16 @@ def run_live(p, only='all', takes=None, key=None, transport=urllib_transport, sl
     return summary
 
 
-LICENSE_TEXT = '''# ElevenLabs 音效与音乐原件 · 授权说明（KES-C-38）
+LICENSE_TEXT = '''# ElevenLabs 音效与音乐原件 · 授权说明（KES-C-38、KES-C-49）
 
 - 来源：本目录的 .mp3 由 tools/elevenlabs.py 调用 ElevenLabs 接口生成（音效 {sfx_path}，模型 {sfx_model}；
   音乐 {music_path}，模型 {music_model}）。每个文件的提示词、模型、请求与输出哈希、花费见 ledger.json，哈希见 hashes.json。
-- 账号：项目所有者本人开通的 ElevenLabs 账号（拍板 KES-Q-34），首次生成时套餐 {tier}，记录于 {date}。
+- 账号：项目所有者本人开通的 ElevenLabs 账号（拍板 KES-Q-34；KES-C-49 一轮按 KES-Q-59），首次生成时套餐 {tier}，记录于 {date}。
 - 授权依据：ElevenLabs 服务条款规定付费套餐的生成内容可以商用；免费套餐只可非商用并须署名。本项目要求使用付费套餐
   （KES-C-38 H-15）。条款原文未存档于仓库，以 ElevenLabs 当时的条款为准；如套餐降为免费，这些原件不得用于对外发布的版本。
 - 未使用第三方游戏的原始音频，也没有上传任何私有素材作为输入；提示词只描述声音。
-- 游戏内用的是 game/assets/audio/ 下的逐字节副本（tools/elevenlabs.py install），不依赖重新生成。
+- 游戏内用的是 game/assets/audio/ 下的逐字节副本（tools/elevenlabs.py install），不依赖重新生成。音乐另用
+  tools/elevenlabs.py loop 从原件剪出可无缝循环的一段（loops.json 记来源哈希、剪切点与产物哈希），属于对原件的剪辑。
 '''
 
 
@@ -502,7 +553,8 @@ def switch(p, cue, take, cache=CACHE, work=WORK):
     if not hit:
         raise SystemExit(f'{src} is not a ledgered take of {cue}')
     (Path(cache) / f'{cue}.mp3').write_bytes(data)
-    ledger.add({'time': now(), 'cue': cue, 'take': take, 'status': 'switch', 'output_sha256': sha(data), 'cost_usd': 0,
+    ledger.add({'time': now(), 'card': p.get('card'), 'cue': cue, 'take': take, 'status': 'switch',
+                'output_sha256': sha(data), 'cost_usd': 0,
                 'file': f'{cue}.mp3'})
     write_hashes(cache)
     return {'cue': cue, 'take': take, 'output_sha256': sha(data)}
@@ -517,7 +569,7 @@ def adjust(p, cue, credits, note, cache=CACHE):
     ledger = Ledger(Path(cache) / 'ledger.json', p)
     if not any(e.get('cue') == cue and e.get('status') == 'ok' for e in ledger.entries):
         raise SystemExit(f'no ledgered call for {cue}')
-    entry = {'time': now(), 'cue': cue, 'take': None, 'status': 'adjust', 'credits': int(credits),
+    entry = {'time': now(), 'card': p.get('card'), 'cue': cue, 'take': None, 'status': 'adjust', 'credits': int(credits),
              'cost_usd': round(int(credits) * rate, 6), 'cost_basis': 'correction', 'note': note}
     ledger.add(entry)
     return {'cue': cue, 'credits': int(credits), 'cost_usd': entry['cost_usd'], 'spent_usd': ledger.spent()}
@@ -548,22 +600,30 @@ def verify(p, cache=CACHE):
     for cue in acc:
         if not (cache / f'{cue}.mp3').is_file():
             problems.append(f'{cue}: accepted in the ledger but no original')
-    if ledger.spent() > p['budget_usd']:
-        problems.append(f'spent ${ledger.spent()} > budget ${p["budget_usd"]}')
+    rounds = p.get('rounds') or {p.get('card'): {'budget_usd': p['budget_usd']}}
+    for card, spent in ledger.by_card().items():
+        if card not in rounds:
+            problems.append(f'ledger entries for {card}, which has no round in the profile')
+        elif spent > rounds[card]['budget_usd']:
+            problems.append(f'{card} spent ${spent} > its budget ${rounds[card]["budget_usd"]}')
+    for cue, lp in load_loops(cache).items():
+        if cue not in acc or acc[cue].get('output_sha256') != lp.get('source_sha256'):
+            problems.append(f'loops.json {cue}: cut from {str(lp.get("source_sha256"))[:12]}, not the accepted original')
     for e in ledger.entries:
         if any(k in e for k in ('key', 'api_key', 'xi-api-key')):
             problems.append('ledger entry carries a key field')
     if (cache / 'ledger.json').is_file() and acc and not (cache / 'LICENSE.md').is_file():
         problems.append('accepted originals without LICENSE.md')
     return {'ok': not problems, 'problems': problems, 'originals': len(hashes), 'spent_usd': ledger.spent(),
-            'provider_requests': 0}
+            'spent_by_card': ledger.by_card(), 'loops': sorted(load_loops(cache)), 'provider_requests': 0}
 
 
 def report(p, cache=CACHE):
     ledger = Ledger(Path(cache) / 'ledger.json', p)
     rows = {}
     for e in ledger.entries:
-        r = rows.setdefault(e['cue'], {'calls': 0, 'failed': 0, 'rejected': 0, 'credits': 0, 'usd': 0.0, 'accepted': None})
+        r = rows.setdefault(e['cue'], {'card': ledger.card_of(e), 'calls': 0, 'failed': 0, 'rejected': 0, 'credits': 0,
+                                       'usd': 0.0, 'accepted': None})
         if e.get('status') == 'switch':
             r['accepted'] = f'take {e["take"]} (switched)'
             continue
@@ -579,20 +639,265 @@ def report(p, cache=CACHE):
         if e.get('accepted'):
             r['accepted'] = f'take {e["take"]}'
     missing = [j['cue'] for j in jobs(p) if not (rows.get(j['cue']) or {}).get('accepted')]
-    return {'cues': rows, 'missing': missing, 'spent_usd': ledger.spent(), 'budget_usd': p['budget_usd'],
-            'provider_requests': 0}
+    return {'cues': rows, 'missing': missing, 'spent_usd': ledger.spent(), 'spent_by_card': ledger.by_card(),
+            'card': p.get('card'), 'card_spent_usd': ledger.spent(p.get('card')), 'budget_usd': p['budget_usd'],
+            'retired': sorted(p.get('retired', {})), 'provider_requests': 0}
+
+
+# ---------------------------------------------------------------- music loops (KES-C-49)
+def load_loops(cache=CACHE):
+    f = Path(cache) / 'loops.json'
+    return json.loads(f.read_text(encoding='utf-8')).get('loops', {}) if f.is_file() else {}
+
+
+def db(x):
+    return round(20 * math.log10(max(x, 1e-9) / 32767), 2)
+
+
+def rms(a, lo=0, hi=None):
+    hi = len(a) if hi is None else hi
+    n = max(1, hi - lo)
+    return math.sqrt(sum(v * v for v in a[lo:hi]) / n)
+
+
+def envelope(mono, hop):
+    """Per-hop level (dBFS, floor -80) and onset strength (rise of that level) of a mono signal."""
+    lv = []
+    for i in range(len(mono) // hop):
+        seg = mono[i * hop:(i + 1) * hop]
+        lv.append(max(-80.0, db(math.sqrt(sum(v * v for v in seg) / hop))))
+    on = [0.0] + [max(0.0, lv[i] - lv[i - 1]) for i in range(1, len(lv))]
+    return lv, on
+
+
+def _znorm(xs):
+    m = sum(xs) / len(xs)
+    d = [x - m for x in xs]
+    sd = math.sqrt(sum(x * x for x in d) / len(d)) or 1.0
+    return [x / sd for x in d], m
+
+
+def tempo(on, hop_sec, lo_bpm=60, hi_bpm=200, span=32):
+    """Beat period (seconds) of an onset envelope: the lag between 60 / hi_bpm and 60 / lo_bpm with the strongest
+    autocorrelation, then sharpened at about `span` beats (the strongest lag there, parabola-refined, / span)."""
+    z, _ = _znorm(on)
+
+    def ac(k):
+        return sum(map(float.__mul__, z[:-k], z[k:])) / (len(z) - k)
+
+    def peak(lo, hi):
+        vals = {k: ac(k) for k in range(max(1, lo - 1), hi + 2)}
+        k = max(range(max(1, lo), hi + 1), key=lambda j: vals[j])
+        den = vals[k - 1] - 2 * vals[k] + vals[k + 1]
+        return k + (0.5 * (vals[k - 1] - vals[k + 1]) / den if den else 0.0), vals[k]
+
+    k0, c0 = peak(max(1, round(60 / hi_bpm / hop_sec)), round(60 / lo_bpm / hop_sec))
+    m = min(span, max(1, int(len(z) * 0.4 / k0)))
+    km, _ = peak(round(m * k0) - 3, round(m * k0) + 3)
+    return km / m * hop_sec, round(c0, 4)
+
+
+def find_loop(mono, rate, cfg):
+    """Start a and end b (frames) where the music around b sounds most like the music around a, so a jump from b back to
+    a keeps the beat: level and onset envelopes correlated over window_sec, searched coarse (coarse_hops) then per hop,
+    then the waveform cross-correlated sample by sample within refine_ms. Bodies a whole number of phrases long
+    (phrase_beats at the measured tempo) are preferred (phrase_weight per half phrase off), longer ones slightly
+    (length_bonus per second)."""
+    hop = max(1, round(cfg['hop_sec'] * rate))
+    lv, on = envelope(mono, hop)
+    n = len(lv)
+    beat, beat_corr = tempo(on, cfg['hop_sec'])
+    phrase = beat * float(cfg.get('phrase_beats', 0)) / cfg['hop_sec']     # in hops
+    half = max(2, round(cfg['window_sec'] / cfg['hop_sec'] / 2))
+    lo_a = max(half, round(max(cfg['start_min_sec'], cfg['crossfade_sec'] + 0.05) / cfg['hop_sec']))
+    hi_a = min(n - half - 1, round(cfg['start_max_sec'] / cfg['hop_sec']))
+    hi_b = min(n - half - 1, n - round(cfg['tail_guard_sec'] / cfg['hop_sec']))
+    min_body = round(cfg['min_body_sec'] / cfg['hop_sec'])
+    if hi_a < lo_a or hi_b < lo_a + min_body:
+        raise ValueError(f'track too short for a {cfg["min_body_sec"]} s loop')
+    cache = {}
+
+    def win(i, step):
+        k = (i, step)
+        if k not in cache:
+            zl, ml = _znorm(lv[i - half:i + half:step])
+            zo, _ = _znorm(on[i - half:i + half:step])
+            cache[k] = (zl, zo, ml)
+        return cache[k]
+
+    def score(a, b, step):
+        za, oa, ma = win(a, step)
+        zb, ob, mb = win(b, step)
+        m = len(za)
+        c = (sum(map(float.__mul__, za, zb)) + sum(map(float.__mul__, oa, ob))) / (2 * m)
+        c -= abs(ma - mb) / 20       # 1 per 20 dB of level difference
+        if phrase > 0:
+            x = (b - a) / phrase
+            c -= 2 * abs(x - round(x)) * float(cfg.get('phrase_weight', 0))
+        return c + (b - a) * cfg['hop_sec'] * float(cfg.get('length_bonus', 0))
+
+    step = max(1, int(cfg['coarse_hops']))
+    best = max(((score(a, b, 2), a, b) for a in range(lo_a, hi_a + 1, step)
+                for b in range(a + min_body, hi_b + 1, step)), default=None)
+    _, a0, b0 = best
+    best = max((score(a, b, 1), a, b) for a in range(max(lo_a, a0 - step), min(hi_a, a0 + step) + 1)
+               for b in range(max(a0 + min_body, b0 - step), min(hi_b, b0 + step) + 1))
+    env_score, a, b = best
+    a, b = a * hop, b * hop
+    # Sample-level: slide b so its waveform lines up with the waveform at a.
+    r, w = round(cfg['refine_ms'] / 1000 * rate), min(2048, a)
+    ref = [float(v) for v in mono[a - w:a + w]]
+    rn = math.sqrt(sum(v * v for v in ref)) or 1.0
+    top = (-2.0, b)
+    for off in range(-r, r + 1):
+        lo = b + off - w
+        if lo < 0 or b + off + w > len(mono):
+            continue
+        seg = mono[lo:b + off + w]
+        sn = math.sqrt(sum(v * v for v in seg)) or 1.0
+        c = sum(map(float.__mul__, ref, map(float, seg))) / (rn * sn)
+        if c > top[0]:
+            top = (c, b + off)
+    beats = (top[1] - a) / rate / beat
+    return {'start': a, 'end': top[1], 'env_score': round(env_score, 4), 'wave_corr': round(top[0], 4),
+            'bpm': round(60 / beat, 2), 'beat_corr': beat_corr, 'body_beats': round(beats, 3)}
+
+
+def cut_loop(pcm, channels, rate, start, end, xfade_sec):
+    """Frames [start, end) of interleaved PCM whose last xfade frames fade (sin^2 / cos^2, constant gain) from the
+    material before `end` into the material before `start`, so playing the body on repeat has no seam."""
+    x = min(round(xfade_sec * rate), start, end - start)
+    body = pcm[start * channels:end * channels]
+    base = (end - start - x) * channels
+    for i in range(x):
+        fi = math.sin(math.pi / 2 * (i + 0.5) / x) ** 2
+        for c in range(channels):
+            tail = pcm[(end - x + i) * channels + c]
+            pre = pcm[(start - x + i) * channels + c]
+            body[base + i * channels + c] = max(-32768, min(32767, round(tail * (1 - fi) + pre * fi)))
+    return body, x
+
+
+def seam(body, channels, rate):
+    """How the end of a loop body meets its start: level on each side (20 ms), the sample step at the wrap against the
+    usual step nearby, and the quietest 20 ms window within 200 ms of the wrap (a gap would show here)."""
+    mono = [sum(body[i * channels:(i + 1) * channels]) / channels for i in range(len(body) // channels)]
+    n, w = len(mono), max(1, round(0.02 * rate))
+    wrap = mono[-round(0.2 * rate):] + mono[:round(0.2 * rate)]
+    mid = len(wrap) // 2
+    steps = sorted(abs(wrap[i] - wrap[i - 1]) for i in range(1, len(wrap)) if i != mid)
+    usual = steps[len(steps) // 2] or 1.0
+    quiet = min(rms(wrap, i, i + w) for i in range(0, len(wrap) - w, w))
+    return {'before_dbfs': db(rms(mono, n - w, n)), 'after_dbfs': db(rms(mono, 0, w)),
+            'step_ratio': round(abs(mono[0] - mono[-1]) / usual, 2), 'min_dbfs_near_wrap': db(quiet),
+            'body_dbfs': db(rms(mono))}
+
+
+def godot_bin(env=os.environ):
+    exe = env.get('GODOT_BIN') or shutil.which('godot')
+    if not exe:
+        raise SystemExit('loop needs Godot: set GODOT_BIN')
+    return exe
+
+
+def godot_qoa(wav, dst, frames, godot):
+    """Godot saves the WAV as a QOA AudioStreamWAV resource looping forward over all `frames` (tools/music_loop.gd)."""
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix='kestrel-loop-') as tmp:
+        (Path(tmp) / 'project.godot').write_text('config_version=5\n')
+        shutil.copy(LOOP_GD, Path(tmp) / 'music_loop.gd')
+        cp = subprocess.run([godot, '--headless', '--path', tmp, '--script', 'res://music_loop.gd', '--', str(wav),
+                             str(dst), str(frames)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+    line = next((x for x in cp.stdout.decode('utf-8', 'replace').splitlines() if x.startswith('MUSIC_LOOP ')), None)
+    if cp.returncode or line is None:
+        raise SystemExit('Godot could not save the loop: ' + cp.stdout.decode('utf-8', 'replace')[-400:])
+    return json.loads(line[len('MUSIC_LOOP '):])
+
+
+def make_loops(p, only='all', cache=CACHE, work=WORK, game_audio=GAME_AUDIO, decoder=decode_pcm, saver=None,
+               env=os.environ):
+    """Cut and install a loop for every accepted music original with loop true (offline)."""
+    cache, cfg = Path(cache), p['loop']
+    ledger = Ledger(cache / 'ledger.json', p)
+    acc = accepted(ledger)
+    doc = {'schema': 1, 'note': 'Written by tools/elevenlabs.py loop (KES-C-49): each music loop is frames [start, end) '
+           'of its accepted original, the last crossfade_sec crossfaded into the frames before start; see '
+           'art/elevenlabs.json loop_note.', 'loops': load_loops(cache)}
+    saver = saver or (lambda wav, dst, frames: godot_qoa(wav, dst, frames, godot_bin(env)))
+    out = {}
+    for cid, c in p.get('music', {}).items():
+        if (only != 'all' and cid != only) or not c.get('loop'):
+            continue
+        src = cache / f'{cid}.mp3'
+        if cid not in acc or not src.is_file():
+            out[cid] = 'no accepted original'
+            continue
+        rate = int(cfg.get('rate', 44100))
+        dec = decoder(src, rate, 2)
+        if dec is None:
+            raise SystemExit('loop needs ffmpeg or afconvert to decode the original')
+        pcm, name = dec
+        mono = [pcm[2 * i] + pcm[2 * i + 1] for i in range(len(pcm) // 2)]
+        pt = find_loop(mono, rate, cfg)
+        body, x = cut_loop(pcm, 2, rate, pt['start'], pt['end'], cfg['crossfade_sec'])
+        frames = len(body) // 2
+        wav = Path(work) / cid / 'loop.wav'
+        wav.parent.mkdir(parents=True, exist_ok=True)
+        with wave.open(str(wav), 'wb') as w:
+            w.setnchannels(2)
+            w.setsampwidth(2)
+            w.setframerate(rate)
+            w.writeframes(body.tobytes())
+        m = seam(body, 2, rate)
+        # The same numbers on the uncut original across the start point: what "no seam" looks like there.
+        k = round(0.2 * rate) * 2
+        ref = seam(pcm[pt['start'] * 2:pt['start'] * 2 + k] + pcm[pt['start'] * 2 - k:pt['start'] * 2], 2, rate)
+        ref.pop('body_dbfs')
+        lo, hi = cfg['gain_db_range']
+        dst = Path(game_audio) / 'music' / f'{cid}.res'
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        info = saver(wav, dst, frames)
+        data = dst.read_bytes()
+        doc['loops'][cid] = {
+            'source': src.name, 'source_sha256': sha(src.read_bytes()), 'decoder': name, 'rate': rate, 'channels': 2,
+            'start_frame': pt['start'], 'end_frame': pt['end'], 'start_sec': round(pt['start'] / rate, 3),
+            'end_sec': round(pt['end'] / rate, 3), 'frames': frames, 'sec': round(frames / rate, 3),
+            'crossfade_frames': x, 'env_score': pt['env_score'], 'wave_corr': pt['wave_corr'], 'bpm': pt['bpm'],
+            'beat_corr': pt['beat_corr'], 'body_beats': pt['body_beats'], 'seam': m, 'seam_reference': ref,
+            'gain_db': round(max(lo, min(hi, cfg['target_rms_dbfs'] - m['body_dbfs'])), 1),
+            'wav_sha256': sha(wav.read_bytes()), 'file': f'res://assets/audio/music/{dst.name}', 'sha256': sha(data),
+            'bytes': len(data), 'format': info.get('format'), 'godot': info.get('godot')}
+        out[cid] = doc['loops'][cid]
+    write_json(cache / 'loops.json', doc)
+    return {'loops': out, 'provider_requests': 0}
 
 
 # ---------------------------------------------------------------- install into the game
 def install(p, check=False, cache=CACHE, game_audio=GAME_AUDIO, clips_json=CLIPS_JSON):
+    """Sound effects ship as byte copies of their originals; music ships as its loop (loops.json) when it has one.
+    Retired cues (profile retired) stay in art/source but are not installed."""
     cache, game_audio = Path(cache), Path(game_audio)
     music = set(p.get('music', {}))
+    retired = set(p.get('retired', {}))
+    loops = load_loops(cache)
     clips = {}
     problems = []
     for f in sorted(cache.glob('*.mp3')):
+        if f.stem in retired:
+            continue
         data = f.read_bytes()
         info = mp3_info(data)
         sub = 'music' if f.stem in music else 'sfx'
+        lp = loops.get(f.stem) if f.stem in music else None
+        if lp is not None:
+            dst = game_audio / 'music' / f'{f.stem}.res'
+            clips[f.stem] = {'file': lp['file'], 'sha256': lp['sha256'], 'bytes': lp['bytes'], 'sec': lp['sec'],
+                             'loop': True, 'gain_db': lp['gain_db']}
+            if lp['source_sha256'] != sha(data):
+                problems.append(f'{f.stem}: loops.json was cut from another take; run loop again')
+            if not dst.is_file() or sha(dst.read_bytes()) != lp['sha256']:
+                problems.append(f'{dst.name} missing or differs from loops.json; run loop again')
+            continue
         dst = game_audio / sub / f.name
         loop = bool(p['music'][f.stem].get('loop')) if f.stem in music else bool(p['cues'].get(f.stem, {}).get('loop'))
         clips[f.stem] = {'file': f'res://assets/audio/{sub}/{f.name}', 'sha256': sha(data), 'bytes': len(data),
@@ -608,19 +913,21 @@ def install(p, check=False, cache=CACHE, game_audio=GAME_AUDIO, clips_json=CLIPS
             dst.write_bytes(data)
             imp.write_text('[remap]\n\nimporter="keep"\n')
     doc = {'schema': 1, 'provider': 'elevenlabs', 'note': 'Written by tools/elevenlabs.py install from art/source/elevenlabs '
-           '(KES-C-38). Cues not listed fall back to the synthesized tones in sfx.json.', 'clips': clips}
+           '(KES-C-38; music loops KES-C-49). Cues not listed fall back to the synthesized tones in sfx.json.',
+           'clips': clips}
+    shipped = {c['file'].removeprefix('res://assets/audio/') for c in clips.values()}
+    extra = [f for f in (list(game_audio.glob('*/*.mp3')) + list(game_audio.glob('*/*.res')) if game_audio.is_dir() else [])
+             if f'{f.parent.name}/{f.name}' not in shipped]
     if check:
         have = json.loads(Path(clips_json).read_text(encoding='utf-8')) if Path(clips_json).is_file() else None
         if have != doc:
             problems.append(f'{Path(clips_json).name} does not match art/source/elevenlabs')
-        for f in game_audio.glob('*/*.mp3') if game_audio.is_dir() else []:
-            if f.stem not in clips:
-                problems.append(f'{f.name} in game/assets/audio has no accepted original')
+        for f in extra:
+            problems.append(f'{f.name} in game/assets/audio has no accepted original')
     else:
-        for f in game_audio.glob('*/*.mp3') if game_audio.is_dir() else []:
-            if f.stem not in clips:
-                f.unlink()
-                f.with_name(f.name + '.import').unlink(missing_ok=True)
+        for f in extra:
+            f.unlink()
+            f.with_name(f.name + '.import').unlink(missing_ok=True)
         write_json(clips_json, doc)
     return {'ok': not problems, 'problems': problems, 'clips': sorted(clips), 'provider_requests': 0}
 
@@ -678,6 +985,7 @@ def main(argv=None):
     d.add_argument('--cue', required=True)
     d.add_argument('--credits', type=int, required=True, help='signed correction, e.g. -7250')
     d.add_argument('--note', required=True)
+    sp.add_parser('loop').add_argument('--cue', default='all')
     sp.add_parser('install').add_argument('--check', action='store_true')
     sp.add_parser('verify')
     sp.add_parser('report')
@@ -693,6 +1001,8 @@ def main(argv=None):
         out = switch(p, args.cue, args.take)
     elif args.cmd == 'adjust':
         out = adjust(p, args.cue, args.credits, args.note)
+    elif args.cmd == 'loop':
+        out = make_loops(p, args.cue)
     elif args.cmd == 'install':
         out = install(p, args.check)
     elif args.cmd == 'verify':

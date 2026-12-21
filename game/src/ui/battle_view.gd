@@ -75,8 +75,12 @@ var font: Font
 var sfx
 var sprites
 var voices: Array = []         # AudioStreamPlayer pool, round robin
-var music_player: AudioStreamPlayer
-var music_wanted := false      # the battle track should be playing (sound on, in a battle)
+var music_player: AudioStreamPlayer   # the current track, fading in
+var music_out: AudioStreamPlayer      # KES-C-49: the previous track, fading out
+var music_wanted := false      # a track should be playing (sound on and a scene with music)
+var music_scene := ""          # KES-C-49: scene of the current track: "stage", "boss", "home", ""
+var music_fade := 1.0          # progress of the crossfade into the current track, 0..1
+var music_out_gain := 0.0      # clip gain of the track fading out
 # The headless Dummy driver never mixes, so started playbacks would leak at exit; there the
 # voices only get their streams. Movie Maker (--write-movie) also runs on the Dummy driver but
 # mixes every frame into the recording, so there the voices do play (KES-C-38).
@@ -121,9 +125,10 @@ func _ready():
         add_child(v)
         voices.append(v)
     music_player = AudioStreamPlayer.new()
-    music_player.volume_db = float(sfx.cfg.get("music_volume_db", -14))
-    music_player.stream = sfx.music("battle")
-    add_child(music_player)
+    music_out = AudioStreamPlayer.new()
+    for m in [music_player, music_out]:
+        m.volume_db = float(sfx.cfg.get("music_volume_db", -14))
+        add_child(m)
     font_grid = int(flow.ui.get("font_pixel", 0))
     font = UiFont.make(flow.ui.font_names, flow.ui.font_file, str(flow.ui.get("font_fallback_file", "")), font_grid > 0)
     get_tree().quit_on_go_back = false
@@ -143,7 +148,7 @@ func tick(delta: float):
     fx.consume(flow.sim, ev)
     sprites.observe(flow.sim, ev, delta)
     mob_sprites.observe(flow.sim, ev)
-    _cue(ev)
+    _cue(ev, [], delta)
     var c: Vector2 = flow.sim.center
     if c.is_equal_approx(_last_center):
         _still_ticks += 1 if flow.overlay == "" else 0
@@ -216,7 +221,7 @@ static func ui_action(what: String) -> String:
 
 # ---- sound ----
 
-func _cue(ev: Array, extra: Array = []):
+func _cue(ev: Array, extra: Array = [], delta := 0.0):
     sfx.enabled = flow.sfx_on
     var ids: Array = sfx.cues(ev) + extra
     if flow.overlay == "result" and _result_cued != flow.runs:
@@ -229,7 +234,7 @@ func _cue(ev: Array, extra: Array = []):
             var g: String = sfx.ui_cue("gold", flow.sim.tick_count)
             if g != "":
                 ids.append(g)
-    _music()
+    _music(delta)
     for id in ids:
         var v: AudioStreamPlayer = voices[_voice]
         _voice = (_voice + 1) % voices.size()
@@ -239,15 +244,42 @@ func _cue(ev: Array, extra: Array = []):
         if audible:
             v.play()
 
-# The battle track loops while sound is on and a battle is running or paused.
-func _music():
-    music_wanted = flow.sfx_on and music_player.stream != null and flow.overlay in ["", "pause", "confirm", "choice", "levelup"]
-    if not audible:
-        return
-    if music_wanted and not music_player.playing:
+# KES-C-49: the stage track loops while a battle runs or is paused, the boss track once the
+# boss is on the field, the home theme on the map and menus (sfx.music_scene); a change of
+# scene crossfades over music_fade_sec, the result panel fades the track out under its jingle.
+# Sound off (pause panel) stops both players at once.
+func _music(delta := 0.0):
+    var want: String = sfx.music_scene(flow.overlay, flow.sim.boss_id >= 0) if flow.sfx_on else ""
+    if want == "" or sfx.music(want) == null:
+        want = ""
+    if not flow.sfx_on:
+        for m in [music_player, music_out]:
+            m.stop()
+            m.stream = null
+        music_scene = ""
+        music_fade = 1.0
+    elif want != music_scene:
+        var old := music_out
+        old.stop()
+        music_out = music_player     # keeps playing and fades out from where it is
+        music_out_gain = sfx.music_gain_db(music_scene)
+        music_player = old
+        music_player.stream = sfx.music(want) if want != "" else null
+        music_scene = want
+        music_fade = 0.0
+        if audible and music_player.stream != null:
+            music_player.play()
+    var fade := float(sfx.cfg.get("music_fade_sec", 0.0))
+    music_fade = 1.0 if fade <= 0.0 else minf(1.0, music_fade + delta / fade)
+    var base := float(sfx.cfg.get("music_volume_db", -14))
+    music_player.volume_db = base + sfx.music_gain_db(music_scene) + linear_to_db(maxf(music_fade, 0.001))
+    music_out.volume_db = base + music_out_gain + linear_to_db(maxf(1.0 - music_fade, 0.001))
+    if music_fade >= 1.0 and music_out.stream != null:
+        music_out.stop()
+        music_out.stream = null
+    music_wanted = music_player.stream != null
+    if audible and music_wanted and not music_player.playing:
         music_player.play()
-    elif not music_wanted and music_player.playing:
-        music_player.stop()
 
 func _notification(what):
     if flow == null:

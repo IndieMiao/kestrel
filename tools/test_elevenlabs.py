@@ -1,4 +1,5 @@
-"""Offline tests for tools/elevenlabs.py (KES-C-38). Fake transport and decoder: no network, no key, no cost.
+"""Offline tests for tools/elevenlabs.py (KES-C-38; music loops and per-card rounds KES-C-49). Fake transport, decoder
+and Godot saver: no network, no key, no cost.
   python3 tools/test_elevenlabs.py
 """
 import copy
@@ -72,7 +73,8 @@ def profile(**over):
     p = copy.deepcopy(p)
     p['plan'] = {'tier': 'starter', 'usd_per_month': 5, 'credits_per_month': 30000}
     p['cues'] = {k: p['cues'][k] for k in ('hit', 'victory')}
-    p['music'] = {'battle_bgm': dict(p['music']['battle_bgm'], sec=10)}
+    p['music'] = {'battle_bgm': {'sec': 10, 'loop': True, 'text': 'test loop'}}
+    p['retired'] = {}
     p['takes'] = 2
     p.update(over)
     return p
@@ -114,7 +116,7 @@ class Offline(Base):
         out = el.plan(profile())
         self.assertAlmostEqual(out['usd_per_credit'], 5 / 30000)
         self.assertTrue(out['budget_ok'])
-        self.assertEqual(out['ceiling_credits_min'], 50 + 120 + 1334)   # hit (min 50), victory (3 s x 40), 10 s music
+        self.assertEqual(out['ceiling_credits_min'], 50 + 120 + 500)   # hit (min 50), victory (3 s x 40), 10 s music (3000/min)
 
     def test_live_refuses_without_a_price(self):
         p = profile(plan={'tier': None, 'usd_per_month': None, 'credits_per_month': None})
@@ -251,7 +253,7 @@ class Live(Base):
         p = profile(cues={})
         out = self.run_live(p, Fake(music_cost=0))
         e = self.ledger()['entries'][0]
-        self.assertEqual((e['credits'], e['cost_basis']), (1334, 'ceiling (no header, account counter unchanged or unreadable)'))
+        self.assertEqual((e['credits'], e['cost_basis']), (500, 'ceiling (no header, account counter unchanged or unreadable)'))
         self.assertEqual(out['cues'], {'battle_bgm': 'accepted'})
 
     def test_plan_limit_stop_no_overage(self):
@@ -278,7 +280,7 @@ class Live(Base):
         self.assertEqual(out['cues'], {'hit': 'accepted', 'battle_bgm': 'accepted'})
         self.assertEqual([(e['status'], e['subscription_read']) for e in led], [('ok', False), ('ok', False)])
         self.assertEqual(led[0]['cost_basis'], 'character-cost header')
-        self.assertEqual((led[1]['credits'], led[1]['cost_basis']), (1334, 'ceiling (no header, account counter unchanged or unreadable)'))
+        self.assertEqual((led[1]['credits'], led[1]['cost_basis']), (500, 'ceiling (no header, account counter unchanged or unreadable)'))
         self.assertTrue((self.cache / 'battle_bgm.mp3').is_file())
 
     def test_generation_timeout_not_resent_and_booked_at_ceiling(self):
@@ -305,8 +307,8 @@ class Live(Base):
     def test_adjust_corrects_a_ceiling_booking(self):
         p = profile(cues={}, music={'battle_bgm': profile()['music']['battle_bgm']})
         self.run_live(p, Fake(music_cost=0))
-        out = el.adjust(p, 'battle_bgm', -1000, 'counter shows 334', self.cache)
-        self.assertEqual(out['credits'], -1000)
+        out = el.adjust(p, 'battle_bgm', -166, 'counter shows 334', self.cache)
+        self.assertEqual(out['credits'], -166)
         self.assertEqual(el.report(p, self.cache)['cues']['battle_bgm']['credits'], 334)
         self.assertAlmostEqual(self.ledger()['spent_usd'], 334 * 5 / 30000, places=5)
         self.assertEqual(el.accepted(el.Ledger(self.cache / 'ledger.json', p))['battle_bgm']['status'], 'ok')
@@ -374,12 +376,230 @@ class Committed(unittest.TestCase):
 
     def test_profile(self):
         p = el.load_profile()
-        self.assertLessEqual(p['budget_usd'], 15, 'Q-34 caps ElevenLabs at 15 USD this round')
+        self.assertEqual(p['card'], 'KES-C-49')
+        self.assertEqual(p['rounds']['KES-C-38'], {'budget_usd': 15, 'approval': 'Q-34'})
+        self.assertEqual(p['rounds']['KES-C-49'], {'budget_usd': 10, 'approval': 'Q-59'})
+        self.assertLessEqual(p['budget_usd'], p['rounds'][p['card']]['budget_usd'], 'Q-59 caps this round at 10 USD')
         self.assertLessEqual(p['max_credits'], 15000, 'leave the shared account room for sensen-godot')
         self.assertEqual(p['api_hosts'], ['api.elevenlabs.io'])
         self.assertEqual(p['key_file_default'], '~/.config/kestrel/elevenlabs-api-key')
         self.assertTrue(set(p['cues']).isdisjoint(p['music']))
         self.assertTrue(math.isfinite(p['stop_margin_usd']) and 0 < p['stop_margin_usd'] < p['budget_usd'])
+
+
+def click_track(rate=4000, sec=66.0, bpm=120.0, phrase=16):
+    """Stereo PCM: a drum hit on every beat (accented each bar) and a melody whose notes repeat every `phrase` beats,
+    after a quiet 1 s and before a 3 s fade: what a loopable track should look like."""
+    beat = 60.0 / bpm
+    notes = [440, 494, 523, 587, 659, 587, 523, 494, 440, 392, 440, 523, 659, 784, 659, 523][:phrase]
+    out = array('h')
+    for i in range(int(sec * rate)):
+        t = i / rate
+        k = int(t / beat)
+        u = t - k * beat
+        hit = math.exp(-u * 40) * (0.6 if k % 4 == 0 else 0.35) * math.sin(2 * math.pi * 90 * u)
+        mel = 0.25 * math.sin(2 * math.pi * notes[k % phrase] * t)
+        g = min(1.0, t / 1.0) * min(1.0, max(0.0, (sec - t) / 3.0))
+        v = round(max(-1, min(1, (hit + mel) * g)) * 30000)
+        out.extend((v, v))
+    return out
+
+
+class Loops(Base):
+    def cfg(self, **over):
+        return dict(el.load_profile()['loop'], **over)
+
+    def test_tempo_and_loop_on_a_click_track(self):
+        rate = 4000
+        pcm = click_track(rate)
+        mono = [pcm[2 * i] + pcm[2 * i + 1] for i in range(len(pcm) // 2)]
+        pt = el.find_loop(mono, rate, self.cfg())
+        self.assertAlmostEqual(pt['bpm'], 120, delta=0.5)
+        self.assertGreaterEqual((pt['end'] - pt['start']) / rate, 40)
+        self.assertLessEqual(pt['end'] / rate, 63.0)
+        self.assertTrue(2.0 <= pt['start'] / rate <= 10.0)
+        # Whole phrases (16 beats = 8 s here) so the melody and the bar line carry on across the loop.
+        self.assertAlmostEqual(pt['body_beats'] / 16, round(pt['body_beats'] / 16), delta=0.02)
+        self.assertGreater(pt['env_score'], 0.8)
+
+    def test_cut_loop_runs_the_end_into_the_start(self):
+        rate, start, end = 8000, 4000, 4000 + 8000 * 5    # lined up: find_loop's sample-level step does this
+        pcm = array('h')
+        for i in range(60000):
+            v = round(20000 * math.sin(2 * math.pi * 100 * i / rate))
+            pcm.extend((v, v // 2))
+        body, x = el.cut_loop(pcm, 2, rate, start, end, 0.25)
+        self.assertEqual((len(body), x), ((end - start) * 2, 2000))
+        self.assertEqual(body[:2].tolist(), pcm[start * 2:start * 2 + 2].tolist())
+        # The last frame is (almost) the frame before start: playing on from body[0] is continuous.
+        self.assertLess(abs(body[-2] - pcm[(start - 1) * 2]), 40)
+        m = el.seam(body, 2, rate)
+        k = round(0.2 * rate) * 2
+        ref = el.seam(pcm[start * 2:start * 2 + k] + pcm[start * 2 - k:start * 2], 2, rate)   # the uncut signal
+        self.assertLess(m['step_ratio'], ref['step_ratio'] * 1.1 + 0.05)
+        self.assertLess(abs(m['before_dbfs'] - m['after_dbfs']), 1.0)
+        self.assertGreater(m['min_dbfs_near_wrap'], -10)
+        # A cut that is not lined up, without the crossfade, jumps.
+        raw = pcm[start * 2:(end + 37) * 2]
+        self.assertGreater(el.seam(raw, 2, rate)['step_ratio'], 5)
+
+    def test_no_decoder(self):
+        real = el.shutil.which
+        try:
+            el.shutil.which = lambda _name: None
+            self.assertIsNone(el.decode_pcm(Path('x.mp3')))
+            self.assertIsNone(el.mono_pcm(Path('x.mp3')))
+        finally:
+            el.shutil.which = real
+
+    def loop_setup(self):
+        p = profile(cues={'hit': profile()['cues']['hit']}, loop=dict(profile()['loop'], rate=4000),
+                    music={'battle_bgm': profile()['music']['battle_bgm'], 'stage_bgm': {'sec': 66, 'loop': True, 'text': 'stage'}})
+        self.run_live(p, Fake())
+        # battle_bgm retires: its ledgered original stays in the cache.
+        p['retired'] = {'battle_bgm': dict(p['music'].pop('battle_bgm'), kind='music')}
+        self.assertTrue((self.cache / 'battle_bgm.mp3').is_file())
+        game, clips = self.tmp / 'game_audio', self.tmp / 'audio_clips.json'
+        (game / 'music').mkdir(parents=True)
+        (game / 'music/battle_bgm.mp3').write_bytes(b'old')
+        saved = []
+
+        def saver(wav, dst, frames):
+            saved.append((wav, frames))
+            dst.write_bytes(b'RSRC' + wav.read_bytes()[:64])
+            return {'format': 'qoa', 'godot': 'fake'}
+
+        return p, game, clips, saved, saver
+
+    def test_make_loops_and_install(self):
+        p, game, clips, saved, saver = self.loop_setup()
+        out = el.make_loops(p, cache=self.cache, work=self.work, game_audio=game,
+                            decoder=lambda path, rate, ch: (click_track(rate=4000), 'fake'), saver=saver)
+        lp = out['loops']['stage_bgm']
+        self.assertEqual(lp['source_sha256'], el.sha((self.cache / 'stage_bgm.mp3').read_bytes()))
+        self.assertEqual(lp['frames'], saved[0][1])
+        self.assertEqual(lp['sha256'], el.sha((game / 'music/stage_bgm.res').read_bytes()))
+        self.assertTrue(-12 <= lp['gain_db'] <= 6)
+        self.assertEqual(set(lp['seam']), {'before_dbfs', 'after_dbfs', 'step_ratio', 'min_dbfs_near_wrap', 'body_dbfs'})
+        self.assertIn('seam_reference', lp)
+        self.assertNotIn('hit', out['loops'])
+        self.assertTrue(el.verify(p, self.cache)['ok'], el.verify(p, self.cache))
+        res = el.install(p, False, self.cache, game, clips)
+        self.assertEqual(res['clips'], ['hit', 'stage_bgm'])      # the retired battle_bgm is not installed
+        doc = json.loads(clips.read_text())
+        self.assertEqual(doc['clips']['stage_bgm'], {'file': 'res://assets/audio/music/stage_bgm.res',
+                                                     'sha256': lp['sha256'], 'bytes': lp['bytes'], 'sec': lp['sec'],
+                                                     'loop': True, 'gain_db': lp['gain_db']})
+        self.assertFalse((game / 'music/stage_bgm.mp3').exists(), 'music ships as its loop, not the raw take')
+        self.assertFalse((game / 'music/battle_bgm.mp3').exists(), 'retired track removed from the game')
+        self.assertTrue((game / 'music/stage_bgm.res').is_file())
+        self.assertTrue(el.install(p, True, self.cache, game, clips)['ok'])
+        (game / 'music/stage_bgm.res').write_bytes(b'x')
+        self.assertTrue(any('stage_bgm.res' in x for x in el.install(p, True, self.cache, game, clips)['problems']))
+
+    def test_loop_from_another_take_is_stale(self):
+        p, game, clips, saved, saver = self.loop_setup()
+        el.make_loops(p, cache=self.cache, work=self.work, game_audio=game,
+                      decoder=lambda path, rate, ch: (click_track(rate=4000), 'fake'), saver=saver)
+        doc = json.loads((self.cache / 'loops.json').read_text())
+        doc['loops']['stage_bgm']['source_sha256'] = '0' * 64
+        (self.cache / 'loops.json').write_text(json.dumps(doc))
+        self.assertTrue(any('not the accepted original' in x for x in el.verify(p, self.cache)['problems']))
+        self.assertTrue(any('another take' in x for x in el.install(p, True, self.cache, game, clips)['problems']))
+
+
+class Rounds(Base):
+    def test_budget_counts_only_this_card(self):
+        p = profile(cues={'hit': profile()['cues']['hit']}, music={}, card='KES-C-49', legacy_card='KES-C-38',
+                    budget_usd=0.51, rounds={'KES-C-38': {'budget_usd': 15}, 'KES-C-49': {'budget_usd': 0.51}})
+        self.cache.mkdir(parents=True)
+        # An old round spent far more than this round's whole budget; its entries carry no card.
+        (self.cache / 'ledger.json').write_text(json.dumps({'schema': 1, 'entries': [
+            {'cue': 'old', 'status': 'ok', 'credits': 9000, 'cost_usd': 1.5}]}))
+        out = self.run_live(p, Fake())
+        self.assertEqual(out['cues'], {'hit': 'accepted'})
+        led = self.ledger()
+        self.assertEqual(led['entries'][-1]['card'], 'KES-C-49')
+        self.assertEqual(set(led['spent_by_card']), {'KES-C-38', 'KES-C-49'})
+        self.assertAlmostEqual(led['spent_by_card']['KES-C-38'], 1.5)
+        self.assertAlmostEqual(led['spent_usd'], 1.5 + 24 * 5 / 30000, places=6)
+        self.assertEqual(el.plan(p, ledger=el.Ledger(self.cache / 'ledger.json', p))['spent_usd'], round(24 * 5 / 30000, 6))
+        self.assertEqual(el.report(p, self.cache)['cues']['old']['card'], 'KES-C-38')
+        # verify holds each round to its own budget.
+        tight = dict(p, rounds={'KES-C-38': {'budget_usd': 1}, 'KES-C-49': {'budget_usd': 0.51}})
+        self.assertTrue(any('KES-C-38 spent' in x for x in el.verify(tight, self.cache)['problems']))
+        self.assertTrue(any('no round' in x for x in el.verify(dict(p, rounds={'KES-C-49': {'budget_usd': 1}}), self.cache)['problems']))
+
+    def test_card_cap_counts_only_this_card(self):
+        p = profile(cues={'hit': profile()['cues']['hit']}, music={}, card='KES-C-49', legacy_card='KES-C-38',
+                    max_credits=70)
+        self.cache.mkdir(parents=True)
+        (self.cache / 'ledger.json').write_text(json.dumps({'schema': 1, 'entries': [
+            {'cue': 'old', 'status': 'ok', 'credits': 9000, 'cost_usd': 0.01}]}))
+        self.assertEqual(self.run_live(p, Fake())['cues'], {'hit': 'accepted'})
+
+    def test_music_counter_read_again_until_it_moves(self):
+        p = profile(cues={}, music_counter_wait_s=[5, 15, 30])
+        fake = Fake(music_cost=0)
+        waits = []
+        reads = []
+        real = fake.__call__
+
+        def lagging(method, url, headers, body, timeout):
+            out = real(method, url, headers, body, timeout)
+            if url.endswith(el.SUB_PATH) and any(c[0] == 'POST' for c in fake.calls):
+                reads.append(1)
+                if len(reads) == 2:        # the counter catches up on the first re-read
+                    fake.count += 777
+                    out = real(method, url, headers, body, timeout)
+            return out
+
+        out = el.run_live(p, transport=lagging, sleep=waits.append, cache=self.cache, work=self.work, decoder=loud,
+                          env=self.env)
+        e = self.ledger()['entries'][0]
+        self.assertEqual((e['credits'], e['cost_basis']), (777, 'subscription delta'))
+        self.assertEqual(waits, [5])
+        self.assertEqual(out['cues'], {'battle_bgm': 'accepted'})
+
+
+class CommittedMusic(unittest.TestCase):
+    """KES-C-49: the three committed loops, their prompts and this round's spending."""
+
+    def test_three_tracks_prompts_and_spend(self):
+        p = el.load_profile()
+        self.assertEqual(set(p['music']), {'stage_bgm', 'boss_bgm', 'home_bgm'})
+        for cue, c in p['music'].items():
+            t = c['text'].lower()
+            self.assertIn('melody', t, cue)
+            self.assertIn('8-bit', t, cue)
+            self.assertIn('loop', t, cue)
+            self.assertTrue(c['loop'], cue)
+        self.assertIn('epic', p['music']['boss_bgm']['text'].lower())
+        led = el.Ledger(el.CACHE / 'ledger.json', p)
+        mine = [e for e in led.entries if e.get('card') == 'KES-C-49']
+        calls = [e for e in mine if e.get('status') in ('ok', 'http_error')]
+        self.assertTrue(calls)
+        for e in calls:
+            self.assertEqual(e['prompt'], p['music'][e['cue']]['text'], 'the ledger records the prompt sent')
+        self.assertLessEqual(led.spent('KES-C-49'), p['rounds']['KES-C-49']['budget_usd'])
+        self.assertLessEqual(led.credits('KES-C-49'), p['max_credits'])
+
+    def test_loops_line_up(self):
+        p = el.load_profile()
+        loops = el.load_loops()
+        self.assertEqual(set(loops), set(p['music']))
+        acc = el.accepted(el.Ledger(el.CACHE / 'ledger.json', p))
+        for cue, lp in loops.items():
+            self.assertEqual(lp['source_sha256'], acc[cue]['output_sha256'], cue)
+            self.assertGreaterEqual(lp['sec'], 30, cue)
+            beats = lp['body_beats'] / p['loop']['phrase_beats']
+            self.assertAlmostEqual(beats, round(beats), delta=0.02, msg=f'{cue}: whole phrases')
+            # Across the loop point the levels are those of the uncut original at the start point.
+            for k in ('before_dbfs', 'after_dbfs'):
+                self.assertAlmostEqual(lp['seam'][k], lp['seam_reference'][k], delta=1.0, msg=f'{cue} {k}')
+            self.assertGreater(lp['seam']['min_dbfs_near_wrap'], -40, cue)
+            self.assertEqual(lp['format'], 'qoa')
+        self.assertEqual(len({lp['sha256'] for lp in loops.values()}), 3)
 
 
 if __name__ == '__main__':
