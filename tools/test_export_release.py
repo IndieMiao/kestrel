@@ -10,7 +10,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 import export_android as ea
 import export_release as er
 
-V='0.2.0'   # KES-C-40 (0.1.0 was KES-C-27)
+V='0.3.0'   # KES-C-53 (0.2.0 was KES-C-40, 0.1.0 KES-C-27)
 ELF=b'\x7fELF\x02\x01\x01'+b'\0'*11+struct.pack('<H',0x3E)+b'\0'*44
 MACHO_ARM64=b'\xcf\xfa\xed\xfe'+struct.pack('<I',er.ARM64)+b'\0'*56
 MACHO_X86=b'\xcf\xfa\xed\xfe'+struct.pack('<I',0x01000007)+b'\0'*56
@@ -63,13 +63,14 @@ class ExportRelease(unittest.TestCase):
         self.assertEqual(mac['export/distribution_type'],'1')
         _,apk=ea.preset_section(self.presets,ea.PRESET)
         self.assertEqual(apk['package/unique_name'],'dev.kestrel.debug')
-        # KES-C-40: 0.2.0 installs over 0.1.0 (versionCode 1) as an upgrade, same package and debug signature.
-        self.assertGreaterEqual(int(apk['version/code']),2)
+        # KES-C-40: 0.2.0 installs over 0.1.0 (versionCode 1) as an upgrade, same package and debug signature;
+        # KES-C-53: 0.3.0 over 0.2.0 (versionCode 2).
+        self.assertGreaterEqual(int(apk['version/code']),3)
 
     def test_ui_shows_version(self):
         import json
         ui=json.loads((ea.game/'data'/'ui.json').read_text(encoding='utf-8'))
-        self.assertEqual(ui['text']['map_version']%V,'版本 0.2.0')
+        self.assertEqual(ui['text']['map_version']%V,'版本 0.3.0')
 
     def test_notes(self):
         # 0.1.0 (KES-C-27) keeps its codename notes.
@@ -82,10 +83,20 @@ class ExportRelease(unittest.TestCase):
             self.assertIn(n,text)
         # KES-C-40: 0.2.0 has no codename, Android only; the notes say what changed since 0.1.0, the known
         # problems, what was not tested, and that there are no desktop packages this time.
-        notes,code=er.release_notes(V)
+        notes,code=er.release_notes('0.2.0')
         self.assertEqual((notes.name,code),('0.2.0.md',''))
         text=notes.read_text(encoding='utf-8')
         for s in ('0.2.0','和 0.1.0 比','已知问题','没测的项目','本轮不出桌面包','允许安装未知来源应用','dev.kestrel.debug','KES-C-40','KES-C-41'):
+            self.assertIn(s,text)
+        self.assertIn(er.package_names('0.2.0')['android'],text)
+        # KES-C-53: 0.3.0, no codename, Android only; changes since 0.2.0 (KES-C-45..C-55), the known problems,
+        # what was not tested, and what is left for later (one life per hero, separate gear).
+        notes,code=er.release_notes(V)
+        self.assertEqual((notes.name,code),('0.3.0.md',''))
+        text=notes.read_text(encoding='utf-8')
+        for s in ('0.3.0','和 0.2.0 比','已知问题','没测的项目','本轮不出桌面包','允许安装未知来源应用','dev.kestrel.debug',
+                  'versionCode 3','KES-C-53','KES-C-45','KES-C-47','KES-C-48','KES-C-49','KES-C-50','KES-C-51','KES-C-52','KES-C-55',
+                  '每个英雄各一条血'):
             self.assertIn(s,text)
         self.assertIn(er.package_names(V)['android'],text)
 

@@ -1,6 +1,7 @@
 """KES-C-28: record the tour (1-1, a pre-battle team change, 1-2, 1-3) on a virtual screen; KES-C-30 field gameplay;
 KES-C-40 final cut: 1-3 lost once without dodging (the squad's death), retried with dodging through every boss
-phase to the boss's death show, then a labelled full-field effects showcase.
+phase to the boss's death show, then a labelled full-field effects showcase. KES-C-53 (0.3.0): the tour starts on
+home, unlocks the second hero slot, and the winning 1-3 must show the boss walking (boss_moves >= 1).
 
     python3 tools/record_tour.py                 # -> build/tour/kestrel-tour.mp4 and a JSON report
     python3 tools/record_tour.py --check         # preflight only, list what this machine is missing
@@ -109,6 +110,9 @@ def parse_log(text):
         raise SystemExit('the first 1-3 run must end with the squad wiped out: %r'%runs[2])
     if int(field(runs[3],'phases') or 0)<3 or field(runs[3],'death_show')!='yes':
         raise SystemExit('the second 1-3 run must show all three boss phases and the death show: %r'%runs[3])
+    # KES-C-53: the 0.3.0 tour must show the boss walking its route (KES-C-51) in the winning 1-3.
+    if int(field(runs[3],'boss_moves') or 0)<1:
+        raise SystemExit('the second 1-3 run must show the boss walking (boss_moves >= 1): %r'%runs[3])
     if not re.search(r'^TOUR steps .*\bteam\b.*\bstart\b.*\bretry\b.*\bshowcase$',text,re.M):
         raise SystemExit('tour steps miss the team change, the 1-3 retry or the showcase')
     show=re.search(r'^TOUR_SHOWCASE .*\bfx_max=(\d+)',text,re.M)
