@@ -74,6 +74,18 @@ static func stripes(poly: PackedVector2Array, spacing: float) -> Array:
         k += step
     return out
 
+# KES-C-31: stripe segments with the parts inside any hole polygon cut away (barrage safe circles).
+static func cut(segments: Array, holes: Array) -> Array:
+    var out := segments
+    for hole in holes:
+        var next: Array = []
+        for seg in out:
+            for piece in Geometry2D.clip_polyline_with_polygon(PackedVector2Array(seg), hole):
+                if piece.size() >= 2:
+                    next.append(piece)
+        out = next
+    return out
+
 # Small kite shield polygon around p, pointing along dir (screen).
 static func kite(p: Vector2, dir: Vector2, s: float) -> PackedVector2Array:
     var d := dir.normalized() if dir != Vector2.ZERO else Vector2.UP

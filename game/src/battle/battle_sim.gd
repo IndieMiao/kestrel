@@ -34,6 +34,19 @@ extends "res://src/battle/squad_sim.gd"
 # with the rescue talent and the second one offers the wave choice. Without "field" the
 # K03 timed waves below still run (mechanics tests build their own enemies that way).
 #
+# KES-C-31 boss kit (field.boss.kit -> battle.json boss_kits): the field boss casts a
+# rotation of red-warned skills while a hero is within kit.reach: slam (circle on the
+# nearest hero's foot), summon (a circle under every hero, minions climb out where they
+# land), barrage (the whole field except a few safe circles) and sweep (a fan of lines from
+# the boss toward the nearest hero); "trial" in the rotation is the K05b rivet trial, the
+# weak point that breaks into a stun. Every skill locks its area when the warning starts and
+# checks hero feet when it lands, so walking out (or into a safe circle) dodges it. Phases
+# by HP ratio (kit.phases[i].below) swap the rotation, the rest between skills and skill
+# overrides; crossing one cancels the boss's open warning (not a trial), the boss roars for
+# roar_sec and the view shows a banner. The boss's death plays kit.death_sec of death show
+# (the other enemies scatter, nothing spawns or hurts) before the victory; time and the
+# time star count up to the killing blow.
+#
 # Step order (docs/02 "伤害和反馈"): input -> spawn -> rally, enemy and hero movement
 # -> barrel proximity -> timed attacks resolve in one batch -> assists dispatched once
 # -> cleanup deaths and loot -> outcome. Last kill and team death on the same tick is a
@@ -94,6 +107,9 @@ var field_cursor := 0        # next grid spot to try
 var field_slots: Array = []  # Vector2 spawn spots
 var boss_id := -1
 var boss_dead := false
+var kit := {}                # KES-C-31 boss kit of the field boss (empty: plain unit rules)
+var boss_death := {}         # death show {p, unit, start_tick, end_tick} once the kit boss falls
+var goal_tick := -1          # tick the stage goal was met (the fight time; the show runs after)
 
 # content: Content.load_all() dictionary (or empty for the default). stage_id picks the stage.
 # options: gear (Array of equipped gear IDs), gear_q ({id: quality}, C-33), talents ({id: rank}), first_clear (bool),
@@ -151,6 +167,11 @@ func reset():
     field_cursor = 0
     boss_id = -1
     boss_dead = false
+    boss_death = {}
+    goal_tick = -1
+    var bk := str(field.get("boss", {}).get("kit", ""))
+    kit = bcfg.get("boss_kits", {}).get(bk, {}) if bk != "" else {}
+    assert(bk == "" or not kit.is_empty(), "unknown boss kit " + bk)
     field_slots = Content.field_slots(bcfg) if not field.is_empty() else []
     for i in range(field.get("milestones", []).size()):
         # Field mode: wave i is the i-th kill milestone (no timed spawn of its own).
@@ -293,9 +314,12 @@ func call_next_wave() -> bool:
     emit("next_wave", {"wave": w.index, "shift": shift})
     return true
 
-# Voluntary exit counts as a defeat (confirmation is the UI's job).
+# Voluntary exit counts as a defeat (confirmation is the UI's job), except during a boss
+# death show, where the fight is already won.
 func quit_battle():
-    if outcome == "":
+    if outcome == "" and boss_dying():
+        _finish("victory", "clear")    # KES-C-31: the boss is already down; skipping its show keeps the win
+    elif outcome == "":
         _finish("defeat", "quit")
 
 func _next_wave():
@@ -361,6 +385,8 @@ func _spawn_field():
                 m.hp = float(b.hp)          # field boss toughness of this stage
                 m.max_hp = m.hp
             boss_id = m.id
+            if not kit.is_empty():
+                m.merge({"phase": 0, "rot": 0, "roar": 0, "casts": {}, "phase_tick": -1}, true)
             mobs.append(m)
             emit("spawn", {"target": m.id, "unit": m.unit, "wave": -1, "pos": m.p, "boss": true})
         for k in range(int(field.initial)):
@@ -368,7 +394,7 @@ func _spawn_field():
                 break
         field_next = tick_count + ticks(float(field.respawn_sec))
         return
-    if tick_count < field_next:
+    if tick_count < field_next or boss_dead:
         return
     if _field_alive() < int(field.cap) and _field_one():
         field_next = tick_count + ticks(float(field.respawn_sec))
@@ -447,8 +473,11 @@ func _move_mobs():
             # K05b boss stun: no movement, no attacks; the attack cycle restarts afterwards.
             m.stun -= 1
             if m.stun == 0:
-                m.cd = ticks(u.cd)
+                m.cd = _rest_ticks(m)
                 emit("stun_end", {"target": m.id, "unit": m.unit})
+            continue
+        if m.id == boss_id and not kit.is_empty():
+            _boss_think(m)
             continue
         if m.tell != null or m.charge != null or m.trial != null:
             continue
@@ -541,7 +570,7 @@ func _advance_trial(m: Dictionary, u: Dictionary):
             _team_damage(m, tr.fail, true)
             m.tell = null
             m.trial = null
-            m.cd = ticks(u.cd)
+            m.cd = _rest_ticks(m)
             emit("trial_end", {"target": m.id, "unit": m.unit, "result": "timeout"})
         return
     var left := 0
@@ -563,6 +592,170 @@ func _advance_trial(m: Dictionary, u: Dictionary):
             "end_tick": tick_count + ticks(t.fail_tell), "damage": int(t.fail_hit), "trial": true}
         _set_tell(m, tr.fail)
 
+# ---- KES-C-31 boss kit: skill rotation, phases, death show ----
+
+# Rest after an attack resolves: the boss kit's phase rest, else the unit's cooldown.
+func _rest_ticks(m: Dictionary) -> int:
+    if m.id == boss_id and not kit.is_empty():
+        return ticks(float(_phase(m).rest))
+    return ticks(unit(m).cd)
+
+func _phase(m: Dictionary) -> Dictionary:
+    return kit.phases[int(m.phase)]
+
+# Skill settings: the kit's, with the current phase's overrides on top.
+func _kit_skill(m: Dictionary, sid: String) -> Dictionary:
+    var sk: Dictionary = kit.skills[sid].duplicate(true)
+    sk.merge(_phase(m).get("skills", {}).get(sid, {}), true)
+    return sk
+
+func _boss_think(m: Dictionary):
+    if m.roar > 0:
+        m.roar -= 1
+        return
+    if m.tell != null or m.trial != null:
+        return
+    var h := _nearest_hero(m.p)
+    if h.p != m.p:
+        m.facing = (h.p - m.p).normalized()
+    if m.cd > 0 or m.p.distance_to(h.p) > float(kit.reach) + 0.001:
+        return
+    var rot: Array = _phase(m).rotation
+    var sid := str(rot[int(m.rot) % rot.size()])
+    m.rot += 1
+    if sid == "trial":
+        _start_trial(m, unit(m))
+        return
+    var sk := _kit_skill(m, sid)
+    var n := int(m.casts.get(sid, 0))
+    m.casts[sid] = n + 1
+    var tell := {"attack_id": "%d:%d:%s" % [m.id, tick_count, sid], "skill": sid, "start_tick": tick_count,
+        "end_tick": tick_count + ticks(float(sk.tell)), "damage": int(sk.hit), "phase": int(m.phase)}
+    match sid:
+        "slam":
+            tell.merge({"shape": "circle", "center": h.p, "radius": float(sk.radius)})
+        "summon":
+            var parts: Array = []
+            for x in heroes:
+                parts.append({"shape": "circle", "center": x.p, "radius": float(sk.radius)})
+            tell.merge({"shape": "multi", "parts": parts})
+        "barrage":
+            var sets: Array = sk.safe_sets
+            var safe: Array = []
+            for q in sets[n % sets.size()]:
+                safe.append({"center": pair(q), "radius": float(sk.safe_radius)})
+            tell.merge({"shape": "field", "safe": safe})
+        "sweep":
+            var dir: Vector2 = m.facing
+            var count := int(sk.lines)
+            var parts: Array = []
+            for k in range(count):
+                var a := deg_to_rad(float(sk.spread_deg)) * (k - (count - 1) * 0.5)
+                var d := dir.rotated(a)
+                parts.append({"shape": "line", "from": m.p, "dir": d, "to": m.p + d * float(sk.length),
+                    "half_width": float(sk.width) * 0.5})
+            tell.merge({"shape": "multi", "parts": parts})
+        _:
+            assert(false, "unknown boss skill " + sid)
+    _set_tell(m, tell)
+
+# True when ground point p is inside the warned area.
+static func in_danger(w: Dictionary, p: Vector2) -> bool:
+    match str(w.shape):
+        "circle":
+            return p.distance_to(w.center) <= float(w.radius)
+        "line":
+            return _seg_dist(p, w.from, w.to) <= float(w.half_width)
+        "field":
+            for z in w.get("safe", []):
+                if p.distance_to(z.center) <= float(z.radius):
+                    return false
+            return true
+        "multi":
+            for part in w.parts:
+                if in_danger(part, p):
+                    return true
+    return false
+
+func _boss_resolve(m: Dictionary):
+    var tell: Dictionary = m.tell
+    var hit := false
+    for h in heroes:
+        if in_danger(tell, h.p):
+            hit = true
+    _team_damage(m, tell, hit)
+    m.tell = null
+    var sid := str(tell.skill)
+    var parts: Array = tell.parts if tell.shape == "multi" else ([tell] if tell.shape != "field" else [])
+    emit("boss_" + sid, {"target": m.id, "unit": m.unit, "attack_id": tell.attack_id, "hit": hit,
+        "pos": tell.get("center", m.p), "shape": tell.shape,
+        "parts": parts.map(func(x): return {"shape": x.shape, "center": x.get("center", Vector2.ZERO),
+            "radius": float(x.get("radius", 0.0)), "from": x.get("from", Vector2.ZERO), "to": x.get("to", Vector2.ZERO),
+            "half_width": float(x.get("half_width", 0.0))})})
+    if sid == "summon":
+        var sk := _kit_skill(m, sid)
+        for part in tell.parts:
+            var c := _clamp_edge(part.center)
+            var x := _make_enemy(str(sk.unit), c, -1)
+            mobs.append(x)
+            emit("spawn", {"target": x.id, "unit": x.unit, "wave": -1, "pos": x.p, "summoned": true})
+    if sid == "aftershock":
+        return      # the rest already runs from the slam it follows
+    m.cd = _rest_ticks(m)
+    if sid == "slam" and _phase(m).get("aftershock", false):
+        var a := _kit_skill(m, "aftershock")
+        _set_tell(m, {"attack_id": tell.attack_id + ":after", "skill": "aftershock", "shape": "circle",
+            "center": tell.center, "radius": tell.radius, "start_tick": tick_count,
+            "end_tick": tick_count + ticks(float(a.tell)), "damage": roundi(float(tell.damage) * float(a.ratio)),
+            "aftershock": true, "phase": int(m.phase)})
+
+# HP at or under a later phase's ratio: switch to the deepest such phase at once. The open
+# warning (not a rivet trial) is called off, the boss roars and then opens the new rotation.
+func _boss_phase_check():
+    if kit.is_empty():
+        return
+    var m = find_mob(boss_id)
+    if m == null or m.hp <= 0:
+        return
+    var next := int(m.phase)
+    for i in range(int(m.phase) + 1, kit.phases.size()):
+        if float(m.hp) <= float(m.max_hp) * float(kit.phases[i].below) + 0.000001:
+            next = i
+    if next == int(m.phase):
+        return
+    m.phase = next
+    m.rot = 0
+    m.phase_tick = tick_count
+    if m.tell != null and m.trial == null:
+        emit("boss_cancel", {"target": m.id, "attack_id": m.tell.attack_id})
+        m.tell = null
+    m.roar = ticks(float(kit.roar_sec))
+    m.cd = 0
+    emit("boss_phase", {"target": m.id, "unit": m.unit, "phase": next, "end_tick": tick_count + ticks(float(kit.banner_sec))})
+
+# The kit boss falls: death show for death_sec; every other enemy scatters (no kill, no
+# gold), warnings and spawns stop, so nothing can hurt the team before the victory.
+func _start_boss_death(m: Dictionary):
+    boss_death = {"p": m.p, "unit": m.unit, "phase": int(m.get("phase", 0)), "start_tick": tick_count,
+        "end_tick": tick_count + ticks(float(kit.death_sec))}
+    emit("boss_death", {"target": m.id, "unit": m.unit, "pos": m.p, "end_tick": boss_death.end_tick})
+
+# After this tick's kills are counted: the enemies still standing leave the field.
+func _scatter():
+    boss_death.scattered = true
+    for i in range(mobs.size() - 1, -1, -1):
+        var x: Dictionary = mobs[i]
+        if x.hp <= 0:
+            continue
+        emit("scatter", {"target": x.id, "unit": x.unit, "pos": x.p})
+        mobs.remove_at(i)
+        for h in heroes:
+            if h.target == x.id:
+                _drop_target(h, "dead")
+    for p in pending:
+        emit("scatter", {"target": p.enemy.id, "unit": p.enemy.unit, "pos": p.enemy.p})
+    pending.clear()
+
 # Active telegraphs for the view: copies of each enemy tell (fixed landing spots).
 func warnings() -> Array:
     var out: Array = []
@@ -570,7 +763,15 @@ func warnings() -> Array:
         if m.tell != null:
             var w: Dictionary = m.tell.duplicate()
             w.merge({"enemy": m.id, "unit": m.unit}, true)
-            out.append(w)
+            if w.shape == "multi":
+                # KES-C-31: one attack, several areas; each part is drawn like its own warning.
+                for part in w.parts:
+                    var pw: Dictionary = w.duplicate()
+                    pw.erase("parts")
+                    pw.merge(part, true)
+                    out.append(pw)
+            else:
+                out.append(w)
     for p in pending:
         out.append({"shape": "spawn", "center": p.enemy.p, "radius": float(bcfg.spawn_safe_dist),
             "end_tick": p.activate_tick, "enemy": p.enemy.id, "unit": p.enemy.unit})
@@ -639,6 +840,7 @@ func _attacks():
     var applied := _apply(hits)
     _dispatch_assists(applied)
     _expire_shields()
+    _boss_phase_check()
 
 func _normal_attacks(hits: Array):
     for h in heroes:
@@ -900,6 +1102,10 @@ func _enemy_attacks():
         var u := unit(m)
         if m.trial != null:
             _advance_trial(m, u)
+            continue
+        if m.id == boss_id and not kit.is_empty():
+            if m.tell != null and tick_count >= m.tell.end_tick:
+                _boss_resolve(m)
             continue
         if m.charge != null:
             _advance_charge(m, u)
@@ -1216,6 +1422,9 @@ func _cleanup():
                 _drop_target(h, "dead")
         if m.id == boss_id:
             boss_dead = true
+            goal_tick = tick_count
+            if not kit.is_empty():
+                _start_boss_death(m)
         if m.wave < 0:
             # Field mode: milestones count kills, in order.
             for w in waves:
@@ -1226,6 +1435,8 @@ func _cleanup():
         w.alive -= 1
         if w.alive == 0 and not w.cleared:
             _clear_wave(w)
+    if not boss_death.is_empty() and not boss_death.get("scattered", false):
+        _scatter()
     if mobs.is_empty() and pending.is_empty():
         if clear_since < 0:
             clear_since = tick_count
@@ -1242,7 +1453,7 @@ func _clear_wave(w: Dictionary):
         var before := team_hp
         team_hp = mini(max_hp, team_hp + int(mods.wave_heal))
         emit("heal", {"amount": team_hp - before, "hp": team_hp, "wave": w.index})
-    if w.index + 1 == int(bcfg.wave_choice.after_wave) and choice == "":
+    if w.index + 1 == int(bcfg.wave_choice.after_wave) and choice == "" and boss_death.is_empty():
         choice_pending = true
     if w.pattern == "field" and w.index + 1 < waves.size():
         waves[w.index + 1].spawned = true      # the next milestone is now the one in play
@@ -1279,8 +1490,16 @@ func goal_met() -> bool:
         return boss_dead
     return goal_cfg.has("kills") and kills >= int(goal_cfg.kills)
 
+# KES-C-31: true while the kit boss's death show runs (the victory follows it).
+func boss_dying() -> bool:
+    return not boss_death.is_empty() and outcome == "" and tick_count < int(boss_death.end_tick)
+
 func _outcome():
     if not field.is_empty():
+        if goal_met() and goal_tick < 0:
+            goal_tick = tick_count
+        if boss_dying():
+            return
         if goal_met():
             _finish("victory", "clear")
         elif team_hp <= 0:
@@ -1327,14 +1546,18 @@ func stars() -> Dictionary:
     var c: Dictionary = data.progression.stage_stars
     var win := outcome == "victory"
     return {"clear": win, "hp": win and team_hp >= float(max_hp) * float(c.hp_ratio) - 0.000001,
-        "time": win and tick_count <= ticks(star_time())}
+        "time": win and fight_ticks() <= ticks(star_time())}
+
+# Battle time: up to the tick the goal was met (a boss death show runs after it).
+func fight_ticks() -> int:
+    return goal_tick if goal_tick >= 0 and outcome == "victory" else tick_count
 
 # Time star threshold: the stage's own star_time (KES-C-30 field stages) or stage_stars.time_sec.
 func star_time() -> float:
     return float(stage.get("star_time", data.progression.stage_stars.time_sec))
 
 func result() -> Dictionary:
-    return {"stage": stage.id, "team": team.duplicate(true), "outcome": outcome, "reason": end_reason, "ticks": tick_count,
-        "time": time_sec(), "hp": team_hp, "kills": kills, "gold": gold(), "xp": xp,
+    return {"stage": stage.id, "team": team.duplicate(true), "outcome": outcome, "reason": end_reason, "ticks": fight_ticks(),
+        "time": float(fight_ticks()) / hz, "hp": team_hp, "kills": kills, "gold": gold(), "xp": xp,
         "waves_cleared": waves.filter(func(w): return w.cleared).size(), "first_clear": first_clear_reward,
         "choice": choice, "stars": stars(), "drops": drops()}

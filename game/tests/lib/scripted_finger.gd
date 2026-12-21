@@ -1,11 +1,21 @@
 extends RefCounted
 # Scripted 1-1 finger shared by K03 runs and K04 regressions: one decision per tick from
 # the visible state (positions, telegraphs). Walks into enemies, dodges red telegraphs,
-# flanks guards, uses the barrel and (optionally) calls the next wave.
+# flanks guards, uses the barrel and (optionally) calls the next wave. On a stage with a
+# boss kit (KES-C-31) it hands over to tests/lib/boss_finger.gd.
+const BossFinger = preload("res://tests/lib/boss_finger.gd")
 
 static func active(s, call_waves := true):
     if call_waves and s.can_call_next_wave():
         s.call_next_wave()
+    if not s.kit.is_empty():
+        # KES-C-31: against a boss kit, the boss-aware finger (dodge skills, break rivets).
+        var g = BossFinger.dodge(s)
+        if g == null:
+            s.release()
+        else:
+            s.set_goal(g)
+        return
     # 1. Dodge: any hero foot inside (or near) a red telegraph -> push the rally point away.
     var push := Vector2.ZERO
     for w in s.warnings():
