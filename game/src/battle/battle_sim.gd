@@ -47,6 +47,14 @@ extends "res://src/battle/squad_sim.gd"
 # (the other enemies scatter, nothing spawns or hurts) before the victory; time and the
 # time star count up to the killing blow.
 #
+# KES-C-51 boss walk (kit.move + field.boss.path): the kit boss starts on path[0] and, after
+# every move.every casts (trial included), walks to the next path point in order (never
+# toward a hero). It only sets off with no warning or trial open: move.tell seconds of
+# "boss_move" hint (the view draws the route and the spot), then move.speed u/s to the spot
+# ("boss_arrive"); it casts nothing on the way, so skill warnings are never cut or moved.
+# A roar or frost pauses the walk. Field spawn spots within move.clear of the route are left
+# out so the boss never walks through the rank and file.
+#
 # KES-C-39 per-stage tuning: field.scale {hp, hit} multiplies the HP and the hits of the
 # stage's field enemies (boss summons included, the boss itself not: its HP is field.boss.hp
 # and its skills come from its kit); stage "pay" {kill, wave, win, xp} overrides the
@@ -128,6 +136,7 @@ var boss_id := -1
 var boss_dead := false
 var kit := {}                # KES-C-31 boss kit of the field boss (empty: plain unit rules)
 var boss_death := {}         # death show {p, unit, start_tick, end_tick} once the kit boss falls
+var boss_path: Array = []    # KES-C-51 Vector2 points the kit boss walks between (empty: it stands)
 var goal_tick := -1          # tick the stage goal was met (the fight time; the show runs after)
 var up := {}                 # KES-C-32 run upgrades state (Upgrades.reset)
 var _cfg_base := {}          # follow config before upgrades changed radius or speed
@@ -200,6 +209,14 @@ func reset():
     kit = bcfg.get("boss_kits", {}).get(bk, {}) if bk != "" else {}
     assert(bk == "" or not kit.is_empty(), "unknown boss kit " + bk)
     field_slots = Content.field_slots(bcfg) if not field.is_empty() else []
+    boss_path = []
+    if kit.has("move"):
+        for q in field.boss.get("path", []):
+            boss_path.append(pair(q))
+        if boss_path.size() >= 2:
+            field_slots = field_slots.filter(func(q): return path_dist(q) >= float(kit.move.clear))
+        else:
+            boss_path = []
     _setup_pace()
     for i in range(field.get("milestones", []).size()):
         # Field mode: wave i is the i-th kill milestone (no timed spawn of its own).
@@ -448,7 +465,8 @@ func _spawn_field():
             m.hit_mult = float(b.get("hit", 1.0))   # KES-C-39: the boss's own scale (field.scale is for the rank and file)
             boss_id = m.id
             if not kit.is_empty():
-                m.merge({"phase": 0, "rot": 0, "roar": 0, "casts": {}, "phase_tick": -1}, true)
+                m.merge({"phase": 0, "rot": 0, "roar": 0, "casts": {}, "phase_tick": -1,
+                    "move": null, "leg": 0, "since_move": 0}, true)
             mobs.append(m)
             emit("spawn", {"target": m.id, "unit": m.unit, "wave": -1, "pos": m.p, "boss": true})
         for k in range(int(field.initial)):
@@ -699,7 +717,13 @@ func _boss_think(m: Dictionary):
     if m.roar > 0:
         m.roar -= 1
         return
+    if m.move != null:
+        _boss_walk(m)
+        return
     if m.tell != null or m.trial != null:
+        return
+    if not boss_path.is_empty() and int(m.since_move) >= int(kit.move.every):
+        _boss_set_off(m)
         return
     var h := _nearest_hero(m.p)
     if h.p != m.p:
@@ -709,6 +733,7 @@ func _boss_think(m: Dictionary):
     var rot: Array = _phase(m).rotation
     var sid := str(rot[int(m.rot) % rot.size()])
     m.rot += 1
+    m.since_move += 1
     if sid == "trial":
         _start_trial(m, unit(m))
         return
@@ -744,6 +769,32 @@ func _boss_think(m: Dictionary):
         _:
             assert(false, "unknown boss skill " + sid)
     _set_tell(m, tell)
+
+# KES-C-51: the next path point in order (not toward a hero), after move.tell of hint.
+func _boss_set_off(m: Dictionary):
+    m.since_move = 0
+    m.leg = (int(m.leg) + 1) % boss_path.size()
+    var to: Vector2 = boss_path[m.leg]
+    m.move = {"from": m.p, "to": to, "start_tick": tick_count,
+        "go_tick": tick_count + ticks(float(kit.move.tell) * pace_of("boss_tell"))}
+    emit("boss_move", {"target": m.id, "unit": m.unit, "from": m.p, "to": to, "end_tick": m.move.go_tick})
+
+func _boss_walk(m: Dictionary):
+    if tick_count < int(m.move.go_tick):
+        return
+    var to: Vector2 = m.move.to
+    m.p = m.p.move_toward(to, float(kit.move.speed) * dt)
+    if m.p.distance_to(to) < 0.001:
+        m.p = to
+        m.move = null
+        emit("boss_arrive", {"target": m.id, "unit": m.unit, "pos": to})
+
+# Distance from p to the boss route (closed loop through boss_path).
+func path_dist(p: Vector2) -> float:
+    var best := INF
+    for i in range(boss_path.size()):
+        best = minf(best, _seg_dist(p, boss_path[i], boss_path[(i + 1) % boss_path.size()]))
+    return best
 
 # True when ground point p is inside the warned area.
 static func in_danger(w: Dictionary, p: Vector2) -> bool:

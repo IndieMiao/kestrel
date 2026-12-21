@@ -5,7 +5,8 @@ extends RefCounted
 #          never go for the rivets.
 #   dodge  走位躲技能: leave every red area for the nearest spot where all three hero slots
 #          are clear (a barrage's safe circle counts as clear), break the rivets during a
-#          trial, otherwise go back under the boss.
+#          trial (then only the boss's own warnings are dodged), otherwise go back under the
+#          boss.
 # The stand spot is boss + STAND: close enough for every hero to reach the boss.
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const Ground = preload("res://src/battle/ground.gd")
@@ -36,14 +37,18 @@ static func point_hit(ws: Array, p: Vector2) -> bool:
     return false
 
 # Where a hero ends up if the rally point goes to c: a hero locked on an enemy that stays
-# inside the circle (R + lock_extra) keeps fighting where it stands; the others fall back to
-# their slots around c.
+# inside the circle (R + lock_extra) keeps fighting: a melee hero where it stands, a ranged
+# one drifts toward its slot as far as its range allows (KES-C-51, squad_sim ATTACK); the
+# others fall back to their slots around c.
 static func predict(s, h: Dictionary, c: Vector2) -> Vector2:
+    var slot: Vector2 = c + s.pair(h.stats.offset)
     if h.target != s.NO_TARGET and not h.returning:
         var m = s.find_mob(h.target)
         if m != null and m.p.distance_to(c) <= float(s.cfg.radius) + float(s.cfg.lock_extra):
-            return h.p
-    return c + s.pair(h.stats.offset)
+            if h.stats.melee:
+                return h.p
+            return m.p + (slot - m.p).limit_length(float(h.stats.range))
+    return slot
 
 # Heroes (predicted for rally point c) inside a threat.
 static func exposure(s, ws: Array, c: Vector2) -> int:
@@ -71,10 +76,13 @@ static func escape(s, ws: Array):
     if memo.get("key", "") == key and exposure(s, ws, memo.goal) == 0:
         return memo.goal
     var home = stand(s)
+    var left: int = ws.map(func(w): return int(w.end_tick)).min() - s.tick_count
     for r in RINGS:
         for k in range(DIRS if r > 0.0 else 1):
             var c := clamp_center(s, s.center + Vector2.RIGHT.rotated(TAU * k / DIRS) * r)
             var score := float(exposure(s, ws, c)) * 10000.0 + c.distance_to(s.center)
+            if late(s, c, left):
+                score += 10000.0 * s.heroes.size()    # KES-C-51: a spot no hero reaches in time is no escape
             if home != null:
                 score += 0.15 * c.distance_to(home)
             if score < best_score:
@@ -82,6 +90,13 @@ static func escape(s, ws: Array):
                 best_score = score
     s.set_meta("boss_finger", {"key": key, "goal": best})
     return best
+
+# True when some hero cannot walk to where it would stand for rally point c within `left` ticks.
+static func late(s, c: Vector2, left: int) -> bool:
+    for h in s.heroes:
+        if h.p.distance_to(predict(s, h, c)) / float(h.stats.speed) * s.hz > left:
+            return true
+    return false
 
 static func rivet(s):
     var b = boss(s)
@@ -95,9 +110,12 @@ static func rivet(s):
 
 static func dodge(s, seen := 0):
     var ws := threats(s, seen)
+    var g = rivet(s)
+    if g != null:
+        # KES-C-51: during a trial only the boss's own warnings are worth leaving the rivets for.
+        ws = ws.filter(func(w): return w.get("enemy", -1) == s.boss_id)
     if not ws.is_empty():
         return escape(s, ws)
-    var g = rivet(s)
     if g != null:
         return g
     return stand(s)
