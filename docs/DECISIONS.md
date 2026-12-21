@@ -141,5 +141,11 @@
 | C-27 | macOS 预设用 Godot 内置 ad-hoc 签名（codesign/codesign=1），不配证书、不公证；只出 arm64 | Apple 芯片拒绝启动完全未签名的 arm64 程序，ad-hoc 签名不用证书、不涉及 Apple 账号，符合“不签名不公证”的本意；卡片只要求 Apple 芯片 | 要给别人用时另开卡做证书签名与公证 |
 | C-27 | 桌面包用 --export-release（发布模板），Android 沿用 export_android.py 的 --export-debug 调试包；三个包都从 `git archive <提交>` 解出的 game/ 导出，不读工作区 | 卡片要求“同一个提交”；工作区未提交的改动不会混进包里 | — |
 | C-27 | Linux 包打成 tar.gz（保留可执行权限），顶层目录 kestrel-0.1.0-linux-x86_64，内含 Kestrel.x86_64 与 Kestrel.pck 两个文件（不嵌入 pck，和既有 Linux 预设一致） | zip 在 Linux 上解压常丢执行位 | — |
+| C-36 | 老派像素样品用独立工具 tools/pixelart.py 与配置 art/pixelart.json（接口、重试、价格沿用 art/pixellab.json），账本另开 art/source/pixelart/ledger.json；不改 tools/pixellab.py 的 80→96 流程 | 样品只要基准图 + 单向动画，不需要八向旋转与 96 格合同；分开记账便于对照 Q-34 的本卡上限 | 所有者选定颗粒度、全量出图时把尺寸规则并进正式流程 |
+| C-36 | 固定调色板 kestrel32：本项目自定的 32 色（灰阶 5、肤色与棕 5、红 4、橙黄 4、绿 4、青 3、蓝 4、紫 3），在 CIE Lab 里就近换色；透明度按 128 切成 0 或 255，不留半透明 | 卡片“约 32 色固定调色板”；本地换色免费、可重复，不用付费的 reduce-colors 接口；不照搬第三方色板 | 看图觉得某类颜色不够（例如皮肤、金属）时增删颜色，并重新 process |
+| C-36 | 对照图按同一屏幕尺寸比较：32 像素 ×3、24 像素 ×4，都是 96 像素见方，与现在 sprites.json scale 1 下 96 像素的英雄一样大；最近邻放大 | 所有者要比的是颗粒粗细，不是角色大小 | — |
+| C-36 | 样品阶段工具上限 1 美元（phases.sample.cap_usd），调用前先查 GET /balance（免费）够不够预估；看图退回的样品整套重出（`--redo`），旧的原件与账目保留 | 记忆 art/character-sprites 第 4 条“调用前先算已花加本次预估”；样品只需约 0.3 美元 | 全量出图另设阶段上限（不超过 Q-34 的 30 美元） |
+| C-36 | 对照图（PNG、GIF）写到 art/work/pixelart，只作卡片附件、不入库；入库的是原件、处理后的帧、清单、账本和 hashes.json | 沿用 K01b“对照图只作卡片附件”；图可由 `pixelart.py sheet` 从入库原件重建 | — |
+| C-36 | GIF 由工具自带的标准库编码器生成（全局调色板、LZW）；测试里用独立解码器逐像素核对，macOS 上再用系统 sips 解第一帧比对 | 机器上没有 PIL、ffmpeg；对照动画要让所有者看到待机和跑动 | 有 ffmpeg 时可改出 mp4 |
 
 待确认的经营事项：首发地区、设备下限、单批生成额度、动态立绘许可与商业版本日历。开发默认离线与虚拟券，不因这些事项阻塞核心玩法。

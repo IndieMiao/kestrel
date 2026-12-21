@@ -1,0 +1,188 @@
+{
+ "runs": [
+  {
+   "mode": "live",
+   "phase": "sample",
+   "started_at": "2026-12-21T02:52:18Z",
+   "key_source": "default file ~/.config/kestrel/pixellab-api-key",
+   "samples": [
+    "bruno.32",
+    "bruno.24",
+    "penny.32",
+    "penny.24",
+    "goblin.32",
+    "goblin.24",
+    "guard.32",
+    "guard.24",
+    "archer.32",
+    "archer.24"
+   ],
+   "apicheck": {
+    "mode": "public_spec",
+    "provider_requests": 0,
+    "spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+    "ok": true,
+    "problems": []
+   },
+   "estimate_usd": 0.3302,
+   "balance_before": {
+    "credits_usd": 2.1651182876163,
+    "subscription": {
+     "status": "active",
+     "plan": "Tier 1: Pixel Apprentice",
+     "generations": 2000.0,
+     "total": 2000.0
+    }
+   },
+   "status": "done",
+   "done": [
+    "archer.24",
+    "archer.32",
+    "bruno.24",
+    "bruno.32",
+    "goblin.24",
+    "goblin.32",
+    "guard.24",
+    "guard.32",
+    "penny.24",
+    "penny.32"
+   ],
+   "row_errors": null,
+   "error": null,
+   "balance_after": {
+    "credits_usd": 2.1651182876163,
+    "subscription": {
+     "status": "active",
+     "plan": "Tier 1: Pixel Apprentice",
+     "generations": 1976.0,
+     "total": 2000.0
+    }
+   },
+   "finished_at": "2026-12-21T02:55:00Z",
+   "elapsed_s": 161.6,
+   "provider_requests": 110,
+   "phase_spent_usd": 0.192,
+   "spent_usd_total": 0.192
+  },
+  {
+   "mode": "live",
+   "phase": "sample",
+   "started_at": "2026-12-21T02:56:14Z",
+   "key_source": "default file ~/.config/kestrel/pixellab-api-key",
+   "samples": [
+    "bruno.32",
+    "bruno.24",
+    "penny.32",
+    "penny.24",
+    "goblin.32",
+    "goblin.24",
+    "guard.32",
+    "guard.24",
+    "archer.32",
+    "archer.24"
+   ],
+   "redo": {
+    "guard.32": "faces right, the mobs must face left",
+    "archer.32": "drawn as a human girl, not a goblin",
+    "penny.32": "hair and bomb cut off by the canvas edge (19 edge px)"
+   },
+   "apicheck": {
+    "mode": "public_spec",
+    "provider_requests": 0,
+    "spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+    "ok": true,
+    "problems": []
+   },
+   "estimate_usd": 0.0954,
+   "balance_before": {
+    "credits_usd": 2.1651182876163,
+    "subscription": {
+     "status": "active",
+     "plan": "Tier 1: Pixel Apprentice",
+     "generations": 1976.0,
+     "total": 2000.0
+    }
+   },
+   "status": "done",
+   "done": [
+    "archer.32",
+    "guard.32",
+    "penny.32"
+   ],
+   "row_errors": null,
+   "error": null,
+   "balance_after": {
+    "credits_usd": 2.1651182876163,
+    "subscription": {
+     "status": "active",
+     "plan": "Tier 1: Pixel Apprentice",
+     "generations": 1969.0,
+     "total": 2000.0
+    }
+   },
+   "finished_at": "2026-12-21T02:57:29Z",
+   "elapsed_s": 75.26,
+   "provider_requests": 34,
+   "phase_spent_usd": 0.248,
+   "spent_usd_total": 0.248
+  },
+  {
+   "mode": "live",
+   "phase": "sample",
+   "started_at": "2026-12-21T02:58:02Z",
+   "key_source": "default file ~/.config/kestrel/pixellab-api-key",
+   "samples": [
+    "bruno.32",
+    "bruno.24",
+    "penny.32",
+    "penny.24",
+    "goblin.32",
+    "goblin.24",
+    "guard.32",
+    "guard.24",
+    "archer.32",
+    "archer.24"
+   ],
+   "redo": {
+    "penny.32": "green grass patch baked under the feet"
+   },
+   "apicheck": {
+    "mode": "public_spec",
+    "provider_requests": 0,
+    "spec_sha256": "d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+    "ok": true,
+    "problems": []
+   },
+   "estimate_usd": 0.044,
+   "balance_before": {
+    "credits_usd": 2.1651182876163,
+    "subscription": {
+     "status": "active",
+     "plan": "Tier 1: Pixel Apprentice",
+     "generations": 1969.0,
+     "total": 2000.0
+    }
+   },
+   "status": "done",
+   "done": [
+    "penny.32"
+   ],
+   "row_errors": null,
+   "error": null,
+   "balance_after": {
+    "credits_usd": 2.1651182876163,
+    "subscription": {
+     "status": "active",
+     "plan": "Tier 1: Pixel Apprentice",
+     "generations": 1966.0,
+     "total": 2000.0
+    }
+   },
+   "finished_at": "2026-12-21T02:59:11Z",
+   "elapsed_s": 69.59,
+   "provider_requests": 16,
+   "phase_spent_usd": 0.272,
+   "spent_usd_total": 0.272
+  }
+ ]
+}

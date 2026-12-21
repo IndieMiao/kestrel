@@ -17,6 +17,7 @@ print('ASSET_PLAN offline preflight OK')
 # K01 offline pipeline: unit tests, then procedural test atlas -> validate -> pack for both routes.
 run(sys.executable,'tools/test_assets.py')
 run(sys.executable,'tools/test_pixellab.py')  # PixelLab generator (fake transport) + committed art/source/pixellab cache
+run(sys.executable,'tools/test_pixelart.py')  # KES-C-36 old-school pixel art sample (fake transport) + committed art/source/pixelart
 run(sys.executable,'tools/test_export_android.py')  # K09a Android preset and APK check (no templates needed)
 run(sys.executable,'tools/test_export_release.py')  # C-27 three-platform release presets and package checks (no templates needed)
 run(sys.executable,'tools/test_record_tour.py')  # KES-C-28 tour recorder (no Godot or Xvfb needed)

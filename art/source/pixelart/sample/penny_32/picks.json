@@ -1,0 +1,71 @@
+{
+ "attempt": 2,
+ "redo_reason": "green grass patch baked under the feet",
+ "history": [
+  {
+   "base": {
+    "dir": "base",
+    "ledger_ids": [
+     "penny-0002"
+    ]
+   },
+   "idle.S": {
+    "dir": "idle_S_a0",
+    "ledger_ids": [
+     "penny-0006"
+    ],
+    "padded_to": null
+   },
+   "run.S": {
+    "dir": "run_S_a0",
+    "ledger_ids": [
+     "penny-0013"
+    ],
+    "padded_to": null
+   }
+  },
+  {
+   "attempt": 1,
+   "base": {
+    "dir": "base_a1",
+    "ledger_ids": [
+     "penny-0025"
+    ]
+   },
+   "idle.S": {
+    "dir": "idle_S_a1",
+    "ledger_ids": [
+     "penny-0028"
+    ],
+    "padded_to": null
+   },
+   "run.S": {
+    "dir": "run_S_a1",
+    "ledger_ids": [
+     "penny-0031"
+    ],
+    "padded_to": null
+   }
+  }
+ ],
+ "base": {
+  "dir": "base_a2",
+  "ledger_ids": [
+   "penny-0032"
+  ]
+ },
+ "idle.S": {
+  "dir": "idle_S_a2",
+  "ledger_ids": [
+   "penny-0033"
+  ],
+  "padded_to": null
+ },
+ "run.S": {
+  "dir": "run_S_a2",
+  "ledger_ids": [
+   "penny-0034"
+  ],
+  "padded_to": null
+ }
+}

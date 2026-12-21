@@ -1,0 +1,22 @@
+{
+ "base": {
+  "dir": "base",
+  "ledger_ids": [
+   "bruno-0003"
+  ]
+ },
+ "idle.S": {
+  "dir": "idle_S_a0",
+  "ledger_ids": [
+   "bruno-0007"
+  ],
+  "padded_to": null
+ },
+ "run.S": {
+  "dir": "run_S_a0",
+  "ledger_ids": [
+   "bruno-0010"
+  ],
+  "padded_to": null
+ }
+}

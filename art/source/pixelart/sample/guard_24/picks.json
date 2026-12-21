@@ -1,0 +1,15 @@
+{
+ "base": {
+  "dir": "base",
+  "ledger_ids": [
+   "guard-0016"
+  ]
+ },
+ "idle.W": {
+  "dir": "idle_W_a0",
+  "ledger_ids": [
+   "guard-0018"
+  ],
+  "padded_to": null
+ }
+}

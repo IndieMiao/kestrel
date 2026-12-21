@@ -21,12 +21,25 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
 | 已运行（K09a） | game/export_presets.cfg“Android Debug”预设与 tools/export_android.py（预检、导出、包内逐文件核对、apksigner 验签）；cardigan-ci 上已导出调试 APK（arm64-v8a、x86_64，调试签名）；check.py 导出该预设的 .pck 并核对全部正式 data JSON、字体与精灵，能从包启动。装机打完 1-1 由设备验证项完成，本记录未亲测；**真机性能未测**（本卡不测）。 |
 | 已交付待审（C-27） | 0.1.0（代号 finger）三平台自用包：game/export_presets.cfg 新增 macOS（Apple 芯片、ad-hoc 签名、不公证）预设，版本号统一 0.1.0 并显示在战役图右下角；`python3 tools/export_release.py` 从同一提交导出 Linux、macOS、Android 三个包并逐包核对。三个包已导出；Linux 包在 Xvfb 虚拟屏幕上打完 1-1；macOS 启动与 Android 装机由设备验证项做。见下方 C-27 续作记录。 |
 | 已运行（C-28） | game/tests/tour_record.gd（录屏用自动对局：1-1 →“下一关”→ 1-2 开局退出到结算页“换队”放入阿斯特拉 →“出战”打 1-2 →“下一关”打 1-3，片头与底条标“非实体屏幕”）与 tools/record_tour.py（xvfb-run + Movie Maker 逐帧渲染，ffmpeg 去音轨转 mp4，ffprobe 核对）；无窗口流程与录屏工具单元测试已跑；cardigan-ci 上已录出 98.6 秒 720×1280 无声 mp4 并逐段抽帧目视（Xvfb + llvmpipe 软件渲染，非实体屏幕）。 |
+| 已运行（C-36 样品） | 老派像素颗粒度样品：tools/pixelart.py 用 PixelLab 为布鲁诺、佩妮和三类怪各出 32×32 与 24×24 两种画布（英雄朝南待机 + 跑动，怪朝左待机），固定 32 色调色板、透明度二值化、脚点对齐；原件与账本在 art/source/pixelart，报告 art/review/pixelart/sample.md；对照图已上传 KES-C-36 等所有者选颗粒度。未接进游戏，全量出图待选定后做。 |
 | 待开发 | AI 视觉复核。局内断点续玩（07 第 3 条）、营地、正式招募（M3 常驻／活动池）、正式音效与音乐、支付均未接入运行时。正式美术、动画、渲染插值未做。 |
 | 未验证 | macOS arm64 上基线检查曾因系统字体 PingFang 读取失败而不通过（见 K00c），K03c 已修复，mac-mini 上 check.py 通过；macOS 上中文实际画面未目视。实体屏幕显示、Android / iOS 包、真机手感、低端机性能、资产成本、AI 供应商与立绘插件、真实样品画质、留存与收入。 |
 
 续作记录格式：日期 / 任务 ID / 改动 / 已跑命令与结果 / 仍待验证 / 下一步。禁止把设计目标当作已完成项。
 
 ## 续作记录
+
+### 2026-12-21 / C-36 / 老派像素颗粒度样品（KES-C-36 第一步）
+
+- **启动**：`python3 tools/pixelart.py plan`（不联网）；`python3 tools/pixelart.py sample --live`（读 ~/.config/kestrel/pixellab-api-key，可续跑）；看图退回用 `--redo '<样品>=<原因>'`；`process` → `sheet`（对照图写到 art/work/pixelart，不入库）→ `hash` → `verify`。
+- **改动**：新增 tools/pixelart.py、art/pixelart.json（调色板 kestrel32、两种画布、五个对象的提示词与种子、样品阶段上限 1 美元）、tools/test_pixelart.py（13 项，假接口；check.py 与远程检查 test 步都运行它）；入库 art/source/pixelart（ledger.json、sample/<对象>_<尺寸>/raw、frames、picks、manifest、run.json、hashes.json）与报告 art/review/pixelart/sample.md；docs/06 加一节，DECISIONS 记 6 条 C-36。游戏代码与数据未改。
+- **已跑命令与结果**（mac-mini-2，macOS arm64，Python 3.14.11）：
+  - `GET /balance`（免费）：美元余额 2.1651；账户已开订阅 Tier 1: Pixel Apprentice（2000 generations）。
+  - `python3 tools/pixelart.py sample --live`：退出码 0，161.6 秒，24 次调用全部成功，24×24 动画没有被拒绝。看图退回 guard.32（朝右）、archer.32（画成人类女孩）、penny.32（头发和炸弹被画布边切掉），`--redo` 重出，penny.32 又因脚下画了绿草再重出一次。三轮共 34 次成功调用、0 次失败；账本折算 0.272 美元（每 generation 0.008 美元），实际从订阅扣 34 generations（2000 → 1966），美元余额不变。
+  - `process`：10 套样品，每套 10～24 色；脚点漂移最大 bruno.24 跑动 2.43 像素（原尺寸），其余 ≤2.13。`sheet`：1016×784 PNG 与 24 帧 GIF。`verify`：289 个文件哈希一致，每个原件都出自账本里一次成功调用。仓库、临时目录里搜不到密钥。
+  - `python3 tools/test_pixelart.py`：13 项 OK（1 项在入库前跳过，入库后通过）。
+- **仍待验证**：只看了对照图，没有接进游戏、没有真机；红盾兵朝向不干净、32 像素的 pixen 图会贴画布边，全量时处理；颗粒度等所有者选定。
+- **下一步**：所有者选定颗粒度后，按选定尺寸全量出图（英雄八向，怪和首领向左 + 镜像，三关背景、特效、界面、像素字体），并提议修改记忆 art/character-sprites 的尺寸规则。
 
 ### 2026-12-21 / C-27 / 0.1.0（代号 finger）三平台自用安装包（KES-C-27）
 

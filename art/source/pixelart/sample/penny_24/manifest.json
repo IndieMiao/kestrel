@@ -1,0 +1,109 @@
+{
+ "schema": 1,
+ "card": "KES-C-36",
+ "sample": "penny.24",
+ "subject": "penny",
+ "kind": "hero",
+ "size_px": 24,
+ "display_scale": 4,
+ "palette": "kestrel32",
+ "palette_colors_used": 14,
+ "alpha_cut": 128,
+ "base_foot": [
+  12.357142857142858,
+  23
+ ],
+ "rows": {
+  "idle.S": {
+   "frames": [
+    "idle_S_01.png",
+    "idle_S_02.png",
+    "idle_S_03.png",
+    "idle_S_04.png",
+    "idle_S_05.png",
+    "idle_S_06.png"
+   ],
+   "raw_dir": "idle_S_a0",
+   "returned": 7,
+   "dropped": "first (reference frame returned with the animation)",
+   "padded_to": null,
+   "shift_px": [
+    1,
+    0
+   ],
+   "clipped_px": 0,
+   "foot_drift_px": [
+    0.66,
+    0.0
+   ],
+   "fps": 8,
+   "loop": true
+  },
+  "run.S": {
+   "frames": [
+    "run_S_01.png",
+    "run_S_02.png",
+    "run_S_03.png",
+    "run_S_04.png",
+    "run_S_05.png",
+    "run_S_06.png",
+    "run_S_07.png",
+    "run_S_08.png"
+   ],
+   "raw_dir": "run_S_a0",
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "padded_to": null,
+   "shift_px": [
+    0,
+    0
+   ],
+   "clipped_px": 0,
+   "foot_drift_px": [
+    0.81,
+    1.0
+   ],
+   "fps": 12,
+   "loop": true
+  }
+ },
+ "take": 0,
+ "redo_reason": null,
+ "ledger_ids": [
+  "penny-0004",
+  "penny-0008",
+  "penny-0012"
+ ],
+ "rejected_ledger_ids": [],
+ "cost_usd": 0.024,
+ "seeds": [
+  36224,
+  36234,
+  36244
+ ],
+ "prompts": [
+  "Red-haired inventor girl, high orange ponytail, big brass goggles on her forehead, brown leather tool belt, round black bomb with an orange fuse in her RIGHT hand. Chibi, full body standing, feet visible, facing the viewer. Old-school 16-bit era chunky pixel art sprite, bold readable silhouette, very few pixels, limited palette, flat shading, no blur, no gradient, no anti-aliasing, transparent background, one actor, no ground shadow, no text.",
+  "running in place, facing the viewer (south), seamless loop, feet return to the same ground point, bomb stays in the right hand",
+  "standing idle, facing the viewer (south), gentle breathing, feet planted on the same ground point, seamless loop, bomb stays in the right hand"
+ ],
+ "output_sha256": [
+  "588843d2533a448d0b92682b4a8668947823918ecd0abda2743b65cf0ef00aca",
+  "588843d2533a448d0b92682b4a8668947823918ecd0abda2743b65cf0ef00aca",
+  "117cd8b07e6ad0b0a043a3dc020fc8e23bb1873a38377ed52b76e2ecda10565c",
+  "6579150975636c7e3e1ddc1eb3c636d656a1bd6e4cb8298bb68a16324b783b27",
+  "41f6dead85d2615242275c46b91cc0889b710ae22cb40ac5c4e26186026ab01b",
+  "2feecd4a245009cb87b7096206884f8a3b2cbf41f1ff1e291a5177eb5d0da854",
+  "fd05c069efb6d643f01fc12398bb42bf6396b84c28b58e3b044c049e9a282303",
+  "165eb643b0342dd2f3dc576ac65242949b90e5b662ee90c99b3161c6a88d7785",
+  "588843d2533a448d0b92682b4a8668947823918ecd0abda2743b65cf0ef00aca",
+  "e781bd212855dbcb55fb94d17b7a9dde59ef893c7f6092af4a22c52ec8e6569f",
+  "496a983726fdf6f86a59e7e01b5e604326fbbfa1259142838c7f4cd3edabf90a",
+  "3678329565ff5bc451f9e9e9010b7721a9a843d30088aac12cf99860c1881916",
+  "55754e1dbd42ed65eb6a06050c8cf3c0b4bafb419077991a0eedf494dd3206e5",
+  "96343ffb0e38b44db0ff15262e68523ea3cf90adf81d51f85f30c2fc3162665f",
+  "8c7fc38359d9ab107e3e5286c7e10bd9305eee0aa2e7bac74f8968f357f26da7",
+  "d6174a9c9050da66a3d349abfd76b37231b4dfff99be72527622d8c0672993cd",
+  "e3b96ce145ef3aff0bd630bcb13e77086d05eb2c9b74b9caa9c41aa9dcb27e8c"
+ ],
+ "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded"
+}

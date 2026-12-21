@@ -1,0 +1,109 @@
+{
+ "schema": 1,
+ "card": "KES-C-36",
+ "sample": "bruno.24",
+ "subject": "bruno",
+ "kind": "hero",
+ "size_px": 24,
+ "display_scale": 4,
+ "palette": "kestrel32",
+ "palette_colors_used": 23,
+ "alpha_cut": 128,
+ "base_foot": [
+  12.30952380952381,
+  23
+ ],
+ "rows": {
+  "idle.S": {
+   "frames": [
+    "idle_S_01.png",
+    "idle_S_02.png",
+    "idle_S_03.png",
+    "idle_S_04.png",
+    "idle_S_05.png",
+    "idle_S_06.png"
+   ],
+   "raw_dir": "idle_S_a0",
+   "returned": 7,
+   "dropped": "first (reference frame returned with the animation)",
+   "padded_to": null,
+   "shift_px": [
+    0,
+    0
+   ],
+   "clipped_px": 0,
+   "foot_drift_px": [
+    1.87,
+    1.0
+   ],
+   "fps": 8,
+   "loop": true
+  },
+  "run.S": {
+   "frames": [
+    "run_S_01.png",
+    "run_S_02.png",
+    "run_S_03.png",
+    "run_S_04.png",
+    "run_S_05.png",
+    "run_S_06.png",
+    "run_S_07.png",
+    "run_S_08.png"
+   ],
+   "raw_dir": "run_S_a0",
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "padded_to": null,
+   "shift_px": [
+    -1,
+    0
+   ],
+   "clipped_px": 20,
+   "foot_drift_px": [
+    2.43,
+    1.0
+   ],
+   "fps": 12,
+   "loop": true
+  }
+ },
+ "take": 0,
+ "redo_reason": null,
+ "ledger_ids": [
+  "bruno-0003",
+  "bruno-0007",
+  "bruno-0010"
+ ],
+ "rejected_ledger_ids": [],
+ "cost_usd": 0.024,
+ "seeds": [
+  36124,
+  36134,
+  36144
+ ],
+ "prompts": [
+  "Stocky royal shield knight, silver helmet with small white wing ornaments, cobalt blue cloak, round blue gold-rimmed buckler on his LEFT forearm, short sword in his RIGHT hand. Chibi, full body standing, feet visible, facing the viewer. Old-school 16-bit era chunky pixel art sprite, bold readable silhouette, very few pixels, limited palette, flat shading, no blur, no gradient, no anti-aliasing, transparent background, one actor, no ground shadow, no text.",
+  "running in place, facing the viewer (south), seamless loop, feet return to the same ground point, round shield stays on the left forearm, sword stays in the right hand",
+  "standing idle, facing the viewer (south), gentle breathing, feet planted on the same ground point, seamless loop, round shield stays on the left forearm, sword stays in the right hand"
+ ],
+ "output_sha256": [
+  "aaf97c7e3f233632a45adeb7698f2cfb00407edb0bbaa526cb24cdbfed08ff5c",
+  "aaf97c7e3f233632a45adeb7698f2cfb00407edb0bbaa526cb24cdbfed08ff5c",
+  "8527be3b65f69c3d3b3b78cb8bab3c9f6e96b659d2a9a03a59bfc61c1e7632b4",
+  "041cc728b32bab27f65f614f5741e4e06826f1eff2ac63b2381c430cb2844c2d",
+  "de2707d6b98818955d21e022872302de8a63423a20c315f90c329b5a2b407b21",
+  "b7a8f40f66cd84d5f6678cc6a5ee4b5172e65986c9890bc590cfb3954525c671",
+  "47fbbd4b29ee0e44d90bd6f5bf44d07b4819f7da1e6801da2affa88280e87ed6",
+  "25fc0eb5e17872279c2ecc3d121733ce98e0b7f91baf60cb7d46b8693c0c7335",
+  "aaf97c7e3f233632a45adeb7698f2cfb00407edb0bbaa526cb24cdbfed08ff5c",
+  "8bbcfd6ef5e16e9113f7d8ba73a7f76bff4ce44a5f5e3ceb7662f6b834eee568",
+  "9d03e0c91ecab6a9b34d98d91cb7ba7da7672faf786f6a6077b36cc7bfea5952",
+  "f165f353a4cdd1c691e096fd394291d373f01d55f65bf899a74a202e0474bfe1",
+  "2f5e0688c9104a76afba4be78b3446f7deb2fad21761fb06e77336df6d3dedfc",
+  "35edc43953c6ac903c5b3b74e24e2bfd459a9735134de58bde8aec29a94ac060",
+  "1470f6e0d82ff8aa9be4ef479d98535f55ebd455a4842749b5f8babc46daac5c",
+  "d24a186ddbb6752f84ce886277f4d4aa7fad738167f6f0c8b29fb23f99e910e3",
+  "bb66abf9609d0d068901bf4625054fd635e83c727311d782c872639ab4858190"
+ ],
+ "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded"
+}

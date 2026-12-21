@@ -1,0 +1,73 @@
+{
+ "schema": 1,
+ "card": "KES-C-36",
+ "sample": "archer.32",
+ "subject": "archer",
+ "kind": "mob",
+ "size_px": 32,
+ "display_scale": 3,
+ "palette": "kestrel32",
+ "palette_colors_used": 15,
+ "alpha_cut": 128,
+ "base_foot": [
+  15.214285714285714,
+  30
+ ],
+ "rows": {
+  "idle.W": {
+   "frames": [
+    "idle_W_01.png",
+    "idle_W_02.png",
+    "idle_W_03.png",
+    "idle_W_04.png",
+    "idle_W_05.png",
+    "idle_W_06.png"
+   ],
+   "raw_dir": "idle_W_a1",
+   "returned": 7,
+   "dropped": "first (reference frame returned with the animation)",
+   "padded_to": null,
+   "shift_px": [
+    0,
+    0
+   ],
+   "clipped_px": 0,
+   "foot_drift_px": [
+    0.01,
+    0.0
+   ],
+   "fps": 8,
+   "loop": true
+  }
+ },
+ "take": 1,
+ "redo_reason": "drawn as a human girl, not a goblin",
+ "ledger_ids": [
+  "archer-0027",
+  "archer-0030"
+ ],
+ "rejected_ledger_ids": [
+  "archer-0020",
+  "archer-0023"
+ ],
+ "cost_usd": 0.032,
+ "seeds": [
+  37532,
+  37542
+ ],
+ "prompts": [
+  "Lean goblin archer in a purple hood, holding a short wooden bow, quiver of arrows on its back. Chibi, full body standing, feet visible, side view facing left. Old-school 16-bit era chunky pixel art sprite, bold readable silhouette, very few pixels, limited palette, flat shading, no blur, no gradient, no anti-aliasing, transparent background, one actor, no ground shadow, no text.",
+  "standing idle, facing left (west, side view), gentle breathing, feet planted on the same ground point, seamless loop, bow stays in its hand"
+ ],
+ "output_sha256": [
+  "af757fe57d632ab446f299520b302e2f1cd0088ef2e08f508bf3e3d137db7cbe",
+  "af757fe57d632ab446f299520b302e2f1cd0088ef2e08f508bf3e3d137db7cbe",
+  "8f6627b567dae56d262fb68b4c19d13785cfd3e937b582994a061aa0406a23db",
+  "52da49c9dcf2573362734e471479499afad37ebd56d9c18262a8cd3b24e456bc",
+  "0f5c78a231972e78eb519dfba5bff5ec56a228d14c466a4ee6664f7e643256d6",
+  "b199956128dc1dcab4afc37343138ac648b7531c88d767be87bc899bd1ffd453",
+  "b9c8c25340d712b37422dc6ec4165d13dcc280f397a21a2fc698e7004d74b6c1",
+  "6b9a946c91465e55760c4f5c4dc77ab8a2f9348e513ac94681f3acd76448e58d"
+ ],
+ "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded"
+}

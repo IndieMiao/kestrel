@@ -1,0 +1,34 @@
+{
+ "attempt": 1,
+ "redo_reason": "drawn as a human girl, not a goblin",
+ "history": [
+  {
+   "base": {
+    "dir": "base",
+    "ledger_ids": [
+     "archer-0020"
+    ]
+   },
+   "idle.W": {
+    "dir": "idle_W_a0",
+    "ledger_ids": [
+     "archer-0023"
+    ],
+    "padded_to": null
+   }
+  }
+ ],
+ "base": {
+  "dir": "base_a1",
+  "ledger_ids": [
+   "archer-0027"
+  ]
+ },
+ "idle.W": {
+  "dir": "idle_W_a1",
+  "ledger_ids": [
+   "archer-0030"
+  ],
+  "padded_to": null
+ }
+}
