@@ -179,7 +179,7 @@ func test_goals():
     check(s.outcome == "victory" and s.end_reason == "clear", "30 kills win 1-1 (KES-C-45)")
     var t = BattleSim.new({}, "pine_03", {})
     t.step()
-    check(t.boss_id >= 0 and t.mobs.any(func(m): return m.id == t.boss_id and m.max_hp == 3400.0), "1-3 boss on the field (3400 HP, KES-C-51)")
+    check(t.boss_id >= 0 and t.mobs.any(func(m): return m.id == t.boss_id and m.max_hp == 2600.0), "1-3 boss on the field (2600 HP, KES-C-51 two heroes)")
     t.kills = 500
     t._outcome()
     check(t.outcome == "", "kills alone do not win 1-3")

@@ -15,6 +15,7 @@ const Content = preload("res://src/battle/battle_content.gd")
 const BossFinger = preload("res://tests/lib/boss_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
 const BossRoom = preload("res://tests/lib/boss_room.gd")
+const Slots = preload("res://tests/lib/slots.gd")
 const MAX_TICKS := 6900   # KES-C-51: past the 1-3 limit (110 s); the walking boss makes the fight longer
 const DELAYS := [0, 9, 18]
 const CHOICES := ["first", "defense"]   # KES-C-32 level-up picks (tests/lib/levelup.gd), was the wave choice
@@ -469,9 +470,11 @@ func test_room(stage_id: String):
     root.add_child(view)
     var f = view.flow
     f.new_run(stage_id)
+    Slots.open_all(f)      # KES-C-47: all three heroes (a new profile fields Bruno alone)
     f.sim.up.on = false
     view.tick(1.0 / 60)
     await process_frame
+    check(f.sim.heroes.size() == 3, "%s: room checked with three heroes" % stage_id)
     var spots: Array = BossRoom.spots(view, f.sim)
     print("C31_ROOM %s boss=%s squad_fits_at=%s" % [stage_id, f.sim.find_mob(f.sim.boss_id).p,
         "none" if spots.is_empty() else "%d..%d u above" % [spots[0], spots[-1]]])

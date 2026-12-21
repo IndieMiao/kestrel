@@ -9,6 +9,7 @@ extends SceneTree
 # Prints one C51_SHOTS line per picture (boss foot point, walk state) and C51_SHOTS failures=0.
 const Ground = preload("res://src/battle/ground.gd")
 const BossRoom = preload("res://tests/lib/boss_room.gd")
+const Slots = preload("res://tests/lib/slots.gd")
 const HZ := 60.0
 var out := ""
 var view
@@ -54,6 +55,7 @@ func place(c: Vector2):
 
 func start(stage_id: String):
     f.new_run(stage_id)
+    Slots.open_all(f)          # KES-C-47: three heroes in the pictures (a new profile fields Bruno alone)
     f.sim.up.on = false        # no level-up panel over the pictures
     f.sim.team_hp = 99999      # the squad stands in the warnings on purpose
     ticks(30)
@@ -81,6 +83,8 @@ func stage_shots(stage_id: String, tag: String):
     check(not spots.is_empty(), "%s: room above the boss" % tag)
     var d: int = spots[spots.size() / 2] if not spots.is_empty() else 300
     place(b.p - Vector2(0, d))
+    # V-169: field enemies standing on the hero slots hide the heroes in the picture; clear them.
+    f.sim.mobs = f.sim.mobs.filter(func(m): return m.id == f.sim.boss_id or f.sim.heroes.all(func(h): return m.p.distance_to(h.p) > 90.0))
     check(BossRoom.fits(view, f.sim), "%s: squad clear of the bar and the boss" % tag)
     await shot(tag + "_room_above")
     print("C51_SHOTS %s squad %d u above the boss (fits %d..%d)" % [tag, d, spots[0] if not spots.is_empty() else 0, spots[-1] if not spots.is_empty() else 0])
