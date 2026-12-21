@@ -13,6 +13,8 @@ const Shapes = preload("res://src/ui/shapes.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
 const Ground = preload("res://src/battle/ground.gd")
 const UiFont = preload("res://src/ui/ui_font.gd")
+const Finger = preload("res://tests/lib/scripted_finger.gd")
+const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages for wave UI checks
 const FIELD_PT := Vector2(360, 900)
 var failures := 0
 
@@ -25,6 +27,7 @@ func _initialize():
     run.call_deferred()
 
 func run():
+    test_hud_field()
     test_hud_initial()
     test_layout()
     test_pause_intercepts()
@@ -52,18 +55,37 @@ func steps(f, n: int):
     for i in range(n):
         f.step()
 
-# Steps with no input until cond(f) holds or max ticks pass; returns whether it held.
-func until(f, cond: Callable, max_ticks := 6000) -> bool:
+# Steps with no input (or the scripted finger) until cond(f) holds or max ticks pass; returns whether it held.
+func until(f, cond: Callable, max_ticks := 6000, finger := false) -> bool:
     for i in range(max_ticks):
         if cond.call(f):
             return true
+        if finger:
+            Finger.active(f.sim)
         f.step()
     return cond.call(f)
 
 # ---- tests ----
 
-func test_hud_initial():
+# KES-C-30 shipped 1-1: a 60 s field stage, the HUD counts kills toward the goal and shows
+# one segment per kill milestone; there is no "下一波" in field stages.
+func test_hud_field():
     var f = BattleFlow.new()
+    var h: Dictionary = f.hud()
+    check(f.sim.stage.id == "pine_01" and not f.sim.field.is_empty(), "1-1 is a field stage")
+    check(h.wave_label == "击杀 0/45" and h.waves == ["pending", "pending", "pending"] and h.timer == "1:00", "field HUD at start")
+    f.step()
+    h = f.hud()
+    check(h.waves[0] == "active" and f.sim.mobs.size() == int(f.sim.field.initial), "first milestone active, field filled")
+    f.sim.mobs[0].hp = 0
+    f.step()
+    check(f.hud().wave_label == "击杀 1/45" and not f.hud().next_wave, "a kill counts, no next wave button")
+    f.new_run("pine_03")
+    f.step()
+    check(f.hud().wave_label == "首领 100% · 击杀 0", "1-3 HUD shows the boss HP")
+
+func test_hud_initial():
+    var f = BattleFlow.new(WaveContent.load_all())
     var h: Dictionary = f.hud()
     check(f.overlay == "" and f.sim.stage.id == "pine_01", "flow opens 1-1 without a menu")
     check(h.wave_label == "第 1/4 波" and h.waves == ["pending", "pending", "pending", "pending"], "wave progress at start")
@@ -108,7 +130,7 @@ func test_layout():
         check(rects.bottom_bar.encloses(a), "avatar inside the bottom bar")
 
 func test_pause_intercepts():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(WaveContent.load_all())
     check(f.press(FIELD_PT, 0) == "rally" and f.input.pointer == 0, "first finger steers")
     var goal: Vector2 = f.sim.goal
     check(f.press(center(f.ui.layout.pause), 1) == "pause", "pause wins while a finger steers")
@@ -128,7 +150,7 @@ func test_pause_intercepts():
     check(f.press(center(f.ui.layout.pause), 1) == "resume" and f.overlay == "", "pause button resumes")
 
 func test_back_and_focus():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(WaveContent.load_all())
     check(f.back() == "pause" and f.overlay == "pause", "back pauses")
     check(f.back() == "resume" and f.overlay == "", "back closes pause")
     f.press(FIELD_PT, 0)
@@ -141,7 +163,7 @@ func test_back_and_focus():
     check(f.back() == "none" and f.overlay == "choice", "back does not skip the wave choice")
 
 func test_lift_toggle():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(WaveContent.load_all())
     check(f.lift_mode and f.input.lift_mode, "lift 96 by default")
     f.press(center(f.ui.layout.pause), 0)
     check(f.press(center(f.ui.layout.panel_buttons.lift), 0) == "lift" and not f.lift_mode and not f.input.lift_mode, "toggle to direct")
@@ -156,7 +178,7 @@ func test_lift_toggle():
     check(is_equal_approx(Ground.to_screen(f.sim.cfg, f.sim.goal).y, FIELD_PT.y - 96), "lift mode aims 96 px above")
 
 func test_choice_intercepts():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(WaveContent.load_all())
     f.press(f.input.field.get_center(), 0)   # finger held when the panel appears
     check(until(f, func(x): return x.overlay == "choice"), "wave 2 clear opens the choice panel")
     check(f.sim.choice_pending and f.input.pointer == RallyInput.NONE, "choice panel drops the finger")
@@ -174,7 +196,7 @@ func test_choice_intercepts():
     check(not until(f, func(x): return x.overlay == "choice", 600), "choice offered once")
 
 func test_confirm_quit():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(WaveContent.load_all())
     check(until(f, func(x): return x.sim.waves[0].cleared), "wave 1 cleared standing still")
     var kept: int = f.kept_gold()
     check(kept == 6 * 2 + 15, "kept gold: 6 kills and wave 1")
@@ -194,7 +216,7 @@ func test_confirm_quit():
     check(f.press(center(f.ui.layout.result_retry), 0) == "retry" and f.overlay == "" and f.sim.tick_count == 0 and f.runs == 2, "retry from result")
 
 func test_confirm_retry():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(WaveContent.load_all())
     steps(f, 120)
     f.press(center(f.ui.layout.pause), 0)
     f.press(center(f.ui.layout.panel_buttons.retry), 0)
@@ -204,21 +226,21 @@ func test_confirm_retry():
     check(f.team_damage_by_unit.is_empty() and f.result_model().is_empty(), "run stats reset")
 
 func test_defeat_hints():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(WaveContent.load_all())
     f.sim.team_hp = 8
     check(until(f, func(x): return x.overlay == "result"), "low hp run ends")
     var r: Dictionary = f.result_model()
     check(r.outcome == "defeat" and r.reason == "hp" and r.reason_text == "全队倒下", "hp defeat")
     check(r.worst_unit != "" and r.worst_damage > 0 and r.hint == str(f.ui.hints[r.worst_unit]), "defeat names the worst source and a hint")
     check(r.worst_name == str(f.ui.unit_names[r.worst_unit]), "worst source display name")
-    var g = BattleFlow.new()
+    var g = BattleFlow.new(WaveContent.load_all())
     g.sim.limit_ticks = 120
     check(until(g, func(x): return x.overlay == "result"), "short clock ends")
     var r2: Dictionary = g.result_model()
     check(r2.reason == "time" and r2.hint == str(g.ui.hints.time), "time defeat hint")
 
 func test_avatars():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(WaveContent.load_all())
     check(until(f, func(x): return x.sim.lead_cd > 0, 1200), "lead skill used")
     var a: Array = f.avatars()
     check(not a[1].ready and a[1].progress >= 0.0 and a[1].progress < 1.0, "lead ring shows cooldown")
@@ -227,7 +249,7 @@ func test_avatars():
     check(a[2].pips_max == 0, "nick has no pips")
 
 func test_next_wave_button():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(WaveContent.load_all())
     var nw: Vector2 = center(f.ui.layout.next_wave)
     check(f.press(nw, 0) == "rally", "button area steers while the button is hidden")
     f.release(0)
@@ -238,7 +260,7 @@ func test_next_wave_button():
     check(w.spawned, "next wave starts on the next tick")
 
 func test_fx():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(WaveContent.load_all())
     var fx = BattleFx.new(f.ui.fx, 60)
     f.sim.tick_count = 10
     var m: Dictionary = {"id": 7, "p": Vector2(300, 600)}
@@ -456,7 +478,8 @@ func test_view_layers():
     root.add_child(view)
     var f = view.flow
     check(view.font is FontFile and view.font.get_font_name().begins_with("Noto Sans SC"), "battle scene draws with the bundled font")
-    check(until(f, func(x): return x.sim.warnings().any(func(w): return w.shape != "spawn"), 900), "an enemy telegraph is up")
+    # KES-C-30: enemies stay put, so the scripted finger walks the squad into them.
+    check(until(f, func(x): return x.sim.warnings().any(func(w): return w.shape != "spawn"), 900, true), "an enemy telegraph is up")
     await process_frame
     await process_frame
     var order: Array = view.layer_log
