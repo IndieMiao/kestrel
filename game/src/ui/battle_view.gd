@@ -130,6 +130,8 @@ func _ready():
     for m in [music_player, music_out]:
         m.volume_db = float(sfx.cfg.get("music_volume_db", -14))
         add_child(m)
+    for scene in sfx.cfg.get("music", {}):
+        sfx.music(scene)        # KES-C-49: load every track now, not at the moment the scene changes
     font_grid = int(flow.ui.get("font_pixel", 0))
     font = UiFont.make(flow.ui.font_names, flow.ui.font_file, str(flow.ui.get("font_fallback_file", "")), font_grid > 0)
     get_tree().quit_on_go_back = false
