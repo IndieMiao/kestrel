@@ -81,6 +81,7 @@ var music_wanted := false      # a track should be playing (sound on and a scene
 var music_scene := ""          # KES-C-49: scene of the current track: "stage", "boss", "home", ""
 var music_fade := 1.0          # progress of the crossfade into the current track, 0..1
 var music_out_gain := 0.0      # clip gain of the track fading out
+var music_out_level := 0.0     # its linear level when it started fading out (a swap mid-fade)
 # The headless Dummy driver never mixes, so started playbacks would leak at exit; there the
 # voices only get their streams. Movie Maker (--write-movie) also runs on the Dummy driver but
 # mixes every frame into the recording, so there the voices do play (KES-C-38).
@@ -263,6 +264,7 @@ func _music(delta := 0.0):
         old.stop()
         music_out = music_player     # keeps playing and fades out from where it is
         music_out_gain = sfx.music_gain_db(music_scene)
+        music_out_level = music_fade
         music_player = old
         music_player.stream = sfx.music(want) if want != "" else null
         music_scene = want
@@ -273,7 +275,7 @@ func _music(delta := 0.0):
     music_fade = 1.0 if fade <= 0.0 else minf(1.0, music_fade + delta / fade)
     var base := float(sfx.cfg.get("music_volume_db", -14))
     music_player.volume_db = base + sfx.music_gain_db(music_scene) + linear_to_db(maxf(music_fade, 0.001))
-    music_out.volume_db = base + music_out_gain + linear_to_db(maxf(1.0 - music_fade, 0.001))
+    music_out.volume_db = base + music_out_gain + linear_to_db(maxf(music_out_level * (1.0 - music_fade), 0.001))
     if music_fade >= 1.0 and music_out.stream != null:
         music_out.stop()
         music_out.stream = null

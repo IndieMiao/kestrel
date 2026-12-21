@@ -441,6 +441,17 @@ func test_view_music_scenes():
     check(f.open_map(), "result opens the map")
     view.tick(1.0 / 60.0)
     check(view.music_scene == "home" and view.music_player.stream == home, "map plays the home theme")
+    # Leaving the map mid-fade: the home theme fades out from where it had got to, never louder.
+    var level: float = view.music_player.volume_db
+    f.new_run("pine_01")
+    view.tick(1.0 / 60.0)
+    check(view.music_scene == "stage" and view.music_out.stream == home and view.music_out.volume_db <= level + 0.01,
+        "a swap mid-fade does not jump the outgoing track back up (%.1f -> %.1f dB)" % [level, view.music_out.volume_db])
+    f.quit()
+    view.tick(1.0 / 60.0)
+    check(f.open_map(), "back to the map")
+    for i in range(60):
+        view.tick(1.0 / 60.0)
     f.set_sfx(false)
     view.tick(1.0 / 60.0)
     check(view.music_scene == "" and not view.music_wanted and view.music_player.stream == null and view.music_out.stream == null,
