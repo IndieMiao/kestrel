@@ -23,6 +23,7 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
 | 已交付待审（C-27） | 0.1.0（代号 finger）三平台自用包：game/export_presets.cfg 新增 macOS（Apple 芯片、ad-hoc 签名、不公证）预设，版本号统一 0.1.0 并显示在战役图右下角；`python3 tools/export_release.py` 从同一提交导出 Linux、macOS、Android 三个包并逐包核对。三个包已导出；Linux 包在 Xvfb 虚拟屏幕上打完 1-1；macOS 启动与 Android 装机由设备验证项做。见下方 C-27 续作记录。 |
 | 已运行（C-28） | game/tests/tour_record.gd（录屏用自动对局：1-1 →“下一关”→ 1-2 开局退出到结算页“换队”放入阿斯特拉 →“出战”打 1-2 →“下一关”打 1-3，片头与底条标“非实体屏幕”）与 tools/record_tour.py（xvfb-run + Movie Maker 逐帧渲染，ffmpeg 去音轨转 mp4，ffprobe 核对）；无窗口流程与录屏工具单元测试已跑；cardigan-ci 上已录出 98.6 秒 720×1280 无声 mp4 并逐段抽帧目视（Xvfb + llvmpipe 软件渲染，非实体屏幕）。 |
 | 已交付待审（C-34） | 天赋树：进攻、守备、技艺三枝各 6 格（共 18 格，原九个天赋并入），同枝前一格亮了才能点下一格，每格花 1～3 天赋点（等级给点），三个大天赋殉爆、反震、游击各改一种打法；重置花 60 金币退全部点数；存档 schema 4，旧档已点天赋每阶退 1 点。game/tests/talent_tree.gd 无窗口测试（含 6 次真实 SIGKILL）；天赋树画面只做了无窗口绘制，未截图目视。见下方 C-34 续作记录。 |
+| 已运行（C-38） | ElevenLabs 音效与背景乐：20 个音效 + 1 段 60 秒循环战斗背景乐已真实生成（21 次调用，全部一次通过机检），原件、哈希、账本和授权说明在 art/source/elevenlabs，逐字节装进 game/assets/audio；游戏优先放原件、缺失时退回合成音；按钮点击、选卡、抽卡、结算金币、首领事件、背景乐已接线，暂停面板“音效”开关统一管理。账本记 1.366 美元（背景乐按预留上限记）。带声音的录屏在 Xvfb 虚拟屏幕录制；**声音未经人试听**。 |
 | 待开发 | AI 视觉复核。局内断点续玩（07 第 3 条）、营地、正式招募（M3 常驻／活动池）、正式音效与音乐、支付均未接入运行时。正式美术、动画、渲染插值未做。 |
 | 未验证 | macOS arm64 上基线检查曾因系统字体 PingFang 读取失败而不通过（见 K00c），K03c 已修复，mac-mini 上 check.py 通过；macOS 上中文实际画面未目视。实体屏幕显示、Android / iOS 包、真机手感、低端机性能、资产成本、AI 供应商与立绘插件、真实样品画质、留存与收入。 |
 
@@ -47,8 +48,38 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
   - `"$GODOT_BIN" --headless --path game --script res://tests/k06b_growth.gd`：K06B_GROWTH failures=0（20 次连打途中点亮技艺枝，账目逐次对齐）。
   - `python3 tools/verify.py`：19 项 OK。`python3 tools/check.py`：退出码 0，KESTREL BASELINE PASS（含 k06a_save、tour_record 与三平台导出包探针）。
 - **合入基线 36f83833（KES-C-35 正式酒馆）**：冲突在 STATUS.md、profile.gd（文件头说明、SCHEMA 常量）、battle_flow.gd（文件头说明）、tools/check.py（测试列表），两边都保留；schema 升为 4，C-35 的招募券与 tavern 小节随 3 → 4 迁移原样带过（talent_tree.gd 新增用例）。talent_tree.gd 的测试目录改为按进程号分开，同机并发运行不互相覆盖。合入后 `python3 tools/check.py` 退出码 0，KESTREL BASELINE PASS（含 K07B_RECRUIT、TALENT_TREE、K06B_GROWTH）。
+- **合入基线 77c8d6b8（KES-C-38 ElevenLabs 音效）**：只有 STATUS.md、DECISIONS.md 两边各自追加的行冲突，两边都保留；代码无冲突。
 - **仍待验证**：天赋树与成长面板的画面只做了无窗口绘制（不报错），本机没有图形会话，未截图目视；手感、数值平衡、大天赋在 KES-C-30 新玩法下的表现待 KES-C-39 调；KES-C-33（装备合成）也会动存档版本与精炼天赋，合并时需对齐。
 - **下一步**：KES-C-30 合入后，在新玩法下复跑 talent_tree 的打法脚本；KES-C-39 按成长节奏调格价、点数与大天赋数值。
+
+### 2026-12-21 / C-38 / ElevenLabs 音效真实生成、入库与接入（KES-C-38，续）
+
+- **启动**：游戏照常 `godot --path game`。重新装原件：`python3 tools/elevenlabs.py install`；核对：`python3 tools/elevenlabs.py verify`、`report`；带声音录屏：`python3 tools/record_tour.py --audio --out build/tour/kestrel-tour-audio.mp4`（Linux + Xvfb）。
+- **前置**：H-15 由张良放好密钥。复用所有者在 sensen-godot 开的 Starter 账号：每月 40,000 额度，本月开工前已用 12,788，不允许超额。读 /v1/user/subscription 得月费 6.59 美元（next_invoice），写入 art/elevenlabs.json 的 plan；本卡另设 max_credits 12,000，给 sensen 留余量。
+- **已跑命令与结果**（cardigan-ci，`GODOT_BIN=/opt/godot-4.8/godot`，4.8.stable.official.6b1d9928d）：
+  - 先单独 `python3 tools/elevenlabs.py run --cue hit --live --takes 1` 实测：5 额度（character-cost 头），0.55 秒，峰值 −0.03 dBFS，账户计数当时没变（滞后）。据此把音效预留从最少 200 降到 50（每秒 40 不变），音乐预留为每分钟 8,000；没有响应头且计数没动的调用按预留上限记账。
+  - `python3 tools/elevenlabs.py run --live`：其余 19 个音效和背景乐全部一次通过（共 21 次生成调用，0 次失败，0 次退回）。音效 5～30 额度一个，合计 294 额度；背景乐 60.03 秒，没有响应头、计数没动，按 8,000 额度记账。账本合计 1.366435 美元（上限 15 美元）。生成后账户计数 13,072（+284，背景乐的扣费还没显示）。
+  - `python3 tools/elevenlabs.py install`：21 个原件装进 game/assets/audio/sfx 与 music（keep 导入），写 game/data/audio_clips.json；`verify` ok（21 个原件、哈希、账本、LICENSE.md 一致）。仓库与临时目录里用密钥文件内容做 `grep -rlF`：无命中。
+  - `python3 tools/test_elevenlabs.py` 19 项 OK；`python3 tools/test_record_tour.py` OK；`python3 tools/verify.py` OK；k03d_av K03D_AV failures=0、clips=21、silent 为空；`python3 tools/check.py` 退出码 0，KESTREL BASELINE PASS，三个预设 EXPORT_PACK clips=21。
+  - `python3 tools/record_tour.py --audio --out build/tour/kestrel-tour-audio.mp4`：退出码 0，98.63 秒，720×1280，H.264 + AAC，14,980,713 字节；三局胜利与 C-28 相同。音轨每 2 秒 RMS：开场 0 秒静音，之后 −16～−34 dB，全程有声，结束时静音。虚拟屏幕、软件渲染，非实体屏幕；录屏上传到 KES-C-38。
+- **仍待验证**：声音没有人试听过（Agent 不能听），响度、音色、背景乐循环接缝都要所有者试听；不满意的单个音可用 `run --cue <id> --live` 加 `accept` 重出。升级三选一、强化进化、首领三种技能要等 KES-C-31、C-32 发出同名事件才会响。真机声音未测。
+- **审核建议跟进**（V-80、V-81，均通过、无必改项）：生成请求超时不自动重发并按计数差或预留上限记账；调用后查不到账户计数时照样记账并保存音频；每条记录写 http_attempts；报错先脱敏再截断；新增 `adjust` 更正命令。账户计数 13,832（+1,044）后，背景乐用 adjust 从 8,000 改按 750 额度记，账本合计 0.171997 美元。test_elevenlabs.py 23 项 OK。
+- **合入基线**：合入 main 36f8383（KES-C-35 正式酒馆），STATUS.md 两段续作记录都保留；正式酒馆抽到 SSR 或 UR 时改放 gacha_rare（sfx.json rare_tiers），k03d_av 加对应测试。
+- **下一步**：交审；所有者试听后按反馈重出个别音。
+
+### 2026-12-21 / C-38 / ElevenLabs 音效：不花钱的接入准备（KES-C-38，未真实调用）
+
+- **启动**：`python3 tools/elevenlabs.py plan` 看调用清单与额度估算（不联网）；所有者放好密钥并在 art/elevenlabs.json 填上套餐价格后，在 cardigan-ci 上 `python3 tools/elevenlabs.py run --live` 生成、`python3 tools/elevenlabs.py install` 装进游戏、`python3 tools/elevenlabs.py verify` / `report` 核对。
+- **改动**：
+  - 新增 art/elevenlabs.json（20 个音效提示词与时长、1 段 60 秒战斗背景乐、模型、输出格式、预算 15 美元、预留额度、验收阈值）与 tools/elevenlabs.py（plan / run / accept / install / verify / report / apicheck）。密钥只从文件读，只进 xi-api-key 请求头；每次尝试写 art/source/elevenlabs/ledger.json；超预算或超套餐额度前停下；首次收件写 LICENSE.md。
+  - game/data/sfx.json schema 2 与新文件 game/data/audio_clips.json（目前为空）；src/ui/sfx.gd 优先放原件（MP3、keep 导入、核对哈希），否则退回合成音；按单位对应首领事件；界面音与背景乐接口。battle_view.gd 接上按钮点击、选卡、抽卡、结算金币与背景乐（随暂停面板“音效”开关）。
+  - k03d_av.gd 增加原件、回退、首领事件、界面音与背景乐测试（用 game/tests/fixtures/tone.mp3，ffmpeg 生成的 0.37 秒正弦音）；export_pack_probe.gd 核对包内原件哈希与解码；verify.py test_sfx 核对每个提示音都在生成清单里；新增 tools/test_elevenlabs.py（17 项，假传输）；check.py 与工作流 test 步运行它和 `install --check`。docs/05、06、DECISIONS（5 条 C-38）同步。
+- **已跑命令与结果**（cardigan-ci，`GODOT_BIN=/opt/godot-4.8/godot`，4.8.stable.official.6b1d9928d）：
+  - `python3 tools/elevenlabs.py apicheck` 的检查逻辑对 2026-12-21 下载的公开接口说明（SHA-256 1308427a…）通过：两个端点、output_format、请求字段、模型名、character-cost 响应头、/v1/user/subscription 都在。
+  - `python3 tools/elevenlabs.py plan`：21 次调用（最多 42 次），预留 16,000～32,000 额度，套餐价格未知所以美元估算为空。
+  - `python3 tools/test_elevenlabs.py` 17 项 OK；`python3 tools/verify.py` 18 项 OK；`"$GODOT_BIN" --headless --path game --script res://tests/k03d_av.gd` K03D_AV failures=0（clips=0，无原件的 15 个提示音列为 silent）；`python3 tools/check.py` 退出码 0，KESTREL BASELINE PASS，三个预设 EXPORT_PACK clips=0。
+- **仍待验证**：真实生成、花费、原件入库与授权说明都等 H-15；游戏里还听不到新音效。声音未试听（Agent 无法试听），手感未测。升级三选一、强化进化、首领技能、稀有抽卡的事件要等 KES-C-31、C-32、C-35 发出。
+- **下一步**：拿到密钥与套餐价格后真实生成、入库、安装，再交付。
 
 ### 2026-12-21 / K07b / 正式酒馆：招募券靠打关获得（KES-C-35）
 

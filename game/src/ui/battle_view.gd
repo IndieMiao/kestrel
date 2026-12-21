@@ -8,6 +8,9 @@ extends Node2D
 # K05b: the 1-3 ogre (rivet trial ring, stun), blue rivet zones, the whole-field timeout
 # warning, a boss HP bar, stage stars on the result panel and the campaign map overlay.
 # K03d: plays synthesized cues (src/ui/sfx.gd) on a small pool of AudioStreamPlayers.
+# KES-C-38: recorded clips where there are any, UI cues (button click, choice pick, tavern
+# draw, result gold) and the looping battle track on its own player; the pause panel's
+# sound switch silences all of it.
 # K08a: heroes draw as packed eight-direction sprites (src/ui/hero_sprites.gd) with the foot
 # pivot on the sim foot point; a hero without a loadable set keeps its placeholder.
 # KES-C-34: the talent tree overlay; with the skirmish capstone the rally circle gets an
@@ -44,9 +47,12 @@ var font: Font
 var sfx
 var sprites
 var voices: Array = []         # AudioStreamPlayer pool, round robin
+var music_player: AudioStreamPlayer
+var music_wanted := false      # the battle track should be playing (sound on, in a battle)
 # The headless Dummy driver never mixes, so started playbacks would leak at exit; there the
-# voices only get their streams.
-var audible: bool = AudioServer.get_driver_name() != "Dummy"
+# voices only get their streams. Movie Maker (--write-movie) also runs on the Dummy driver but
+# mixes every frame into the recording, so there the voices do play (KES-C-38).
+var audible: bool = AudioServer.get_driver_name() != "Dummy" or Engine.get_write_movie_path() != ""
 var manual := false            # headless tests call tick() themselves
 var settings_path: String = BattleFlow.SETTINGS_PATH   # tests point this elsewhere before _ready
 var save_dir: String = BattleFlow.SAVE_DIR             # K06a profile folder; "" keeps it in memory
@@ -72,6 +78,10 @@ func _ready():
         v.volume_db = float(sfx.cfg.volume_db)
         add_child(v)
         voices.append(v)
+    music_player = AudioStreamPlayer.new()
+    music_player.volume_db = float(sfx.cfg.get("music_volume_db", -14))
+    music_player.stream = sfx.music("battle")
+    add_child(music_player)
     font = UiFont.make(flow.ui.font_names, flow.ui.font_file)
     get_tree().quit_on_go_back = false
 
@@ -126,25 +136,72 @@ func press(p: Vector2, id: int) -> String:
     if what == "sfx" and not flow.sfx_on:
         for v in voices:
             v.stop()
-    _cue([])
+    var ui: Array = []
+    var action := ui_action(what)
+    if action == "draw" and draw_is_rare(flow.tavern):
+        action = "draw_rare"
+    if action != "":
+        sfx.enabled = flow.sfx_on
+        var cue: String = sfx.ui_cue(action, flow.sim.tick_count)
+        if cue != "":
+            ui.append(cue)
+    _cue([], ui)
     return what
+
+# KES-C-38: the UI cue a handled press raises: "choice" for a wave choice card, "draw" for a
+# tavern pull, "click" for any other button; presses on the field or on nothing are silent.
+const SILENT_PRESSES := ["", "none", "rally", "blocked", "rejected", "empty", "locked"]
+
+# A pull whose best card is in sfx.json rare_tiers (SSR, UR) gets the rare reveal sound.
+func draw_is_rare(tavern) -> bool:
+    if tavern == null or not (tavern.get("order") is Dictionary):
+        return false
+    var items: Array = tavern.order.get("items", [])
+    return items.any(func(it): return str(it.get("tier", "")) in sfx.cfg.get("rare_tiers", []))
+
+static func ui_action(what: String) -> String:
+    if what in SILENT_PRESSES:
+        return ""
+    if what.begins_with("choice:"):
+        return "choice"
+    if what in ["tavern:single", "tavern:multi"]:
+        return "draw"
+    return "click"
 
 # ---- sound ----
 
-func _cue(ev: Array):
+func _cue(ev: Array, extra: Array = []):
     sfx.enabled = flow.sfx_on
-    var ids: Array = sfx.cues(ev)
+    var ids: Array = sfx.cues(ev) + extra
     if flow.overlay == "result" and _result_cued != flow.runs:
         _result_cued = flow.runs
-        var r: String = sfx.result_cue(str(flow.result_model().outcome), flow.sim.tick_count)
+        var res: Dictionary = flow.result_model()
+        var r: String = sfx.result_cue(str(res.outcome), flow.sim.tick_count)
         if r != "":
             ids.append(r)
+        if int(res.get("gold", 0)) > 0:
+            var g: String = sfx.ui_cue("gold", flow.sim.tick_count)
+            if g != "":
+                ids.append(g)
+    _music()
     for id in ids:
         var v: AudioStreamPlayer = voices[_voice]
         _voice = (_voice + 1) % voices.size()
         v.stream = sfx.stream(id)
+        # Recorded clips peak near full scale, the K03d tones near -8 dBFS: clip_volume_db evens them out.
+        v.volume_db = float(sfx.cfg.volume_db) + (float(sfx.cfg.get("clip_volume_db", 0)) if v.stream is AudioStreamMP3 else 0.0)
         if audible:
             v.play()
+
+# The battle track loops while sound is on and a battle is running or paused.
+func _music():
+    music_wanted = flow.sfx_on and music_player.stream != null and flow.overlay in ["", "pause", "confirm", "choice"]
+    if not audible:
+        return
+    if music_wanted and not music_player.playing:
+        music_player.play()
+    elif not music_wanted and music_player.playing:
+        music_player.stop()
 
 func _notification(what):
     if flow == null:

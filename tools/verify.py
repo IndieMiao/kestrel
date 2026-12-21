@@ -1,5 +1,5 @@
 """Offline design checks. Do not use this test oracle as a live reward service."""
-import json, sys, unittest
+import hashlib, json, sys, unittest
 from pathlib import Path
 from math import isclose
 base=Path(__file__).resolve().parents[1]
@@ -525,10 +525,28 @@ class Validation(unittest.TestCase):
         s=read('sfx')
         self.assertTrue(8000<=s['mix_rate']<=48000 and 1<=s['voices']<=12,'docs/05: at most 12 voices')
         self.assertTrue(0<s['attack_sec']<0.05 and 0<s['hit_merge_sec']<=0.08 and s['volume_db']<=0)
-        cues=set(s['events'].values())|set(s['results'].values())
-        self.assertEqual(cues,{'hit','hurt','shield_break','wave_start','victory','defeat'})
         self.assertEqual(set(s['results']),{'victory','defeat'})
-        self.assertTrue(cues<=set(s['sounds']))
+        # K03d tones stay as the fallback of the six original cues.
+        self.assertEqual(set(s['sounds']),{'hit','hurt','shield_break','wave_start','victory','defeat'})
+        self.assertTrue(set(s['results'].values())<=set(s['sounds']))
+        # KES-C-38: every cue the game names is one tools/elevenlabs.py generates (art/elevenlabs.json).
+        prof=json.loads((base/'art/elevenlabs.json').read_text(encoding='utf-8'))
+        cues=set(s['events'].values())|set(s['results'].values())|set(s['ui'].values())
+        for per in s['unit_events'].values(): cues|=set(per.values())
+        self.assertTrue(cues<=set(prof['cues']),cues-set(prof['cues']))
+        self.assertTrue(set(s['music'].values())<=set(prof['music']))
+        self.assertEqual(set(s['ui']),{'click','choice','gold','draw','draw_rare'})
+        self.assertEqual(s['rare_tiers'],['SSR','UR'])
+        self.assertTrue(s['music_volume_db']<=0)
+        self.assertTrue(-24<=s['clip_volume_db']<=0)
+        self.assertEqual(s['clips_path'],'res://data/audio_clips.json')
+        clips=read('audio_clips')
+        self.assertEqual((clips['schema'],clips['provider']),(1,'elevenlabs'))
+        for cue,c in clips['clips'].items():
+            self.assertIn(cue,set(prof['cues'])|set(prof['music']))
+            f=base/'game'/c['file'].removeprefix('res://')
+            self.assertEqual(hashlib.sha256(f.read_bytes()).hexdigest(),c['sha256'],cue)
+            self.assertIn('importer="keep"',(f.parent/(f.name+'.import')).read_text(encoding='utf-8'))
         for k,segs in s['sounds'].items():
             self.assertTrue(segs,k)
             for g in segs:

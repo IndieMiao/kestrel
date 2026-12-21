@@ -106,12 +106,19 @@ class RecordTour(unittest.TestCase):
         for info in bad:
             with self.assertRaises(SystemExit):
                 rt.check_probe(info)
+        # KES-C-38 --audio: the audio stream is required instead of refused.
+        self.assertTrue(rt.check_probe(probe_info([VIDEO,{'codec_type':'audio'}]),audio=True)['audio'])
+        with self.assertRaises(SystemExit):
+            rt.check_probe(probe_info([VIDEO]),audio=True)
 
     def test_encode_cmd(self):
         cmd=rt.encode_cmd('in.avi','out.mp4',['-c:v','mpeg4'])
         self.assertIn('-an',cmd)
         self.assertLess(cmd.index('-i'),cmd.index('-an'))
         self.assertEqual(cmd[-1],'out.mp4')
+        cmd=rt.encode_cmd('in.avi','out.mp4',['-c:v','mpeg4'],audio=True)
+        self.assertNotIn('-an',cmd)
+        self.assertEqual(cmd[cmd.index('-c:a')+1],'aac')
         fake=lambda out:(lambda *a,**k:subprocess.CompletedProcess(a,0,stdout=out))
         self.assertIn('libx264',rt.pick_encoder(fake(' V....D libx264              libx264 H.264\n')))
         self.assertIn('mpeg4',rt.pick_encoder(fake(' V.S..D mpeg4                MPEG-4 part 2\n')))
@@ -129,6 +136,8 @@ class RecordTour(unittest.TestCase):
             self.assertFalse(f['audio'])
             self.assertEqual(f['fps'],30.0)
             self.assertEqual(len(rt.sha256(out)),64)
+            subprocess.run(rt.encode_cmd(src,out,rt.pick_encoder(),audio=True),check=True)
+            self.assertTrue(rt.check_probe(rt.probe(out),size=(72,128),duration=(1.5,2.5),audio=True)['audio'])
         finally:
             shutil.rmtree(tmp,ignore_errors=True)
 

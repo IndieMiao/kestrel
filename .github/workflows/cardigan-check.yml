@@ -102,6 +102,8 @@ jobs:
           python3 tools/test_export_android.py
           python3 tools/test_export_release.py
           python3 tools/test_record_tour.py
+          python3 tools/test_elevenlabs.py
+          python3 tools/elevenlabs.py install --check
           godot_run 'SQUAD_LAB failures=0' --headless --path game --script res://tests/smoke.gd
           godot_run 'INPUT_LAB failures=0' --headless --path game --script res://tests/input_smoke.gd
           godot_run 'K02_FOLLOW failures=0' --headless --path game --script res://tests/k02_follow.gd
