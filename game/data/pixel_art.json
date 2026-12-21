@@ -1,0 +1,71 @@
+{
+ "schema": 1,
+ "note": "KES-C-37 old-school pixel art in the game (src/ui/pixel_art.gd, mob_sprites.gd, pixel_fx.gd). Presentation only, never read by the simulation. Every piece draws at the whole-number scale with nearest sampling; anything missing keeps its geometric placeholder and logs one warning 'C37 pixel art: <id> falls back to the placeholder: <reason>'. Packs and sprite sets are written by `python3 tools/assets.py install` (art/install.json). Change docs/05, docs/plans/C-37.md and tools/verify.py together.",
+ "scale": 3,
+ "packs": {
+  "bg": "res://assets/pixel/bg/bg.pixel.json",
+  "ui": "res://assets/pixel/ui/ui.pixel.json",
+  "proj": "res://assets/pixel/proj/proj.pixel.json",
+  "fx": "res://assets/pixel/fx/fx.pixel.json"
+ },
+ "required": [
+  "bg.pine_01", "bg.pine_02", "bg.pine_03",
+  "ui.panel", "ui.button", "ui.button_pressed", "ui.banner", "ui.slot", "ui.bar_frame", "ui.card",
+  "ui.icon_gold", "ui.icon_ticket", "ui.icon_star", "ui.icon_heart", "ui.icon_skull", "ui.icon_xp",
+  "ui.icon_anvil", "ui.icon_talent", "ui.icon_lock", "ui.icon_pause", "ui.icon_clock", "ui.icon_tavern", "ui.icon_chest",
+  "ui.icon_sword", "ui.icon_shield", "ui.icon_bolt", "ui.icon_bomb",
+  "proj.bomb", "proj.keg", "proj.rivet",
+  "fx.hit_slash", "fx.hit_impact", "fx.hit_crit", "fx.shield_spin", "fx.guard_bubble", "fx.bomb_blast", "fx.fuse_spark",
+  "fx.arc_bolt", "fx.arc_spark", "fx.hammer_strike", "fx.aftershock_ring", "fx.freeze_burst", "fx.burn", "fx.poison_cloud",
+  "fx.heal_up", "fx.level_up", "fx.death_poof", "fx.spawn_portal", "fx.coin_burst", "fx.boss_slam"
+ ],
+ "nine": {
+  "panel": [11, 11, 11, 11],
+  "card": [11, 11, 11, 11],
+  "button": [8, 7, 8, 7],
+  "button_pressed": [8, 7, 8, 7],
+  "bar_frame": [7, 6, 7, 6],
+  "banner": [26, 0, 26, 0]
+ },
+ "fills": {"panel": "140c1c", "card": "1c2a6e", "bar_frame": "140c1c"},
+ "fill_alpha": 1.0,
+ "stage_bg": {"pine_01": "bg.pine_01", "pine_02": "bg.pine_02", "pine_03": "bg.pine_03", "pine_04": "bg.pine_01", "pine_05": "bg.pine_03"},
+ "menu_bg": "bg.pine_03",
+ "menu_dim": 0.72,
+ "mobs": {
+  "goblin": "res://assets/sprites/goblin/goblin.pixel32.anim.json",
+  "guard": "res://assets/sprites/guard/guard.pixel32.anim.json",
+  "archer": "res://assets/sprites/archer/archer.pixel32.anim.json",
+  "runner": "res://assets/sprites/runner/runner.pixel32.anim.json",
+  "shaman": "res://assets/sprites/shaman/shaman.pixel32.anim.json",
+  "bomber": "res://assets/sprites/bomber/bomber.pixel32.anim.json",
+  "ogre": "res://assets/sprites/ogre/ogre.pixel64.anim.json"
+ },
+ "upgrade_icons": {"wide": "icon_star", "haste": "icon_bolt", "edge": "icon_sword", "ricochet": "icon_sword",
+  "pierce": "icon_sword", "blast": "icon_bomb", "frost": "icon_shield", "chain": "icon_bolt", "orbit": "icon_sword",
+  "spirit": "icon_star", "crit": "icon_sword", "vigor": "icon_heart", "regen": "icon_heart", "pulse": "icon_shield",
+  "swift": "icon_bolt", "leech": "icon_heart", "burn": "icon_bomb", "meteor": "icon_bomb", "thorns": "icon_shield",
+  "nova": "icon_bolt", "horn": "icon_star", "_default": "icon_star"},
+ "mob_animations": ["idle", "attack", "hit", "down"],
+ "mob_face_deadzone_px": 12,
+ "mob_outline_alpha": 0.85,
+ "mob_facing_units": ["guard", "archer"],
+ "corpse_linger_sec": 0.25,
+ "fx": {
+  "max_items": 96,
+  "in_danger_alpha": 0.45,
+  "area_alpha": 0.8,
+  "area_span": 1.6,
+  "scale_max": 5,
+  "map": {
+   "melee_hit": "hit_slash", "ranged_hit": "hit_impact", "crit": "hit_crit", "spark": "arc_spark", "chain": "arc_spark",
+   "hammer_chain": "hammer_strike", "guard_shield": "guard_bubble", "blast": "bomb_blast", "kill": "death_poof",
+   "coin": "coin_burst", "boss_circle": "boss_slam", "boss_aftershock": "aftershock_ring", "boss_summon": "spawn_portal",
+   "freeze": "freeze_burst", "heal": "heal_up", "upgrade": "level_up", "evolve": "level_up", "level_up": "level_up",
+   "nova": "aftershock_ring", "meteor": "bomb_blast", "up_blast": "bomb_blast", "pierce": "hit_impact", "bounce": "hit_impact",
+   "thorns": "hit_impact", "spirit": "hit_slash", "pulse": "guard_bubble", "up_chain": "arc_spark", "scatter": "death_poof",
+   "burn": "burn", "fuse": "fuse_spark", "shot": "shield_spin", "spawn": "spawn_portal"
+  },
+  "big": ["evolve"]
+ }
+}

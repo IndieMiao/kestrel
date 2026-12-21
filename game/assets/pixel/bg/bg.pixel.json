@@ -1,0 +1,37 @@
+{
+ "schema": 1,
+ "kind": "kestrel.pixel_pack",
+ "group": "bg",
+ "card": "KES-C-36",
+ "source_manifest": "art/source/pixelart/full/bg/manifest.json",
+ "display_scale": 3,
+ "items": {
+  "pine_01": {
+   "file": "pine_01.png",
+   "size": [
+    240,
+    427
+   ],
+   "frames": 1,
+   "sha256": "98824f059dc0968cc24154139ce5b0646297415186fef1b3649998120723781d"
+  },
+  "pine_02": {
+   "file": "pine_02.png",
+   "size": [
+    240,
+    427
+   ],
+   "frames": 1,
+   "sha256": "6878fe8271813027df122ee92d6ed4fe61c54d3cb30a1ab4209f140e6979d97b"
+  },
+  "pine_03": {
+   "file": "pine_03.png",
+   "size": [
+    240,
+    427
+   ],
+   "frames": 1,
+   "sha256": "84e59f4fbb30ba9a4c6f6ddac9c1e11650647932d7c8b7be8a99b418c5b6e81d"
+  }
+ }
+}

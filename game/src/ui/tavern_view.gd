@@ -17,7 +17,7 @@ static func R(a: Array) -> Rect2:
     return Rect2(a[0], a[1], a[2], a[3])
 
 func draw(v: Node2D, t):
-    v.draw_rect(Rect2(0, 0, 720, 1280), C_BG)
+    v.screen_bg(C_BG)       # KES-C-37: the darkened fortress background (or the flat colour)
     match t.state:
         "main", "confirm":
             _main(v, t)
@@ -38,7 +38,7 @@ func _header(v: Node2D, t):
     if t.label() == "":
         return
     var b: Rect2 = t.layout("badge")
-    v.draw_rect(b, Color("c0392b"))
+    v.box(b, Color("b4283a"))
     v.center_label(b, t.label(), 28, Color.WHITE)
 
 func _main(v: Node2D, t):
@@ -48,15 +48,15 @@ func _main(v: Node2D, t):
     for i in range(m.tabs.size()):
         var tab: Dictionary = m.tabs[i]
         var r: Rect2 = R(L.pool_tabs[i])
-        v.draw_rect(r, v.C_BTN if tab.selected else Color("1c2a40"))
-        v.draw_rect(r, Color("f2c84b") if tab.selected else v.C_BTN_EDGE, false, 4 if tab.selected else 2)
+        v.box(r, v.C_BTN if tab.selected else Color("1c2a40"), Color("f2c84b") if tab.selected else v.C_BTN_EDGE, 4 if tab.selected else 2)
         v.center_label(r, tab.name, 28, Color.WHITE if tab.selected else Color("8aa2b8"))
     v.center_label(t.layout("tickets"), m.tickets, 28, C_GOLD)
+    var tk: Rect2 = t.layout("tickets")
+    v.icon("icon_ticket", Vector2(tk.position.x + 60, tk.get_center().y))
     for i in range(mini(m.heroes.size(), L.hero_rows.size())):
         var h: Dictionary = m.heroes[i]
         var r: Rect2 = R(L.hero_rows[i])
-        v.draw_rect(r, C_CARD)
-        v.draw_rect(r, TIER_COLORS[h.tier], false, 3)
+        v.box(r, C_CARD, TIER_COLORS[h.tier])
         v._hero_icon(r.position + Vector2(52, r.size.y * 0.5), h.hero, 32)
         v.label(r.position + Vector2(104, 40), "%s  %s" % [h.name, h.tier], 28, TIER_COLORS[h.tier].lightened(0.3))
         v.label(r.position + Vector2(104, 78), h.line, 22, C_TEXT2)
@@ -65,8 +65,8 @@ func _main(v: Node2D, t):
     v.center_label(t.layout("worst"), m.worst, 24, Color("7bead3"))
     if m.notice != "":
         v.center_label(t.layout("notice"), m.notice, 26, C_WARN)
-    v.button(t.layout("single"), m.single, 32, Color("2f6a3f") if m.can_single else Color("2a3646"))
-    v.button(t.layout("multi"), m.multi, 32, Color("2f6a3f") if m.can_multi else Color("2a3646"))
+    v.button(t.layout("single"), m.single, 32, v.C_GO if m.can_single else v.C_OFF)
+    v.button(t.layout("multi"), m.multi, 32, v.C_GO if m.can_multi else v.C_OFF)
     var sizes := {"records": 28, "trial": 28, "reset": 26, "back": 32}
     for k in sizes:
         if m.buttons.has(k):
@@ -75,9 +75,8 @@ func _main(v: Node2D, t):
 func _confirm(v: Node2D, t):
     v.draw_rect(Rect2(0, 0, 720, 1280), Color(0, 0, 0, 0.5))
     var r: Rect2 = t.layout("confirm_panel")
-    v.draw_rect(r, v.C_PANEL)
-    v.draw_rect(r, v.C_BTN_EDGE, false, 3)
-    v.draw_multiline_string(v.font, r.position + Vector2(40, 120), t.text("reset_confirm") % int(t.cfg.grant.blue),
+    v.panel(r)
+    v.dmstr(r.position + Vector2(40, 120), t.text("reset_confirm") % int(t.cfg.grant.blue),
         HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 80, 32, -1, Color("ffc865"))
     v.button(R(t.cfg.layout.confirm.yes), t.text("yes"))
     v.button(R(t.cfg.layout.confirm.no), t.text("no"))
@@ -86,8 +85,10 @@ func _confirm(v: Node2D, t):
 # draws the frame only that far round (reveal timing).
 func _card(v: Node2D, r: Rect2, it: Dictionary, big: bool, fill := 1.0):
     var col: Color = TIER_COLORS.get(it.tier, Color.WHITE)
-    v.draw_rect(r, C_CARD)
-    v.draw_rect(r, col, false, 6 if big else 3)
+    if big:
+        v.card(r, col, 6.0)
+    else:
+        v.box(r, C_CARD, col)
     if fill < 1.0:
         v.draw_rect(Rect2(r.position.x, r.end.y - 10, r.size.x * clampf(fill, 0, 1), 10), col)
     var s := 1.0 if big else 0.42

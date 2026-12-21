@@ -1,0 +1,163 @@
+{
+ "schema": 1,
+ "kind": "kestrel.sprite_anim",
+ "hero": "nick",
+ "route": "pixel32",
+ "review": "human: KES-C-36 Q-35 grain_32, art/review/pixelart/full.md (contact sheets looked at); in game KES-C-37",
+ "source_manifest": "art/source/pixelart/full/heroes/nick/manifest.json",
+ "directions": [
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE",
+  "E",
+  "SE"
+ ],
+ "content_px": [
+  32,
+  32
+ ],
+ "padding_px": 2,
+ "cell_px": [
+  36,
+  36
+ ],
+ "anchor": [
+  0.5,
+  0.94
+ ],
+ "pivot_px": [
+  18.0,
+  32.08
+ ],
+ "animations": {
+  "idle": {
+   "asset_id": "hero.nick.idle.pixel32.v001",
+   "atlas": "nick.pixel32.idle.png",
+   "atlas_px": [
+    216,
+    288
+   ],
+   "atlas_sha256": "807fef57d11010e35662f8e162afafae70dcfdde18b5474999f66259bc5c04ca",
+   "source_sha256": "f2540a5e94e586fc2fdd2c2959fa2ecf77b342311ebb478942f60f167ecafb75",
+   "frames": 6,
+   "fps": 8,
+   "loop": true,
+   "duration_s": 0.75,
+   "rows": {
+    "S": 0,
+    "SW": 1,
+    "W": 2,
+    "NW": 3,
+    "N": 4,
+    "NE": 5,
+    "E": 6,
+    "SE": 7
+   },
+   "contact_frame": null
+  },
+  "run": {
+   "asset_id": "hero.nick.run.pixel32.v001",
+   "atlas": "nick.pixel32.run.png",
+   "atlas_px": [
+    288,
+    288
+   ],
+   "atlas_sha256": "a349095db1cf5fcb7bb95b40bbcd8c0f3404bbeb01d7a94b3c9e52ec23df59f8",
+   "source_sha256": "bb1300452c5095dab7b85849e0cd18741944d00c850061fbfedbec2b36ee7c85",
+   "frames": 8,
+   "fps": 12,
+   "loop": true,
+   "duration_s": 0.666667,
+   "rows": {
+    "S": 0,
+    "SW": 1,
+    "W": 2,
+    "NW": 3,
+    "N": 4,
+    "NE": 5,
+    "E": 6,
+    "SE": 7
+   },
+   "contact_frame": null
+  },
+  "attack": {
+   "asset_id": "hero.nick.attack.pixel32.v001",
+   "atlas": "nick.pixel32.attack.png",
+   "atlas_px": [
+    288,
+    288
+   ],
+   "atlas_sha256": "0360dfc23b84d4bae336a28e87834009dcd27d7c21615f0c10ae9096dd663a05",
+   "source_sha256": "fd3b248f8b2bce8c0030326eb05b6226aa2b14b12678f5ba7e44dfffa26d4488",
+   "frames": 8,
+   "fps": 16,
+   "loop": false,
+   "duration_s": 0.5,
+   "rows": {
+    "S": 0,
+    "SW": 1,
+    "W": 2,
+    "NW": 3,
+    "N": 4,
+    "NE": 5,
+    "E": 6,
+    "SE": 7
+   },
+   "contact_frame": 4,
+   "contact_time_s": 0.1875
+  },
+  "hit": {
+   "asset_id": "hero.nick.hit.pixel32.v001",
+   "atlas": "nick.pixel32.hit.png",
+   "atlas_px": [
+    144,
+    288
+   ],
+   "atlas_sha256": "02243e593b8f12da99f6adc80b938a2f5df636c22aaf5951ae84584a72fcb672",
+   "source_sha256": "a320f4336a2a99f2a32e27d1583d74ad1a87c4df65e1d35218970732d63b9ea9",
+   "frames": 4,
+   "fps": 12,
+   "loop": false,
+   "duration_s": 0.333333,
+   "rows": {
+    "S": 0,
+    "SW": 1,
+    "W": 2,
+    "NW": 3,
+    "N": 4,
+    "NE": 5,
+    "E": 6,
+    "SE": 7
+   },
+   "contact_frame": null
+  },
+  "down": {
+   "asset_id": "hero.nick.down.pixel32.v001",
+   "atlas": "nick.pixel32.down.png",
+   "atlas_px": [
+    288,
+    288
+   ],
+   "atlas_sha256": "79cd4aff290e782de7002d4f680e92eaef40ddae7f0e5b6ee87cad9922a994a4",
+   "source_sha256": "81a3bcdbc23f0ff3eb40cacf0dc39abfa5c8d75bcc887115a6300a6cce802ae5",
+   "frames": 8,
+   "fps": 12,
+   "loop": false,
+   "duration_s": 0.666667,
+   "rows": {
+    "S": 0,
+    "SW": 1,
+    "W": 2,
+    "NW": 3,
+    "N": 4,
+    "NE": 5,
+    "E": 6,
+    "SE": 7
+   },
+   "contact_frame": null
+  }
+ }
+}

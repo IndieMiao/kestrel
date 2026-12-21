@@ -440,7 +440,7 @@ func test_flow_stars_and_map():
     f.quit()
     var m: Dictionary = f.result_model()
     check(Campaign.count(m.stars) == 0 and m.best_count == 0, "1-1 defeat: 0 stars")
-    check(m.star_labels == {"clear": "通关", "hp": "生命 ≥50%", "time": "用时 ≤30 秒"}, "star labels from the thresholds (KES-C-39: 1-1 star_time 30)")
+    check(m.star_labels == {"clear": "通关", "hp": "生命 50%以上", "time": "30 秒内"}, "star labels from the thresholds (KES-C-39: 1-1 star_time 30; KES-C-37 wording without ≥ ≤)")
     check(f.result_buttons().has("map") and not f.result_buttons().has("next"), "defeat: retry + map")
     check(f.press(center(f.result_buttons().map), 0) == "map" and f.overlay == "map", "map opens")
     var nodes: Array = f.map_model()

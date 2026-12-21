@@ -10,3 +10,7 @@
 - 授权：SIL Open Font License 1.1，可随游戏免费分发、可裁子集；保留原字体名与版权声明，不单独出售字体。
 - 子集：ASCII、GB2312 全部 7,445 个字符（含 6,763 个汉字）以及 game/data/*.json、game/src/**/*.gd 里出现的其它字符；去掉 hinting，保留排版特性。共 7,543 个码位。
 - 重建：`pip install fonttools` 后运行 `python3 tools/font_subset.py --source <下载的 NotoSansSC[wght].ttf>`，同一来源输出逐字节一致。新增界面文字超出子集时，k03b_ui 的覆盖检查会失败，按此重建即可。
+
+## KES-C-37 像素字体（fusion/）
+
+界面主字体改为 fusion/fusion-pixel-12px-proportional-zh_hans.subset.ttf（Fusion Pixel Font 2026.11.10，12 像素比例宽度简体，SIL OFL 1.1，原文 fusion/OFL.txt），上面的 Noto Sans SC 退为它的后备（像素字体缺的字）。来源、SHA-256 与子集说明见 art/source/pixelart/font/font.json（KES-C-36 入库）；由 `python3 tools/assets.py install` 按 art/install.json 复制进来，`install --check` 核对与源文件逐字节一致。

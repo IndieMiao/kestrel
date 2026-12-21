@@ -22,6 +22,15 @@ extends Node2D
 # pivot on the sim foot point; a hero without a loadable set keeps its placeholder.
 # KES-C-34: the talent tree overlay; with the skirmish capstone the rally circle gets an
 # outer gold ring while the rally point travels (the faster attacks are on).
+# KES-C-37: the KES-C-36 old-school pixel art (src/ui/pixel_art.gd): the stage background,
+# mob and boss sprites facing the hero side (mob_sprites.gd), kegs, bombs, rivets and the
+# thrown shield as sprites, pixel effects from sim events (pixel_fx.gd), nine-slice wood
+# panels, buttons and cards, icons, hero portraits, and the Fusion Pixel font on its 12 px
+# grid. Everything draws at the one whole-number art scale with nearest sampling. Anything
+# that did not load keeps its geometric placeholder (one warning each). Low effects mode
+# (pause panel) skips the decorative effects and screen flashes; warnings, ranges and landing
+# marks always draw, and an effect over a live warning is dimmed. Telegraph outlines get a
+# dark under-stroke so they read over bright effects.
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const BattleFx = preload("res://src/ui/battle_fx.gd")
 const Shapes = preload("res://src/ui/shapes.gd")
@@ -30,6 +39,10 @@ const RallyInput = preload("res://src/battle/rally_input.gd")
 const UiFont = preload("res://src/ui/ui_font.gd")
 const Sfx = preload("res://src/ui/sfx.gd")
 const HeroSprites = preload("res://src/ui/hero_sprites.gd")
+const PixelArt = preload("res://src/ui/pixel_art.gd")
+const MobSprites = preload("res://src/ui/mob_sprites.gd")
+const PixelFx = preload("res://src/ui/pixel_fx.gd")
+const BattleSimRef = preload("res://src/battle/battle_sim.gd")   # in_danger for any warning shape
 const Upgrades = preload("res://src/battle/upgrades.gd")
 
 const LAYERS := ["ground", "decals", "rally_circle", "danger_fill", "warn_stripes", "units", "skills",
@@ -46,6 +59,13 @@ const C_DANGER := Color(0.95, 0.12, 0.1)
 const C_FRIEND := Color("1d3f8f")
 const C_RIVET := Color("4fb3ff")
 const C_STAR := Color("ffd166")
+const DECOR_STROKES := ["slash", "ray", "spark", "chain", "puff", "coin", "up_bounce", "up_pierce", "up_chain",
+    "up_thorns", "up_spirit", "up_frost", "up_pulse"]
+const C_GO := Color("2f6a3f")        # primary / affordable button
+const C_OFF := Color("2a3646")       # unaffordable button
+const C_INK := Color("140c1c")       # kestrel32 darkest: pixel outlines and bars
+const C_WOOD := Color("8c4a2c")
+const C_BEVEL := Color("6b5a6e")
 const HERO_COLORS := {"bruno": Color("2f6fe0"), "penny": Color("ef6e36"), "nick": Color("17a9b6"), "astra": Color("6d5cff")}
 const HERO_LETTER := {"bruno": "B", "penny": "P", "nick": "N", "astra": "A"}
 
@@ -65,6 +85,15 @@ var manual := false            # headless tests call tick() themselves
 var settings_path: String = BattleFlow.SETTINGS_PATH   # tests point this elsewhere before _ready
 var save_dir: String = BattleFlow.SAVE_DIR             # K06a profile folder; "" keeps it in memory
 var sprites_path: String = HeroSprites.CONFIG_PATH      # likewise
+var pixel_art_path: String = PixelArt.CONFIG_PATH       # KES-C-37, likewise
+var art                        # PixelArt
+var mob_sprites                # MobSprites
+var pfx                        # PixelFx
+var font_grid := 0             # pixel font grid (ui.json font_pixel); text sizes snap to it
+var fx_drawn := 0              # decorative pixel effects drawn in the last frame (tests)
+var fx_dimmed := 0             # ... of which over a live enemy warning, dimmed
+var fx_restriped := 0          # warnings whose hatching was drawn again over effects (tests)
+var _fx_rects: Array = []      # screen rects of the effects drawn this frame
 var draw_count := 0
 var layer_log: Array = []      # layers drawn in the last frame, in order
 var _cfg: Dictionary
@@ -81,6 +110,11 @@ func _ready():
     sfx = Sfx.new({}, flow.sim.hz)
     sprites = HeroSprites.new(HeroSprites.load_config(sprites_path), flow.sim.hz)
     sprites.observe(flow.sim, [])
+    art = PixelArt.new(PixelArt.load_config(pixel_art_path))
+    mob_sprites = MobSprites.new(art, flow.sim.hz)
+    mob_sprites.observe(flow.sim, [])
+    pfx = PixelFx.new(art, flow.sim.hz)
+    texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     for i in range(int(sfx.cfg.voices)):
         var v := AudioStreamPlayer.new()
         v.volume_db = float(sfx.cfg.volume_db)
@@ -90,7 +124,8 @@ func _ready():
     music_player.volume_db = float(sfx.cfg.get("music_volume_db", -14))
     music_player.stream = sfx.music("battle")
     add_child(music_player)
-    font = UiFont.make(flow.ui.font_names, flow.ui.font_file)
+    font_grid = int(flow.ui.get("font_pixel", 0))
+    font = UiFont.make(flow.ui.font_names, flow.ui.font_file, str(flow.ui.get("font_fallback_file", "")), font_grid > 0)
     get_tree().quit_on_go_back = false
 
 # ---- time ----
@@ -104,8 +139,10 @@ func _process(_delta):
 
 func tick(delta: float):
     var ev: Array = flow.advance(delta)
+    pfx.consume(flow.sim, ev, fx.last_pos)
     fx.consume(flow.sim, ev)
     sprites.observe(flow.sim, ev, delta)
+    mob_sprites.observe(flow.sim, ev)
     _cue(ev)
     var c: Vector2 = flow.sim.center
     if c.is_equal_approx(_last_center):
@@ -139,6 +176,7 @@ func press(p: Vector2, id: int) -> String:
     var what: String = flow.press(p, id)
     if flow.runs != runs:
         fx.clear()
+        pfx.clear()
         sfx.clear()
         _still_ticks = 0
     if what == "sfx" and not flow.sfx_on:
@@ -224,18 +262,99 @@ func _notification(what):
 func scr(p: Vector2) -> Vector2:
     return Ground.to_screen(_cfg, p)
 
+# KES-C-37: every text size goes through fs() onto the pixel font's grid.
+func fs(size: int) -> int:
+    return UiFont.px_size(size, font_grid)
+
+func dstr(p: Vector2, s: String, align: int, width: float, size: int, col := Color.WHITE):
+    draw_string(font, p.round(), s, align, width, fs(size), col)
+
+func dmstr(p: Vector2, s: String, align: int, width: float, size: int, max_lines := -1, col := Color.WHITE):
+    draw_multiline_string(font, p.round(), s, align, width, fs(size), max_lines, col)
+
 func label(p: Vector2, s: String, size: int, col := Color.WHITE, width := -1.0,
         align := HORIZONTAL_ALIGNMENT_LEFT):
-    draw_string(font, p, s, align, width, size, col)
+    dstr(p, s, align, width, size, col)
+
+# Largest grid size up to fs(size) at which s fits in `width` (one grid step at a time).
+func fit(s: String, size: int, width: float) -> int:
+    var k := fs(size)
+    while font_grid > 0 and k > font_grid and font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, k).x > width:
+        k -= font_grid
+    return k
 
 func center_label(r: Rect2, s: String, size: int, col := Color.WHITE, dy := 0.0):
-    draw_string(font, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + size * 0.36 + dy), s,
-        HORIZONTAL_ALIGNMENT_CENTER, r.size.x, size, col)
+    var k := fit(s, size, r.size.x)
+    dstr(Vector2(r.position.x, r.position.y + r.size.y * 0.5 + k * 0.36 + dy), s, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, k, col)
 
+# Wood nine-slice button; green tint for the primary / affordable action, grey when it cannot
+# be afforded. Text gets a dark outline so it reads on the wood.
 func button(r: Rect2, s: String, size := 30, fill := C_BTN):
+    var mod := Color.WHITE
+    if fill == C_GO:
+        mod = Color(0.6, 1.0, 0.5)
+    elif fill == C_OFF:
+        mod = Color(0.55, 0.55, 0.6)
+    if art.nine(self, "button", r, mod):
+        var k := fit(s, size, r.size.x - 8.0)   # long labels may run over the rim (outlined text stays readable)
+        var p := Vector2(r.position.x, r.position.y + r.size.y * 0.5 + k * 0.36).round()
+        draw_string_outline(font, p, s, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, k, maxi(4, k / 6), C_INK)
+        dstr(p, s, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, k)
+        return
     draw_rect(r, fill)
     draw_rect(r, C_BTN_EDGE, false, 3)
     center_label(r, s, size)
+
+# Big framed panel: the wood nine-slice over a dark fill, or the K03b flat panel.
+func panel(r: Rect2):
+    if not art.nine(self, "panel", r):
+        draw_rect(r, C_PANEL)
+        draw_rect(r, C_BTN_EDGE, false, 3)
+
+# Small cell on the art pixel grid: fill, a one-art-pixel dark outline and a lighter inner
+# ring; a highlight colour (selected, equipped, lit) replaces the inner ring and thickens it.
+func box(r: Rect2, fill: Color, edge := C_BTN_EDGE, width := 3.0):
+    var k := float(art.scale)
+    var q := Rect2((r.position / k).round() * k, (r.size / k).round() * k)
+    draw_rect(q, fill)
+    draw_rect(q.grow(-k * 0.5), C_INK, false, k)
+    var ring := C_BEVEL if edge == C_BTN_EDGE else edge
+    var w := k if edge == C_BTN_EDGE or width <= 3.0 else k * 2.0
+    draw_rect(q.grow(-k - w * 0.5), ring, false, w)
+
+# Card frame (blue nine-slice) with an optional highlight inside the frame.
+func card(r: Rect2, edge := Color(0, 0, 0, 0), width := 3.0):
+    if not art.nine(self, "card", r):
+        draw_rect(r, C_BTN)
+        draw_rect(r, edge if edge.a > 0 else C_BTN_EDGE, false, width)
+        return
+    if edge.a > 0:
+        var k := float(art.scale)
+        draw_rect(r.grow(-k * 4), edge, false, maxf(k, width))
+
+# Full-screen menus (map, prepare, growth, workshop, talents, tavern): the fortress background
+# darkened, or the flat K03b colour.
+func screen_bg(fallback: Color = C_PANEL):
+    var id: String = str(art.cfg.menu_bg)
+    if art.draw(self, id, Vector2.ZERO):
+        draw_rect(Rect2(0, 0, 720, 1280), Color(C_INK, float(art.cfg.menu_dim)))
+    else:
+        draw_rect(Rect2(0, 0, 720, 1280), fallback)
+
+# Pixel icon (ui.<name>) centred on c at the art scale; false when missing.
+func icon(name: String, c: Vector2, mod := Color.WHITE) -> bool:
+    return art.draw_center(self, "ui." + name, c, 0, -1, mod)
+
+# KES-C-37 hero portrait: the hero's south-facing idle frame at scale k (the art scale unless
+# a big card asks for a multiple of it), centred on c; false when the set is missing.
+func portrait(c: Vector2, id: String, k := 0) -> bool:
+    if not sprites.has(id):
+        return false
+    var at = sprites.atlas(id)
+    var region := Rect2(at.frame_rect("idle", "S", 0))
+    var s := float(k if k > 0 else art.scale)
+    draw_texture_rect_region(sprites.sets[id].tex.idle, Rect2((c - region.size * s * 0.5).round(), region.size * s), region)
+    return true
 
 func shadow(f: Vector2, r: float, col := Color(0, 0, 0, 0.3)):
     draw_set_transform(f, 0, Vector2(1, 0.5))
@@ -273,6 +392,10 @@ func _draw():
 
 func _layer_ground():
     var field: Rect2 = flow.layout("field")
+    # KES-C-37: the stage's pixel background covers the whole view at the art scale
+    # (240x427 x3); the bars draw over its top and bottom.
+    if art.draw(self, art.stage_bg(str(flow.sim.stage.id)), Vector2.ZERO):
+        return
     draw_rect(field, C_GRASS)
     var tile := 90.0
     for row in range(int(flow.sim.size.y / tile) + 1):
@@ -285,6 +408,13 @@ func _layer_ground():
 
 func _layer_decals():
     # Fortress wall and gate along the far edge, pines on both sides, the 1-1 barrel spot.
+    # KES-C-37: the pixel backgrounds already paint the camp, the shield wall and the gate.
+    if art.stage_bg(str(flow.sim.stage.id)) == "":
+        _placeholder_decals()
+    _draw_rivet_zones()
+    _upgrade_ground()
+
+func _placeholder_decals():
     var top: float = scr(Vector2.ZERO).y
     draw_rect(Rect2(0, top, 720, 64), Color("8d8477"))
     for i in range(12):
@@ -303,8 +433,6 @@ func _layer_decals():
             var y: float = 290 + i * 120 + side * 60
             draw_colored_polygon(PackedVector2Array([Vector2(x, y - 46), Vector2(x - 22, y + 8), Vector2(x + 22, y + 8)]),
                 Color("1f4d2b"))
-    _draw_rivet_zones()
-    _upgrade_ground()
 
 func _layer_rally_circle():
     var sim = flow.sim
@@ -342,9 +470,22 @@ func _layer_danger_fill():
             draw_colored_polygon(grow, Color(C_DANGER, 0.2))
         for z in w.get("safe", []):
             # KES-C-31 barrage: the safe circles are plain ground with a mint wash.
+            # KES-C-37: plain ground is the background texture itself, re-drawn inside the hole.
             var hole := Shapes.ellipse(_cfg, z.center, z.radius, 48)
-            draw_colored_polygon(hole, C_GRASS)
+            _ground_patch(hole)
             draw_colored_polygon(hole, Color(C_MINT, 0.22))
+
+# Ground under a polygon: the stage background (same pixels, same place) or the K03b grass.
+func _ground_patch(poly: PackedVector2Array):
+    var id: String = art.stage_bg(str(flow.sim.stage.id))
+    if id == "":
+        draw_colored_polygon(poly, C_GRASS)
+        return
+    var full: Vector2 = Vector2(art.size(id)) * art.scale
+    var uv := PackedVector2Array()
+    for q in poly:
+        uv.append(q / full)
+    draw_colored_polygon(poly, Color.WHITE, uv, art.items[id].tex)
 
 func _layer_warn_stripes():
     var spacing: float = flow.ui.fx.stripe_spacing
@@ -379,12 +520,21 @@ func _layer_units():
             "barrel": _draw_barrel(it[2])
             "hero": _draw_hero(it[2])
             "mob": _draw_mob(it[2], 1.0)
-            "ghost": _draw_mob(it[2], 0.35)
+            "ghost": _draw_mob(it[2], 0.5 if mob_sprites.has(str(it[2].unit)) else 0.35)
 
 func _draw_barrel(b: Dictionary):
     var f := scr(b.p)
     shadow(f, 18)
     var lit: bool = b.lit and int(flow.sim.tick_count / 4.0) % 2 == 0
+    # KES-C-37: the powder keg sprite; lit, it blinks orange and the fuse sparks.
+    if art.has("proj.keg"):
+        var k: int = art.scale
+        art.draw(self, "proj.keg", f - Vector2(art.size("proj.keg").x * k * 0.5, art.size("proj.keg").y * k - 3),
+            0, -1, false, Color(1.6, 0.9, 0.5) if lit else Color.WHITE)
+        if b.lit and art.has("fx.fuse_spark"):
+            art.draw_fx(self, "fx.fuse_spark", f + Vector2(0, -art.size("proj.keg").y * k + 6),
+                art.frame_at("fx.fuse_spark", flow.sim.tick_count / float(flow.sim.hz)))
+        return
     var body := Color("e0802a") if lit else Color("8b5a2b")
     draw_rect(Rect2(f + Vector2(-15, -38), Vector2(30, 36)), body)
     draw_rect(Rect2(f + Vector2(-15, -30), Vector2(30, 4)), Color("3b2414"))
@@ -414,13 +564,15 @@ func _draw_rivets():
             if r.broken:
                 continue
             var b := scr(r.p) + Vector2(0, -22)
-            draw_colored_polygon(Shapes.regular(b, 18, 4, 0), Color("1b3d66"))
-            draw_colored_polygon(Shapes.regular(b, 14, 4, 0), C_RIVET)
-            draw_circle(b, 5, Color("e8f6ff"))
+            if not art.draw_center(self, "proj.rivet", b):
+                draw_colored_polygon(Shapes.regular(b, 18, 4, 0), Color("1b3d66"))
+                draw_colored_polygon(Shapes.regular(b, 14, 4, 0), C_RIVET)
+                draw_circle(b, 5, Color("e8f6ff"))
             var k := clampf(float(r.hold) / maxf(1.0, m.trial.hold), 0.0, 1.0)
-            draw_arc(b, 25, -PI * 0.5, -PI * 0.5 + TAU, 32, Color(0, 0, 0, 0.45), 4)
+            var rr: float = 25.0 if not art.has("proj.rivet") else art.size("proj.rivet").x * art.scale * 0.5 + 6
+            draw_arc(b, rr, -PI * 0.5, -PI * 0.5 + TAU, 32, Color(0, 0, 0, 0.45), 4)
             if k > 0.0:
-                draw_arc(b, 25, -PI * 0.5, -PI * 0.5 + TAU * k, 32, Color("e8f6ff"), 4)
+                draw_arc(b, rr, -PI * 0.5, -PI * 0.5 + TAU * k, 32, Color("e8f6ff"), 4)
 
 func _draw_hero(h: Dictionary):
     var sim = flow.sim
@@ -474,6 +626,9 @@ func _astra_body(b: Vector2, r: float, face: Vector2):
     draw_rect(Rect2(tip - Vector2(6, 6), Vector2(12, 12)), Color("9ff5ff"))
 
 func _draw_mob(m: Dictionary, alpha: float):
+    if mob_sprites.has(str(m.unit)):
+        _draw_mob_sprite(m, alpha)
+        return
     var sim = flow.sim
     var f := scr(m.p)
     shadow(f, 18, Color(0, 0, 0, 0.3 * alpha))
@@ -559,6 +714,70 @@ func _draw_mob(m: Dictionary, alpha: float):
     draw_rect(bar, Color(0, 0, 0, 0.6 * alpha))
     draw_rect(Rect2(bar.position, Vector2(36 * frac, 5)), Color(1, 0.35, 0.3, alpha))
 
+# KES-C-37: a mob or the boss as its pixel sprite (mirrored toward the hero side), with the
+# gameplay marks the placeholder had: the guard's shield arc, frost, the boss trial ring, stun
+# stars and roar rings, and the HP bar over its head. Flash = drawn bright for a hit.
+func _draw_mob_sprite(m: Dictionary, alpha: float):
+    var sim = flow.sim
+    var f := scr(m.p)
+    var u: Dictionary = sim.bcfg.units[m.unit]
+    var boss: bool = u.has("trial") or m.has("phase")
+    shadow(f, 40.0 if boss else 20.0, Color(0, 0, 0, 0.3 * alpha))
+    var b := f + Vector2(0, -84 if boss else -40)
+    if m.has("phase") and m.roar > 0:
+        for k in range(3):
+            var rr: float = 60.0 + fmod(sim.tick_count * 3.0 + k * 30.0, 90.0)
+            draw_arc(b, rr, 0, TAU, 40, Color(1, 0.3, 0.2, 1.0 - (rr - 60.0) / 90.0), 4)
+    var d: Dictionary = mob_sprites.draw_info(sim, m, f)
+    var mod := Color(1, 1, 1, alpha)
+    if fx.flashing(m.id, sim.tick_count):
+        mod = Color(1.7, 1.7, 1.7, alpha)
+    elif int(m.get("frozen", 0)) > 0:
+        mod = Color(0.62, 0.86, 1.4, alpha)
+    elif m.has("phase") and int(m.phase) > 0:
+        var pc := _phase_color(int(m.phase)).lightened(0.55)
+        mod = Color(pc.r * 1.15, pc.g * 1.15, pc.b * 1.15, alpha)
+    # One-art-pixel dark outline (the sprite four times, black, offset by a grid step) so mobs
+    # and the grey-armoured boss stand out from busy backgrounds.
+    var ol := float(art.cfg.get("mob_outline_alpha", 0.0)) * alpha
+    if ol > 0.0:
+        for o in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
+            draw_texture_rect_region(d.texture, Rect2(d.rect.position + o * art.scale, d.rect.size), d.region, Color(0, 0, 0, ol))
+    draw_texture_rect_region(d.texture, d.rect, d.region, mod)
+    var top: float = minf(d.rect.position.y, d.rect.end.y) + 3 * art.scale
+    match str(m.unit):
+        "guard":
+            var arc := Shapes.arc(_cfg, m.p, 34, m.facing, float(sim.bcfg.guard_front_deg))
+            for i in range(arc.size()):
+                arc[i] += Vector2(0, -36)
+            if m.broken > 0:
+                draw_polyline(arc, Color(0.6, 0.6, 0.6, alpha), 4)
+                draw_arc(b, 34, 0, TAU, 24, Color(0.75, 0.45, 1.0, alpha), 3)
+            else:
+                draw_polyline(arc, Color(1, 1, 1, 0.9 * alpha), 7)
+                draw_polyline(arc, Color(0.85, 0.15, 0.12, alpha), 4)
+    if int(m.get("frozen", 0)) > 0:
+        draw_polyline(closed(Shapes.regular(b, 34, 6, PI / 6)), Color(0.85, 0.97, 1.0, 0.9 * alpha), 3)
+    if m.trial != null:
+        var tr: Dictionary = m.trial
+        var left := 0.0
+        if tr.fail == null:
+            left = clampf(float(tr.end_tick - sim.tick_count) / maxf(1.0, tr.end_tick - tr.start_tick), 0.0, 1.0)
+        draw_arc(b, 96, -PI * 0.5, -PI * 0.5 + TAU, 64, Color(0, 0, 0, 0.4), 6)
+        if left > 0.0:
+            draw_arc(b, 96, -PI * 0.5, -PI * 0.5 + TAU * left, 64, C_RIVET, 6)
+    if m.get("stun", 0) > 0:
+        for k in range(3):
+            var a: float = sim.tick_count * 0.12 + k * TAU / 3
+            draw_colored_polygon(Shapes.star(Vector2(b.x, top) + Vector2(cos(a) * 36, -6 + sin(a) * 8), 9), C_STAR)
+    if alpha < 1.0:
+        return       # a spawn about to appear: no HP bar yet
+    var w := 60.0 if boss else 36.0
+    var frac := clampf(float(m.hp) / float(m.get("max_hp", u.hp)), 0.0, 1.0)
+    var bar := Rect2(Vector2(roundf(f.x - w * 0.5), top - 12), Vector2(w, 6))
+    draw_rect(bar.grow(3), Color(C_INK, 0.8 * alpha))
+    draw_rect(Rect2(bar.position, Vector2(roundf(w * frac), 6)), Color(1, 0.35, 0.3, alpha))
+
 func _layer_skills():
     var sim = flow.sim
     var now: int = sim.tick_count
@@ -568,19 +787,30 @@ func _layer_skills():
         draw_arc(Vector2.ZERO, e.radius, 0, TAU, 64, Color(1, 0.62, 0.2, 0.75), 2, true)
         draw_set_transform(Vector2.ZERO)
         if e.kind == "bomb" or e.kind == "bounce_bomb":
+            # KES-C-37: the bomb sprite with its fuse spark.
+            if art.draw_center(self, "proj.bomb", c + Vector2(0, -18)):
+                art.draw_fx(self, "fx.fuse_spark", c + Vector2(6, -36), art.frame_at("fx.fuse_spark", now / float(sim.hz)))
+                continue
             draw_circle(c + Vector2(0, -8), 12 if e.kind == "bounce_bomb" else 9, Color("1b1b1b"))
             draw_circle(c + Vector2(5, -18), 3, Color("ffd166") if now % 6 < 3 else Color("ff7a3a"))
+    var shield_f: int = art.frame_at("fx.shield_spin", now / float(sim.hz)) if art.has("fx.shield_spin") else -1
     for s in sim.shots:
         var spin := Vector2.RIGHT.rotated(now * 0.6)
         if s.twin != null and s.k > s.out:
             for p in s.twin_pos:
-                draw_colored_polygon(Shapes.kite(scr(p) + Vector2(0, -20), spin, 10), Color("f2c84b"))
-        else:
+                if not art.draw_fx(self, "fx.shield_spin", scr(p) + Vector2(0, -20), shield_f):
+                    draw_colored_polygon(Shapes.kite(scr(p) + Vector2(0, -20), spin, 10), Color("f2c84b"))
+        elif not art.draw_fx(self, "fx.shield_spin", scr(s.pos) + Vector2(0, -20), shield_f):
             draw_colored_polygon(Shapes.kite(scr(s.pos) + Vector2(0, -20), spin, 14), Color("f2c84b"))
             draw_colored_polygon(Shapes.kite(scr(s.pos) + Vector2(0, -20), spin, 7), Color("2f6fe0"))
     _draw_rivets()
     _upgrade_state()
+    _pixel_fx()
     for it in fx.items:
+        # KES-C-37: low effects also drops the decorative strokes (swings, rays, sparks, chains,
+        # puffs, coins, upgrade trails); ranges and landing rings (blasts, nova, shield, lash) stay.
+        if flow.low_fx and DECOR_STROKES.has(str(it.kind)):
+            continue
         var a := BattleFx.age(it, now)
         match it.kind:
             "up_bounce":
@@ -642,18 +872,51 @@ func _layer_skills():
                 draw_circle(p, 8, Color(1, 0.82, 0.25, 1 - a * 0.5))
                 draw_circle(p, 5, Color(1, 0.93, 0.55, 1 - a * 0.5))
 
+# KES-C-37 decorative pixel effects (pixel_fx.gd); none in low effects mode. An effect whose
+# ground point is inside a live enemy warning is dimmed so the red telegraph stays readable.
+func _pixel_fx():
+    fx_drawn = 0
+    fx_dimmed = 0
+    _fx_rects.clear()
+    if flow.low_fx:
+        return
+    var sim = flow.sim
+    var now: int = sim.tick_count
+    var tells: Array = sim.warnings().filter(func(w): return w.shape != "spawn")
+    for it in pfx.items:
+        var k: int = pfx.frame(it, now)
+        if k < 0:
+            continue
+        var a := float(it.a)
+        for w in tells:
+            if BattleSimRef.in_danger(w, it.pos):
+                a = minf(a, float(art.cfg.fx.in_danger_alpha))
+                fx_dimmed += 1
+                break
+        var at := scr(it.pos) + Vector2(0, it.dy)
+        if art.draw_fx(self, it.id, at, k, it.s, Color(1, 1, 1, a)):
+            fx_drawn += 1
+            _fx_rects.append(Rect2(at - art.items[it.id].anchor * it.s, Vector2(art.size(it.id)) * it.s))
+
 # KES-C-32 fire patches lie on the ground: under the rally circle and every enemy telegraph.
 func _upgrade_ground():
     var sim = flow.sim
     if not Upgrades.enabled(sim):
         return
     var now: int = sim.tick_count
+    var burn_f: int = art.frame_at("fx.burn", now / float(sim.hz)) if art.has("fx.burn") else -1
     for b in sim.up.burns:
         draw_set_transform(scr(b.p), 0, Vector2(1, sim.cfg.y_scale))
         var flick := 0.85 + 0.15 * sin(now * 0.5 + b.p.x)
         draw_circle(Vector2.ZERO, float(b.radius) * flick, Color(1, 0.35, 0.08, 0.16))
         draw_arc(Vector2.ZERO, float(b.radius) * flick, 0, TAU, 32, Color(1, 0.6, 0.2, 0.5), 2)
         draw_set_transform(Vector2.ZERO)
+        if burn_f >= 0 and not flow.low_fx:
+            # KES-C-37: pixel flames in the patch (decoration: low effects keeps the ring).
+            var c := scr(b.p)
+            var rx := float(b.radius) * 0.55
+            for o in [Vector2.ZERO, Vector2(-rx, 0), Vector2(rx, 0)]:
+                art.draw_fx(self, "fx.burn", c + Vector2(o.x, o.y), posmod(burn_f + int(o.x), art.items["fx.burn"].frames))
 
 # KES-C-32 upgrade state above the units: falling meteors, orbit blades and hawks.
 func _upgrade_state():
@@ -688,6 +951,24 @@ func _zigzag(a: Vector2, b: Vector2, col: Color):
     draw_polyline(pts, col, 3)
 
 func _layer_warn_outline():
+    # KES-C-37: a warning that pixel effects overlap gets its red hatching again, over them.
+    fx_restriped = 0
+    if not _fx_rects.is_empty():
+        for w in flow.sim.warnings():
+            if w.shape == "spawn":
+                continue
+            var poly := warn_poly(w)
+            var box := Rect2(poly[0], Vector2.ZERO)
+            for q in poly:
+                box = box.expand(q)
+            if not _fx_rects.any(func(r): return r.intersects(box)):
+                continue
+            fx_restriped += 1
+            var segs := Shapes.stripes(poly, float(flow.ui.fx.stripe_spacing))
+            if w.has("safe"):
+                segs = Shapes.cut(segs, w.safe.map(func(z): return Shapes.ellipse(_cfg, z.center, z.radius, 48)))
+            for seg in segs:
+                draw_line(seg[0], seg[seg.size() - 1], Color(1, 0.18, 0.12, 0.6), float(flow.ui.fx.stripe_width))
     for w in flow.sim.warnings():
         if w.shape == "spawn":
             var c := scr(w.center)
@@ -700,6 +981,8 @@ func _layer_warn_outline():
             # Archer aim: dashed line from the bow to the locked spot.
             draw_dashed_line(scr(w.from) + Vector2(0, -24), scr(w.center), Color(1, 0.3, 0.2, 0.9),
                 4 if w.get("volley", false) else 2, 12)
+        # KES-C-37: a dark under-stroke keeps the red edge readable over bright effects.
+        draw_polyline(closed(warn_poly(w)), Color(C_INK, 0.75), 7, true)
         draw_polyline(closed(warn_poly(w)), Color(1, 0.2, 0.15, 0.95), 3, true)
         for z in w.get("safe", []):
             var pulse := 0.6 + 0.4 * sin(flow.sim.tick_count * 0.3)
@@ -731,8 +1014,8 @@ func _layer_numbers():
 func _layer_hud():
     var h: Dictionary = flow.hud()
     var L: Dictionary = flow.ui.layout
-    draw_rect(BattleFlow.rect(L.top_bar), C_BAR)
-    draw_rect(BattleFlow.rect(L.bottom_bar), C_BAR)
+    _bar_band(BattleFlow.rect(L.top_bar), false)
+    _bar_band(BattleFlow.rect(L.bottom_bar), true)
     # Wave progress: one segment per wave.
     var wr: Rect2 = BattleFlow.rect(L.waves)
     var n: int = h.waves.size()
@@ -745,11 +1028,13 @@ func _layer_hud():
             col = Color("f2c84b")
         elif h.waves[i] == "active":
             col = Color("7bead3")
-        draw_rect(r, col)
+        box(r, col)
     label(wr.position + Vector2(0, 30), h.wave_label, 26, Color("7bead3"))
     # Shared HP with the temporary shield on top.
     var hr: Rect2 = BattleFlow.rect(L.hp)
     var bar := Rect2(hr.position + Vector2(150, 8), Vector2(hr.size.x - 150, hr.size.y - 16))
+    # KES-C-37: the riveted bar frame around the shared HP, the heart icon at its left end.
+    art.nine(self, "bar_frame", bar.grow(9))
     draw_rect(bar, Color("3a1e24"))
     var flash: bool = flow.sim.tick_count - fx.team_hit_tick < fx.ticks(flow.ui.fx.team_hit_sec)
     draw_rect(Rect2(bar.position, Vector2(bar.size.x * float(h.hp) / h.max_hp, bar.size.y)),
@@ -758,32 +1043,45 @@ func _layer_hud():
         draw_rect(Rect2(bar.position, Vector2(bar.size.x * minf(1.0, float(h.shield) / h.max_hp), 6)), Color("bfe6ff"))
     label(hr.position + Vector2(0, 30), flow.text("hp") % [h.hp, h.max_hp], 22)
     if h.shield > 0:
-        draw_string(font, bar.position + Vector2(0, 19), flow.text("shield") % h.shield, HORIZONTAL_ALIGNMENT_RIGHT,
+        dstr(bar.position + Vector2(0, 19), flow.text("shield") % h.shield, HORIZONTAL_ALIGNMENT_RIGHT,
             bar.size.x - 8, 18, Color("e8f6ff"))
     var tr: Rect2 = BattleFlow.rect(L.timer)
     center_label(tr, h.timer, 40, Color("ffc865") if h.time_left <= 15 else Color.WHITE)
     # Pause button: two bars.
     var pr: Rect2 = BattleFlow.rect(L.pause)
-    draw_rect(pr, C_BTN)
-    draw_rect(pr, C_BTN_EDGE, false, 3)
-    draw_rect(Rect2(pr.position + Vector2(30, 26), Vector2(12, 44)), Color.WHITE)
-    draw_rect(Rect2(pr.position + Vector2(54, 26), Vector2(12, 44)), Color.WHITE)
+    if not (art.nine(self, "button", pr) and icon("icon_pause", pr.get_center())):
+        draw_rect(pr, C_BTN)
+        draw_rect(pr, C_BTN_EDGE, false, 3)
+        draw_rect(Rect2(pr.position + Vector2(30, 26), Vector2(12, 44)), Color.WHITE)
+        draw_rect(Rect2(pr.position + Vector2(54, 26), Vector2(12, 44)), Color.WHITE)
     if h.next_wave:
-        button(BattleFlow.rect(L.next_wave), flow.text("next_wave"), 30, Color("2f6a3f"))
+        button(BattleFlow.rect(L.next_wave), flow.text("next_wave"), 30, C_GO)
     if h.level_on:
         # KES-C-32 run level and XP toward the next one.
         var xr: Rect2 = BattleFlow.rect(L.xp_bar)
+        draw_rect(xr.grow(3), C_INK)
         draw_rect(xr, Color("2d3f52"))
         draw_rect(Rect2(xr.position, Vector2(xr.size.x * clampf(float(h.xp) / maxf(1, h.xp_need), 0, 1), xr.size.y)), Color("9fe8ff"))
-        draw_string(font, Vector2(24, xr.end.y + 1), flow.text("level") % h.level, HORIZONTAL_ALIGNMENT_LEFT, 70, 18, Color("9fe8ff"))
+        dstr(Vector2(24, xr.end.y + 1), flow.text("level") % h.level, HORIZONTAL_ALIGNMENT_LEFT, 70, 18, Color("9fe8ff"))
     _boss_bar()
     for i in range(h.avatars.size()):
         _avatar(Vector2(L.avatar_x[i], L.avatar_y), float(L.avatar_r), h.avatars[i])
     _boss_banner()
     var now: int = flow.sim.tick_count
     for it in fx.items:
-        if it.kind == "flash":
+        if it.kind == "flash" and not flow.low_fx:
             draw_rect(Rect2(0, 0, 720, 1280), Color(Color(it.color), 0.35 * (1.0 - BattleFx.age(it, now))))
+
+# KES-C-37 top / bottom bar: the darkest palette colour with a wood rim (three art pixels)
+# and a dark line on the field side.
+func _bar_band(r: Rect2, top_edge: bool):
+    var k := float(art.scale)
+    draw_rect(r, C_INK if art.has("ui.panel") else C_BAR)
+    if not art.has("ui.panel"):
+        return
+    var y := r.position.y if top_edge else r.end.y - 3 * k
+    draw_rect(Rect2(r.position.x, y, r.size.x, 2 * k), C_WOOD)
+    draw_rect(Rect2(r.position.x, y + (2 * k if top_edge else 0.0), r.size.x, k), Color("5a2e1e"))
 
 # K05b: a wide HP bar for a boss on the field, under the top bar; blue during a rivet
 # trial, gold while stunned, with a tick at the aftershock threshold.
@@ -795,6 +1093,8 @@ func _boss_bar():
             continue
         var r: Rect2 = BattleFlow.rect(flow.ui.layout.boss_bar)
         draw_rect(r.grow(3), Color(0, 0, 0, 0.6))
+        if art.nine(self, "bar_frame", r.grow(12)):
+            icon("icon_skull", Vector2(r.position.x - 42, r.get_center().y))
         draw_rect(r, Color("3a1e24"))
         var col := Color("e2483d")
         if m.trial != null:
@@ -850,6 +1150,7 @@ func _boss_banner():
     draw_rect(band, Color(0.05, 0.02, 0.02, 0.7 * a))
     draw_rect(Rect2(0, band.position.y, 720, 4), Color(col, a))
     draw_rect(Rect2(0, band.end.y - 4, 720, 4), Color(col, a))
+    art.nine(self, "banner", Rect2(30, band.get_center().y - 48, 660, 96), Color(1, 1, 1, a))
     center_label(band, text, 60, Color(col, a))
 
 # KES-C-31 death show: the boss flashes, sinks into the ground and fades while rings and
@@ -866,18 +1167,26 @@ func _draw_boss_death(d: Dictionary):
             draw_set_transform(Vector2.ZERO)
     var sink := clampf((k - 0.35) / 0.65, 0.0, 1.0)
     var alpha := 1.0 - sink
-    var b := f + Vector2(0, -36 + 36 * sink)
     var white: bool = k < 0.35 and int(sim.tick_count / 4.0) % 2 == 0
-    var body := Color.WHITE if white else Color(_phase_color(int(d.phase)), alpha)
-    draw_set_transform(b, 0, Vector2(1.0 + 0.3 * sink, 1.0 - 0.7 * sink))
-    draw_circle(Vector2.ZERO, 38, Color(0.55, 0.08, 0.08, alpha))
-    draw_circle(Vector2.ZERO, 33, body)
-    draw_set_transform(Vector2.ZERO)
+    var unit := str(d.get("unit", "ogre"))
+    if mob_sprites.has(unit):
+        # KES-C-37: the boss plays its down animation (whole pixels, no squash) and fades.
+        var info: Dictionary = mob_sprites.down_info(unit, float(sim.tick_count - d.start_tick) / sim.hz,
+            scr(sim.center).x > f.x, f)
+        draw_texture_rect_region(info.texture, info.rect, info.region,
+            Color(2.4, 2.4, 2.4, 1.0) if white else Color(1, 1, 1, alpha))
+    else:
+        var b := f + Vector2(0, -36 + 36 * sink)
+        var body := Color.WHITE if white else Color(_phase_color(int(d.phase)), alpha)
+        draw_set_transform(b, 0, Vector2(1.0 + 0.3 * sink, 1.0 - 0.7 * sink))
+        draw_circle(Vector2.ZERO, 38, Color(0.55, 0.08, 0.08, alpha))
+        draw_circle(Vector2.ZERO, 33, body)
+        draw_set_transform(Vector2.ZERO)
     for i in range(10):
         var ang := TAU * i / 10.0 + 0.3
         var dist := 30.0 + 200.0 * k
         var p := f + Vector2(cos(ang) * dist, sin(ang) * dist * sim.cfg.y_scale - 60.0 * sin(PI * k))
-        draw_rect(Rect2(p - Vector2(5, 5), Vector2(10, 10)), Color(0.45, 0.3, 0.2, 1.0 - k))
+        draw_rect(Rect2((p - Vector2(6, 6)).round(), Vector2(12, 12)), Color(0.45, 0.3, 0.2, 1.0 - k))
 
 func _avatar(c: Vector2, r: float, a: Dictionary):
     draw_circle(c, r + 8, Color("1a2f47"))
@@ -888,25 +1197,28 @@ func _avatar(c: Vector2, r: float, a: Dictionary):
         return
     draw_arc(c, r + 4, -PI * 0.5, -PI * 0.5 + TAU * clampf(a.progress, 0, 1), 48,
         Color("7bead3") if a.ready else Color("f2c84b"), 6)
-    draw_circle(c, r, HERO_COLORS.get(a.hero, Color.WHITE).darkened(0.35))
-    match a.hero:
-        "bruno":
-            draw_rect(Rect2(c - Vector2(20, 20), Vector2(40, 40)), HERO_COLORS.bruno)
-        "penny":
-            draw_circle(c, 22, HERO_COLORS.penny)
-        "nick":
-            draw_colored_polygon(Shapes.regular(c, 26, 4, 0), HERO_COLORS.nick)
-        "astra":
-            draw_colored_polygon(Shapes.regular(c, 26, 5, -PI * 0.5), HERO_COLORS.astra)
-    center_label(Rect2(c - Vector2(r, r), Vector2(r * 2, r * 2)), HERO_LETTER.get(a.hero, "?"), 30)
+    # KES-C-37: the item slot with the hero's own sprite (south idle) in it.
+    if not (icon("slot", c) and portrait(c + Vector2(0, -4), a.hero)):
+        draw_circle(c, r, HERO_COLORS.get(a.hero, Color.WHITE).darkened(0.35))
+        match a.hero:
+            "bruno":
+                draw_rect(Rect2(c - Vector2(20, 20), Vector2(40, 40)), HERO_COLORS.bruno)
+            "penny":
+                draw_circle(c, 22, HERO_COLORS.penny)
+            "nick":
+                draw_colored_polygon(Shapes.regular(c, 26, 4, 0), HERO_COLORS.nick)
+            "astra":
+                draw_colored_polygon(Shapes.regular(c, 26, 5, -PI * 0.5), HERO_COLORS.astra)
+        center_label(Rect2(c - Vector2(r, r), Vector2(r * 2, r * 2)), HERO_LETTER.get(a.hero, "?"), 30)
     if a.get("loan", false):
         _tag(c + Vector2(-r - 6, -r - 10), flow.text("loan"))
     var name: String = flow.hero_names.get(a.hero, a.hero)
-    draw_string(font, c + Vector2(-r - 20, r + 34), name + (" ·主" if a.role == "lead" else ""),
+    dstr(c + Vector2(-r - 20, r + 34), name + (" ·主" if a.role == "lead" else ""),
         HORIZONTAL_ALIGNMENT_CENTER, r * 2 + 40, 20, Color("cfe3f5"))
     if a.pips_max > 0:
         for k in range(a.pips_max):
-            draw_circle(c + Vector2(r - 2, -r + 6 + k * 14), 5, Color("ffd166") if k < a.pips else Color("33506d"))
+            draw_rect(Rect2(c + Vector2(r - 6, -r + 1 + k * 15), Vector2(12, 12)), C_INK)
+            draw_rect(Rect2(c + Vector2(r - 3, -r + 4 + k * 15), Vector2(6, 6)), Color("ffd166") if k < a.pips else Color("33506d"))
     if a.returning:
         draw_arc(c, r + 12, 0, TAU, 48, Color("ffc768"), 2)
 
@@ -917,41 +1229,38 @@ func _layer_overlay():
         "pause":
             _dim()
             var r: Rect2 = flow.layout("panel")
-            draw_rect(r, C_PANEL)
-            draw_rect(r, C_BTN_EDGE, false, 3)
+            panel(r)
             center_label(Rect2(r.position, Vector2(r.size.x, 100)), flow.text("pause"), 40, Color("ffc865"))
             var b: Dictionary = flow.ui.layout.panel_buttons
             button(BattleFlow.rect(b.resume), flow.text("resume"))
             button(BattleFlow.rect(b.lift), flow.text("lift_on") if flow.lift_mode else flow.text("lift_off"))
             button(BattleFlow.rect(b.sfx), flow.text("sfx_on") if flow.sfx_on else flow.text("sfx_off"))
+            if b.has("fx"):
+                button(BattleFlow.rect(b.fx), flow.text("fx_low") if flow.low_fx else flow.text("fx_full"))
             button(BattleFlow.rect(b.retry), flow.text("retry"))
             button(BattleFlow.rect(b.quit), flow.text("quit"))
         "confirm":
             _dim()
             var r: Rect2 = flow.layout("panel")
-            draw_rect(r, C_PANEL)
-            draw_rect(r, C_BTN_EDGE, false, 3)
-            center_label(Rect2(r.position + Vector2(0, 120), Vector2(r.size.x, 100)),
+            panel(r)
+            center_label(Rect2(r.position + Vector2(0, 180), Vector2(r.size.x, 100)),
                 flow.text("confirm_" + flow.confirm_action), 38, Color("ffc865"))
-            center_label(Rect2(r.position + Vector2(0, 230), Vector2(r.size.x, 80)),
+            center_label(Rect2(r.position + Vector2(0, 290), Vector2(r.size.x, 80)),
                 flow.text("confirm_keep") % flow.kept_gold(), 26)
             var b: Dictionary = flow.ui.layout.confirm_buttons
             button(BattleFlow.rect(b.yes), flow.text("yes"))
             button(BattleFlow.rect(b.no), flow.text("no"))
         "choice":
             _dim()
-            var r: Rect2 = flow.layout("panel")
-            r = Rect2(40, r.position.y + 40, 640, 520)
-            draw_rect(r, C_PANEL)
-            draw_rect(r, C_BTN_EDGE, false, 3)
+            var r := Rect2(40, 360, 640, 520)
+            panel(r)
             center_label(Rect2(r.position + Vector2(0, 30), Vector2(r.size.x, 80)),
                 flow.choice_title(), 32, Color("ffc865"))
             for o in flow.choice_model():
                 var cr: Rect2 = BattleFlow.rect(flow.ui.layout.choice_cards[o.id])
-                draw_rect(cr, C_BTN)
-                draw_rect(cr, Color("f2c84b"), false, 3)
+                card(cr, Color("f2c84b"))
                 center_label(Rect2(cr.position + Vector2(0, 30), Vector2(cr.size.x, 70)), o.title, 34, Color("ffd166"))
-                draw_multiline_string(font, cr.position + Vector2(16, 160), o.desc, HORIZONTAL_ALIGNMENT_CENTER,
+                dmstr(cr.position + Vector2(16, 160), o.desc, HORIZONTAL_ALIGNMENT_CENTER,
                     cr.size.x - 32, 26, -1, Color.WHITE)
         "levelup":
             _dim()
@@ -974,34 +1283,40 @@ func _layer_overlay():
         "notice":
             _dim()
             var r: Rect2 = flow.layout("notice_panel")
-            draw_rect(r, C_PANEL)
-            draw_rect(r, C_BTN_EDGE, false, 3)
-            draw_multiline_string(font, r.position + Vector2(40, 110), flow.notice_text(), HORIZONTAL_ALIGNMENT_CENTER,
+            panel(r)
+            dmstr(r.position + Vector2(40, 110), flow.notice_text(), HORIZONTAL_ALIGNMENT_CENTER,
                 r.size.x - 80, 32, -1, Color("ffc865"))
             button(flow.layout("notice_ok"), flow.text("notice_ok"), 34)
 
 func _levelup_panel():
     var m: Dictionary = flow.levelup_model()
     var r: Rect2 = flow.layout("levelup_panel")
-    draw_rect(r, C_PANEL)
-    draw_rect(r, C_BTN_EDGE, false, 3)
+    panel(r)
     center_label(Rect2(r.position + Vector2(0, 20), Vector2(r.size.x, 80)), m.title, 34, Color("ffc865"))
     for c in m.cards:
         var cr: Rect2 = c.rect
         var col := Color(c.color)
-        draw_rect(cr, C_BTN)
-        draw_rect(cr, Color("ffd166") if c.evolve else col, false, 5 if c.evolve else 3)
-        draw_circle(cr.position + Vector2(cr.size.x * 0.5, 90), 42, col.darkened(0.55))
-        draw_colored_polygon(Shapes.star(cr.position + Vector2(cr.size.x * 0.5, 90), 30 if c.evolve else 22), col)
+        card(cr, Color("ffd166") if c.evolve else col, 6.0 if c.evolve else 3.0)
+        var ic := cr.position + Vector2(cr.size.x * 0.5, 90)
+        draw_circle(ic, 42, col.darkened(0.55))
+        if c.evolve and art.has("fx.level_up"):
+            art.draw_fx(self, "fx.level_up", ic + Vector2(0, 10), art.frame_at("fx.level_up", flow.sim.tick_count / float(flow.sim.hz)))
+        if not icon(_upgrade_icon(c), ic, Color(col.lightened(0.35), 1.0)):
+            draw_colored_polygon(Shapes.star(ic, 30 if c.evolve else 22), col)
         if c.tag != "":
             center_label(Rect2(cr.position + Vector2(0, 150), Vector2(cr.size.x, 40)), c.tag, 22,
                 Color("ffd166") if c.evolve else Color("cfe3f5"))
         center_label(Rect2(cr.position + Vector2(0, 190), Vector2(cr.size.x, 60)), c.name, 30, Color("ffd166") if c.evolve else Color.WHITE)
-        draw_multiline_string(font, cr.position + Vector2(14, 290), c.desc, HORIZONTAL_ALIGNMENT_CENTER, cr.size.x - 28, 22, -1,
+        dmstr(cr.position + Vector2(20, 290), c.desc, HORIZONTAL_ALIGNMENT_CENTER, cr.size.x - 40, 22, -1,
             Color("e8f6ff"))
     if m.owned_line != "":
-        draw_multiline_string(font, r.position + Vector2(24, r.size.y - 100), m.owned_line, HORIZONTAL_ALIGNMENT_LEFT,
+        dmstr(r.position + Vector2(24, r.size.y - 100), m.owned_line, HORIZONTAL_ALIGNMENT_LEFT,
             r.size.x - 48, 22, 2, Color("cfe3f5"))
+
+# KES-C-37: the icon for a level-up card (pixel_art.json upgrade_icons by upgrade id).
+func _upgrade_icon(c: Dictionary) -> String:
+    var icons: Dictionary = art.cfg.get("upgrade_icons", {})
+    return str(icons.get(str(c.get("id", "")), icons.get("_default", "icon_star")))
 
 func _dim():
     draw_rect(Rect2(0, 0, 720, 1280), Color(0, 0, 0, 0.5))
@@ -1009,11 +1324,11 @@ func _dim():
 func _result_panel():
     var m: Dictionary = flow.result_model()
     var r: Rect2 = BattleFlow.rect(flow.ui.layout.result_panel)
-    draw_rect(r, C_PANEL)
-    draw_rect(r, C_BTN_EDGE, false, 3)
+    panel(r)
     var win: bool = m.outcome == "victory"
     var x := r.position.x
     var y := r.position.y
+    art.nine(self, "banner", Rect2(x + 60, y + 18, r.size.x - 120, 96), Color.WHITE if win else Color(0.6, 0.6, 0.7))
     center_label(Rect2(x, y + 20, r.size.x, 90), m.title, 64, Color("ffd166") if win else Color("ff6b5e"))
     center_label(Rect2(x, y + 110, r.size.x, 40), "%s · %s" % [m.stage_label, m.reason_text], 26, Color("cfe3f5"))
     var mins := floori(m.time / 60.0)
@@ -1021,7 +1336,7 @@ func _result_panel():
     var stats: String = flow.text("stats") % [t, m.hp, m.kills, m.total] if m.total > 0 \
         else flow.text("stats_boss") % [t, m.hp, m.kills]
     center_label(Rect2(x, y + 155, r.size.x, 40), stats, 24)
-    draw_line(Vector2(x + 40, y + 210), Vector2(x + r.size.x - 40, y + 210), Color("33506d"), 2)
+    draw_rect(Rect2(x + 42, y + 207, r.size.x - 84, 3), Color("5a2e1e"))
     # K05b: this run's three stars; an item only held from an earlier run stays dim gold.
     var L: Dictionary = flow.ui.layout
     var sy: float = L.result_stars_y
@@ -1033,7 +1348,7 @@ func _result_panel():
         center_label(Rect2(c.x - 90, sy + 34, 180, 36), m.star_labels[k], 22,
             Color("ffe9a8") if m.stars[k] else Color("8aa2b8"))
     center_label(Rect2(x, sy + 80, r.size.x, 36), flow.text("best") % m.best_count, 22, Color("cfe3f5"))
-    draw_line(Vector2(x + 40, y + 375), Vector2(x + r.size.x - 40, y + 375), Color("33506d"), 2)
+    draw_rect(Rect2(x + 42, y + 372, r.size.x - 84, 3), Color("5a2e1e"))
     center_label(Rect2(x, y + 385, r.size.x, 40), flow.text("reward"), 28, Color("7bead3"))
     var lines: Array = [flow.text("gold") % m.gold + flow.text("gold_total") % m.coins_total]
     if m.xp > 0:
@@ -1048,9 +1363,11 @@ func _result_panel():
         else:
             lines.append(tk)
     for i in range(lines.size()):
-        center_label(Rect2(x, y + 435 + i * 44, r.size.x, 40), lines[i], 30, Color("ffd166"))
+        center_label(Rect2(x + 84, y + 435 + i * 44, r.size.x - 168, 40), lines[i], 30, Color("ffd166"))   # clear of the icons and the frame
+    icon("icon_gold", Vector2(x + 66, y + 455))
     if m.drops_line != "":
-        center_label(Rect2(x, y + 435 + lines.size() * 44, r.size.x, 40), m.drops_line, 24, Color("ffe9a8"))
+        center_label(Rect2(x + 84, y + 435 + lines.size() * 44, r.size.x - 168, 40), m.drops_line, 24, Color("ffe9a8"))
+        icon("icon_chest", Vector2(x + 66, y + 455 + lines.size() * 44))
     if m.worst_unit != "":
         center_label(Rect2(x, y + 580, r.size.x, 36), flow.text("worst") % [m.worst_name, m.worst_damage], 22, Color("cfe3f5"))
     if m.hint != "":
@@ -1063,12 +1380,15 @@ func _result_panel():
     button(buttons.retry, flow.text("retry"), 34)
     button(buttons.map, flow.text("map"), 34)
     if buttons.has("next"):
-        button(buttons.next, flow.text("next_stage"), 34, Color("2f6a3f"))
+        button(buttons.next, flow.text("next_stage"), 34, C_GO)
     button(BattleFlow.rect(flow.ui.layout.result_team), flow.text("team"), 34)
     button(flow.layout("result_grow"), flow.text("grow"), 34)
 
 # Star icon: bright when earned now, dim gold when held from before, dark otherwise.
 func _star(c: Vector2, r: float, now: bool, held: bool):
+    # KES-C-37: the star icon (bright / dim gold / dark).
+    if icon("icon_star", c, Color.WHITE if now else (Color(0.7, 0.6, 0.35) if held else Color(0.25, 0.25, 0.32))):
+        return
     var poly := Shapes.star(c, r)
     if now:
         draw_colored_polygon(poly, C_STAR)
@@ -1082,40 +1402,51 @@ func _star(c: Vector2, r: float, now: bool, held: bool):
 # stage nodes. Each unlocked node shows its best stars; a won stage flies a blue flag
 # (red before); a locked one is dimmed with a padlock.
 func _map():
-    draw_rect(Rect2(0, 0, 720, 1280), Color("16324a"))
     var L: Dictionary = flow.ui.layout
-    draw_rect(Rect2(0, 150, 720, 90), Color("8d8477"))
-    for i in range(12):
-        draw_rect(Rect2(8 + i * 60, 140, 34, 16), Color("a59c8f"))
-    draw_rect(Rect2(318, 170, 84, 70), Color("4a2f1f"))
+    # KES-C-37: the fortress background, the title on the red banner, wood panels per stage.
+    if art.has(str(art.cfg.menu_bg)):
+        screen_bg()
+        art.nine(self, "banner", Rect2(60, 26, 600, 96))
+    else:
+        draw_rect(Rect2(0, 0, 720, 1280), Color("16324a"))
+        draw_rect(Rect2(0, 150, 720, 90), Color("8d8477"))
+        for i in range(12):
+            draw_rect(Rect2(8 + i * 60, 140, 34, 16), Color("a59c8f"))
+        draw_rect(Rect2(318, 170, 84, 70), Color("4a2f1f"))
     center_label(BattleFlow.rect(L.map_title), flow.text("map_title"), 44, Color("ffc865"))
-    center_label(BattleFlow.rect(L.map_wallet), flow.wallet_line(), 28, Color("ffd166"))
+    var wr: Rect2 = BattleFlow.rect(L.map_wallet)
+    center_label(wr, flow.wallet_line(), 28, Color("ffd166"))
     label(BattleFlow.rect(L.map_version).position + Vector2(0, 26), flow.version_line(), 22, Color("8aa2b8"),
         L.map_version[2], HORIZONTAL_ALIGNMENT_RIGHT)
     button(flow.layout("map_tavern"), flow.text("tavern"), 32)
+    icon("icon_tavern", flow.layout("map_tavern").position + Vector2(54, 48))
     if flow.dev_tavern_available():
         button(flow.layout("map_dev_tavern"), flow.text("dev_tavern"), 28)
     var nodes: Array = flow.map_model()
     for i in range(nodes.size() - 1):
-        draw_dashed_line(nodes[i].rect.get_center(), nodes[i + 1].rect.get_center(), Color("6f9ac0"), 6, 18)
+        draw_dashed_line(nodes[i].rect.get_center(), nodes[i + 1].rect.get_center(), Color("eab486"), 6, 18)
     for n in nodes:
         var r: Rect2 = n.rect
-        draw_rect(r, C_BTN if n.unlocked else Color("1c3045"))
-        draw_rect(r, Color("f2c84b") if n.current else C_BTN_EDGE, false, 4 if n.current else 3)
-        label(r.position + Vector2(96, 62), n.label, 32, Color.WHITE if n.unlocked else Color("6f8aa4"))
-        var pole := r.position + Vector2(34, 30)
-        draw_rect(Rect2(pole, Vector2(6, 90)), Color("cfc6b8") if n.unlocked else Color("55606b"))
+        if art.nine(self, "panel", r, Color.WHITE if n.unlocked else Color(0.5, 0.5, 0.55)):
+            if n.current:
+                draw_rect(r.grow(-9), Color("f2c84b"), false, 6)
+        else:
+            draw_rect(r, C_BTN if n.unlocked else Color("1c3045"))
+            draw_rect(r, Color("f2c84b") if n.current else C_BTN_EDGE, false, 4 if n.current else 3)
+        label(r.position + Vector2(96, 64), n.label, 32, Color.WHITE if n.unlocked else Color("8aa2b8"))
+        var pole := r.position + Vector2(42, 30)
+        draw_rect(Rect2(pole, Vector2(6, r.size.y - 60)), Color("cfc6b8") if n.unlocked else Color("55606b"))
         var flag := Color("55606b")
         if n.cleared:
-            flag = Color("2f6fe0")
+            flag = Color("2e52b8")
         elif n.unlocked:
-            flag = Color("c0392b")
-        draw_colored_polygon(PackedVector2Array([pole + Vector2(6, 0), pole + Vector2(50, 16), pole + Vector2(6, 32)]), flag)
+            flag = Color("b4283a")
+        draw_colored_polygon(PackedVector2Array([pole + Vector2(6, 0), pole + Vector2(51, 15), pole + Vector2(6, 30)]), flag)
         if n.unlocked:
             var keys := ["clear", "hp", "time"]
             for k in range(3):
-                _star(r.position + Vector2(130 + k * 64, 118), 22, false, n.stars[keys[k]])
-        else:
+                _star(r.position + Vector2(140 + k * 78, r.size.y - 44), 22, false, n.stars[keys[k]])
+        elif not icon("icon_lock", r.position + Vector2(r.size.x - 80, r.size.y * 0.5)):
             var c := r.position + Vector2(r.size.x - 70, r.size.y * 0.5)
             draw_arc(c + Vector2(0, -14), 16, PI, TAU, 16, Color("8aa2b8"), 5)
             draw_rect(Rect2(c + Vector2(-22, -14), Vector2(44, 36)), Color("8aa2b8"))
@@ -1127,11 +1458,18 @@ func _tavern_panel():
 
 # Small "试用" style badge.
 func _tag(p: Vector2, s: String):
-    var r := Rect2(p, Vector2(56, 26))
+    var r := Rect2(p.round(), Vector2(57, 27))
     draw_rect(r, Color("f2c84b"))
+    draw_rect(r.grow(-1.5), C_INK, false, 3)
     center_label(r, s, 18, Color("10233a"))
 
 func _hero_icon(c: Vector2, id: String, r: float):
+    # KES-C-37: the hero's own sprite in a dark disc; big cards (tavern reveal) show it at
+    # twice the art scale, so one art pixel is still a whole number of grid pixels.
+    if sprites.has(id):
+        draw_circle(c, r + 4, Color(C_INK, 0.85))
+        portrait(c + Vector2(0, -r * 0.08), id, art.scale * (2 if r >= 80 else 1))
+        return
     var col: Color = HERO_COLORS.get(id, Color.WHITE)
     draw_circle(c, r + 4, C_FRIEND)
     match id:
@@ -1150,12 +1488,11 @@ func _hero_icon(c: Vector2, id: String, r: float):
 func _prepare_panel():
     var m: Dictionary = flow.prepare_model()
     var L: Dictionary = flow.ui.layout
-    draw_rect(Rect2(0, 0, 720, 1280), C_PANEL)
+    screen_bg()
     center_label(Rect2(0, 40, 720, 80), flow.text("prepare_title"), 44, Color("ffc865"))
     for sl in m.slots:
         var r: Rect2 = BattleFlow.rect(L.prepare_slots[sl.key])
-        draw_rect(r, C_BTN)
-        draw_rect(r, Color("f2c84b") if sl.selected else C_BTN_EDGE, false, 5 if sl.selected else 3)
+        card(r, Color("f2c84b") if sl.selected else Color(0, 0, 0, 0), 6.0)
         center_label(Rect2(r.position + Vector2(0, 8), Vector2(r.size.x, 36)), sl.label, 26,
             Color("ffd166") if sl.index == 0 else Color("7bead3"))
         if sl.hero == "":
@@ -1175,18 +1512,17 @@ func _prepare_panel():
     for i in range(m.cards.size()):
         var cd: Dictionary = m.cards[i]
         var r: Rect2 = BattleFlow.rect(L.prepare_cards[i])
-        draw_rect(r, Color("1c3652"))
-        draw_rect(r, Color("f2c84b") if cd.slot >= 0 else C_BTN_EDGE, false, 3)
+        box(r, Color("1c3652"), Color("f2c84b") if cd.slot >= 0 else C_BTN_EDGE)
         _hero_icon(r.position + Vector2(62, r.size.y * 0.5), cd.hero, 40)
         label(r.position + Vector2(124, 38), "%s  %s · %s" % [cd.name, cd.tier, cd.faction], 26)
         if cd.loan:
             _tag(r.position + Vector2(r.size.x - 150, 14), flow.text("loan"))
         if cd.slot >= 0:
             _tag(r.position + Vector2(r.size.x - 84, 14), flow.text("in_team"))
-        draw_multiline_string(font, r.position + Vector2(124, 72), cd.desc, HORIZONTAL_ALIGNMENT_LEFT,
+        dmstr(r.position + Vector2(124, 72), cd.desc, HORIZONTAL_ALIGNMENT_LEFT,
             r.size.x - 140, 20, 2, Color("cfe3f5"))
     button(BattleFlow.rect(L.prepare_back), flow.text("back"), 32)
-    button(BattleFlow.rect(L.prepare_start), flow.text("start"), 34, Color("2f6a3f") if m.can_start else C_BTN)
+    button(BattleFlow.rect(L.prepare_start), flow.text("start"), 34, C_GO if m.can_start else C_BTN)
 
 # K06b growth screen: level / XP / coins / scrap, the battle stats the loadout gives, the
 # three slots (tap to take off), seven gear cards (tap to equip, take off or forge), the
@@ -1195,14 +1531,13 @@ func _prepare_panel():
 func _grow_panel():
     var m: Dictionary = flow.grow_model()
     var L: Dictionary = flow.ui.layout
-    draw_rect(Rect2(0, 0, 720, 1280), C_PANEL)
+    screen_bg()
     center_label(BattleFlow.rect(L.grow_title), flow.text("grow_title"), 40, Color("ffc865"))
     center_label(BattleFlow.rect(L.grow_info), m.info, 26, Color("ffd166"))
     center_label(BattleFlow.rect(L.grow_stats), m.stats, 18, Color("7bead3"))
     for sl in m.slots:
         var r: Rect2 = BattleFlow.rect(L.grow_slots[sl.slot])
-        draw_rect(r, C_BTN)
-        draw_rect(r, Color("f2c84b") if sl.gear != "" else C_BTN_EDGE, false, 3)
+        box(r, C_BTN, Color("f2c84b") if sl.gear != "" else C_BTN_EDGE)
         center_label(Rect2(r.position + Vector2(0, 6), Vector2(r.size.x, 34)), sl.label, 22, Color("7bead3"))
         center_label(Rect2(r.position + Vector2(0, 44), Vector2(r.size.x, 44)), sl.name, 28,
             quality_color(sl.q) if sl.gear != "" else Color("6f8aa5"))
@@ -1210,26 +1545,25 @@ func _grow_panel():
         var g: Dictionary = m.gear[i]
         var r: Rect2 = BattleFlow.rect(L.grow_gear[i])
         var fill := Color("1c3652") if g.owned else Color("172a3f")
-        draw_rect(r, fill)
         var edge := C_BTN_EDGE
         if g.equipped:
             edge = Color("f2c84b")
         elif g.focus:
             edge = Color("9ff5ff")
-        draw_rect(r, edge, false, 4 if g.equipped or g.focus else 2)
+        box(r, fill, edge, 4 if g.equipped or g.focus else 2)
         label(r.position + Vector2(16, 38), g.name, 26, quality_color(g.q) if g.owned else Color("8aa2b8"))
-        draw_string(font, r.position + Vector2(0, 38), g.slot_label, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 20,
+        dstr(r.position + Vector2(0, 38), g.slot_label, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 20,
             Color("7bead3"))
         var col := Color("ffd166") if g.state in ["equipped", "owned", "craft"] else Color("8aa2b8")
         label(r.position + Vector2(16, 78), g.action, 20, col)
     if m.detail != "":
-        draw_multiline_string(font, BattleFlow.rect(L.grow_detail).position + Vector2(0, 22), m.detail,
+        dmstr(BattleFlow.rect(L.grow_detail).position + Vector2(0, 22), m.detail,
             HORIZONTAL_ALIGNMENT_LEFT, BattleFlow.rect(L.grow_detail).size.x, 20, 3, Color("cfe3f5"))
     for i in range(m.branches.size()):
         var b: Dictionary = m.branches[i]
         var r: Rect2 = BattleFlow.rect(L.grow_branches[i])
-        draw_rect(r, Color("1c3652") if b.lit > 0 else Color("172a3f"))
-        draw_rect(r, C_BTN_EDGE, false, 2)
+        box(r, Color("1c3652") if b.lit > 0 else Color("172a3f"))
+        icon("icon_talent", r.position + Vector2(30, 34))
         center_label(Rect2(r.position + Vector2(0, 14), Vector2(r.size.x, 40)), b.name, 30, Color("ffc865"))
         for k in range(b.size):
             var c := r.position + Vector2(r.size.x * 0.5, 84 + k * 28)
@@ -1242,15 +1576,15 @@ func _grow_panel():
         center_label(BattleFlow.rect(L.grow_notice), m.notice, 24, Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
     button(BattleFlow.rect(L.grow_back), flow.text("back"), 30)
     if m.level_coins_text == "":
-        button(BattleFlow.rect(L.grow_level), m.level_text, 24, Color("2f6a3f") if m.can_level else C_BTN)
+        button(BattleFlow.rect(L.grow_level), m.level_text, 24, C_GO if m.can_level else C_BTN)
     else:
         # KES-C-39: XP and coin price on two lines.
         var lr := BattleFlow.rect(L.grow_level)
-        button(lr, "", 24, Color("2f6a3f") if m.can_level else C_BTN)
+        button(lr, "", 24, C_GO if m.can_level else C_BTN)
         center_label(lr, m.level_text, 22, Color.WHITE, -16)
         center_label(lr, m.level_coins_text, 22, Color("ffd166"), 18)
     button(BattleFlow.rect(L.grow_ws), flow.text("workshop"), 28)
-    button(BattleFlow.rect(L.grow_tree), m.tree_text, 24, Color("2f6a3f") if m.points > 0 else C_BTN)
+    button(BattleFlow.rect(L.grow_tree), m.tree_text, 24, C_GO if m.points > 0 else C_BTN)
 
 # C-33 quality colours (ui.json quality_colors, white .. gold).
 func quality_color(q: int) -> Color:
@@ -1263,29 +1597,29 @@ func quality_color(q: int) -> Color:
 func _workshop_panel():
     var m: Dictionary = flow.workshop_model()
     var L: Dictionary = flow.ui.layout
-    draw_rect(Rect2(0, 0, 720, 1280), C_PANEL)
+    screen_bg()
+    icon("icon_anvil", BattleFlow.rect(L.ws_title).get_center() + Vector2(-100, 0))
     center_label(BattleFlow.rect(L.ws_title), flow.text("workshop"), 40, Color("ffc865"))
     center_label(BattleFlow.rect(L.ws_info), m.info, 26, Color("ffd166"))
     for c in m.cells:
         var r: Rect2 = c.rect
-        draw_rect(r, Color("1c3652") if c.count > 0 else Color("172a3f"))
         var edge := C_BTN_EDGE
         if c.selected:
             edge = Color("9ff5ff")
         elif c.equipped:
             edge = Color("f2c84b")
-        draw_rect(r, edge, false, 4 if c.selected or c.equipped else 2)
+        box(r, Color("1c3652") if c.count > 0 else Color("172a3f"), edge, 4 if c.selected or c.equipped else 2)
         var col := quality_color(c.q) if c.count > 0 else Color("6f8aa5")
-        center_label(Rect2(r.position + Vector2(0, 10), Vector2(r.size.x, 40)), c.name, 22, col)
+        center_label(Rect2(r.position + Vector2(6, 10), Vector2(r.size.x - 12, 40)), c.name, 22, col)   # inside the cell frame
         center_label(Rect2(r.position + Vector2(0, 56), Vector2(r.size.x, 40)), c.count_text, 26,
             Color("9ff5a8") if c.mergeable else col)
     if m.detail != "":
-        draw_multiline_string(font, BattleFlow.rect(L.ws_detail).position + Vector2(0, 26), m.detail,
+        dmstr(BattleFlow.rect(L.ws_detail).position + Vector2(0, 26), m.detail,
             HORIZONTAL_ALIGNMENT_LEFT, BattleFlow.rect(L.ws_detail).size.x, 22, 6, Color("cfe3f5"))
     if m.notice != "":
         center_label(BattleFlow.rect(L.ws_notice), m.notice, 24, Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
     button(BattleFlow.rect(L.ws_back), flow.text("back"), 30)
-    button(BattleFlow.rect(L.ws_merge), m.merge_text, 26, Color("2f6a3f") if m.can_merge else C_BTN)
+    button(BattleFlow.rect(L.ws_merge), m.merge_text, 26, C_GO if m.can_merge else C_BTN)
     button(BattleFlow.rect(L.ws_dismantle), m.dismantle_text, 24)
 
 # KES-C-34 talent tree: free / total points, three branch columns of six nodes linked top
@@ -1295,7 +1629,8 @@ func _workshop_panel():
 func _tree_panel():
     var m: Dictionary = flow.tree_model()
     var L: Dictionary = flow.ui.layout
-    draw_rect(Rect2(0, 0, 720, 1280), C_PANEL)
+    screen_bg()
+    icon("icon_talent", BattleFlow.rect(L.tree_title).get_center() + Vector2(-110, 0))
     center_label(BattleFlow.rect(L.tree_title), flow.text("tree_title"), 40, Color("ffc865"))
     center_label(BattleFlow.rect(L.tree_info), m.info, 26, Color("ffd166"))
     for i in range(m.heads.size()):
@@ -1309,13 +1644,12 @@ func _tree_panel():
             var gap: float = r.position.y - BattleFlow.rect(L.tree_nodes[i - 1]).end.y
             draw_line(top - Vector2(0, gap), top, Color("ffd166") if n.lit else (C_MINT if n.prev_lit else Color("2d3f52")), 4)
         var fill := Color("4a3a12") if n.lit else (Color("1c3652") if n.state != "locked" else Color("172a3f"))
-        draw_rect(r, fill)
         var edge := Color("f2c84b") if n.lit else (C_MINT if n.state == "open" else C_BTN_EDGE)
         if n.focus:
             edge = Color("9ff5ff")
-        draw_rect(r, edge, false, 4 if n.focus or n.state == "open" else 2)
+        box(r, fill, edge, 4 if n.focus or n.state == "open" else 2)
         if n.capstone:
-            draw_rect(r.grow(-6), edge, false, 2)
+            draw_rect(r.grow(-10.5), edge, false, 3)
             center_label(Rect2(r.position + Vector2(0, 8), Vector2(r.size.x, 24)), flow.text("tree_cap"), 18, Color("ffc865"))
         center_label(Rect2(r.position + Vector2(0, 30), Vector2(r.size.x, 40)), n.name, 28,
             Color.WHITE if n.state != "locked" else Color("8aa2b8"))
@@ -1327,7 +1661,7 @@ func _tree_panel():
                 col = Color("8aa2b8")
         center_label(Rect2(r.position + Vector2(0, 68), Vector2(r.size.x, 30)), n.status, 20, col)
     if m.detail != "":
-        draw_multiline_string(font, BattleFlow.rect(L.tree_detail).position + Vector2(0, 24), m.detail,
+        dmstr(BattleFlow.rect(L.tree_detail).position + Vector2(0, 24), m.detail,
             HORIZONTAL_ALIGNMENT_LEFT, BattleFlow.rect(L.tree_detail).size.x, 22, 3, Color("cfe3f5"))
     if m.notice != "":
         center_label(BattleFlow.rect(L.tree_notice), m.notice, 24, Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))

@@ -17,13 +17,39 @@ const WOFF_TAGS := [0x774F4646, 0x774F4632]                  # "wOFF", "wOF2"
 const MAX_FACES := 256
 const MAX_TABLES := 512
 
-static func make(names: Array, file := "") -> Font:
+#
+# KES-C-37: font_file is now the Fusion Pixel 12 px font (OFL, game/assets/fonts/fusion/), drawn
+# without anti-aliasing, hinting or subpixel offsets so its pixels stay square; the views snap
+# every text size to a whole multiple of its 12 px grid (px_size). The Noto subset
+# (fallback_file) covers characters the pixel font lacks, then the system pick, then Godot's.
+static func make(names: Array, file := "", fallback_file := "", pixel := false) -> Font:
     var sys := system(names)
     var f := bundled(file)
+    var chain: Array = []
+    if fallback_file != "" and fallback_file != file:
+        var fb := bundled(fallback_file)
+        if fb != null:
+            chain.append(fb)
+    if sys != ThemeDB.fallback_font:
+        chain.append(sys)
+    chain.append(ThemeDB.fallback_font)
     if f == null:
-        return sys
-    f.fallbacks = [ThemeDB.fallback_font] if sys == ThemeDB.fallback_font else [sys, ThemeDB.fallback_font]
+        if chain.size() > 1:
+            chain[0].fallbacks = chain.slice(1)
+        return chain[0]
+    if pixel:
+        f.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+        f.hinting = TextServer.HINTING_NONE
+        f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+    f.fallbacks = chain
     return f
+
+# Text size on the pixel font's grid: whole multiples of `grid` (12), at least two cells for
+# anything above `grid` so labels stay readable. grid 0 leaves the size alone.
+static func px_size(size: int, grid: int) -> int:
+    if grid <= 0 or size <= grid:
+        return size if grid <= 0 else grid
+    return maxi(grid * 2, grid * int(floor(float(size + 6) / grid)))
 
 # The bundled font file, or null when the path is empty, missing or not a font.
 static func bundled(file: String) -> FontFile:

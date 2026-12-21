@@ -418,7 +418,16 @@ class Validation(unittest.TestCase):
         self.assertEqual(L['top_bar'][1]+L['top_bar'][3],field[1])
         self.assertEqual(L['bottom_bar'][1],field[1]+field[3])
         self.assertTrue(L['pause'][2]>=96 and L['pause'][3]>=96,'pause button at least 48 dp')
-        self.assertEqual(set(L['panel_buttons']),{'resume','lift','sfx','retry','quit'})
+        self.assertEqual(set(L['panel_buttons']),{'resume','lift','sfx','fx','retry','quit'})
+        # KES-C-37: the low effects switch sits on the pause panel, all buttons inside it.
+        pn=L['panel']
+        for r in L['panel_buttons'].values():
+            self.assertTrue(pn[0]<=r[0] and r[0]+r[2]<=pn[0]+pn[2] and pn[1]<=r[1] and r[1]+r[3]<=pn[1]+pn[3],'pause button inside the panel: %s'%r)
+        pb=sorted(L['panel_buttons'].values(),key=lambda r:r[1])
+        for a,b2 in zip(pb,pb[1:]):
+            self.assertLessEqual(a[1]+a[3],b2[1],'pause buttons do not overlap')
+        self.assertIsInstance(u['low_fx_default'],bool)
+        self.assertTrue(u['text']['fx_full'] and u['text']['fx_low'])
         self.assertEqual(set(L['confirm_buttons']),{'yes','no'})
         self.assertEqual(set(L['choice_cards']),set(b['wave_choice']['options']))
         self.assertEqual(len(L['avatar_x']),len(f['slots']))
@@ -453,11 +462,19 @@ class Validation(unittest.TestCase):
         self.assertEqual(len(set(names)),len(names),'font_names unique')
         self.assertIsInstance(u['sfx_default'],bool)
         # K03d bundled font: OFL text beside it, kept as a raw file so exports carry it.
-        self.assertTrue(u['font_file'].startswith('res://assets/fonts/'))
-        font=base/'game'/u['font_file'].removeprefix('res://')
-        self.assertTrue(font.is_file() and font.read_bytes()[:4]==b'\x00\x01\x00\x00','font_file is a TrueType file')
-        self.assertIn('SIL Open Font License',(font.parent/'OFL.txt').read_text(encoding='utf-8'))
-        self.assertIn('importer="keep"',(font.parent/(font.name+'.import')).read_text(encoding='utf-8'))
+        # KES-C-37: font_file is the Fusion Pixel 12 px font, the Noto subset its fallback.
+        for key in ('font_file','font_fallback_file'):
+            self.assertTrue(u[key].startswith('res://assets/fonts/'))
+            font=base/'game'/u[key].removeprefix('res://')
+            self.assertTrue(font.is_file() and font.read_bytes()[:4]==b'\x00\x01\x00\x00','%s is a TrueType file'%key)
+            self.assertIn('SIL Open Font License',(font.parent/'OFL.txt').read_text(encoding='utf-8'))
+            self.assertIn('importer="keep"',(font.parent/(font.name+'.import')).read_text(encoding='utf-8'))
+        self.assertIn('fusion-pixel',u['font_file'])
+        self.assertEqual(u['font_pixel'],12,'Fusion Pixel 12 px grid')
+        # The pixel font lacks these; the texts avoid them (font.json missing_in_source).
+        missing=json.loads((base/'art'/'source'/'pixelart'/'font'/'font.json').read_text(encoding='utf-8'))['missing_in_source']
+        texts=json.dumps(u['text'],ensure_ascii=False)+json.dumps(u['hints'],ensure_ascii=False)+json.dumps(u['unit_names'],ensure_ascii=False)
+        self.assertEqual([c for c in missing if c in texts],[],'ui.json texts only use characters the pixel font has')
         # K06a: save notices, the map wallet line and the notice panel; the session-only first
         # clear switch is gone (the profile books first clears).
         self.assertNotIn('first_clear_once_per_session',u)
@@ -662,13 +679,73 @@ class Validation(unittest.TestCase):
         for hero,path in s['heroes'].items():
             meta_path=base/'game'/path.removeprefix('res://')
             meta=json.loads(meta_path.read_text(encoding='utf-8'))
+            anchor=contract['routes'][meta['route']].get('anchor',contract['anchor'])
             self.assertEqual((meta['kind'],meta['hero'],meta['directions'],meta['anchor']),
-                             ('kestrel.sprite_anim',hero,contract['directions'],contract['anchor']),hero)
+                             ('kestrel.sprite_anim',hero,contract['directions'],anchor),hero)
+            self.assertEqual(meta['route'],'pixel32','KES-C-37: heroes use the old-school 32 px sets')
             self.assertTrue(meta['review'].startswith('human:'),hero)
             for a in s['animations']:
                 png=meta_path.parent/meta['animations'][a]['atlas']
                 self.assertTrue(png.is_file(),png)
                 self.assertIn('importer="keep"',(png.parent/(png.name+'.import')).read_text(encoding='utf-8'))
+    def test_pixel_art(self):
+        # KES-C-37: data/pixel_art.json against the installed packs and sets.
+        a=read('pixel_art')
+        s=read('sprites')
+        self.assertTrue(isinstance(a['scale'],int) and a['scale']>=1 and a['scale']==s['scale'],'one whole-number art scale')
+        packs={}
+        for g,path in a['packs'].items():
+            f=base/'game'/path.removeprefix('res://')
+            m=json.loads(f.read_text(encoding='utf-8'))
+            self.assertEqual((m['kind'],m['group']),('kestrel.pixel_pack',g))
+            for k,e in m['items'].items():
+                png=f.parent/e['file']
+                self.assertTrue(png.is_file(),png)
+                self.assertIn('importer="keep"',(png.parent/(png.name+'.import')).read_text(encoding='utf-8'))
+                self.assertEqual(hashlib.sha256(png.read_bytes()).hexdigest(),e['sha256'],png)
+                packs[g+'.'+k]=e
+        for r in a['required']:
+            self.assertIn(r,packs,'required piece %s is in its pack'%r)
+        for name,m in a['nine'].items():
+            e=packs['ui.'+name]
+            self.assertTrue(len(m)==4 and all(isinstance(v,int) and v>=0 for v in m),name)
+            self.assertTrue(m[0]+m[2]<e['size'][0] and m[1]+m[3]<=e['size'][1],'%s margins fit %s'%(name,e['size']))
+        for name in a['fills']:
+            self.assertIn(name,a['nine'])
+        stages=[x['id'] for x in read('battle')['stages']]
+        self.assertEqual(set(a['stage_bg']),set(stages),'one background per stage')
+        for st,bg in a['stage_bg'].items():
+            self.assertIn(bg,a['required'])
+            self.assertGreaterEqual(packs[bg]['size'][0]*a['scale'],720)
+            self.assertGreaterEqual(packs[bg]['size'][1]*a['scale'],1280)
+        self.assertIn(a['menu_bg'],a['required'])
+        self.assertTrue(0<a['menu_dim']<=1 and 0<a['fill_alpha']<=1 and 0<=a['mob_outline_alpha']<=1)
+        units=read('battle')['units']
+        self.assertTrue(set(units)<=set(a['mobs']),'every battle unit has a pixel set')
+        contract=json.loads((base/'art'/'contract.json').read_text(encoding='utf-8'))
+        for u,path in a['mobs'].items():
+            f=base/'game'/path.removeprefix('res://')
+            meta=json.loads(f.read_text(encoding='utf-8'))
+            self.assertEqual((meta['kind'],meta['hero'],meta['directions']),('kestrel.sprite_anim',u,['W']),u)
+            self.assertEqual(meta['anchor'],contract['routes'][meta['route']]['anchor'])
+            self.assertTrue(meta['review'].startswith('human:'),u)
+            for anim in a['mob_animations']:
+                self.assertIn(anim,meta['animations'],u)
+                png=f.parent/meta['animations'][anim]['atlas']
+                self.assertIn('importer="keep"',(png.parent/(png.name+'.import')).read_text(encoding='utf-8'))
+        self.assertTrue(set(a['mob_facing_units'])<=set(units))
+        self.assertTrue(0<a['mob_face_deadzone_px']<=48 and 0<a['corpse_linger_sec']<=2)
+        fx=a['fx']
+        self.assertTrue(fx['max_items']>0 and 0<fx['in_danger_alpha']<1 and 0<fx['area_alpha']<=1 and 0.5<=fx['area_span']<=3)
+        self.assertTrue(isinstance(fx['scale_max'],int) and fx['scale_max']>=a['scale'])
+        for k,v in fx['map'].items():
+            self.assertIn('fx.'+v,packs,'fx.map %s -> fx.%s is in the effects pack'%(k,v))
+        self.assertTrue(set(fx['big'])<=set(fx['map']))
+        ups={x['id'] for x in read('upgrades')['upgrades']}
+        icons=a['upgrade_icons']
+        self.assertEqual(set(icons)-{'_default'},ups,'one icon per upgrade')
+        for v in icons.values():
+            self.assertIn('ui.'+v,packs)
     def test_upgrades(self):
         # KES-C-32 in-run upgrades: pool size, levels, evolved forms, texts, offer and panel layout.
         import re

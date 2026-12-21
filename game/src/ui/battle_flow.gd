@@ -74,6 +74,7 @@ var overlay := ""
 var confirm_action := ""          # "retry" or "quit" while overlay == "confirm"
 var lift_mode := true
 var sfx_on := true
+var low_fx := false               # KES-C-37 low effects mode (pause panel), settings.cfg [video] low_fx
 var settings_path := SETTINGS_PATH
 var stage_id := ""
 var store                         # SaveStore (K06a)
@@ -119,6 +120,7 @@ func _init(content: Dictionary = {}, ui_cfg: Dictionary = {}, settings := SETTIN
     lift_mode = bool(ui.lift_default)
     settings_path = settings
     sfx_on = bool(_settings().get_value("audio", "sfx_on", bool(ui.sfx_default)))
+    low_fx = bool(_settings().get_value("video", "low_fx", bool(ui.get("low_fx_default", false))))
     stage_id = str(ui.stage)
     for h in data.roster:
         hero_names[h.id] = h.name
@@ -367,6 +369,9 @@ func press(p: Vector2, id: int) -> String:
             if rect(b.sfx).has_point(p):
                 set_sfx(not sfx_on)
                 return "sfx"
+            if b.has("fx") and rect(b.fx).has_point(p):
+                set_low_fx(not low_fx)
+                return "fx"
             if rect(b.retry).has_point(p):
                 overlay = "confirm"
                 confirm_action = "retry"
@@ -457,6 +462,14 @@ func set_sfx(on: bool):
     sfx_on = on
     var c := _settings()
     c.set_value("audio", "sfx_on", on)
+    c.save(settings_path)
+
+# KES-C-37: low effects drops decorative effects and screen flashes; warnings, ranges and
+# landing marks stay. Saved like the sound switch.
+func set_low_fx(on: bool):
+    low_fx = on
+    var c := _settings()
+    c.set_value("video", "low_fx", on)
     c.save(settings_path)
 
 func retry():
