@@ -139,6 +139,12 @@ func test_delay_config():
         longest = maxf(longest, float(meta.animations.down.duration_s))
     var d := float(ui.get("wipe_result_delay_sec", 0))
     check(longest > 0.0 and d >= longest and d <= 3.0, "wipe_result_delay_sec %.2f covers the down animation %.2f and is at most 3 s" % [d, longest])
+    # The runtime caps a bad value at 3 s too.
+    var f = BattleFlow.new({}, {}, "user://c52_ui_settings.cfg", "")
+    f.ui.wipe_result_delay_sec = 60
+    f.sim.outcome = "defeat"
+    f.sim.end_reason = "hp"
+    check(f.result_delay() == BattleFlow.WIPE_DELAY_MAX, "result_delay caps a 60 s setting at %.1f s" % BattleFlow.WIPE_DELAY_MAX)
 
 # ---- frames ----
 

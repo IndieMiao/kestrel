@@ -247,10 +247,12 @@ func _after_step() -> Array:
         input.clear()
     return ev
 
-# KES-C-52: real seconds the result waits after this run ended (0: show it now).
+# KES-C-52: real seconds the result waits after this run ended (0: show it now). Capped at
+# WIPE_DELAY_MAX like tools/verify.py, so a bad ui.json value cannot hold the input for long.
+const WIPE_DELAY_MAX := 3.0
 func result_delay() -> float:
     if sim.outcome == "defeat" and sim.end_reason == "hp":
-        return maxf(0.0, float(ui.get("wipe_result_delay_sec", 0.0)))
+        return clampf(float(ui.get("wipe_result_delay_sec", 0.0)), 0.0, WIPE_DELAY_MAX)
     return 0.0
 
 func _fall(seconds: float):
