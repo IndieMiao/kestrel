@@ -8,6 +8,11 @@ extends SceneTree
 # listed clip that is missing, altered or not MP3 falls back to the tone; boss events map by
 # unit; UI presses raise click / choice / draw cues and the result its gold cue; the battle
 # track follows the sound switch; every installed clip loads and matches its hash.
+# KES-C-49: stage, boss and home tracks are separate looping AudioStreamWAV (QOA) resources;
+# the view plays the stage track in a battle, crossfades to the boss track once the boss is on
+# the field and to the home theme on the map and menus, fades out on the result panel and stops
+# at once when sound is switched off; mixing each installed track across its loop point shows
+# no gap and no step larger than the music's own.
 #   godot --headless --path game --script res://tests/k03d_av.gd
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
@@ -37,8 +42,12 @@ func run():
     test_clips()
     test_unit_events()
     test_installed_clips()
+    test_music_scenes()
+    test_installed_music_loops()
     await test_view_audio()
     await test_view_ui_and_music()
+    test_view_music_scenes()
+    await test_view_home_music()
     test_rare_draw()
     DirAccess.remove_absolute(SETTINGS)
     print("K03D_AV failures=", failures)
@@ -243,7 +252,7 @@ func test_view_audio():
 
 func test_clips():
     var s = Sfx.new(with_clips({"hit": {"file": TONE, "sha256": TONE_SHA}, "boss_windup": {"file": TONE, "sha256": TONE_SHA},
-        "battle_bgm": {"file": TONE, "sha256": TONE_SHA, "loop": true}}))
+        "stage_bgm": {"file": TONE, "sha256": TONE_SHA, "loop": true}}))
     check(s.source("hit") == "clip" and s.stream("hit") is AudioStreamMP3, "listed clip plays the MP3")
     var sec: float = s.stream("hit").get_length()
     check(sec > 0.25 and sec < 0.5, "fixture clip decodes to about 0.3 s (%.3f)" % sec)
@@ -251,8 +260,9 @@ func test_clips():
     check(s.source("boss_windup") == "clip", "clip-only cue plays its clip")
     check(s.source("boss_slam") == "" and s.stream("boss_slam") == null, "cue with neither clip nor tone is silent")
     check(s.cues([{"type": "boss_slam", "tick": 1}]).is_empty(), "silent cue is not cued")
-    check(s.music("battle") is AudioStreamMP3 and s.music("battle").loop, "battle track loops")
-    check(Sfx.new(tones_cfg()).music("battle") == null, "no recorded battle track: no music")
+    check(s.music("stage") is AudioStreamMP3 and s.music("stage").loop, "stage track loops")
+    check(s.music("boss") == null and s.music("home") == null, "scenes without a recorded track: no music")
+    check(Sfx.new(tones_cfg()).music("stage") == null, "no recorded stage track: no music")
     check(s.problems.is_empty(), "no clip problems: " + str(s.problems))
     # Unusable clips fall back to the tone and say why.
     var bad = Sfx.new(with_clips({"hit": {"file": TONE, "sha256": "00"}, "hurt": {"file": "res://tests/fixtures/none.mp3"},
@@ -314,10 +324,9 @@ func test_view_ui_and_music():
     var view = make_view()
     var f = view.flow
     view.sfx = Sfx.new(with_clips({"ui_click": {"file": TONE}, "coin": {"file": TONE}, "levelup_pick": {"file": TONE},
-        "battle_bgm": {"file": TONE, "loop": true}}), f.sim.hz)
-    view.music_player.stream = view.sfx.music("battle")
-    check(view.music_player.stream is AudioStreamMP3, "view has the battle track")
+        "stage_bgm": {"file": TONE, "loop": true}}), f.sim.hz)
     view.tick(1.0 / 60.0)
+    check(view.music_player.stream is AudioStreamMP3 and view.music_scene == "stage", "view has the stage track")
     check(view.music_wanted, "battle track wanted while the battle runs")
     view.press(center(f.ui.layout.pause), 1)
     check(cue_names(view).has("ui_click"), "pause button clicks")
@@ -326,7 +335,8 @@ func test_view_ui_and_music():
         "recorded clips play at volume_db + clip_volume_db")
     check(view.music_wanted, "battle track keeps going on the pause panel")
     view.press(center(f.ui.layout.panel_buttons.sfx), 1)
-    check(not f.sfx_on and not view.music_wanted, "sound off stops the battle track")
+    check(not f.sfx_on and not view.music_wanted and not view.music_player.playing and view.music_out.stream == null,
+        "sound off stops the battle track")
     var n: int = view.sfx.played.size()
     view.press(center(f.ui.layout.panel_buttons.resume), 1)
     check(view.sfx.played.size() == n, "sound off: buttons are silent")
@@ -342,42 +352,147 @@ func test_view_ui_and_music():
     check(f.result_model().gold > 0 and cue_names(view).has("coin"), "result with gold raises the coin cue")
     check(not view.music_wanted, "result panel: no battle track")
     view.free()
-    await test_view_home_music()
 
-# KES-C-48: home and the menus play the home track (sfx.json music.home; none recorded yet, so
-# here a fixture), the battle its own; each screen's track starts over when it comes back.
+# ---- KES-C-49 music per scene ----
+
+func test_music_scenes():
+    var s = Sfx.new(tones_cfg())
+    for o in ["", "pause", "confirm", "choice", "levelup"]:
+        check(s.music_scene(o, false) == "stage" and s.music_scene(o, true) == "boss", "battle overlay '%s': stage / boss" % o)
+    for o in ["home", "settings", "map", "prepare", "grow", "tree", "workshop", "tavern", "notice"]:
+        check(s.music_scene(o, false) == "home" and s.music_scene(o, true) == "home", "menu overlay %s: home theme" % o)
+    check(s.music_scene("result", false) == "" and s.music_scene("result", true) == "", "result panel: no track")
+    check(s.music_scene("falling", false) == "" and s.music_scene("falling", true) == "", "KES-C-52 wipe fall: the track fades out")
+    check(s.cfg.music.stage != s.cfg.music.boss and s.cfg.music.boss != s.cfg.music.home, "three different tracks")
+
+# The installed tracks: QOA AudioStreamWAV looping forward over every frame; mixed across the
+# loop point there is no quiet gap and no sample step beyond the largest in the music nearby.
+func test_installed_music_loops():
+    var s = Sfx.new()
+    var files := {}
+    for scene in ["stage", "boss", "home"]:
+        var id: String = s.cfg.music[scene]
+        var m = s.music(scene)
+        check(m is AudioStreamWAV, "%s track %s is an AudioStreamWAV loop" % [scene, id])
+        if not (m is AudioStreamWAV):
+            continue
+        files[str(s.clips[id].file)] = true
+        var frames := roundi(m.get_length() * m.mix_rate)
+        check(m.format == AudioStreamWAV.FORMAT_QOA and m.stereo, "%s: stereo QOA" % id)
+        check(m.loop_mode == AudioStreamWAV.LOOP_FORWARD and m.loop_begin == 0 and absi(m.loop_end - frames) <= 1,
+            "%s loops over all %d frames (%d..%d)" % [id, frames, m.loop_begin, m.loop_end])
+        check(m.get_length() >= 30.0, "%s loop is at least 30 s (%.1f)" % [id, m.get_length()])
+        var pb = m.instantiate_playback()
+        var rate := AudioServer.get_mix_rate()
+        pb.start(m.get_length() - 0.25)
+        var buf: PackedVector2Array = pb.mix_audio(1.0, roundi(0.5 * rate))
+        check(buf.size() == roundi(0.5 * rate) and pb.is_playing() and pb.get_playback_position() < 0.3,
+            "%s plays on through its loop point (%d frames, at %.3f s)" % [id, buf.size(), pb.get_playback_position()])
+        var wrap := roundi(0.25 * rate)
+        var win := roundi(0.02 * rate)
+        var quiet := 1.0
+        for i in range(0, buf.size() - win, win):
+            var e := 0.0
+            for k in range(i, i + win):
+                e += buf[k].length_squared() * 0.5
+            quiet = minf(quiet, sqrt(e / win))
+        var usual := 0.0
+        for i in range(1, buf.size()):
+            if absi(i - wrap) > 3:
+                usual = maxf(usual, (buf[i] - buf[i - 1]).abs().x + (buf[i] - buf[i - 1]).abs().y)
+        var step := 0.0
+        for i in range(wrap - 3, wrap + 4):
+            step = maxf(step, (buf[i] - buf[i - 1]).abs().x + (buf[i] - buf[i - 1]).abs().y)
+        check(quiet > 0.01, "%s: no gap at the loop point (quietest 20 ms %.1f dBFS)" % [id, linear_to_db(quiet)])
+        check(step <= usual, "%s: no click at the loop point (step %.3f, largest nearby %.3f)" % [id, step, usual])
+        print("K03D_AV loop %s %.2f s quietest %.1f dBFS step %.3f/%.3f gain %+.1f dB" % [id, m.get_length(),
+            linear_to_db(quiet), step, usual, s.music_gain_db(scene)])
+    check(files.size() == 3, "three different track files")
+
+func test_view_music_scenes():
+    DirAccess.remove_absolute(SETTINGS)
+    var view = make_view()
+    var f = view.flow
+    view.sfx = Sfx.new(with_clips({"stage_bgm": {"file": TONE, "loop": true, "gain_db": -2.0},
+        "boss_bgm": {"file": TONE, "loop": true, "gain_db": 1.5}, "home_bgm": {"file": TONE, "loop": true}}), f.sim.hz)
+    var stage = view.sfx.music("stage")
+    var boss = view.sfx.music("boss")
+    var home = view.sfx.music("home")
+    var base := float(view.sfx.cfg.music_volume_db)
+    view.tick(1.0 / 60.0)
+    check(view.music_scene == "stage" and view.music_player.stream == stage, "1-1 plays the stage track")
+    for i in range(60):
+        view.tick(1.0 / 60.0)
+    check(view.music_fade == 1.0 and view.music_out.stream == null and is_equal_approx(view.music_player.volume_db, base - 2.0),
+        "stage track faded in to music_volume_db + its gain")
+    f.new_run("pine_03")
+    view.tick(1.0 / 60.0)
+    view.tick(1.0 / 60.0)
+    check(f.sim.boss_id >= 0 and view.music_scene == "boss" and view.music_player.stream == boss, "boss on the field: boss track")
+    check(view.music_out.stream == stage and view.music_fade < 1.0, "stage track fades out under the boss track")
+    var half: float = view.music_out.volume_db
+    for i in range(60):
+        view.tick(1.0 / 60.0)
+    check(view.music_out.stream == null and is_equal_approx(view.music_player.volume_db, base + 1.5), "crossfade done in music_fade_sec")
+    check(half < base - 2.0, "the outgoing track was quieter mid-fade")
+    f.pause()
+    view.tick(1.0 / 60.0)
+    check(view.music_scene == "boss", "boss track keeps going on the pause panel")
+    f.quit()
+    view.tick(1.0 / 60.0)
+    check(f.overlay == "result" and view.music_scene == "" and view.music_player.stream == null and view.music_out.stream == boss,
+        "result panel: the boss track fades out")
+    check(f.open_map(), "result opens the map")
+    view.tick(1.0 / 60.0)
+    check(view.music_scene == "home" and view.music_player.stream == home, "map plays the home theme")
+    # Leaving the map mid-fade: the home theme fades out from where it had got to, never louder.
+    var level: float = view.music_player.volume_db
+    f.new_run("pine_01")
+    view.tick(1.0 / 60.0)
+    check(view.music_scene == "stage" and view.music_out.stream == home and view.music_out.volume_db <= level + 0.01,
+        "a swap mid-fade does not jump the outgoing track back up (%.1f -> %.1f dB)" % [level, view.music_out.volume_db])
+    f.quit()
+    view.tick(1.0 / 60.0)
+    check(f.open_map(), "back to the map")
+    for i in range(60):
+        view.tick(1.0 / 60.0)
+    f.set_sfx(false)
+    view.tick(1.0 / 60.0)
+    check(view.music_scene == "" and not view.music_wanted and view.music_player.stream == null and view.music_out.stream == null,
+        "sound off: no music at all")
+    f.set_sfx(true)
+    view.tick(1.0 / 60.0)
+    check(view.music_scene == "home" and view.music_wanted, "sound back on: home theme again")
+    view.free()
+    DirAccess.remove_absolute(SETTINGS)
+
+# KES-C-48 home screen with the KES-C-49 tracks: home, the map and 设置 play the home theme,
+# 设置 sound off stops it, 出战 crossfades to the battle track, 回主页 brings the theme back.
 func test_view_home_music():
-    check(Sfx.new().music("home") == null and BattleView.music_for("home") == "home" and BattleView.music_for("map") == "home"
-        and BattleView.music_for("pause") == "battle" and BattleView.music_for("result") == "", "music per screen; no home track shipped yet")
     var view = make_view(true)
     var f = view.flow
     view.tick(1.0 / 60.0)
-    check(f.overlay == "home" and view.music_scene == "home" and view.music_player.stream == null and not view.music_wanted,
-        "home without a home track: silent")
-    var c := with_clips({"battle_bgm": {"file": TONE, "loop": true}, "home_bgm": {"file": TONE, "loop": true}})
-    c.music = {"battle": "battle_bgm", "home": "home_bgm"}
-    view.sfx = Sfx.new(c, f.sim.hz)
-    view.music_scene = ""
-    view.tick(1.0 / 60.0)
-    var home_track = view.music_player.stream
-    check(view.music_scene == "home" and home_track is AudioStreamMP3 and view.music_wanted, "home track wanted on home")
+    var home_track = view.sfx.music("home")
+    check(f.overlay == "home" and view.music_scene == "home" and home_track is AudioStreamWAV
+        and view.music_player.stream == home_track and view.music_wanted, "home screen plays the home theme")
     view.press(center(f.ui.layout.home_map), 1)
-    check(f.overlay == "map" and view.music_player.stream == home_track and view.music_wanted, "home track goes on over the map")
+    check(f.overlay == "map" and view.music_player.stream == home_track and view.music_wanted, "home theme goes on over the map")
     view.press(center(f.ui.layout.map_back), 1)
     view.press(center(f.ui.layout.home_settings), 1)
+    check(f.overlay == "settings" and view.music_scene == "home" and view.music_player.stream == home_track, "设置 keeps the home theme")
     view.press(center(f.ui.layout.settings_buttons.sfx), 1)
-    check(not f.sfx_on and not view.music_wanted, "设置 sound off stops the home track")
+    check(not f.sfx_on and not view.music_wanted and view.music_player.stream == null, "设置 sound off stops the home theme")
     view.press(center(f.ui.layout.settings_buttons.sfx), 1)
     view.press(center(f.ui.layout.settings_buttons.back), 1)
-    check(f.sfx_on and view.music_wanted, "sound back on")
+    check(f.sfx_on and view.music_wanted and view.music_scene == "home", "sound back on: home theme again")
     view.press(center(f.ui.layout.home_go), 1)
     view.tick(1.0 / 60.0)
-    check(view.music_scene == "battle" and view.music_player.stream != home_track and view.music_player.stream is AudioStreamMP3
-        and view.music_wanted, "出战 switches to the battle track")
+    check(view.music_scene in ["stage", "boss"] and view.music_player.stream == view.sfx.music(view.music_scene)
+        and view.music_out.stream == home_track and view.music_wanted, "出战 crossfades to the battle track")
     f.pause()
     f.quit()
     view.tick(1.0 / 60.0)
     check(not view.music_wanted, "result: no music")
     view.press(center(f.ui.layout.result_home), 1)
-    check(view.music_scene == "home" and view.music_player.stream is AudioStreamMP3 and view.music_wanted, "回主页 brings the home track back")
+    check(view.music_scene == "home" and view.music_player.stream == home_track and view.music_wanted, "回主页 brings the home theme back")
     view.free()

@@ -885,6 +885,14 @@ class Validation(unittest.TestCase):
         for per in s['unit_events'].values(): cues|=set(per.values())
         self.assertTrue(cues<=set(prof['cues']),cues-set(prof['cues']))
         self.assertTrue(set(s['music'].values())<=set(prof['music']))
+        # KES-C-49: separate stage, boss and home tracks; overlays pick the scene, a change crossfades.
+        self.assertEqual(set(s['music']),{'stage','boss','home'})
+        self.assertEqual(len(set(s['music'].values())),3)
+        self.assertEqual(set(s['music_overlays']),{'battle','home'})
+        self.assertTrue(set(s['music_overlays']['battle']).isdisjoint(s['music_overlays']['home']))
+        self.assertIn('',s['music_overlays']['battle']); self.assertIn('map',s['music_overlays']['home'])
+        self.assertNotIn('result',s['music_overlays']['battle']+s['music_overlays']['home'])
+        self.assertTrue(0<=s['music_fade_sec']<=3)
         self.assertEqual(set(s['ui']),{'click','choice','gold','draw','draw_rare'})
         self.assertEqual(s['rare_tiers'],['SSR','UR'])
         self.assertTrue(s['music_volume_db']<=0)
@@ -896,7 +904,10 @@ class Validation(unittest.TestCase):
             self.assertIn(cue,set(prof['cues'])|set(prof['music']))
             f=base/'game'/c['file'].removeprefix('res://')
             self.assertEqual(hashlib.sha256(f.read_bytes()).hexdigest(),c['sha256'],cue)
-            self.assertIn('importer="keep"',(f.parent/(f.name+'.import')).read_text(encoding='utf-8'))
+            if f.suffix=='.res':    # KES-C-49 music loop: a native Godot resource, no import step
+                self.assertIn(cue,set(prof['music'])); self.assertTrue(c['loop'] and -12<=c['gain_db']<=6,cue)
+            else:
+                self.assertIn('importer="keep"',(f.parent/(f.name+'.import')).read_text(encoding='utf-8'))
         for k,segs in s['sounds'].items():
             self.assertTrue(segs,k)
             for g in segs:
