@@ -456,7 +456,7 @@ class Validation(unittest.TestCase):
         # C-33 qualities and merging: five qualities white..gold, rising multipliers from 1.0,
         # three copies per merge with a fee per step, purple+ extras for the normal templates
         # only, using effect keys the battle snapshot knows; drops are white.
-        self.assertEqual([q[0] for q in p['qualities']],['white','green','blue','purple','gold'])
+        self.assertEqual([q[0] for q in p['qualities']],['white','green','blue','purple','gold'])  # profile.gd MAX_QUALITIES 5
         m=p['quality_mult']
         self.assertTrue(len(m)==5 and m[0]==1.0 and all(m[i]<m[i+1] for i in range(4)),m)
         self.assertEqual(p['merge_count'],3)

@@ -326,8 +326,8 @@ static func merge(b: Dictionary, req: String, id: String, q: int, data: Dictiona
         "scrap": fee, "coins": 0, "xp": 0})
 
 # Why one copy of id at quality q cannot be dismantled ("" when it can): unknown,
-# merge_badge (badges are kept), none (no such copy), equipped (the last copy of a
-# template in a slot).
+# keep_badge (badges are kept), none (no such copy), equipped (the copy a slot uses: the
+# only one left at the best quality of an equipped template; spare copies can go).
 static func dismantle_block(b: Dictionary, data: Dictionary, id: String, q: int) -> Dictionary:
     var table := gear_table(data)
     if not table.has(id) or q < 0 or q > max_quality(data):
@@ -337,7 +337,7 @@ static func dismantle_block(b: Dictionary, data: Dictionary, id: String, q: int)
     if count(b, id, q) < 1:
         return {"code": "none", "args": [item_name(data, id, q)]}
     var slot := str(table[id].slot)
-    if total(b, id) == 1 and str(b.gear.get("equipped", {}).get(slot, "")) == id:
+    if str(b.gear.get("equipped", {}).get(slot, "")) == id and q == best_quality(b, id) and count(b, id, q) == 1:
         return {"code": "equipped", "args": [item_name(data, id, q)]}
     return {"code": "", "args": []}
 

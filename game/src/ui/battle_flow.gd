@@ -845,7 +845,7 @@ func grow_unequip(slot: String) -> String:
         grow_notice_ok = false
         return "empty"
     grow_focus = id
-    var nm: String = Progression.gear_table(data)[id].name
+    var nm: String = Progression.gear_table(data).get(id, {}).get("name", id)
     return _apply_op(Progression.unequip(profile, slot, data), "unequip", text("grow_ok_unequip") % nm)
 
 func grow_craft(id: String) -> String:

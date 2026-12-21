@@ -214,9 +214,18 @@ func test_merge_rules():
     d.gear.equipped.armor = "boots"
     var x := Progression.dismantle(d, "d1", "boots", 1, data)
     check(x.ok and x.receipt.gain == 12 and int(x.body.wallet.scrap) == 12 and Progression.stock_of(x.body, "boots", data) == [1, 1, 0, 0, 0], "green 疾行靴 -> 12 scrap")
-    x = Progression.dismantle(x.body, "d2", "boots", 1, data)
-    x = Progression.dismantle(x.body, "d3", "boots", 0, data)
-    rejected(x, x.body, "equipped", "the last 疾行靴 while equipped")
+    x = Progression.dismantle(x.body, "d2", "boots", 0, data)
+    check(x.ok and Progression.stock_of(x.body, "boots", data) == [0, 1, 0, 0, 0], "the spare white 疾行靴 dismantled")
+    var keep: Dictionary = x.body
+    rejected(Progression.dismantle(keep, "d3", "boots", 1, data), keep, "equipped", "the last 疾行靴 while equipped")
+    # The best copy of an equipped template is the one in use; spare lower copies can go.
+    var e := body({"edge": [1, 0, 0, 0, 1]}, 0)
+    e.gear.equipped.weapon = "edge"
+    rejected(Progression.dismantle(e, "d6", "edge", 4, data), e, "equipped", "the gold 锋刃 in use")
+    check(Progression.dismantle(e, "d7", "edge", 0, data).ok, "a spare white 锋刃 can be dismantled")
+    var e2 := body({"edge": [0, 0, 0, 0, 2]}, 0)
+    e2.gear.equipped.weapon = "edge"
+    check(Progression.dismantle(e2, "d8", "edge", 4, data).ok, "one of two gold 锋刃 can go, the other stays in use")
     rejected(Progression.dismantle(d, "d4", "twin", 0, data), d, "keep_badge", "dismantle the badge")
     rejected(Progression.dismantle(d, "d5", "boots", 4, data), d, "none", "no gold copy")
 
@@ -295,7 +304,7 @@ func test_workshop_screen():
     check(f.press(BattleFlow.rect(L.ws_merge).get_center(), 0) == "rejected" and f.grow_notice == "锋刃·金 已是最高品质，不能再合成", "gold refused: %s" % f.grow_notice)
     check(f.press(BattleFlow.rect(L.ws_dismantle).get_center(), 0) == "rejected" and f.grow_notice == "没有锋刃·金", "dismantle none: %s" % f.grow_notice)
     check(f.press(BattleFlow.rect(L.ws_cells[1]).get_center(), 0) == "select" and f.press(BattleFlow.rect(L.ws_dismantle).get_center(), 0) == "rejected"
-        and f.grow_notice == "锋刃·绿 是装备中的最后一件，先卸下再拆解", "last equipped copy kept: %s" % f.grow_notice)
+        and f.grow_notice == "锋刃·绿 正在装备中，先卸下再拆解", "the equipped copy kept: %s" % f.grow_notice)
     check(f.press(Vector2(700, 1270), 0) == "blocked", "a miss is swallowed")
     check(f.back() == "back" and f.overlay == "grow" and f.grow_notice == "", "back returns to the growth screen, the workshop line cleared")
     gm = f.grow_model()
@@ -416,6 +425,9 @@ func test_migration_v3():
     check(b.gear.equipped == {"weapon": "edge", "armor": "plate", "badge": "twin"}, "equipped slots kept")
     check(b.wallet == {"coins": 333, "scrap": 37} and b.level == 3 and b.xp == 40 and b.talents == {"forge": 1} and b.ops.size() == 1, "scrap, coins, level, talents, receipts as they were")
     check(Profile.check(b) == "", "migrated body passes the check")
+    var long := b.duplicate(true)
+    long.gear.stock.edge = [0, 0, 0, 0, 0, 1]
+    check(Profile.check(long) == "gear.stock.edge", "a stock row longer than five qualities is a damaged save")
     var bad := v3.duplicate(true)
     bad.gear.equipped.weapon = "spring"
     check(Profile.migrate(bad, data, "p").body.gear.equipped.weapon == "", "an equipped template not owned is taken off, not invented")
@@ -434,6 +446,11 @@ func test_migration_v3():
     f.open_grow()
     var gm: Dictionary = f.grow_model()
     check(gm.slots[0].name == "锋刃·白" and gm.gear[0].name == "锋刃·白", "growth screen shows the migrated gear")
+    # A retired template still equipped (content rollback): the screen and taking it off do not crash.
+    var r: Dictionary = f.profile.duplicate(true)
+    r.gear.equipped.weapon = "retired_gear"
+    f.profile = r
+    check(f.grow_model().slots[0].gear == "retired_gear" and f.grow_unequip("weapon") == "unequip" and f.profile.gear.equipped.weapon == "", "unknown equipped template: shown, taken off")
     f.open_workshop()
     check(f.workshop_model().cells[0].count == 1, "workshop shows the migrated copy")
     var g = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)

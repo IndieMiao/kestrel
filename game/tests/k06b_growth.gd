@@ -713,7 +713,8 @@ func test_twenty_retries():
         check(f.profile.rev == rev, "retry %d: one commit for the settlement (rev %d)" % [i, f.profile.rev])
         check(f.profile.ledger.filter(func(e): return e.run == run_id).size() == 1, "retry %d: booked once" % i)
         for d in m.drops:
-            check(d.new == not owned_before.has(d.gear) or not d.new, "retry %d: a drop is new only if not owned before" % i)
+            check(d.new == (not owned_before.has(d.gear) and m.drops.filter(func(x): return x.gear == d.gear).find(d) == 0),
+                "retry %d: a drop is new exactly when it is the first copy" % i)
         if f.overlay != "result":
             # Retried from the pause panel: already in the next run.
             ledger_consistent(f.profile, "retry %d" % i)

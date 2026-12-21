@@ -139,7 +139,7 @@
   "grow_err_merge_badge":"%s 只有一件，不能合成",
   "grow_err_keep_badge":"%s 是首通奖励，不能拆解",
   "grow_err_none":"没有%s",
-  "grow_err_equipped":"%s 是装备中的最后一件，先卸下再拆解",
+  "grow_err_equipped":"%s 正在装备中，先卸下再拆解",
   "workshop":"工坊","ws_info":"锻材 %d","ws_count":"×%d",
   "ws_merge":"合成","ws_merge_cost":"合成 -%d 锻材","ws_dismantle":"拆解","ws_dismantle_gain":"拆解 +%d 锻材",
   "ws_next":"%d 件合成 %s：%s","ws_top":"已是最高品质","ws_pick":"先选一格装备",

@@ -24,6 +24,7 @@ const TeamRules = preload("res://src/meta/team_rules.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const SCHEMA := 4
 const STAR_KEYS := ["clear", "hp", "time"]
+const MAX_QUALITIES := 5      # gear.stock rows: white .. gold (progression.json qualities, verify.py)
 
 static func empty_stars() -> Dictionary:
     return {"clear": false, "hp": false, "time": false}
@@ -250,7 +251,7 @@ static func check(b: Dictionary) -> String:
         return "gear"
     for id in g.stock:
         var row = g.stock[id]
-        if not (row is Array) or row.is_empty():
+        if not (row is Array) or row.is_empty() or row.size() > MAX_QUALITIES:
             return "gear.stock." + str(id)
         for c in row:
             if not _count(c):
