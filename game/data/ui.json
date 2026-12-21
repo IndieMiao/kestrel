@@ -69,15 +69,15 @@
   "lift_on":"指尖：上移 96","lift_off":"指尖：直控","sfx_on":"音效：开","sfx_off":"音效：关",
   "confirm_retry":"重新开始本关？","confirm_quit":"退出本关？","confirm_keep":"按失败结算，保留金币 %d",
   "yes":"确认","no":"取消",
-  "choice_title":"第 %d 波清空 · 二选一",
+  "choice_title":"第 %d 波清空 · 二选一","choice_title_field":"击杀 %d · 二选一",
   "rush":"全队急速","rush_desc":"普攻间隔 ×%s",
   "regroup":"重整","regroup_desc":"回复 %d%% 生命\n+%d 临时护盾",
-  "wave":"第 %d/%d 波","hp":"生命 %d/%d","shield":"+%d 盾",
-  "victory":"胜利","defeat":"失败","reward":"奖励预览",
-  "gold":"金币 +%d","xp":"经验 +%d","first_clear":"首通奖励：%s",
+  "wave":"第 %d/%d 波","goal_kills":"击杀 %d/%d","goal_boss":"首领 %d%%","hp":"生命 %d/%d","shield":"+%d 盾",
+  "victory":"胜利","defeat":"失败","reward":"本局获得",
+  "gold":"金币 +%d","gold_total":"（共 %d）","xp":"经验 +%d","first_clear":"首通奖励：%s",
   "reason_hp":"全队倒下","reason_time":"时间耗尽","reason_quit":"主动退出","reason_clear":"攻破营道","next_stage":"下一关","stage_label":"1-%d %s",
   "map":"选关","map_title":"松林要塞","star_clear":"通关","star_hp":"生命 ≥%d%%","star_time":"用时 ≤%d 秒","best":"最佳 %d/3",
-  "stats":"用时 %s · 剩余生命 %d · 击杀 %d/%d",
+  "stats":"用时 %s · 剩余生命 %d · 击杀 %d/%d","stats_boss":"用时 %s · 剩余生命 %d · 击杀 %d",
   "worst":"受伤最多：%s %d 点","dodge":"躲开",
   "team":"换队","prepare_title":"编队","start":"出战","back":"返回",
   "slot_lead":"主将","slot_left":"左援","slot_right":"右援","slot_empty":"空",
@@ -130,6 +130,6 @@
   "runner":"红色直线出现时横向让开",
   "archer":"主动靠近弓手，别站桩",
   "ogre":"大锤红圈出现就整队撤开，铆钉出现时带队去两侧击碎",
-  "time":"清空后按“下一波”提前开战"
+  "time":"怪不会过来，拖动手指带队去找怪打"
  }
 }

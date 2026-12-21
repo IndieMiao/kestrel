@@ -9,6 +9,7 @@ extends SceneTree
 # run and a summary per style for STATUS.md, and checks that breaking the rivets clearly
 # beats ignoring them (boss dead sooner, less HP lost to the boss, no timeout hits).
 #   godot --headless --path game --script res://tests/k05b_runs.gd
+const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const STAGE := "pine_03"
 const MAX_TICKS := 6000
@@ -84,7 +85,7 @@ func total(rows: Array, key: String) -> int:
     return n
 
 func play(style: String, delay: int, choice: String, gear: Array, report := true) -> Dictionary:
-    var s = BattleSim.new({}, STAGE, {"gear": gear})
+    var s = BattleSim.new(WaveContent.load_all(), STAGE, {"gear": gear})
     var stats := {"trials": 0, "broken": 0, "timeouts": 0, "stuns": 0, "rivet_hits": 0, "boss_taken": 0,
         "taken": 0, "boss_spawn": -1, "boss_dead": -1, "hammers": 0, "aftershocks": 0}
     var boss_id := -1

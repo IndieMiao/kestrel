@@ -1,0 +1,157 @@
+{
+ "note": "KES-C-30: the K03-K05b timed-wave stages (enemies walk to the squad), kept only so the mechanics tests and recorded replays keep their exact numbers. The game ships the field stages in game/data/battle.json.",
+ "stages": [
+  {
+   "id": "pine_01",
+   "name": "冲出营道",
+   "limit": 90,
+   "reward": "twin",
+   "barrels": [
+    [
+     300,
+     680
+    ]
+   ],
+   "waves": [
+    {
+     "at": 0,
+     "pattern": "lanes",
+     "units": {
+      "goblin": 6
+     }
+    },
+    {
+     "at": 14,
+     "pattern": "flanks",
+     "units": {
+      "goblin": 6,
+      "runner": 2
+     }
+    },
+    {
+     "at": 32,
+     "pattern": "gate",
+     "units": {
+      "goblin": 4,
+      "guard": 2
+     }
+    },
+    {
+     "at": 50,
+     "pattern": "flanks",
+     "units": {
+      "goblin": 5,
+      "guard": 2
+     }
+    }
+   ]
+  },
+  {
+   "id": "pine_02",
+   "name": "突破盾墙",
+   "limit": 90,
+   "reward": "fuse",
+   "barrels": [
+    [
+     200,
+     600
+    ],
+    [
+     540,
+     810
+    ]
+   ],
+   "waves": [
+    {
+     "at": 0,
+     "pattern": "lanes",
+     "units": {
+      "goblin": 6
+     }
+    },
+    {
+     "at": 12,
+     "pattern": "gate",
+     "units": {
+      "guard": 3
+     },
+     "extra": [
+      {
+       "pattern": "flanks",
+       "units": {
+        "archer": 2
+       }
+      }
+     ]
+    },
+    {
+     "at": 30,
+     "pattern": "flanks",
+     "units": {
+      "runner": 4,
+      "archer": 3
+     }
+    },
+    {
+     "at": 49,
+     "pattern": "gate",
+     "units": {
+      "guard": 3,
+      "archer": 3,
+      "goblin": 4
+     }
+    }
+   ]
+  },
+  {
+   "id": "pine_03",
+   "name": "攻陷松林要塞",
+   "limit": 90,
+   "reward": "coil",
+   "barrels": [
+    [
+     160,
+     420
+    ],
+    [
+     555,
+     535
+    ]
+   ],
+   "waves": [
+    {
+     "at": 0,
+     "pattern": "lanes",
+     "units": {
+      "goblin": 6,
+      "guard": 2
+     }
+    },
+    {
+     "at": 16,
+     "pattern": "flanks",
+     "units": {
+      "archer": 3,
+      "runner": 3
+     }
+    },
+    {
+     "at": 34,
+     "pattern": "gate",
+     "units": {
+      "guard": 2,
+      "goblin": 4
+     }
+    },
+    {
+     "at": 49,
+     "pattern": "boss",
+     "units": {
+      "ogre": 1,
+      "goblin": 4
+     }
+    }
+   ]
+  }
+ ]
+}
