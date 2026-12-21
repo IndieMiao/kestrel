@@ -13,9 +13,9 @@ const Content = preload("res://src/battle/battle_content.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")   # KES-C-32: take the first card on each level-up
 const STAGES := ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"]   # KES-C-39: five stages
-const LIMITS := {"pine_01": 45, "pine_02": 50, "pine_03": 90, "pine_04": 65, "pine_05": 100}   # KES-C-39 tuning
+const LIMITS := {"pine_01": 60, "pine_02": 65, "pine_03": 110, "pine_04": 80, "pine_05": 125}   # KES-C-45 slower pace
 const BOSS_STAGES := ["pine_03", "pine_05"]
-const MAX_TICKS := 6000
+const MAX_TICKS := 8400   # past the longest limit (1-5, 125 s)
 const ROOT := "user://c30_test"
 var failures := 0
 
@@ -170,12 +170,12 @@ func test_dodge_archer():
 func test_goals():
     var s = BattleSim.new({}, "pine_01", {})
     s.step()
-    s.kills = 44
+    s.kills = 29
     s._outcome()
-    check(s.outcome == "", "44 kills: not yet")
-    s.kills = 45
+    check(s.outcome == "", "29 kills: not yet")
+    s.kills = 30
     s._outcome()
-    check(s.outcome == "victory" and s.end_reason == "clear", "45 kills win 1-1")
+    check(s.outcome == "victory" and s.end_reason == "clear", "30 kills win 1-1 (KES-C-45)")
     var t = BattleSim.new({}, "pine_03", {})
     t.step()
     check(t.boss_id >= 0 and t.mobs.any(func(m): return m.id == t.boss_id and m.max_hp == 2800.0), "1-3 boss on the field (2800 HP, KES-C-39)")
@@ -193,7 +193,7 @@ func test_goals():
     var u = BattleSim.new({}, "pine_02", {})
     u.tick_count = u.limit_ticks - 1
     u.step()
-    check(u.outcome == "defeat" and u.end_reason == "time" and u.limit_ticks == 50 * 60, "1-2 times out at 50 s (KES-C-39)")
+    check(u.outcome == "defeat" and u.end_reason == "time" and u.limit_ticks == 65 * 60, "1-2 times out at 65 s (KES-C-45)")
     var w = BattleSim.new({}, "pine_01", {})
     w.step()
     w.team_hp = 0

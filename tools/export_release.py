@@ -265,6 +265,9 @@ def verify_all(engine,out,version,platforms,apksigner,work):
         else:
             rep,problems=ea.verify_apk(f,apksigner)
             rep['file']=rep.pop('apk') and f.name
+            if engine:   # KES-C-55: every launcher icon is the nearest-neighbour render
+                rep['icons'],bad=ea.verify_icons(f,engine)
+                problems+=bad
             if rep.get('version_name') not in (None,version):
                 problems.append('APK versionName %s 不是 %s'%(rep.get('version_name'),version))
         rep['problems']=problems

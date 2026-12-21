@@ -25,6 +25,10 @@ run(sys.executable,'tools/test_elevenlabs.py')  # KES-C-38 ElevenLabs generator 
 report=json.loads(run(sys.executable,'tools/elevenlabs.py','install','--check'))
 assert report['ok'] and report['provider_requests']==0,report
 print('AUDIO_INSTALL game/assets/audio matches art/source/elevenlabs OK')
+# KES-C-55: game/icon.png and the Android icon layers are the picked candidate enlarged by nearest neighbour.
+report=json.loads(run(sys.executable,'tools/pixelart.py','icon-install','--check'))
+assert report['ok'] and report['provider_requests']==0 and len(report['files'])==5,report
+print('ICON_INSTALL game icons match art/source/pixelart/icon OK')
 work=Path(tempfile.mkdtemp(prefix='kestrel-check-'))
 try:
     metas=[]
@@ -52,7 +56,7 @@ try:
                      ('k04_default','K04_DEFAULT'),('k04_skills','K04_SKILLS'),('k04_hits','K04_HITS'),('k04_team','K04_TEAM'),('k03d_av','K03D_AV'),
                      ('k05b_battle','K05B_BATTLE'),('k05b_runs','K05B_RUNS'),('k08_sprites','K08_SPRITES'),('k08_pixel','K08_PIXEL'),
                      ('k06a_save','K06A_SAVE'),('k07_tavern','K07_TAVERN'),('k07b_recruit','K07B_RECRUIT'),('k06b_growth','K06B_GROWTH'),('k06c_merge','K06C_MERGE'),('c30_field','C30_FIELD'),('c31_boss','C31_BOSS'),
-                     ('talent_tree','TALENT_TREE'),('c32_upgrades','C32_UPGRADES'),('c32_perf','C32_PERF'),('c39_balance','C39_BALANCE'),('c52_ui','C52_UI'),('c50_impact','C50_IMPACT')]:
+                     ('talent_tree','TALENT_TREE'),('c32_upgrades','C32_UPGRADES'),('c32_perf','C32_PERF'),('c39_balance','C39_BALANCE'),('c45_pace','C45_PACE'),('c52_ui','C52_UI'),('c50_impact','C50_IMPACT')]:
         run(engine,'--headless','--path','game','--script','res://tests/'+s+'.gd',expected=token+' failures=0')
     # KES-C-28: the recorded tour, headless (flow only); its output must satisfy the recorder's log check.
     sys.path.insert(0,str(root/'tools'))
@@ -86,6 +90,16 @@ try:
             lic=font.rsplit('/',1)[0]+'/OFL.txt'
             run(engine,'--headless','--path',str(probe),'--script','res://export_pack_probe.gd','--',str(pck),font,sha(font),lic,sha(lic),str(work/'data.json'),version,expected='EXPORT_PACK failures=0')
         run(engine,'--headless','--main-pack',str(pck),'--quit-after','4',forbid=fallback)
+    # KES-C-55: where the Android templates and SDK are installed, export the APK itself and check that every
+    # launcher icon density is the nearest-neighbour render (tools/export_android.py replaces Godot's Lanczos ones).
+    import argparse,export_android
+    st=export_android.preflight(argparse.Namespace(sdk=None,keystore=None))
+    if st['missing']:
+        print('ANDROID_APK icon check skipped, this machine lacks: '+'; '.join(st['missing']))
+    else:
+        rep,problems=export_android.export_apk(st,work/'kestrel-debug.apk')
+        assert not problems and len(rep['icons'])==25,problems
+        print('ANDROID_APK launcher icons nearest OK (%d files)'%len(rep['icons']))
 finally:
     shutil.rmtree(work,ignore_errors=True)
 print('KESTREL BASELINE PASS')

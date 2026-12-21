@@ -104,9 +104,9 @@ class Validation(unittest.TestCase):
         p=read('progression')
         self.assertEqual((len(b['stages']),len(p['gear']),len(p['talents'])),(5,7,18))
         # KES-C-30 field stages: static enemies kept at a density, kill or boss goal; KES-C-39
-        # five stages, limits tuned to 45/50/90/65/100 s.
+        # five stages; KES-C-45 slower pace: limits 60/65/110/80/125 s (were 45/50/90/65/100).
         self.assertEqual([(x['id'],x['limit']) for x in b['stages']],
-            [('pine_01',45),('pine_02',50),('pine_03',90),('pine_04',65),('pine_05',100)])
+            [('pine_01',60),('pine_02',65),('pine_03',110),('pine_04',80),('pine_05',125)])
         for stage in b['stages']:
             # KES-C-39: 1-4 and 1-5 give no badge (reward ""), only gold, XP and tickets.
             self.assertIn(stage['reward'],[v[0] for v in p['gear']]+[''])
@@ -132,7 +132,7 @@ class Validation(unittest.TestCase):
                 self.assertTrue(fd['boss']['hp']>0 and len(fd['boss']['pos'])==2)
             self.assertTrue(0<stage['star_time']<stage['limit'])
         self.assertEqual([list(x['goal'].items())[0] for x in b['stages']],
-            [('kills',45),('kills',50),('boss','ogre'),('kills',60),('boss','ogre')])
+            [('kills',30),('kills',45),('boss','ogre'),('kills',55),('boss','ogre')])
         # KES-C-39: later stages pay at least as much for a win (win gold and XP).
         pay=lambda s,k,g:s.get('pay',{}).get(k,p[g])
         wins=[(pay(s,'win','win_gold'),pay(s,'xp','stage_xp')) for s in b['stages']]
@@ -142,6 +142,20 @@ class Validation(unittest.TestCase):
         self.assertEqual(len({x['kit'] for x in bs}),len(bs),'each boss stage has its own skill mix')
         self.assertEqual([x['hp'] for x in bs],sorted(x['hp'] for x in bs))
         fr=b['field_rules']
+        # KES-C-45 field pace: heroes and enemies only ever slowed (factor >= 1); team level
+        # takes part of the hero slowdown back, never below `floor` of it.
+        pc=fr['pace']
+        hero,enemy=['hero_cd','lead_cd','assist_cd'],['enemy_cd','enemy_tell','boss_rest','boss_tell']
+        self.assertEqual(set(pc),set(hero+enemy+['level']))
+        self.assertTrue(all(1<=pc[k]<=3 for k in hero+enemy),'pace factors slow down, within reason')
+        self.assertTrue(all(pc[k]>1 for k in hero+['enemy_cd']),'the opening is slower than before KES-C-45')
+        lv=pc['level']
+        self.assertEqual(set(lv),set(hero+['floor']))
+        self.assertTrue(0<lv['floor']<=1 and all(0<=lv[k]<=0.05 for k in hero))
+        top=read('progression')['max_level']
+        self.assertTrue(all(pc[k]*max(lv['floor'],1-lv[k]*(top-1))<pc[k] for k in hero),'levels speed the heroes up')
+        for stage in b['stages']:
+            self.assertTrue(set(stage['field'].get('pace',{}))<=set(hero+enemy),stage['id']+' pace override')
         g=fr['grid']
         self.assertTrue(g['rows']>0 and g['dy']>0 and g['cols'] and g['cols_odd'] and fr['slot_gap']>0 and fr['stride']>0)
         self.assertGreater(fr['clear_radius'],read('follow')['radius']+read('follow')['lock_extra'],
@@ -353,7 +367,8 @@ class Validation(unittest.TestCase):
         pay=lambda s,k,g:s.get('pay',{}).get(k,p[g])
         win=lambda s:s['goal']['kills']*pay(s,'kill','kill_gold')+len(s['field']['milestones'])*pay(s,'wave','wave_gold')+pay(s,'win','win_gold')
         self.assertEqual((win(st['pine_01']),win(st['pine_02']),p['stage_xp']),(185,195,20))
-        # KES-C-39: 1-4 pays 60 x 2 + 3 x 20 + 80 = 260 gold and 30 XP for a win.
+        # KES-C-39: 1-4 pays 260 gold and 30 XP for a win (KES-C-45: 55 x 2 + 3 x 20 + 90; 1-1
+        # 30 x 3 + 45 + 50, 1-2 45 x 2 + 45 + 60: the same win gold as before the pace change).
         self.assertEqual((win(st['pine_04']),pay(st['pine_04'],'xp','stage_xp')),(260,30))
         self.assertTrue(0<p['defeat_gold']<p['win_gold'])
         b={'stages':json.loads((base/'game'/'tests'/'fixtures'/'wave_stages.json').read_text(encoding='utf-8'))['stages']}
@@ -375,6 +390,23 @@ class Validation(unittest.TestCase):
         self.assertEqual(count(s3)*p['kill_gold']+len(s3['waves'])*p['wave_gold']+p['win_gold'],160)
         self.assertEqual((s3['waves'][-1]['pattern'],s3['waves'][-1]['units']),('boss',{'ogre':1,'goblin':4}))
         self.assertEqual((w2['pattern'],w2['units'],w2['extra']),('gate',{'guard':3},[{'pattern':'flanks','units':{'archer':2}}]))
+    def test_no_fps_counter(self):
+        # KES-C-45: the game never shows a frame rate. Nothing shipped reads or prints one
+        # (tests may: c32_perf measures frame times), and project.godot does not turn on
+        # Godot's FPS print. A number in a phone's corner comes from the phone (developer
+        # options), not from the game (docs/plans/C-45.md).
+        bad=('get_frames_per_second','TIME_FPS','print_fps','Performance.get_monitor')
+        files=sorted((base/'game'/'src').rglob('*.gd'))+sorted((base/'game'/'scenes').glob('*.tscn'))+[base/'game'/'project.godot']
+        for f in files:
+            t=f.read_text(encoding='utf-8')
+            for w in bad:
+                self.assertNotIn(w,t,'%s shows or reads the frame rate (%s)'%(f.relative_to(base),w))
+        ui=read('ui')
+        g=ui['drag_guide']
+        self.assertIn(g['stage'],ui['stage_order'])
+        self.assertTrue(g['drag_px']>0 and g['idle_sec']>0 and g['reach']>0 and 0<ui['countdown_sec']<=15)
+        for k in ('guide_drag','confirm_win','headline_time','headline_hp','headline_quit','defeat_line'):
+            self.assertTrue(ui['text'][k],k)
     def test_ui(self):
         u=read('ui')
         b=read('battle')
@@ -542,6 +574,40 @@ class Validation(unittest.TestCase):
             self.assertTrue(t[k],k)
         # KES-C-52: a team wipe holds the result panel back briefly (real seconds, at most 3).
         self.assertTrue(isinstance(u['wipe_result_delay_sec'],(int,float)) and 0<=u['wipe_result_delay_sec']<=3)
+        # KES-C-48 home: one card per team slot, one box per shared gear slot, 出战 and six menu
+        # buttons, every target at least 48 dp and none overlapping; 回主页 on the result panel
+        # beside 换队 and 成长; 返回 on the map; 设置 switches inside the pause-sized panel.
+        self.assertEqual(set(L['home_heroes']),{s['id'] for s in f['slots']})
+        self.assertEqual(set(L['home_gear']),set(p['slots']))
+        htaps=list(L['home_heroes'].values())+list(L['home_gear'].values())+[L['home_'+k] for k in ('go','map','team','grow','talent','tavern','settings')]
+        for r in htaps:
+            self.assertTrue(inside(r) and r[2]>=96 and r[3]>=96,'home targets at least 48 dp: %s'%r)
+        for i in range(len(htaps)):
+            for j in range(i+1,len(htaps)):
+                self.assertFalse(overlap(htaps[i],htaps[j]),'home targets overlap: %s %s'%(htaps[i],htaps[j]))
+        for k in ('home_title','home_wallet','home_team_title','home_gear_title','home_version'):
+            self.assertTrue(inside(L[k]),k)
+            for r in htaps:
+                self.assertFalse(overlap(L[k],r),'%s over a home target'%k)
+        rh=L['result_home']
+        self.assertTrue(rp[0]<=rh[0] and rh[0]+rh[2]<=rp[0]+rp[2] and rp[1]<=rh[1] and rh[1]+rh[3]<=rp[1]+rp[3] and rh[2]>=96 and rh[3]>=96,'回主页 inside the result panel')
+        for k in ('result_retry','result_retry_pair','result_next','result_map','result_map_pair','result_team','result_grow'):
+            self.assertFalse(overlap(L[k],rh),k)
+        mb=L['map_back']
+        self.assertTrue(inside(mb) and mb[2]>=96 and mb[3]>=96)
+        for r in list(L['map_nodes'].values())+[L['map_wallet'],L['map_tavern'],L['map_dev_tavern'],L['map_version']]:
+            self.assertFalse(overlap(r,mb),'map 返回 overlaps %s'%r)
+        self.assertEqual(set(L['settings_buttons']),{'lift','sfx','fx','back'})
+        sb=list(L['settings_buttons'].values())
+        for i,r in enumerate(sb):
+            self.assertTrue(pn[0]<=r[0] and r[0]+r[2]<=pn[0]+pn[2] and pn[1]<=r[1] and r[1]+r[3]<=pn[1]+pn[3] and r[3]>=96,'设置 button inside the panel: %s'%r)
+            for r2 in sb[i+1:]:
+                self.assertFalse(overlap(r,r2))
+        for k in ('home_title','home_go','home_map','home_team','home_grow','home_talent','home_tavern','home_settings','home_team_title',
+                  'home_gear_title','to_home','settings_title'):
+            self.assertTrue(t[k],k)
+        for k in ('home_level','home_coins','home_tickets'):
+            self.assertEqual(t[k].count('%d'),1,k)
         # KES-C-34 talent tree screen: one node per talent, branch by branch in columns (six rows
         # each, top to bottom), heads above, every target at least 48 dp, none overlapping,
         # each column's nodes stacked with a gap for the link.

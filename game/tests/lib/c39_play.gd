@@ -6,6 +6,8 @@ extends RefCounted
 #   random  乱划: a new random spot on the field every 0.4-0.9 s (seeded), no dodging.
 #   active  走位: tests/lib/scripted_finger.gd (dodge red telegraphs after `seen` ticks,
 #           walk at the nearest enemy; against a boss kit tests/lib/boss_finger.gd).
+#   casual  普通走位 (KES-C-45): every 0.6-1.2 s (seeded) drag to the enemy nearest the rally
+#           point, never dodging; a slow, plain hand that has learned "go to the enemies".
 # Level-up offers are taken with tests/lib/levelup.gd and a build's preference list.
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
@@ -37,6 +39,17 @@ static func play(stage: String, o: Dictionary) -> Dictionary:
                     s.set_goal(PARK)
                 elif s.center.distance_to(PARK) < 2.0:
                     s.release()
+            "casual":
+                if s.tick_count >= next_swipe:
+                    var best = null
+                    var bd := INF
+                    for m in s.mobs:
+                        if m.hp > 0 and m.p.distance_to(s.center) < bd:
+                            best = m
+                            bd = m.p.distance_to(s.center)
+                    if best != null:
+                        s.set_goal(best.p + (s.center - best.p).normalized() * 60)
+                    next_swipe = s.tick_count + rng.randi_range(36, 72)
             "random":
                 if s.tick_count >= next_swipe:
                     s.set_goal(Vector2(rng.randf_range(130, 590), rng.randf_range(250, 1250)))

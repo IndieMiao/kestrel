@@ -34,6 +34,7 @@ func run():
 func new_view():
     var view = load("res://scenes/battle.tscn").instantiate()
     view.manual = true
+    view.home_at_start = false   # KES-C-48: straight into 1-1
     view.save_dir = ""
     view.settings_path = "user://c52_ui_settings.cfg"
     root.add_child(view)

@@ -582,6 +582,132 @@ class Lzw(unittest.TestCase):
             shutil.rmtree(tmp)
 
 
+class AppIcon(unittest.TestCase):
+    """KES-C-55 app icon: three pixen candidates on their own ledger and cap (Q-60), layers on whole cells,
+    nearest-neighbour install into game/."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix='pixelart-icon-'))
+        self.out = self.tmp / 'icon'
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def live(self, fake, p=None, only=None, redo=None):
+        return pixelart.icon_live(p or profile(), KEY, self.out, None, only, redo, fake, sleep=lambda s: None,
+                                  key_source='test file')
+
+    def test_plan_and_cap(self):
+        p = profile()
+        r = pixelart.icon_plan(p)
+        self.assertEqual((r['provider_requests'], r['first_pass_calls'], r['card'], r['cap_decision']),
+                         (0, 3, 'KES-C-55', 'Q-60'))
+        self.assertEqual((r['owner_cap_usd'], r['stop_at_usd']), (2.0, 1.75))
+        self.assertTrue(r['fits_budget'])
+        b = pixelart.icon_body(p, 'shield', attempt=1)
+        self.assertEqual((b['image_size'], b['no_background'], b['seed']),
+                         ({'width': 28, 'height': 28}, True, p['icon']['candidates']['shield']['seed'] + 1000))
+        self.assertTrue(pixelart.apicheck(p, spec_bytes(), {'/create-image-pixen': b})['ok'])
+
+    def test_run_process_sheet_install_verify(self):
+        fake = Fake(spec_bytes())
+        r = self.live(fake)
+        self.assertEqual(r['status'], 'done', r)
+        self.assertEqual(sorted(r['done']), ['flight', 'perch', 'shield'])
+        led = json.loads((self.out / 'ledger.json').read_text())
+        self.assertEqual((led['card'], led['cap_decision'], led['owner_cap_usd']), ('KES-C-55', 'Q-60', 2.0))
+        self.assertTrue(all(e['phase'] == 'icon' and e['status'] == 'ok' for e in led['entries']))
+        self.assertEqual(len(led['entries']), 3)
+        self.assertEqual(files_contain(self.tmp, KEY), [])
+        # resume buys nothing; a redo keeps the paid take and its ledger id in history
+        n = len([x for x in fake.log if x[0] == 'POST'])
+        self.assertEqual(self.live(fake)['status'], 'done')
+        self.assertEqual(len([x for x in fake.log if x[0] == 'POST']), n)
+        r = self.live(fake, redo={'perch': 'bird too small'})
+        self.assertEqual((r['status'], r['candidates']), ('done', ['perch']))
+        picks = json.loads((self.out / 'perch/picks.json').read_text())
+        self.assertEqual((picks['attempt'], picks['raw'], picks['redo_reason']), (1, 'a1', 'bird too small'))
+        self.assertTrue((self.out / 'perch/raw/a0/frame_01.png').is_file())
+        res = pixelart.icon_process(profile(), self.out)
+        self.assertTrue(res['ok'], res)
+        m = json.loads((self.out / 'manifest.json').read_text())
+        self.assertEqual(m['candidates']['perch']['rejected_ledger_ids'], picks['history'][0]['ledger_ids'])
+        sizes = {x: pngio.decode_any((self.out / 'shield' / f'{x}.png').read_bytes())[:2]
+                 for x in ('subject',) + pixelart.ICON_LAYERS}
+        self.assertEqual(sizes, {'subject': (32, 32), 'legacy': (48, 48), 'foreground': (54, 54),
+                                 'background': (54, 54), 'monochrome': (54, 54)})
+        sh = pixelart.icon_sheet(profile(), self.out, self.tmp / 'review')
+        self.assertTrue(all(Path(f).is_file() for f in sh['files']))
+        p = profile()
+        p['icon']['pick'] = 'shield'
+        root = self.tmp / 'root'
+        r = pixelart.icon_install(p, self.out, root=root)
+        self.assertTrue(r['ok'], r)
+        self.assertEqual(r['files']['game/icon.png']['size'], [768, 768])
+        self.assertEqual(r['files']['game/assets/icon/android_foreground.png']['size'], [432, 432])
+        self.assertIn('importer="keep"', (root / 'game/assets/icon/android_main.png.import').read_text())
+        self.assertFalse((root / 'game/icon.png.import').exists())              # texture import: Godot's own
+        (root / 'game/icon.png.import').write_text('[remap]\n\nimporter="texture"\n')
+        self.assertTrue(pixelart.icon_install(p, self.out, check=True, root=root)['ok'])
+        # the 768 px icon is the 48 px legacy layer, 16 x 16 pixels per cell
+        big = pngio.decode_any((root / 'game/icon.png').read_bytes())
+        small = pngio.decode_any((self.out / 'shield/legacy.png').read_bytes())
+        self.assertEqual(bytes(pixelart.enlarge(small, 16)[2]), bytes(big[2]))
+        pngio.write_rgba(root / 'game/assets/icon/android_main.png', *pixelart.enlarge(small, 4)[:2],
+                         bytes(192 * 192 * 4))
+        bad = pixelart.icon_install(p, self.out, check=True, root=root)
+        self.assertEqual(bad['problems'], ['game/assets/icon/android_main.png differs from shield/legacy.png x4'])
+        pixelart.write_hashes(self.out)
+        self.assertTrue(pixelart.verify(self.out, self.out / 'ledger.json')['ok'])
+        raw = self.out / 'shield/raw/a0/frame_01.png'
+        raw.write_bytes(raw.read_bytes() + b'x')
+        self.assertFalse(pixelart.verify(self.out, self.out / 'ledger.json')['ok'])
+
+    def test_cap_stops_before_the_call(self):
+        p = profile()
+        p['icon']['budget_usd'] = 0.26                   # stop at 0.01: the 0.016 ceiling does not fit
+        fake = Fake(spec_bytes())
+        r = self.live(fake, p)
+        self.assertEqual(r['status'], 'budget_stop')
+        self.assertFalse([x for x in fake.log if x[0] == 'POST'])
+
+    def test_low_credit_spends_nothing(self):
+        fake = Fake(spec_bytes(), credit=0.05)
+        r = self.live(fake)
+        self.assertEqual(r['status'], 'low_credit')
+        self.assertFalse([x for x in fake.log if x[0] == 'POST'])
+
+    def test_masks_and_safe_zone(self):
+        p = profile()
+        n = 32
+        full = (n, n, bytearray(b'\x40\x40\xa0\xff' * n * n))              # fills the canvas: corners stick out
+        layers, rep = pixelart.icon_layers(p, full)
+        self.assertFalse(rep['ok'])
+        self.assertGreater(rep['outside_safe_zone'], rep['outside_circle_mask'])
+        self.assertGreater(rep['outside_circle_mask'], 0)
+        disc = bytearray(n * n * 4)
+        for y in range(n):
+            for x in range(n):
+                if (x + 0.5 - 16) ** 2 + (y + 0.5 - 16) ** 2 <= 14 ** 2:
+                    disc[(y * n + x) * 4:(y * n + x) * 4 + 4] = b'\x40\x40\xa0\xff'
+        layers, rep = pixelart.icon_layers(p, (n, n, disc))
+        self.assertTrue(rep['ok'], rep)
+        mono = layers['monochrome'][2]
+        self.assertEqual({bytes(mono[o:o + 4]) for o in range(0, len(mono), 4) if mono[o + 3]}, {b'\xf2\xec\xe4\xff'})
+        self.assertTrue(all(layers['background'][2][o + 3] == 255 for o in range(0, 54 * 54 * 4, 4)))
+        prev = pixelart.launcher_preview(p, layers, 'circle')
+        self.assertEqual(prev[:2], (48, 48))
+        self.assertEqual(prev[2][3], 0)                                         # corner outside the circle
+
+    def test_enlarge_and_area_resize(self):
+        f = (2, 1, bytearray(b'\xff\x00\x00\xff\x00\x00\xff\xff'))
+        w, h, px = pixelart.enlarge(f, 3)
+        self.assertEqual((w, h), (6, 3))
+        self.assertEqual(bytes(px[:12]), b'\xff\x00\x00\xff' * 3)
+        w, h, px = pixelart.area_resize(f, 1, 1)
+        self.assertEqual(bytes(px), bytes((128, 0, 128, 255)))
+
+
 class Committed(unittest.TestCase):
     """The committed grain sample (once generated) still matches its hashes and the ledger."""
 
@@ -613,6 +739,25 @@ class Committed(unittest.TestCase):
             self.assertEqual(v['items_checked'], len(p['full'][g]['items']))
         ledger = json.loads((root.parent / 'ledger.json').read_text())['entries']
         self.assertLessEqual(sum(e['cost_usd'] for e in ledger), p['phases']['full']['cap_usd'])
+
+    def test_icon_cache(self):
+        """KES-C-55: three candidates, raw originals in the icon ledger, the pick passes every mask check, the
+        icon ledger stays under the Q-60 cap and game/ holds the pick enlarged by nearest neighbour."""
+        root = pixelart.ICON_ROOT
+        if not (root / 'hashes.json').is_file():
+            self.skipTest('no committed icon yet')
+        r = pixelart.verify(root, root / 'ledger.json')
+        self.assertTrue(r['ok'], r['problems'])
+        p = pixelart.load_profile()
+        m = json.loads((root / 'manifest.json').read_text())
+        self.assertEqual(sorted(m['candidates']), sorted(p['icon']['candidates']))
+        self.assertEqual(m['pick'], p['icon']['pick'])
+        self.assertTrue(m['candidates'][m['pick']]['checks']['ok'], m['candidates'][m['pick']]['checks'])
+        ledger = json.loads((root / 'ledger.json').read_text())
+        self.assertEqual((ledger['card'], ledger['cap_decision']), ('KES-C-55', 'Q-60'))
+        self.assertLessEqual(sum(e['cost_usd'] for e in ledger['entries']), p['icon']['owner_cap_usd'])
+        self.assertTrue(pixelart.icon_install(p, root, check=True)['ok'])
+        self.assertEqual(files_contain(root, 'Bearer '), [])
 
 
 if __name__ == '__main__':

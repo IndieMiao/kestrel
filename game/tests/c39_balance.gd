@@ -127,8 +127,8 @@ func test_flow():
     check(f.press(nodes[3].rect.get_center(), 1) == "stage:pine_04" and f.sim.stage.id == "pine_04", "map starts 1-4")
     var coins0: int = f.coins()
     var m4: Dictionary = play_flow(f)
-    check(m4.outcome == "victory" and m4.reason_text == "伐木场肃清" and m4.kills >= 60 and m4.total == 60, "1-4 played to a kill victory")
-    check(m4.gold == m4.kills * 2 + 3 * 20 + 80 and m4.xp == 30 and f.coins() == coins0 + m4.gold, "1-4 pays its gold and XP")
+    check(m4.outcome == "victory" and m4.reason_text == "伐木场肃清" and m4.kills >= 55 and m4.total == 55, "1-4 played to a kill victory")
+    check(m4.gold == m4.kills * 2 + 3 * 20 + 90 and m4.xp == 30 and f.coins() == coins0 + m4.gold, "1-4 pays its gold and XP")
     check(m4.next == "pine_05" and f.campaign.unlocked("pine_05"), "1-4 win opens 1-5")
     print("C39_FLOW stage=pine_04 outcome=%s time=%.2fs hp=%d/%d kills=%d gold=%d xp=%d" % [m4.outcome, m4.time, m4.hp,
         m4.max_hp, m4.kills, m4.gold, m4.xp])

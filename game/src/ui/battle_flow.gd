@@ -50,10 +50,22 @@ extends RefCounted
 # on, or the next queued level-up opens. Like every overlay it swallows other touches; the
 # pause button and device back do nothing until a card is taken. hud() adds the run level
 # and XP bar.
+# KES-C-45: hud() carries the drag guide (guide_model(): on the first stage until it is
+# first cleared, until the rally point has travelled drag_guide.drag_px, and again after
+# idle_sec without moving) and the last-seconds countdown (countdown, from
+# countdown_sec). The result's headline names a defeat's reason in big type ("时间到",
+# "全队倒下"); the confirm panel's note says a quit or retry during the boss death show
+# books the victory, as the sim does.
 # KES-C-52: when the whole team falls (defeat, reason "hp") the run is booked at once but the
 # result panel waits ui.json wipe_result_delay_sec of real time in the "falling" overlay, so
 # the heroes' down animation plays out first. "falling" draws no panel and swallows every
 # touch, back press and focus loss; time-outs, quitting and victories open the result at once.
+# KES-C-48: the "home" overlay (home_model()): team, shared gear, level, coins and tickets,
+# with 出战 (the first unlocked stage not yet won), 选关, 编队, 成长和装备, 天赋, 酒馆 and
+# 设置 (the "settings" overlay: the pause panel's switches). The view opens it at start
+# (open_home()); every result has 回主页, and device back on a result goes home as well. The
+# map, prepare and grow screens return to where they were opened from (hub: "result" or
+# "home"); the talent tree and the tavern likewise (tree_back, tavern_back).
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const Upgrades = preload("res://src/battle/upgrades.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
@@ -108,7 +120,15 @@ var formal_tavern = null          # formal tavern flow once opened (K07b)
 var dev_tavern = null             # dev test pool flow once opened (K07)
 var trial := false                # this run is a tavern trial: nothing is booked
 var trial_team := {}
+var hub := "result"               # KES-C-48: where map, prepare and grow go back to ("result" | "home")
+var tree_back := "grow"           # ... the talent tree ("grow" | "home")
+var tavern_back := "map"          # ... the tavern ("map" | "home")
+var after_notice := ""            # overlay under the start notice once it is closed ("" | "home")
 var _result := {}
+var guide_moved := 0.0            # KES-C-45: rally point travel this run (drag guide)
+var guide_idle := 0               # ticks since the rally point last moved
+var _guide_prev := Vector2.ZERO
+var _guide_tick := 0
 var falling_left := 0.0           # KES-C-52: seconds until the result panel shows after a wipe
 
 static func load_ui(path := "res://data/ui.json") -> Dictionary:
@@ -207,6 +227,10 @@ func new_run(id := "", t: Dictionary = {}):
     falling_left = 0.0
     team_damage_by_unit = {}
     _result = {}
+    guide_moved = 0.0
+    guide_idle = 0
+    _guide_prev = sim.center
+    _guide_tick = sim.tick_count
     runs += 1
 
 # ---- time ----
@@ -233,6 +257,7 @@ func step() -> Array:
     return _after_step()
 
 func _after_step() -> Array:
+    _track_guide()
     var ev: Array = sim.drain_events()
     for e in ev:
         if e.type == "team_damage":
@@ -290,7 +315,49 @@ func _settle() -> Dictionary:
         save()
     return receipt
 
-# Retry or quit from the pause panel: the run ends as a defeat keeping kill and wave gold.
+# KES-C-45 drag guide bookkeeping: how far the rally point has gone and how long it stood.
+func _track_guide():
+    var d: float = sim.center.distance_to(_guide_prev)
+    var n: int = sim.tick_count - _guide_tick
+    _guide_prev = sim.center
+    _guide_tick = sim.tick_count
+    guide_moved += d
+    guide_idle = 0 if d > 0.5 else guide_idle + n
+
+# The drag guide while it should show, else {}: a hand from the squad toward the nearest
+# enemy with a short line of text. Only on drag_guide.stage before its first clear, not in
+# a tavern trial.
+func guide_model() -> Dictionary:
+    var g: Dictionary = ui.get("drag_guide", {})
+    if g.is_empty() or trial or sim == null or sim.outcome != "" or stage_id != str(g.stage) or not first_clear_open():
+        return {}
+    if guide_moved >= float(g.drag_px) and guide_idle < roundi(float(g.idle_sec) * sim.hz):
+        return {}
+    var to: Vector2 = sim.center + Vector2(0, -float(g.reach))
+    var bd := INF
+    for m in sim.mobs:
+        if m.hp > 0 and m.p.distance_to(sim.center) < bd:
+            bd = m.p.distance_to(sim.center)
+            to = m.p
+    return {"from": sim.center, "to": to, "text": text("guide_drag"), "again": guide_moved >= float(g.drag_px)}
+
+# Seconds left shown big once countdown_sec or fewer remain (0 otherwise).
+func countdown() -> int:
+    var n := int(ui.get("countdown_sec", 0))
+    if sim == null or sim.outcome != "" or n <= 0 or sim.boss_dying():
+        return 0
+    var left: float = float(sim.limit_ticks - sim.tick_count) / sim.hz
+    var secs: int = int(ceil(left - 0.0001))
+    return secs if secs > 0 and secs <= n else 0
+
+# The confirm panel's second line: what ending the run now books.
+func confirm_note() -> String:
+    if sim.boss_dying():
+        return text("confirm_win")
+    return text("confirm_keep") % kept_gold()
+
+# Retry or quit from the pause panel: the run ends as a defeat keeping kill and wave gold
+# (during a boss death show, the victory: BattleSim.quit_battle).
 func _abandon():
     sim.resume()
     sim.quit_battle()
@@ -323,20 +390,30 @@ func press(p: Vector2, id: int) -> String:
             if layout("result_grow").has_point(p):
                 open_grow()
                 return "grow"
+            if layout("result_home").has_point(p):
+                open_home()
+                return "home"
             return "blocked"
         "notice":
             if layout("notice_ok").has_point(p):
-                overlay = ""
+                close_notice()
                 return "notice_ok"
             return "blocked"
+        "home":
+            return _press_home(p)
+        "settings":
+            return _press_settings(p)
         "tavern":
             var what: String = tavern.press(p)
             if what == "close":
-                overlay = "map"
+                overlay = tavern_back
             elif what == "trial" and tavern == dev_tavern:
                 start_trial()
             return "tavern:" + what
         "map":
+            if layout("map_back").has_point(p):
+                overlay = hub
+                return "back"
             if layout("map_tavern").has_point(p):
                 open_tavern()
                 return "tavern"
@@ -431,26 +508,32 @@ func focus_lost():
     if overlay == "":
         pause()
 
-# Device back goes up one layer only.
+# Device back goes up one layer only; on a result it goes home (docs/05).
 func back() -> String:
     match overlay:
         "":
             pause()
             return "pause"
+        "result":
+            open_home()
+            return "home"
         "prepare", "map", "grow":
-            overlay = "result"
+            overlay = hub
+            return "back"
+        "settings":
+            overlay = "home"
             return "back"
         "workshop":
             return close_workshop()
         "tree":
-            overlay = "grow"
+            overlay = tree_back
             return "back"
         "tavern":
             if tavern.back() == "close":
-                overlay = "map"
+                overlay = tavern_back
             return "back"
         "notice":
-            overlay = ""
+            close_notice()
             return "notice_ok"
         "pause":
             resume()
@@ -502,6 +585,8 @@ func set_low_fx(on: bool):
 func retry():
     if sim.outcome == "":
         _abandon()
+        if sim.outcome == "victory" and not trial:
+            campaign.record(stage_id, sim.stars())   # KES-C-45: retry during the boss death show keeps the clear
     new_run("", trial_team if trial else {})
 
 # Stage after this one in ui.json stage_order, offered only after a victory; "" otherwise.
@@ -519,12 +604,19 @@ func next_stage() -> bool:
     new_run(id)
     return true
 
-# Campaign map (stage select), opened from the result panel.
+# Campaign map (stage select), opened from the result panel or the home screen.
 func open_map() -> bool:
-    if overlay != "result":
+    if not _open_from_hub():
         return false
     overlay = "map"
     input.clear()
+    return true
+
+# KES-C-48: map, prepare and grow open from a result or from home and remember which.
+func _open_from_hub() -> bool:
+    if overlay not in ["result", "home"]:
+        return false
+    hub = overlay
     return true
 
 # Result panel buttons: "重试" + "选关", or "重试" + "选关" + "下一关" after a victory with a
@@ -561,11 +653,12 @@ func map_model() -> Array:
 
 # ---- formal tavern (K07b) ----
 
-# Opens the formal tavern from the map on the live profile (tickets booked since the last
-# visit included).
+# Opens the formal tavern from the map or home on the live profile (tickets booked since the
+# last visit included); closing it goes back there.
 func open_tavern() -> bool:
-    if overlay != "map":
+    if overlay not in ["map", "home"]:
         return false
+    tavern_back = overlay
     if formal_tavern == null:
         formal_tavern = TavernFlow.new(data, Content.read("tavern"), {}, profile, _tavern_commit)
     else:
@@ -606,6 +699,7 @@ func open_dev_tavern() -> bool:
         dev_tavern = load(dev_tavern_path).new(data, store.dir, Content.read("tavern"), store.cfg)
     else:
         dev_tavern.state = "main"
+    tavern_back = "map"
     tavern = dev_tavern
     overlay = "tavern"
     input.clear()
@@ -641,10 +735,105 @@ func scrap() -> int:
 func notice_text() -> String:
     return text("save_" + save_notice) if save_notice != "" else ""
 
+func close_notice():
+    overlay = after_notice
+    after_notice = ""
+
+# ---- home (KES-C-48) ----
+
+# Opens home from a result, a menu or the start of the game. A battle under way is never left
+# this way (false); the start notice stays on top and home comes up once it is closed.
+func open_home() -> bool:
+    if overlay == "notice":
+        after_notice = "home"
+        return true
+    if overlay in ["", "pause", "confirm", "choice", "levelup"] and sim.outcome == "" and sim.tick_count > 0:
+        return false
+    overlay = "home"
+    hub = "home"
+    confirm_action = ""
+    input.clear()
+    return true
+
+# 出战: the first stage in stage_order that is unlocked and not yet won, else the last one.
+func home_stage() -> String:
+    var order: Array = ui.stage_order
+    for id in order:
+        if campaign.unlocked(id) and not campaign.cleared(id):
+            return str(id)
+    return str(order[order.size() - 1])
+
+func home_go() -> String:
+    new_run(home_stage())
+    return "go"
+
+func _press_home(p: Vector2) -> String:
+    var L: Dictionary = ui.layout
+    if layout("home_go").has_point(p):
+        return home_go()
+    if layout("home_map").has_point(p):
+        open_map()
+        return "map"
+    if layout("home_team").has_point(p) or L.home_heroes.values().any(func(r): return rect(r).has_point(p)):
+        open_prepare()
+        return "team"
+    if layout("home_grow").has_point(p) or L.home_gear.values().any(func(r): return rect(r).has_point(p)):
+        open_grow()
+        return "grow"
+    if layout("home_talent").has_point(p):
+        return open_tree()
+    if layout("home_tavern").has_point(p):
+        open_tavern()
+        return "tavern"
+    if layout("home_settings").has_point(p):
+        overlay = "settings"
+        return "settings"
+    return "blocked"
+
+# 设置: the pause panel's switches (finger lift, sound, effects), saved the same way.
+func _press_settings(p: Vector2) -> String:
+    var b: Dictionary = ui.layout.settings_buttons
+    if rect(b.lift).has_point(p):
+        set_lift_mode(not lift_mode)
+        return "lift"
+    if rect(b.sfx).has_point(p):
+        set_sfx(not sfx_on)
+        return "sfx"
+    if rect(b.fx).has_point(p):
+        set_low_fx(not low_fx)
+        return "fx"
+    if rect(b.back).has_point(p):
+        overlay = "home"
+        return "back"
+    return "blocked"
+
+# Home screen: the team in battle order (left aid, lead, right aid) with tap rects, the
+# shared gear slots, level, coins, tickets and the 出战 stage.
+func home_model() -> Dictionary:
+    var L: Dictionary = ui.layout
+    var ids := TeamRules.slots(roster.team)
+    var team: Array = []
+    for i in [1, 0, 2]:
+        var id = ids[i]
+        var key: String = SLOT_KEYS[i]
+        var h := {"key": key, "label": text("slot_" + key), "hero": "", "name": text("slot_empty"), "tier": "",
+            "skill": "", "loan": false, "rect": rect(L.home_heroes[key])}
+        if id != null:
+            h.merge({"hero": id, "name": hero_names[id], "tier": str(heroes_info[id].tier),
+                "skill": str(_skill_entry(id, "lead" if i == 0 else "assist").get("name", "")),
+                "loan": roster.status(id) not in ["owned", ""]}, true)
+        team.append(h)
+    var gear := equipped_slots()
+    for g in gear:
+        g["rect"] = rect(L.home_gear[g.slot])
+    var go := home_stage()
+    return {"level": Progression.level(profile), "coins": coins(), "tickets": tickets(), "team": team, "gear": gear,
+        "go": go, "go_label": stage_label(go), "version": version_line()}
+
 # ---- prepare screen (K04): pick lead and two aids from the selectable heroes ----
 
 func open_prepare():
-    if overlay != "result":
+    if not _open_from_hub():
         return
     overlay = "prepare"
     draft = roster.team.duplicate(true)
@@ -666,7 +855,7 @@ func _press_prepare(p: Vector2) -> String:
     if rect(L.prepare_start).has_point(p):
         return start_team()
     if rect(L.prepare_back).has_point(p):
-        overlay = "result"
+        overlay = hub
         return "back"
     return "blocked"
 
@@ -709,7 +898,8 @@ func tap_hero(id: String) -> String:
     pick_slot = -1
     return "hero:" + id
 
-# Fields the draft if the roster accepts it; otherwise shows why and changes nothing.
+# Fields the draft if the roster accepts it; otherwise shows why and changes nothing. From a
+# result it replays that stage, from home it starts home's 出战 stage.
 func start_team() -> String:
     var r: Dictionary = roster.set_team(draft)
     if not r.ok:
@@ -717,7 +907,7 @@ func start_team() -> String:
         return "rejected"
     profile = Profile.with_team(profile, roster.team)
     save()
-    new_run()
+    new_run(home_stage() if hub == "home" else "")
     return "start"
 
 func reason_text(r: Dictionary) -> String:
@@ -801,6 +991,7 @@ func hud() -> Dictionary:
         "time_left": left, "timer": "%d:%02d" % [floori(secs / 60.0), secs % 60],
         "next_wave": overlay == "" and sim.can_call_next_wave(),
         "avatars": avatars(), "overlay": overlay,
+        "guide": guide_model(), "countdown": countdown(),
         "level_on": Upgrades.enabled(sim), "level": int(sim.up.get("level", 1)),
         "xp": int(sim.up.get("xp", 0)), "xp_need": Upgrades.need(sim) if Upgrades.enabled(sim) else 0,
     }
@@ -840,7 +1031,7 @@ func avatars() -> Array:
                 var s: Dictionary = sim.assists[k]
                 if s.hero.stats.id != id:
                     continue
-                var full: int = sim.ticks(s.skill.cd)
+                var full: int = sim.assist_cd_full(s.skill)
                 a.ready = s.cd == 0
                 a.progress = 1.0 - float(s.cd) / full
                 if s.skill.has("hits"):
@@ -905,6 +1096,7 @@ func _build_result() -> Dictionary:
             drop_parts.append(nm)
     return {
         "outcome": r.outcome, "reason": r.reason, "title": text(r.outcome), "reason_text": reason_text,
+        "headline": text("headline_" + r.reason) if r.outcome == "defeat" else text(r.outcome),
         "stage": stage_id, "stage_label": stage_label(), "next": next_stage_id(),
         "time": r.time, "hp": r.hp, "max_hp": sim.max_hp, "kills": r.kills, "total": total,
         "gold": int(receipt.get("coins", r.gold)), "kill_gold": kill_gold, "wave_gold": wave_gold, "win_gold": win_gold,
@@ -950,7 +1142,7 @@ func levelup_model() -> Dictionary:
 # ---- growth screen (K06b): level, forge, three gear slots, talents ----
 
 func open_grow():
-    if overlay != "result":
+    if not _open_from_hub():
         return
     overlay = "grow"
     grow_notice = ""
@@ -977,7 +1169,7 @@ func _press_grow(p: Vector2) -> String:
     if layout("grow_tree").has_point(p):
         return open_tree()
     if layout("grow_back").has_point(p):
-        overlay = "result"
+        overlay = hub
         return "back"
     return "blocked"
 
@@ -1029,10 +1221,12 @@ func _apply_op(r: Dictionary, what: String, ok_text: String) -> String:
 
 # ---- talent tree (KES-C-34) ----
 
-# From the grow panel; branch "" or a branch ID (its first dark node gets the focus).
+# From the grow panel or home (KES-C-48 天赋); branch "" or a branch ID (its first dark node
+# gets the focus). Back returns to where it was opened.
 func open_tree(branch := "") -> String:
-    if overlay != "grow":
+    if overlay not in ["grow", "home"]:
         return "blocked"
+    tree_back = overlay
     overlay = "tree"
     grow_notice = ""
     grow_notice_ok = true
@@ -1054,7 +1248,7 @@ func _press_tree(p: Vector2) -> String:
     if layout("tree_reset").has_point(p):
         return tree_reset()
     if layout("tree_back").has_point(p):
-        overlay = "grow"
+        overlay = tree_back
         return "back"
     return "blocked"
 
@@ -1117,6 +1311,18 @@ func op_reason(r: Dictionary) -> String:
     var t := text("grow_err_" + str(r.code))
     return t % args if t.count("%") > 0 else t
 
+# The three shared gear slots in progression.json order: what is equipped, its best quality
+# (-1 for a badge or an empty slot) and its name, or "空".
+func equipped_slots() -> Array:
+    var table := Progression.gear_table(data)
+    var out: Array = []
+    for s in data.progression.slots:
+        var id := str(profile.gear.equipped.get(s, ""))
+        var q := Progression.best_quality(profile, id) if table.has(id) else -1
+        out.append({"slot": s, "label": text("slot_" + s), "gear": id, "q": q,
+            "name": (Progression.item_name(data, id, q) if q >= 0 else table[id].name) if table.has(id) else text("slot_empty")})
+    return out
+
 func grow_model() -> Dictionary:
     var p: Dictionary = data.progression
     var lv := Progression.level(profile)
@@ -1128,12 +1334,7 @@ func grow_model() -> Dictionary:
             aids.append(str(data.skills.heroes[id].get("assist", "")))
     var m := Progression.battle_mods(lo.gear, lo.talents, str(data.skills.heroes[roster.team.lead].get("lead", "")), aids, data, lo.gear_q)
     var level_coef := 1.0 + float(p.damage_per_level) * (lv - 1)
-    var slots: Array = []
-    for s in p.slots:
-        var id := str(profile.gear.equipped.get(s, ""))
-        var q := Progression.best_quality(profile, id) if table.has(id) else -1
-        slots.append({"slot": s, "label": text("slot_" + s), "gear": id, "q": q,
-            "name": (Progression.item_name(data, id, q) if q >= 0 else table[id].name) if table.has(id) else text("slot_empty")})
+    var slots := equipped_slots()
     var gear: Array = []
     for id in Progression.gear_ids(data):
         var g: Dictionary = table[id]

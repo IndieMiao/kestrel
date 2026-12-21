@@ -294,6 +294,7 @@ func test_numbers():
 func new_view(low := false):
     var view = load("res://scenes/battle.tscn").instantiate()
     view.manual = true
+    view.home_at_start = false   # KES-C-48: straight into a battle
     view.save_dir = ""
     view.settings_path = "user://c50_impact_settings.cfg"
     root.add_child(view)

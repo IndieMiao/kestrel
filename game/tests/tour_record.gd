@@ -1,11 +1,12 @@
 extends SceneTree
 # Tour recording (KES-C-28; KES-C-30 field gameplay captions and gold; KES-C-40 the 0.2.0 final
-# cut): the main scene played at real speed by synthetic touches only, one rendered frame at a
-# time: 1-1 to its result, "下一关", 1-2 left at once from the pause panel so its result offers
+# cut; KES-C-48 home): the main scene played at real speed by synthetic touches only, one rendered
+# frame at a time: the home screen and its "出战", 1-1 to its result, "下一关", 1-2 left at once from the pause panel so its result offers
 # "换队" (the prepare screen only opens from a result and "出战" restarts that stage), Astra put
 # in Penny's slot, "出战" plays 1-2 with the new team, "下一关" opens 1-3: first the squad stands
 # under the boss without dodging until it is wiped out (the heroes' death), "重试", then it
-# dodges every skill through all boss phases to the boss's death show and the victory. Last a
+# dodges every skill through all boss phases to the boss's death show and the victory, then
+# "回主页" shows home again with the coins, tickets and drops of the tour. Last a
 # short labelled showcase: 1-2 with every upgrade evolved and a full field (a test set-up, not
 # a normal run, as tests/c37_shots.gd late_full). Level-up cards prefer an evolution, then the
 # upgrade already highest, then the summon build, so the field fills with effects. Nothing in
@@ -22,7 +23,7 @@ const BossFinger = preload("res://tests/lib/boss_finger.gd")
 const Upgrades = preload("res://src/battle/upgrades.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
 const HZ := 60
-const MAX_TICKS := 6000
+const MAX_TICKS := 8400   # KES-C-45: past the longest stage limit (125 s)
 const TITLE_SEC := 4.0
 const RESULT_SEC := 3.0
 const STEP_SEC := 1.0
@@ -82,11 +83,15 @@ func run():
     overlay = Node2D.new()
     overlay.draw.connect(_draw_overlay)
     layer.add_child(overlay)
-    check(flow.sim.stage.id == "pine_01" and flow.overlay == "", "opens straight into 1-1")
+    check(flow.overlay == "home" and flow.home_model().go == "pine_01", "opens on home, 出战 offers 1-1")
     print("TOUR start fps=%d commit=%s machine=%s screen=%s movie=%s adapter=%s" % [fps, commit, machine, screen,
         Engine.get_write_movie_path(), RenderingServer.get_video_adapter_name()])
     await hold(TITLE_SEC)
     title = false
+    # KES-C-48: home first, then 出战.
+    caption = "主页：当前队伍、全队装备、金币和招募券"
+    await hold(RESULT_SEC)
+    check(await tap(rect(flow.ui.layout.home_go)) == "go" and flow.sim.stage.id == "pine_01" and flow.overlay == "", "出战: 1-1")
     # 1-1
     caption = "1-1 战斗：怪原地不动、打掉就刷新，手指圈即攻击范围"
     var m1: Dictionary = await play()
@@ -111,7 +116,7 @@ func run():
     check(await tap(rect(flow.ui.layout.prepare_start)) == "start", "start")
     check(flow.roster.team.aids[0] == "astra" and flow.sim.stage.id == "pine_02" and flow.overlay == "", "1-2 with the new team")
     log_steps.append("team %s,%s->%s" % [lead, left_slot, ",".join(flow.roster.team.aids)])
-    caption = "1-2 战斗（新编队）：击杀 50 即胜"
+    caption = "1-2 战斗（新编队）：击杀 %d 即胜" % int(flow.sim.goal_cfg.kills)
     var m2: Dictionary = await play()
     check(m2.stage == "pine_02" and m2.outcome == "victory", "1-2 won with the new team")
     caption = "1-2 结算：本局金币 +%d" % m2.gold
@@ -130,6 +135,9 @@ func run():
     check(m4.phases >= 3 and m4.death_show, "1-3 shows every boss phase and the death show")
     caption = "1-3 结算：本局金币 +%d" % m4.gold
     await hold(RESULT_SEC + 1.0)
+    check(await tap(rect(flow.ui.layout.result_home)) == "home" and flow.overlay == "home", "回主页")
+    caption = "回主页：金币、招募券和装备已更新"
+    await hold(RESULT_SEC)
     await showcase()
     print("TOUR steps ", " | ".join(log_steps))
     print("TOUR frames=%d seconds=%.2f" % [frames, float(frames) / fps])
@@ -185,7 +193,12 @@ func screen_for(goal: Vector2) -> Vector2:
 
 # Plays the current stage to its result at real speed (HZ / fps sim ticks per frame), steering
 # with policy (sim -> ground goal or null). Notes the deepest boss phase and the death show.
+# KES-C-45: each run's seed (level-up offers, loot) is pinned before its first tick, so the
+# tour plays the same every time (a fresh run_id draws a new seed).
+const RUN_SEED := 3
 func play(policy: Callable = ScreenPolicy.pick) -> Dictionary:
+    if flow.sim.tick_count == 0:
+        flow.sim.opts["seed"] = RUN_SEED
     var n := 0
     var phase := -1
     var death_show := false
