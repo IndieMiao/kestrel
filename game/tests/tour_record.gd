@@ -185,7 +185,12 @@ func screen_for(goal: Vector2) -> Vector2:
 
 # Plays the current stage to its result at real speed (HZ / fps sim ticks per frame), steering
 # with policy (sim -> ground goal or null). Notes the deepest boss phase and the death show.
+# KES-C-45: each run's seed (level-up offers, loot) is pinned before its first tick, so the
+# tour plays the same every time (a fresh run_id draws a new seed).
+const RUN_SEED := 3
 func play(policy: Callable = ScreenPolicy.pick) -> Dictionary:
+    if flow.sim.tick_count == 0:
+        flow.sim.opts["seed"] = RUN_SEED
     var n := 0
     var phase := -1
     var death_show := false

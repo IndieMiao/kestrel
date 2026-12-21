@@ -189,7 +189,12 @@ func screen_for(goal: Vector2) -> Vector2:
     var lift: float = flow.input.lift()
     return Ground.to_screen(flow.sim.cfg, goal) + Vector2(0, lift)
 
+# KES-C-45: every run's seed (level-up offers, loot) is pinned before its first tick, so the
+# scripted runs repeat; a fresh run_id would otherwise draw a new seed each time.
+const RUN_SEED := 3
 func play(steer: bool, stats: Dictionary) -> Dictionary:
+    if flow.sim.tick_count == 0:
+        flow.sim.opts["seed"] = RUN_SEED
     var n := 0
     finger_down = false
     while flow.overlay != "result" and n < MAX_TICKS:
