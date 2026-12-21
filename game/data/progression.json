@@ -32,7 +32,10 @@
  "craft_cost":24,"salvage":6,
  "kill_gold":2,"wave_gold":15,"win_gold":50,"defeat_gold":10,"stage_xp":20,"damage_per_level":0.02,"star_damage":[1.0],
  "stage_stars":{"hp_ratio":0.5,"time_sec":75},"xp_per_level":100,"max_level":20,
- "gear_drop_per_wave":0.30,"win_random_gear":1,
+ "gear_drop_per_wave":0.30,"win_random_gear":1,"drop_quality":0,
+ "qualities":[["white","白"],["green","绿"],["blue","蓝"],["purple","紫"],["gold","金"]],
+ "quality_mult":[1.0,1.4,1.8,2.3,3.0],
+ "merge_count":3,"merge_scrap":[4,8,16,32],"extra_from":3,
  "recruit_tickets":{"ticket":"blue","victory":1,"first_clear":10,"star":2},
  "slots":["weapon","armor","badge"],
  "normal_slots":["weapon","armor"],
@@ -45,6 +48,12 @@
   "twin":{"twin_skill":"bruno_boomerang","range_add":0.15},
   "fuse":{"bomb_skills":["penny_bounce_bomb","penny_stick_bomb"],"delay":0.6,"ratio":0.5,"lead_add":0.10},
   "coil":{"chain_kinds":["chain"],"extra_jumps":1,"last_decay":0.25,"interval_mult":0.92}
+ },
+ "gear_extra":{
+  "edge":{"interval_mult":0.92},
+  "spring":{"skill_add":0.10},
+  "plate":{"wave_heal":8},
+  "boots":{"radius_add":6}
  },
  "talent_fx":{
   "strike":{"normal_add":0.10},

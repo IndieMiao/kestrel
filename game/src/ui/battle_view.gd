@@ -965,6 +965,8 @@ func _layer_overlay():
             _prepare_panel()
         "grow":
             _grow_panel()
+        "workshop":
+            _workshop_panel()
         "tree":
             _tree_panel()
         "tavern":
@@ -1203,7 +1205,7 @@ func _grow_panel():
         draw_rect(r, Color("f2c84b") if sl.gear != "" else C_BTN_EDGE, false, 3)
         center_label(Rect2(r.position + Vector2(0, 6), Vector2(r.size.x, 34)), sl.label, 22, Color("7bead3"))
         center_label(Rect2(r.position + Vector2(0, 44), Vector2(r.size.x, 44)), sl.name, 28,
-            Color.WHITE if sl.gear != "" else Color("6f8aa5"))
+            quality_color(sl.q) if sl.gear != "" else Color("6f8aa5"))
     for i in range(m.gear.size()):
         var g: Dictionary = m.gear[i]
         var r: Rect2 = BattleFlow.rect(L.grow_gear[i])
@@ -1215,7 +1217,7 @@ func _grow_panel():
         elif g.focus:
             edge = Color("9ff5ff")
         draw_rect(r, edge, false, 4 if g.equipped or g.focus else 2)
-        label(r.position + Vector2(16, 38), g.name, 26, Color.WHITE if g.owned else Color("8aa2b8"))
+        label(r.position + Vector2(16, 38), g.name, 26, quality_color(g.q) if g.owned else Color("8aa2b8"))
         draw_string(font, r.position + Vector2(0, 38), g.slot_label, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 20,
             Color("7bead3"))
         var col := Color("ffd166") if g.state in ["equipped", "owned", "craft"] else Color("8aa2b8")
@@ -1240,7 +1242,44 @@ func _grow_panel():
         center_label(BattleFlow.rect(L.grow_notice), m.notice, 24, Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
     button(BattleFlow.rect(L.grow_back), flow.text("back"), 30)
     button(BattleFlow.rect(L.grow_level), m.level_text, 24, Color("2f6a3f") if m.can_level else C_BTN)
+    button(BattleFlow.rect(L.grow_ws), flow.text("workshop"), 28)
     button(BattleFlow.rect(L.grow_tree), m.tree_text, 24, Color("2f6a3f") if m.points > 0 else C_BTN)
+
+# C-33 quality colours (ui.json quality_colors, white .. gold).
+func quality_color(q: int) -> Color:
+    var qc: Array = flow.ui.get("quality_colors", [])
+    return Color(str(qc[q])) if q >= 0 and q < qc.size() else Color.WHITE
+
+# C-33 workshop: scrap, a grid of the four normal templates by five qualities (count per
+# cell, the equipped copy and the selection outlined), the selected copy's effect and the
+# one it merges into, the last result or rejection, back / merge / dismantle.
+func _workshop_panel():
+    var m: Dictionary = flow.workshop_model()
+    var L: Dictionary = flow.ui.layout
+    draw_rect(Rect2(0, 0, 720, 1280), C_PANEL)
+    center_label(BattleFlow.rect(L.ws_title), flow.text("workshop"), 40, Color("ffc865"))
+    center_label(BattleFlow.rect(L.ws_info), m.info, 26, Color("ffd166"))
+    for c in m.cells:
+        var r: Rect2 = c.rect
+        draw_rect(r, Color("1c3652") if c.count > 0 else Color("172a3f"))
+        var edge := C_BTN_EDGE
+        if c.selected:
+            edge = Color("9ff5ff")
+        elif c.equipped:
+            edge = Color("f2c84b")
+        draw_rect(r, edge, false, 4 if c.selected or c.equipped else 2)
+        var col := quality_color(c.q) if c.count > 0 else Color("6f8aa5")
+        center_label(Rect2(r.position + Vector2(0, 10), Vector2(r.size.x, 40)), c.name, 22, col)
+        center_label(Rect2(r.position + Vector2(0, 56), Vector2(r.size.x, 40)), c.count_text, 26,
+            Color("9ff5a8") if c.mergeable else col)
+    if m.detail != "":
+        draw_multiline_string(font, BattleFlow.rect(L.ws_detail).position + Vector2(0, 26), m.detail,
+            HORIZONTAL_ALIGNMENT_LEFT, BattleFlow.rect(L.ws_detail).size.x, 22, 6, Color("cfe3f5"))
+    if m.notice != "":
+        center_label(BattleFlow.rect(L.ws_notice), m.notice, 24, Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
+    button(BattleFlow.rect(L.ws_back), flow.text("back"), 30)
+    button(BattleFlow.rect(L.ws_merge), m.merge_text, 26, Color("2f6a3f") if m.can_merge else C_BTN)
+    button(BattleFlow.rect(L.ws_dismantle), m.dismantle_text, 24)
 
 # KES-C-34 talent tree: free / total points, three branch columns of six nodes linked top
 # to bottom (gold link once both ends are lit), each node lit (gold), open (mint edge),

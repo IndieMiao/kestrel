@@ -1,8 +1,8 @@
 extends SceneTree
 # K06b headless tests: loot, forging, the three gear slots, team level and talents (docs/03).
 #  - AC1 loot: waves drop a normal template with gear_drop_per_wave, a victory adds
-#    win_random_gear; drops are booked into the profile at settlement (new templates kept,
-#    owned ones dismantled into scrap); equipping into a slot changes the next battle.
+#    win_random_gear; drops are booked into the profile at settlement (C-33: every drop is
+#    kept as a white copy, repeats too); equipping into a slot changes the next battle.
 #  - AC2 ECO-02: forging and levelling take their cost; without the balance
 #    (or when owned, a badge, locked, maxed) they are refused with the reason and the
 #    profile is exactly as before, nothing is written.
@@ -89,7 +89,7 @@ func fresh() -> Dictionary:
 func rich(coins := 0, scrap := 0, xp := 0) -> Dictionary:
     var b := fresh()
     b.stages["pine_01"] = {"stars": {"clear": true, "hp": false, "time": false}, "first": true}
-    b.gear.owned = ["twin"]
+    b.gear.stock = {"twin": [1, 0, 0, 0, 0]}
     b.wallet.coins = coins
     b.wallet.scrap = scrap
     b.xp = xp
@@ -163,37 +163,53 @@ func play(f, max_ticks := 99999) -> Dictionary:
     return f.result_model()
 
 # Wallet, scrap, XP and gear agree with the receipts and spending ops a fresh profile
-# started from (a profile is never half applied).
+# started from (a profile is never half applied). C-33: the gear stock is counted copy by
+# copy (badge and drops add, craft adds a white one, merge takes three and adds one higher,
+# dismantle takes one); owned_start are white copies the start body already had.
 func ledger_consistent(b: Dictionary, what: String, start := {"coins": 0, "scrap": 0, "xp": 0}, owned_start := []):
     var coins := int(start.coins)
     var scrap := int(start.scrap)
     var xp := int(start.xp)
-    var got: Array = owned_start.duplicate()
+    var got := {}
+    var put := func(id: String, q: int, k: int):
+        if not got.has(id):
+            got[id] = [0, 0, 0, 0, 0]
+        got[id][q] += k
+    for id in owned_start:
+        put.call(id, 0, 1)
     for e in b.ledger:
         coins += int(e.coins)
         scrap += int(e.get("scrap", 0))
         xp += int(e.xp)
         if e.first != "":
-            got.append(e.first)
+            put.call(e.first, 0, 1)
         for d in e.get("drops", []):
-            if d.new:
-                got.append(d.gear)
+            put.call(d.gear, int(d.q), 1)
     for o in b.ops:
         match str(o.op):
             "craft":
                 scrap -= int(o.scrap)
-                got.append(o.gear)
+                put.call(o.gear, 0, 1)
+            "merge":
+                scrap -= int(o.scrap)
+                put.call(o.gear, int(o.from), -int(o.used))
+                put.call(o.gear, int(o.to), 1)
+            "dismantle":
+                scrap += int(o.gain)
+                put.call(o.gear, int(o.q), -1)
             "level_up":
                 xp -= int(o.xp)
             "reset_talents":
                 coins -= int(o.coins)
     check(int(b.wallet.coins) == coins and int(b.wallet.scrap) == scrap and int(b.xp) == xp,
         "%s: coins %d / scrap %d / xp %d match the receipts %d / %d / %d" % [what, b.wallet.coins, b.wallet.scrap, b.xp, coins, scrap, xp])
-    var sorted_got := got.duplicate()
-    sorted_got.sort()
-    var owned: Array = b.gear.owned.duplicate()
-    owned.sort()
-    check(owned == sorted_got, "%s: every owned template came from one receipt (%s vs %s)" % [what, owned, sorted_got])
+    var stock := {}
+    for id in b.gear.stock:
+        stock[id] = Progression.stock_of(b, id, data)
+    for id in got.keys():
+        if not stock.has(id) and got[id] == [0, 0, 0, 0, 0]:
+            got.erase(id)
+    check(stock == got, "%s: every copy came from one receipt (%s vs %s)" % [what, stock, got])
     var levels: int = b.ops.filter(func(o): return o.op == "level_up").size()
     check(int(b.level) == 1 + levels, "%s: level %d = 1 + %d level ups" % [what, b.level, levels])
     check(Profile.check(b) == "", "%s: shape check (%s)" % [what, Profile.check(b)])
@@ -213,7 +229,7 @@ func test_data():
     check(int(p.craft_cost) == 24 and int(p.salvage) == 6 and int(p.xp_per_level) == 100 and int(p.max_level) == 20, "costs as docs/03")
     var f := fresh()
     check(f.level == 1 and f.wallet.scrap == 0 and f.gear.equipped == {"weapon": "", "armor": "", "badge": ""}
-        and f.talents.is_empty() and f.talent_refund == 0 and f.ops.is_empty() and Profile.check(f) == "", "fresh schema 4 profile")
+        and f.talents.is_empty() and f.talent_refund == 0 and f.ops.is_empty() and Profile.check(f) == "", "fresh schema 5 profile")
 
 # ---- AC1: loot ----
 
@@ -273,16 +289,19 @@ func test_loot_booking():
     var run := {"stage": "pine_01", "outcome": "victory", "gold": 164, "xp": 20, "stars": {}, "drops": ["edge", "plate", "edge", "plate"]}
     var s := Profile.settle(b, "run-a", run, "twin", cfg, data)
     var r: Dictionary = s.receipt
-    check(r.drops == [{"gear": "edge", "new": true, "scrap": 0}, {"gear": "plate", "new": true, "scrap": 0},
-        {"gear": "edge", "new": false, "scrap": 6}, {"gear": "plate", "new": false, "scrap": 6}], "new kept, repeats dismantled: %s" % [r.drops])
-    check(r.scrap == 12 and s.body.wallet.scrap == 12 and s.body.gear.owned == ["twin", "edge", "plate"], "scrap 12, two templates")
+    check(r.drops == [{"gear": "edge", "q": 0, "new": true, "scrap": 0}, {"gear": "plate", "q": 0, "new": true, "scrap": 0},
+        {"gear": "edge", "q": 0, "new": false, "scrap": 0}, {"gear": "plate", "q": 0, "new": false, "scrap": 0}], "C-33: repeats kept as copies: %s" % [r.drops])
+    check(r.scrap == 0 and s.body.wallet.scrap == 0 and Progression.owned_ids(s.body, data) == ["edge", "plate", "twin"]
+        and Progression.stock_of(s.body, "edge", data) == [2, 0, 0, 0, 0] and Progression.stock_of(s.body, "plate", data) == [2, 0, 0, 0, 0],
+        "no scrap, two white copies each")
     var again := Profile.settle(s.body, "run-a", run, "twin", cfg, data)
     check(again.duplicate and again.body == s.body, "same run_id: drops not booked twice")
-    # Defeat keeps the drops of cleared waves (like their gold); the 精炼 node adds scrap.
+    # Defeat keeps the drops of cleared waves (like their gold); nothing is dismantled.
     var c: Dictionary = s.body.duplicate(true)
     c.talents = {"forge": 1}
     var d := Profile.settle(c, "run-b", {"stage": "pine_01", "outcome": "defeat", "gold": 30, "xp": 0, "stars": {}, "drops": ["edge"]}, "twin", cfg, data)
-    check(d.receipt.scrap == 8 and d.body.wallet.scrap == 20, "精炼: dismantle gives 6 + 2")
+    check(d.receipt.scrap == 0 and d.body.wallet.scrap == 0 and Progression.count(d.body, "edge", 0) == 3, "defeat: a third white 锋刃, no scrap")
+    check(Progression.salvage_value(d.body, data, 0) == 8, "精炼 node: dismantling a white copy gives 6 + 2")
     # The flow books what the run dropped and shows it.
     var f = BattleFlow.new(WaveContent.load_all())
     var m := play(f)
@@ -423,7 +442,7 @@ func test_eco02():
     # With the balance: exact costs, one receipt each, a replay changes nothing.
     var c := rich(480, 24 + 24, 100 * 19 + 50)
     var r := Progression.craft(c, "q1", "edge", data)
-    check(r.ok and r.body.wallet.scrap == 24 and r.body.gear.owned.has("edge") and r.receipt.scrap == 24, "forge: -24 scrap, 锋刃 owned")
+    check(r.ok and r.body.wallet.scrap == 24 and Progression.owns(r.body, "edge") and r.receipt.scrap == 24, "forge: -24 scrap, 锋刃 owned")
     var again := Progression.craft(r.body, "q1", "edge", data)
     check(again.ok and again.duplicate and again.body == r.body and again.receipt == r.receipt, "same request: same receipt, not twice")
     rejected(Progression.craft(r.body, "q2", "edge", data), r.body, "owned", "forge 锋刃 again")
@@ -473,16 +492,21 @@ func test_obtain_all():
             str(st.reward), cfg, data)
         b = s.body
         k += 1
-    check(b.gear.owned == ["twin", "fuse", "coil"], "three badges from three first clears")
-    # Normal templates: one drop, three forged with scrap from repeats.
+    check(Progression.owned_ids(b, data) == ["twin", "fuse", "coil"], "three badges from three first clears")
+    # Normal templates: thirteen 疾行靴 drops kept, twelve dismantled for scrap, three forged.
     b = Profile.settle(b, "run-d", {"stage": "pine_01", "outcome": "victory", "gold": 0, "xp": 0, "stars": {}, "drops": boots13()},
         "twin", cfg, data).body
-    check(b.gear.owned.has("boots") and int(b.wallet.scrap) == 72, "疾行靴 dropped; 12 repeats -> 72 scrap")
+    check(Progression.count(b, "boots", 0) == 13 and int(b.wallet.scrap) == 0, "13 疾行靴 kept, no scrap")
+    for j in range(12):
+        var r := Progression.dismantle(b, "dz-%d" % j, "boots", 0, data)
+        check(r.ok, "dismantle 疾行靴 %d" % j)
+        b = r.body
+    check(Progression.count(b, "boots", 0) == 1 and int(b.wallet.scrap) == 72, "12 dismantled -> 72 scrap")
     for id in ["edge", "spring", "plate"]:
         var r := Progression.craft(b, "c-" + id, id, data)
         check(r.ok, "forge " + id)
         b = r.body
-    var all_ids: Array = b.gear.owned.duplicate()
+    var all_ids: Array = Progression.owned_ids(b, data)
     all_ids.sort()
     var want := Progression.gear_ids(data)
     want.sort()
@@ -531,14 +555,14 @@ func test_grow_screen():
     if pick != "":   # "" only if the run dropped all four (rare); the forge taps are then skipped
         var gi: int = gt[pick].index
         var slot: String = gt[pick].slot
-        check(f.press(BattleFlow.rect(L.grow_gear[gi]).get_center(), 0) == "craft" and f.profile.gear.owned.has(pick) and f.scrap() == before_scrap - 24,
+        check(f.press(BattleFlow.rect(L.grow_gear[gi]).get_center(), 0) == "craft" and Progression.owns(f.profile, pick) and f.scrap() == before_scrap - 24,
             "tap %s: forged (%s)" % [pick, f.grow_notice])
         check(f.grow_notice == "已锻造%s，锻材 -24" % gt[pick].name and f.grow_notice_ok, "forge notice")
         check(f.press(BattleFlow.rect(L.grow_gear[gi]).get_center(), 0) == "equip" and f.profile.gear.equipped[slot] == pick, "tap again: equipped")
         check(f.press(BattleFlow.rect(L.grow_slots[slot]).get_center(), 0) == "unequip" and f.profile.gear.equipped[slot] == "", "tap the slot: taken off")
     check(f.press(BattleFlow.rect(L.grow_level).get_center(), 0) == "level" and f.profile.level == 2, "升级: level 2")
     var gm: Dictionary = f.grow_model()
-    check(gm.gear.size() == 7 and gm.branches.size() == 3 and gm.slots.size() == 3 and (pick == "" or gm.detail.begins_with(gt[pick].name + "：")),
+    check(gm.gear.size() == 7 and gm.branches.size() == 3 and gm.slots.size() == 3 and (pick == "" or gm.detail.begins_with(Progression.item_name(data, pick, 0) + "：")),
         "model: 7 gear, 3 talent branches, 3 slots, detail")
     check(gm.gear[5].action == "1-2 突破盾墙 首通获得" and gm.tree_text == "天赋树 · 2 点", "badge source and free talent points shown")
     check(f.press(Vector2(700, 1270), 0) == "blocked", "a miss on the panel is swallowed")
@@ -554,9 +578,9 @@ func test_migration_v2():
         "stages": {"pine_01": {"stars": {"clear": true, "hp": true, "time": false}, "first": true}}, "settled": ["run-1"], "ledger": [], "extra": 1}
     var m := Profile.migrate(v2, data, "p-new")
     var b: Dictionary = m.body
-    check(m.ok and m.from == 2 and b.schema == 4 and b.level == 1 and b.xp == 140 and b.wallet == {"coins": 328, "scrap": 0}, "2 -> 4: level 1, XP and coins as they were, no scrap")
-    check(b.gear == {"owned": ["twin"], "equipped": {"weapon": "", "armor": "", "badge": ""}} and b.talents.is_empty() and b.ops.is_empty() and b.extra == 1
-        and b.talent_refund == 0, "2 -> 4: nothing equipped, no talents, unknown fields kept")
+    check(m.ok and m.from == 2 and b.schema == 5 and b.level == 1 and b.xp == 140 and b.wallet == {"coins": 328, "scrap": 0}, "2 -> 5: level 1, XP and coins as they were, no scrap")
+    check(b.gear == {"stock": {"twin": [1, 0, 0, 0, 0]}, "equipped": {"weapon": "", "armor": "", "badge": ""}} and b.talents.is_empty() and b.ops.is_empty() and b.extra == 1
+        and b.talent_refund == 0, "2 -> 5: nothing equipped, no talents, unknown fields kept")
     check(Profile.check(b) == "", "migrated body passes the check")
     # A schema 1 level and talents table carry over when valid; the tree (schema 4) gives
     # the ranks back as talent points.
@@ -566,7 +590,7 @@ func test_migration_v2():
         and Profile.check(b1) == "", "1 -> 4: level 4, 锋利 2 back as 2 talent points")
     var bad: Dictionary = Profile.migrate({"schema": 1, "talents": {"strike": 9}}, data, "p").body
     check(bad.talents.is_empty() and bad.talents_v1 == {"strike": 9} and bad.talent_refund == 0, "an invalid old talents table is kept aside, not used")
-    # A damaged schema 3 field is a damaged save.
+    # A damaged current-schema field is a damaged save.
     var d := fresh()
     d.gear.equipped.weapon = "edge"
     check(Profile.check(d) == "gear.equipped.weapon", "equipped but not owned: damaged")
@@ -596,11 +620,11 @@ func test_craft_faults():
         check(b == expect, "%s: opens as the state %s the forge" % [fault, "before" if fault == "tmp_partial" else "after"])
         check(o.notice == "", fault + ": not a damaged save")
         var paid := int(b.wallet.scrap) == 6
-        check(paid == b.gear.owned.has("edge"), "%s: scrap taken exactly when 锋刃 is owned (scrap %d, owned %s)" % [fault, b.wallet.scrap, b.gear.owned])
+        check(paid == Progression.owns(b, "edge"), "%s: scrap taken exactly when 锋刃 is owned (scrap %d, stock %s)" % [fault, b.wallet.scrap, b.gear.stock])
         # The game restarts and the same request is sent again.
         var again := Progression.craft(b, req, "edge", data)
         check(again.ok and (again.duplicate == (fault != "tmp_partial")), "%s: replay is %s" % [fault, "a duplicate" if fault != "tmp_partial" else "the forge"])
-        check(int(again.body.wallet.scrap) == 6 and again.body.gear.owned.count("edge") == 1, "%s: after replay forged once, paid once" % fault)
+        check(int(again.body.wallet.scrap) == 6 and Progression.total(again.body, "edge") == 1, "%s: after replay forged once, paid once" % fault)
         # A new tap (new request) cannot forge it twice either.
         check(Progression.craft(again.body, "req-new", "edge", data).code == "owned", fault + ": second tap refused")
 
@@ -615,7 +639,7 @@ func test_twenty_retries():
     for i in range(20):
         var purse := Progression.rank(f.profile, "purse")    # KES-C-34: lit (1) or not
         var run_id: String = f.run_id
-        var owned_before: Array = f.profile.gear.owned.duplicate()
+        var owned_before: Array = Progression.owned_ids(f.profile, data)
         var m: Dictionary
         if i % 5 == 4:
             # Retry from the pause panel 20 s in: settles as a defeat keeping kill and wave gold.
@@ -644,7 +668,8 @@ func test_twenty_retries():
         check(f.profile.rev == rev, "retry %d: one commit for the settlement (rev %d)" % [i, f.profile.rev])
         check(f.profile.ledger.filter(func(e): return e.run == run_id).size() == 1, "retry %d: booked once" % i)
         for d in m.drops:
-            check(d.new == not owned_before.has(d.gear) or not d.new, "retry %d: a drop is new only if not owned before" % i)
+            check(d.new == (not owned_before.has(d.gear) and m.drops.filter(func(x): return x.gear == d.gear).find(d) == 0),
+                "retry %d: a drop is new exactly when it is the first copy" % i)
         if f.overlay != "result":
             # Retried from the pause panel: already in the next run.
             ledger_consistent(f.profile, "retry %d" % i)
@@ -677,8 +702,8 @@ func test_twenty_retries():
     check(f.profile.ledger.size() == 20 and f.profile.settled.size() == 20, "20 receipts")
     var g = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     check(g.profile == f.profile and g.save_notice == "", "restart: the same profile")
-    print("K06B_RETRIES runs=20 wins=%d coins=%d scrap=%d level=%d owned=%s purse=%d rev=%d" % [wins, g.coins(), g.scrap(),
-        g.profile.level, g.profile.gear.owned, Progression.rank(g.profile, "purse"), g.profile.rev])
+    print("K06B_RETRIES runs=20 wins=%d coins=%d scrap=%d level=%d stock=%s purse=%d rev=%d" % [wins, g.coins(), g.scrap(),
+        g.profile.level, g.profile.gear.stock, Progression.rank(g.profile, "purse"), g.profile.rev])
 
 # ---- view and font ----
 
@@ -757,7 +782,7 @@ func test_kill():
             var b: Dictionary = o.body
             check(o.notice == "" and Profile.check(b) == "", "kill %d/%s: complete profile (%s)" % [i, d, o.notice])
             var state := "none"
-            if b.gear.owned.has("edge"):
+            if Progression.owns(b, "edge"):
                 state = "forged"
                 check(int(b.wallet.scrap) == 0 and b.ops.size() == 1 and int(b.rev) == 2, "kill %d/%s: forged and paid once" % [i, d])
             elif int(b.rev) == 1:

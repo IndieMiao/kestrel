@@ -120,7 +120,7 @@ var up := {}                 # KES-C-32 run upgrades state (Upgrades.reset)
 var _cfg_base := {}          # follow config before upgrades changed radius or speed
 
 # content: Content.load_all() dictionary (or empty for the default). stage_id picks the stage.
-# options: gear (Array of equipped gear IDs), talents ({id: rank}), first_clear (bool),
+# options: gear (Array of equipped gear IDs), gear_q ({id: quality}, C-33), talents ({id: rank}), first_clear (bool),
 # level (int), star (int), seed (int, loot stream), team ({lead, aids}; default follow.json
 # "team"). The team must pass TeamRules.validate.
 func _init(content: Dictionary = {}, stage_id := "pine_01", options := {}):
@@ -135,7 +135,7 @@ func _init(content: Dictionary = {}, stage_id := "pine_01", options := {}):
         if id != null:
             aid_skills.append(str(data.skills.heroes[id].get("assist", "")))
     mods = Progression.battle_mods(opts.get("gear", []), opts.get("talents", {}),
-        str(data.skills.heroes[team.lead].get("lead", "")), aid_skills, data)
+        str(data.skills.heroes[team.lead].get("lead", "")), aid_skills, data, opts.get("gear_q", {}))
     var fcfg: Dictionary = data.follow
     if float(mods.radius_add) != 0.0 or float(mods.anchor_add) != 0.0:
         fcfg = data.follow.duplicate(true)      # never change the shared content

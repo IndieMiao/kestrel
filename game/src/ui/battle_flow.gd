@@ -24,11 +24,14 @@ extends RefCounted
 # a line on the result and is tried again before the next run. A damaged or newer save
 # opens the "notice" overlay before the first battle.
 # K06b: each run starts with the profile's loadout (equipped gear, talents, team level) and
-# a loot seed from its run_id; the result books the drops (new templates kept, owned ones
-# dismantled into scrap). "成长" on the result opens the "grow" overlay: level up, forge,
+# a loot seed from its run_id; the result books the drops. "成长" on the result opens the "grow" overlay: level up, forge,
 # equip into the three slots, talent ranks and their reset. Every spend is one Progression
 # transaction with its own request ID, applied and saved in one commit; a rejection keeps
 # the profile and shows why. Changes apply from the next run.
+# C-33: drops keep every copy (white), repeats included. "工坊" on the growth screen opens
+# the "workshop" overlay: a grid of the four normal templates by the five qualities; tap a
+# cell, then 合成 (three copies -> one a quality higher, scrap fee) or 拆解 (one copy ->
+# scrap). Same transaction and save rules as the growth screen.
 # KES-C-34: the grow overlay shows one card per talent branch; a card or "天赋树" opens the
 # "tree" overlay: three branches of six nodes with the links between them, tap a node to
 # light it for talent points, "重置" darkens all of them for coins. Back returns to "grow".
@@ -91,6 +94,7 @@ var campaign                      # session stars and unlocks (K05b)
 var grow_notice := ""             # last growth result or rejection reason (K06b)
 var grow_notice_ok := true
 var grow_focus := ""              # gear or talent ID whose description the grow panel shows
+var ws_sel := {}                  # C-33 workshop: selected {id, q} cell, {} for none
 var tree_focus := ""              # talent node whose description the tree panel shows
 var last_op := {}                 # last Progression result, for tests
 var dev_tavern_path := DEV_TAVERN_PATH   # "" hides the dev test pool (as in a formal build)
@@ -329,6 +333,8 @@ func press(p: Vector2, id: int) -> String:
                     overlay = "levelup" if sim.levelup_pending() else ""
                     return "pick:" + up_id
             return "blocked"
+        "workshop":
+            return _press_workshop(p)
         "tree":
             return _press_tree(p)
         "choice":
@@ -402,6 +408,8 @@ func back() -> String:
         "prepare", "map", "grow":
             overlay = "result"
             return "back"
+        "workshop":
+            return close_workshop()
         "tree":
             overlay = "grow"
             return "back"
@@ -842,11 +850,19 @@ func _build_result() -> Dictionary:
     var first := str(receipt.get("first", ""))
     var table := Progression.gear_table(data)
     var first_name: String = table[first].name if table.has(first) else ""
-    # K06b drops as booked: new templates and what was dismantled into scrap.
+    # Drops as booked. C-33: every drop is a copy at its quality, a first copy marked new;
+    # receipts booked before C-33 may still list a repeat dismantled into scrap.
     var drop_parts: Array = []
     for d in receipt.get("drops", []):
-        var nm: String = table[d.gear].name
-        drop_parts.append(text("drop_new") % nm if d.new else text("drop_scrap") % [nm, int(d.scrap)])
+        var nm: String = table[d.gear].name if table.has(d.gear) else str(d.gear)
+        if d.has("q"):
+            nm = Progression.item_name(data, str(d.gear), int(d.q))
+        if d.new:
+            drop_parts.append(text("drop_new") % nm)
+        elif int(d.get("scrap", 0)) > 0:
+            drop_parts.append(text("drop_scrap") % [nm, int(d.scrap)])
+        else:
+            drop_parts.append(nm)
     return {
         "outcome": r.outcome, "reason": r.reason, "title": text(r.outcome), "reason_text": reason_text,
         "stage": stage_id, "stage_label": stage_label(), "next": next_stage_id(),
@@ -916,6 +932,8 @@ func _press_grow(p: Vector2) -> String:
             return open_tree(str(brs[i].id))
     if layout("grow_level").has_point(p):
         return grow_level_up()
+    if layout("grow_ws").has_point(p):
+        return open_workshop()
     if layout("grow_tree").has_point(p):
         return open_tree()
     if layout("grow_back").has_point(p):
@@ -940,7 +958,7 @@ func grow_unequip(slot: String) -> String:
         grow_notice_ok = false
         return "empty"
     grow_focus = id
-    var nm: String = Progression.gear_table(data)[id].name
+    var nm: String = Progression.gear_table(data).get(id, {}).get("name", id)
     return _apply_op(Progression.unequip(profile, slot, data), "unequip", text("grow_ok_unequip") % nm)
 
 func grow_craft(id: String) -> String:
@@ -1067,13 +1085,14 @@ func grow_model() -> Dictionary:
     for id in roster.team.aids:
         if id != null:
             aids.append(str(data.skills.heroes[id].get("assist", "")))
-    var m := Progression.battle_mods(lo.gear, lo.talents, str(data.skills.heroes[roster.team.lead].get("lead", "")), aids, data)
+    var m := Progression.battle_mods(lo.gear, lo.talents, str(data.skills.heroes[roster.team.lead].get("lead", "")), aids, data, lo.gear_q)
     var level_coef := 1.0 + float(p.damage_per_level) * (lv - 1)
     var slots: Array = []
     for s in p.slots:
         var id := str(profile.gear.equipped.get(s, ""))
-        slots.append({"slot": s, "label": text("slot_" + s), "gear": id,
-            "name": table[id].name if table.has(id) else text("slot_empty")})
+        var q := Progression.best_quality(profile, id) if table.has(id) else -1
+        slots.append({"slot": s, "label": text("slot_" + s), "gear": id, "q": q,
+            "name": (Progression.item_name(data, id, q) if q >= 0 else table[id].name) if table.has(id) else text("slot_empty")})
     var gear: Array = []
     for id in Progression.gear_ids(data):
         var g: Dictionary = table[id]
@@ -1091,7 +1110,9 @@ func grow_model() -> Dictionary:
                     action = text("grow_locked") % stage_label(str(p.craft_unlock_stage))
                 _:
                     action = text("grow_craft") % int(p.craft_cost)
-        gear.append({"id": id, "name": g.name, "slot": g.slot, "slot_label": text("slot_" + g.slot), "desc": g.desc,
+        var bq := Progression.best_quality(profile, id)
+        gear.append({"id": id, "name": Progression.item_name(data, id, bq) if owned else g.name, "slot": g.slot,
+            "slot_label": text("slot_" + g.slot), "desc": g.desc, "q": bq, "copies": Progression.total(profile, id),
             "owned": owned, "equipped": on, "state": state, "action": action, "focus": grow_focus == id})
     # KES-C-34: one card per talent branch (lit count, next dark node); tap opens the tree.
     var branches: Array = []
@@ -1109,7 +1130,11 @@ func grow_model() -> Dictionary:
             "next_line": text("grow_branch_next") % ttable[nxt].name if nxt != "" else text("grow_branch_full")})
     var focus_desc := ""
     if table.has(grow_focus):
-        focus_desc = "%s：%s" % [table[grow_focus].name, table[grow_focus].desc]
+        var fq := Progression.best_quality(profile, grow_focus)
+        if fq >= 0 and Progression.normal_pool(data).has(grow_focus):
+            focus_desc = "%s：%s" % [Progression.item_name(data, grow_focus, fq), fx_text(grow_focus, fq)]
+        else:
+            focus_desc = "%s：%s" % [table[grow_focus].name, table[grow_focus].desc]
     var maxed := lv >= int(p.max_level)
     return {
         "info": text("grow_info") % [lv, xp_total(), int(p.xp_per_level), coins(), scrap()],
@@ -1122,3 +1147,130 @@ func grow_model() -> Dictionary:
         "points": Progression.points_free(profile, data),
         "tree_text": text("grow_tree") % Progression.points_free(profile, data),
     }
+
+# ---- workshop (C-33): merge three copies of one template and quality into one higher ----
+
+# The effect of one template at quality q as a line ("普攻 +21%"; purple+ extras after
+# "特效"), built from Progression.gear_fx_at and the fx_* texts.
+func fx_text(id: String, q: int) -> String:
+    var at := Progression.gear_fx_at(data, id, q)
+    var parts: Array = []
+    for k in at.base:
+        parts.append(_fx_part(k, at.base[k]))
+    var line := "，".join(parts)
+    if not at.extra.is_empty():
+        var ex: Array = []
+        for k in at.extra:
+            ex.append(_fx_part(k, at.extra[k]))
+        line += text("fx_extra") % "，".join(ex)
+    return line
+
+func _fx_part(k: String, v) -> String:
+    var t := text("fx_" + k)
+    if Progression.MULT_KEYS.has(k):
+        return t % float(v)
+    if k in ["normal_add", "skill_add", "speed_add", "anchor_add"]:
+        return t % roundi(float(v) * 100)
+    if k == "break_sec":
+        return t % float(v)
+    return t % roundi(float(v))
+
+func open_workshop() -> String:
+    if overlay != "grow":
+        return "blocked"
+    overlay = "workshop"
+    grow_notice = ""
+    grow_notice_ok = true
+    ws_sel = {}
+    return "workshop"
+
+# Workshop cells: one row per normal template, one column per quality (ui.json ws_cells
+# row-major).
+func ws_cells() -> Array:
+    var out: Array = []
+    var L: Dictionary = ui.layout
+    var pool := Progression.normal_pool(data)
+    var nq := Progression.quality_count(data)
+    for r in range(pool.size()):
+        for q in range(nq):
+            var i := r * nq + q
+            if i < L.ws_cells.size():
+                out.append({"id": str(pool[r]), "q": q, "rect": rect(L.ws_cells[i])})
+    return out
+
+func _press_workshop(p: Vector2) -> String:
+    for c in ws_cells():
+        if c.rect.has_point(p):
+            return ws_select(c.id, c.q)
+    if layout("ws_merge").has_point(p):
+        return ws_merge()
+    if layout("ws_dismantle").has_point(p):
+        return ws_dismantle()
+    if layout("ws_back").has_point(p):
+        return close_workshop()
+    return "blocked"
+
+func close_workshop() -> String:
+    overlay = "grow"
+    grow_notice = ""
+    grow_notice_ok = true
+    return "back"
+
+func ws_select(id: String, q: int) -> String:
+    ws_sel = {"id": id, "q": q}
+    grow_notice = ""
+    return "select"
+
+func ws_merge() -> String:
+    if ws_sel.is_empty():
+        grow_notice = text("ws_pick")
+        grow_notice_ok = false
+        return "rejected"
+    var id := str(ws_sel.id)
+    var q := int(ws_sel.q)
+    var r := Progression.merge(profile, new_id("req"), id, q, data)
+    var what := _apply_op(r, "merge", text("ws_ok_merge") % [int(r.receipt.get("used", 0)), Progression.item_name(data, id, q),
+        Progression.item_name(data, id, q + 1), int(r.receipt.get("scrap", 0))])
+    if r.ok:
+        ws_sel = {"id": id, "q": q + 1}
+    return what
+
+func ws_dismantle() -> String:
+    if ws_sel.is_empty():
+        grow_notice = text("ws_pick")
+        grow_notice_ok = false
+        return "rejected"
+    var id := str(ws_sel.id)
+    var q := int(ws_sel.q)
+    var r := Progression.dismantle(profile, new_id("req"), id, q, data)
+    return _apply_op(r, "dismantle", text("ws_ok_dismantle") % [Progression.item_name(data, id, q), int(r.receipt.get("gain", 0))])
+
+func workshop_model() -> Dictionary:
+    var p: Dictionary = data.progression
+    var cells: Array = []
+    for c in ws_cells():
+        var n := Progression.count(profile, c.id, c.q)
+        var slot := str(Progression.gear_table(data)[c.id].slot)
+        var used: bool = str(profile.gear.equipped.get(slot, "")) == c.id and Progression.best_quality(profile, c.id) == c.q
+        cells.append({"id": c.id, "q": c.q, "rect": c.rect, "name": Progression.item_name(data, c.id, c.q), "count": n,
+            "count_text": text("ws_count") % n, "mergeable": Progression.merge_block(profile, data, c.id, c.q).code == "",
+            "equipped": used, "selected": not ws_sel.is_empty() and ws_sel.id == c.id and int(ws_sel.q) == c.q})
+    var detail := ""
+    var can_merge := false
+    var can_dismantle := false
+    var merge_text := text("ws_merge")
+    if not ws_sel.is_empty():
+        var id := str(ws_sel.id)
+        var q := int(ws_sel.q)
+        detail = "%s ×%d：%s" % [Progression.item_name(data, id, q), Progression.count(profile, id, q), fx_text(id, q)]
+        if q < Progression.max_quality(data):
+            detail += "\n" + text("ws_next") % [int(p.merge_count), Progression.item_name(data, id, q + 1), fx_text(id, q + 1)]
+            merge_text = text("ws_merge_cost") % Progression.merge_fee(data, q)
+        else:
+            detail += "\n" + text("ws_top")
+        can_merge = Progression.merge_block(profile, data, id, q).code == ""
+        can_dismantle = Progression.dismantle_block(profile, data, id, q).code == ""
+    return {"info": text("ws_info") % scrap(), "cells": cells, "detail": detail, "can_merge": can_merge,
+        "can_dismantle": can_dismantle, "merge_text": merge_text,
+        "dismantle_text": text("ws_dismantle_gain") % Progression.salvage_value(profile, data, int(ws_sel.q)) if not ws_sel.is_empty() else text("ws_dismantle"),
+        "qualities": data.progression.qualities.map(func(x): return str(x[1])), "notice": grow_notice, "notice_ok": grow_notice_ok}

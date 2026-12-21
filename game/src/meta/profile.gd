@@ -4,11 +4,11 @@ extends RefCounted
 # access (SaveStore does the writing). Every change returns a modified deep copy, so a
 # failed save leaves the caller's state as it was.
 #
-# Schema 4 (current, KES-C-34 talent tree):
+# Schema 5 (current, C-33 gear qualities):
 #   {schema, rev, content, profile_id,
 #    team: {lead, aids:[a, b]}, level, xp (unspent), wallet: {coins, scrap, ...},
 #    heroes: {owned: {id: {stars}}, loans: {id: kind}},
-#    gear: {owned: [id], equipped: {weapon, armor, badge: id or ""}},
+#    gear: {stock: {id: [copies per quality, white..gold]}, equipped: {weapon, armor, badge: id or ""}},
 #    talents: {node id: 1} (lit tree nodes), talent_refund (points given back by migration),
 #    stages: {stage_id: {stars: {clear, hp, time}, first: bool}},
 #    settled: [run_id],
@@ -18,6 +18,8 @@ extends RefCounted
 #            src/meta/tavern.gd; checked by Tavern.check when present)}
 # K07b: wallet.<ticket> (progression.json recruit_tickets.ticket, "blue") holds the
 # recruitment tickets settle() books; ledger entries carry them as "tickets".
+# Schema 4 (KES-C-34 talent tree) kept gear.owned [id], one copy per template; migrating
+# to 5 (C-33) makes each one white copy in gear.stock.
 # Schema 3 (K06b) had nine flat talents of three ranks each, bought with coins: talents
 # {id: rank}. Migrating to 4 darkens them all and gives every rank back as
 # migrate_points_per_rank talent points (talent_refund); the old table stays in talents_v3.
@@ -29,11 +31,12 @@ extends RefCounted
 const TeamRules = preload("res://src/meta/team_rules.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const Tavern = preload("res://src/meta/tavern.gd")
-const SCHEMA := 4
+const SCHEMA := 5
 # The K06b talents a schema 1 or 2 body may carry into schema 3, and their rank cap then.
 const V3_TALENTS := ["strike", "cast", "sunder", "vigor", "march", "rescue", "purse", "forge", "scout"]
 const V3_MAX_RANK := 3
 const STAR_KEYS := ["clear", "hp", "time"]
+const MAX_QUALITIES := 5      # gear.stock rows: white .. gold (progression.json qualities, verify.py)
 
 static func empty_stars() -> Dictionary:
     return {"clear": false, "hp": false, "time": false}
@@ -45,7 +48,7 @@ static func fresh(data: Dictionary, cfg: Dictionary, profile_id: String) -> Dict
         "team": TeamRules.from_slots(TeamRules.slots(data.follow.team)),
         "level": 1, "xp": 0, "wallet": {"coins": 0, "scrap": 0},
         "heroes": {"owned": start.get("owned", {}).duplicate(true), "loans": start.get("loans", {}).duplicate(true)},
-        "gear": {"owned": [], "equipped": Progression.empty_slots(data)}, "talents": {}, "talent_refund": 0,
+        "gear": {"stock": {}, "equipped": Progression.empty_slots(data)}, "talents": {}, "talent_refund": 0,
         "stages": {}, "settled": [], "ledger": [], "ops": [],
     })
 
@@ -70,6 +73,8 @@ static func migrate(body: Dictionary, data: Dictionary, profile_id: String) -> D
                 b = _v2_to_v3(b, data)
             3:
                 b = _v3_to_v4(b, data)
+            4:
+                b = _v4_to_v5(b, data)
         at += 1
     b.schema = SCHEMA
     return {"ok": true, "code": "", "from": from, "body": b}
@@ -186,6 +191,34 @@ static func _v3_to_v4(b: Dictionary, data: Dictionary) -> Dictionary:
     out.talent_refund = refund
     return out
 
+# Schema 4 -> 5 (C-33): every template in gear.owned becomes one white copy in gear.stock
+# (unknown IDs too, so a content rollback loses nothing); a slot stays equipped when its
+# template is in stock. Scrap, coins, XP, talents, receipts are untouched; nothing is topped up.
+static func _v4_to_v5(b: Dictionary, data: Dictionary) -> Dictionary:
+    var out: Dictionary = b.duplicate(true)
+    var g = out.get("gear", {})
+    g = g if g is Dictionary else {}
+    var stock := {}
+    var owned = g.get("owned", [])
+    if owned is Array:
+        for id in owned:
+            if id is String and not stock.has(id):
+                var row: Array = []
+                row.resize(Progression.quality_count(data))
+                row.fill(0)
+                row[0] = 1
+                stock[id] = row
+    var eq = g.get("equipped", {})
+    eq = eq if eq is Dictionary else Progression.empty_slots(data)
+    for slot in eq:
+        if not (eq[slot] is String) or not stock.has(eq[slot]):
+            eq[slot] = ""
+    g.erase("owned")
+    g.stock = stock
+    g.equipped = eq
+    out.gear = g
+    return out
+
 # Schema 1 stored a stage's best either as {clear, hp, time} or as a star count. A count
 # only proves the clear (1+) or all three (3); two stars cannot say which, so only the
 # clear is kept rather than guessing an item.
@@ -249,16 +282,20 @@ static func check(b: Dictionary) -> String:
     if not (h is Dictionary) or not (h.get("owned") is Dictionary) or not (h.get("loans") is Dictionary):
         return "heroes"
     var g = b.get("gear")
-    if not (g is Dictionary) or not (g.get("owned") is Array):
+    if not (g is Dictionary) or not (g.get("stock") is Dictionary):
         return "gear"
-    for x in g.owned:
-        if not (x is String):
-            return "gear.owned"
+    for id in g.stock:
+        var row = g.stock[id]
+        if not (row is Array) or row.is_empty() or row.size() > MAX_QUALITIES:
+            return "gear.stock." + str(id)
+        for c in row:
+            if not _count(c):
+                return "gear.stock." + str(id)
     if not (g.get("equipped") is Dictionary):
         return "gear.equipped"
     for s in g.equipped:
         var x = g.equipped[s]
-        if not (x is String) or (x != "" and not g.owned.has(x)):
+        if not (x is String) or (x != "" and Progression.total(b, x) < 1):
             return "gear.equipped." + str(s)
     var tl = b.get("talents")
     if not (tl is Dictionary):
@@ -320,9 +357,9 @@ static func receipt(b: Dictionary, run_id: String) -> Dictionary:
 # Books one finished run once per run_id. run is BattleSim.result() (stage, outcome, gold,
 # xp, stars, drops). reward is the stage's first clear gear ID; it is granted on the first victory
 # of the stage only (key profile_id/stage_id/first), whatever the run itself previewed.
-# K06b: the run's drops (gear IDs) are booked after the badge: new templates are kept,
-# owned ones dismantled into scrap (Progression.book_drops). data is needed for that; without
-# it (K06a callers) drops are not booked.
+# K06b: the run's drops (gear IDs) are booked after the badge (Progression.book_drops; C-33:
+# each drop is one more white copy, repeats included). data is needed for that; without it
+# (K06a callers) drops are not booked.
 # K07b: recruitment tickets (data.progression.recruit_tickets, also only with data):
 # victory per won run, first_clear on a stage's first victory, star for each stage star
 # item held for the first time. A stage's first victory always marks it first (the badge
@@ -349,8 +386,8 @@ static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: Strin
         if reward != "":
             first = reward
             first_key = "%s/%s/first" % [n.profile_id, stage]
-            if not n.gear.owned.has(reward):
-                n.gear.owned.append(reward)
+            if not Progression.owns(n, reward):
+                Progression._add(n, reward, 0, 1, data)
     var got: Dictionary = run.get("stars", {})
     var new_stars := 0
     for k in STAR_KEYS:
