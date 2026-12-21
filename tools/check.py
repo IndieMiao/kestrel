@@ -22,6 +22,7 @@ run(sys.executable,'tools/test_export_android.py')  # K09a Android preset and AP
 run(sys.executable,'tools/test_export_release.py')  # C-27 three-platform release presets and package checks (no templates needed)
 run(sys.executable,'tools/test_record_tour.py')  # KES-C-28 tour recorder (no Godot or Xvfb needed)
 run(sys.executable,'tools/test_elevenlabs.py')  # KES-C-38 ElevenLabs generator (fake transport) + committed audio cache
+run(sys.executable,'tools/test_status_union.py')  # KES-C-56 STATUS.md union merge (.gitattributes), git merge and merge-tree
 report=json.loads(run(sys.executable,'tools/elevenlabs.py','install','--check'))
 assert report['ok'] and report['provider_requests']==0,report
 print('AUDIO_INSTALL game/assets/audio matches art/source/elevenlabs OK')
