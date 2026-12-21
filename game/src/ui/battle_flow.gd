@@ -45,7 +45,13 @@ extends RefCounted
 # button is not there). It keeps its own test profile and never touches this flow's profile.
 # Its "试玩" starts a trial run with the test team: same battle, but the result books nothing
 # (no coins, XP, tickets, first clear, stars or unlocks) and offers no next stage.
+# KES-C-32: on field stages a level-up opens the "levelup" overlay: three upgrade cards
+# (levelup_model()); a card press picks it (press returns "pick:<id>") and the battle goes
+# on, or the next queued level-up opens. Like every overlay it swallows other touches; the
+# pause button and device back do nothing until a card is taken. hud() adds the run level
+# and XP bar.
 const BattleSim = preload("res://src/battle/battle_sim.gd")
+const Upgrades = preload("res://src/battle/upgrades.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const RosterState = preload("res://src/meta/roster_state.gd")
@@ -221,6 +227,9 @@ func _after_step() -> Array:
             team_damage_by_unit[e.unit] = int(team_damage_by_unit.get(e.unit, 0)) + int(e.damage)
     if sim.outcome != "":
         _open_result()
+    elif sim.levelup_pending():
+        overlay = "levelup"
+        input.clear()
     elif sim.choice_pending:
         overlay = "choice"
         input.clear()
@@ -316,6 +325,14 @@ func press(p: Vector2, id: int) -> String:
             return _press_prepare(p)
         "grow":
             return _press_grow(p)
+        "levelup":
+            var offer: Array = sim.up.offer
+            for i in range(mini(offer.size(), ui.layout.levelup_cards.size())):
+                var up_id: String = offer[i]
+                if rect(ui.layout.levelup_cards[i]).has_point(p) and sim.pick(up_id):
+                    overlay = "levelup" if sim.levelup_pending() else ""
+                    return "pick:" + up_id
+            return "blocked"
         "workshop":
             return _press_workshop(p)
         "tree":
@@ -744,6 +761,8 @@ func hud() -> Dictionary:
         "time_left": left, "timer": "%d:%02d" % [floori(secs / 60.0), secs % 60],
         "next_wave": overlay == "" and sim.can_call_next_wave(),
         "avatars": avatars(), "overlay": overlay,
+        "level_on": Upgrades.enabled(sim), "level": int(sim.up.get("level", 1)),
+        "xp": int(sim.up.get("xp", 0)), "xp_need": Upgrades.need(sim) if Upgrades.enabled(sim) else 0,
     }
 
 # Goal boss HP left in whole percent (0 once it is down).
@@ -860,12 +879,9 @@ func _build_result() -> Dictionary:
         "drops_line": text("drops") % "、".join(drop_parts) if not drop_parts.is_empty() else "",
     }
 
-# Wave choice panel title; field stages name the kill milestone that opened it (KES-C-30).
+# Wave choice panel title (timed-wave stages only; KES-C-32 field stages level up instead).
 func choice_title() -> String:
-    var n := int(sim.bcfg.wave_choice.after_wave)
-    if not sim.field.is_empty() and n >= 1 and n <= sim.waves.size():
-        return text("choice_title_field") % int(sim.waves[n - 1].kills)
-    return text("choice_title") % n
+    return text("choice_title") % int(sim.bcfg.wave_choice.after_wave)
 
 func choice_model() -> Array:
     var o: Dictionary = sim.bcfg.wave_choice.options
@@ -874,6 +890,22 @@ func choice_model() -> Array:
         {"id": "regroup", "title": text("regroup"),
             "desc": text("regroup_desc") % [roundi(float(o.regroup.heal_ratio) * 100), int(o.regroup.shield)]},
     ]
+
+# KES-C-32 level-up panel: title, one card per offered upgrade (with its tap rect) and the
+# upgrades already taken.
+func levelup_model() -> Dictionary:
+    var cards: Array = []
+    var offer: Array = sim.up.get("offer", [])
+    for i in range(mini(offer.size(), ui.layout.levelup_cards.size())):
+        var c: Dictionary = Upgrades.card(sim, offer[i])
+        c["rect"] = rect(ui.layout.levelup_cards[i])
+        c["tag"] = text("levelup_evolve") if c.evolve else (text("levelup_new") if c.from == 0 and not c.fallback else
+            (text("levelup_lv") % [c.from, c.to] if not c.fallback else ""))
+        cards.append(c)
+    var owned: Array = Upgrades.owned(sim)
+    var parts: Array = owned.map(func(o): return "%s%s" % [o.name, "" if o.evolved else str(o.level)])
+    return {"title": text("levelup_title") % int(sim.up.get("level", 1)), "cards": cards, "owned": owned,
+        "owned_line": text("levelup_owned") % "、".join(parts) if not parts.is_empty() else ""}
 
 # ---- growth screen (K06b): level, forge, three gear slots, talents ----
 

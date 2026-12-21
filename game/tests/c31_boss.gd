@@ -11,9 +11,10 @@ const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const BossFinger = preload("res://tests/lib/boss_finger.gd")
+const LevelUp = preload("res://tests/lib/levelup.gd")
 const MAX_TICKS := 6000
 const DELAYS := [0, 9, 18]
-const CHOICES := ["rush", "regroup"]
+const CHOICES := ["first", "defense"]   # KES-C-32 level-up picks (tests/lib/levelup.gd), was the wave choice
 const GEARS := [[], ["twin"]]
 const NEVER := 1000000
 var failures := 0
@@ -63,7 +64,7 @@ func test_data():
 
 # 1-3 with only the boss (no field enemies, no barrels); heroes do not attack unless asked.
 func boss_only(rotation: Array = [], attack := false):
-    var s = BattleSim.new({}, "pine_03", {})
+    var s = BattleSim.new({}, "pine_03", {"upgrades": false})   # KES-C-32: boss mechanics only, no level-ups
     s.field.initial = 0
     s.field.cap = 0
     s.barrels = []
@@ -296,6 +297,7 @@ func test_view():
     f.new_run("pine_03")
     view.tick(1.0 / 60)
     var s = f.sim
+    s.up.on = false    # KES-C-32: drawing the boss skills only, no level-up panel
     s.kit = s.kit.duplicate(true)
     s.lead_cd = NEVER
     for h in s.heroes:
@@ -345,8 +347,7 @@ func play(style: String, delay: int, choice: String, gear: Array, report := true
         "trials": 0, "broken": 0, "kill_tick": -1, "skills": {}}
     var queue: Array = []
     while s.outcome == "" and s.tick_count < MAX_TICKS:
-        if s.choice_pending:
-            s.choose(choice)
+        LevelUp.sim(s, LevelUp.BUILDS[choice])
         var cmd = BossFinger.tank(s) if style == "tank" else BossFinger.dodge(s, delay)
         queue.append(cmd)
         if queue.size() > delay:
@@ -412,6 +413,6 @@ func test_runs():
     check(dodge_wins >= table.dodge.size() - 1 and tank_wins <= table.tank.size() / 4 and dodge_wins - tank_wins >= table.dodge.size() / 2,
         "standing still loses clearly more often (tank %d/%d, dodge %d/%d)" % [tank_wins, table.tank.size(), dodge_wins, table.dodge.size()])
     check(table.dodge.all(func(r): return r.phases == 2), "dodging runs see all three phases")
-    var again := play("dodge", 9, "regroup", [], false)
-    var ref: Dictionary = table.dodge[DELAYS.find(9) * CHOICES.size() * GEARS.size() + CHOICES.find("regroup") * GEARS.size()]
+    var again := play("dodge", 9, "defense", [], false)
+    var ref: Dictionary = table.dodge[DELAYS.find(9) * CHOICES.size() * GEARS.size() + CHOICES.find("defense") * GEARS.size()]
     check(again.ticks == ref.ticks and again.hp == ref.hp and again.taken == ref.taken, "same input, same boss run")

@@ -21,6 +21,7 @@ const Profile = preload("res://src/meta/profile.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
+const LevelUp = preload("res://tests/lib/levelup.gd")
 # One folder per run, so two runs on the same machine never share files.
 var ROOT := "user://talent_test_%d" % OS.get_process_id()
 const NEVER := 1000000
@@ -102,6 +103,7 @@ func bare(opts: Dictionary, c: Dictionary = {}):
         "alive": 0, "cleared": false, "has_guard": false})
     s.barrels = []
     s.choice = "test"
+    s.up.on = false    # KES-C-32: talent mechanics only, no level-up pauses
     if not s.field.is_empty():
         # KES-C-30 field stages refill themselves; here only the enemies a test adds fight.
         s.field.initial = 0
@@ -350,6 +352,7 @@ func test_node_effects():
 
 func kill_waves(s) -> Array:
     var heals: Array = []
+    s.up.on = false    # KES-C-32: no level-ups (their heals would mix into the rescue check)
     for w in s.waves:
         w.at_tick = 0
     # KES-C-30 field stages: the waves are kill milestones and the field refills every
@@ -433,7 +436,7 @@ func attack_cd(opts: Dictionary, moving: bool) -> int:
 # telegraphs, walk at the nearest enemy; "park" walks there the same way but holds the
 # rally point still for 1.5 s out of every 2 s, so the squad fights mostly standing.
 func scripted(talents: Dictionary, finger: String) -> Dictionary:
-    var s = BattleSim.new(data, "pine_01", {"talents": talents, "level": 20})
+    var s = BattleSim.new(data, "pine_01", {"talents": talents, "level": 20, "upgrades": false})   # KES-C-32: talents alone
     var out := {"normal": 0, "overkill": 0, "thorns": 0, "blasts": 0}
     while s.outcome == "" and s.tick_count < 6000:
         if s.choice_pending:
@@ -538,8 +541,7 @@ func test_migration_file():
     g.back()
     g.retry()
     for i in range(int(g.sim.limit_ticks) + 10):
-        if g.overlay == "choice":
-            g.press(BattleFlow.rect(g.ui.layout.choice_cards.rush).get_center(), 0)
+        LevelUp.flow(g)    # KES-C-32: take a card on each level-up
         Finger.active(g.sim)
         g.step()
         if g.overlay == "result":

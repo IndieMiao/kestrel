@@ -7,6 +7,8 @@ extends RefCounted
 # shield, blast, coin, text, team_hit. K05b adds texts for a broken
 # rivet and the boss stun. KES-C-31 adds lash (a boss sweep line landing), flash (whole
 # screen: barrage, phase change, boss death) and puff (an enemy scattering at the boss death).
+# KES-C-32 upgrades: up_<fx> items (bounce, pierce, blast, nova, chain, meteor, pulse,
+# thorns, spirit), frost marks, crit numbers and a banner for each pick and evolution.
 var fx: Dictionary
 var hz := 60
 var items: Array = []
@@ -39,7 +41,7 @@ func consume(sim, events: Array):
         match str(e.type):
             "damage":
                 flash[e.target] = t
-                _number(t, e.target, e.impact, int(e.amount), float(e.coef) < 1.0)
+                _number(t, e.target, e.impact, int(e.amount), float(e.coef) < 1.0, bool(e.get("crit", false)))
                 var from = hero_pos(sim, str(e.source_id))
                 if e.tag == "normal" and from != null:
                     var melee := false
@@ -116,6 +118,29 @@ func consume(sim, events: Array):
                     "color": "ffffff"})
             "scatter":
                 items.append({"kind": "puff", "t0": t, "dur": ticks(fx.coin_sec), "pos": e.pos})
+            "up_fx":
+                # KES-C-32 upgrade effects; meteor marks live in sim.up.meteors (drawn from state).
+                if str(e.fx) != "meteor_mark":
+                    var it := {"kind": "up_" + str(e.fx), "t0": t, "dur": ticks(fx.get("up_" + str(e.fx) + "_sec", fx.blast_sec)),
+                        "pos": e.get("pos", e.get("to", Vector2.ZERO))}
+                    for k in ["points", "from", "to", "width", "radius", "kill"]:
+                        if e.has(k):
+                            it[k] = e[k]
+                    items.append(it)
+                if str(e.fx) == "pulse":
+                    items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec), "pos": sim.center + Vector2(0, -40),
+                        "text": "+%d 盾" % int(e.amount), "color": "bfe6ff"})
+            "freeze":
+                items.append({"kind": "up_frost", "t0": t, "dur": ticks(fx.spark_sec) * 2, "pos": e.pos})
+            "upgrade", "evolve":
+                var u: Dictionary = {}
+                for x in sim.data.get("upgrades", {}).get("upgrades", []):
+                    if x.id == e.id:
+                        u = x
+                if not u.is_empty() and (e.type == "evolve" or not bool(e.get("evolved", false))):
+                    items.append({"kind": "banner", "t0": t, "dur": ticks(fx.coin_sec) * 3, "pos": sim.center,
+                        "text": ("进化 · " + str(u.evolve)) if e.type == "evolve" else "%s Lv%d" % [str(u.name), int(e.level)],
+                        "color": str(u.get("color", "ffffff")), "evolve": e.type == "evolve"})
             "enemy_miss":
                 items.append({"kind": "text", "t0": t, "dur": ticks(fx.dodge_sec), "pos": sim.center + Vector2(0, -40),
                     "text": "躲开", "color": "9ff5ff"})
@@ -124,14 +149,15 @@ func consume(sim, events: Array):
     prune(sim.tick_count)
 
 # Damage on the same target within number_merge_sec adds into one number.
-func _number(t: int, target, pos: Vector2, amount: int, reduced: bool):
+func _number(t: int, target, pos: Vector2, amount: int, reduced: bool, crit := false):
     for it in items:
         if it.kind == "number" and it.target == target and t - it.t0 <= ticks(fx.number_merge_sec):
             it.amount += amount
             it.reduced = it.reduced and reduced
+            it.crit = it.crit or crit
             return
     items.append({"kind": "number", "t0": t, "dur": ticks(fx.number_sec), "pos": pos, "target": target,
-        "amount": amount, "reduced": reduced})
+        "amount": amount, "reduced": reduced, "crit": crit})
 
 func prune(now: int):
     items = items.filter(func(it): return now - it.t0 <= it.dur)

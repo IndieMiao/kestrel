@@ -6,16 +6,18 @@ extends SceneTree
 #   retreat 撤退: back off toward the bottom of the field when a telegraph or a crowd is on
 #           the squad, otherwise walk at the nearest enemy from the front; no flanking.
 # Each moving style runs a grid of variants: reaction delay 0 / 0.15 / 0.3 s (the finger
-# follows decisions made that many ticks earlier) x wave 2 pick rush / regroup x gear none /
-# 双翼徽记. Standing still has no finger, so its delay makes no difference: it runs only the
+# follows decisions made that many ticks earlier) x level-up picks (KES-C-32; was the wave 2
+# rush / regroup choice): "first" card or the "defense" build of tests/lib/levelup.gd x gear
+# none / 双翼徽记. Standing still has no finger, so its delay makes no difference: it runs only the
 # 4 pick x gear combinations. Prints one line per run and a clear rate per style for STATUS.md;
 # checks that standing still clears clearly less often than either moving style.
 #   godot --headless --path game --script res://tests/k05_runs.gd
 const BattleSim = preload("res://src/battle/battle_sim.gd")
+const LevelUp = preload("res://tests/lib/levelup.gd")
 const STAGE := "pine_02"
 const MAX_TICKS := 6000
 const DELAYS := [0, 9, 18]
-const CHOICES := ["rush", "regroup"]
+const CHOICES := ["first", "defense"]
 const GEARS := [[], ["twin"]]
 var failures := 0
 
@@ -63,8 +65,8 @@ func _initialize():
     check(sum.call("flank", "back_hits") > sum.call("retreat", "back_hits"), "flanking lands more back attacks than retreating")
     check(sum.call("flank", "interrupts") > 0, "flanking breaks at least one charged volley")
     # Same build and input -> same result.
-    var again := play("flank", 9, "regroup", [], false)
-    var ref: Dictionary = table.flank[DELAYS.find(9) * CHOICES.size() * GEARS.size() + CHOICES.find("regroup") * GEARS.size()]
+    var again := play("flank", 9, "defense", [], false)
+    var ref: Dictionary = table.flank[DELAYS.find(9) * CHOICES.size() * GEARS.size() + CHOICES.find("defense") * GEARS.size()]
     check(again.ticks == ref.ticks and again.hp == ref.hp and again.taken == ref.taken, "flank run is deterministic")
     print("K05_RUNS failures=", failures)
     quit(1 if failures else 0)
@@ -76,8 +78,7 @@ func play(style: String, delay: int, choice: String, gear: Array, report := true
     var volley_ids := {}
     var queue: Array = []
     while s.outcome == "" and s.tick_count < MAX_TICKS:
-        if s.choice_pending:
-            s.choose(choice)
+        LevelUp.sim(s, LevelUp.BUILDS[choice])
         if style != "still":
             if s.can_call_next_wave():
                 # The button press is a decision too, but it does not steer; take it at once.
