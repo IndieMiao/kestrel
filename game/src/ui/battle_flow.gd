@@ -29,11 +29,16 @@ extends RefCounted
 # equip into the three slots, talent ranks and their reset. Every spend is one Progression
 # transaction with its own request ID, applied and saved in one commit; a rejection keeps
 # the profile and shows why. Changes apply from the next run.
-# K07: in development builds the map has a "酒馆" button opening the dev tavern overlay
-# ("tavern", src/dev/dev_tavern.gd, loaded only if present; formal exports leave src/dev out,
-# so the button is not there). The tavern keeps its own test profile and never touches
-# this flow's profile. Its "试玩" starts a trial run with the test team: same battle, but the
-# result books nothing (no coins, XP, first clear, stars or unlocks) and offers no next stage.
+# K07b (KES-C-35): the map's "酒馆" opens the formal tavern overlay ("tavern",
+# src/meta/tavern_flow.gd with data/recruit.json) on this flow's profile: pulls spend the
+# profile's recruitment tickets (earned by Profile.settle: victories, first clears, new stage
+# stars), drawn heroes become owned and 替换主将 / 放入援军 changes the saved team. Every
+# booked change is written with this flow's SaveStore (_tavern_commit) and the roster follows.
+# K07: in development builds the map also has "测试池", the dev test pool
+# (src/dev/dev_tavern.gd, loaded only if present; formal exports leave src/dev out, so the
+# button is not there). It keeps its own test profile and never touches this flow's profile.
+# Its "试玩" starts a trial run with the test team: same battle, but the result books nothing
+# (no coins, XP, tickets, first clear, stars or unlocks) and offers no next stage.
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
 const Content = preload("res://src/battle/battle_content.gd")
@@ -43,6 +48,7 @@ const Campaign = preload("res://src/meta/campaign.gd")
 const Profile = preload("res://src/meta/profile.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
 const Progression = preload("res://src/meta/progression.gd")
+const TavernFlow = preload("res://src/meta/tavern_flow.gd")
 const SLOT_KEYS := ["lead", "left", "right"]
 const SETTINGS_PATH := "user://settings.cfg"
 const SAVE_DIR := "user://save"
@@ -77,8 +83,10 @@ var grow_notice := ""             # last growth result or rejection reason (K06b
 var grow_notice_ok := true
 var grow_focus := ""              # gear or talent ID whose description the grow panel shows
 var last_op := {}                 # last Progression result, for tests
-var dev_tavern_path := DEV_TAVERN_PATH   # "" hides the dev tavern (as in a formal build)
-var tavern = null                 # dev tavern flow while it has been opened (K07)
+var dev_tavern_path := DEV_TAVERN_PATH   # "" hides the dev test pool (as in a formal build)
+var tavern = null                 # the tavern flow last opened: formal or dev test pool
+var formal_tavern = null          # formal tavern flow once opened (K07b)
+var dev_tavern = null             # dev test pool flow once opened (K07)
 var trial := false                # this run is a tavern trial: nothing is booked
 var trial_team := {}
 var _result := {}
@@ -279,13 +287,16 @@ func press(p: Vector2, id: int) -> String:
             var what: String = tavern.press(p)
             if what == "close":
                 overlay = "map"
-            elif what == "trial":
+            elif what == "trial" and tavern == dev_tavern:
                 start_trial()
             return "tavern:" + what
         "map":
-            if tavern_available() and layout("map_tavern").has_point(p):
+            if layout("map_tavern").has_point(p):
                 open_tavern()
                 return "tavern"
+            if dev_tavern_available() and layout("map_dev_tavern").has_point(p):
+                open_dev_tavern()
+                return "dev_tavern"
             for n in map_model():
                 if n.rect.has_point(p):
                     if not n.unlocked:
@@ -474,32 +485,66 @@ func map_model() -> Array:
             "cleared": campaign.cleared(id), "current": id == stage_id, "rect": rect(ui.layout.map_nodes[id])})
     return out
 
-# ---- dev tavern (K07, development builds only) ----
+# ---- formal tavern (K07b) ----
 
-func tavern_available() -> bool:
-    return dev_tavern_path != "" and ResourceLoader.exists(dev_tavern_path)
-
-# Opens the dev tavern from the map; the test profile lives next to the formal one under
-# the same save folder, in its own file ("" keeps it in memory as well).
+# Opens the formal tavern from the map on the live profile (tickets booked since the last
+# visit included).
 func open_tavern() -> bool:
-    if overlay != "map" or not tavern_available():
+    if overlay != "map":
         return false
-    if tavern == null:
-        tavern = load(dev_tavern_path).new(data, store.dir, Content.read("tavern"), store.cfg)
+    if formal_tavern == null:
+        formal_tavern = TavernFlow.new(data, Content.read("tavern"), {}, profile, _tavern_commit)
     else:
-        tavern.state = "main"
+        formal_tavern.use(profile)
+    tavern = formal_tavern
     overlay = "tavern"
     input.clear()
     return true
 
-# "试玩": the tavern's test team in a trial run of the tavern's trial stage.
+# The formal tavern's save: the booked body becomes the profile, written as the next rev,
+# and the roster takes its heroes and team. A failed write changes nothing here (the tavern
+# keeps its old body and says the pull was not made).
+func _tavern_commit(b: Dictionary) -> Dictionary:
+    var w: Dictionary = store.commit(b)
+    if not w.ok:
+        return w
+    profile = w.body
+    save_dirty = false
+    roster.owned = profile.heroes.owned.duplicate(true)
+    roster.loans = profile.heroes.loans.duplicate(true)
+    roster.set_team(profile.team)
+    return w
+
+func tickets() -> int:
+    return int(profile.wallet.get(str(data.progression.recruit_tickets.ticket), 0))
+
+# ---- dev test pool (K07, development builds only) ----
+
+func dev_tavern_available() -> bool:
+    return dev_tavern_path != "" and ResourceLoader.exists(dev_tavern_path)
+
+# Opens the dev test pool from the map; the test profile lives next to the formal one under
+# the same save folder, in its own file ("" keeps it in memory as well).
+func open_dev_tavern() -> bool:
+    if overlay != "map" or not dev_tavern_available():
+        return false
+    if dev_tavern == null:
+        dev_tavern = load(dev_tavern_path).new(data, store.dir, Content.read("tavern"), store.cfg)
+    else:
+        dev_tavern.state = "main"
+    tavern = dev_tavern
+    overlay = "tavern"
+    input.clear()
+    return true
+
+# "试玩": the dev pool's test team in a trial run of its trial stage.
 func start_trial() -> bool:
-    if tavern == null:
+    if dev_tavern == null or tavern != dev_tavern:
         return false
-    var t: Dictionary = tavern.team()
-    if not TeamRules.validate(t, tavern.roster(), data).ok:
+    var t: Dictionary = dev_tavern.team()
+    if not TeamRules.validate(t, dev_tavern.roster(), data).ok:
         return false
-    new_run(str(tavern.cfg.trial_stage), t)
+    new_run(str(dev_tavern.cfg.trial_stage), t)
     return true
 
 # Voluntary exit settles as a defeat and shows the result.
@@ -761,6 +806,7 @@ func _build_result() -> Dictionary:
         "time": r.time, "hp": r.hp, "max_hp": sim.max_hp, "kills": r.kills, "total": total,
         "gold": int(receipt.get("coins", r.gold)), "kill_gold": kill_gold, "wave_gold": wave_gold, "win_gold": win_gold,
         "xp": int(receipt.get("xp", r.xp)),
+        "tickets": int(receipt.get("tickets", 0)),
         "first_clear": first, "first_clear_name": first_name,
         "run_id": run_id, "save_failed": save_dirty, "coins_total": coins(), "xp_total": xp_total(),
         "worst_unit": worst, "worst_damage": worst_dmg,
