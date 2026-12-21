@@ -364,10 +364,19 @@ func dstr(p: Vector2, s: String, align: int, width: float, size: int, col := Col
     if ui_probe and s != "":
         _probe_text(p.round(), s, align, width, fs(size), font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs(size)))
 
+# KES-C-57: BREAK_ADAPTIVE lets a run with no break opportunity that is wider than the line
+# wrap at a character instead of running past the width. With the ICU break data in the export
+# (project.godot include_text_server_data) Chinese breaks between characters anyway.
+const BRK := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+
 func dmstr(p: Vector2, s: String, align: int, width: float, size: int, max_lines := -1, col := Color.WHITE):
-    draw_multiline_string(font, p.round(), s, align, width, fs(size), max_lines, col)
+    draw_multiline_string(font, p.round(), s, align, width, fs(size), max_lines, col, BRK)
     if ui_probe and s != "":
-        _probe_text(p.round(), s, align, width, fs(size), font.get_multiline_string_size(s, align, width, fs(size), max_lines))
+        _probe_text(p.round(), s, align, width, fs(size), font.get_multiline_string_size(s, align, width, fs(size), max_lines, BRK))
+        # KES-C-57: lines max_lines cut off, so a test can tell a clipped description.
+        var all := font.get_multiline_string_size(s, align, width, fs(size), -1, BRK)
+        if max_lines > 0 and roundi(all.y / font.get_height(fs(size))) > max_lines:
+            ui_boxes.append({"kind": "cut", "s": s, "k": fs(size), "lines": roundi(all.y / font.get_height(fs(size))), "max": max_lines})
 
 # Ink box of a draw_string at baseline p: aligned inside width; from the top of the tallest
 # glyph to the bottom of a descender (the font's ascent and descent include line spacing).
@@ -1784,25 +1793,34 @@ func _levelup_panel():
     var r: Rect2 = flow.layout("levelup_panel")
     panel(r)
     center_label(Rect2(r.position + Vector2(0, 20), Vector2(r.size.x, 80)), m.title, 34, Color("ffc865"))
+    # KES-C-57: every line stays clear of the card's frame art: the name between the top corners
+    # and the side tabs (the nine-slice seam about 240..267 px from the top, reaching ~50 px in),
+    # the description below the tabs, at most five lines above the bottom corners of the 480 px
+    # card. Rows and insets: ui.json levelup_text; tests/c57_text_fit.gd checks every description.
+    var T: Dictionary = flow.ui.layout.levelup_text
     for c in m.cards:
         var cr: Rect2 = c.rect
         var col := Color(c.color)
         card(cr, Color("ffd166") if c.evolve else col, 6.0 if c.evolve else 3.0)
-        var ic := cr.position + Vector2(cr.size.x * 0.5, 90)
+        var ic := cr.position + Vector2(cr.size.x * 0.5, float(T.icon_y))
         draw_circle(ic, 42, col.darkened(0.55))
         if c.evolve and art.has("fx.level_up"):
             art.draw_fx(self, "fx.level_up", ic + Vector2(0, 10), art.frame_at("fx.level_up", flow.sim.tick_count / float(flow.sim.hz)))
         if not icon(_upgrade_icon(c), ic, Color(col.lightened(0.35), 1.0)):
             draw_colored_polygon(Shapes.star(ic, 30 if c.evolve else 22), col)
+        var ni := float(T.name_inset)
         if c.tag != "":
-            center_label(Rect2(cr.position + Vector2(0, 150), Vector2(cr.size.x, 40)), c.tag, 22,
+            center_label(Rect2(cr.position.x + ni, cr.position.y + float(T.tag_y), cr.size.x - 2.0 * ni, float(T.tag_h)), c.tag, 22,
                 Color("ffd166") if c.evolve else Color("cfe3f5"))
-        center_label(Rect2(cr.position + Vector2(0, 190), Vector2(cr.size.x, 60)), c.name, 30, Color("ffd166") if c.evolve else Color.WHITE)
-        dmstr(cr.position + Vector2(20, 290), c.desc, HORIZONTAL_ALIGNMENT_CENTER, cr.size.x - 40, 22, -1,
-            Color("e8f6ff"))
+        center_label(Rect2(cr.position.x + ni, cr.position.y + float(T.name_y), cr.size.x - 2.0 * ni, float(T.name_h)), c.name, 30,
+            Color("ffd166") if c.evolve else Color.WHITE)
+        var di := float(T.desc_inset)
+        dmstr(Vector2(cr.position.x + di, cr.position.y + float(T.desc_y)), c.desc, HORIZONTAL_ALIGNMENT_CENTER,
+            cr.size.x - 2.0 * di, int(T.desc_size), -1, Color("e8f6ff"))
     if m.owned_line != "":
-        dmstr(r.position + Vector2(24, r.size.y - 100), m.owned_line, HORIZONTAL_ALIGNMENT_LEFT,
-            r.size.x - 48, 22, 2, Color("cfe3f5"))
+        var pin := frame_inner("panel", r)       # KES-C-57: inside the wood rim, not on it
+        dmstr(Vector2(pin.position.x, r.position.y + r.size.y - 100), m.owned_line, HORIZONTAL_ALIGNMENT_LEFT,
+            pin.size.x, 22, 2, Color("cfe3f5"))
 
 # KES-C-37: the icon for a level-up card (pixel_art.json upgrade_icons by upgrade id).
 func _upgrade_icon(c: Dictionary) -> String:
@@ -2161,13 +2179,14 @@ func _prepare_panel():
         var r: Rect2 = BattleFlow.rect(L.prepare_cards[i])
         box(r, Color("1c3652"), Color("f2c84b") if cd.slot >= 0 else C_BTN_EDGE)
         _hero_icon(r.position + Vector2(62, r.size.y * 0.5), cd.hero, 40)
-        label(r.position + Vector2(124, 38), "%s  %s · %s" % [cd.name, cd.tier, cd.faction], 26)
+        label(r.position + Vector2(124, 34), "%s  %s · %s" % [cd.name, cd.tier, cd.faction], 26)
         if cd.loan:
             _tag(r.position + Vector2(r.size.x - 150, 14), flow.text("loan"))
         if cd.slot >= 0:
             _tag(r.position + Vector2(r.size.x - 84, 14), flow.text("in_team"))
-        dmstr(r.position + Vector2(124, 72), cd.desc, HORIZONTAL_ALIGNMENT_LEFT,
-            r.size.x - 140, 20, 2, Color("cfe3f5"))
+        # KES-C-57: three lines (阿斯特拉's 雷锤, 尼克's 破甲补雷 need them) inside the 150 high card.
+        dmstr(r.position + Vector2(124, 64), cd.desc, HORIZONTAL_ALIGNMENT_LEFT,
+            r.size.x - 140, 20, 3, Color("cfe3f5"))
     button(BattleFlow.rect(L.prepare_back), flow.text("back"), 32)
     button(BattleFlow.rect(L.prepare_start), flow.text("start"), 34, C_GO if m.can_start else C_BTN)
 
