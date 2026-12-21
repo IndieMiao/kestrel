@@ -1,0 +1,6 @@
+{
+ "schema": 1,
+ "provider": "elevenlabs",
+ "note": "Written by tools/elevenlabs.py install from art/source/elevenlabs (KES-C-38). Cues not listed fall back to the synthesized tones in sfx.json.",
+ "clips": {}
+}

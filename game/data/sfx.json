@@ -1,11 +1,19 @@
 {
- "schema":1,
+ "schema":2,
+ "clips_path":"res://data/audio_clips.json",
+ "music_volume_db":-14,
  "mix_rate":22050,
  "voices":8,
  "volume_db":-4,
  "attack_sec":0.004,
  "hit_merge_sec":0.08,
- "events":{"damage":"hit","team_damage":"hurt","sunder":"shield_break","wave_start":"wave_start"},
+ "events":{"damage":"hit","team_damage":"hurt","sunder":"shield_break","rivet_break":"shield_break","wave_start":"wave_start",
+  "choice_offer":"levelup_offer","level_up":"levelup_offer","evolve":"evolve",
+  "boss_slam":"boss_slam","boss_summon":"boss_summon","boss_barrage":"boss_barrage","boss_phase":"boss_phase","boss_death":"boss_death",
+  "draw_rare":"gacha_rare"},
+ "unit_events":{"ogre":{"warn":"boss_windup","trial_start":"boss_phase","stun":"boss_stun","kill":"boss_death"}},
+ "ui":{"click":"ui_click","choice":"levelup_pick","gold":"coin","draw":"gacha_draw"},
+ "music":{"battle":"battle_bgm"},
  "results":{"victory":"victory","defeat":"defeat"},
  "sounds":{
   "hit":[

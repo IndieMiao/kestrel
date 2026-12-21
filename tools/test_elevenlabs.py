@@ -1,0 +1,316 @@
+"""Offline tests for tools/elevenlabs.py (KES-C-38). Fake transport and decoder: no network, no key, no cost.
+  python3 tools/test_elevenlabs.py
+"""
+import copy
+import json
+import math
+import shutil
+import sys
+import tempfile
+import unittest
+from array import array
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import elevenlabs as el  # noqa: E402
+
+ROOT = el.ROOT
+KEY = 'sk_test_0123456789abcdef'
+
+
+def fake_mp3(sec, rate=44100):
+    """Valid MPEG-1 layer III frame headers (128 kbps, mono) with empty payloads."""
+    n = max(1, round(sec * rate / 1152))
+    size = 144 * 128000 // rate
+    frame = bytes([0xFF, 0xFB, 0x90, 0xC4]) + bytes(size - 4)
+    return frame * n
+
+
+def loud(_path):
+    return array('h', [0] * 100 + [20000, -20000] * 2000), 22050
+
+
+def quiet(_path):
+    return array('h', [10] * 4000), 22050
+
+
+class Fake:
+    """ElevenLabs stand-in: subscription counter, sound generation with character-cost, music without it."""
+
+    def __init__(self, count=1000, limit=30000, cost=24, music_cost=900, fail=None):
+        self.count, self.limit, self.cost, self.music_cost = count, limit, cost, music_cost
+        self.calls = []
+        self.fail = fail or {}
+
+    def __call__(self, method, url, headers, body, timeout):
+        assert headers['xi-api-key'] == KEY
+        self.calls.append((method, url, json.loads(body) if body else None))
+        if url.endswith(el.SUB_PATH):
+            return 200, {}, json.dumps({'tier': 'starter', 'character_count': self.count, 'character_limit': self.limit,
+                                        'status': 'active'}).encode()
+        doc = json.loads(body)
+        if url.split('?')[0].endswith(el.MUSIC_PATH):
+            self.count += self.music_cost
+            return 200, {'song-id': 'x'}, fake_mp3(doc['music_length_ms'] / 1000)
+        n = len([c for c in self.calls if el.SFX_PATH in c[1]])
+        if n in self.fail:
+            return self.fail[n], {}, f'{{"detail":"bad key {KEY}"}}'.encode()
+        self.count += self.cost
+        return 200, {'character-cost': str(self.cost)}, fake_mp3(doc['duration_seconds'])
+
+
+def profile(**over):
+    p = el.load_profile()
+    p = copy.deepcopy(p)
+    p['plan'] = {'tier': 'starter', 'usd_per_month': 5, 'credits_per_month': 30000}
+    p['cues'] = {k: p['cues'][k] for k in ('hit', 'victory')}
+    p['music'] = {'battle_bgm': dict(p['music']['battle_bgm'], sec=10)}
+    p['takes'] = 2
+    p.update(over)
+    return p
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix='kestrel-el-'))
+        self.cache, self.work = self.tmp / 'cache', self.tmp / 'work'
+        self.keyfile = self.tmp / 'key'
+        self.keyfile.write_text(KEY + '\n')
+        self.env = {'ELEVENLABS_API_KEY_FILE': str(self.keyfile)}
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def run_live(self, p, fake, decoder=loud, **kw):
+        return el.run_live(p, transport=fake, sleep=lambda s: None, cache=self.cache, work=self.work, decoder=decoder,
+                           env=self.env, **kw)
+
+    def ledger(self):
+        return json.loads((self.cache / 'ledger.json').read_text())
+
+    def no_key_anywhere(self, *extra):
+        for f in list(self.cache.rglob('*')) + list(self.work.rglob('*')):
+            if f.is_file():
+                self.assertNotIn(KEY.encode(), f.read_bytes(), f)
+        for x in extra:
+            self.assertNotIn(KEY, json.dumps(x))
+
+
+class Offline(Base):
+    def test_plan_is_offline_and_prices_unknown_until_set(self):
+        p = el.load_profile()
+        out = el.plan(p)
+        self.assertEqual(out['provider_requests'], 0)
+        self.assertEqual(out['cues'], len(p['cues']) + len(p['music']))
+        if p['plan'].get('usd_per_month') is None:
+            self.assertIsNone(out['budget_ok'])
+        out = el.plan(profile())
+        self.assertAlmostEqual(out['usd_per_credit'], 5 / 30000)
+        self.assertTrue(out['budget_ok'])
+        self.assertEqual(out['ceiling_credits_min'], 200 + 200 + 2000)   # hit, victory (3 s x 40 < 200), 10 s music
+
+    def test_live_refuses_without_a_price(self):
+        p = profile(plan={'tier': None, 'usd_per_month': None, 'credits_per_month': None})
+        fake = Fake()
+        with self.assertRaises(SystemExit):
+            self.run_live(p, fake)
+        self.assertEqual(fake.calls, [])
+
+    def test_key_only_from_the_file(self):
+        p = profile()
+        self.assertEqual(el.read_key(p, self.env), KEY)
+        with self.assertRaises(SystemExit):
+            el.read_key(p, {'ELEVENLABS_API_KEY_FILE': str(self.tmp / 'none'), 'ELEVENLABS_API_KEY': KEY})
+        self.keyfile.write_text('a\nb\n')
+        with self.assertRaises(SystemExit):
+            el.read_key(p, self.env)
+
+    def test_mp3_info(self):
+        info = el.mp3_info((ROOT / 'game/tests/fixtures/tone.mp3').read_bytes())
+        self.assertEqual((info['rate'], info['channels']), (22050, 1))
+        self.assertTrue(0.25 < info['sec'] < 0.45)
+        self.assertAlmostEqual(el.mp3_info(fake_mp3(1.0))['sec'], 1.0, delta=0.03)
+        for junk in (b'', b'{"a":1}', b'\xff\xfb' + bytes(10)):
+            with self.assertRaises(ValueError):
+                el.mp3_info(junk)
+
+    def test_accept_check(self):
+        p = profile()
+        job = el.jobs(p, 'hit')[0]
+        self.assertEqual(el.accept_check(p, job, fake_mp3(0.5), Path('x'), loud)[0], [])
+        self.assertTrue(any('quiet' in x for x in el.accept_check(p, job, fake_mp3(0.5), Path('x'), quiet)[0]))
+        self.assertTrue(any('duration' in x for x in el.accept_check(p, job, fake_mp3(4), Path('x'), loud)[0]))
+        self.assertTrue(any('not mp3' in x for x in el.accept_check(p, job, b'junk', Path('x'), loud)[0]))
+        late = lambda _p: (array('h', [0] * 11025 + [20000] * 100), 22050)   # 0.5 s of silence first
+        self.assertTrue(any('silence' in x for x in el.accept_check(p, job, fake_mp3(0.5), Path('x'), late)[0]))
+        probs, info = el.accept_check(p, job, fake_mp3(0.5), None)
+        self.assertEqual((probs, info['decoded']), ([], False))
+
+    def test_requests_match_the_profile(self):
+        p = el.load_profile()
+        for j in el.jobs(p):
+            if j['kind'] == 'sfx':
+                self.assertTrue(0.5 <= j['body']['duration_seconds'] <= 30, j['cue'])
+                self.assertIn(p['style'], j['body']['text'])
+                self.assertEqual(j['body']['model_id'], p['sfx_model'])
+            else:
+                self.assertTrue(3000 <= j['body']['music_length_ms'] <= 600000)
+                self.assertTrue(j['body']['force_instrumental'])
+
+    def test_apicheck(self):
+        p = el.load_profile()
+        props = lambda keys: {'properties': {k: {} for k in keys}}
+        spec = {'components': {'schemas': {}}, 'paths': {
+            el.SFX_PATH: {'post': {'parameters': [{'name': 'output_format'}, {'name': 'xi-api-key'}],
+                                   'requestBody': {'content': {'application/json': {'schema': props(
+                                       ['text', 'duration_seconds', 'prompt_influence', 'model_id', 'loop'])}}},
+                                   'responses': {'200': {'headers': {'character-cost': {}}}}}},
+            el.MUSIC_PATH: {'post': {'parameters': [{'name': 'output_format'}, {'name': 'xi-api-key'}],
+                                     'requestBody': {'content': {'application/json': {'schema': props(
+                                         ['prompt', 'music_length_ms', 'model_id', 'force_instrumental'])}}}}},
+            el.SUB_PATH: {'get': {}}}}
+        out = el.apicheck(p, fetch=lambda: json.dumps(spec).encode())
+        self.assertTrue(out['ok'], out)
+        del spec['paths'][el.SFX_PATH]['post']['requestBody']['content']['application/json']['schema']['properties']['loop']
+        out = el.apicheck(p, fetch=lambda: json.dumps(spec).encode())
+        self.assertIn(f'{el.SFX_PATH}: no body field loop', out['problems'])
+
+
+class Live(Base):
+    def test_run_accepts_ledgers_and_resumes(self):
+        p = profile()
+        fake = Fake()
+        out = self.run_live(p, fake)
+        self.assertEqual(out['cues'], {'hit': 'accepted', 'victory': 'accepted', 'battle_bgm': 'accepted'})
+        led = self.ledger()
+        self.assertEqual(len(led['entries']), 3)
+        sfx, music = led['entries'][0], led['entries'][2]
+        for e in led['entries']:
+            for k in ('prompt', 'model', 'request_sha256', 'output_sha256', 'credits', 'cost_usd'):
+                self.assertIn(k, e)
+            self.assertTrue(e['accepted'])
+            self.assertEqual((self.cache / f"{e['cue']}.mp3").read_bytes(), (self.work / e['cue'] / 'take-1.mp3').read_bytes())
+        self.assertEqual((sfx['credits'], sfx['cost_basis']), (24, 'character-cost header'))
+        self.assertEqual((music['credits'], music['cost_basis']), (900, 'subscription delta'))
+        self.assertAlmostEqual(led['spent_usd'], (24 + 24 + 900) * 5 / 30000, places=6)
+        posts = [c for c in fake.calls if c[0] == 'POST']
+        self.assertEqual(len(posts), 3)
+        self.assertTrue(all('output_format=mp3_44100_128' in c[1] for c in posts))
+        self.no_key_anywhere(out)
+        lic = (self.cache / 'LICENSE.md').read_text()
+        self.assertIn('starter', lic)
+        self.assertIn('商用', lic)
+        self.assertTrue(el.verify(p, self.cache)['ok'])
+        (self.cache / 'LICENSE.md').unlink()
+        self.assertEqual(el.verify(p, self.cache)['problems'], ['accepted originals without LICENSE.md'])
+        el.write_license(p, self.cache, {'tier': 'starter'})
+        again = self.run_live(p, Fake())
+        self.assertEqual(set(again['cues'].values()), {'already accepted'})
+        self.assertEqual(len(self.ledger()['entries']), 3)
+
+    def test_rejected_take_then_retry(self):
+        p = profile(cues={'hit': profile()['cues']['hit']}, music={})
+        calls = []
+
+        def decoder(path):
+            calls.append(path)
+            return quiet(path) if len(calls) == 1 else loud(path)
+
+        out = self.run_live(p, Fake(), decoder)
+        led = self.ledger()['entries']
+        self.assertEqual(out['cues'], {'hit': 'accepted'})
+        self.assertEqual([(e['take'], e['accepted']) for e in led], [(1, False), (2, True)])
+        self.assertTrue(led[0]['problems'])
+        self.assertEqual(self.ledger()['spent_usd'], round(2 * 24 * 5 / 30000, 6))
+        out = self.run_live(profile(cues={'hit': p['cues']['hit']}, music={}, takes=1), Fake(), quiet)
+        self.assertEqual(out['cues'], {'hit': 'already accepted'})
+
+    def test_budget_stop_before_the_call(self):
+        p = profile(budget_usd=0.53)    # limit 0.03 USD = 180 credits < 200 ceiling
+        fake = Fake()
+        out = self.run_live(p, fake)
+        self.assertIn('stopped before the call', out['stopped'])
+        self.assertEqual([c for c in fake.calls if c[0] == 'POST'], [])
+        self.assertEqual(self.ledger()['entries'][0]['status'], 'budget_stop')
+
+    def test_plan_limit_stop_no_overage(self):
+        fake = Fake(count=29900, limit=30000)
+        out = self.run_live(profile(), fake)
+        self.assertIn('no overage', out['stopped'])
+        self.assertEqual([c for c in fake.calls if c[0] == 'POST'], [])
+
+    def test_http_error_redacted_and_retried_take(self):
+        p = profile(cues={'hit': profile()['cues']['hit']}, music={})
+        fake = Fake(fail={1: 401})
+        out = self.run_live(p, fake)
+        led = self.ledger()['entries']
+        self.assertEqual([e['status'] for e in led], ['http_error', 'ok'])
+        self.assertIn('<redacted>', led[0]['error'])
+        self.assertEqual(led[0]['cost_usd'], 0)
+        self.assertEqual(out['cues'], {'hit': 'accepted'})
+        self.no_key_anywhere(out)
+
+    def test_server_error_retries_then_fails(self):
+        p = profile(cues={'hit': profile()['cues']['hit']}, music={}, takes=1)
+        fake = Fake(fail={1: 503, 2: 503, 3: 503})
+        out = self.run_live(p, fake)
+        self.assertEqual(len([c for c in fake.calls if c[0] == 'POST']), 3)
+        self.assertEqual(out['cues'], {'hit': 'rejected'})
+
+    def test_host_must_be_allowed(self):
+        p = profile(api_base='https://example.com')
+        api = el.Api(p, KEY, Fake())
+        with self.assertRaises(el.CallFailed):
+            api.http('GET', el.SUB_PATH)
+
+    def test_switch_install_check(self):
+        p = profile(cues={'hit': profile()['cues']['hit']})
+        self.run_live(p, Fake(), lambda path: quiet(path) if path.name == 'take-1.mp3' and 'hit' in str(path) else loud(path))
+        (self.work / 'hit' / 'take-1.mp3').write_bytes(fake_mp3(0.6))   # not the ledgered take any more
+        with self.assertRaises(SystemExit):
+            el.switch(p, 'hit', 1, self.cache, self.work)
+        (self.work / 'hit' / 'take-1.mp3').write_bytes(fake_mp3(0.5))   # the owner prefers the first take after all
+        self.assertEqual(el.switch(p, 'hit', 1, self.cache, self.work)['take'], 1)
+        self.assertEqual((self.cache / 'hit.mp3').read_bytes(), fake_mp3(0.5))
+        self.assertTrue(el.verify(p, self.cache)['ok'], el.verify(p, self.cache))
+        self.assertEqual(el.accepted(el.Ledger(self.cache / 'ledger.json', p))['hit']['take'], 1)
+        game, clips = self.tmp / 'game_audio', self.tmp / 'audio_clips.json'
+        out = el.install(p, False, self.cache, game, clips)
+        self.assertEqual(out['clips'], ['battle_bgm', 'hit'])
+        self.assertTrue((game / 'sfx/hit.mp3').is_file() and (game / 'music/battle_bgm.mp3').is_file())
+        self.assertIn('importer="keep"', (game / 'sfx/hit.mp3.import').read_text())
+        doc = json.loads(clips.read_text())
+        self.assertEqual(doc['clips']['hit']['file'], 'res://assets/audio/sfx/hit.mp3')
+        self.assertTrue(doc['clips']['battle_bgm']['loop'])
+        self.assertTrue(el.install(p, True, self.cache, game, clips)['ok'])
+        (game / 'sfx/hit.mp3').write_bytes(b'x')
+        self.assertFalse(el.install(p, True, self.cache, game, clips)['ok'])
+        (self.cache / 'hit.mp3').write_bytes(fake_mp3(0.5) + b'\0')
+        self.assertTrue(any('hashes.json' in x for x in el.verify(p, self.cache)['problems']))
+        rep = el.report(p, self.cache)
+        self.assertEqual(rep['cues']['hit']['calls'], 2)
+        self.assertEqual(rep['missing'], [])
+
+
+class Committed(unittest.TestCase):
+    """The repository's own cache and installed clips agree with each other and the ledger."""
+
+    def test_cache_and_install(self):
+        p = el.load_profile()
+        out = el.verify(p)
+        self.assertTrue(out['ok'], out)
+        self.assertLessEqual(out['spent_usd'], p['budget_usd'])
+        out = el.install(p, check=True)
+        self.assertTrue(out['ok'], out)
+
+    def test_profile(self):
+        p = el.load_profile()
+        self.assertLessEqual(p['budget_usd'], 15, 'Q-34 caps ElevenLabs at 15 USD this round')
+        self.assertEqual(p['api_hosts'], ['api.elevenlabs.io'])
+        self.assertEqual(p['key_file_default'], '~/.config/kestrel/elevenlabs-api-key')
+        self.assertTrue(set(p['cues']).isdisjoint(p['music']))
+        self.assertTrue(math.isfinite(p['stop_margin_usd']) and 0 < p['stop_margin_usd'] < p['budget_usd'])
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=1)
