@@ -10,7 +10,9 @@
  },
  "start":{
   "owned":{"bruno":{"stars":1}},
-  "loans":{"penny":"tutorial","nick":"tutorial","astra":"trial"}
+  "loans":{"penny":"tutorial","nick":"tutorial","astra":"trial"},
+  "team":{"lead":"bruno","aids":[null,null]}
  },
+ "slot_unlock":["","pine_02","pine_04"],
  "selectable":["bruno","penny","nick","astra"]
 }

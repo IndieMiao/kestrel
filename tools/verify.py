@@ -104,9 +104,13 @@ class Validation(unittest.TestCase):
         p=read('progression')
         self.assertEqual((len(b['stages']),len(p['gear']),len(p['talents'])),(5,7,18))
         # KES-C-30 field stages: static enemies kept at a density, kill or boss goal; KES-C-39
-        # five stages; KES-C-45 slower pace: limits 60/65/110/80/125 s (were 45/50/90/65/100).
+        # five stages; KES-C-45 slower pace: limits 60/65/110/80/125 s (were 45/50/90/65/100);
+        # KES-C-47: 1-2 is played by Bruno alone, 70 s for 40 kills.
         self.assertEqual([(x['id'],x['limit']) for x in b['stages']],
-            [('pine_01',60),('pine_02',65),('pine_03',110),('pine_04',80),('pine_05',125)])
+            [('pine_01',60),('pine_02',70),('pine_03',110),('pine_04',80),('pine_05',125)])
+        # KES-C-47 shared HP base per fielded heroes (one, two, three).
+        by=b['team_hp_by_heroes']
+        self.assertTrue(len(by)==3 and all(isinstance(v,int) and 100<=v<=600 for v in by),'team_hp_by_heroes')
         for stage in b['stages']:
             # KES-C-39: 1-4 and 1-5 give no badge (reward ""), only gold, XP and tickets.
             self.assertIn(stage['reward'],[v[0] for v in p['gear']]+[''])
@@ -132,7 +136,7 @@ class Validation(unittest.TestCase):
                 self.assertTrue(fd['boss']['hp']>0 and len(fd['boss']['pos'])==2)
             self.assertTrue(0<stage['star_time']<stage['limit'])
         self.assertEqual([list(x['goal'].items())[0] for x in b['stages']],
-            [('kills',30),('kills',45),('boss','ogre'),('kills',55),('boss','ogre')])
+            [('kills',30),('kills',40),('boss','ogre'),('kills',55),('boss','ogre')])   # KES-C-47: 1-2 40 kills
         # KES-C-39: later stages pay at least as much for a win (win gold and XP).
         pay=lambda s,k,g:s.get('pay',{}).get(k,p[g])
         wins=[(pay(s,'win','win_gold'),pay(s,'xp','stage_xp')) for s in b['stages']]
@@ -383,6 +387,21 @@ class Validation(unittest.TestCase):
         fieldable=set(start['owned'])|set(start['loans'])
         team=f['team']
         self.assertTrue({team['lead']}|set(team['aids'])<=fieldable,'default team must be fieldable at start')
+        # KES-C-47 slot unlocks: per slot (lead, left, right) the stage whose first clear opens it,
+        # the lead open from the start, each a stage of the campaign in order; a new profile
+        # starts with team.json start.team, which fits the slots open from the start.
+        unlock=tm['slot_unlock']
+        order=[x['id'] for x in read('battle')['stages']]
+        self.assertEqual(len(unlock),3)
+        self.assertEqual(unlock[0],'','the lead slot is open from the start')
+        later=[order.index(x) for x in unlock if x]
+        self.assertTrue(all(x in order for x in unlock if x) and later==sorted(later),'slots open on campaign stages, in order')
+        self.assertEqual(unlock,['','pine_02','pine_04'])
+        st=start['team']
+        open_now=sum(1 for x in unlock if x=='')
+        filled=[x for x in [st['lead']]+st['aids'] if x]
+        self.assertTrue(st['lead'] and set(filled)<=fieldable and all(x is None for x in ([st['lead']]+st['aids'])[open_now:]),
+            'start team: a lead, only heroes a new profile can field, nothing in a locked slot')
         self.assertEqual(sorted(tm['selectable']),sorted(f['heroes']))
         self.assertTrue(set(tm['selectable'])<=fieldable and set(tm['selectable'])<=set(sk['heroes']))
     def test_stage_reward(self):
@@ -394,6 +413,8 @@ class Validation(unittest.TestCase):
         pay=lambda s,k,g:s.get('pay',{}).get(k,p[g])
         win=lambda s:s['goal']['kills']*pay(s,'kill','kill_gold')+len(s['field']['milestones'])*pay(s,'wave','wave_gold')+pay(s,'win','win_gold')
         self.assertEqual((win(st['pine_01']),win(st['pine_02']),p['stage_xp']),(185,195,20))
+        # KES-C-47: 1-2 for Bruno alone, 40 kills x 2 + 45 + 70: still 195.
+        self.assertEqual((st['pine_02']['goal']['kills'],st['pine_02']['pay']['win']),(40,70))
         # KES-C-39: 1-4 pays 260 gold and 30 XP for a win (KES-C-45: 55 x 2 + 3 x 20 + 90; 1-1
         # 30 x 3 + 45 + 50, 1-2 45 x 2 + 45 + 60: the same win gold as before the pace change).
         self.assertEqual((win(st['pine_04']),pay(st['pine_04'],'xp','stage_xp')),(260,30))

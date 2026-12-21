@@ -4,10 +4,21 @@ extends RefCounted
 # replays that need enemies to walk in on a schedule run on this; the shipped gameplay
 # (static enemies, respawning field, kill or boss goal) is covered by c30_field.gd and the
 # flow tests.
+# KES-C-47: those tests predate slot unlocks and field the full follow.json team, so this
+# content opens every slot from the start (start team = follow.json team) unless
+# keep_slots is true; tests/c47_slots.gd covers the shipped unlocks.
 const Content = preload("res://src/battle/battle_content.gd")
 
-static func load_all() -> Dictionary:
+static func load_all(keep_slots := false) -> Dictionary:
     var c: Dictionary = Content.load_all().duplicate(true)
     var f = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/wave_stages.json"))
     c.battle.stages = f.stages
+    if not keep_slots:
+        open_slots(c)
+    return c
+
+# Every slot open from the start and the follow.json team as the start team (in place).
+static func open_slots(c: Dictionary) -> Dictionary:
+    c.team.slot_unlock = ["", "", ""]
+    c.team.start.team = c.follow.team.duplicate(true)
     return c

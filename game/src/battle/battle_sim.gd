@@ -65,6 +65,9 @@ extends "res://src/battle/squad_sim.gd"
 # heroes' attack interval and skill cooldowns, the enemies' rest and their warning times are
 # stretched; team level takes part of the hero stretch back, as do gear, talents and upgrades.
 #
+# KES-C-47 slot unlocks: a team may field one, two or three heroes; the shared HP base is
+# battle.json team_hp_by_heroes[heroes - 1] when that list is there (team_hp otherwise).
+#
 # KES-C-32 in-run upgrades (src/battle/upgrades.gd, data/upgrades.json) on field stages:
 # kills give run XP, every level-up pauses the battle with three upgrades to pick from
 # (levelup_pending(), pick()); the milestone wave choice is gone there. options.upgrades
@@ -188,7 +191,7 @@ func reset():
     remaining = 0
     gear = mods.gear
     loot = {}
-    max_hp = int(bcfg.team_hp) + int(mods.hp_add)
+    max_hp = base_hp() + int(mods.hp_add)
     team_hp = max_hp
     shield = 0
     timed_shields = []
@@ -266,6 +269,14 @@ func reset():
     _next_id = 0
     _next_root = 0
     Upgrades.reset(self, up_on)
+
+# KES-C-47: the shared HP base for this many fielded heroes.
+func base_hp() -> int:
+    var by = bcfg.get("team_hp_by_heroes", [])
+    var n := TeamRules.slots(team).filter(func(x): return x != null).size() if not team.is_empty() else 3
+    if by is Array and n >= 1 and n <= by.size():
+        return int(by[n - 1])
+    return int(bcfg.team_hp)
 
 func _skill(hero_id: String, slot: String) -> Dictionary:
     var entry: Dictionary = data.skills.heroes.get(hero_id, {})

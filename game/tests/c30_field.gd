@@ -14,7 +14,7 @@ const Content = preload("res://src/battle/battle_content.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")   # KES-C-32: take the first card on each level-up
 const STAGES := ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"]   # KES-C-39: five stages
-const LIMITS := {"pine_01": 60, "pine_02": 65, "pine_03": 110, "pine_04": 80, "pine_05": 125}   # KES-C-45 slower pace
+const LIMITS := {"pine_01": 60, "pine_02": 70, "pine_03": 110, "pine_04": 80, "pine_05": 125}   # KES-C-45 slower pace, KES-C-47 solo 1-2
 const BOSS_STAGES := ["pine_03", "pine_05"]
 const MAX_TICKS := 8400   # past the longest limit (1-5, 125 s)
 const ROOT := "user://c30_test"
@@ -194,7 +194,7 @@ func test_goals():
     var u = BattleSim.new({}, "pine_02", {})
     u.tick_count = u.limit_ticks - 1
     u.step()
-    check(u.outcome == "defeat" and u.end_reason == "time" and u.limit_ticks == 65 * 60, "1-2 times out at 65 s (KES-C-45)")
+    check(u.outcome == "defeat" and u.end_reason == "time" and u.limit_ticks == 70 * 60, "1-2 times out at 70 s (KES-C-47)")
     var w = BattleSim.new({}, "pine_01", {})
     w.step()
     w.team_hp = 0

@@ -6,6 +6,8 @@ extends RefCounted
 # owned. Granting a hero adds it to owned and clears its loan flag; each grant_id is booked
 # once. Changing the team goes through TeamRules.validate: a rejected change leaves every
 # field as it was and returns the reason (ECO-02 formation part). No save yet (K06).
+# KES-C-47: open_slots is how many slots (lead first) may be filled; the owner of the
+# roster sets it from the profile (Profile team_slots) before setting the team.
 const TeamRules = preload("res://src/meta/team_rules.gd")
 
 var data: Dictionary
@@ -13,6 +15,7 @@ var owned := {}
 var loans := {}
 var team := {}
 var grants := {}
+var open_slots := TeamRules.MAX_SLOTS
 
 func _init(content: Dictionary, start: Dictionary = {}, start_team: Dictionary = {}):
     data = content
@@ -22,6 +25,9 @@ func _init(content: Dictionary, start: Dictionary = {}, start_team: Dictionary =
     var t: Dictionary = start_team if not start_team.is_empty() else data.follow.team
     team = TeamRules.from_slots(TeamRules.slots(t))
     assert(TeamRules.validate(team, self, data).ok, "start team is not valid")
+
+func slot_open(i: int) -> bool:
+    return i >= 0 and i < open_slots
 
 func is_owned(id: String) -> bool:
     return owned.has(id)

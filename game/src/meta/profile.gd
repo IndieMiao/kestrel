@@ -4,9 +4,10 @@ extends RefCounted
 # access (SaveStore does the writing). Every change returns a modified deep copy, so a
 # failed save leaves the caller's state as it was.
 #
-# Schema 5 (current, C-33 gear qualities):
+# Schema 6 (current, KES-C-47 slot unlocks):
 #   {schema, rev, content, profile_id,
-#    team: {lead, aids:[a, b]}, level, xp (unspent), wallet: {coins, scrap, ...},
+#    team: {lead, aids:[a, b]}, team_slots (open slots, 1..3: lead, left aid, right aid),
+#    level, xp (unspent), wallet: {coins, scrap, ...},
 #    heroes: {owned: {id: {stars}}, loans: {id: kind}},
 #    gear: {stock: {id: [copies per quality, white..gold]}, equipped: {weapon, armor, badge: id or ""}},
 #    talents: {node id: 1} (lit tree nodes), talent_refund (points given back by migration),
@@ -16,6 +17,11 @@ extends RefCounted
 #    ops: [{req, op, coins, scrap, xp, ...}] (spending receipts, Progression),
 #    tavern: {pity, universal, orders, placed} (optional, K07b: added by the first pull,
 #            src/meta/tavern.gd; checked by Tavern.check when present)}
+# KES-C-47: a new profile fields team.json start.team (the lead alone) with team_slots from
+# team.json slot_unlock; settle() opens the next slot on the first clear of its stage and
+# never closes one. Schema 5 (C-33) had no team_slots: migrating to 6 opens the slots of
+# the stages the save has already won and fits the team into them (aids that no longer
+# fit leave the team; heroes, gear, talents and tickets stay).
 # K07b: wallet.<ticket> (progression.json recruit_tickets.ticket, "blue") holds the
 # recruitment tickets settle() books; ledger entries carry them as "tickets".
 # Schema 4 (KES-C-34 talent tree) kept gear.owned [id], one copy per template; migrating
@@ -31,7 +37,7 @@ extends RefCounted
 const TeamRules = preload("res://src/meta/team_rules.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const Tavern = preload("res://src/meta/tavern.gd")
-const SCHEMA := 5
+const SCHEMA := 6
 # The K06b talents a schema 1 or 2 body may carry into schema 3, and their rank cap then.
 const V3_TALENTS := ["strike", "cast", "sunder", "vigor", "march", "rescue", "purse", "forge", "scout"]
 const V3_MAX_RANK := 3
@@ -43,9 +49,10 @@ static func empty_stars() -> Dictionary:
 
 static func fresh(data: Dictionary, cfg: Dictionary, profile_id: String) -> Dictionary:
     var start: Dictionary = data.team.start
+    var n := TeamRules.open_count(data, func(_s): return false)
     return normalize({
         "schema": SCHEMA, "rev": 0, "content": str(cfg.content), "profile_id": profile_id,
-        "team": TeamRules.from_slots(TeamRules.slots(data.follow.team)),
+        "team": TeamRules.fit(start.get("team", data.follow.team), n), "team_slots": n,
         "level": 1, "xp": 0, "wallet": {"coins": 0, "scrap": 0},
         "heroes": {"owned": start.get("owned", {}).duplicate(true), "loans": start.get("loans", {}).duplicate(true)},
         "gear": {"stock": {}, "equipped": Progression.empty_slots(data)}, "talents": {}, "talent_refund": 0,
@@ -75,6 +82,8 @@ static func migrate(body: Dictionary, data: Dictionary, profile_id: String) -> D
                 b = _v3_to_v4(b, data)
             4:
                 b = _v4_to_v5(b, data)
+            5:
+                b = _v5_to_v6(b, data)
         at += 1
     b.schema = SCHEMA
     return {"ok": true, "code": "", "from": from, "body": b}
@@ -219,6 +228,19 @@ static func _v4_to_v5(b: Dictionary, data: Dictionary) -> Dictionary:
     out.gear = g
     return out
 
+# Schema 5 -> 6 (KES-C-47): team_slots from the stages already won (first clear booked or
+# the clear star held), and the team fitted into them. Nothing else changes.
+static func _v5_to_v6(b: Dictionary, data: Dictionary) -> Dictionary:
+    var out: Dictionary = b.duplicate(true)
+    var st = out.get("stages", {})
+    st = st if st is Dictionary else {}
+    var won := func(id): return st.get(id) is Dictionary and (bool(st[id].get("first", false)) \
+        or (st[id].get("stars") is Dictionary and bool(st[id].stars.get("clear", false))))
+    out.team_slots = TeamRules.open_count(data, won)
+    var t = out.get("team", {})
+    out.team = TeamRules.fit(t if t is Dictionary else {}, int(out.team_slots))
+    return out
+
 # Schema 1 stored a stage's best either as {clear, hp, time} or as a star count. A count
 # only proves the clear (1+) or all three (3); two stars cannot say which, so only the
 # clear is kept rather than guessing an item.
@@ -329,6 +351,8 @@ static func check(b: Dictionary) -> String:
             return "ledger"
     if not (b.get("team") is Dictionary):
         return "team"
+    if not _count(b.get("team_slots")) or int(b.team_slots) < 1 or int(b.team_slots) > TeamRules.MAX_SLOTS:
+        return "team_slots"
     if b.has("tavern"):
         return Tavern.check(b)
     return ""
@@ -364,6 +388,11 @@ static func receipt(b: Dictionary, run_id: String) -> Dictionary:
 # victory per won run, first_clear on a stage's first victory, star for each stage star
 # item held for the first time. A stage's first victory always marks it first (the badge
 # still needs a reward), so the first clear tickets come once per stage.
+# KES-C-47 (also only with data): a stage's first victory that opens a team slot raises
+# team_slots; the receipt's "slots" is the new count then (0 otherwise). The opened slot,
+# if empty, takes the first hero of team.json selectable the profile can field and has not
+# fielded (owned before loaned; receipt "slot_hero", "" when there is none), so the next
+# stage is not fought short-handed; the player changes it on the prepare screen.
 # Returns {body, receipt, duplicate}. A run_id already booked returns the stored receipt
 # and the body unchanged.
 static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: String, cfg: Dictionary,
@@ -373,7 +402,7 @@ static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: Strin
         return {"body": b, "receipt": old, "duplicate": true}
     if b.settled.has(run_id):
         return {"body": b, "receipt": {"run": run_id, "stage": str(run.stage), "outcome": str(run.outcome),
-            "coins": 0, "xp": 0, "first": "", "first_key": "", "drops": [], "scrap": 0, "tickets": 0, "expired": true}, "duplicate": true}
+            "coins": 0, "xp": 0, "first": "", "first_key": "", "drops": [], "scrap": 0, "tickets": 0, "slots": 0, "expired": true}, "duplicate": true}
     var n: Dictionary = b.duplicate(true)
     var stage := str(run.stage)
     var win: bool = run.outcome == "victory"
@@ -401,19 +430,46 @@ static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: Strin
     n.xp = int(n.xp) + xp
     var loot := {"drops": [], "scrap": 0}
     var tickets := 0
+    var slots := 0
+    var slot_hero := ""
     if not data.is_empty():
+        var open := slot_count(n, data)
+        if open > int(n.get("team_slots", 1)):
+            n.team_slots = open
+            slots = open
+            slot_hero = _fill_slot(n, open - 1, data)
         loot = Progression.book_drops(n, run.get("drops", []), data)
         tickets = earned_tickets(data, win, first_win, new_stars)
         if tickets > 0:
             var kind := str(data.progression.recruit_tickets.ticket)
             n.wallet[kind] = int(n.wallet.get(kind, 0)) + tickets
     var e := {"run": run_id, "stage": stage, "outcome": str(run.outcome), "coins": coins, "xp": xp,
-        "first": first, "first_key": first_key, "drops": loot.drops, "scrap": int(loot.scrap), "tickets": tickets}
+        "first": first, "first_key": first_key, "drops": loot.drops, "scrap": int(loot.scrap), "tickets": tickets,
+        "slots": slots, "slot_hero": slot_hero}
     n.ledger.append(e)
     n.settled.append(run_id)
     _trim(n.ledger, int(cfg.ledger_keep))
     _trim(n.settled, int(cfg.settled_keep))
     return {"body": n, "receipt": e.duplicate(true), "duplicate": false}
+
+# KES-C-47: puts a fieldable hero not yet in the team into empty slot i of n.team (in place);
+# returns its ID or "" (slot taken, or nobody left to field).
+static func _fill_slot(n: Dictionary, i: int, data: Dictionary) -> String:
+    var ids := TeamRules.slots(n.team)
+    if i < 1 or i >= ids.size() or ids[i] != null:
+        return ""
+    for pool in [n.heroes.owned, n.heroes.loans]:
+        for id in data.team.selectable:
+            if pool.has(id) and not ids.has(id) and TeamRules.is_known(str(id), data):
+                ids[i] = str(id)
+                n.team = TeamRules.from_slots(ids)
+                return str(id)
+    return ""
+
+# KES-C-47: open team slots for the body's first clears (never below what it holds).
+static func slot_count(b: Dictionary, data: Dictionary) -> int:
+    var n := TeamRules.open_count(data, func(id): return first_done(b, id))
+    return maxi(n, int(b.get("team_slots", 1)))
 
 # Recruitment tickets one settlement books (progression.json recruit_tickets).
 static func earned_tickets(data: Dictionary, win: bool, first_win: bool, new_stars: int) -> int:

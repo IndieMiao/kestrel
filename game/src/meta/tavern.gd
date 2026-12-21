@@ -212,8 +212,10 @@ static func best_index(items: Array, only_new := false) -> int:
 # where "lead": hero becomes the lead; if it was an aid it swaps places with the old lead.
 # where "aid": first empty aid slot, otherwise replaces the right aid; a hero already
 # fielded as an aid stays where it is; the current lead moves to that aid slot.
+# KES-C-47: open is the open slot count; an "aid" placement only uses open aid slots (the
+# last open one is replaced when they are full). With no open aid slot nothing changes.
 # Returns the new team ({lead, aids}); the caller validates it (TeamRules).
-static func place(team: Dictionary, hero: String, where: String) -> Dictionary:
+static func place(team: Dictionary, hero: String, where: String, open := 3) -> Dictionary:
     var ids: Array = [team.get("lead")]
     var aids: Array = team.get("aids", [])
     for i in range(2):
@@ -226,9 +228,9 @@ static func place(team: Dictionary, hero: String, where: String) -> Dictionary:
             ids[at] = ids[0]
         ids[0] = hero
     else:
-        if at > 0:
+        if at > 0 or open < 2:
             return {"lead": ids[0], "aids": [ids[1], ids[2]]}
-        var slot := 1 if ids[1] == null else 2
+        var slot := 1 if ids[1] == null else mini(2, open - 1)
         if at == 0:
             # The lead itself moves to the aids: the slot it leaves takes the replaced aid.
             ids[0] = ids[slot]
