@@ -454,7 +454,7 @@ class Validation(unittest.TestCase):
         self.assertEqual(len(L['grow_gear']),len(p['gear']))
         self.assertEqual(len(L['grow_branches']),len(p['talent_tree']['branches']))
         self.assertEqual(set(L['grow_slots']),set(p['slots']))
-        gtaps=L['grow_gear']+L['grow_branches']+list(L['grow_slots'].values())+[L['grow_back'],L['grow_level'],L['grow_tree']]
+        gtaps=L['grow_gear']+L['grow_branches']+list(L['grow_slots'].values())+[L['grow_back'],L['grow_level'],L['grow_tree'],L['grow_ws']]
         for r in gtaps+[L['result_grow']]:
             self.assertTrue(inside(r) and r[2]>=96 and r[3]>=96,'growth targets at least 48 dp: %s'%r)
         for i in range(len(gtaps)):
@@ -467,8 +467,32 @@ class Validation(unittest.TestCase):
         for k in ('result_retry','result_retry_pair','result_next','result_map','result_map_pair','result_team'):
             self.assertFalse(overlap(L[k],L['result_grow']),k)
         self.assertTrue(rp[0]<=L['result_grow'][0] and L['result_grow'][0]+L['result_grow'][2]<=rp[0]+rp[2] and L['result_grow'][1]+L['result_grow'][3]<=rp[1]+rp[3],'成长 inside the result panel')
-        for k in ('coins','scrap','xp','max_level','points','prereq','lit','owned','badge','locked','not_owned','unknown','nothing'):
+        for k in ('coins','scrap','xp','max_level','points','prereq','lit','owned','badge','locked','not_owned','unknown','nothing',
+                  'count','max_quality','merge_badge','keep_badge','none','equipped'):
             self.assertTrue(t['grow_err_'+k],k)
+        # C-33 workshop: one cell per normal template and quality (row-major), every target at
+        # least 48 dp and none overlapping; 工坊 on the growth screen.
+        normal=[g[0] for g in p['gear'] if g[2] in p['normal_slots']]
+        self.assertEqual(len(L['ws_cells']),len(normal)*len(p['qualities']))
+        wtaps=L['ws_cells']+[L['ws_back'],L['ws_merge'],L['ws_dismantle']]
+        for r in wtaps:
+            self.assertTrue(inside(r) and r[2]>=96 and r[3]>=96,'workshop targets at least 48 dp: %s'%r)
+        for i in range(len(wtaps)):
+            for j in range(i+1,len(wtaps)):
+                self.assertFalse(overlap(wtaps[i],wtaps[j]),'workshop targets overlap: %s %s'%(wtaps[i],wtaps[j]))
+        for k in ('ws_title','ws_info','ws_detail','ws_notice'):
+            self.assertTrue(inside(L[k]),k)
+            for r in wtaps:
+                self.assertFalse(overlap(L[k],r),'%s over a workshop target'%k)
+        for k in ('workshop','ws_info','ws_count','ws_merge','ws_merge_cost','ws_dismantle','ws_dismantle_gain','ws_next','ws_top','ws_pick',
+                  'ws_ok_merge','ws_ok_dismantle','fx_extra'):
+            self.assertTrue(t[k],k)
+        fxkeys={k for v in list(p['gear_fx'].values())+list(p['gear_extra'].values()) for k in v if not isinstance(v[k],(list,str))}
+        for k in fxkeys:
+            if k in ('twin_skill','bomb_skills','chain_kinds','delay','ratio','extra_jumps','last_decay','range_add','lead_add'):
+                continue
+            self.assertIn('fx_'+k,t,'workshop text for effect key %s'%k)
+        self.assertEqual(len(u['quality_colors']),len(p['qualities']))
         for k in ('craft','equip','unequip','level'):
             self.assertTrue(t['grow_ok_'+k],k)
         for s in p['slots']:
@@ -533,6 +557,24 @@ class Validation(unittest.TestCase):
         self.assertEqual((p['craft_cost'],p['salvage'],p['xp_per_level'],p['max_level']),(24,6,100,20))
         self.assertNotIn('cost_per_rank',p)
         self.assertTrue(0<p['gear_drop_per_wave']<1 and p['win_random_gear']>=0)
+        # C-33 qualities and merging: five qualities white..gold, rising multipliers from 1.0,
+        # three copies per merge with a fee per step, purple+ extras for the normal templates
+        # only, using effect keys the battle snapshot knows; drops are white.
+        self.assertEqual([q[0] for q in p['qualities']],['white','green','blue','purple','gold'])  # profile.gd MAX_QUALITIES 5
+        m=p['quality_mult']
+        self.assertTrue(len(m)==5 and m[0]==1.0 and all(m[i]<m[i+1] for i in range(4)),m)
+        self.assertEqual(p['merge_count'],3)
+        self.assertTrue(len(p['merge_scrap'])==4 and all(x>=0 for x in p['merge_scrap']))
+        self.assertEqual(p['extra_from'],3)
+        self.assertEqual(p['drop_quality'],0)
+        self.assertEqual(set(p['gear_extra']),set(normal))
+        known={'normal_add','skill_add','speed_add','anchor_add','radius_add','break_sec','hp_add','wave_heal','wave_gold','lead_cd_mult','interval_mult'}
+        for g in normal:
+            self.assertTrue(set(p['gear_fx'][g])<=known and set(p['gear_extra'][g])<=known,g)
+        self.assertTrue(all(1-(1-p['gear_fx'][g][k])*m[-1]>0 for g in normal for k in p['gear_fx'][g] if k.endswith('_mult')),'gold multipliers stay positive')
+        # No scrap loop: merging then dismantling (6 x (q + 1)) always gives back less.
+        for q in range(4):
+            self.assertLess(p['salvage']*(q+2),3*p['salvage']*(q+1)+p['merge_scrap'][q])
         # KES-C-30: 1-1 expects 3 milestones x 0.3 + 1 = 1.9 normal templates a victory.
         s1=next(x for x in b['stages'] if x['id']=='pine_01')
         self.assertAlmostEqual(len(s1['field']['milestones'])*p['gear_drop_per_wave']+p['win_random_gear'],1.9)

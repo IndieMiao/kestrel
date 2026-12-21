@@ -58,6 +58,7 @@ M2 使用 user:// 下版本化本地存档。示例为目标结构，字段可�
 - 版本：migrate() 逐级升级（目前 1 → 2），不认识的字段原样带过，不补余额；schema 1 的星章若只存数量，1 颗以上只能证明“通关”，3 颗为三项全有，2 颗只保留“通关”。原文件首次迁移时另存为 profile.schema1。存档 schema 高于本版本时不改动、不移动该文件，本次启动不保存并提示。
 - **K06b schema 3**：正文增加 level（1～20）、wallet.scrap、gear.equipped {weapon, armor, badge}（装备必须已拥有）、talents {id: 阶}、ops（消费收据 {req, op, coins, scrap, xp, …}，保留最近 64 条，按 req 去重）；ledger 收据增加 drops [{gear, new, scrap}] 与 scrap。xp 改为未花的余额。migrate() 2 → 3：等级 1（schema 1 带来的 level 限制在 1～20 内保留）、经验与金币原样、锻材 0、不装备、无天赋（schema 1 带来的合法天赋表保留，否则移到 talents_v1）、ops 为空，不补任何余额。字段检查把“装备了未拥有的模板”“等级 0”等视为坏档。
 - **KES-C-34 schema 4**：talents 改为天赋树已点亮的格 {格 ID: 1}（大于 1 视为坏档），新增 talent_refund（迁移退还的天赋点，非负整数）。migrate() 3 → 4：原九个天赋每一阶按 migrate_points_per_rank 计入 talent_refund，只认九个旧 ID、0～3 的整数阶，其余不计；talents 清空，原表另存 talents_v3；金币、等级、装备、收据原样，不补任何余额。schema 1 / 2 带来的天赋表按旧规则（九个 ID、上限 3 阶）判断后一并退点。迁移提交本身被打断时，重新打开仍只退一次（迁移后的正文 rev 更高，旧正文每次都从同一张旧表算）。
+- **C-33 schema 5**：gear.owned 换成 gear.stock {模板: [白, 绿, 蓝, 紫, 金 各几件]}，gear.equipped 不变（槽里写模板，出战用库存最高品质的一件）；ops 增加 merge {gear, from, to, used, scrap} 与 dismantle {gear, q, gain}；ledger 收据的 drops 改为 [{gear, q, new, scrap: 0}]、scrap 恒为 0（旧收据原样保留）。migrate() 4 → 5：owned 里每个模板变成一件白色（不认识的模板也保留，防内容回滚丢装备），槽里装着的模板若在库存中就保持装备，否则卸下；锻材、金币、经验、等级、天赋、收据原样，不补余额。原文件首次迁移时另存为 profile.schema4。字段检查把“库存件数不是非负整数”“装备了库存里没有的模板”视为坏档。合成与拆解和其他消费一样带请求号，扣件、扣锻材与给件在同一次提交里。
 - K06b 修正：文件夹里只有一份半截 .tmp（第一次提交就被杀）时不算坏档，删掉后按新档打开。
 - 未做：上文第 3 条（波前 / 强化后 / 切后台的局内快照与 active_run）。局中被杀或退出时本局不入账，回到开局前的完整状态。
 
