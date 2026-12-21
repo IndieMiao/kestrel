@@ -376,6 +376,11 @@ func test_repeat_drops():
     var s := Profile.settle(b, "run-r", {"stage": "pine_01", "outcome": "victory", "gold": 0, "xp": 0, "stars": {}, "drops": ["boots", "boots", "boots"]}, "twin", cfg, data)
     check(Progression.stock_of(s.body, "boots", data) == [3, 0, 0, 0, 0] and s.receipt.scrap == 0 and int(s.body.wallet.scrap) == 4, "three 疾行靴 drops: three white copies, nothing dismantled")
     check(s.receipt.drops.map(func(d): return d.new) == [true, false, false], "first copy marked new")
+    # A first clear: the badge as one white copy, the recruitment tickets beside it (KES-C-35).
+    var nb := Profile.fresh(data, cfg, "p-first")
+    var fc := Profile.settle(nb, "run-f", {"stage": "pine_01", "outcome": "victory", "gold": 0, "xp": 0, "stars": {}, "drops": []}, "twin", cfg, data)
+    check(fc.receipt.first == "twin" and Progression.stock_of(fc.body, "twin", data) == [1, 0, 0, 0, 0] and int(fc.receipt.tickets) > 0
+        and Profile.check(fc.body) == "", "first clear: white 双翼徽记 in stock, %d tickets" % int(fc.receipt.tickets))
     check(Progression.merge(s.body, "r-m", "boots", 0, data).code == "", "three dropped copies can be merged")
     # Real 1-1 runs through the flow until some template dropped twice.
     var dir := fresh_dir("drops")
@@ -428,6 +433,16 @@ func test_migration_v3():
     var long := b.duplicate(true)
     long.gear.stock.edge = [0, 0, 0, 0, 0, 1]
     check(Profile.check(long) == "gear.stock.edge", "a stock row longer than five qualities is a damaged save")
+    # K07b fields (KES-C-35) ride through untouched: recruitment tickets and the tavern state.
+    var k7 := v3.duplicate(true)
+    k7.wallet.blue = 17
+    k7.tavern = {"pity": {"blue": {"miss_high": 3, "miss_ur": 41}}, "universal": {"SR": 1, "SSR": 0, "UR": 0},
+        "orders": [], "placed": []}
+    k7.ledger = [{"run": "run-old", "stage": "pine_01", "outcome": "victory", "coins": 164, "xp": 20, "first": "twin",
+        "first_key": "p-old/pine_01/first", "drops": [{"gear": "edge", "new": true, "scrap": 0}], "scrap": 0, "tickets": 17}]
+    var m7 := Profile.migrate(k7, data, "p")
+    check(m7.ok and m7.body.wallet == {"coins": 333, "scrap": 37, "blue": 17} and m7.body.tavern == k7.tavern
+        and m7.body.ledger == k7.ledger and Profile.check(m7.body) == "", "3 -> 4 keeps the tickets, the tavern state and old receipts")
     var bad := v3.duplicate(true)
     bad.gear.equipped.weapon = "spring"
     check(Profile.migrate(bad, data, "p").body.gear.equipped.weapon == "", "an equipped template not owned is taken off, not invented")
