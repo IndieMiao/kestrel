@@ -53,6 +53,10 @@ extends "res://src/battle/squad_sim.gd"
 # progression.json kill_gold, wave_gold, win_gold and stage_xp for that stage; field.boss.hit
 # multiplies the boss's skill and trial hits.
 #
+# KES-C-45 field pace (_setup_pace, battle.json field_rules.pace): on field stages the
+# heroes' attack interval and skill cooldowns, the enemies' rest and their warning times are
+# stretched; team level takes part of the hero stretch back, as do gear, talents and upgrades.
+#
 # KES-C-32 in-run upgrades (src/battle/upgrades.gd, data/upgrades.json) on field stages:
 # kills give run XP, every level-up pauses the battle with three upgrades to pick from
 # (levelup_pending(), pick()); the milestone wave choice is gone there. options.upgrades
@@ -69,6 +73,9 @@ const Upgrades = preload("res://src/battle/upgrades.gd")
 
 var data: Dictionary = {}
 var bcfg: Dictionary = {}
+const PACE_HERO := ["hero_cd", "lead_cd", "assist_cd"]
+const PACE_ENEMY := ["enemy_cd", "enemy_tell", "boss_rest", "boss_tell"]
+var pace := {}              # KES-C-45 field pace factors (_setup_pace), empty off the field
 var stage: Dictionary = {}
 var opts: Dictionary = {}
 
@@ -193,6 +200,7 @@ func reset():
     kit = bcfg.get("boss_kits", {}).get(bk, {}) if bk != "" else {}
     assert(bk == "" or not kit.is_empty(), "unknown boss kit " + bk)
     field_slots = Content.field_slots(bcfg) if not field.is_empty() else []
+    _setup_pace()
     for i in range(field.get("milestones", []).size()):
         # Field mode: wave i is the i-th kill milestone (no timed spawn of its own).
         waves.append({"index": i, "at_tick": 0, "units": {}, "pattern": "field", "src": {}, "spawned": false,
@@ -251,7 +259,33 @@ func _skill(hero_id: String, slot: String) -> Dictionary:
 
 # Lead skill cooldown in ticks (spring badge multiplies it).
 func lead_cd_full() -> int:
-    return ticks(float(bcfg.leader_cd) * float(mods.lead_cd_mult) * Upgrades.lead_cd_mult(self))
+    return ticks(float(bcfg.leader_cd) * float(mods.lead_cd_mult) * Upgrades.lead_cd_mult(self) * pace_of("lead_cd"))
+
+# An assist's cooldown in ticks with the field pace (KES-C-45).
+func assist_cd_full(sk: Dictionary) -> int:
+    return ticks(float(sk.cd) * pace_of("assist_cd"))
+
+# KES-C-45 field pace: battle.json field_rules.pace, with the stage's field.pace on top.
+# hero_cd / lead_cd / assist_cd stretch the heroes' normal attack interval and skill
+# cooldowns, enemy_cd / boss_rest the enemies' rest between attacks, enemy_tell / boss_tell
+# their warning time (the hit lands when the warning fills). Team level takes pace.level
+# [key] off the three hero factors per level above 1, never below pace.level.floor of them.
+# Off the field (timed waves, mechanics fixtures) and with options.pace false every factor is 1.
+func _setup_pace():
+    pace = {}
+    if field.is_empty() or not bool(opts.get("pace", true)):
+        return
+    var p: Dictionary = bcfg.get("field_rules", {}).get("pace", {}).duplicate(true)
+    p.merge(field.get("pace", {}), true)
+    var lv: Dictionary = p.get("level", {})
+    var steps := maxi(0, int(opts.get("level", 1)) - 1)
+    for k in PACE_HERO:
+        pace[k] = float(p.get(k, 1.0)) * maxf(float(lv.get("floor", 0.0)), 1.0 - float(lv.get(k, 0.0)) * steps)
+    for k in PACE_ENEMY:
+        pace[k] = float(p.get(k, 1.0))
+
+func pace_of(k: String) -> float:
+    return float(pace.get(k, 1.0))
 
 func unit(m: Dictionary) -> Dictionary:
     return bcfg.units[m.unit]
@@ -553,7 +587,7 @@ func _move_mobs():
                 _start_tell(m, u, h)
 
 func _start_tell(m: Dictionary, u: Dictionary, h: Dictionary):
-    var tell := {"attack_id": "%d:%d" % [m.id, tick_count], "shape": u.shape, "end_tick": tick_count + ticks(u.tell),
+    var tell := {"attack_id": "%d:%d" % [m.id, tick_count], "shape": u.shape, "end_tick": tick_count + ticks(float(u.tell) * pace_of("enemy_tell")),
         "start_tick": tick_count, "damage": _scaled(m, u.hit)}
     if u.shape == "line":
         var dir: Vector2 = (h.p - m.p).normalized() if h.p != m.p else m.facing
@@ -572,7 +606,7 @@ func _start_tell(m: Dictionary, u: Dictionary, h: Dictionary):
         m.shots += 1
         if u.has("volley") and (m.shots - 1) % int(u.volley.every) == 0:
             var v: Dictionary = u.volley
-            tell.merge({"volley": true, "end_tick": tick_count + ticks(v.tell), "radius": float(v.radius),
+            tell.merge({"volley": true, "end_tick": tick_count + ticks(float(v.tell) * pace_of("enemy_tell")), "radius": float(v.radius),
                 "damage": _scaled(m, v.hit)}, true)
     if u.has("trial"):
         m.shots += 1
@@ -645,8 +679,12 @@ func _advance_trial(m: Dictionary, u: Dictionary):
 # Rest after an attack resolves: the boss kit's phase rest, else the unit's cooldown.
 func _rest_ticks(m: Dictionary) -> int:
     if m.id == boss_id and not kit.is_empty():
-        return ticks(float(_phase(m).rest))
-    return ticks(unit(m).cd)
+        return ticks(float(_phase(m).rest) * pace_of("boss_rest"))
+    return _unit_cd(m)
+
+# KES-C-45: an enemy's own attack cooldown with the field pace.
+func _unit_cd(m: Dictionary) -> int:
+    return ticks(float(unit(m).cd) * pace_of("enemy_cd"))
 
 func _phase(m: Dictionary) -> Dictionary:
     return kit.phases[int(m.phase)]
@@ -678,7 +716,7 @@ func _boss_think(m: Dictionary):
     var n := int(m.casts.get(sid, 0))
     m.casts[sid] = n + 1
     var tell := {"attack_id": "%d:%d:%s" % [m.id, tick_count, sid], "skill": sid, "start_tick": tick_count,
-        "end_tick": tick_count + ticks(float(sk.tell)), "damage": _scaled(m, sk.hit), "phase": int(m.phase)}
+        "end_tick": tick_count + ticks(float(sk.tell) * pace_of("boss_tell")), "damage": _scaled(m, sk.hit), "phase": int(m.phase)}
     match sid:
         "slam":
             tell.merge({"shape": "circle", "center": h.p, "radius": float(sk.radius)})
@@ -754,7 +792,7 @@ func _boss_resolve(m: Dictionary):
         var a := _kit_skill(m, "aftershock")
         _set_tell(m, {"attack_id": tell.attack_id + ":after", "skill": "aftershock", "shape": "circle",
             "center": tell.center, "radius": tell.radius, "start_tick": tick_count,
-            "end_tick": tick_count + ticks(float(a.tell)), "damage": roundi(float(tell.damage) * float(a.ratio)),
+            "end_tick": tick_count + ticks(float(a.tell) * pace_of("boss_tell")), "damage": roundi(float(tell.damage) * float(a.ratio)),
             "aftershock": true, "phase": int(m.phase)})
 
 # HP at or under a later phase's ratio: switch to the deepest such phase at once. The open
@@ -912,11 +950,16 @@ func _normal_attacks(hits: Array):
         var m = find_mob(h.target)
         if m == null or h.p.distance_to(m.p) > h.stats.range:
             continue
-        h.cd = ticks(float(h.stats.cd) * attack_mult * float(mods.interval_mult) * skirmish_mult()
-            * Upgrades.interval_mult(self))
+        h.cd = normal_cd(h)
         h.windup = ticks(h.stats.windup)
         h.windup_target = m.id
         emit("attack_start", {"hero": h.stats.id, "target": m.id})
+
+# A hero's normal attack interval in ticks: its table cd with the wave choice, gear and
+# talents, the skirmish capstone, upgrades and the field pace (KES-C-45).
+func normal_cd(h: Dictionary) -> int:
+    return ticks(float(h.stats.cd) * attack_mult * float(mods.interval_mult) * skirmish_mult()
+        * Upgrades.interval_mult(self) * pace_of("hero_cd"))
 
 # Skirmish capstone: the rally point is travelling when it moved more than min_gap this
 # tick (a slow drag keeps it on the finger, so the gap to goal says nothing).
@@ -1174,7 +1217,7 @@ func _enemy_attacks():
                     thrust = true
             _team_damage(m, tell, thrust)
             m.tell = null
-            m.cd = ticks(u.cd)
+            m.cd = _unit_cd(m)
             continue
         if tell.shape == "line":
             m.charge = {"left": float(u.length), "prev": m.p}
@@ -1188,12 +1231,12 @@ func _enemy_attacks():
         m.tell = null
         if tell.get("aftershock", false):
             continue    # the cooldown already runs from the hammer it follows
-        m.cd = ticks(u.cd)
+        m.cd = _unit_cd(m)
         if u.has("aftershock") and m.hp <= float(m.max_hp) * float(u.aftershock.below):
             # K05b: below half HP each hammer leaves an aftershock on the same spot.
             var a: Dictionary = u.aftershock
             _set_tell(m, {"attack_id": tell.attack_id + ":after", "shape": "circle", "center": tell.center,
-                "radius": tell.radius, "start_tick": tick_count, "end_tick": tick_count + ticks(a.tell),
+                "radius": tell.radius, "start_tick": tick_count, "end_tick": tick_count + ticks(float(a.tell) * pace_of("enemy_tell")),
                 "damage": roundi(float(_scaled(m, u.hit)) * float(a.ratio)), "aftershock": true})
 
 func _advance_charge(m: Dictionary, u: Dictionary):
@@ -1213,7 +1256,7 @@ func _advance_charge(m: Dictionary, u: Dictionary):
             _team_damage(m, tell, false)
         m.charge = null
         m.tell = null
-        m.cd = ticks(u.cd)
+        m.cd = _unit_cd(m)
 
 func _team_damage(m: Dictionary, tell: Dictionary, hit: bool):
     if team_hits.has(tell.attack_id):
@@ -1338,7 +1381,7 @@ func _back_hit(m: Dictionary):
         return
     emit("interrupt", {"target": m.id, "attack_id": m.tell.attack_id, "unit": m.unit})
     m.tell = null
-    m.cd = ticks(u.cd)
+    m.cd = _unit_cd(m)
 
 # Assists listen only to the lead's own normal attack or active skill hits; assist, barrel
 # and gear follow-ups never trigger assists again.
@@ -1355,7 +1398,7 @@ func _dispatch_assists(applied: Array):
             a.count += 1
             if a.count >= int(a.skill.hits):
                 a.count = 0
-                a.cd = ticks(a.skill.cd)
+                a.cd = assist_cd_full(a.skill)
                 var root := _root()
                 effects.append({"tick": tick_count + ticks(a.skill.fuse), "kind": "bomb", "center": r.impact,
                     "radius": float(a.skill.radius), "damage": float(a.skill.damage), "source": a.hero.stats.id,
@@ -1376,7 +1419,7 @@ func _dispatch_assists(applied: Array):
                 var near = _nearest_enemy(m.p, float(sk.near), m.id)
                 if near != null:
                     follow.append(_hit(root, src.stats.id, near, "spark", float(sk.damage), src.p))
-                a.cd = ticks(sk.cd)
+                a.cd = assist_cd_full(sk)
                 emit("spark", {"hero": src.stats.id, "root_id": root, "target": m.id})
         elif broke.is_empty() and not _wave_has_guard() and \
                 (a.last < 0 or tick_count - a.last >= ticks(sk.noshield_interval)):
@@ -1404,7 +1447,7 @@ func _guard_shield(a: Dictionary, lead_hits: Array):
         lead_cast.targets[r.target] = true
     if lead_cast.is_empty() or a.cd > 0 or lead_cast.targets.size() < int(sk.targets):
         return
-    a.cd = ticks(sk.cd)
+    a.cd = assist_cd_full(sk)
     add_shield(int(sk.shield), ticks(sk.shield_sec))
     emit("guard_shield", {"hero": a.hero.stats.id, "root_id": lead_cast.root, "amount": int(sk.shield),
         "end_tick": tick_count + ticks(sk.shield_sec), "shield": shield})
@@ -1434,7 +1477,7 @@ func _aftershock(a: Dictionary, lead_hits: Array, follow: Array):
         for m in alive.slice(0, int(sk.targets)):
             follow.append(_hit(root, src.stats.id, m, "aftershock", float(sk.damage), b.center))
             ids.append(m.id)
-        a.cd = ticks(sk.cd)
+        a.cd = assist_cd_full(sk)
         emit("aftershock", {"hero": src.stats.id, "root_id": root, "cause": root_id, "pos": b.center, "targets": ids})
 
 # Nearest living enemy to p within r, not in visited; with circle_r < INF only enemies

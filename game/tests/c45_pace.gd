@@ -1,0 +1,335 @@
+extends SceneTree
+# KES-C-45 slower opening pace and a friendlier 1-1, headless:
+#   1. Field pace (battle.json field_rules.pace): on a field stage the heroes' normal attack
+#      interval, lead and assist cooldowns, the enemies' rest and their warning time are
+#      longer than the table values; off the field (options.pace false, timed waves) nothing
+#      changes. Team level, talents, gear and in-run upgrades bring the hero speed back up.
+#      Prints C45_PACE lines (before / after, fresh / grown) for docs/plans/C-45.md.
+#   2. 1-1: 普通走位 (casual) clears it every time, 原地不动 and 乱划 do not; casual on all five
+#      stages for the record.
+#   3. Drag guide on 1-1 until its first clear: shown at the start, gone after a drag, back
+#      after standing idle, never on other stages or once 1-1 is cleared.
+#   4. Last-seconds countdown, defeat headline (时间到 / 全队倒下 / 主动退出).
+#   5. Quit or retry during the boss death show: the confirm note says the win is kept and
+#      the result is a victory; before the show it says the quit counts as a defeat.
+#   6. The view draws the guide and the countdown; the bundled pixel font has every new glyph.
+# Scripted fingers do not stand for a real hand.
+#   godot --headless --path game --script res://tests/c45_pace.gd
+const BattleSim = preload("res://src/battle/battle_sim.gd")
+const BattleFlow = preload("res://src/ui/battle_flow.gd")
+const Content = preload("res://src/battle/battle_content.gd")
+const Progression = preload("res://src/meta/progression.gd")
+const Upgrades = preload("res://src/battle/upgrades.gd")
+const Play = preload("res://tests/lib/c39_play.gd")
+const STAGES := ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"]
+const SEEDS := [1, 2, 3, 4, 5, 6]
+var failures := 0
+var data: Dictionary
+var settings := ""
+
+func check(ok: bool, what: String):
+    if not ok:
+        failures += 1
+        printerr("FAIL ", what)
+
+func _initialize():
+    run.call_deferred()
+
+func run():
+    data = Content.load_all()
+    settings = "user://c45_settings_%d.cfg" % OS.get_process_id()
+    test_pace_numbers()
+    test_growth_speed()
+    test_one_one()
+    test_guide()
+    test_countdown_and_headline()
+    test_boss_quit()
+    test_glyphs()
+    await test_view()
+    DirAccess.remove_absolute(settings)
+    print("C45_PACE failures=", failures)
+    quit(1 if failures else 0)
+
+func flow():
+    return BattleFlow.new({}, {}, settings, "")
+
+func hero(s, id: String) -> Dictionary:
+    for h in s.heroes:
+        if h.stats.id == id:
+            return h
+    return {}
+
+func sec(s, t: int) -> float:
+    return float(t) / s.hz
+
+# Normal attack interval, lead and assist cooldown (seconds) of the default team.
+func speeds(s) -> Dictionary:
+    var a: Dictionary = s.assists.values()[0]
+    return {"bruno": sec(s, s.normal_cd(hero(s, "bruno"))), "penny": sec(s, s.normal_cd(hero(s, "penny"))),
+        "nick": sec(s, s.normal_cd(hero(s, "nick"))), "lead": sec(s, s.lead_cd_full()), "assist": sec(s, s.assist_cd_full(a.skill))}
+
+func line(tag: String, s) -> Dictionary:
+    var v := speeds(s)
+    print("C45_PACE %s bruno=%.3fs penny=%.3fs nick=%.3fs lead_cd=%.2fs assist_cd=%.2fs" % [tag, v.bruno, v.penny, v.nick, v.lead, v.assist])
+    return v
+
+# ---- 1. pace factors ----
+
+func test_pace_numbers():
+    var pc: Dictionary = data.battle.field_rules.pace
+    var old = BattleSim.new(data, "pine_01", {"pace": false, "upgrades": false})
+    var now = BattleSim.new(data, "pine_01", {"upgrades": false})
+    check(old.pace.is_empty() and now.pace.hero_cd == float(pc.hero_cd), "pace only when on (factor %s)" % now.pace)
+    var a := line("before(no pace)", old)
+    var b := line("after(Lv1)", now)
+    check(is_equal_approx(a.bruno, 0.55) and is_equal_approx(a.lead, 4.0), "without pace the table values (%s)" % a)
+    for k in a:
+        check(b[k] > a[k] * 1.3, "%s slower at the start (%.2f -> %.2f)" % [k, a[k], b[k]])
+    # Enemies: rest and warning time.
+    for s in [old, now]:
+        s.step()
+    var g_old: Dictionary = old.mobs.filter(func(m): return m.unit == "goblin")[0]
+    var g_now: Dictionary = now.mobs.filter(func(m): return m.unit == "goblin")[0]
+    var cd_old := sec(old, old._unit_cd(g_old))
+    var cd_now := sec(now, now._unit_cd(g_now))
+    print("C45_PACE enemy goblin_cd %.2fs -> %.2fs, goblin_tell %.2fs -> %.2fs, archer_tell %.2fs -> %.2fs, volley_tell %.2fs -> %.2fs" % [cd_old, cd_now,
+        float(data.battle.units.goblin.tell), float(data.battle.units.goblin.tell) * float(pc.enemy_tell),
+        float(data.battle.units.archer.tell), float(data.battle.units.archer.tell) * float(pc.enemy_tell),
+        float(data.battle.units.archer.volley.tell), float(data.battle.units.archer.volley.tell) * float(pc.enemy_tell)])
+    check(cd_now > cd_old * 1.3, "enemy rest longer")
+    # A goblin's warning: from the tell to the hit is longer by enemy_tell.
+    now.heroes[0].p = g_now.p + Vector2(0, 30)
+    g_now.cd = 0
+    var tell = null
+    for i in range(30):
+        now._move_mobs()
+        if g_now.tell != null:
+            tell = g_now.tell
+            break
+    check(tell != null and int(tell.end_tick) - int(tell.start_tick) == now.ticks(float(data.battle.units.goblin.tell) * float(pc.enemy_tell)),
+        "goblin warning stretched by enemy_tell")
+    # Boss stage: boss rest stretched by boss_rest.
+    var boss = BattleSim.new(data, "pine_03", {"upgrades": false})
+    var bm: Dictionary = {}
+    boss.step()
+    bm = boss.find_mob(boss.boss_id)
+    check(boss._rest_ticks(bm) == boss.ticks(float(boss.kit.phases[0].rest) * float(pc.boss_rest)), "boss rest stretched")
+    # Off the field: the timed-wave fixture keeps the table values.
+    var wave := preload("res://tests/lib/wave_content.gd").load_all()
+    var w = BattleSim.new(wave, "pine_01", {})
+    check(w.pace.is_empty() and w.lead_cd_full() == w.ticks(4.0), "timed waves keep the old pace")
+
+# ---- 1b. growth brings the speed back ----
+
+func grown_body() -> Dictionary:
+    return {"level": 8, "xp": 0, "wallet": {"coins": 0, "scrap": 0}, "talent_refund": 0,
+        "gear": {"stock": {"edge": [0, 0, 1, 0, 0], "plate": [0, 0, 1, 0, 0], "coil": [1, 0, 0, 0, 0]},
+            "equipped": {"weapon": "edge", "armor": "plate", "badge": "coil"}},
+        "talents": {"strike": 1, "cast": 1, "sunder": 1, "haste": 1, "vigor": 1, "rescue": 1}}
+
+func test_growth_speed():
+    var old = BattleSim.new(data, "pine_01", {"pace": false, "upgrades": false})
+    var fresh = BattleSim.new(data, "pine_01", {"upgrades": false})
+    var o8 := {"level": 8, "upgrades": false}
+    var l8 = BattleSim.new(data, "pine_01", o8)
+    var o20 := {"level": 20, "upgrades": false}
+    var l20 = BattleSim.new(data, "pine_01", o20)
+    var go: Dictionary = Progression.loadout(grown_body(), data)
+    go["upgrades"] = true
+    var grown = BattleSim.new(data, "pine_01", go)
+    var a := speeds(old)
+    var f := line("Lv1", fresh)
+    var e := line("Lv8", l8)
+    var t := line("Lv20", l20)
+    var g := line("grown(Lv8+talents+gear)", grown)
+    Upgrades.grant(grown, "haste", 4)
+    Upgrades.grant(grown, "horn", 4)
+    var gh := line("grown+haste4+horn4", grown)
+    check(g.bruno < e.bruno, "talents and gear speed up the normal attack")
+    for k in ["bruno", "lead"]:
+        check(e[k] < f[k] and t[k] < e[k] and g[k] <= e[k] and gh[k] < g[k], "%s: every step of growth is faster (%.2f %.2f %.2f %.2f %.2f)" % [k, f[k], e[k], t[k], g[k], gh[k]])
+    check(t.bruno < a.bruno and gh.bruno < a.bruno * 0.8, "fully grown heroes outpace the old opening (%.3f, %.3f vs %.3f)" % [t.bruno, gh.bruno, a.bruno])
+    var fl: float = float(data.battle.field_rules.pace.level.floor)
+    check(is_equal_approx(t.bruno, snappedf(0.55 * 1.5 * fl * 60, 1) / 60.0), "level speed-up stops at the floor")
+
+# ---- 2. 1-1 for a new player ----
+
+func rate(rows: Array) -> float:
+    return float(rows.filter(func(r): return r.outcome == "victory").size()) / maxf(1.0, rows.size())
+
+func avg(rows: Array, key: String) -> float:
+    var t := 0.0
+    for r in rows:
+        t += float(r[key])
+    return t / maxf(1.0, rows.size())
+
+func report(stage: String, style: String, rows: Array):
+    var wins: Array = rows.filter(func(r): return r.outcome == "victory")
+    print("C45_RUN %s %s wins=%d/%d avg_win_time=%.1fs avg_win_hp=%.0f%% avg_kills=%.1f" % [stage, style, wins.size(), rows.size(),
+        avg(wins, "time"), 100.0 * avg(wins.map(func(r): return {"x": float(r.hp) / r.max_hp}), "x"), avg(rows, "kills")])
+
+func test_one_one():
+    for id in STAGES:
+        var cas: Array = []
+        for sd in SEEDS:
+            cas.append(Play.play(id, {"style": "casual", "seed": sd}))
+        report(id, "casual", cas)
+        if id == "pine_01":
+            var still := [Play.play(id, {"style": "still", "seed": 1})]
+            var rnd: Array = []
+            for sd in SEEDS:
+                rnd.append(Play.play(id, {"style": "random", "seed": sd}))
+            report(id, "still", still)
+            report(id, "random", rnd)
+            check(rate(cas) == 1.0, "1-1: plain walking clears it every time (%.2f)" % rate(cas))
+            check(rate(still) == 0.0 and still[0].reason == "time", "1-1: standing still times out")
+            check(rate(rnd) <= 0.34 and avg(rnd, "kills") < float(Content.find_stage(data.battle, id).goal.kills), "1-1: random swiping falls short (%.2f)" % rate(rnd))
+            check(avg(cas.map(func(r): return {"x": r.time}), "x") < float(Content.find_stage(data.battle, id).limit) * 0.75,
+                "1-1: plain walking has time to spare")
+
+# ---- 3. drag guide ----
+
+func steps(f, n: int):
+    for i in range(n):
+        f.step()
+
+func test_guide():
+    var f = flow()
+    f.new_run("pine_01")
+    f.sim.up.on = false
+    f.step()
+    var g: Dictionary = f.hud().guide
+    check(not g.is_empty() and g.text == f.text("guide_drag") and not g.again, "1-1 on a new profile shows the drag guide")
+    var near: Vector2 = Vector2.INF
+    for m in f.sim.mobs:
+        if m.p.distance_to(f.sim.center) < near.distance_to(f.sim.center):
+            near = m.p
+    check(g.to == near and g.from == f.sim.center, "the guide points from the squad to the nearest enemy")
+    # Drag: the rally point travels past drag_px and the guide goes.
+    var start: Vector2 = f.sim.center
+    check(f.press(Vector2(360, 900), 1) == "rally", "finger down on the field")
+    for i in range(40):
+        f.move(1, Vector2(360, 900 - i * 10))
+        f.step()
+    check(f.sim.center.distance_to(start) > float(f.ui.drag_guide.drag_px) and f.hud().guide.is_empty(), "a drag hides the guide")
+    # Standing still for idle_sec brings it back.
+    f.release(1)
+    steps(f, roundi(float(f.ui.drag_guide.idle_sec) * 60) + 30)
+    g = f.hud().guide
+    check(not g.is_empty() and g.again, "standing idle brings the guide back")
+    # Not on other stages, not in the result.
+    f.sim._finish("defeat", "time")
+    f.step()
+    check(f.hud().guide.is_empty(), "no guide on the result")
+    f.new_run("pine_02")
+    f.step()
+    check(f.hud().guide.is_empty(), "no guide on 1-2")
+    # Once 1-1 is cleared it never shows again.
+    f.new_run("pine_01")
+    f.sim.tick_count = 600
+    f.sim._finish("victory", "clear")
+    f.step()
+    f.new_run("pine_01")
+    f.step()
+    check(not f.first_clear_open("pine_01") and f.hud().guide.is_empty(), "no guide after the first clear")
+
+# ---- 4. countdown and headline ----
+
+func test_countdown_and_headline():
+    var f = flow()
+    f.new_run("pine_01")
+    f.sim.up.on = false
+    var n := int(f.ui.countdown_sec)
+    f.sim.tick_count = f.sim.limit_ticks - n * 60 - 2
+    f.step()
+    check(f.hud().countdown == 0, "no countdown before the last %d s" % n)
+    f.step()
+    check(f.hud().countdown == n, "countdown starts at %d" % n)
+    f.sim.tick_count = f.sim.limit_ticks - 2
+    f.step()
+    check(f.hud().countdown == 1, "countdown ends at 1")
+    f.step()
+    var m: Dictionary = f.result_model()
+    check(f.overlay == "result" and m.reason == "time" and m.headline == "时间到" and m.title == "失败", "time out: big 时间到 (%s)" % m.get("headline"))
+    check(f.hud().countdown == 0, "no countdown on the result")
+    f.new_run("pine_01")
+    f.sim.team_hp = 0
+    f.sim._finish("defeat", "hp")
+    f.step()
+    check(f.result_model().headline == "全队倒下", "team down: big 全队倒下")
+    f.new_run("pine_01")
+    f.pause()
+    f.quit()
+    check(f.result_model().headline == "主动退出", "quit: big 主动退出")
+    f.new_run("pine_01")
+    f.sim.tick_count = 600
+    f.sim._finish("victory", "clear")
+    f.step()
+    check(f.result_model().headline == "胜利", "a victory keeps 胜利")
+
+# ---- 5. quit during the boss death show ----
+
+func open_confirm(f, action: String):
+    f.press(f.layout("pause").get_center(), 1)
+    var b: Dictionary = f.ui.layout.panel_buttons
+    f.press(BattleFlow.rect(b[action]).get_center(), 1)
+
+func test_boss_quit():
+    for action in ["quit", "retry"]:
+        var f = flow()
+        f.new_run("pine_03")
+        f.sim.up.on = false
+        f.step()
+        open_confirm(f, action)
+        check(f.overlay == "confirm" and f.confirm_note() == f.text("confirm_keep") % f.kept_gold(), "%s before the boss falls: defeat note" % action)
+        f.press(BattleFlow.rect(f.ui.layout.confirm_buttons.no).get_center(), 1)
+        f.press(BattleFlow.rect(f.ui.layout.panel_buttons.resume).get_center(), 1)
+        var b = f.sim.find_mob(f.sim.boss_id)
+        b.hp = 0
+        f.step()
+        check(f.sim.boss_dying() and f.overlay == "", "%s: death show running" % action)
+        check(f.hud().countdown == 0, "no countdown during the death show")
+        open_confirm(f, action)
+        check(f.overlay == "confirm" and f.confirm_note() == f.text("confirm_win"), "%s during the death show: the note says the win is kept" % action)
+        f.press(BattleFlow.rect(f.ui.layout.confirm_buttons.yes).get_center(), 1)
+        if action == "quit":
+            var m: Dictionary = f.result_model()
+            check(f.overlay == "result" and m.outcome == "victory" and m.reason == "clear" and m.headline == "胜利", "quit during the show: victory result")
+            check(f.campaign.cleared("pine_03"), "quit during the show: the clear is booked")
+        else:
+            check(f.overlay == "" and f.sim.outcome == "" and f.campaign.cleared("pine_03"), "retry during the show: the win is booked, a new run starts")
+
+# ---- 6. glyphs and drawing ----
+
+func test_glyphs():
+    var ui := BattleFlow.load_ui()
+    var font := FontFile.new()
+    font.load_dynamic_font(str(ui.font_file))
+    var missing := ""
+    for k in ["guide_drag", "confirm_win", "headline_time", "headline_hp", "headline_quit", "defeat_line"]:
+        for c in str(ui.text[k]):
+            if c.strip_edges() != "" and not font.has_char(c.unicode_at(0)) and not missing.contains(c):
+                missing += c
+    check(missing == "", "bundled pixel font has every new glyph (%s)" % missing)
+
+func test_view():
+    var view = load("res://scenes/battle.tscn").instantiate()
+    view.save_dir = ""
+    view.manual = true
+    view.settings_path = settings
+    root.add_child(view)
+    var f = view.flow
+    f.new_run("pine_01")
+    f.sim.up.on = false
+    view.tick(1.0 / 60)
+    await process_frame
+    check(not f.hud().guide.is_empty() and view.layer_log.size() == view.LAYERS.size(), "view draws the drag guide")
+    f.sim.tick_count = f.sim.limit_ticks - 300
+    view.tick(1.0 / 60)
+    await process_frame
+    check(f.hud().countdown == 5 and view.layer_log.size() == view.LAYERS.size(), "view draws the countdown")
+    f.sim.tick_count = f.sim.limit_ticks - 1
+    view.tick(2.0 / 60)
+    await process_frame
+    check(f.overlay == "result" and view.layer_log.size() == view.LAYERS.size(), "view draws the time-out result")
+    view.free()

@@ -50,6 +50,12 @@ extends RefCounted
 # on, or the next queued level-up opens. Like every overlay it swallows other touches; the
 # pause button and device back do nothing until a card is taken. hud() adds the run level
 # and XP bar.
+# KES-C-45: hud() carries the drag guide (guide_model(): on the first stage until it is
+# first cleared, until the rally point has travelled drag_guide.drag_px, and again after
+# idle_sec without moving) and the last-seconds countdown (countdown, from
+# countdown_sec). The result's headline names a defeat's reason in big type ("时间到",
+# "全队倒下"); the confirm panel's note says a quit or retry during the boss death show
+# books the victory, as the sim does.
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const Upgrades = preload("res://src/battle/upgrades.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
@@ -105,6 +111,10 @@ var dev_tavern = null             # dev test pool flow once opened (K07)
 var trial := false                # this run is a tavern trial: nothing is booked
 var trial_team := {}
 var _result := {}
+var guide_moved := 0.0            # KES-C-45: rally point travel this run (drag guide)
+var guide_idle := 0               # ticks since the rally point last moved
+var _guide_prev := Vector2.ZERO
+var _guide_tick := 0
 
 static func load_ui(path := "res://data/ui.json") -> Dictionary:
     var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -201,6 +211,10 @@ func new_run(id := "", t: Dictionary = {}):
     confirm_action = ""
     team_damage_by_unit = {}
     _result = {}
+    guide_moved = 0.0
+    guide_idle = 0
+    _guide_prev = sim.center
+    _guide_tick = sim.tick_count
     runs += 1
 
 # ---- time ----
@@ -223,6 +237,7 @@ func step() -> Array:
     return _after_step()
 
 func _after_step() -> Array:
+    _track_guide()
     var ev: Array = sim.drain_events()
     for e in ev:
         if e.type == "team_damage":
@@ -265,7 +280,49 @@ func _settle() -> Dictionary:
         save()
     return receipt
 
-# Retry or quit from the pause panel: the run ends as a defeat keeping kill and wave gold.
+# KES-C-45 drag guide bookkeeping: how far the rally point has gone and how long it stood.
+func _track_guide():
+    var d: float = sim.center.distance_to(_guide_prev)
+    var n: int = sim.tick_count - _guide_tick
+    _guide_prev = sim.center
+    _guide_tick = sim.tick_count
+    guide_moved += d
+    guide_idle = 0 if d > 0.5 else guide_idle + n
+
+# The drag guide while it should show, else {}: a hand from the squad toward the nearest
+# enemy with a short line of text. Only on drag_guide.stage before its first clear, not in
+# a tavern trial.
+func guide_model() -> Dictionary:
+    var g: Dictionary = ui.get("drag_guide", {})
+    if g.is_empty() or trial or sim == null or sim.outcome != "" or stage_id != str(g.stage) or not first_clear_open():
+        return {}
+    if guide_moved >= float(g.drag_px) and guide_idle < roundi(float(g.idle_sec) * sim.hz):
+        return {}
+    var to: Vector2 = sim.center + Vector2(0, -float(g.reach))
+    var bd := INF
+    for m in sim.mobs:
+        if m.hp > 0 and m.p.distance_to(sim.center) < bd:
+            bd = m.p.distance_to(sim.center)
+            to = m.p
+    return {"from": sim.center, "to": to, "text": text("guide_drag"), "again": guide_moved >= float(g.drag_px)}
+
+# Seconds left shown big once countdown_sec or fewer remain (0 otherwise).
+func countdown() -> int:
+    var n := int(ui.get("countdown_sec", 0))
+    if sim == null or sim.outcome != "" or n <= 0 or sim.boss_dying():
+        return 0
+    var left: float = float(sim.limit_ticks - sim.tick_count) / sim.hz
+    var secs: int = int(ceil(left - 0.0001))
+    return secs if secs > 0 and secs <= n else 0
+
+# The confirm panel's second line: what ending the run now books.
+func confirm_note() -> String:
+    if sim.boss_dying():
+        return text("confirm_win")
+    return text("confirm_keep") % kept_gold()
+
+# Retry or quit from the pause panel: the run ends as a defeat keeping kill and wave gold
+# (during a boss death show, the victory: BattleSim.quit_battle).
 func _abandon():
     sim.resume()
     sim.quit_battle()
@@ -475,6 +532,8 @@ func set_low_fx(on: bool):
 func retry():
     if sim.outcome == "":
         _abandon()
+        if sim.outcome == "victory" and not trial:
+            campaign.record(stage_id, sim.stars())   # KES-C-45: retry during the boss death show keeps the clear
     new_run("", trial_team if trial else {})
 
 # Stage after this one in ui.json stage_order, offered only after a victory; "" otherwise.
@@ -774,6 +833,7 @@ func hud() -> Dictionary:
         "time_left": left, "timer": "%d:%02d" % [floori(secs / 60.0), secs % 60],
         "next_wave": overlay == "" and sim.can_call_next_wave(),
         "avatars": avatars(), "overlay": overlay,
+        "guide": guide_model(), "countdown": countdown(),
         "level_on": Upgrades.enabled(sim), "level": int(sim.up.get("level", 1)),
         "xp": int(sim.up.get("xp", 0)), "xp_need": Upgrades.need(sim) if Upgrades.enabled(sim) else 0,
     }
@@ -813,7 +873,7 @@ func avatars() -> Array:
                 var s: Dictionary = sim.assists[k]
                 if s.hero.stats.id != id:
                     continue
-                var full: int = sim.ticks(s.skill.cd)
+                var full: int = sim.assist_cd_full(s.skill)
                 a.ready = s.cd == 0
                 a.progress = 1.0 - float(s.cd) / full
                 if s.skill.has("hits"):
@@ -878,6 +938,7 @@ func _build_result() -> Dictionary:
             drop_parts.append(nm)
     return {
         "outcome": r.outcome, "reason": r.reason, "title": text(r.outcome), "reason_text": reason_text,
+        "headline": text("headline_" + r.reason) if r.outcome == "defeat" else text(r.outcome),
         "stage": stage_id, "stage_label": stage_label(), "next": next_stage_id(),
         "time": r.time, "hp": r.hp, "max_hp": sim.max_hp, "kills": r.kills, "total": total,
         "gold": int(receipt.get("coins", r.gold)), "kill_gold": kill_gold, "wave_gold": wave_gold, "win_gold": win_gold,

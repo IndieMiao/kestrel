@@ -315,9 +315,9 @@ func test_node_effects():
         if not of(hs.drain_events(), "attack_start", "hero", "bruno").is_empty():
             cd = int(hero(hs, "bruno").cd)
             break
-    check(cd == hs.ticks(0.55 * 0.9), "急袭: Bruno's attack cooldown %d ticks" % cd)
+    check(cd == hs.ticks(0.55 * 0.9 * hs.pace_of("hero_cd")), "急袭: Bruno's attack cooldown %d ticks" % cd)
     s = BattleSim.new(data, "pine_01", t.call("focus"))
-    check(s.lead_cd_full() == s.ticks(float(data.battle.leader_cd) * 0.88), "凝神: lead cooldown x0.88")
+    check(s.lead_cd_full() == s.ticks(float(data.battle.leader_cd) * 0.88 * s.pace_of("lead_cd")), "凝神: lead cooldown x0.88")
     s = BattleSim.new(data, "pine_01", t.call("vigor"))
     check(s.max_hp == 330 and s.team_hp == 330, "强健: 330 HP")
     s = BattleSim.new(data, "pine_01", {"talents": {"vigor": 1, "hardy": 1}})
@@ -414,8 +414,9 @@ func test_capstones():
             s.set_goal(s.center + Vector2(3, 0))
             s.step()
             check(s.rally_moving() and s.center == s.goal, "slow drag %d: travelling" % i)
-    check(attack_cd({"talents": {"skirmish": 1}}, true) == s.ticks(0.55 * 0.7) and attack_cd({"talents": {"skirmish": 1}}, false) == s.ticks(0.55 * 1.2)
-        and attack_cd({}, true) == s.ticks(0.55), "游击: Bruno's cooldown 23 moving, 40 standing, 33 without")
+    var pc: float = s.pace_of("hero_cd")   # KES-C-45 field pace on the normal attack
+    check(attack_cd({"talents": {"skirmish": 1}}, true) == s.ticks(0.55 * 0.7 * pc) and attack_cd({"talents": {"skirmish": 1}}, false) == s.ticks(0.55 * 1.2 * pc)
+        and attack_cd({}, true) == s.ticks(0.55 * pc), "游击: Bruno's cooldown 23 moving, 40 standing, 33 without")
 
 # Bruno's cooldown at his first attack on a goblin in the middle of the squad, the finger
 # either swinging the rally point left and right or never touching.
@@ -435,10 +436,17 @@ func attack_cd(opts: Dictionary, moving: bool) -> int:
 # with one full branch (10 points). "hunt" is tests/lib/scripted_finger.gd: dodge red
 # telegraphs, walk at the nearest enemy; "park" walks there the same way but holds the
 # rally point still for 1.5 s out of every 2 s, so the squad fights mostly standing.
+# KES-C-45: the kill goal is lifted and every run lasts WINDOW ticks, so the attack rate is
+# measured over the same time (1-1's 30-kill goal ends a run in under 20 s).
+const WINDOW := 2400
 func scripted(talents: Dictionary, finger: String) -> Dictionary:
-    var s = BattleSim.new(data, "pine_01", {"talents": talents, "level": 20, "upgrades": false})   # KES-C-32: talents alone
+    var c: Dictionary = data.duplicate(true)
+    var st: Dictionary = Content.find_stage(c.battle, "pine_01")
+    st.goal.kills = 100000
+    st.limit = 100000
+    var s = BattleSim.new(c, "pine_01", {"talents": talents, "level": 20, "upgrades": false})   # KES-C-32: talents alone
     var out := {"normal": 0, "overkill": 0, "thorns": 0, "blasts": 0}
-    while s.outcome == "" and s.tick_count < 6000:
+    while s.outcome == "" and s.tick_count < WINDOW:
         if s.choice_pending:
             s.choose("rush")
         if finger == "hunt" or s.tick_count % 120 < 30:
