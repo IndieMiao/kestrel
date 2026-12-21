@@ -13,6 +13,7 @@ const Finger = preload("res://tests/lib/scripted_finger.gd")
 const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Sfx = preload("res://src/ui/sfx.gd")
+const BattleView = preload("res://src/ui/battle_view.gd")
 const SETTINGS := "user://k03d_settings.cfg"
 const CUES := ["hit", "hurt", "shield_break", "wave_start", "victory", "defeat"]
 const TONE := "res://tests/fixtures/tone.mp3"
@@ -169,10 +170,11 @@ func test_settings():
 func cue_names(view) -> Array:
     return view.sfx.played.map(func(p): return p[1])
 
-func make_view():
+func make_view(home := false):
     var view = load("res://scenes/battle.tscn").instantiate()
     view.save_dir = ""   # K06a: in-memory profile, never the player's save
     view.manual = true
+    view.home_at_start = home   # KES-C-48: straight into 1-1 unless home is asked for
     view.settings_path = SETTINGS
     root.add_child(view)
     return view
@@ -339,4 +341,43 @@ func test_view_ui_and_music():
     check(tick_until(view, func(): return f.overlay == "result"), "battle reaches the result")
     check(f.result_model().gold > 0 and cue_names(view).has("coin"), "result with gold raises the coin cue")
     check(not view.music_wanted, "result panel: no battle track")
+    view.free()
+    await test_view_home_music()
+
+# KES-C-48: home and the menus play the home track (sfx.json music.home; none recorded yet, so
+# here a fixture), the battle its own; each screen's track starts over when it comes back.
+func test_view_home_music():
+    check(Sfx.new().music("home") == null and BattleView.music_for("home") == "home" and BattleView.music_for("map") == "home"
+        and BattleView.music_for("pause") == "battle" and BattleView.music_for("result") == "", "music per screen; no home track shipped yet")
+    var view = make_view(true)
+    var f = view.flow
+    view.tick(1.0 / 60.0)
+    check(f.overlay == "home" and view.music_scene == "home" and view.music_player.stream == null and not view.music_wanted,
+        "home without a home track: silent")
+    var c := with_clips({"battle_bgm": {"file": TONE, "loop": true}, "home_bgm": {"file": TONE, "loop": true}})
+    c.music = {"battle": "battle_bgm", "home": "home_bgm"}
+    view.sfx = Sfx.new(c, f.sim.hz)
+    view.music_scene = ""
+    view.tick(1.0 / 60.0)
+    var home_track = view.music_player.stream
+    check(view.music_scene == "home" and home_track is AudioStreamMP3 and view.music_wanted, "home track wanted on home")
+    view.press(center(f.ui.layout.home_map), 1)
+    check(f.overlay == "map" and view.music_player.stream == home_track and view.music_wanted, "home track goes on over the map")
+    view.press(center(f.ui.layout.map_back), 1)
+    view.press(center(f.ui.layout.home_settings), 1)
+    view.press(center(f.ui.layout.settings_buttons.sfx), 1)
+    check(not f.sfx_on and not view.music_wanted, "设置 sound off stops the home track")
+    view.press(center(f.ui.layout.settings_buttons.sfx), 1)
+    view.press(center(f.ui.layout.settings_buttons.back), 1)
+    check(f.sfx_on and view.music_wanted, "sound back on")
+    view.press(center(f.ui.layout.home_go), 1)
+    view.tick(1.0 / 60.0)
+    check(view.music_scene == "battle" and view.music_player.stream != home_track and view.music_player.stream is AudioStreamMP3
+        and view.music_wanted, "出战 switches to the battle track")
+    f.pause()
+    f.quit()
+    view.tick(1.0 / 60.0)
+    check(not view.music_wanted, "result: no music")
+    view.press(center(f.ui.layout.result_home), 1)
+    check(view.music_scene == "home" and view.music_player.stream is AudioStreamMP3 and view.music_wanted, "回主页 brings the home track back")
     view.free()

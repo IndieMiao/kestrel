@@ -1,5 +1,5 @@
 extends SceneTree
-# K03b end-to-end: loads the main battle scene, plays 1-1 from the opening to the result
+# K03b end-to-end: loads the main battle scene, taps "出战" on home (KES-C-48), plays 1-1 to the result
 # with synthetic touches only (finger 0 steers, finger 1 taps HUD buttons), picks the
 # wave 2 option on the panel, then taps "重试" and plays a second run without input.
 # KES-C-32: field stages open the level-up panel instead; the finger is lifted, a field
@@ -47,7 +47,11 @@ func run():
     view.manual = true
     root.add_child(view)
     flow = view.flow
-    check(flow != null and flow.sim.stage.id == "pine_01" and flow.overlay == "", "opens straight into 1-1")
+    # KES-C-48: the game opens on home; "出战" starts 1-1.
+    check(flow != null and flow.overlay == "home" and flow.home_model().go == "pine_01", "opens on home, 出战 offers 1-1")
+    await process_frame
+    check(view.press(flow.layout("home_go").get_center(), 1) == "go" and flow.sim.stage.id == "pine_01" and flow.overlay == "", "出战 starts 1-1")
+    view.flow.release(1)
     await process_frame
     # Run 1: scripted finger.
     var stats := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0}
@@ -72,7 +76,7 @@ func run():
     check(view.press(Vector2(360, 860), 0) == "blocked", "result panel blocks field presses")
     check(flow.result_buttons().has("next") == (m1.outcome == "victory"), "next stage offered after the 1-1 win")
     check(tap_rect(flow.result_buttons().retry) == "retry", "retry button")
-    check(flow.runs == 2 and flow.overlay == "" and flow.sim.tick_count == 0 and flow.sim.team_hp == flow.sim.max_hp,
+    check(flow.runs == 3 and flow.overlay == "" and flow.sim.tick_count == 0 and flow.sim.team_hp == flow.sim.max_hp,
         "retry restarts 1-1 cleanly")
     check(view.fx.items.is_empty(), "retry clears effects")
     # Run 2: no finger at all (stand still), still has to pick on the wave 2 panel.
@@ -91,7 +95,7 @@ func run():
     await shot("result_2")
     # 1-1 was won in run 1: the map opens 1-2.
     check(tap_rect(flow.result_buttons().map) == "map" and tap_rect(flow.map_model()[1].rect) == "stage:pine_02", "map starts 1-2")
-    check(flow.sim.stage.id == "pine_02" and flow.overlay == "" and flow.sim.tick_count == 0 and flow.runs == 3,
+    check(flow.sim.stage.id == "pine_02" and flow.overlay == "" and flow.sim.tick_count == 0 and flow.runs == 4,
         "1-2 starts cleanly")
     var stats3 := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0}
     var r3: Dictionary = await play(true, stats3)
@@ -104,7 +108,7 @@ func run():
         m3.stage, m3.outcome, m3.reason, m3.time, m3.hp, m3.max_hp, m3.kills, m3.total, m3.gold, m3.xp,
         m3.first_clear_name, stats3.presses, stats3.next_wave])
     await shot("result_3")
-    check(tap_rect(flow.result_buttons().retry) == "retry" and flow.sim.stage.id == "pine_02" and flow.runs == 4,
+    check(tap_rect(flow.result_buttons().retry) == "retry" and flow.sim.stage.id == "pine_02" and flow.runs == 5,
         "retry replays 1-2")
     var stats4 := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0}
     var r4: Dictionary = await play(false, stats4)
@@ -124,7 +128,7 @@ func run():
     check(nodes.map(func(n): return n.id) == ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"], "map lists 1-1 to 1-5 (KES-C-39)")
     check(nodes[0].cleared and nodes[1].cleared and nodes[2].unlocked and not nodes[2].cleared, "1-1 and 1-2 won, 1-3 open")
     check(tap_rect(nodes[2].rect) == "stage:pine_03" and flow.sim.stage.id == "pine_03" and flow.overlay == ""
-        and flow.runs == 5, "map starts 1-3")
+        and flow.runs == 6, "map starts 1-3")
     var stats5 := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0, "trials": 0, "broken": 0}
     var r5: Dictionary = await play(true, stats5)
     var m5: Dictionary = flow.result_model()
@@ -139,7 +143,7 @@ func run():
         m5.stage, m5.outcome, m5.reason, m5.time, m5.hp, m5.max_hp, m5.kills, m5.total, m5.gold, m5.xp,
         m5.first_clear_name, int(m5.stars.clear), int(m5.stars.hp), int(m5.stars.time), stats5.trials, stats5.broken])
     await shot("result_5")
-    check(tap_rect(flow.result_buttons().retry) == "retry" and flow.sim.stage.id == "pine_03" and flow.runs == 6, "retry replays 1-3")
+    check(tap_rect(flow.result_buttons().retry) == "retry" and flow.sim.stage.id == "pine_03" and flow.runs == 7, "retry replays 1-3")
     var stats6 := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0, "trials": 0, "broken": 0}
     var r6: Dictionary = await play(false, stats6)
     var m6: Dictionary = flow.result_model()
@@ -152,7 +156,7 @@ func run():
     check(flow.map_model()[2].cleared and flow.map_model()[2].count == m5.best_count, "map shows the 1-3 best stars")
     await shot("map_2")
     check(tap_rect(flow.map_model()[0].rect) == "stage:pine_01" and flow.sim.stage.id == "pine_01" and flow.overlay == ""
-        and flow.sim.team_hp == flow.sim.max_hp and flow.runs == 7, "map can replay 1-1")
+        and flow.sim.team_hp == flow.sim.max_hp and flow.runs == 8, "map can replay 1-1")
     check(view.draw_count > 0, "view drew frames (%d)" % view.draw_count)
     check(view.layer_log.size() == view.LAYERS.size(), "all layers drawn")
     view.free()
@@ -246,7 +250,7 @@ func play(steer: bool, stats: Dictionary) -> Dictionary:
             await process_frame
         if shots_dir != "" and n in [200, 700, 1300, 2000]:
             await shot("tick_%d" % n)
-            if n == 200 and flow.runs == 1:
+            if n == 200 and flow.runs == 2:
                 # Pause panel picture; pausing does not change the sim, so the run is unchanged.
                 tap(flow.ui.layout.pause)
                 await shot("pause")
