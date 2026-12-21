@@ -817,6 +817,65 @@ class Validation(unittest.TestCase):
         self.assertEqual(set(icons)-{'_default'},ups,'one icon per upgrade')
         for v in icons.values():
             self.assertIn('ui.'+v,packs)
+    def test_impact(self):
+        # KES-C-50 hit feel: data/impact.json (view only). Palette colours, whole art pixels,
+        # bounded hitstop and shake, number sizes on the pixel font grid.
+        m=read('impact'); a=read('pixel_art'); ui=read('ui'); b=read('battle')
+        self.assertEqual(m['schema'],1)
+        pal={c.lstrip('#').lower() for c in json.loads((base/'art'/'pixelart.json').read_text(encoding='utf-8'))['palette']['colors']}
+        h=m['hitstop']
+        self.assertTrue(isinstance(h['on'],bool) and isinstance(h['low_fx'],bool))
+        self.assertTrue(0<h['budget_sec']<=0.25*h['window_sec'],'hitstop is a small share of real time')
+        self.assertTrue(set(h['unbudgeted'])<=set(h['sec']))
+        for k,v in h['sec'].items():
+            self.assertTrue(0<v<=0.25,'%s hitstop is a few frames'%k)
+            if k not in h['unbudgeted']:
+                self.assertLessEqual(v,h['budget_sec'])
+        self.assertTrue(h['sec']['boss_death']>=h['sec']['boss_land']>h['sec']['heavy'])
+        s=m['shake']
+        self.assertTrue(s['max_px']%a['scale']==0 and 0<s['max_px']<=24,'shake in whole art pixels, small')
+        self.assertTrue(0<s['hz']<=60 and s['decay_per_sec']>0 and 0<s['proc_cap']<=0.5)
+        self.assertTrue(all(0<v<=1 for v in s['trauma'].values()))
+        self.assertNotIn('hit',s['trauma'],'normal hits do not shake')
+        self.assertTrue(s['trauma']['boss_death']>=s['trauma']['boss_land']>s['trauma']['heavy'])
+        self.assertTrue(set(s['cooldown_sec'])<=set(s['trauma']))
+        f=m['flash']
+        self.assertTrue(f['white_mod']>f['bright_mod']>1 and 0<f['white_sec']<=ui['fx']['hit_flash_sec'] and len(f['team_mod'])==3)
+        self.assertTrue(set(m['kill']['big'])<=set(b['units']))
+        p=m['particles']
+        self.assertTrue(0<p['busy']<=p['max'] and 0<m['numbers']['busy']<=64)
+        self.assertTrue(0<p['max']<=400 and 0<p['max_rings']<=64 and 0<p['max_stars']<=64 and 0<p['in_danger_alpha']<1)
+        for k,v in p['kinds'].items():
+            self.assertTrue(isinstance(v['size'],int) and 1<=v['size']<=3,'%s: whole art pixels'%k)
+            self.assertTrue(0<v['life'][0]<=v['life'][1]<=1.0 and 0<v['speed'][0]<=v['speed'][1])
+            for c in v['colors']:
+                self.assertIn(c.lower(),pal,'%s colour %s is in kestrel32'%(k,c))
+        self.assertTrue(set(b['units'])<=set(p['unit_colors']))
+        for u,cols in p['unit_colors'].items():
+            for c in cols:
+                self.assertIn(c.lower(),pal,u)
+        rings=dict(p['rings'])
+        for name,burst in p['burst'].items():
+            for k,v in burst.items():
+                if k=='ring':
+                    rings[name+'.ring']=v
+                elif k=='star':
+                    self.assertTrue(isinstance(v['r'],int) and 1<=v['r']<=16 and 0<v['sec']<=0.3)
+                    self.assertIn(v['color'].lower(),pal)
+                else:
+                    self.assertIn(k,p['kinds'],'%s burst uses a known particle kind'%name)
+                    self.assertTrue(isinstance(v,int) and 0<v<=40)
+        for name,r in rings.items():
+            self.assertTrue(0<=r['from']<r['to'] and 0<r['sec']<=1 and isinstance(r['rel'],bool),name)
+            self.assertIn(r['color'].lower(),pal,name)
+        n=m['numbers']
+        grid=ui['font_pixel']
+        for k in ['size','pop_size','heavy_size','crit_size','crit_pop_size','reduced_size']:
+            self.assertEqual(n[k]%grid,0,'number %s on the %d px font grid'%(k,grid))
+        self.assertTrue(n['pop_size']>n['size'] and n['crit_pop_size']>n['crit_size']>=n['size'])
+        self.assertTrue(n['outline_px']%a['scale']==0 and 0<n['fade_from']<1 and n['hop_sec']+n['rebound_sec']<ui['fx']['number_sec'])
+        for c in n['colors'].values():
+            self.assertIn(c.lower(),pal)
     def test_upgrades(self):
         # KES-C-32 in-run upgrades: pool size, levels, evolved forms, texts, offer and panel layout.
         import re

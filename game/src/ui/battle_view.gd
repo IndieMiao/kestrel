@@ -31,6 +31,14 @@ extends Node2D
 # (pause panel) skips the decorative effects and screen flashes; warnings, ranges and landing
 # marks always draw, and an effect over a live warning is dimmed. Telegraph outlines get a
 # dark under-stroke so they read over bright effects.
+# KES-C-50 hit feel (src/ui/impact.gd, data/impact.json): hitstop (tick() skips the sim for a
+# few frames, budgeted), screen shake of the whole field in whole art pixels (the bars and
+# panels stay put), a white-then-bright hit flash on enemies and a red tint on the heroes when
+# the squad is hit, pixel sparks / debris / embers / dust and shockwave rings
+# (pixel_sparks.gd) and damage numbers that pop, hop, rebound and fade (dark shadow or outline).
+# Low effects mode draws no shake, particles, rings, flashes or other geometric decoration
+# (roar rings, the boss death rings, the shield ring, blast fills, fire flicker); warnings,
+# ranges, landing outlines and numbers stay.
 # KES-C-48: the game opens on the home screen (home_at_start; tests that want a battle at once
 # turn it off), drawn with the same background, cards, slots and buttons; 设置 is a panel over
 # it. Music follows the screen (KES-C-49, sfx.music_scene): the stage or boss track in a
@@ -46,6 +54,7 @@ const HeroSprites = preload("res://src/ui/hero_sprites.gd")
 const PixelArt = preload("res://src/ui/pixel_art.gd")
 const MobSprites = preload("res://src/ui/mob_sprites.gd")
 const PixelFx = preload("res://src/ui/pixel_fx.gd")
+const Impact = preload("res://src/ui/impact.gd")
 const BattleSimRef = preload("res://src/battle/battle_sim.gd")   # in_danger for any warning shape
 const Upgrades = preload("res://src/battle/upgrades.gd")
 
@@ -64,7 +73,10 @@ const C_FRIEND := Color("1d3f8f")
 const C_RIVET := Color("4fb3ff")
 const C_STAR := Color("ffd166")
 const DECOR_STROKES := ["slash", "ray", "spark", "chain", "puff", "coin", "up_bounce", "up_pierce", "up_chain",
-    "up_thorns", "up_spirit", "up_frost", "up_pulse"]
+    "up_thorns", "up_spirit", "up_frost", "up_pulse", "shield"]
+# KES-C-50: layers drawn with the screen shake (the field); hud and overlay never move.
+const SHAKEN := ["ground", "decals", "rally_circle", "danger_fill", "warn_stripes", "units", "skills",
+    "warn_outline", "numbers"]
 const C_GO := Color("2f6a3f")        # primary / affordable button
 const C_OFF := Color("2a3646")       # unaffordable button
 const C_INK := Color("140c1c")       # kestrel32 darkest: pixel outlines and bars
@@ -99,6 +111,17 @@ var pixel_art_path: String = PixelArt.CONFIG_PATH       # KES-C-37, likewise
 var art                        # PixelArt
 var mob_sprites                # MobSprites
 var pfx                        # PixelFx
+var impact                     # KES-C-50 Impact: hitstop, shake, flashes, particles
+var impact_path: String = Impact.CONFIG_PATH
+var hitstop_on := false        # set in _ready: on in the game, off for manual (headless) tests unless they ask
+var held_frames := 0           # frames the hitstop held the battle (tests)
+var sparks_drawn := 0          # KES-C-50 particles and rings drawn in the last frame (tests)
+var sparks_dimmed := 0         # ... of which over a live enemy warning, dimmed
+var decor_drawn := 0           # geometric decoration drawn in the last frame (low effects: 0)
+var _shake := Vector2.ZERO     # field offset this frame
+var last_events: Array = []    # sim events of the last tick() (evidence tools)
+var _num := {}                 # KES-C-50 number style (impact.json numbers, parsed once)
+var _busy_numbers := false     # more than numbers.busy on screen this frame
 var font_grid := 0             # pixel font grid (ui.json font_pixel); text sizes snap to it
 var fx_drawn := 0              # decorative pixel effects drawn in the last frame (tests)
 var fx_dimmed := 0             # ... of which over a live enemy warning, dimmed
@@ -131,6 +154,10 @@ func _ready():
     mob_sprites = MobSprites.new(art, flow.sim.hz)
     mob_sprites.observe(flow.sim, [])
     pfx = PixelFx.new(art, flow.sim.hz)
+    impact = Impact.new(Impact.load_config(impact_path), art.scale, flow.sim.hz)
+    fx.heavy_tags = impact.cfg.heavy_tags
+    _num = _number_style()
+    hitstop_on = bool(impact.cfg.hitstop.on) and not manual
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     for i in range(int(sfx.cfg.voices)):
         var v := AudioStreamPlayer.new()
@@ -160,8 +187,16 @@ func _process(_delta):
     queue_redraw()
 
 func tick(delta: float):
+    # KES-C-50: real-time clock for the shake; a hitstop holds the battle (not the finger).
+    impact.update(delta, _feel_live())
+    last_events = []
+    if hitstop_on and flow.overlay == "" and impact.take_hold(delta):
+        held_frames += 1
+        return
     var ev: Array = flow.advance(delta)
+    last_events = ev
     pfx.consume(flow.sim, ev, fx.last_pos)
+    impact.consume(flow.sim, ev, fx.last_pos, flow.low_fx)
     fx.consume(flow.sim, ev)
     sprites.observe(flow.sim, ev, delta)
     mob_sprites.observe(flow.sim, ev)
@@ -199,6 +234,7 @@ func press(p: Vector2, id: int) -> String:
     if flow.runs != runs:
         fx.clear()
         pfx.clear()
+        impact.clear()
         sfx.clear()
         _still_ticks = 0
     if what == "sfx" and not flow.sfx_on:
@@ -308,6 +344,13 @@ func _notification(what):
         flow.back()
 
 # ---- drawing helpers ----
+
+# KES-C-50: transforms keep the field's shake offset.
+func _xf(c: Vector2, k: Vector2):
+    draw_set_transform(c + _shake, 0, k)
+
+func _xf0():
+    draw_set_transform(_shake)
 
 func scr(p: Vector2) -> Vector2:
     return Ground.to_screen(_cfg, p)
@@ -494,9 +537,9 @@ func portrait(c: Vector2, id: String, k := 0) -> bool:
     return true
 
 func shadow(f: Vector2, r: float, col := Color(0, 0, 0, 0.3)):
-    draw_set_transform(f, 0, Vector2(1, 0.5))
+    _xf(f, Vector2(1, 0.5))
     draw_circle(Vector2.ZERO, r, col)
-    draw_set_transform(Vector2.ZERO)
+    _xf0()
 
 func closed(poly: PackedVector2Array) -> PackedVector2Array:
     var out := poly.duplicate()
@@ -524,16 +567,34 @@ func _draw():
     draw_count += 1
     layer_log.clear()
     ui_boxes.clear()
+    decor_drawn = 0
+    var shake: Vector2 = impact.shake(flow.low_fx) if _feel_live() else Vector2.ZERO
     for l in LAYERS:
         layer_log.append(l)
         if l == "overlay":
             ui_overlay_from = ui_boxes.size()
+        _shake = shake if SHAKEN.has(l) else Vector2.ZERO
+        draw_set_transform(_shake)
         call("_layer_" + l)
+    _shake = Vector2.ZERO
+    draw_set_transform(Vector2.ZERO)
 
 func _layer_ground():
     var field: Rect2 = flow.layout("field")
     # KES-C-37: the stage's pixel background covers the whole view at the art scale
     # (240x427 x3); the bars draw over its top and bottom.
+    if _shake != Vector2.ZERO:
+        # KES-C-50: the edge the shaken background leaves open is the darkest palette colour.
+        # Only the strips the offset opens (a full-screen fill costs fill rate on every frame).
+        var o := -_shake
+        if _shake.x > 0:
+            draw_rect(Rect2(o, Vector2(_shake.x, 1280)), C_INK)
+        elif _shake.x < 0:
+            draw_rect(Rect2(o + Vector2(720 + _shake.x, 0), Vector2(-_shake.x, 1280)), C_INK)
+        if _shake.y > 0:
+            draw_rect(Rect2(o, Vector2(720, _shake.y)), C_INK)
+        elif _shake.y < 0:
+            draw_rect(Rect2(o + Vector2(0, 1280 + _shake.y), Vector2(720, -_shake.y)), C_INK)
     if art.draw(self, art.stage_bg(str(flow.sim.stage.id)), Vector2.ZERO):
         return
     draw_rect(field, C_GRASS)
@@ -579,7 +640,7 @@ func _layer_rally_circle():
     var c := scr(sim.center)
     var dim: float = float(flow.ui.fx.circle_dim_alpha) if _still_ticks >= sim.ticks(flow.ui.fx.circle_dim_after_sec) else 1.0
     var r: float = sim.cfg.radius
-    draw_set_transform(c, 0, Vector2(1, sim.cfg.y_scale))
+    _xf(c, Vector2(1, sim.cfg.y_scale))
     draw_circle(Vector2.ZERO, r, Color(0.1, 1, 0.78, 0.15 * dim))
     draw_arc(Vector2.ZERO, r, 0, TAU, 96, Color(C_MINT, dim), 3, true)
     for k in range(4):
@@ -587,7 +648,7 @@ func _layer_rally_circle():
         draw_line(d * (r - 12), d * (r + 12), Color(C_MINT, dim), 4)
     if not sim.mods.get("moving", {}).is_empty() and sim.rally_moving():
         draw_arc(Vector2.ZERO, r + 10, 0, TAU, 96, Color("f2c84b"), 3, true)
-    draw_set_transform(Vector2.ZERO)
+    _xf0()
     if flow.input.pointer != RallyInput.NONE:
         if sim.goal.distance_to(sim.center) > sim.cfg.goal_line_min:
             draw_dashed_line(c, scr(sim.goal), Color(C_MINT, 0.9), 3, 10)
@@ -690,10 +751,10 @@ func _draw_rivet_zones():
             if r.broken:
                 continue
             var c := scr(r.p)
-            draw_set_transform(c, 0, Vector2(1, flow.sim.cfg.y_scale))
+            _xf(c, Vector2(1, flow.sim.cfg.y_scale))
             draw_circle(Vector2.ZERO, m.trial.radius, Color(C_RIVET, 0.18))
             draw_arc(Vector2.ZERO, m.trial.radius, 0, TAU, 48, Color(C_RIVET, 0.9), 3, true)
-            draw_set_transform(Vector2.ZERO)
+            _xf0()
 
 # Rivet bodies with the hold progress ring, drawn over the units.
 func _draw_rivets():
@@ -722,12 +783,12 @@ func _draw_hero(h: Dictionary):
     if not (sprite and sprites.baked_shadow(id)):
         shadow(f, 20)
     if flow.input.pointer != RallyInput.NONE or (sprite and h.returning):
-        draw_set_transform(f, 0, Vector2(1, 0.5))
+        _xf(f, Vector2(1, 0.5))
         draw_arc(Vector2.ZERO, 22, 0, TAU, 32, Color("ffc768") if sprite and h.returning else Color(1, 1, 1, 0.85), 2)
-        draw_set_transform(Vector2.ZERO)
+        _xf0()
     if sprite:
         var d: Dictionary = sprites.draw_info(sim, h, f)
-        draw_texture_rect_region(d.texture, d.rect, d.region)
+        draw_texture_rect_region(d.texture, d.rect, d.region, impact.team_mod(sim.tick_count))
         return
     var b := f + Vector2(0, -24)
     draw_circle(b, 24, Color("ffc768") if h.returning else Color("d8eeff"))
@@ -807,7 +868,7 @@ func _draw_mob(m: Dictionary, alpha: float):
             if m.has("phase"):
                 # KES-C-31 kit boss: body colour per phase; red rings while it roars.
                 body = Color(_phase_color(int(m.phase)), alpha)
-                if m.roar > 0:
+                if m.roar > 0 and not flow.low_fx:
                     for k in range(3):
                         var rr: float = 40.0 + fmod(sim.tick_count * 3.0 + k * 30.0, 90.0)
                         draw_arc(b, rr, 0, TAU, 40, Color(1, 0.3, 0.2, 1.0 - (rr - 40.0) / 90.0), 4)
@@ -864,14 +925,16 @@ func _draw_mob_sprite(m: Dictionary, alpha: float):
     var boss: bool = u.has("trial") or m.has("phase")
     shadow(f, 40.0 if boss else 20.0, Color(0, 0, 0, 0.3 * alpha))
     var b := f + Vector2(0, -84 if boss else -40)
-    if m.has("phase") and m.roar > 0:
+    if m.has("phase") and m.roar > 0 and not flow.low_fx:
         for k in range(3):
             var rr: float = 60.0 + fmod(sim.tick_count * 3.0 + k * 30.0, 90.0)
             draw_arc(b, rr, 0, TAU, 40, Color(1, 0.3, 0.2, 1.0 - (rr - 60.0) / 90.0), 4)
     var d: Dictionary = mob_sprites.draw_info(sim, m, f)
     var mod := Color(1, 1, 1, alpha)
     if fx.flashing(m.id, sim.tick_count):
-        mod = Color(1.7, 1.7, 1.7, alpha)
+        # KES-C-50: white for the first frames of a hit, then bright until the flash ends.
+        var w: float = impact.flash_mod(int(fx.flash[m.id]), sim.tick_count)
+        mod = Color(w, w, w, alpha)
     elif int(m.get("frozen", 0)) > 0:
         mod = Color(0.62, 0.86, 1.4, alpha)
     elif m.has("phase") and int(m.phase) > 0:
@@ -921,6 +984,11 @@ func _draw_mob_sprite(m: Dictionary, alpha: float):
 # KES-C-52: the clock one-shot effects (bursts, swings, numbers, flashes) play on: the sim tick,
 # plus real time once the battle has ended, so they finish while the team falls instead of
 # freezing over it. The same clock the hero sprites use for their down animation.
+# KES-C-50: shake and particles run while fighting and through the KES-C-52 wipe delay
+# ("falling", the squad's fall before the result); every other panel stops them.
+func _feel_live() -> bool:
+    return flow.overlay == "" or flow.overlay == "falling"
+
 func fx_now() -> int:
     return sprites.now_tick(flow.sim)
 
@@ -929,9 +997,9 @@ func _layer_skills():
     var now: int = fx_now()
     for e in sim.effects:
         var c := scr(e.center)
-        draw_set_transform(c, 0, Vector2(1, sim.cfg.y_scale))
+        _xf(c, Vector2(1, sim.cfg.y_scale))
         draw_arc(Vector2.ZERO, e.radius, 0, TAU, 64, Color(1, 0.62, 0.2, 0.75), 2, true)
-        draw_set_transform(Vector2.ZERO)
+        _xf0()
         if e.kind == "bomb" or e.kind == "bounce_bomb":
             # KES-C-37: the bomb sprite with its fuse spark.
             if art.draw_center(self, "proj.bomb", c + Vector2(0, -18)):
@@ -952,6 +1020,7 @@ func _layer_skills():
     _draw_rivets()
     _upgrade_state()
     _pixel_fx()
+    _sparks()
     for it in fx.items:
         # KES-C-37: low effects also drops the decorative strokes (swings, rays, sparks, chains,
         # puffs, coins, upgrade trails); ranges and landing rings (blasts, nova, shield, lash) stay.
@@ -969,14 +1038,16 @@ func _layer_skills():
                 var c := scr(it.pos)
                 var rr: float = float(it.radius) * (0.3 + 0.7 * a)
                 var col := Color(1, 0.55, 0.15) if it.kind == "up_blast" else Color(1, 0.4, 0.1)
-                draw_set_transform(c, 0, Vector2(1, sim.cfg.y_scale))
-                draw_circle(Vector2.ZERO, rr, Color(col, 0.3 * (1 - a)))
+                _xf(c, Vector2(1, sim.cfg.y_scale))
+                if not flow.low_fx:
+                    draw_circle(Vector2.ZERO, rr, Color(col, 0.3 * (1 - a)))
+                    decor_drawn += 1
                 draw_arc(Vector2.ZERO, rr, 0, TAU, 40, Color(1, 0.85, 0.4, 1 - a), 3)
-                draw_set_transform(Vector2.ZERO)
+                _xf0()
             "up_nova":
-                draw_set_transform(scr(it.pos), 0, Vector2(1, sim.cfg.y_scale))
+                _xf(scr(it.pos), Vector2(1, sim.cfg.y_scale))
                 draw_arc(Vector2.ZERO, float(it.radius) * (0.2 + 0.8 * a), 0, TAU, 64, Color(1, 0.95, 0.65, 1 - a), 6)
-                draw_set_transform(Vector2.ZERO)
+                _xf0()
             "up_chain":
                 for k in range(it.points.size() - 1):
                     _zigzag(scr(it.points[k]) + Vector2(0, -22), scr(it.points[k + 1]) + Vector2(0, -20), Color(0.62, 0.92, 1, 1 - a))
@@ -1003,13 +1074,20 @@ func _layer_skills():
                 draw_arc(c, 60 + 20 * a, 0, TAU, 48, Color(0.75, 0.9, 1, 1 - a), 4)
             "blast":
                 var c := scr(it.pos)
-                draw_set_transform(c, 0, Vector2(1, sim.cfg.y_scale))
-                draw_circle(Vector2.ZERO, it.radius * (0.4 + 0.6 * a), Color(1, 0.7, 0.25, 0.35 * (1 - a)))
+                _xf(c, Vector2(1, sim.cfg.y_scale))
+                if not flow.low_fx:
+                    draw_circle(Vector2.ZERO, it.radius * (0.4 + 0.6 * a), Color(1, 0.7, 0.25, 0.35 * (1 - a)))
+                    decor_drawn += 1
                 draw_arc(Vector2.ZERO, it.radius * (0.4 + 0.6 * a), 0, TAU, 48, Color(1, 0.85, 0.4, 1 - a), 4)
-                draw_set_transform(Vector2.ZERO)
+                _xf0()
             "lash":
-                draw_colored_polygon(Shapes.lane(_cfg, it.from, it.to, it.half_width * (1.0 - 0.5 * a)),
-                    Color(1, 0.55, 0.3, 0.55 * (1 - a)))
+                # KES-C-50 low effects: the swept lane as an outline only.
+                var lane := Shapes.lane(_cfg, it.from, it.to, it.half_width * (1.0 - 0.5 * a))
+                if flow.low_fx:
+                    draw_polyline(closed(lane), Color(1, 0.55, 0.3, 1 - a), 3)
+                else:
+                    draw_colored_polygon(lane, Color(1, 0.55, 0.3, 0.55 * (1 - a)))
+                    decor_drawn += 1
             "puff":
                 var p := scr(it.pos) + Vector2(0, -20)
                 draw_circle(p, 14 + 22 * a, Color(0.85, 0.85, 0.85, 0.5 * (1 - a)))
@@ -1044,6 +1122,104 @@ func _pixel_fx():
             fx_drawn += 1
             _fx_rects.append(Rect2(at - art.items[it.id].anchor * it.s, Vector2(art.size(it.id)) * it.s))
 
+# KES-C-50 pixel particles and shockwave rings (impact.gd); none in low effects mode. Squares
+# of whole art pixels on the art-pixel grid; over a live enemy warning they are dimmed.
+func _sparks():
+    sparks_drawn = 0
+    sparks_dimmed = 0
+    if flow.low_fx:
+        return
+    var sim = flow.sim
+    var k := float(art.scale)
+    var ps = impact.sparks
+    if ps.items.is_empty() and ps.rings.is_empty() and ps.stars.is_empty():
+        return
+    var tells: Array = sim.warnings().filter(func(w): return w.shape != "spawn")
+    var boxes: Array = []
+    for w in tells:
+        boxes.append(_tell_box(w).grow(k))
+    var dim := float(impact.cfg.particles.in_danger_alpha)
+    for it in ps.rings:
+        var t: float = impact.clock - float(it.t0)
+        if t < 0.0 or t >= float(it.life):
+            continue
+        var ra: Vector2 = ps.ring_at(it, t)
+        var a: float = ra.y * (dim if _in_tells(it.p, tells, boxes, scr(it.p)) else 1.0)
+        var c := scr(it.p)
+        var n := clampi(int(ra.x * 0.25), 16, 48)
+        var pts := PackedVector2Array()
+        for i in range(n + 1):
+            var ang := TAU * i / n
+            pts.append(ps.snap(c + Vector2(cos(ang) * ra.x, sin(ang) * ra.x * sim.cfg.y_scale)))
+        draw_polyline(pts, Color(it.c, a), k * int(it.w))
+        if int(it.w) > 1 and ra.x > 2 * k:
+            # inner white edge for the wide rings: two layers
+            for i in range(n + 1):
+                var ang := TAU * i / n
+                pts[i] = ps.snap(c + Vector2(cos(ang) * (ra.x - k * 2), sin(ang) * (ra.x - k * 2) * sim.cfg.y_scale))
+            draw_polyline(pts, Color(1, 1, 1, a * 0.7), k)
+        sparks_drawn += 1
+    for it in ps.stars:
+        var t: float = impact.clock - float(it.t0)
+        if t < 0.0 or t >= float(it.life):
+            continue
+        var r: int = ps.star_at(it, t)
+        if r <= 0:
+            continue
+        var a: float = dim if _in_tells(it.p, tells, boxes, scr(it.p)) else 1.0
+        var c: Vector2 = ps.snap(scr(it.p) + Vector2(0, it.dy))
+        var arm := Color(it.c, a)
+        # Cross arms in the tier colour, a short diagonal X, a white core: all whole art pixels.
+        draw_rect(Rect2(c - Vector2(r * k, 0), Vector2((2 * r + 1) * k, k)), arm)
+        draw_rect(Rect2(c - Vector2(0, r * k), Vector2(k, (2 * r + 1) * k)), arm)
+        if r >= 4:
+            # big stars: a short diagonal X too
+            var dg := (r / 2) * k
+            draw_rect(Rect2(c + Vector2(-dg, -dg), Vector2(k, k)), arm)
+            draw_rect(Rect2(c + Vector2(dg, -dg), Vector2(k, k)), arm)
+            draw_rect(Rect2(c + Vector2(-dg, dg), Vector2(k, k)), arm)
+            draw_rect(Rect2(c + Vector2(dg, dg), Vector2(k, k)), arm)
+        draw_rect(Rect2(c - Vector2(k, k), Vector2(3 * k, 3 * k)), Color(1, 1, 1, a))
+        sparks_drawn += 1
+    var clock: float = impact.clock
+    var any_tell := not tells.is_empty()
+    for it in ps.items:
+        var t: float = clock - float(it.t0)
+        if t < 0.0 or t >= float(it.life):
+            continue
+        var base: Vector2 = scr(it.p)
+        var off: Vector2 = ps.offset_at(it, t)
+        var a: float = ps.alpha_at(it, t)
+        if any_tell and _in_tells(it.p, tells, boxes, base):
+            a = minf(a, dim)
+            sparks_dimmed += 1
+        var sz := k * int(it.s)
+        var q: Vector2 = ps.snap(base + off)
+        draw_rect(Rect2(q, Vector2(sz, sz)), Color(it.c, a))
+        if it.trail:
+            var back: Vector2 = ps.snap(base + ps.offset_at(it, maxf(0.0, t - 0.03)))
+            if back != q:
+                draw_rect(Rect2(back, Vector2(sz, sz)), Color(it.c, a * 0.5))
+        sparks_drawn += 1
+
+# Screen bounding box of a warning from its shape numbers (no polygon built).
+func _tell_box(w: Dictionary) -> Rect2:
+    match str(w.shape):
+        "circle":
+            var c := scr(w.center)
+            var r := Vector2(float(w.radius), float(w.radius) * float(_cfg.y_scale))
+            return Rect2(c - r, r * 2.0)
+        "line":
+            var hw := float(w.half_width)
+            return Rect2(scr(w.from), Vector2.ZERO).expand(scr(w.to)).grow(hw)
+    return Rect2(-Vector2.ONE * 4096, Vector2.ONE * 8192)
+
+func _in_tells(p: Vector2, tells: Array, boxes: Array, at: Vector2) -> bool:
+    for i in range(tells.size()):
+        if boxes[i].has_point(at) and BattleSimRef.in_danger(tells[i], p):
+            return true
+    return false
+
 # KES-C-32 fire patches lie on the ground: under the rally circle and every enemy telegraph.
 func _upgrade_ground():
     var sim = flow.sim
@@ -1052,11 +1228,14 @@ func _upgrade_ground():
     var now: int = sim.tick_count
     var burn_f: int = art.frame_at("fx.burn", now / float(sim.hz)) if art.has("fx.burn") else -1
     for b in sim.up.burns:
-        draw_set_transform(scr(b.p), 0, Vector2(1, sim.cfg.y_scale))
-        var flick := 0.85 + 0.15 * sin(now * 0.5 + b.p.x)
-        draw_circle(Vector2.ZERO, float(b.radius) * flick, Color(1, 0.35, 0.08, 0.16))
+        _xf(scr(b.p), Vector2(1, sim.cfg.y_scale))
+        # KES-C-50 low effects: the patch range as a still ring, no fill or flicker.
+        var flick := 1.0 if flow.low_fx else 0.85 + 0.15 * sin(now * 0.5 + b.p.x)
+        if not flow.low_fx:
+            draw_circle(Vector2.ZERO, float(b.radius) * flick, Color(1, 0.35, 0.08, 0.16))
+            decor_drawn += 1
         draw_arc(Vector2.ZERO, float(b.radius) * flick, 0, TAU, 32, Color(1, 0.6, 0.2, 0.5), 2)
-        draw_set_transform(Vector2.ZERO)
+        _xf0()
         if burn_f >= 0 and not flow.low_fx:
             # KES-C-37: pixel flames in the patch (decoration: low effects keeps the ring).
             var c := scr(b.p)
@@ -1073,10 +1252,10 @@ func _upgrade_state():
     for x in sim.up.meteors:
         var t := clampf(float(now - int(x.start)) / maxf(1.0, int(x.land) - int(x.start)), 0.0, 1.0)
         var c := scr(x.p)
-        draw_set_transform(c, 0, Vector2(1, sim.cfg.y_scale))
+        _xf(c, Vector2(1, sim.cfg.y_scale))
         draw_arc(Vector2.ZERO, float(x.radius), 0, TAU, 40, Color(1, 0.6, 0.15, 0.9), 3)
         draw_circle(Vector2.ZERO, float(x.radius) * t, Color(1, 0.55, 0.1, 0.18))
-        draw_set_transform(Vector2.ZERO)
+        _xf0()
         draw_circle(c + Vector2(0, -260 * (1.0 - t) - 20), 14, Color(1, 0.7, 0.3))
     var spin := Vector2.RIGHT.rotated(now * 0.5)
     for p in Upgrades.blades(sim):
@@ -1118,9 +1297,9 @@ func _layer_warn_outline():
     for w in flow.sim.warnings():
         if w.shape == "spawn":
             var c := scr(w.center)
-            draw_set_transform(c, 0, Vector2(1, flow.sim.cfg.y_scale))
+            _xf(c, Vector2(1, flow.sim.cfg.y_scale))
             draw_arc(Vector2.ZERO, 30, 0, TAU * warn_progress(w), 32, Color("ffd166"), 4)
-            draw_set_transform(Vector2.ZERO)
+            _xf0()
             label(c + Vector2(-5, -36), "!", 28, Color("ffd166"))
             continue
         if w.shape == "circle" and w.has("from"):
@@ -1139,15 +1318,17 @@ func _layer_warn_outline():
 
 func _layer_numbers():
     var now: int = fx_now()
+    var count := 0
+    for it in fx.items:
+        if it.kind == "number":
+            count += 1
+    _busy_numbers = count > int(_num.busy)
     for it in fx.items:
         var a := BattleFx.age(it, now)
         var rise := Vector2(0, -50 - 40 * a)
         match it.kind:
             "number":
-                var col := Color(0.8, 0.8, 0.8, 1 - a) if it.reduced else Color(1, 1, 1, 1 - a)
-                if it.get("crit", false):
-                    col = Color(1, 0.85, 0.25, 1 - a)
-                label(scr(it.pos) + rise + Vector2(-12, 0), str(it.amount), 34 if it.get("crit", false) else (22 if it.reduced else 26), col)
+                _number(it, now)
             "banner":
                 label(scr(it.pos) + Vector2(-80, -150 - 30 * a), it.text, 34 if it.evolve else 28, Color(Color(it.color), 1 - a * 0.7))
             "text":
@@ -1156,6 +1337,79 @@ func _layer_numbers():
                 label(scr(it.pos) + Vector2(10, -40 - 40 * a), it.text, 20, Color(1, 0.85, 0.3, 1 - a))
             "team_hit":
                 label(scr(it.pos) + Vector2(-20, -90 - 30 * a), it.text, 30, Color(1, 0.3, 0.25, 1 - a))
+
+# KES-C-50 damage number: pops large for pop_sec (again when a hit merges into it), hops up
+# and rebounds once while drifting to its side, then rises slowly and fades; whole art pixels,
+# a dark drop shadow, a full dark outline on heavy and crit numbers (dark red for crits, which
+# also get a suffix). Sizes from impact.json numbers. With more than numbers.busy numbers on
+# screen the normal ones drop their shadow (fill rate on a full screen).
+func _number(it: Dictionary, now: int):
+    var n: Dictionary = _num
+    var hz := float(flow.sim.hz)
+    var t := float(now - int(it.t0)) / hz
+    var tb := float(now - int(it.get("bump", it.t0))) / hz
+    var crit: bool = it.get("crit", false)
+    var heavy: bool = it.get("heavy", false)
+    var pop: bool = tb < n.pop_sec
+    var size: int = n.size
+    var col: Color = n.normal
+    if crit:
+        size = n.crit_pop_size if pop else n.crit_size
+        col = n.crit
+    elif it.reduced:
+        size = n.reduced_size
+        col = n.reduced
+    elif heavy:
+        size = n.pop_size if pop else n.heavy_size
+        col = n.heavy
+    elif pop:
+        size = n.pop_size
+    var hop: float = n.hop_sec
+    var reb: float = n.rebound_sec
+    var h := 0.0
+    if t < hop:
+        var u := t / hop
+        h = n.hop_px * 4.0 * u * (1.0 - u)
+    elif t < hop + reb:
+        var u := (t - hop) / reb
+        h = n.hop_px * n.rebound * 4.0 * u * (1.0 - u)
+    var life := maxf(0.001, float(it.dur) / hz)
+    var rest := clampf((t - hop - reb) / maxf(0.001, life - hop - reb), 0.0, 1.0)
+    var drift: Array = n.drift_px
+    var dx := float(drift[int(it.get("seq", 0)) % drift.size()]) * clampf(t / hop, 0.0, 1.0)
+    var u_life := clampf(t / life, 0.0, 1.0)
+    var fade_from: float = n.fade_from
+    var a := 1.0 if u_life < fade_from else clampf(1.0 - (u_life - fade_from) / (1.0 - fade_from), 0.0, 1.0)
+    var text: String = str(it.amount) + (n.crit_suffix if crit else "")
+    var px_size := fs(size)
+    # Width cached on the item until its text or size changes (shaping is the costly part).
+    var key := "%s@%d" % [text, px_size]
+    if it.get("_wk", "") != key:
+        it._wk = key
+        it._w = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px_size).x
+    var k := float(art.scale)
+    var base := scr(it.pos) + Vector2(dx - float(it._w) * 0.5, -50.0 - h - n.rise_px * rest)
+    base = Vector2(roundf(base.x / k) * k, roundf(base.y / k) * k)
+    var ink := Color(n.crit_outline if crit else n.outline, a)
+    # Crit and heavy numbers: a full one-art-pixel outline; the many normal ones: a drop shadow
+    # only (each pass is one more string per number on a full screen).
+    for d in (n.ring if crit or heavy else ([] if _busy_numbers else n.shadow)):
+        draw_string(font, base + d, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px_size, ink)
+    draw_string(font, base, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px_size, Color(col, a))
+
+# impact.json numbers, parsed once (colours, floats, the outline offsets).
+func _number_style() -> Dictionary:
+    var n: Dictionary = impact.cfg.numbers
+    var o := float(n.outline_px)
+    var d := {"ring": [Vector2(-o, 0), Vector2(o, 0), Vector2(0, -o), Vector2(0, o), Vector2(o, o)], "shadow": [Vector2(o, o)],
+        "drift_px": n.drift_px, "crit_suffix": str(n.crit_suffix)}
+    for key in ["busy", "size", "pop_size", "heavy_size", "crit_size", "crit_pop_size", "reduced_size"]:
+        d[key] = int(n[key])
+    for key in ["pop_sec", "hop_px", "hop_sec", "rebound", "rebound_sec", "rise_px", "fade_from"]:
+        d[key] = float(n[key])
+    for key in n.colors:
+        d[key] = Color(str(n.colors[key]))
+    return d
 
 func _layer_hud():
     var h: Dictionary = flow.hud()
@@ -1355,15 +1609,11 @@ func _draw_boss_death(d: Dictionary):
     var sim = flow.sim
     var k := clampf(float(sim.tick_count - d.start_tick) / maxf(1.0, d.end_tick - d.start_tick), 0.0, 1.0)
     var f := scr(d.p)
-    for i in range(3):
-        var rk := clampf(k * 1.6 - i * 0.25, 0.0, 1.0)
-        if rk > 0.0 and rk < 1.0:
-            draw_set_transform(f, 0, Vector2(1, sim.cfg.y_scale))
-            draw_arc(Vector2.ZERO, 40 + 320 * rk, 0, TAU, 64, Color(1, 0.85, 0.4, 1.0 - rk), 6, true)
-            draw_set_transform(Vector2.ZERO)
+    # KES-C-50: the rings and debris are pixel rings and chunks now (impact.gd boss_death);
+    # low effects keeps only the boss sinking.
     var sink := clampf((k - 0.35) / 0.65, 0.0, 1.0)
     var alpha := 1.0 - sink
-    var white: bool = k < 0.35 and int(sim.tick_count / 4.0) % 2 == 0
+    var white: bool = k < 0.35 and int(sim.tick_count / 4.0) % 2 == 0 and not flow.low_fx
     var unit := str(d.get("unit", "ogre"))
     if mob_sprites.has(unit):
         # KES-C-37: the boss plays its down animation (whole pixels, no squash) and fades.
@@ -1374,15 +1624,10 @@ func _draw_boss_death(d: Dictionary):
     else:
         var b := f + Vector2(0, -36 + 36 * sink)
         var body := Color.WHITE if white else Color(_phase_color(int(d.phase)), alpha)
-        draw_set_transform(b, 0, Vector2(1.0 + 0.3 * sink, 1.0 - 0.7 * sink))
+        _xf(b, Vector2(1.0 + 0.3 * sink, 1.0 - 0.7 * sink))
         draw_circle(Vector2.ZERO, 38, Color(0.55, 0.08, 0.08, alpha))
         draw_circle(Vector2.ZERO, 33, body)
-        draw_set_transform(Vector2.ZERO)
-    for i in range(10):
-        var ang := TAU * i / 10.0 + 0.3
-        var dist := 30.0 + 200.0 * k
-        var p := f + Vector2(cos(ang) * dist, sin(ang) * dist * sim.cfg.y_scale - 60.0 * sin(PI * k))
-        draw_rect(Rect2((p - Vector2(6, 6)).round(), Vector2(12, 12)), Color(0.45, 0.3, 0.2, 1.0 - k))
+        _xf0()
 
 func _avatar(c: Vector2, r: float, a: Dictionary):
     draw_circle(c, r + 8, Color("1a2f47"))
