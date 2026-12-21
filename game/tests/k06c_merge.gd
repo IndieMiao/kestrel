@@ -280,7 +280,7 @@ func test_workshop_screen():
     check(f.press(f.layout("result_grow").get_center(), 0) == "grow", "result: 成长")
     var gm: Dictionary = f.grow_model()
     check(gm.gear[0].name == "锋刃·白" and gm.slots[0].name == "锋刃·白", "growth screen: white 锋刃 in the slot")
-    check(f.press(f.layout("grow_workshop").get_center(), 0) == "workshop" and f.overlay == "workshop", "成长: 工坊 opens the workshop")
+    check(f.press(f.layout("grow_ws").get_center(), 0) == "workshop" and f.overlay == "workshop", "成长: 工坊 opens the workshop")
     var m: Dictionary = f.workshop_model()
     check(m.cells.size() == 20 and m.cells[0].name == "锋刃·白" and m.cells[0].count == 3 and m.cells[0].mergeable and m.cells[0].equipped, "grid: 3 white 锋刃, mergeable, equipped")
     check(m.info == "锻材 10" and m.qualities == ["白", "绿", "蓝", "紫", "金"], "workshop info %s" % m.info)

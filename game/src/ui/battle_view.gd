@@ -56,8 +56,8 @@ var _still_ticks := 0
 var _last_center := Vector2.INF
 var _voice := 0
 var _result_cued := 0          # flow.runs whose result cue has played
-var _tavern_view = null        # K07 dev tavern drawer, loaded on first use
-const TAVERN_VIEW_PATH := "res://src/dev/tavern_view.gd"
+const TavernView = preload("res://src/ui/tavern_view.gd")
+var _tavern_view = TavernView.new()   # K07 / K07b tavern drawer (formal and dev test pool)
 
 func _ready():
     flow = BattleFlow.new({}, {}, settings_path, save_dir)
@@ -756,6 +756,13 @@ func _result_panel():
         lines[0] += " · " + flow.text("xp") % m.xp
     if m.first_clear_name != "":
         lines.append(flow.text("first_clear") % m.first_clear_name)
+    # K07b: recruitment tickets join the first clear line, or get their own.
+    if m.tickets > 0:
+        var tk: String = flow.text("tickets_gain") % m.tickets
+        if lines.size() > 1:
+            lines[1] += " · " + tk
+        else:
+            lines.append(tk)
     for i in range(lines.size()):
         center_label(Rect2(x, y + 435 + i * 44, r.size.x, 40), lines[i], 30, Color("ffd166"))
     if m.drops_line != "":
@@ -801,8 +808,9 @@ func _map():
     center_label(BattleFlow.rect(L.map_wallet), flow.wallet_line(), 28, Color("ffd166"))
     label(BattleFlow.rect(L.map_version).position + Vector2(0, 26), flow.version_line(), 22, Color("8aa2b8"),
         L.map_version[2], HORIZONTAL_ALIGNMENT_RIGHT)
-    if flow.tavern_available():
-        button(flow.layout("map_tavern"), flow.text("tavern"), 32)
+    button(flow.layout("map_tavern"), flow.text("tavern"), 32)
+    if flow.dev_tavern_available():
+        button(flow.layout("map_dev_tavern"), flow.text("dev_tavern"), 28)
     var nodes: Array = flow.map_model()
     for i in range(nodes.size() - 1):
         draw_dashed_line(nodes[i].rect.get_center(), nodes[i + 1].rect.get_center(), Color("6f9ac0"), 6, 18)
@@ -829,10 +837,8 @@ func _map():
             draw_rect(Rect2(c + Vector2(-22, -14), Vector2(44, 36)), Color("8aa2b8"))
             draw_circle(c + Vector2(0, 2), 5, Color("1c3045"))
 
-# K07 dev tavern (src/dev/tavern_view.gd, present in development builds only).
+# K07 / K07b tavern (src/ui/tavern_view.gd): the formal tavern or the dev test pool.
 func _tavern_panel():
-    if _tavern_view == null:
-        _tavern_view = load(TAVERN_VIEW_PATH).new()
     _tavern_view.draw(self, flow.tavern)
 
 # Small "试用" style badge.
@@ -951,7 +957,7 @@ func _grow_panel():
     button(BattleFlow.rect(L.grow_back), flow.text("back"), 30)
     button(BattleFlow.rect(L.grow_level), m.level_text, 24, Color("2f6a3f") if m.can_level else C_BTN)
     button(BattleFlow.rect(L.grow_reset), flow.text("grow_reset"), 26)
-    button(BattleFlow.rect(L.grow_workshop), flow.text("workshop"), 28)
+    button(BattleFlow.rect(L.grow_ws), flow.text("workshop"), 28)
 
 # C-33 quality colours (ui.json quality_colors, white .. gold).
 func quality_color(q: int) -> Color:

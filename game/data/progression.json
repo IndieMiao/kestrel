@@ -21,6 +21,7 @@
  "qualities":[["white","白"],["green","绿"],["blue","蓝"],["purple","紫"],["gold","金"]],
  "quality_mult":[1.0,1.4,1.8,2.3,3.0],
  "merge_count":3,"merge_scrap":[4,8,16,32],"extra_from":3,
+ "recruit_tickets":{"ticket":"blue","victory":1,"first_clear":10,"star":2},
  "slots":["weapon","armor","badge"],
  "normal_slots":["weapon","armor"],
  "craft_unlock_stage":"pine_01",
