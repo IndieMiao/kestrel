@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>红隼 · 英雄、成长、装备设计文档（KES-C-46）</title>
+<style>
+  :root {
+    --ink: #1f2430; --muted: #5b6475; --line: #d9dde5; --bg: #f6f4ef; --card: #ffffff;
+    --gold: #c98b12; --red: #c8402f; --mint: #1d9e85; --blue: #2f6fb5; --violet: #7a4cc2;
+    --warn-bg: #fff4e0; --warn-line: #e8b45a; --ok-bg: #e9f6f1; --ok-line: #6cc2a8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.75 "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", "Source Han Sans SC", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 24px 20px 80px; }
+  header.top { background: #2b2f3a; color: #f3efe6; padding: 28px 20px; }
+  header.top .wrap { max-width: 1040px; margin: 0 auto; display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+  header.top h1 { margin: 0 0 6px; font-size: 28px; line-height: 1.3; }
+  header.top p { margin: 2px 0; color: #cfc8b8; font-size: 14px; }
+  .heads { display: flex; gap: 6px; }
+  img.px { image-rendering: pixelated; image-rendering: crisp-edges; }
+  h2 { font-size: 24px; margin: 48px 0 12px; padding-bottom: 6px; border-bottom: 3px solid var(--ink); }
+  h3 { font-size: 19px; margin: 30px 0 8px; }
+  h4 { font-size: 16px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin: 14px 0; }
+  .note { background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+  .ok { background: var(--ok-bg); border: 1px solid var(--ok-line); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+  .banner { background: #8f2b20; color: #fff; border-radius: 10px; padding: 14px 18px; margin: 14px 0; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 16px; background: var(--card); font-size: 14.5px; }
+  th, td { border: 1px solid var(--line); padding: 7px 9px; vertical-align: top; text-align: left; }
+  th { background: #eceae3; font-weight: 600; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  code, .src { font-family: "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12.5px; background: #eef0f4; border-radius: 4px; padding: 1px 5px; color: #34405a; word-break: break-all; }
+  .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; margin-right: 4px; white-space: nowrap; }
+  .tag.y { background: #dff3ea; color: #13704f; }
+  .tag.n { background: #fde3df; color: #9b2c1f; }
+  .tag.p { background: #fff0cc; color: #85600a; }
+  .tag.g { background: #e6e9f0; color: #4a5468; }
+  nav.toc { columns: 2; column-gap: 28px; font-size: 15px; }
+  nav.toc a { color: var(--blue); text-decoration: none; }
+  nav.toc li { margin: 2px 0; break-inside: avoid; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  @media (max-width: 760px) { .grid3, .grid2 { grid-template-columns: 1fr; } nav.toc { columns: 1; } }
+  .opt h3 { margin-top: 4px; }
+  .opt.rec { border: 2px solid var(--gold); }
+  .rec-flag { display: inline-block; background: var(--gold); color: #fff; font-size: 12px; border-radius: 6px; padding: 1px 8px; margin-left: 6px; vertical-align: middle; }
+  .hero { display: flex; gap: 12px; align-items: center; }
+  .hero img { width: 72px; height: 72px; flex: none; background: #e9e4d8; border-radius: 8px; }
+  figure { margin: 14px 0; }
+  figcaption { color: var(--muted); font-size: 13.5px; margin-top: 4px; }
+  svg { max-width: 100%; height: auto; display: block; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13.5px; }
+  ul, ol { padding-left: 1.4em; margin: 6px 0; }
+  li { margin: 3px 0; }
+  .kpi { display: flex; gap: 12px; flex-wrap: wrap; }
+  .kpi div { flex: 1 1 200px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+  .kpi b { display: block; font-size: 18px; }
+  footer { margin-top: 50px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="heads">
+      <img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAADPUlEQVR4nO2WPUhbURTH/2qHDA7BJkMhGNMMoq3YQobYkJg6dBCb4XV40A9w6dS0oQ6hvMHBIZQ3BIpZ6tKh+JElbROpIEVbS9EhoAWpOMQkNtLBUII4uMjrkJ6b+5L3Xj6Q0iF/CEnuPfec3z333A+grbbaaus/lKXbpjRq14xtyzBLcwuGgQhkaW6B2dazr+eT1KnVOC74EIvKmrOydNsUMSAgFpWZrRgQIAYEXft+hxPjgq8eiz7Q1T63ymE1jNfvrgng9bt1oVbW51U+mwIqnhY66DdlgU+31192/DGxwb69fje+ft5STaL31qBi6bYp5KPad1OimjgpFlideIZGFb4W9L6f3H+meIZG2biTYqFujfHSJSYHB7ktlo3gVBj8jKtFWaIsjgs+tlSNZsfQSGtWYkCAo7SGlxslVfsLnxlZ8xjiyUSNn2aW6pJRZ/G00KEFlTWPIRXaq0CuH8Fz8wqyWW0fjcIAOrtMz2G/w8mWwzlym9mkpYf4tv0LXr8b/Q4nG9dKERtmCCgvm6lXgL3rO/LnwwCADzvAu9IuAGvZaHsXjp+X8RRA/nwYpt5hWA4TyoUDEczZYQL26TRu7EQQnArD1CugM2dR2eZhQbI0hrPDMPKLVgBWHG9C6Ys0B6ULRLXjm5SwOpNAwLyG4N+C9U1KmmNWZ1zIL1rxeG+l3GAGcpKrKSjDbX9nOs0C8RIDAuLJBFKhAdx9VSluFQynSMmFRqE0i5ruH4KJRWUc5ConMRX2tedv2LmkBwMAkjmNnNTYwVgDRDD2R3Hk34qsnQ5HoHxA0oEZnAo3EgfWEWtDTxAVUDXMfjbDMsAH5mGo/3jz2DBQvX5NIBKfGaByJaRCAyqYZbkHhfcRAIDpR59hIOqvlyXdXbafzQAAZmdfYz+bQSo0AHH9CLK9DCMGBEyEK9fEvUwX5gddkMzpGl+RkgvXPwF0hBippvJpBlrXxrLcg4nwb8Sisuq5AQDxZAKxqAx3LqyCipRceJBysgm2/ATRAuWfrvx/vs0zNKrkJBv70LOl0Th1rw5eVMCUHZotBaR+F7cBiqdfLvZy5UXPVjqHjGxavVybGsCnvjqYUV9bbf1L/QEhwLkICefakAAAAABJRU5ErkJggg==" width="72" height="72" alt="布鲁诺">
+      <img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAAC/ElEQVR4nO1XPWjbQBT+LDoER4gEzll6uP4pOFBjiAmZ2kxBdAwlQ9FSUzqUDB3apZSMxkNaQiGl0NJACNTNkDGUYEKGdgnFUwghGWK7QUNxNCnGGA+6DumdZUV25Mheir9Fd+/udN+97717EjDEEP8ZAoPegMiU2ftGTe+6561Bkzmci7TZkrtg3UhJgySzTsM9r+ubZE5pOA7nIigeWwCA6cnL8yd3Kx2l64tkTmlyv6owSENsrilBqAoR4+s0jIzuLp1vybhnkrsVYcubdazEwiiULNhl457qBl+EOBn1SwScFCf28vHlnIx+BlUhKJiGp3f69tDtJ2GokZ+CFCfIbWpMQkY/8/w+34TuPZCw/OPtFbubjSOjn3UM6htnGZEp05QgDNJAoWRBjbXOVihZSETjuBMogxgjAACDNKA1KaYnJRSPrY6kfHnozcwEtCaFpgQBAFqT4uvTR1BjEk7Kp2IOJwm0B7bbVeE77XmwFkoW0rMmZu5O/PNKHcQYQbHZImCPpU6S+fIQP232YA/BlIJXH98hlExj6XMGwZSC7MGemHueXRBEBlI6jJoe4Cnd2N/A+NSYGAsl0xifGkNjfwPTkxLyZh2hpa2bbuUOIlPmpjmRKdNSYVbdzjFW2WF/5u8zVtlh1e0cq27nGF/XqbQ44SnLiEzZ728hXKyNutYhIlN2nl0A5h8KWyj5TLSv++Sww3NQX6yNdh0PLW1BW/6OvFlvKxe9kAE8xpBR0wP2suAGficBrWw62lzs+BXgi1A3EJmyo81F5M26uGvs6JWU5xgCgEQ0DgA4KZ/CqOkBIlOmxiRBhLf5re20e5HvWg8RmbJENI4PK8vClojGr5z69exY27o0VQSZXuB59urqJ1f7+9xz0S6ULBRfoE06+7gXXOtC7iEneK0CLj12Uj4VTw5NCSJv1gF4zzZPHrJv4uwbNT3gRiYRjfdMBugxqJ3gG/HgBiCCV0uFmb3vlZDne8gLGTeoMan/ad8Nnf5Me/1jHWKIfuEvwY9pAwAqoSIAAAAASUVORK5CYII=" width="72" height="72" alt="佩妮">
+      <img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAACbElEQVR4nO1WQWsTQRT+tsiCEGiRbS6GGGtRGlByUBGEsac99RjU+g/MUcqeepKcFvHQg8ciUtJSegwKeyrbi4QeSsEEUeslEckGqRBayKHjYZ11drKbmV0rXvY7zb55efPNe9+8FyBDhgwZ/i+0vw1g5Ao0yj4YdlPFvnAeZHRCQvaR66aOmTpDRq5ARSI8GKmkmZpKS0a09RolvFwbBd+MbFxJz5UQfyCPR8Z1qY8MUg2VbZsCQNuyIlM/s1gBAJzsbeJOZzn4Pt49SEwGkGiobNv09kMT+9sOeFJMPzOLFRzvHoyJmM/MyHUT6UiJEMObUkUTxTxyXXj1auh3s6s7IVLf3jaUCcVqSCSzv+0E5ePJvC4UMbu6EyLj1auhrCURdiyhtmVprFQM/edrwc1ZZu6+WAIAePN5ePP5P2uOlE6IMqmJov6tGQoA67kNLMX5bdUi12kgffbruQ2fjPUDg2FX40vBl6q10kRrpenbP/dDe0mELXUycgXatC/hXu1Q4228j1evBuUSyQDJurWS45NbReocnWEw7Gri/IqbWzohqcaHUobaWzWUH78KDopCz/QzdNnpj+0lKZny6GC95hkOQwcxvPc+qIaaCCXWcU9WNu3TdOzUw1VEr1Eat5l59Mx8QE6lFykTMud817isnOy9w6enHdVwsUj9j1EkdmXZC9l0Qsaev04IDNelk0onzVDUMBXBbJOmPtuXlU5Z1ObcFJyjs1gfduuow/j+xftGQalkfoAiZev7Nx9QAJg+XcDPix18/Pol5H/j6jVMny4AAFrfm1ISPJQ7KLuheNuow2T7GTL8S/wC2+8fy55oJDgAAAAASUVORK5CYII=" width="72" height="72" alt="尼克">
+      <img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAADDElEQVR4nO1Xz0vbYBh+WradgnQYD6MpmspQmYgrDDoHpcgoo6iIO8g8eLbqHAgr+wcE6aHgKPvhbjs42cHJFA+ZDAkb9CAqpeBETJRGdjBspfTUQ7ND98WkP+YXTXfqA4V8b5L3e/I87/e9X4EGGmigvnDYnZBlOK08puYV2+ehAstw2vLikpZTFdOvGslacNaD2OL4I9NYOk5WVa6uKFdneXFJmxqb0WP/lVAtq3Kqok2NzViyzjbLwiOBmvc2VkTqPNfsIEMw0d9nGg9Nz1vOYRuhif4++LgmU+xz4gVudg9bymObZYJUxLyY1cfzYhaCVMTv9Koeo1ltthEKeZ0YHRrRx6NDIwh5nRCkoqU8lgnV2okFqQg++1WPketEPAbAXNj/UsnSlm5MZGwHLMNpJx9a0PrkDCHv+Te+m2tGKsni8W4L4sMDAEqr0dvmR7U8wCUUCqfXK0huz5SuO/h2+Lgm+Lgm3Sr/83s4jOxjdrX03saKiEQ8pitXDmqFWIbTwul1JBgW3jY/1LziYBlOW3vWBQD4vvsTcfTgMLIPALj9uguzSOHB3Vt6jsGFfVPOak2XihCxSjpOYjqvYnMyhoJ4XhOkeDv4dsgeN2aRwqdMMw7kI91CothFnZ/asnB6HZ3j0Yq4sWYO5CPwmVOdDAHZn2iOIVSE1Lzi2OgeQEEUsTkZgyvYWzEZISd73JA9bp3o08EORCLXaaYBcIkDGrHvRiCAFv4Yb+/k8fJNFicaD9njNj3LZ07R6pABlCyzTaFqZADgTG7DQPQXBKkI2eM21VVBFHWC5S3FFkJGMg9fRfHjvXnZBpVvpnoKeZ0oiCIEqYgdJUdNiKq5sgynEVUAYPujgM6tPdPkRAXhr0q+gAs+DthRctR2ARYUcgV7wWdOAQDZrT24gr0oiCLUvOIgZKwocSVC5Ova1xb0WNagkLHLk+fLY7SwtFMbbSPqkHukl5XHUkkW9+e+UM9DfUBT84qDFcWK5mqcGDgzvZNKsujxq2AZTqOtoSv/gat1ArjoXgMN1At/AJMchN/rg5KRAAAAAElFTkSuQmCC" width="72" height="72" alt="阿斯特拉">
+    </div>
+    <div>
+      <h1>英雄、成长、装备设计文档</h1>
+      <p>Project Kestrel（红隼）· KES-C-46 · 2026-12-21 · 作者：孙悟空（开发工程师）</p>
+      <p>状态：<b>草案，等所有者定稿</b>。这一轮只出这份文档，游戏代码和数据一行都没改。</p>
+      <p>“现状”一节核对的是主线提交 2b05c3e。节奏卡 KES-C-45 和槽位卡 KES-C-47 正在做，会改攻速、冷却和开局人数，所以文中新方案的数值都按“比例”给，是建议初值，实现时用脚本对局再调。</p>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<nav class="toc card">
+  <b>目录</b>
+  <ol>
+    <li><a href="#overview">一页总览</a></li>
+    <li><a href="#now">现状：今天游戏里是怎么算的</a></li>
+    <li><a href="#hp">新方案①：每个英雄各自一条血</a></li>
+    <li><a href="#down">新方案②：倒下、扶起、全倒才输</a></li>
+    <li><a href="#gear">新方案③：每个英雄各自的装备</a></li>
+    <li><a href="#growth">新方案④：英雄的成长线</a></li>
+    <li><a href="#ripple">与生命有关的连带改动（天赋、局内强化、首领、星章）</a></li>
+    <li><a href="#save">旧存档怎么迁移</a></li>
+    <li><a href="#money">和商业化的关系（草案，本轮不接真钱）</a></li>
+    <li><a href="#choices">要你拍板的取舍：三个方案</a></li>
+    <li><a href="#next">定稿之后怎么落地</a></li>
+    <li><a href="#glossary">术语表</a></li>
+    <li><a href="#sources">依据清单</a></li>
+  </ol>
+</nav>
+
+<!-- ============================================================ -->
+<h2 id="overview">1　一页总览</h2>
+
+<div class="kpi">
+  <div><span class="muted small">血量</span><b>一队一条 → 每人一条</b>红圈罩住谁，谁掉血；一个人倒下，其他人接着打，全倒才输。</div>
+  <div><span class="muted small">装备</span><b>整队三格 → 每人三格</b>武器、护甲、徽记分到每个英雄身上，效果只管穿戴的人。</div>
+  <div><span class="muted small">成长</span><b>全队一起涨 → 每个英雄有自己的线</b>星级真正接进战斗；等级共用还是各自，请你在第 10 节选。</div>
+</div>
+
+<figure class="card">
+<svg viewBox="0 0 960 470" xmlns="http://www.w3.org/2000/svg" font-family="PingFang SC, Noto Sans SC, Microsoft YaHei, sans-serif" role="img" aria-label="养成循环总览图">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5b6475"/></marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="470" fill="#fbfaf6"/>
+  <!-- battle -->
+  <rect x="330" y="20" width="300" height="160" rx="14" fill="#2b2f3a"/>
+  <text x="480" y="46" fill="#f3efe6" font-size="18" text-anchor="middle" font-weight="700">① 战斗（一局 45～100 秒）</text>
+  <circle cx="480" cy="112" r="46" fill="none" stroke="#62feda" stroke-width="2" stroke-dasharray="5 4"/>
+  <image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAADPUlEQVR4nO2WPUhbURTH/2qHDA7BJkMhGNMMoq3YQobYkJg6dBCb4XV40A9w6dS0oQ6hvMHBIZQ3BIpZ6tKh+JElbROpIEVbS9EhoAWpOMQkNtLBUII4uMjrkJ6b+5L3Xj6Q0iF/CEnuPfec3z333A+grbbaaus/lKXbpjRq14xtyzBLcwuGgQhkaW6B2dazr+eT1KnVOC74EIvKmrOydNsUMSAgFpWZrRgQIAYEXft+hxPjgq8eiz7Q1T63ymE1jNfvrgng9bt1oVbW51U+mwIqnhY66DdlgU+31192/DGxwb69fje+ft5STaL31qBi6bYp5KPad1OimjgpFlideIZGFb4W9L6f3H+meIZG2biTYqFujfHSJSYHB7ktlo3gVBj8jKtFWaIsjgs+tlSNZsfQSGtWYkCAo7SGlxslVfsLnxlZ8xjiyUSNn2aW6pJRZ/G00KEFlTWPIRXaq0CuH8Fz8wqyWW0fjcIAOrtMz2G/w8mWwzlym9mkpYf4tv0LXr8b/Q4nG9dKERtmCCgvm6lXgL3rO/LnwwCADzvAu9IuAGvZaHsXjp+X8RRA/nwYpt5hWA4TyoUDEczZYQL26TRu7EQQnArD1CugM2dR2eZhQbI0hrPDMPKLVgBWHG9C6Ys0B6ULRLXjm5SwOpNAwLyG4N+C9U1KmmNWZ1zIL1rxeG+l3GAGcpKrKSjDbX9nOs0C8RIDAuLJBFKhAdx9VSluFQynSMmFRqE0i5ruH4KJRWUc5ConMRX2tedv2LmkBwMAkjmNnNTYwVgDRDD2R3Hk34qsnQ5HoHxA0oEZnAo3EgfWEWtDTxAVUDXMfjbDMsAH5mGo/3jz2DBQvX5NIBKfGaByJaRCAyqYZbkHhfcRAIDpR59hIOqvlyXdXbafzQAAZmdfYz+bQSo0AHH9CLK9DCMGBEyEK9fEvUwX5gddkMzpGl+RkgvXPwF0hBippvJpBlrXxrLcg4nwb8Sisuq5AQDxZAKxqAx3LqyCipRceJBysgm2/ATRAuWfrvx/vs0zNKrkJBv70LOl0Th1rw5eVMCUHZotBaR+F7cBiqdfLvZy5UXPVjqHjGxavVybGsCnvjqYUV9bbf1L/QEhwLkICefakAAAAABJRU5ErkJggg==" x="452" y="62" width="48" height="48" style="image-rendering:pixelated"/>
+  <image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAAC/ElEQVR4nO1XPWjbQBT+LDoER4gEzll6uP4pOFBjiAmZ2kxBdAwlQ9FSUzqUDB3apZSMxkNaQiGl0NJACNTNkDGUYEKGdgnFUwghGWK7QUNxNCnGGA+6DumdZUV25Mheir9Fd+/udN+97717EjDEEP8ZAoPegMiU2ftGTe+6561Bkzmci7TZkrtg3UhJgySzTsM9r+ubZE5pOA7nIigeWwCA6cnL8yd3Kx2l64tkTmlyv6owSENsrilBqAoR4+s0jIzuLp1vybhnkrsVYcubdazEwiiULNhl457qBl+EOBn1SwScFCf28vHlnIx+BlUhKJiGp3f69tDtJ2GokZ+CFCfIbWpMQkY/8/w+34TuPZCw/OPtFbubjSOjn3UM6htnGZEp05QgDNJAoWRBjbXOVihZSETjuBMogxgjAACDNKA1KaYnJRSPrY6kfHnozcwEtCaFpgQBAFqT4uvTR1BjEk7Kp2IOJwm0B7bbVeE77XmwFkoW0rMmZu5O/PNKHcQYQbHZImCPpU6S+fIQP232YA/BlIJXH98hlExj6XMGwZSC7MGemHueXRBEBlI6jJoe4Cnd2N/A+NSYGAsl0xifGkNjfwPTkxLyZh2hpa2bbuUOIlPmpjmRKdNSYVbdzjFW2WF/5u8zVtlh1e0cq27nGF/XqbQ44SnLiEzZ728hXKyNutYhIlN2nl0A5h8KWyj5TLSv++Sww3NQX6yNdh0PLW1BW/6OvFlvKxe9kAE8xpBR0wP2suAGficBrWw62lzs+BXgi1A3EJmyo81F5M26uGvs6JWU5xgCgEQ0DgA4KZ/CqOkBIlOmxiRBhLf5re20e5HvWg8RmbJENI4PK8vClojGr5z69exY27o0VQSZXuB59urqJ1f7+9xz0S6ULBRfoE06+7gXXOtC7iEneK0CLj12Uj4VTw5NCSJv1gF4zzZPHrJv4uwbNT3gRiYRjfdMBugxqJ3gG/HgBiCCV0uFmb3vlZDne8gLGTeoMan/ad8Nnf5Me/1jHWKIfuEvwY9pAwAqoSIAAAAASUVORK5CYII=" x="410" y="104" width="48" height="48" style="image-rendering:pixelated"/>
+  <image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAACbElEQVR4nO1WQWsTQRT+tsiCEGiRbS6GGGtRGlByUBGEsac99RjU+g/MUcqeepKcFvHQg8ciUtJSegwKeyrbi4QeSsEEUeslEckGqRBayKHjYZ11drKbmV0rXvY7zb55efPNe9+8FyBDhgwZ/i+0vw1g5Ao0yj4YdlPFvnAeZHRCQvaR66aOmTpDRq5ARSI8GKmkmZpKS0a09RolvFwbBd+MbFxJz5UQfyCPR8Z1qY8MUg2VbZsCQNuyIlM/s1gBAJzsbeJOZzn4Pt49SEwGkGiobNv09kMT+9sOeFJMPzOLFRzvHoyJmM/MyHUT6UiJEMObUkUTxTxyXXj1auh3s6s7IVLf3jaUCcVqSCSzv+0E5ePJvC4UMbu6EyLj1auhrCURdiyhtmVprFQM/edrwc1ZZu6+WAIAePN5ePP5P2uOlE6IMqmJov6tGQoA67kNLMX5bdUi12kgffbruQ2fjPUDg2FX40vBl6q10kRrpenbP/dDe0mELXUycgXatC/hXu1Q4228j1evBuUSyQDJurWS45NbReocnWEw7Gri/IqbWzohqcaHUobaWzWUH78KDopCz/QzdNnpj+0lKZny6GC95hkOQwcxvPc+qIaaCCXWcU9WNu3TdOzUw1VEr1Eat5l59Mx8QE6lFykTMud817isnOy9w6enHdVwsUj9j1EkdmXZC9l0Qsaev04IDNelk0onzVDUMBXBbJOmPtuXlU5Z1ObcFJyjs1gfduuow/j+xftGQalkfoAiZev7Nx9QAJg+XcDPix18/Pol5H/j6jVMny4AAFrfm1ISPJQ7KLuheNuow2T7GTL8S/wC2+8fy55oJDgAAAAASUVORK5CYII=" x="500" y="104" width="48" height="48" style="image-rendering:pixelated"/>
+  <rect x="456" y="58" width="40" height="5" fill="#3a3f4b"/><rect x="456" y="58" width="34" height="5" fill="#e2483d"/>
+  <rect x="414" y="100" width="40" height="5" fill="#3a3f4b"/><rect x="414" y="100" width="22" height="5" fill="#e2483d"/>
+  <rect x="504" y="100" width="40" height="5" fill="#3a3f4b"/><rect x="504" y="100" width="38" height="5" fill="#e2483d"/>
+  <text x="480" y="174" fill="#cfc8b8" font-size="13" text-anchor="middle">每人头顶一条血 · 全倒才输</text>
+  <!-- output -->
+  <rect x="680" y="200" width="260" height="150" rx="14" fill="#fff" stroke="#c98b12" stroke-width="2"/>
+  <text x="810" y="228" font-size="17" text-anchor="middle" font-weight="700" fill="#85600a">② 战斗产出（全部免费）</text>
+  <text x="700" y="256" font-size="14" fill="#1f2430">· 金币（击杀、里程碑、胜利）</text>
+  <text x="700" y="280" font-size="14" fill="#1f2430">· 经验（胜利）</text>
+  <text x="700" y="304" font-size="14" fill="#1f2430">· 装备（掉落，只从战斗来）</text>
+  <text x="700" y="328" font-size="14" fill="#1f2430">· 招募券（胜利、首通、新星章）</text>
+  <!-- growth -->
+  <rect x="300" y="290" width="360" height="160" rx="14" fill="#fff" stroke="#1d9e85" stroke-width="2"/>
+  <text x="480" y="318" font-size="17" text-anchor="middle" font-weight="700" fill="#13704f">③ 局外养成（每个英雄一套）</text>
+  <text x="320" y="346" font-size="14" fill="#1f2430">· 英雄：酒馆招募，首卡就有完整技能</text>
+  <text x="320" y="370" font-size="14" fill="#1f2430">· 星级：重复卡升星（新：接进战斗）</text>
+  <text x="320" y="394" font-size="14" fill="#1f2430">· 等级：远征团共用 / 各自（第 10 节选）</text>
+  <text x="320" y="418" font-size="14" fill="#1f2430">· 装备：每人三格（新）· 天赋：全队一棵树</text>
+  <!-- team -->
+  <rect x="20" y="200" width="250" height="150" rx="14" fill="#fff" stroke="#2f6fb5" stroke-width="2"/>
+  <text x="145" y="228" font-size="17" text-anchor="middle" font-weight="700" fill="#2f6fb5">④ 编队</text>
+  <text x="40" y="256" font-size="14" fill="#1f2430">· 主将 1 + 援军最多 2</text>
+  <text x="40" y="280" font-size="14" fill="#1f2430">· 换人：装备跟着人走</text>
+  <text x="40" y="304" font-size="14" fill="#1f2430">· 槽位逐步解锁（KES-C-47）</text>
+  <text x="40" y="328" font-size="14" fill="#1f2430">· 谁当前排、谁站后排有讲究</text>
+  <!-- arrows -->
+  <path d="M630 120 C 760 120, 810 150, 810 196" fill="none" stroke="#5b6475" stroke-width="2.5" marker-end="url(#ar)"/>
+  <path d="M760 352 C 740 420, 700 400, 664 390" fill="none" stroke="#5b6475" stroke-width="2.5" marker-end="url(#ar)"/>
+  <path d="M300 380 C 200 400, 150 380, 145 354" fill="none" stroke="#5b6475" stroke-width="2.5" marker-end="url(#ar)"/>
+  <path d="M200 198 C 230 182, 290 176, 326 160" fill="none" stroke="#5b6475" stroke-width="2.5" marker-end="url(#ar)"/>
+  <!-- money ring -->
+  <rect x="20" y="20" width="280" height="150" rx="14" fill="#fff4e0" stroke="#e8b45a" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="160" y="46" font-size="16" text-anchor="middle" font-weight="700" fill="#8f2b20">⑤ 以后的商业化（草案）</text>
+  <text x="36" y="74" font-size="13.5" fill="#1f2430">可收费：抽卡券、外观、远征证</text>
+  <text x="36" y="98" font-size="13.5" fill="#1f2430">保持免费：装备、天赋、扶起、主线</text>
+  <text x="36" y="122" font-size="13.5" fill="#1f2430">星级加成有上限，不决定能否通关</text>
+  <text x="36" y="152" font-size="13.5" fill="#8f2b20" font-weight="700">本轮不接真钱，没有购买入口</text>
+</svg>
+<figcaption>图 1　一局打完 → 拿到产出 → 养每个英雄 → 编队再战。实线箭头是玩家每天走的路；左上虚线框是以后才考虑的收费点，本轮不做。</figcaption>
+</figure>
+
+<div class="ok">
+  <b>一句话结论：</b>“每人一条血、每人一套装备”会让<b>站位</b>和<b>谁当前排</b>变得重要，也让每个英雄值得单独去养。代价是首领、天赋、局内强化里所有和生命有关的数值都要重调，存档要升一版。具体要你选的是两件事：<b>等级共用还是各自</b>、<b>装备跟着英雄走还是挂在位置上</b>。我把它们组合成三个方案放在 <a href="#choices">第 10 节</a>，推荐方案甲。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="now">2　现状：今天游戏里是怎么算的</h2>
+
+<p>下表每一条都写了仓库里的依据（文件和字段）。“战斗里接上了吗”这一列，<span class="tag y">已接上</span>表示打一局就能感受到；<span class="tag n">没接上</span>表示规则写了、数据也有，但战斗算伤害时根本没用到。</p>
+
+<table>
+  <tr><th style="width:15%">规则</th><th>今天是怎么回事（白话）</th><th style="width:30%">仓库依据</th><th style="width:11%">战斗里接上了吗</th></tr>
+  <tr><td>全队共用一条血</td><td>三个英雄共用 300 生命。谁被打到都扣这一条；一次攻击同时打中两三个人，也只扣一次。没有“单个英雄倒下”，这条血扣光就是全队倒下、判负。</td>
+    <td><code>game/data/battle.json</code> <code>team_hp: 300</code>；<code>game/src/battle/battle_sim.gd</code> <code>max_hp</code>、<code>team_hp</code>、<code>_team_damage()</code>（按 <code>attack_id</code> 去重）；<code>docs/02_combat.md</code>“队伍共用 300 HP”</td><td><span class="tag y">已接上</span></td></tr>
+  <tr><td>护盾也是全队一份</td><td>布鲁诺援技“盾护”给 18 点盾 3 秒，“坚盾”天赋开局 30 点盾，都加在同一份护盾上，挨打时先扣盾再扣血。</td>
+    <td><code>battle_sim.gd</code> <code>shield</code>、<code>add_shield()</code>；<code>game/data/skills.json</code> <code>bruno_guard.shield: 18</code>；<code>progression.json</code> <code>talent_fx.bulwark.start_shield: 30</code></td><td><span class="tag y">已接上</span></td></tr>
+  <tr><td>输赢</td><td>达到击杀数或打死首领就赢；时间到或这条共用血归零就输；主动退出算输。</td>
+    <td><code>battle.json</code> 每关 <code>limit</code>、<code>goal</code>；<code>battle_sim.gd</code> <code>_finish("defeat", "hp" / "time" / "quit")</code></td><td><span class="tag y">已接上</span></td></tr>
+  <tr><td>三个整队共享的装备槽</td><td>只有一套：武器、护甲、徽记各一格，效果对全队生效。比如重甲“生命上限 +60”加的就是那条共用血。槽位只记“哪种装备”，出战时自动用仓库里这种装备品质最高的一件。</td>
+    <td><code>progression.json</code> <code>slots: ["weapon","armor","badge"]</code>、<code>gear_fx</code>；存档 <code>gear.equipped</code>、<code>gear.stock</code>（<code>game/src/meta/progression.gd</code> <code>equipped_ids()</code>、<code>loadout()</code>）；<code>docs/03_progression.md</code>“一套队伍共享装备”</td><td><span class="tag y">已接上</span></td></tr>
+  <tr><td>装备品质与合成</td><td>白、绿、蓝、紫、金五档，三件同名同品质合成高一档，效果按 1.0／1.4／1.8／2.3／3.0 放大；三枚徽记只有首通给的一件，不能合成。</td>
+    <td><code>progression.json</code> <code>qualities</code>、<code>quality_mult</code>、<code>merge_count: 3</code>、<code>merge_scrap</code>、<code>gear_extra</code>；KES-C-33</td><td><span class="tag y">已接上</span></td></tr>
+  <tr><td>远征团等级（全队共用）</td><td>不是每个英雄各自的等级，是全队一个“远征团等级”，最高 20 级。每升一级，全队伤害 +2%、多 1 个天赋点。升级要花 100 经验加金币（1→2 级 150 金币，越往后越贵）。等级不加血。</td>
+    <td><code>progression.json</code> <code>max_level: 20</code>、<code>damage_per_level: 0.02</code>、<code>xp_per_level: 100</code>、<code>level_coins</code>；存档 <code>level</code>；<code>battle_sim.gd</code> <code>_level_coef()</code>；<code>docs/03</code>“人物当前等级跟随远征团等级”</td><td><span class="tag y">已接上</span></td></tr>
+  <tr><td>星级（每个英雄各自）</td><td>抽到重复英雄给 20 本体碎片，攒够 20／40／60／80 升一星，最高 5 星。存档里每个英雄都记了星级和碎片。设计上每星伤害 +3%（最多 +12%），但<b>战斗里没接上</b>：伤害表只有 1 星这一档，开战时也没把英雄的星级传进战斗，所以现在升星对战斗没有任何影响。</td>
+    <td>升星：<code>game/data/tavern.json</code> <code>rank_up_cost: [20,40,60,80]</code>、<code>duplicate: 20</code>，<code>game/src/meta/tavern.gd</code>；存档 <code>heroes.owned[id] = {stars, shards}</code>。设计：<code>docs/04_tavern.md</code>“升星伤害系数 1 + 0.03 × (星级−1)”。缺口：<code>progression.json</code> <code>star_damage: [1.0]</code>；<code>progression.gd</code> <code>loadout()</code> 不含 <code>star</code></td><td><span class="tag n">没接上</span></td></tr>
+  <tr><td>品质 SR / SSR / UR</td><td>品质不是属性倍率，主要决定酒馆里有多稀有（SR 80%、SSR 18%、UR 2%，带保底）。每个英雄的基础数值是单独定的，不按品质套公式；区别主要在技能。</td>
+    <td><code>game/data/roster.json</code> <code>tier</code>；<code>tavern.json</code> <code>odds_bp</code>、<code>max_gap</code>；基础数值 <code>game/data/follow.json</code> <code>heroes</code></td><td><span class="tag g">只影响稀有度</span></td></tr>
+  <tr><td>天赋树（全队共用）</td><td>进攻、守备、技艺三枝各 6 格，天赋点来自远征团等级。守备枝里和生命有关：强健 +30 血、坚韧 +45 血、救援每个里程碑回 12、坚盾开局 30 盾、硬朗受伤 ×0.9、反震（大天赋）。加的都是那条共用血。</td>
+    <td><code>progression.json</code> <code>talent_tree</code>、<code>talent_fx</code>（<code>vigor</code>、<code>hardy</code>、<code>rescue</code>、<code>bulwark</code>、<code>tough</code>、<code>thorns</code>）；KES-C-34</td><td><span class="tag y">已接上</span></td></tr>
+  <tr><td>局内强化</td><td>打怪升级三选一，21 种。和生命有关的：铁壁（加血上限）、再生（每秒回血）、护盾脉冲、汲取（击杀回血）、荆棘（反伤），选不满时补“急救”回 40 血。都作用在共用血上。</td>
+    <td><code>game/data/upgrades.json</code> <code>vigor</code>、<code>regen</code>、<code>pulse</code>、<code>leech</code>、<code>fallback.heal: 40</code>；<code>game/src/battle/upgrades.gd</code>；KES-C-32</td><td><span class="tag y">已接上</span></td></tr>
+  <tr><td>首领伤害</td><td>首领每招落地时，只要有一个英雄脚下在红圈里，就对全队扣一次。1-3 的伤害还要乘 1.35：砸地约 65、弹幕约 108、扇形约 54、铆钉试炼失败全场约 61（躲不掉）。</td>
+    <td><code>battle.json</code> <code>boss_kits.pine_ogre.skills</code>、<code>pine_ogre_ii.skills</code>、<code>units.ogre.trial.fail_hit: 45</code>、<code>stages[pine_03].field.boss.hit: 1.35</code>；<code>docs/02</code> KES-C-31 节</td><td><span class="tag y">已接上</span></td></tr>
+  <tr><td>星章里的“生命”星</td><td>每关三颗星：通关、剩余生命不少于 50%、在规定时间内。这里的“剩余生命”是那条共用血。</td>
+    <td><code>progression.json</code> <code>stage_stars.hp_ratio: 0.5</code>；<code>battle_sim.gd</code> <code>stars()</code></td><td><span class="tag y">已接上</span></td></tr>
+  <tr><td>编队</td><td>主将 1 人必填，援军最多 2 人。新档只拥有布鲁诺，佩妮、尼克是教学借用。KES-C-47 正在改成开局只出战一人、通关后逐步开槽位。</td>
+    <td><code>game/data/team.json</code> <code>max_aids: 2</code>、<code>start.owned</code>、<code>start.loans</code>；<code>game/src/meta/team_rules.gd</code></td><td><span class="tag y">已接上</span></td></tr>
+  <tr><td>米拉的“抵消致命伤害”</td><td>卡库里米拉的援技写着“每局一次抵消致命伤害并恢复 15% 生命”，是 M3 才做的英雄，现在没有实现。</td>
+    <td><code>roster.json</code> <code>mira.assist</code></td><td><span class="tag n">没接上</span>（M3 英雄）</td></tr>
+  <tr><td>存档版本</td><td>正式存档现在是第 5 版（schema 5），每次升版都有逐级迁移、旧文件备份。</td>
+    <td><code>game/src/meta/profile.gd</code> <code>SCHEMA := 5</code>、<code>migrate()</code>；<code>docs/07_engineering.md</code> 持久化</td><td><span class="tag y">已接上</span></td></tr>
+</table>
+
+<h3>四个英雄今天的样子</h3>
+<p>下表是今天的基础数值（<code>follow.json heroes</code>、<code>roster.json</code>、<code>skills.json</code>）。注意没有“生命”这一列，因为今天英雄没有自己的血。</p>
+<table>
+  <tr><th></th><th>英雄</th><th>阵营 · 品质 · 职责</th><th class="num">移速</th><th class="num">射程</th><th class="num">普攻伤害</th><th class="num">出手间隔</th><th>当主将</th><th>当援军</th></tr>
+  <tr><td><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAADPUlEQVR4nO2WPUhbURTH/2qHDA7BJkMhGNMMoq3YQobYkJg6dBCb4XV40A9w6dS0oQ6hvMHBIZQ3BIpZ6tKh+JElbROpIEVbS9EhoAWpOMQkNtLBUII4uMjrkJ6b+5L3Xj6Q0iF/CEnuPfec3z333A+grbbaaus/lKXbpjRq14xtyzBLcwuGgQhkaW6B2dazr+eT1KnVOC74EIvKmrOydNsUMSAgFpWZrRgQIAYEXft+hxPjgq8eiz7Q1T63ymE1jNfvrgng9bt1oVbW51U+mwIqnhY66DdlgU+31192/DGxwb69fje+ft5STaL31qBi6bYp5KPad1OimjgpFlideIZGFb4W9L6f3H+meIZG2biTYqFujfHSJSYHB7ktlo3gVBj8jKtFWaIsjgs+tlSNZsfQSGtWYkCAo7SGlxslVfsLnxlZ8xjiyUSNn2aW6pJRZ/G00KEFlTWPIRXaq0CuH8Fz8wqyWW0fjcIAOrtMz2G/w8mWwzlym9mkpYf4tv0LXr8b/Q4nG9dKERtmCCgvm6lXgL3rO/LnwwCADzvAu9IuAGvZaHsXjp+X8RRA/nwYpt5hWA4TyoUDEczZYQL26TRu7EQQnArD1CugM2dR2eZhQbI0hrPDMPKLVgBWHG9C6Ys0B6ULRLXjm5SwOpNAwLyG4N+C9U1KmmNWZ1zIL1rxeG+l3GAGcpKrKSjDbX9nOs0C8RIDAuLJBFKhAdx9VSluFQynSMmFRqE0i5ruH4KJRWUc5ConMRX2tedv2LmkBwMAkjmNnNTYwVgDRDD2R3Hk34qsnQ5HoHxA0oEZnAo3EgfWEWtDTxAVUDXMfjbDMsAH5mGo/3jz2DBQvX5NIBKfGaByJaRCAyqYZbkHhfcRAIDpR59hIOqvlyXdXbafzQAAZmdfYz+bQSo0AHH9CLK9DCMGBEyEK9fEvUwX5gddkMzpGl+RkgvXPwF0hBippvJpBlrXxrLcg4nwb8Sisuq5AQDxZAKxqAx3LqyCipRceJBysgm2/ATRAuWfrvx/vs0zNKrkJBv70LOl0Th1rw5eVMCUHZotBaR+F7cBiqdfLvZy5UXPVjqHjGxavVybGsCnvjqYUV9bbf1L/QEhwLkICefakAAAAABJRU5ErkJggg==" width="48" height="48" alt=""></td><td>布鲁诺</td><td>金翼 · SR · 守卫（近战）</td><td class="num">410</td><td class="num">80</td><td class="num">24</td><td class="num">0.55 秒</td><td>回旋盾</td><td>盾护（给盾）</td></tr>
+  <tr><td><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAAC/ElEQVR4nO1XPWjbQBT+LDoER4gEzll6uP4pOFBjiAmZ2kxBdAwlQ9FSUzqUDB3apZSMxkNaQiGl0NJACNTNkDGUYEKGdgnFUwghGWK7QUNxNCnGGA+6DumdZUV25Mheir9Fd+/udN+97717EjDEEP8ZAoPegMiU2ftGTe+6561Bkzmci7TZkrtg3UhJgySzTsM9r+ubZE5pOA7nIigeWwCA6cnL8yd3Kx2l64tkTmlyv6owSENsrilBqAoR4+s0jIzuLp1vybhnkrsVYcubdazEwiiULNhl457qBl+EOBn1SwScFCf28vHlnIx+BlUhKJiGp3f69tDtJ2GokZ+CFCfIbWpMQkY/8/w+34TuPZCw/OPtFbubjSOjn3UM6htnGZEp05QgDNJAoWRBjbXOVihZSETjuBMogxgjAACDNKA1KaYnJRSPrY6kfHnozcwEtCaFpgQBAFqT4uvTR1BjEk7Kp2IOJwm0B7bbVeE77XmwFkoW0rMmZu5O/PNKHcQYQbHZImCPpU6S+fIQP232YA/BlIJXH98hlExj6XMGwZSC7MGemHueXRBEBlI6jJoe4Cnd2N/A+NSYGAsl0xifGkNjfwPTkxLyZh2hpa2bbuUOIlPmpjmRKdNSYVbdzjFW2WF/5u8zVtlh1e0cq27nGF/XqbQ44SnLiEzZ728hXKyNutYhIlN2nl0A5h8KWyj5TLSv++Sww3NQX6yNdh0PLW1BW/6OvFlvKxe9kAE8xpBR0wP2suAGficBrWw62lzs+BXgi1A3EJmyo81F5M26uGvs6JWU5xgCgEQ0DgA4KZ/CqOkBIlOmxiRBhLf5re20e5HvWg8RmbJENI4PK8vClojGr5z69exY27o0VQSZXuB59urqJ1f7+9xz0S6ULBRfoE06+7gXXOtC7iEneK0CLj12Uj4VTw5NCSJv1gF4zzZPHrJv4uwbNT3gRiYRjfdMBugxqJ3gG/HgBiCCV0uFmb3vlZDne8gLGTeoMan/ad8Nnf5Me/1jHWKIfuEvwY9pAwAqoSIAAAAASUVORK5CYII=" width="48" height="48" alt=""></td><td>佩妮</td><td>金翼 · SSR · 爆破（远程）</td><td class="num">370</td><td class="num">218</td><td class="num">15</td><td class="num">0.80 秒</td><td>弹跳炸弹</td><td>挂弹</td></tr>
+  <tr><td><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAACbElEQVR4nO1WQWsTQRT+tsiCEGiRbS6GGGtRGlByUBGEsac99RjU+g/MUcqeepKcFvHQg8ciUtJSegwKeyrbi4QeSsEEUeslEckGqRBayKHjYZ11drKbmV0rXvY7zb55efPNe9+8FyBDhgwZ/i+0vw1g5Ao0yj4YdlPFvnAeZHRCQvaR66aOmTpDRq5ARSI8GKmkmZpKS0a09RolvFwbBd+MbFxJz5UQfyCPR8Z1qY8MUg2VbZsCQNuyIlM/s1gBAJzsbeJOZzn4Pt49SEwGkGiobNv09kMT+9sOeFJMPzOLFRzvHoyJmM/MyHUT6UiJEMObUkUTxTxyXXj1auh3s6s7IVLf3jaUCcVqSCSzv+0E5ePJvC4UMbu6EyLj1auhrCURdiyhtmVprFQM/edrwc1ZZu6+WAIAePN5ePP5P2uOlE6IMqmJov6tGQoA67kNLMX5bdUi12kgffbruQ2fjPUDg2FX40vBl6q10kRrpenbP/dDe0mELXUycgXatC/hXu1Q4228j1evBuUSyQDJurWS45NbReocnWEw7Gri/IqbWzohqcaHUobaWzWUH78KDopCz/QzdNnpj+0lKZny6GC95hkOQwcxvPc+qIaaCCXWcU9WNu3TdOzUw1VEr1Eat5l59Mx8QE6lFykTMud817isnOy9w6enHdVwsUj9j1EkdmXZC9l0Qsaev04IDNelk0onzVDUMBXBbJOmPtuXlU5Z1ObcFJyjs1gfduuow/j+xftGQalkfoAiZev7Nx9QAJg+XcDPix18/Pol5H/j6jVMny4AAFrfm1ISPJQ7KLuheNuow2T7GTL8S/wC2+8fy55oJDgAAAAASUVORK5CYII=" width="48" height="48" alt=""></td><td>尼克</td><td>风暴 · SSR · 法师（远程）</td><td class="num">380</td><td class="num">205</td><td class="num">13</td><td class="num">0.60 秒</td><td>弧光（跳雷）</td><td>破甲补雷</td></tr>
+  <tr><td><img class="px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAADDElEQVR4nO1Xz0vbYBh+WradgnQYD6MpmspQmYgrDDoHpcgoo6iIO8g8eLbqHAgr+wcE6aHgKPvhbjs42cHJFA+ZDAkb9CAqpeBETJRGdjBspfTUQ7ND98WkP+YXTXfqA4V8b5L3e/I87/e9X4EGGmigvnDYnZBlOK08puYV2+ehAstw2vLikpZTFdOvGslacNaD2OL4I9NYOk5WVa6uKFdneXFJmxqb0WP/lVAtq3Kqok2NzViyzjbLwiOBmvc2VkTqPNfsIEMw0d9nGg9Nz1vOYRuhif4++LgmU+xz4gVudg9bymObZYJUxLyY1cfzYhaCVMTv9Koeo1ltthEKeZ0YHRrRx6NDIwh5nRCkoqU8lgnV2okFqQg++1WPketEPAbAXNj/UsnSlm5MZGwHLMNpJx9a0PrkDCHv+Te+m2tGKsni8W4L4sMDAEqr0dvmR7U8wCUUCqfXK0huz5SuO/h2+Lgm+Lgm3Sr/83s4jOxjdrX03saKiEQ8pitXDmqFWIbTwul1JBgW3jY/1LziYBlOW3vWBQD4vvsTcfTgMLIPALj9uguzSOHB3Vt6jsGFfVPOak2XihCxSjpOYjqvYnMyhoJ4XhOkeDv4dsgeN2aRwqdMMw7kI91CothFnZ/asnB6HZ3j0Yq4sWYO5CPwmVOdDAHZn2iOIVSE1Lzi2OgeQEEUsTkZgyvYWzEZISd73JA9bp3o08EORCLXaaYBcIkDGrHvRiCAFv4Yb+/k8fJNFicaD9njNj3LZ07R6pABlCyzTaFqZADgTG7DQPQXBKkI2eM21VVBFHWC5S3FFkJGMg9fRfHjvXnZBpVvpnoKeZ0oiCIEqYgdJUdNiKq5sgynEVUAYPujgM6tPdPkRAXhr0q+gAs+DthRctR2ARYUcgV7wWdOAQDZrT24gr0oiCLUvOIgZKwocSVC5Ova1xb0WNagkLHLk+fLY7SwtFMbbSPqkHukl5XHUkkW9+e+UM9DfUBT84qDFcWK5mqcGDgzvZNKsujxq2AZTqOtoSv/gat1ArjoXgMN1At/AJMchN/rg5KRAAAAAElFTkSuQmCC" width="48" height="48" alt=""></td><td>阿斯特拉</td><td>风暴 · UR · 输出（远程）</td><td class="num">400</td><td class="num">165</td><td class="num">18</td><td class="num">0.70 秒</td><td>雷锤（跳雷）</td><td>余电</td></tr>
+</table>
+
+<div class="note"><b>小结：</b>今天英雄之间的差别只在技能和基础数值上，成长几乎都是全队一起涨（等级、天赋、装备都是全队的），品质和星级对战斗几乎没影响。所以“每人一条血、每人一套装备”实际上是把养成重心从“全队”挪到“每个英雄”。</div>
+
+<!-- ============================================================ -->
+<h2 id="hp">3　新方案①：每个英雄各自一条血</h2>
+
+<figure class="card">
+<svg viewBox="0 0 960 300" xmlns="http://www.w3.org/2000/svg" font-family="PingFang SC, Noto Sans SC, Microsoft YaHei, sans-serif" role="img" aria-label="现在与新方案的掉血对比">
+  <rect width="960" height="300" fill="#fbfaf6"/>
+  <text x="240" y="30" font-size="18" text-anchor="middle" font-weight="700" fill="#1f2430">现在：一队一条血</text>
+  <text x="720" y="30" font-size="18" text-anchor="middle" font-weight="700" fill="#1f2430">新方案：每人一条血</text>
+  <line x1="480" y1="10" x2="480" y2="290" stroke="#d9dde5" stroke-width="2"/>
+  <!-- left -->
+  <rect x="90" y="48" width="300" height="16" fill="#3a3f4b" rx="3"/><rect x="90" y="48" width="252" height="16" fill="#e2483d" rx="3"/>
+  <text x="240" y="85" font-size="13" text-anchor="middle" fill="#5b6475">生命 252 / 300（顶栏一条）</text>
+  <circle cx="200" cy="200" r="70" fill="rgba(226,72,61,0.18)" stroke="#e2483d" stroke-width="3" stroke-dasharray="8 5"/>
+  <image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAADPUlEQVR4nO2WPUhbURTH/2qHDA7BJkMhGNMMoq3YQobYkJg6dBCb4XV40A9w6dS0oQ6hvMHBIZQ3BIpZ6tKh+JElbROpIEVbS9EhoAWpOMQkNtLBUII4uMjrkJ6b+5L3Xj6Q0iF/CEnuPfec3z333A+grbbaaus/lKXbpjRq14xtyzBLcwuGgQhkaW6B2dazr+eT1KnVOC74EIvKmrOydNsUMSAgFpWZrRgQIAYEXft+hxPjgq8eiz7Q1T63ymE1jNfvrgng9bt1oVbW51U+mwIqnhY66DdlgU+31192/DGxwb69fje+ft5STaL31qBi6bYp5KPad1OimjgpFlideIZGFb4W9L6f3H+meIZG2biTYqFujfHSJSYHB7ktlo3gVBj8jKtFWaIsjgs+tlSNZsfQSGtWYkCAo7SGlxslVfsLnxlZ8xjiyUSNn2aW6pJRZ/G00KEFlTWPIRXaq0CuH8Fz8wqyWW0fjcIAOrtMz2G/w8mWwzlym9mkpYf4tv0LXr8b/Q4nG9dKERtmCCgvm6lXgL3rO/LnwwCADzvAu9IuAGvZaHsXjp+X8RRA/nwYpt5hWA4TyoUDEczZYQL26TRu7EQQnArD1CugM2dR2eZhQbI0hrPDMPKLVgBWHG9C6Ys0B6ULRLXjm5SwOpNAwLyG4N+C9U1KmmNWZ1zIL1rxeG+l3GAGcpKrKSjDbX9nOs0C8RIDAuLJBFKhAdx9VSluFQynSMmFRqE0i5ruH4KJRWUc5ConMRX2tedv2LmkBwMAkjmNnNTYwVgDRDD2R3Hk34qsnQ5HoHxA0oEZnAo3EgfWEWtDTxAVUDXMfjbDMsAH5mGo/3jz2DBQvX5NIBKfGaByJaRCAyqYZbkHhfcRAIDpR59hIOqvlyXdXbafzQAAZmdfYz+bQSo0AHH9CLK9DCMGBEyEK9fEvUwX5gddkMzpGl+RkgvXPwF0hBippvJpBlrXxrLcg4nwb8Sisuq5AQDxZAKxqAx3LqyCipRceJBysgm2/ATRAuWfrvx/vs0zNKrkJBv70LOl0Th1rw5eVMCUHZotBaR+F7cBiqdfLvZy5UXPVjqHjGxavVybGsCnvjqYUV9bbf1L/QEhwLkICefakAAAAABJRU5ErkJggg==" x="150" y="160" width="60" height="60" style="image-rendering:pixelated"/>
+  <image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAAC/ElEQVR4nO1XPWjbQBT+LDoER4gEzll6uP4pOFBjiAmZ2kxBdAwlQ9FSUzqUDB3apZSMxkNaQiGl0NJACNTNkDGUYEKGdgnFUwghGWK7QUNxNCnGGA+6DumdZUV25Mheir9Fd+/udN+97717EjDEEP8ZAoPegMiU2ftGTe+6561Bkzmci7TZkrtg3UhJgySzTsM9r+ubZE5pOA7nIigeWwCA6cnL8yd3Kx2l64tkTmlyv6owSENsrilBqAoR4+s0jIzuLp1vybhnkrsVYcubdazEwiiULNhl457qBl+EOBn1SwScFCf28vHlnIx+BlUhKJiGp3f69tDtJ2GokZ+CFCfIbWpMQkY/8/w+34TuPZCw/OPtFbubjSOjn3UM6htnGZEp05QgDNJAoWRBjbXOVihZSETjuBMogxgjAACDNKA1KaYnJRSPrY6kfHnozcwEtCaFpgQBAFqT4uvTR1BjEk7Kp2IOJwm0B7bbVeE77XmwFkoW0rMmZu5O/PNKHcQYQbHZImCPpU6S+fIQP232YA/BlIJXH98hlExj6XMGwZSC7MGemHueXRBEBlI6jJoe4Cnd2N/A+NSYGAsl0xifGkNjfwPTkxLyZh2hpa2bbuUOIlPmpjmRKdNSYVbdzjFW2WF/5u8zVtlh1e0cq27nGF/XqbQ44SnLiEzZ728hXKyNutYhIlN2nl0A5h8KWyj5TLSv++Sww3NQX6yNdh0PLW1BW/6OvFlvKxe9kAE8xpBR0wP2suAGficBrWw62lzs+BXgi1A3EJmyo81F5M26uGvs6JWU5xgCgEQ0DgA4KZ/CqOkBIlOmxiRBhLf5re20e5HvWg8RmbJENI4PK8vClojGr5z69exY27o0VQSZXuB59urqJ1f7+9xz0S6ULBRfoE06+7gXXOtC7iEneK0CLj12Uj4VTw5NCSJv1gF4zzZPHrJv4uwbNT3gRiYRjfdMBugxqJ3gG/HgBiCCV0uFmb3vlZDne8gLGTeoMan/ad8Nnf5Me/1jHWKIfuEvwY9pAwAqoSIAAAAASUVORK5CYII=" x="205" y="175" width="60" height="60" style="image-rendering:pixelated"/>
+  <image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAACbElEQVR4nO1WQWsTQRT+tsiCEGiRbS6GGGtRGlByUBGEsac99RjU+g/MUcqeepKcFvHQg8ciUtJSegwKeyrbi4QeSsEEUeslEckGqRBayKHjYZ11drKbmV0rXvY7zb55efPNe9+8FyBDhgwZ/i+0vw1g5Ao0yj4YdlPFvnAeZHRCQvaR66aOmTpDRq5ARSI8GKmkmZpKS0a09RolvFwbBd+MbFxJz5UQfyCPR8Z1qY8MUg2VbZsCQNuyIlM/s1gBAJzsbeJOZzn4Pt49SEwGkGiobNv09kMT+9sOeFJMPzOLFRzvHoyJmM/MyHUT6UiJEMObUkUTxTxyXXj1auh3s6s7IVLf3jaUCcVqSCSzv+0E5ePJvC4UMbu6EyLj1auhrCURdiyhtmVprFQM/edrwc1ZZu6+WAIAePN5ePP5P2uOlE6IMqmJov6tGQoA67kNLMX5bdUi12kgffbruQ2fjPUDg2FX40vBl6q10kRrpenbP/dDe0mELXUycgXatC/hXu1Q4228j1evBuUSyQDJurWS45NbReocnWEw7Gri/IqbWzohqcaHUobaWzWUH78KDopCz/QzdNnpj+0lKZny6GC95hkOQwcxvPc+qIaaCCXWcU9WNu3TdOzUw1VEr1Eat5l59Mx8QE6lFykTMud817isnOy9w6enHdVwsUj9j1EkdmXZC9l0Qsaev04IDNelk0onzVDUMBXBbJOmPtuXlU5Z1ObcFJyjs1gfduuow/j+xftGQalkfoAiZev7Nx9QAJg+XcDPix18/Pol5H/j6jVMny4AAFrfm1ISPJQ7KLuheNuow2T7GTL8S/wC2+8fy55oJDgAAAAASUVORK5CYII=" x="320" y="175" width="60" height="60" style="image-rendering:pixelated"/>
+  <text x="200" y="290" font-size="14" text-anchor="middle" fill="#c8402f" font-weight="700">两人在红圈里，只扣一次 −48</text>
+  <!-- right -->
+  <circle cx="680" cy="200" r="70" fill="rgba(226,72,61,0.18)" stroke="#e2483d" stroke-width="3" stroke-dasharray="8 5"/>
+  <image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAADPUlEQVR4nO2WPUhbURTH/2qHDA7BJkMhGNMMoq3YQobYkJg6dBCb4XV40A9w6dS0oQ6hvMHBIZQ3BIpZ6tKh+JElbROpIEVbS9EhoAWpOMQkNtLBUII4uMjrkJ6b+5L3Xj6Q0iF/CEnuPfec3z333A+grbbaaus/lKXbpjRq14xtyzBLcwuGgQhkaW6B2dazr+eT1KnVOC74EIvKmrOydNsUMSAgFpWZrRgQIAYEXft+hxPjgq8eiz7Q1T63ymE1jNfvrgng9bt1oVbW51U+mwIqnhY66DdlgU+31192/DGxwb69fje+ft5STaL31qBi6bYp5KPad1OimjgpFlideIZGFb4W9L6f3H+meIZG2biTYqFujfHSJSYHB7ktlo3gVBj8jKtFWaIsjgs+tlSNZsfQSGtWYkCAo7SGlxslVfsLnxlZ8xjiyUSNn2aW6pJRZ/G00KEFlTWPIRXaq0CuH8Fz8wqyWW0fjcIAOrtMz2G/w8mWwzlym9mkpYf4tv0LXr8b/Q4nG9dKERtmCCgvm6lXgL3rO/LnwwCADzvAu9IuAGvZaHsXjp+X8RRA/nwYpt5hWA4TyoUDEczZYQL26TRu7EQQnArD1CugM2dR2eZhQbI0hrPDMPKLVgBWHG9C6Ys0B6ULRLXjm5SwOpNAwLyG4N+C9U1KmmNWZ1zIL1rxeG+l3GAGcpKrKSjDbX9nOs0C8RIDAuLJBFKhAdx9VSluFQynSMmFRqE0i5ruH4KJRWUc5ConMRX2tedv2LmkBwMAkjmNnNTYwVgDRDD2R3Hk34qsnQ5HoHxA0oEZnAo3EgfWEWtDTxAVUDXMfjbDMsAH5mGo/3jz2DBQvX5NIBKfGaByJaRCAyqYZbkHhfcRAIDpR59hIOqvlyXdXbafzQAAZmdfYz+bQSo0AHH9CLK9DCMGBEyEK9fEvUwX5gddkMzpGl+RkgvXPwF0hBippvJpBlrXxrLcg4nwb8Sisuq5AQDxZAKxqAx3LqyCipRceJBysgm2/ATRAuWfrvx/vs0zNKrkJBv70LOl0Th1rw5eVMCUHZotBaR+F7cBiqdfLvZy5UXPVjqHjGxavVybGsCnvjqYUV9bbf1L/QEhwLkICefakAAAAABJRU5ErkJggg==" x="630" y="160" width="60" height="60" style="image-rendering:pixelated"/>
+  <image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAAC/ElEQVR4nO1XPWjbQBT+LDoER4gEzll6uP4pOFBjiAmZ2kxBdAwlQ9FSUzqUDB3apZSMxkNaQiGl0NJACNTNkDGUYEKGdgnFUwghGWK7QUNxNCnGGA+6DumdZUV25Mheir9Fd+/udN+97717EjDEEP8ZAoPegMiU2ftGTe+6561Bkzmci7TZkrtg3UhJgySzTsM9r+ubZE5pOA7nIigeWwCA6cnL8yd3Kx2l64tkTmlyv6owSENsrilBqAoR4+s0jIzuLp1vybhnkrsVYcubdazEwiiULNhl457qBl+EOBn1SwScFCf28vHlnIx+BlUhKJiGp3f69tDtJ2GokZ+CFCfIbWpMQkY/8/w+34TuPZCw/OPtFbubjSOjn3UM6htnGZEp05QgDNJAoWRBjbXOVihZSETjuBMogxgjAACDNKA1KaYnJRSPrY6kfHnozcwEtCaFpgQBAFqT4uvTR1BjEk7Kp2IOJwm0B7bbVeE77XmwFkoW0rMmZu5O/PNKHcQYQbHZImCPpU6S+fIQP232YA/BlIJXH98hlExj6XMGwZSC7MGemHueXRBEBlI6jJoe4Cnd2N/A+NSYGAsl0xifGkNjfwPTkxLyZh2hpa2bbuUOIlPmpjmRKdNSYVbdzjFW2WF/5u8zVtlh1e0cq27nGF/XqbQ44SnLiEzZ728hXKyNutYhIlN2nl0A5h8KWyj5TLSv++Sww3NQX6yNdh0PLW1BW/6OvFlvKxe9kAE8xpBR0wP2suAGficBrWw62lzs+BXgi1A3EJmyo81F5M26uGvs6JWU5xgCgEQ0DgA4KZ/CqOkBIlOmxiRBhLf5re20e5HvWg8RmbJENI4PK8vClojGr5z69exY27o0VQSZXuB59urqJ1f7+9xz0S6ULBRfoE06+7gXXOtC7iEneK0CLj12Uj4VTw5NCSJv1gF4zzZPHrJv4uwbNT3gRiYRjfdMBugxqJ3gG/HgBiCCV0uFmb3vlZDne8gLGTeoMan/ad8Nnf5Me/1jHWKIfuEvwY9pAwAqoSIAAAAASUVORK5CYII=" x="685" y="175" width="60" height="60" style="image-rendering:pixelated"/>
+  <image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAACbElEQVR4nO1WQWsTQRT+tsiCEGiRbS6GGGtRGlByUBGEsac99RjU+g/MUcqeepKcFvHQg8ciUtJSegwKeyrbi4QeSsEEUeslEckGqRBayKHjYZ11drKbmV0rXvY7zb55efPNe9+8FyBDhgwZ/i+0vw1g5Ao0yj4YdlPFvnAeZHRCQvaR66aOmTpDRq5ARSI8GKmkmZpKS0a09RolvFwbBd+MbFxJz5UQfyCPR8Z1qY8MUg2VbZsCQNuyIlM/s1gBAJzsbeJOZzn4Pt49SEwGkGiobNv09kMT+9sOeFJMPzOLFRzvHoyJmM/MyHUT6UiJEMObUkUTxTxyXXj1auh3s6s7IVLf3jaUCcVqSCSzv+0E5ePJvC4UMbu6EyLj1auhrCURdiyhtmVprFQM/edrwc1ZZu6+WAIAePN5ePP5P2uOlE6IMqmJov6tGQoA67kNLMX5bdUi12kgffbruQ2fjPUDg2FX40vBl6q10kRrpenbP/dDe0mELXUycgXatC/hXu1Q4228j1evBuUSyQDJurWS45NbReocnWEw7Gri/IqbWzohqcaHUobaWzWUH78KDopCz/QzdNnpj+0lKZny6GC95hkOQwcxvPc+qIaaCCXWcU9WNu3TdOzUw1VEr1Eat5l59Mx8QE6lFykTMud817isnOy9w6enHdVwsUj9j1EkdmXZC9l0Qsaev04IDNelk0onzVDUMBXBbJOmPtuXlU5Z1ObcFJyjs1gfduuow/j+xftGQalkfoAiZev7Nx9QAJg+XcDPix18/Pol5H/j6jVMny4AAFrfm1ISPJQ7KLuheNuow2T7GTL8S/wC2+8fy55oJDgAAAAASUVORK5CYII=" x="800" y="175" width="60" height="60" style="image-rendering:pixelated"/>
+  <rect x="635" y="148" width="50" height="7" fill="#3a3f4b"/><rect x="635" y="148" width="36" height="7" fill="#e2483d"/>
+  <rect x="690" y="163" width="50" height="7" fill="#3a3f4b"/><rect x="690" y="163" width="16" height="7" fill="#e2483d"/>
+  <rect x="805" y="163" width="50" height="7" fill="#3a3f4b"/><rect x="805" y="163" width="50" height="7" fill="#e2483d"/>
+  <text x="660" y="140" font-size="13" fill="#c8402f" font-weight="700">−30</text>
+  <text x="720" y="157" font-size="13" fill="#c8402f" font-weight="700">−30</text>
+  <text x="830" y="157" font-size="13" fill="#13704f">没事</text>
+  <text x="720" y="290" font-size="14" text-anchor="middle" fill="#c8402f" font-weight="700">红圈罩住谁，谁各扣一次；站开的人不掉血</text>
+</svg>
+<figcaption>图 2　同一个红圈：左边今天的算法，右边新方案。数字只是示意。</figcaption>
+</figure>
+
+<h3>规则</h3>
+<ol>
+  <li><b>每个英雄有自己的生命上限</b>，按职责定：守卫最厚，远程最薄。生命在英雄头顶显示一条小血条（和怪的血条一个样式），底部头像也显示同样的血量。</li>
+  <li><b>红圈罩住谁，谁掉血。</b>一次攻击同时打中两个英雄，就两个人各扣一次（今天是只扣一次）。所以队伍挤在一起吃红圈，损失会翻倍，站位和躲避更有价值。</li>
+  <li><b>近战小怪打贴身的那个人</b>，弓手、首领锁离自己最近的英雄（这和今天一样）。近战的布鲁诺冲在前面，自然成了“扛伤害的人”；远程英雄站在后面，血少但不容易被打到。</li>
+  <li><b>护盾也分到每个人身上。</b>“给全队的盾”改成每个人各给一份（数值下调），“给自己的盾”只给自己。</li>
+  <li><b>回血分两种：</b>“全队回复”每个活着的英雄各回一份；“单体回复”（比如击杀回血）回给出手的英雄或血量比例最低的英雄。倒下的人不回血，只能被扶起（见第 4 节）。</li>
+  <li>伤害减免（硬朗 ×0.9 之类）照旧，按每个英雄各自结算。</li>
+</ol>
+
+<h3>建议的初始生命（初值，可调）</h3>
+<p>今天三人共用 300。新方案三人合计稍高一点（约 355），因为一次攻击可能同时扣两三个人。<b>这些是起点</b>，实现卡会在 KES-C-45 的新节奏上用脚本对局调。数值写进数据文件，以后改不用改代码。</p>
+<table>
+  <tr><th>英雄</th><th>职责</th><th class="num">建议基础生命</th><th>理由</th></tr>
+  <tr><td>布鲁诺</td><td>守卫 · 近战</td><td class="num">160</td><td>贴身打，近战小怪都打他；开局单人出战时（KES-C-47）也要能撑住 1-1</td></tr>
+  <tr><td>阿斯特拉</td><td>输出 · 中程</td><td class="num">115</td><td>射程 165 最短的远程，容易被波及</td></tr>
+  <tr><td>佩妮</td><td>爆破 · 远程</td><td class="num">100</td><td>射程 218 最远，站得靠后</td></tr>
+  <tr><td>尼克</td><td>法师 · 远程</td><td class="num">95</td><td>纸面最脆，靠走位</td></tr>
+  <tr><td colspan="4" class="small muted">M3 的其他英雄按 docs/03 的“母版”套用：守卫、突击、先锋、追猎、控制按布鲁诺档；支援、射手、工程按佩妮档。品质不改生命（见第 6 节）。</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="down">4　新方案②：倒下、扶起、全倒才输</h2>
+
+<div class="grid2">
+<figure class="card">
+<svg viewBox="0 0 440 260" xmlns="http://www.w3.org/2000/svg" font-family="PingFang SC, Noto Sans SC, Microsoft YaHei, sans-serif" role="img" aria-label="扶起示意">
+  <rect width="440" height="260" fill="#fbfaf6"/>
+  <circle cx="220" cy="150" r="78" fill="none" stroke="#62feda" stroke-width="2.5" stroke-dasharray="6 4"/>
+  <circle cx="220" cy="150" r="7" fill="#ffffff" stroke="#1f2430" stroke-width="2"/>
+  <image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAACL0lEQVR4nO2VMWgTYRiGn4hDkLNEuW4HjXWQQHHKcB0SMnUINMMtkQ6FDnEqDVTo0KFDB4cMASUgODqoXW5oJIFS2pAOueEGRTBTyxWzJZNkcDuH4z8v115yAQWF/1mO4/773ve+//vfA4lEIpFIJBLJ/4eqaO4/U0tVNPfHaOD+CVNxat2JW+zKsWZ+napokWKqorlXjjVTJxHHjKpobqNeA2B7d4/ReJAIPwcIrgH8dWGT4feD3I1jCKBo5AFoUKNo5N3ltO4/K5cMcgXdX1fuGAAcHZsuwPWHRQCGvSHZ19N1Ym3ZaDxICANFI0/L7CLaL8wIw4JcQadc8oxV+m0q/Tb7KZu1A3vq1seeodtMCWHAv2+ZXXIFnYuOxdGx6XcnLrENBU0tp3V/TuD3zASvwkyl375Rx96JPv5zGRJF1g681gNcdGafnDCLq9Fdiz3UqqK5wgTAyWEWgM9fv9CsZlgPdQm8ISZ1s9awN4zUmatDJ4dZSqkzSqkzyiWDZjXD9/tDrpe2AGhWMzSrGe49XZin7AQzOxTca5EzRSPvzQnwqfYQBy84f1rvALBX4bJ3jrW0xUsny37KnqiZ/JYGnFv1IjsUTF1hRCBO1JNHj3nx5gHbu3u0zC5JfZOkvsll75z1V/2A+CQrp05kOEYmpoh6IQ6T8xFFo17zMykYnvaOZ27l1AGi03qqoUa9xrPnG4mPb9+7gJ8tQjhscjQeJMLHWQRn+HcikfwtfgEXLOuKIaRKkQAAAABJRU5ErkJggg==" x="186" y="108" width="72" height="72" style="image-rendering:pixelated" opacity="0.75"/>
+  <circle cx="222" cy="144" r="44" fill="none" stroke="#d9dde5" stroke-width="6"/>
+  <path d="M222 100 A44 44 0 0 1 266 144" fill="none" stroke="#c98b12" stroke-width="6"/>
+  <image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAAC/ElEQVR4nO1XPWjbQBT+LDoER4gEzll6uP4pOFBjiAmZ2kxBdAwlQ9FSUzqUDB3apZSMxkNaQiGl0NJACNTNkDGUYEKGdgnFUwghGWK7QUNxNCnGGA+6DumdZUV25Mheir9Fd+/udN+97717EjDEEP8ZAoPegMiU2ftGTe+6561Bkzmci7TZkrtg3UhJgySzTsM9r+ubZE5pOA7nIigeWwCA6cnL8yd3Kx2l64tkTmlyv6owSENsrilBqAoR4+s0jIzuLp1vybhnkrsVYcubdazEwiiULNhl457qBl+EOBn1SwScFCf28vHlnIx+BlUhKJiGp3f69tDtJ2GokZ+CFCfIbWpMQkY/8/w+34TuPZCw/OPtFbubjSOjn3UM6htnGZEp05QgDNJAoWRBjbXOVihZSETjuBMogxgjAACDNKA1KaYnJRSPrY6kfHnozcwEtCaFpgQBAFqT4uvTR1BjEk7Kp2IOJwm0B7bbVeE77XmwFkoW0rMmZu5O/PNKHcQYQbHZImCPpU6S+fIQP232YA/BlIJXH98hlExj6XMGwZSC7MGemHueXRBEBlI6jJoe4Cnd2N/A+NSYGAsl0xifGkNjfwPTkxLyZh2hpa2bbuUOIlPmpjmRKdNSYVbdzjFW2WF/5u8zVtlh1e0cq27nGF/XqbQ44SnLiEzZ728hXKyNutYhIlN2nl0A5h8KWyj5TLSv++Sww3NQX6yNdh0PLW1BW/6OvFlvKxe9kAE8xpBR0wP2suAGficBrWw62lzs+BXgi1A3EJmyo81F5M26uGvs6JWU5xgCgEQ0DgA4KZ/CqOkBIlOmxiRBhLf5re20e5HvWg8RmbJENI4PK8vClojGr5z69exY27o0VQSZXuB59urqJ1f7+9xz0S6ULBRfoE06+7gXXOtC7iEneK0CLj12Uj4VTw5NCSJv1gF4zzZPHrJv4uwbNT3gRiYRjfdMBugxqJ3gG/HgBiCCV0uFmb3vlZDne8gLGTeoMan/ad8Nnf5Me/1jHWKIfuEvwY9pAwAqoSIAAAAASUVORK5CYII=" x="290" y="150" width="54" height="54" style="image-rendering:pixelated"/>
+  <image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAACbElEQVR4nO1WQWsTQRT+tsiCEGiRbS6GGGtRGlByUBGEsac99RjU+g/MUcqeepKcFvHQg8ciUtJSegwKeyrbi4QeSsEEUeslEckGqRBayKHjYZ11drKbmV0rXvY7zb55efPNe9+8FyBDhgwZ/i+0vw1g5Ao0yj4YdlPFvnAeZHRCQvaR66aOmTpDRq5ARSI8GKmkmZpKS0a09RolvFwbBd+MbFxJz5UQfyCPR8Z1qY8MUg2VbZsCQNuyIlM/s1gBAJzsbeJOZzn4Pt49SEwGkGiobNv09kMT+9sOeFJMPzOLFRzvHoyJmM/MyHUT6UiJEMObUkUTxTxyXXj1auh3s6s7IVLf3jaUCcVqSCSzv+0E5ePJvC4UMbu6EyLj1auhrCURdiyhtmVprFQM/edrwc1ZZu6+WAIAePN5ePP5P2uOlE6IMqmJov6tGQoA67kNLMX5bdUi12kgffbruQ2fjPUDg2FX40vBl6q10kRrpenbP/dDe0mELXUycgXatC/hXu1Q4228j1evBuUSyQDJurWS45NbReocnWEw7Gri/IqbWzohqcaHUobaWzWUH78KDopCz/QzdNnpj+0lKZny6GC95hkOQwcxvPc+qIaaCCXWcU9WNu3TdOzUw1VEr1Eat5l59Mx8QE6lFykTMud817isnOy9w6enHdVwsUj9j1EkdmXZC9l0Qsaev04IDNelk0onzVDUMBXBbJOmPtuXlU5Z1ObcFJyjs1gfduuow/j+xftGQalkfoAiZev7Nx9QAJg+XcDPix18/Pol5H/j6jVMny4AAFrfm1ISPJQ7KLuheNuow2T7GTL8S/wC2+8fy55oJDgAAAAASUVORK5CYII=" x="96" y="150" width="54" height="54" style="image-rendering:pixelated"/>
+  <text x="220" y="30" font-size="16" text-anchor="middle" font-weight="700" fill="#1f2430">把圈拖到倒下的人身上</text>
+  <text x="220" y="52" font-size="13" text-anchor="middle" fill="#5b6475">集结点停在他旁边约 2 秒，金色进度走满就扶起</text>
+  <text x="220" y="250" font-size="13" text-anchor="middle" fill="#5b6475">扶起后带 30% 生命，每人每局最多被扶起 1 次（初值）</text>
+</svg>
+<figcaption>图 3　扶起：沿用“拖动集结圈”这一种操作，不加新按钮。</figcaption>
+</figure>
+<div class="card">
+<h4 style="margin-top:0">规则</h4>
+<ol>
+  <li><b>一个英雄生命归零就倒下</b>：原地躺下（用现有的“倒地”动画），不再攻击、不再放技能，怪也不再打他，红圈也不会再扣他。</li>
+  <li><b>他带的技能跟着停：</b>倒下的是援军，他的援技停；倒下的是主将，主将技停，援军的援技里“听主将”的那部分也跟着停（例如佩妮的挂弹要靠主将普攻触发）。是否让“活着的援军顶上当主将”，留作实现时的开关，默认不顶（最简单，也最好懂）。</li>
+  <li><b>扶起：</b>把集结点拖到倒下英雄旁边停住约 2 秒，就能把他扶起来，带 30% 生命回到队伍。每人每局最多扶起 1 次。扶起期间其他人照常自动打，但你得冒险把圈带过去。这让“救人”变成一次走位选择。</li>
+  <li><b>全倒才输：</b>只要还有一个人站着，就继续打。最后一个人倒下才判负。超时、主动退出仍然判负，和今天一样。</li>
+  <li><b>同帧胜负：</b>最后一击和全员倒下在同一帧，按胜利算（今天的规则不变）。</li>
+  <li><b>结算页</b>写清楚“谁倒下了几次”“最大伤害来自哪一招”，配合 KES-C-45 的“失败原因大字”。</li>
+</ol>
+<p class="small muted">扶起时长、扶起后的生命比例、每局次数都写进数据文件，可调。若你不想要扶起，开关关掉就是“倒下就倒下”，其余规则不变。</p>
+</div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="gear">5　新方案③：每个英雄各自的装备</h2>
+
+<figure class="card">
+<svg viewBox="0 0 960 250" xmlns="http://www.w3.org/2000/svg" font-family="PingFang SC, Noto Sans SC, Microsoft YaHei, sans-serif" role="img" aria-label="装备槽对比">
+  <rect width="960" height="250" fill="#fbfaf6"/>
+  <text x="170" y="30" font-size="17" text-anchor="middle" font-weight="700">现在：全队一套</text>
+  <g font-size="13" text-anchor="middle">
+    <rect x="50" y="60" width="70" height="70" rx="8" fill="#fff" stroke="#5b6475"/><text x="85" y="100">武器</text>
+    <rect x="135" y="60" width="70" height="70" rx="8" fill="#fff" stroke="#5b6475"/><text x="170" y="100">护甲</text>
+    <rect x="220" y="60" width="70" height="70" rx="8" fill="#fff" stroke="#5b6475"/><text x="255" y="100">徽记</text>
+    <text x="170" y="160" fill="#5b6475">效果加在全队身上</text>
+  </g>
+  <line x1="340" y1="20" x2="340" y2="230" stroke="#d9dde5" stroke-width="2"/>
+  <text x="650" y="30" font-size="17" text-anchor="middle" font-weight="700">新方案：每人三格（9 格）</text>
+  <g font-size="12" text-anchor="middle">
+    <image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAADPUlEQVR4nO2WPUhbURTH/2qHDA7BJkMhGNMMoq3YQobYkJg6dBCb4XV40A9w6dS0oQ6hvMHBIZQ3BIpZ6tKh+JElbROpIEVbS9EhoAWpOMQkNtLBUII4uMjrkJ6b+5L3Xj6Q0iF/CEnuPfec3z333A+grbbaaus/lKXbpjRq14xtyzBLcwuGgQhkaW6B2dazr+eT1KnVOC74EIvKmrOydNsUMSAgFpWZrRgQIAYEXft+hxPjgq8eiz7Q1T63ymE1jNfvrgng9bt1oVbW51U+mwIqnhY66DdlgU+31192/DGxwb69fje+ft5STaL31qBi6bYp5KPad1OimjgpFlideIZGFb4W9L6f3H+meIZG2biTYqFujfHSJSYHB7ktlo3gVBj8jKtFWaIsjgs+tlSNZsfQSGtWYkCAo7SGlxslVfsLnxlZ8xjiyUSNn2aW6pJRZ/G00KEFlTWPIRXaq0CuH8Fz8wqyWW0fjcIAOrtMz2G/w8mWwzlym9mkpYf4tv0LXr8b/Q4nG9dKERtmCCgvm6lXgL3rO/LnwwCADzvAu9IuAGvZaHsXjp+X8RRA/nwYpt5hWA4TyoUDEczZYQL26TRu7EQQnArD1CugM2dR2eZhQbI0hrPDMPKLVgBWHG9C6Ys0B6ULRLXjm5SwOpNAwLyG4N+C9U1KmmNWZ1zIL1rxeG+l3GAGcpKrKSjDbX9nOs0C8RIDAuLJBFKhAdx9VSluFQynSMmFRqE0i5ruH4KJRWUc5ConMRX2tedv2LmkBwMAkjmNnNTYwVgDRDD2R3Hk34qsnQ5HoHxA0oEZnAo3EgfWEWtDTxAVUDXMfjbDMsAH5mGo/3jz2DBQvX5NIBKfGaByJaRCAyqYZbkHhfcRAIDpR59hIOqvlyXdXbafzQAAZmdfYz+bQSo0AHH9CLK9DCMGBEyEK9fEvUwX5gddkMzpGl+RkgvXPwF0hBippvJpBlrXxrLcg4nwb8Sisuq5AQDxZAKxqAx3LqyCipRceJBysgm2/ATRAuWfrvx/vs0zNKrkJBv70LOl0Th1rw5eVMCUHZotBaR+F7cBiqdfLvZy5UXPVjqHjGxavVybGsCnvjqYUV9bbf1L/QEhwLkICefakAAAAABJRU5ErkJggg==" x="380" y="52" width="56" height="56" style="image-rendering:pixelated"/>
+    <rect x="450" y="58" width="56" height="44" rx="6" fill="#fff" stroke="#c98b12"/><text x="478" y="85">武器</text>
+    <rect x="512" y="58" width="56" height="44" rx="6" fill="#fff" stroke="#c98b12"/><text x="540" y="85">护甲</text>
+    <rect x="574" y="58" width="56" height="44" rx="6" fill="#fff" stroke="#c98b12"/><text x="602" y="85">徽记</text>
+    <image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAAC/ElEQVR4nO1XPWjbQBT+LDoER4gEzll6uP4pOFBjiAmZ2kxBdAwlQ9FSUzqUDB3apZSMxkNaQiGl0NJACNTNkDGUYEKGdgnFUwghGWK7QUNxNCnGGA+6DumdZUV25Mheir9Fd+/udN+97717EjDEEP8ZAoPegMiU2ftGTe+6561Bkzmci7TZkrtg3UhJgySzTsM9r+ubZE5pOA7nIigeWwCA6cnL8yd3Kx2l64tkTmlyv6owSENsrilBqAoR4+s0jIzuLp1vybhnkrsVYcubdazEwiiULNhl457qBl+EOBn1SwScFCf28vHlnIx+BlUhKJiGp3f69tDtJ2GokZ+CFCfIbWpMQkY/8/w+34TuPZCw/OPtFbubjSOjn3UM6htnGZEp05QgDNJAoWRBjbXOVihZSETjuBMogxgjAACDNKA1KaYnJRSPrY6kfHnozcwEtCaFpgQBAFqT4uvTR1BjEk7Kp2IOJwm0B7bbVeE77XmwFkoW0rMmZu5O/PNKHcQYQbHZImCPpU6S+fIQP232YA/BlIJXH98hlExj6XMGwZSC7MGemHueXRBEBlI6jJoe4Cnd2N/A+NSYGAsl0xifGkNjfwPTkxLyZh2hpa2bbuUOIlPmpjmRKdNSYVbdzjFW2WF/5u8zVtlh1e0cq27nGF/XqbQ44SnLiEzZ728hXKyNutYhIlN2nl0A5h8KWyj5TLSv++Sww3NQX6yNdh0PLW1BW/6OvFlvKxe9kAE8xpBR0wP2suAGficBrWw62lzs+BXgi1A3EJmyo81F5M26uGvs6JWU5xgCgEQ0DgA4KZ/CqOkBIlOmxiRBhLf5re20e5HvWg8RmbJENI4PK8vClojGr5z69exY27o0VQSZXuB59urqJ1f7+9xz0S6ULBRfoE06+7gXXOtC7iEneK0CLj12Uj4VTw5NCSJv1gF4zzZPHrJv4uwbNT3gRiYRjfdMBugxqJ3gG/HgBiCCV0uFmb3vlZDne8gLGTeoMan/ad8Nnf5Me/1jHWKIfuEvwY9pAwAqoSIAAAAASUVORK5CYII=" x="380" y="112" width="56" height="56" style="image-rendering:pixelated"/>
+    <rect x="450" y="118" width="56" height="44" rx="6" fill="#fff" stroke="#c98b12"/><text x="478" y="145">武器</text>
+    <rect x="512" y="118" width="56" height="44" rx="6" fill="#fff" stroke="#c98b12"/><text x="540" y="145">护甲</text>
+    <rect x="574" y="118" width="56" height="44" rx="6" fill="#fff" stroke="#c98b12"/><text x="602" y="145">徽记</text>
+    <image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAACbElEQVR4nO1WQWsTQRT+tsiCEGiRbS6GGGtRGlByUBGEsac99RjU+g/MUcqeepKcFvHQg8ciUtJSegwKeyrbi4QeSsEEUeslEckGqRBayKHjYZ11drKbmV0rXvY7zb55efPNe9+8FyBDhgwZ/i+0vw1g5Ao0yj4YdlPFvnAeZHRCQvaR66aOmTpDRq5ARSI8GKmkmZpKS0a09RolvFwbBd+MbFxJz5UQfyCPR8Z1qY8MUg2VbZsCQNuyIlM/s1gBAJzsbeJOZzn4Pt49SEwGkGiobNv09kMT+9sOeFJMPzOLFRzvHoyJmM/MyHUT6UiJEMObUkUTxTxyXXj1auh3s6s7IVLf3jaUCcVqSCSzv+0E5ePJvC4UMbu6EyLj1auhrCURdiyhtmVprFQM/edrwc1ZZu6+WAIAePN5ePP5P2uOlE6IMqmJov6tGQoA67kNLMX5bdUi12kgffbruQ2fjPUDg2FX40vBl6q10kRrpenbP/dDe0mELXUycgXatC/hXu1Q4228j1evBuUSyQDJurWS45NbReocnWEw7Gri/IqbWzohqcaHUobaWzWUH78KDopCz/QzdNnpj+0lKZny6GC95hkOQwcxvPc+qIaaCCXWcU9WNu3TdOzUw1VEr1Eat5l59Mx8QE6lFykTMud817isnOy9w6enHdVwsUj9j1EkdmXZC9l0Qsaev04IDNelk0onzVDUMBXBbJOmPtuXlU5Z1ObcFJyjs1gfduuow/j+xftGQalkfoAiZev7Nx9QAJg+XcDPix18/Pol5H/j6jVMny4AAFrfm1ISPJQ7KLuheNuow2T7GTL8S/wC2+8fy55oJDgAAAAASUVORK5CYII=" x="380" y="172" width="56" height="56" style="image-rendering:pixelated"/>
+    <rect x="450" y="178" width="56" height="44" rx="6" fill="#fff" stroke="#c98b12"/><text x="478" y="205">武器</text>
+    <rect x="512" y="178" width="56" height="44" rx="6" fill="#fff" stroke="#c98b12"/><text x="540" y="205">护甲</text>
+    <rect x="574" y="178" width="56" height="44" rx="6" fill="#fff" stroke="#c98b12"/><text x="602" y="205">徽记</text>
+  </g>
+  <g font-size="13">
+    <rect x="670" y="70" width="260" height="140" rx="10" fill="#fff" stroke="#1d9e85"/>
+    <text x="684" y="96" font-weight="700" fill="#13704f">共用一个仓库</text>
+    <text x="684" y="122">· 掉落、锻造、合成都进仓库</text>
+    <text x="684" y="146">· 一件装备同一时间只穿在一人身上</text>
+    <text x="684" y="170">· 效果只管穿戴的人</text>
+    <text x="684" y="194">· 没出战的英雄也留着自己的装备</text>
+  </g>
+</svg>
+<figcaption>图 4　装备槽从“全队 3 格”变成“每人 3 格”。仓库仍是一个。</figcaption>
+</figure>
+
+<h3>规则</h3>
+<ol>
+  <li>每个英雄有自己的武器、护甲、徽记三格。<b>装备跟着英雄走</b>：把佩妮换下场，她身上的装备留在她身上，下次上场还在。（另一种“装备挂在位置上”的做法见第 10 节方案丙。）</li>
+  <li><b>仓库共用。</b>掉落、锻造、合成照旧进一个仓库。仓库里同名同品质有几件，最多就能同时穿在几个人身上。今天“槽位只记种类、自动用最高品质”改为“每格记一件具体的装备（种类 + 品质）”。</li>
+  <li><b>换人时一键换装：</b>换主将或援军时，提示“把旧英雄的装备给新英雄？”，点一下整套移过去。这样拿到新英雄不用一件件搬。</li>
+  <li><b>效果只管穿戴的人</b>，见下表。品质倍率（白 1.0 到金 3.0）和紫、金的额外效果照旧，只是作用对象变成一个人。</li>
+  <li>正在被人穿着的那件不能拆解（今天也有类似保护）。</li>
+</ol>
+
+<h3>七件装备的效果怎么改</h3>
+<table>
+  <tr><th>装备</th><th style="white-space:nowrap">槽</th><th>今天（对全队）</th><th>新方案（只管穿戴的人）</th><th>备注</th></tr>
+  <tr><td>锋刃</td><td style="white-space:nowrap">武器</td><td>普攻基础伤害 +15%</td><td>穿戴者普攻伤害 +15%</td><td>紫金额外：穿戴者普攻间隔 ×0.92</td></tr>
+  <tr><td>发条</td><td style="white-space:nowrap">武器</td><td>主将技能冷却 ×0.85</td><td>穿戴者自己的技能冷却 ×0.85：当主将时缩主将技，当援军时缩援技</td><td>今天只对主将有用，改后谁穿都有用</td></tr>
+  <tr><td>重甲</td><td style="white-space:nowrap">护甲</td><td>生命上限 +60（共用血）</td><td>穿戴者生命上限 +30%</td><td>按比例给，免得 +60 在 95 血的尼克身上太夸张；紫金额外改成每个里程碑回穿戴者 5% 生命</td></tr>
+  <tr><td>疾行靴</td><td style="white-space:nowrap">护甲</td><td>集结点速度和英雄速度 +10%</td><td>穿戴者移速 +10%；穿在主将身上时集结点速度也 +10%</td><td>集结点只有一个，所以只认主将的靴子</td></tr>
+  <tr><td>双翼徽记</td><td style="white-space:nowrap">徽记</td><td>布鲁诺回旋盾回程两道；别人当主将时技能范围/跳距 +15%</td><td>布鲁诺穿：回程两道；别人穿：他自己的技能范围/跳距 +15%</td><td rowspan="3">徽记今天每种只有首通给的一件。9 个格子要靠更多徽记来源（见下面“代价”）</td></tr>
+  <tr><td>延时引信</td><td style="white-space:nowrap">徽记</td><td>出战有佩妮炸弹时补爆，没有则主将技 +10%</td><td>穿戴者自己的炸弹补爆；没有炸弹的人穿，他自己的技能 +10%</td></tr>
+  <tr><td>感应线圈</td><td style="white-space:nowrap">徽记</td><td>跳雷多跳一次；没有雷电则普攻间隔 ×0.92</td><td>穿戴者自己的跳雷多跳一次；不会跳雷的人穿，他自己普攻间隔 ×0.92</td></tr>
+</table>
+
+<div class="note">
+<b>代价：</b>格子从 3 个变成 9 个，装备需求大约变成三倍。今天 1-1 每胜平均掉约 1.9 件、合成一件金色约要 81 件白色（<code>docs/03</code> C-33 段），如果掉率不变，凑齐三个人的装备会慢很多。实现时要一起调：
+<ul>
+  <li>掉率和合成手续费重调（数据文件里改，<code>gear_drop_per_wave</code>、<code>win_random_gear</code>、<code>merge_scrap</code>）；</li>
+  <li>徽记加来源：首通仍给一件，之后重打该关有低概率再掉，或通关后可用锻材锻造（二选一，实现卡定）；</li>
+  <li>装备种类以后要扩：今天普通装备只有 4 种，9 格会很快重复，M3 新章节可以再加。</li>
+</ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="growth">6　新方案④：英雄的成长线</h2>
+
+<p>一个英雄能变强的地方，新方案里有五条线：星级和装备是这个英雄自己的；等级是共用还是各自，看第 10 节选哪个方案；天赋是全队一棵树；局内强化只在这一局有效。</p>
+
+<table>
+  <tr><th>成长线</th><th>属于谁</th><th>怎么涨</th><th>涨什么</th><th>今天 → 新方案</th></tr>
+  <tr><td><b>星级</b></td><td>每个英雄</td><td>抽到重复卡给碎片，攒够升星（1～5 星）</td><td>建议：每星伤害 +3%、生命 +3%（5 星合计各 +12%），5 星加登场演出</td><td>今天<span class="tag n">没接上</span> → 接进战斗</td></tr>
+  <tr><td><b>装备</b></td><td>每个英雄</td><td>战斗掉落、锻造、合成</td><td>见第 5 节</td><td>全队 → 每人</td></tr>
+  <tr><td><b>等级</b></td><td>共用或各自（第 10 节选）</td><td>经验 + 金币</td><td>每级伤害 +2%；建议新增每级生命 +3%</td><td>今天全队共用、只加伤害</td></tr>
+  <tr><td><b>天赋</b></td><td>全队一棵树</td><td>等级给天赋点</td><td>和今天一样三枝 18 格；生命类改成按比例给每个人（第 7 节）</td><td>保留</td></tr>
+  <tr><td><b>局内强化</b></td><td>只在这一局</td><td>打怪升级三选一</td><td>和今天一样；生命类改成每人各一份（第 7 节）</td><td>保留</td></tr>
+</table>
+
+<h3>品质 SR / SSR / UR 有什么区别</h3>
+<p>建议<b>继续保持“品质不是数值倍率”</b>：UR 不会因为是 UR 就血更厚、打更痛。品质决定的是：</p>
+<ul>
+  <li>在酒馆里有多稀有（SR 80%、SSR 18%、UR 2%，带保底）；</li>
+  <li>技能更特别、更有“玩法改变”（例如阿斯特拉的雷锤优先打上次没打中的目标）；</li>
+  <li>演出更长、更华丽（SR 0.6 秒翻牌，UR 2.5 秒开门演出，<code>tavern.json anim_sec</code>）。</li>
+</ul>
+<p>理由：今天的设计原则是“品质决定呈现与稀有度，策略价值优先于纯数值”（<code>docs/04</code> 核心原则），而且英雄首卡就要有完整玩法（项目硬约束）。如果品质直接乘数值，SR 英雄后期就没人用，也会把收费压力推到“必须抽 UR”。</p>
+
+<h3>星级接进战斗的规则</h3>
+<ul>
+  <li>星级只加在<b>这个英雄自己</b>身上（今天的伤害公式是全队一个系数，改成每人一个）。</li>
+  <li>星级总加成封顶：伤害、生命各最多 +12%（<code>docs/04</code>：“仅凭星级最多增伤 12%”）。这样没抽重复卡的玩家也不会差太多。</li>
+  <li>升星不改技能，只加数值和演出；技能在首卡就完整。</li>
+</ul>
+
+<h3>新英雄到手时的体验</h3>
+<p>“每人一套”最大的风险是：拿到新英雄后，他光着身子、等级低，玩家宁可不用。这和产品要回答的第三个问题“拿到新卡后，能说出它会改变哪段走位吗”（<code>docs/01</code>）冲突。三个方案对这个风险的处理不同，见第 10 节；推荐方案甲的处理是：等级共用（新英雄到手就同级）+ 一键换装。</p>
+
+<!-- ============================================================ -->
+<h2 id="ripple">7　与生命有关的连带改动</h2>
+<p>只要血分到每个人身上，下面这些凡是写着“生命”“护盾”“回复”的地方都要改。下表的“建议初值”是起点，实现卡用脚本对局调。</p>
+
+<h3>7.1 天赋（守备枝为主）</h3>
+<table>
+  <tr><th>天赋</th><th>今天</th><th>新方案</th></tr>
+  <tr><td>强健</td><td>生命上限 +30</td><td>每个英雄生命上限 +10%</td></tr>
+  <tr><td>救援</td><td>每个里程碑回 12 生命（末个除外）</td><td>每个里程碑每个活着的英雄回 6% 生命</td></tr>
+  <tr><td>坚盾</td><td>开局 30 点护盾</td><td>每个英雄开局 12 点护盾</td></tr>
+  <tr><td>硬朗</td><td>队伍受伤 ×0.9</td><td>不变，每个英雄受伤 ×0.9</td></tr>
+  <tr><td>坚韧</td><td>生命上限 +45</td><td>每个英雄生命上限 +15%</td></tr>
+  <tr><td>反震（大天赋）</td><td>队伍受击，反弹 3 倍给出手的怪</td><td>不变，从挨打的那个英雄身上反弹</td></tr>
+  <tr><td colspan="3" class="small muted">进攻、技艺两枝和生命无关，不动。可选：以后在守备枝加一格“扶起更快”，本文件不强求。</td></tr>
+</table>
+
+<h3>7.2 局内强化</h3>
+<table>
+  <tr><th>强化</th><th>今天</th><th>新方案</th></tr>
+  <tr><td>铁壁（进化：不灭）</td><td>生命上限 +40／80／120，进化 +200 并回满</td><td>每人生命上限 +12%／24%／36%，进化 +60% 并回满、扶起所有倒下的人</td></tr>
+  <tr><td>再生（进化：生生不息）</td><td>每秒回 2～10 生命</td><td>每个活着的英雄每秒各回，数值约取今天的 40%</td></tr>
+  <tr><td>护盾脉冲（进化：圣盾）</td><td>每隔几秒全队得 15～40 盾</td><td>每人各得一份，数值约取今天的 40%</td></tr>
+  <tr><td>汲取（进化：噬魂）</td><td>每击杀回 1～5 生命</td><td>回给打出击杀的那个英雄</td></tr>
+  <tr><td>荆棘（进化：棘甲）</td><td>受击后反伤攻击者</td><td>挨打的那个英雄反伤</td></tr>
+  <tr><td>急救（选不满时补的卡）</td><td>立即回 40 生命</td><td>每人回 15%，并立刻扶起所有倒下的人（带 30% 生命）</td></tr>
+  <tr><td>布鲁诺援技“盾护”</td><td>给全队 18 盾 3 秒</td><td>给生命比例最低的两名英雄各 14 盾 3 秒</td></tr>
+</table>
+
+<h3>7.3 首领</h3>
+<p>今天首领一招只要罩住任何一个人就扣全队一次；新方案罩住几个人扣几次，而单人血量只有 95～160。所以首领每招的伤害要按“单人血量”重新标定，大方向是：<b>一招打不死满血的后排，连吃两招会倒</b>。</p>
+<table>
+  <tr><th>首领招式</th><th class="num">今天（1-3，已乘 1.35）</th><th class="num">占今天共用 300 的比例</th><th class="num">新方案建议（单人每次）</th><th class="num">占后排 100 血的比例</th></tr>
+  <tr><td>砸地（slam）</td><td class="num">约 65</td><td class="num">22%</td><td class="num">约 35</td><td class="num">35%</td></tr>
+  <tr><td>弹幕（barrage，要躲进安全圈）</td><td class="num">约 108</td><td class="num">36%</td><td class="num">约 55</td><td class="num">55%</td></tr>
+  <tr><td>扇形（sweep）</td><td class="num">约 54</td><td class="num">18%</td><td class="num">约 30</td><td class="num">30%</td></tr>
+  <tr><td>召唤落点（summon）</td><td class="num">约 22</td><td class="num">7%</td><td class="num">约 12</td><td class="num">12%</td></tr>
+  <tr><td>铆钉试炼失败（全场，躲不掉）</td><td class="num">约 61</td><td class="num">20%</td><td class="num">每个活着的人约 20</td><td class="num">20%</td></tr>
+  <tr><td>余震</td><td class="num">大锤的 50%</td><td class="num">—</td><td class="num">比例不变</td><td class="num">—</td></tr>
+</table>
+<p class="small muted">依据：<code>battle.json boss_kits.pine_ogre.skills</code>（slam 48、barrage 80、sweep 40、summon 16）、<code>units.ogre.trial.fail_hit 45</code>、<code>stages[pine_03].field.boss.hit 1.35</code>。1-5 的 <code>pine_ogre_ii</code> 按同样比例换算。KES-C-51 正在给首领加位移，数值以它合并后的为准。</p>
+<p>另外两点：首领和弓手都锁<b>离自己最近的英雄</b>，所以前排的布鲁诺会吸走大部分点名；首领召唤的小怪也只打贴身的人。这些行为今天就是这样，不用改。</p>
+
+<h3>7.4 星章</h3>
+<p>今天的“生命”星是“共用血剩 50% 以上”。新方案里有两种改法：</p>
+<table>
+  <tr><th>改法</th><th>说明</th><th>建议</th></tr>
+  <tr><td>A. 无人倒下</td><td>整局没有任何英雄倒下（被扶起也算倒过）</td><td><b>推荐</b>：玩家一眼看懂，和“每人一条血”最契合</td></tr>
+  <tr><td>B. 合计 50% 以上</td><td>结算时所有英雄剩余生命加起来 ≥ 合计上限的一半</td><td>最接近今天，但玩家不好估算</td></tr>
+</table>
+<p>已经拿到的星章不收回（各关最佳记录照旧保留）。</p>
+
+<!-- ============================================================ -->
+<h2 id="save">8　旧存档怎么迁移</h2>
+<p>存档从第 5 版升到第 6 版，沿用今天的逐级迁移和旧文件备份（<code>profile.gd migrate()</code>、<code>docs/07</code> 持久化）。原则是<b>不丢东西、不让人变弱</b>。</p>
+<ol>
+  <li><b>英雄、星级、碎片</b>：原样保留。星级从这一版开始真正生效，有星的英雄会变强一点。</li>
+  <li><b>装备</b>：今天整队那一套（武器、护甲、徽记）整套装到<b>当前主将</b>身上；仓库里同种装备还有多余的，按援军顺序依次分给援军，其余留仓库。进游戏第一次提示一句“装备已分到各英雄身上，可在英雄页调整”。仓库件数一件不少。</li>
+  <li><b>等级</b>：
+    <ul>
+      <li>方案甲、丙（等级共用）：远征团等级原样保留。</li>
+      <li>方案乙（等级各自）：每个已拥有英雄的等级都设为今天的远征团等级，远征团等级本身保留（继续给天赋点），所以没有人变弱。</li>
+    </ul></li>
+  <li><b>天赋</b>：已点亮的格子保留。因为生命类天赋的意思变了（从加固定值变成加百分比），迁移后送一次<b>免费重置</b>，玩家可以自己重新点。</li>
+  <li><b>金币、经验、锻材、招募券、保底计数、星章、首通记录</b>：原样保留。</li>
+  <li><b>测试</b>：实现卡要加“第 5 版存档 → 第 6 版”迁移测试，覆盖：只有布鲁诺的新档、四人都有且装备齐的老档、仓库同种装备有多件、带坏字段的档；迁移中途被杀进程（沿用今天的真实断电测试做法）。</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="money">9　和商业化的关系</h2>
+
+<div class="banner">草案 · 本轮不接真钱。游戏里没有任何购买入口，招募券只能靠打关获得，不能用金币或真钱换。M1 不做商城和账号；支付沙盒最早在 M4（<code>docs/01</code> 版本划分、<code>docs/04</code>“未验证前使用纯虚拟测试券，禁接真实扣款”）。下面的价格全部出自 <code>docs/04</code> 的“商业试验，仅限 M3 之后”，是内部人民币等值的假设，地区未定，没有验证过。</div>
+
+<h3>9.1 为什么“每人一套”和商业化有关</h3>
+<p>今天几乎所有成长都是全队一起涨，可以花钱的地方只有“抽卡拿新英雄”。改成每人一条血、每人一套装备、星级接进战斗之后，<b>每个英雄都是一个值得投入的对象</b>：抽到重复卡会让这个英雄真的变强，玩家也会更在乎自己最喜欢的那几个人。养成点变多，以后能收费的空间就变大；但同样，“不花钱玩不下去”的风险也变大，所以下面先划红线。</p>
+
+<h3>9.2 每个养成点：怎么免费拿、以后能不能收费</h3>
+<table>
+  <tr><th style="width:14%">养成点</th><th>免费怎么拿</th><th style="width:20%">以后可以收费吗</th><th style="width:30%">红线</th></tr>
+  <tr><td>英雄（首卡）</td><td>主线送布鲁诺，教学借用佩妮、尼克；打关得招募券去酒馆抽</td><td><span class="tag p">可以</span>卖抽卡券（<code>docs/04</code> 草案：10 金券 ¥20）</td><td>首卡即有完整技能，不能把技能拆成付费；主线通关不依赖某个特定英雄</td></tr>
+  <tr><td>星级</td><td>重复卡、每周任务碎片、通用碎片补差额</td><td><span class="tag p">间接</span>（抽卡带来重复卡）</td><td>星级加成封顶（伤害、生命各最多 +12%）；不卖碎片直购（建议），只能抽或任务给</td></tr>
+  <tr><td>等级</td><td>打关的经验和金币</td><td><span class="tag n">建议不卖</span></td><td>主线难度按免费节奏设计；可在远征证里放少量经验，但不单卖</td></tr>
+  <tr><td>装备</td><td>只从战斗掉落、锻造、合成</td><td><span class="tag n">不卖</span></td><td>项目硬约束“装备战斗产出”：不卖装备、不卖锻材、不卖合成材料</td></tr>
+  <tr><td>天赋</td><td>等级给天赋点，重置用金币</td><td><span class="tag n">不卖</span></td><td>不卖天赋点、不卖重置</td></tr>
+  <tr><td>局内强化</td><td>局内升级三选一</td><td><span class="tag n">不卖</span></td><td>局内不弹任何付费</td></tr>
+  <tr><td>扶起 / 复活</td><td>局内拖圈扶起</td><td><span class="tag n">不卖</span></td><td>失败时不弹“花钱复活”，不在前十分钟插付费弹窗（<code>docs/01</code>）</td></tr>
+  <tr><td>外观（披风、轨迹、队旗、皮肤）</td><td>活动少量送</td><td><span class="tag y">可以</span>（<code>docs/04</code> 草案 ¥6～12，先试穿）</td><td>不改判定、不遮挡红圈</td></tr>
+  <tr><td>远征证（通行证）</td><td>免费线</td><td><span class="tag y">可以</span>（<code>docs/04</code> 草案 ¥30／4 周）</td><td>内容是演出、金券、通用碎片；不放装备和锻材；连续产出两期内容后再试</td></tr>
+  <tr><td>自选 UR</td><td>每周任务给自选凭证，50 枚换一个未拥有的常驻 UR</td><td><span class="tag p">对照试验</span>（<code>docs/04</code>“自选英雄直购”是对照方案）</td><td>和抽卡不叠加重复收费</td></tr>
+</table>
+
+<h3>9.3 三个方案对商业化的影响</h3>
+<ul>
+  <li><b>方案甲</b>（推荐）：收费点是“抽英雄 + 抽重复卡升星 + 外观 + 远征证”。等级共用，所以不存在“卖某个英雄的经验”；深度中等，玩家压力小。</li>
+  <li><b>方案乙</b>：多出“每个英雄各自练等级”这条线，养成深度最大，以后可以设计“升星提高等级上限”之类的长线；但也最容易滑向“不花钱就练不动新英雄”，红线要守得更紧。</li>
+  <li><b>方案丙</b>：装备挂在位置上，和英雄脱钩，英雄的价值只剩技能和星级；深度最低，最不卷。</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="choices">10　要你拍板的取舍：三个方案</h2>
+
+<p>三个方案<b>都包含</b>：每人一条血、倒下与扶起、全倒才输、星级接进战斗、第 7 节的连带改动、第 8 节的存档迁移。区别只在两件事：<b>等级共用还是各自</b>、<b>装备跟着英雄还是挂在位置上</b>。</p>
+
+<div class="grid3">
+  <div class="card opt rec">
+    <h3>方案甲：等级共用，装备跟人<span class="rec-flag">推荐</span></h3>
+    <ul>
+      <li>等级仍是远征团一个（新增每级生命 +3%）</li>
+      <li>每个英雄自己三格装备，换下场也留在身上，换人时一键换装</li>
+      <li>星级只加在该英雄身上</li>
+    </ul>
+    <p><b>玩家感受：</b>拿到新英雄立刻能用（同级），装备给谁是个选择。</p>
+    <p><b>代价：</b>英雄之间的成长差别只来自星级和装备，没有“专门练一个人”的长线。</p>
+    <p><b>开发量：</b>约 3 张实现卡。</p>
+  </div>
+  <div class="card opt">
+    <h3>方案乙：等级各自，装备跟人</h3>
+    <ul>
+      <li>每个英雄自己的等级，出战的人分经验</li>
+      <li>远征团等级保留，只给天赋点</li>
+      <li>星级提高等级上限（例如 1 星 20 级，每星 +5）</li>
+      <li>装备同方案甲</li>
+    </ul>
+    <p><b>玩家感受：</b>最像“养自己的英雄”，长线最深。</p>
+    <p><b>代价：</b>新英雄要从低级练起，需要追赶机制（例如新英雄直接到最高英雄的 80% 等级）；玩家会只练少数人，换队意愿下降；所有关卡难度要按“各自等级”重调。</p>
+    <p><b>开发量：</b>约 5 张实现卡，存档迁移最复杂。</p>
+  </div>
+  <div class="card opt">
+    <h3>方案丙：等级共用，装备挂位置</h3>
+    <ul>
+      <li>装备挂在“主将位、左援、右援”三个位置上，谁站这个位置谁用</li>
+      <li>等级同方案甲</li>
+      <li>星级同方案甲</li>
+    </ul>
+    <p><b>玩家感受：</b>换人零成本，最省心。</p>
+    <p><b>代价：</b>战斗里仍是“每人身上一套”，但严格说装备属于位置不属于英雄，和你说的“英雄装备分开”字面不完全一致；英雄的个性和收费深度最低。</p>
+    <p><b>开发量：</b>约 2 张实现卡，最少。</p>
+  </div>
+</div>
+
+<table>
+  <tr><th></th><th>方案甲（推荐）</th><th>方案乙</th><th>方案丙</th></tr>
+  <tr><td>等级</td><td>远征团共用</td><td>每人各自 + 远征团给天赋点</td><td>远征团共用</td></tr>
+  <tr><td>装备归属</td><td>跟着英雄</td><td>跟着英雄</td><td>跟着位置</td></tr>
+  <tr><td>新英雄到手</td><td>同级，一键换装后能用</td><td>要练级或靠追赶机制</td><td>上场即用</td></tr>
+  <tr><td>养成深度 / 收费空间</td><td>中</td><td>高</td><td>低</td></tr>
+  <tr><td>“不花钱玩不下去”风险</td><td>低</td><td>中～高，要更多限制</td><td>低</td></tr>
+  <tr><td>数值重调范围</td><td>生命相关 + 装备掉率</td><td>生命相关 + 装备掉率 + 全部关卡难度 + 经验曲线</td><td>生命相关 + 装备掉率</td></tr>
+  <tr><td>存档迁移</td><td>中（装备分人）</td><td>大（装备分人 + 每人等级）</td><td>小（装备分位置）</td></tr>
+  <tr><td>大致开发量</td><td>约 3 张卡</td><td>约 5 张卡</td><td>约 2 张卡</td></tr>
+</table>
+
+<div class="ok"><b>我的建议：方案甲。</b>它满足“每人一条血、英雄装备分开”，又保住了“拿到新卡马上能用、能说出改变哪段走位”这个产品核心；收费深度够以后做抽卡和外观，又不会逼人花钱。如果以后发现玩家想要更深的长线，可以在甲的基础上加“英雄各自等级”，迁移路线是通的（甲 → 乙），反过来（乙 → 甲）会让玩家觉得练的级被收回。</div>
+
+<p class="small muted">另外两个小选择我给了默认值，你不说就按默认：扶起开启（2 秒、30% 生命、每人每局 1 次）；星章“生命”星改为“无人倒下”。</p>
+
+<!-- ============================================================ -->
+<h2 id="next">11　定稿之后怎么落地</h2>
+<p>以方案甲为例（方案乙在第 2 步后再加“英雄等级”两张卡；方案丙第 2 步改为“装备挂位置”，更小）：</p>
+<ol>
+  <li><b>战斗：每人一条血、倒下与扶起、全倒才输</b>。改战斗模拟（<code>battle_sim.gd</code>、<code>upgrades.gd</code>），每人头顶血条和倒地画面，数据加每个英雄的生命，首领、天赋、局内强化里的生命类数值按第 7 节重调；重跑五关脚本对局，确认“走位能过、站着不动仍然输”。</li>
+  <li><b>装备分到每个人身上 + 存档第 6 版</b>。英雄页的三格装备、一键换装、掉率与合成重调、徽记新来源、第 5 → 6 版迁移和断电测试。</li>
+  <li><b>星级接进战斗</b>。每人伤害、生命按星级加成，结算和英雄页显示星级加成；可以并进第 1 或第 2 张。</li>
+</ol>
+<p>依赖：要等 KES-C-45（节奏）、KES-C-47（槽位逐步解锁）、KES-C-51（首领位移）合并后再调数值，否则调完又被改。这些实现卡不在 0.3.0 里。</p>
+
+<!-- ============================================================ -->
+<h2 id="glossary">12　术语表</h2>
+<table>
+  <tr><th style="width:18%">术语</th><th>意思</th></tr>
+  <tr><td>集结点 / 集结圈</td><td>手指拖着的白点和它周围的圈。英雄跟着它跑，只打圈里的怪。</td></tr>
+  <tr><td>主将</td><td>队伍里放“主将技”的那个英雄，必须有。</td></tr>
+  <tr><td>援军</td><td>另外最多两人，各带一个“援技”，在特定条件下自动触发。</td></tr>
+  <tr><td>红圈 / 预警</td><td>怪出手前在地上画的红色区域，落地时站在里面就会挨打，提前走开就躲掉。</td></tr>
+  <tr><td>共用生命</td><td>今天的规则：三人共用一条血。</td></tr>
+  <tr><td>各自生命</td><td>新方案：每个英雄自己一条血。</td></tr>
+  <tr><td>倒下</td><td>某个英雄生命归零，躺在原地不再战斗。</td></tr>
+  <tr><td>扶起</td><td>把集结点拖到倒下的英雄旁边停一会儿，让他带少量生命回到队伍。</td></tr>
+  <tr><td>全倒 / 全灭</td><td>所有出战英雄都倒下，判负。</td></tr>
+  <tr><td>护盾</td><td>先于生命被扣掉的一层临时“血”。</td></tr>
+  <tr><td>远征团等级</td><td>全队共用的等级，最高 20，给伤害加成和天赋点。</td></tr>
+  <tr><td>英雄等级</td><td>（只在方案乙里有）每个英雄自己的等级。</td></tr>
+  <tr><td>品质（英雄）</td><td>SR、SSR、UR，表示英雄的稀有程度，不是数值倍率。</td></tr>
+  <tr><td>品质（装备）</td><td>白、绿、蓝、紫、金，越高效果越强；三件同名同品质合成高一档。注意和英雄的品质是两回事。</td></tr>
+  <tr><td>星级</td><td>每个英雄 1～5 星，靠重复卡的碎片升星。</td></tr>
+  <tr><td>本体碎片 / 通用碎片</td><td>本体碎片只能给那个英雄升星；通用碎片是同品质通用的，玩家自己决定补给谁。</td></tr>
+  <tr><td>装备槽</td><td>武器、护甲、徽记三格。今天全队一套，新方案每人一套。</td></tr>
+  <tr><td style="white-space:nowrap">徽记</td><td>改变打法的特殊装备（双翼、引信、线圈），今天只在首次通关时给。</td></tr>
+  <tr><td>锻材</td><td>拆装备得到的材料，用来锻造和合成。</td></tr>
+  <tr><td>天赋 / 天赋点 / 大天赋</td><td>全队一棵天赋树，三枝 18 格，等级给点；每枝最后一格是改变打法的大天赋。</td></tr>
+  <tr><td>局内强化</td><td>一局里打怪升级后三选一的强化，只在这一局有效。</td></tr>
+  <tr><td>里程碑</td><td>一局里的击杀节点（例如 15、30、45 杀），到了发金币、可能掉装备。</td></tr>
+  <tr><td>星章</td><td>每关三颗星：通关、生命、用时。</td></tr>
+  <tr><td>首通</td><td>某关第一次通关，有额外奖励（徽记、10 张招募券）。</td></tr>
+  <tr><td>招募券 / 金券</td><td>酒馆抽英雄用的券。今天只有打关给的招募券（蓝券），金券是 M3 活动池的设想。</td></tr>
+  <tr><td>保底</td><td>连续若干抽没出高品质时，下一抽必出。今天是 50 抽必出 UR、10 抽必出 SSR 以上。</td></tr>
+  <tr><td>远征证</td><td>以后可能做的通行证（草案），本轮不做。</td></tr>
+  <tr><td>存档迁移</td><td>游戏更新后把旧存档自动改成新格式，保证东西不丢。</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="sources">13　依据清单</h2>
+<p class="small">均为主线提交 2b05c3e 上的文件。</p>
+<table class="small">
+  <tr><th>文件</th><th>本文用到的字段或段落</th></tr>
+  <tr><td><code>game/data/battle.json</code></td><td><code>team_hp</code>；<code>units.ogre.trial</code>；<code>boss_kits.pine_ogre</code>、<code>pine_ogre_ii</code>；<code>stages[*].limit</code>、<code>goal</code>、<code>field.boss.hit</code></td></tr>
+  <tr><td><code>game/data/progression.json</code></td><td><code>slots</code>、<code>gear_fx</code>、<code>gear_extra</code>、<code>qualities</code>、<code>quality_mult</code>、<code>merge_*</code>；<code>max_level</code>、<code>damage_per_level</code>、<code>xp_per_level</code>、<code>level_coins</code>；<code>star_damage</code>；<code>stage_stars</code>；<code>talent_tree</code>、<code>talent_fx</code>；<code>gear_drop_per_wave</code>、<code>win_random_gear</code></td></tr>
+  <tr><td><code>game/data/follow.json</code></td><td><code>heroes</code>（移速、射程、伤害、间隔、是否近战）</td></tr>
+  <tr><td><code>game/data/roster.json</code>、<code>skills.json</code></td><td>品质 <code>tier</code>、阵营、主将技与援技；<code>bruno_guard.shield</code></td></tr>
+  <tr><td><code>game/data/tavern.json</code>、<code>recruit.json</code></td><td><code>odds_bp</code>、<code>max_gap</code>、<code>rank_up_cost</code>、<code>duplicate</code>、<code>anim_sec</code></td></tr>
+  <tr><td><code>game/data/team.json</code></td><td><code>max_aids</code>、<code>start.owned</code>、<code>start.loans</code></td></tr>
+  <tr><td><code>game/data/upgrades.json</code></td><td><code>vigor</code>、<code>regen</code>、<code>pulse</code>、<code>leech</code>、<code>fallback</code></td></tr>
+  <tr><td><code>game/src/battle/battle_sim.gd</code></td><td><code>max_hp</code>、<code>team_hp</code>、<code>shield</code>、<code>_team_damage()</code>、<code>_level_coef()</code>、<code>stars()</code>、<code>_finish()</code></td></tr>
+  <tr><td><code>game/src/meta/progression.gd</code>、<code>profile.gd</code>、<code>tavern.gd</code></td><td><code>loadout()</code>（不含星级）、<code>equipped_ids()</code>；<code>SCHEMA := 5</code>、<code>migrate()</code>；升星 <code>grant</code></td></tr>
+  <tr><td><code>docs/01_product.md</code></td><td>产品要回答的三个问题；版本划分（M1 不做商城，M4 才有支付沙盒）</td></tr>
+  <tr><td><code>docs/02_combat.md</code></td><td>“队伍共用 300 HP”；场上玩法与五关；首领技能</td></tr>
+  <tr><td><code>docs/03_progression.md</code></td><td>编队和英雄；“一套队伍共享装备”；资源账本；天赋树；C-33 装备品质与合成</td></tr>
+  <tr><td><code>docs/04_tavern.md</code></td><td>核心原则；保底表；重复转换与升星系数；商业试验（仅限 M3 之后）与价格草案</td></tr>
+</table>
+
+<footer>
+  图中像素人物取自仓库里已有的战斗精灵（<code>game/assets/sprites/*/</code> 朝南待机第 1 帧、布鲁诺倒地最后一帧），未新增或外购任何美术。本文件为单个 HTML，离线可直接用浏览器打开。
+</footer>
+
+</main>
+</body>
+</html>
