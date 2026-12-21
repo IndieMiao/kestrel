@@ -560,6 +560,61 @@ class Cli(unittest.TestCase):
             self.assertIn('in order', bad.stderr)
 
 
+class Install37(unittest.TestCase):
+    """KES-C-37: mob / boss sets pack on their own rows and actions; prop groups pack to strips with
+    metadata; the committed game/assets copies match a fresh install."""
+    ROOT = HERE.parent
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp(prefix='kes-test37-'))
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def test_mob_scope_and_pack(self):
+        goblin = self.ROOT / 'art/source/pixelart/full/mobs/goblin/manifest.json'
+        ogre = self.ROOT / 'art/source/pixelart/full/boss/ogre/manifest.json'
+        self.assertEqual(assets.pack_scope(goblin), (['W'], ['idle', 'attack', 'hit', 'down']))
+        self.assertEqual(assets.pack_scope(ogre), (['W'], ['idle', 'attack', 'hit', 'down', 'cast']))
+        self.assertEqual(assets.pack_scope(self.ROOT / 'art/source/pixelart/full/heroes/bruno/manifest.json'), (None, None))
+        r = assets.run_pack(ogre, self.dir / 'ogre', (), 'human: test')
+        self.assertTrue(r['ok'], r['errors'])
+        meta = json.loads((self.dir / 'ogre' / 'ogre.pixel64.anim.json').read_text(encoding='utf-8'))
+        self.assertEqual((meta['directions'], meta['cell_px'], meta['anchor']), (['W'], [68, 68], [0.5, 0.94]))
+        self.assertEqual(list(meta['animations']), ['idle', 'attack', 'hit', 'down', 'cast'])
+        cast = meta['animations']['cast']
+        self.assertEqual((cast['frames'], cast['atlas_px'], cast['rows']), (8, [8 * 68, 68], {'W': 0}))
+
+    def test_props_pack(self):
+        fx = self.ROOT / 'art/source/pixelart/full/fx/manifest.json'
+        r = assets.pack_props(fx, self.dir / 'fx', 'fx')
+        self.assertTrue(r['ok'], r['errors'])
+        meta = json.loads((self.dir / 'fx' / 'fx.pixel.json').read_text(encoding='utf-8'))
+        self.assertEqual((meta['kind'], meta['group'], meta['display_scale']), ('kestrel.pixel_pack', 'fx', 3))
+        burn = meta['items']['burn']
+        self.assertEqual((burn['size'], burn['frames'], burn['fps'], burn['loop'], burn['anchor']), ([32, 32], 8, 10, True, [16, 30]))
+        w, h, px = pngio.read_rgba(self.dir / 'fx' / 'burn.png')
+        self.assertEqual((w, h), (32 * 8, 32))
+        # frame k of the strip is frame k of the source, byte for byte
+        src = json.loads(fx.read_text(encoding='utf-8'))
+        item = next(i for i in src['items'] if i['id'] == 'burn')
+        fw, fh, fpx = pngio.read_rgba(fx.parent / item['frames'][3])
+        row = lambda y: px[(y * w + 3 * 32) * 4:(y * w + 4 * 32) * 4]  # noqa: E731
+        self.assertEqual(b''.join(row(y) for y in range(32)), bytes(fpx))
+        ui = assets.pack_props(self.ROOT / 'art/source/pixelart/full/ui/manifest.json', self.dir / 'ui', 'ui')
+        meta = json.loads((self.dir / 'ui' / 'ui.pixel.json').read_text(encoding='utf-8'))
+        self.assertTrue(ui['ok'])
+        self.assertEqual((meta['items']['panel']['frames'], 'fps' in meta['items']['panel']), (1, False))
+
+    def test_installed_matches(self):
+        r = assets.run_install(check=True)
+        self.assertTrue(r['ok'], json.dumps(r, indent=1)[:2000])
+        self.assertEqual((len(r['heroes']), len(r['mobs']), sorted(r['props'])), (4, 7, ['bg', 'fx', 'proj', 'ui']))
+        self.assertTrue(r['font']['ok'])
+        penny = r['heroes']['penny']['accepted']
+        self.assertEqual([(w['field'], w['code']) for w in penny], [('assets[0].rows[4].frames[3]', 'edge_pixels')])
+
+
 if __name__ == '__main__':
     assert sys.flags.optimize == 0, 'Run without -O'
     unittest.main(verbosity=2)

@@ -9,7 +9,8 @@ Subcommands (docs/06 M0 交付与脚本接口):
                     palette (KES-C-36) also needs 0/255 alpha and palette-only colours
   validate-props    check a KES-C-36 prop manifest (backgrounds, UI, projectiles, effects)
   pack              validate, then write per-action atlases + animation metadata
-  install           pack the reviewed sets listed in art/install.json into game/assets/sprites
+  install           pack the reviewed sets listed in art/install.json into game/assets/sprites (heroes,
+                    KES-C-37 mobs and boss), prop groups into game/assets/pixel and the pixel font
                     (--check: pack to a scratch dir and compare with the installed copy)
   synth             write a procedural placeholder frame set + manifest (test atlas)
 Every report except generate --provider pixellab --live carries provider_requests=0.
@@ -535,10 +536,27 @@ def _apply_accept(rep, accept):
     return accepted
 
 
+def pack_scope(manifest):
+    """Directions and actions a manifest is packed with: the full contract for heroes; a mob or boss
+    (KES-C-37) packs the directions its manifest lists (in contract order) and the actions it has,
+    in contract order with probe actions such as cast after them. None, None = full contract."""
+    try:
+        m = json.loads(Path(manifest).read_text(encoding='utf-8'))
+    except (OSError, json.JSONDecodeError):
+        return None, None
+    if not isinstance(m, dict) or m.get('hero') not in MOBS:
+        return None, None
+    dirs = [d for d in CONTRACT['directions'] if d in (m.get('directions') or [])]
+    have = [a.get('action') for a in m.get('assets') or [] if isinstance(a, dict)]
+    acts = [a for a in list(CONTRACT['actions']) + list(PROBE_ACTIONS) if a in have]
+    return (dirs or None), (acts or None)
+
+
 def run_pack(manifest, out=None, accept=(), review=None):
     """accept: reviewed waivers [{field, code, reason}] for single validate errors; review: text
     recorded in the metadata instead of 'pending' (install passes the review record)."""
-    rep, m, pixels = run_validate(manifest, keep_pixels=True)
+    scope_dirs, scope_actions = pack_scope(manifest)
+    rep, m, pixels = run_validate(manifest, keep_pixels=True, directions=scope_dirs, actions=scope_actions)
     accepted = _apply_accept(rep, accept) if m is not None else []
     result = rep.as_dict('pack')
     if rep.errors:
@@ -549,7 +567,7 @@ def run_pack(manifest, out=None, accept=(), review=None):
     w, h = m['content_px']
     pad = m['padding_px']
     cw, ch = w + 2 * pad, h + 2 * pad
-    dirs = CONTRACT['directions']
+    dirs = scope_dirs or CONTRACT['directions']
     anchor = m['anchor']
     meta = {'schema': 1, 'kind': 'kestrel.sprite_anim', 'hero': m['hero'], 'route': m['route'],
             'review': review or 'pending', 'source_manifest': rep.manifest, 'directions': dirs,
@@ -560,7 +578,8 @@ def run_pack(manifest, out=None, accept=(), review=None):
         meta['accepted'] = accepted
     outputs = []
     by_action = {a['action']: (i, a) for i, a in enumerate(m['assets'])}
-    for action, spec in CONTRACT['actions'].items():
+    for action in scope_actions or CONTRACT['actions']:
+        spec = action_spec(action)
         i, a = by_action[action]
         n = spec['frames']
         atlas = bytearray(n * cw * len(dirs) * ch * 4)
@@ -629,38 +648,159 @@ def _compare_install(new, dest):
     return diff
 
 
+def _install_dir(work, dest, check):
+    """Copy a fresh pack into dest (with importer="keep" files), or with check only compare."""
+    import shutil       # noqa: PLC0415
+    if check:
+        diff = _compare_install(work, dest)
+        return {'diff': diff, 'ok': not diff}
+    shutil.rmtree(dest, ignore_errors=True)
+    shutil.copytree(work, dest)
+    dest.chmod(0o755)
+    for f in sorted(dest.iterdir()):
+        if f.suffix in ('.png', '.ttf'):
+            (dest / (f.name + '.import')).write_text(GODOT_KEEP, encoding='utf-8')
+    return {'ok': True, 'outputs': sorted(show(p) for p in dest.iterdir())}
+
+
+def pack_props(manifest, out, group=None):
+    """KES-C-37: one reviewed prop group (kestrel.pixel_props: backgrounds, UI, projectiles, effects)
+    -> <out>/<id>.png plus <out>/<group>.pixel.json (group: the install name, default the manifest's). An effect's frames become one horizontal strip;
+    the metadata keeps size, frame count, fps, loop and the effect's origin (anchor) in source pixels."""
+    rep = run_validate_props(manifest)
+    if not rep['ok']:
+        return dict(rep, outputs=[])
+    m = json.loads(Path(manifest).read_text(encoding='utf-8'))
+    root = Path(manifest).resolve().parent
+    out.mkdir(parents=True, exist_ok=True)
+    group = group or m['group']
+    meta = {'schema': 1, 'kind': 'kestrel.pixel_pack', 'group': group, 'card': m.get('card'),
+            'source_manifest': show(manifest), 'display_scale': m.get('display_scale', 3), 'items': {}}
+    for it in m['items']:
+        files = it['frames'] if 'frames' in it else [it['file']]
+        w, h = it['size']
+        strip = bytearray(len(files) * w * h * 4)
+        stride = len(files) * w * 4
+        for k, rel in enumerate(files):
+            fw, fh, px = pngio.read_rgba(root / rel)
+            for y in range(h):
+                o = y * stride + k * w * 4
+                strip[o:o + w * 4] = px[y * w * 4:(y + 1) * w * 4]
+        data = pngio.encode_rgba(len(files) * w, h, strip)
+        name = f"{it['id']}.png"
+        (out / name).write_bytes(data)
+        entry = {'file': name, 'size': [w, h], 'frames': len(files), 'sha256': hashlib.sha256(data).hexdigest()}
+        if 'frames' in it:
+            anc = it.get('anchor') or {}
+            entry.update(fps=it.get('fps', 12), loop=bool(it.get('loop', False)),
+                         anchor=[anc.get('x', w // 2), anc.get('y', h // 2)])
+        meta['items'][it['id']] = entry
+    name = f"{group}.pixel.json"
+    (out / name).write_text(json.dumps(meta, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
+    return dict(rep, outputs=sorted(show(p) for p in out.iterdir()), metadata=show(out / name))
+
+
+def _compare_props(new, dest):
+    diff = []
+    want = sorted(p.name for p in new.iterdir())
+    have = sorted(p.name for p in dest.iterdir() if p.suffix != '.import') if dest.is_dir() else []
+    if want != have:
+        return [f'files {have} != {want}']
+    for name in want:
+        if name.endswith('.png') or name.endswith('.ttf'):
+            imp = dest / (name + '.import')
+            if not imp.is_file() or imp.read_text(encoding='utf-8') != GODOT_KEEP:
+                diff.append(f'{name}.import missing or not importer="keep"')
+        if name.endswith('.png'):
+            if pngio.read_rgba(new / name) != pngio.read_rgba(dest / name):
+                diff.append(f'{name} pixels differ from a fresh pack')
+        elif name.endswith('.pixel.json'):
+            m_new = json.loads((new / name).read_text(encoding='utf-8'))
+            m_have = json.loads((dest / name).read_text(encoding='utf-8'))
+            for k, e in m_have.get('items', {}).items():
+                if hashlib.sha256((dest / e['file']).read_bytes()).hexdigest() != e.get('sha256'):
+                    diff.append(f'{name} {k}: sha256 does not match {e["file"]}')
+            for m in (m_new, m_have):
+                for e in m.get('items', {}).values():
+                    e.pop('sha256', None)
+            if m_new != m_have:
+                diff.append(f'{name} differs from a fresh pack')
+        elif (new / name).read_bytes() != (dest / name).read_bytes():
+            diff.append(f'{name} differs from its source')
+    return diff
+
+
 def run_install(heroes=None, check=False):
-    """Packs each reviewed hero set listed in art/install.json into game/assets/sprites/<hero>/ with
-    the waivers and review record from that file, and writes importer="keep" .import files so the
-    PNGs ship untouched in exports. check=True packs to a scratch dir and only compares."""
+    """Packs each reviewed set listed in art/install.json into game/assets: heroes and (KES-C-37) mobs
+    and the boss into <dest>/<id>/ with the waivers and review record from that file; prop groups
+    (backgrounds, UI, projectiles, effects) into props.dest/<group>/; the pixel font files into
+    font.dest. Writes importer="keep" .import files so PNG and TTF files ship untouched in exports.
+    heroes: only these hero / mob ids (props and font are then skipped).
+    check=True packs to a scratch dir and only compares."""
     import shutil       # noqa: PLC0415
     import tempfile     # noqa: PLC0415
     cfg = load_json(INSTALL)
-    names = heroes or list(cfg['heroes'])
-    unknown = [h for h in names if h not in cfg['heroes']]
+    sets = dict(cfg['heroes'], **cfg.get('mobs', {}))
+    names = heroes or list(sets)
+    unknown = [h for h in names if h not in sets]
     if unknown:
-        raise ValueError(f'heroes {unknown} not in {INSTALL}; known {list(cfg["heroes"])}')
-    result = {'mode': 'offline', 'command': 'install', 'provider_requests': 0, 'check': check, 'ok': True, 'heroes': {}}
+        raise ValueError(f'heroes {unknown} not in {INSTALL}; known {list(sets)}')
+    result = {'mode': 'offline', 'command': 'install', 'provider_requests': 0, 'check': check, 'ok': True,
+              'heroes': {}, 'mobs': {}, 'props': {}, 'font': None}
     for hero in names:
-        entry = cfg['heroes'][hero]
+        entry = sets[hero]
         dest = ROOT / cfg['dest'] / hero
         work = Path(tempfile.mkdtemp(prefix='kes-install-'))
         try:
             rep = run_pack(ROOT / entry['manifest'], work, entry.get('accept', []), entry['review'])
             info = {'ok': rep['ok'], 'errors': rep['errors'],
                     'accepted': [w for w in rep['warnings'] if 'accepted' in w], 'dest': show(dest)}
-            if rep['ok'] and check:
-                info['diff'] = _compare_install(work, dest)
-                info['ok'] = not info['diff']
-            elif rep['ok']:
-                shutil.rmtree(dest, ignore_errors=True)
-                shutil.copytree(work, dest)
-                for png in sorted(dest.glob('*.png')):
-                    (dest / (png.name + '.import')).write_text(GODOT_KEEP, encoding='utf-8')
-                info['outputs'] = sorted(show(p) for p in dest.iterdir())
+            if rep['ok']:
+                info.update(_install_dir(work, dest, check))
         finally:
             shutil.rmtree(work, ignore_errors=True)
-        result['heroes'][hero] = info
+        result['heroes' if hero in cfg['heroes'] else 'mobs'][hero] = info
+        result['ok'] = result['ok'] and info['ok']
+    if heroes:
+        return result
+    props = cfg.get('props', {})
+    for group, entry in props.get('groups', {}).items():
+        dest = ROOT / props['dest'] / group
+        work = Path(tempfile.mkdtemp(prefix='kes-install-'))
+        try:
+            rep = pack_props(ROOT / entry['manifest'], work, group)
+            info = {'ok': rep['ok'], 'errors': rep['errors'], 'warnings': len(rep['warnings']), 'dest': show(dest)}
+            if rep['ok'] and check:
+                info['diff'] = _compare_props(work, dest)
+                info['ok'] = not info['diff']
+            elif rep['ok']:
+                info.update(_install_dir(work, dest, False))
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        result['props'][group] = info
+        result['ok'] = result['ok'] and info['ok']
+    font = cfg.get('font')
+    if font:
+        dest = ROOT / font['dest']
+        work = Path(tempfile.mkdtemp(prefix='kes-install-'))
+        try:
+            src = ROOT / font['source']
+            meta = json.loads((src / 'font.json').read_text(encoding='utf-8'))
+            ttf = src / meta['file']
+            info = {'ok': hashlib.sha256(ttf.read_bytes()).hexdigest() == meta['sha256'], 'dest': show(dest)}
+            if not info['ok']:
+                info['errors'] = [f"{show(ttf)} sha256 does not match font.json"]
+            else:
+                for f in font['files']:
+                    shutil.copy(src / f, work / f)
+                if check:
+                    info['diff'] = _compare_props(work, dest)
+                    info['ok'] = not info['diff']
+                else:
+                    info.update(_install_dir(work, dest, False))
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        result['font'] = info
         result['ok'] = result['ok'] and info['ok']
     return result
 
@@ -792,7 +932,7 @@ def main(argv=None):
     s.add_argument('--manifest', required=True)
     s.add_argument('--out', help='output directory (default art/work/pack/<hero>.<route>)')
     s = sub.add_parser('install')
-    s.add_argument('--hero', help='comma list (default every hero in art/install.json)')
+    s.add_argument('--hero', help='comma list of hero / mob ids (default every set, prop group and the font in art/install.json)')
     s.add_argument('--check', action='store_true', help='compare a fresh pack with game/assets, write nothing')
     s = sub.add_parser('synth')
     s.add_argument('--out', help='output directory (default art/work/synth/<hero>.<route>)')

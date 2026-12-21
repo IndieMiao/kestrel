@@ -2,8 +2,10 @@ extends SceneTree
 ## Reads a real `tools/assets.py pack` output. Usage:
 ## godot --headless --path game --script res://tests/asset_pack_smoke.gd -- <path/to/hero.route.anim.json>
 ## K08a: check.py also runs it on the four sets installed under res://assets/sprites/.
+## KES-C-37: those are the old-school 32 px sets (route pixel32, own foot anchor 0.94).
 const AnimAtlas=preload("res://src/anim_atlas.gd")
 const DIRS:=["S","SW","W","NW","N","NE","E","SE"]
+const ANCHOR_Y:={"pixel":0.82,"render":0.82,"pixel32":0.94,"pixel64":0.94}   # art/contract.json routes
 const SPEC:={"idle":[6,8,true],"run":[8,12,true],"attack":[8,16,false],"hit":[4,12,false],"down":[8,12,false]}
 var failures:=0
 
@@ -26,11 +28,12 @@ func run(path:String):
     if atlas.meta.is_empty():
         return
     check(Array(atlas.directions())==DIRS,"eight-direction row order")
-    check(atlas.meta.anchor==[0.5,0.82],"anchor contract")
+    var ay:float=ANCHOR_Y.get(str(atlas.meta.get("route","")),0.82)
+    check(atlas.meta.anchor==[0.5,ay],"anchor contract")
     var c:Vector2i=atlas.cell()
     var pad:=int(atlas.meta.padding_px)
     var content:=c-Vector2i(2*pad,2*pad)
-    check(atlas.pivot().is_equal_approx(Vector2(pad+0.5*content.x,pad+0.82*content.y)),"pivot from anchor")
+    check(atlas.pivot().is_equal_approx(Vector2(pad+0.5*content.x,pad+ay*content.y)),"pivot from anchor")
     for anim in SPEC:
         check(atlas.has_anim(anim),"has "+anim)
         if not atlas.has_anim(anim):

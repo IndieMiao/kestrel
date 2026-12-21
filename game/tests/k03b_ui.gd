@@ -140,7 +140,7 @@ func test_pause_intercepts():
     check(f.overlay == "pause" and f.input.pointer == RallyInput.NONE and f.sim.paused, "pause drops the finger")
     var t: int = f.sim.tick_count
     check(f.advance(1.0).is_empty() and f.sim.tick_count == t, "paused: no ticks")
-    check(f.press(Vector2(360, 1000), 2) == "blocked" and f.input.pointer == RallyInput.NONE, "pause panel blocks field presses")
+    check(f.press(Vector2(40, 600), 2) == "blocked" and f.input.pointer == RallyInput.NONE, "pause panel blocks field presses")
     f.move(0, Vector2(100, 400))
     f.release(0)
     check(f.sim.goal == goal or f.sim.goal == f.sim.center, "old finger cannot steer under the panel")
@@ -442,7 +442,7 @@ func test_bundled_font(names: Array, picked: String):
     check(FileAccess.get_file_as_string(dir + "/OFL.txt").contains("SIL Open Font License"), "OFL license next to the font")
     check(FileAccess.get_file_as_string(file + ".import").contains("importer=\"keep\""), "font kept as a raw file for export")
     var own := UiFont.bundled(file)
-    check(own != null and own.get_font_name().begins_with("Noto Sans SC"), "bundled font loads")
+    check(own != null and own.get_font_name().begins_with("Fusion Pixel"), "bundled font loads (KES-C-37: Fusion Pixel 12 px)")
     if own == null:
         return
     # Coverage by the bundled font alone (a fresh FontFile has no fallbacks), so the result
@@ -470,6 +470,18 @@ func test_bundled_font(names: Array, picked: String):
     var sys: Font = UiFont.make(names, "res://assets/fonts/missing.ttf")
     check((sys is SystemFont and Array(sys.font_names) == [picked]) if picked != "" else sys == ThemeDB.fallback_font,
         "missing bundled font falls back to the system pick")
+    # KES-C-37: the pixel font draws hard-edged; the Noto subset is its first fallback (for any
+    # character it lacks), then the system pick and the Godot default.
+    var noto := UiFont.bundled(str(ui.font_fallback_file))
+    check(noto != null and noto.get_font_name().begins_with("Noto Sans SC"), "Noto subset loads as the fallback")
+    var px: Font = UiFont.make(names, file, str(ui.font_fallback_file), true)
+    check(px is FontFile and px.antialiasing == TextServer.FONT_ANTIALIASING_NONE and px.hinting == TextServer.HINTING_NONE
+        and px.subpixel_positioning == TextServer.SUBPIXEL_POSITIONING_DISABLED, "pixel font: no anti-aliasing, hinting or subpixel offsets")
+    check(not px.fallbacks.is_empty() and px.fallbacks[0] is FontFile and px.fallbacks[0].get_font_name().begins_with("Noto Sans SC")
+        and px.fallbacks[-1] == ThemeDB.fallback_font, "Noto first, Godot default last behind the pixel font")
+    check(UiFont.px_size(22, 12) == 24 and UiFont.px_size(30, 12) == 36 and UiFont.px_size(28, 12) == 24
+        and UiFont.px_size(44, 12) == 48 and UiFont.px_size(18, 12) == 24 and UiFont.px_size(12, 12) == 12
+        and UiFont.px_size(26, 0) == 26, "text sizes snap to whole multiples of the 12 px grid")
     print("K03D_FONT bundled=", own.get_font_name(), " file=", file, " covers=", chars.length(), " fallback=", picked if picked != "" else "<godot default>")
 
 func test_view_layers():
@@ -480,7 +492,8 @@ func test_view_layers():
     view.settings_path = "user://k03b_settings.cfg"
     root.add_child(view)
     var f = view.flow
-    check(view.font is FontFile and view.font.get_font_name().begins_with("Noto Sans SC"), "battle scene draws with the bundled font")
+    check(view.font is FontFile and view.font.get_font_name().begins_with("Fusion Pixel") and view.font_grid == 12
+        and view.font.fallbacks[0].get_font_name().begins_with("Noto Sans SC"), "battle scene draws with the bundled pixel font, Noto behind it")
     # KES-C-30: enemies stay put, so the scripted finger walks the squad into them.
     check(until(f, func(x): return x.sim.warnings().any(func(w): return w.shape != "spawn"), 900, true), "an enemy telegraph is up")
     await process_frame

@@ -1,0 +1,103 @@
+{
+ "schema": 1,
+ "kind": "kestrel.sprite_anim",
+ "hero": "archer",
+ "route": "pixel32",
+ "review": "human: KES-C-36 art/review/pixelart/full.md; in game KES-C-37",
+ "source_manifest": "art/source/pixelart/full/mobs/archer/manifest.json",
+ "directions": [
+  "W"
+ ],
+ "content_px": [
+  32,
+  32
+ ],
+ "padding_px": 2,
+ "cell_px": [
+  36,
+  36
+ ],
+ "anchor": [
+  0.5,
+  0.94
+ ],
+ "pivot_px": [
+  18.0,
+  32.08
+ ],
+ "animations": {
+  "idle": {
+   "asset_id": "mob.archer.idle.pixel32.v001",
+   "atlas": "archer.pixel32.idle.png",
+   "atlas_px": [
+    216,
+    36
+   ],
+   "atlas_sha256": "b8d232d5f3c586dd88777b28be0706714db75da266967d012bc817c880830e1d",
+   "source_sha256": "5c9a3e9e59e8184b43156eca4deca4b6de2d8e4dbe3b1ed7dc2c7c385a9d81cc",
+   "frames": 6,
+   "fps": 8,
+   "loop": true,
+   "duration_s": 0.75,
+   "rows": {
+    "W": 0
+   },
+   "contact_frame": null
+  },
+  "attack": {
+   "asset_id": "mob.archer.attack.pixel32.v001",
+   "atlas": "archer.pixel32.attack.png",
+   "atlas_px": [
+    288,
+    36
+   ],
+   "atlas_sha256": "8942f1f1d6b53b62eab70523a352ac52c2b8fc67f8489c6df671b3883f2f5a45",
+   "source_sha256": "353cb5d73cc0423d5db87977d6ca8c1b70a005009c428baba1184b4f0c0657b3",
+   "frames": 8,
+   "fps": 16,
+   "loop": false,
+   "duration_s": 0.5,
+   "rows": {
+    "W": 0
+   },
+   "contact_frame": 4,
+   "contact_time_s": 0.1875
+  },
+  "hit": {
+   "asset_id": "mob.archer.hit.pixel32.v001",
+   "atlas": "archer.pixel32.hit.png",
+   "atlas_px": [
+    144,
+    36
+   ],
+   "atlas_sha256": "0725740cfa62e2bc04aed98d9893763430e4a7349d5e5d7ccdb03f7f3f00ab6d",
+   "source_sha256": "af98efd3d9c0a755e8180348e95b5944623b532bc38a93e08fe0734c1b0a8555",
+   "frames": 4,
+   "fps": 12,
+   "loop": false,
+   "duration_s": 0.333333,
+   "rows": {
+    "W": 0
+   },
+   "contact_frame": null
+  },
+  "down": {
+   "asset_id": "mob.archer.down.pixel32.v001",
+   "atlas": "archer.pixel32.down.png",
+   "atlas_px": [
+    288,
+    36
+   ],
+   "atlas_sha256": "aa6b3b9a05005b840cd06b8704d73bedb69dd7d7b147cec2fbfa1e3c86cd37e7",
+   "source_sha256": "c5fd5485e8916dd234c87b3eaab78c0d5bde70e21e29352ff2b905918a77dc81",
+   "frames": 8,
+   "fps": 12,
+   "loop": false,
+   "duration_s": 0.666667,
+   "rows": {
+    "W": 0
+   },
+   "contact_frame": null
+  }
+ }
+}

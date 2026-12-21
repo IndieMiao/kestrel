@@ -1,0 +1,55 @@
+{
+ "schema": 1,
+ "kind": "kestrel.pixel_pack",
+ "group": "proj",
+ "card": "KES-C-36",
+ "source_manifest": "art/source/pixelart/full/proj/manifest.json",
+ "display_scale": 3,
+ "items": {
+  "arrow": {
+   "file": "arrow.png",
+   "size": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "sha256": "c6c04a5f265a662dc36debb2dec0e4d885b54b8df060c2a3c742cf3b5c8cb10f"
+  },
+  "bomb": {
+   "file": "bomb.png",
+   "size": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "sha256": "eee46e56f38afcea101d0ad9afe1d82cb266917178ada11e7a90315593d5f21a"
+  },
+  "keg": {
+   "file": "keg.png",
+   "size": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "sha256": "94bfb7ba22984544046c48716b5f3b474df37b1880829c52400f790fc05f6d66"
+  },
+  "hex_orb": {
+   "file": "hex_orb.png",
+   "size": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "sha256": "cf6a135cada81fcf81b47ff92d953fd3f8d0bd64329acc1aa40f72cdef0fe723"
+  },
+  "rivet": {
+   "file": "rivet.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "033658baa65a24b0c1a10d43b7cebb3203cf0aed368b0bd178f42479246c6251"
+  }
+ }
+}

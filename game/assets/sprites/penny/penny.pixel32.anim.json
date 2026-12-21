@@ -1,0 +1,171 @@
+{
+ "schema": 1,
+ "kind": "kestrel.sprite_anim",
+ "hero": "penny",
+ "route": "pixel32",
+ "review": "human: KES-C-36 Q-35 grain_32, art/review/pixelart/full.md (contact sheets looked at); in game KES-C-37",
+ "source_manifest": "art/source/pixelart/full/heroes/penny/manifest.json",
+ "directions": [
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE",
+  "E",
+  "SE"
+ ],
+ "content_px": [
+  32,
+  32
+ ],
+ "padding_px": 2,
+ "cell_px": [
+  36,
+  36
+ ],
+ "anchor": [
+  0.5,
+  0.94
+ ],
+ "pivot_px": [
+  18.0,
+  32.08
+ ],
+ "animations": {
+  "idle": {
+   "asset_id": "hero.penny.idle.pixel32.v001",
+   "atlas": "penny.pixel32.idle.png",
+   "atlas_px": [
+    216,
+    288
+   ],
+   "atlas_sha256": "d7220b2632028ceffa707b4caf73a39259322d9efb830cf1e44fadf4df2c0964",
+   "source_sha256": "85dd18947fc043f55bb40581525fe926937c53be77a88e3aa081eefd466cc484",
+   "frames": 6,
+   "fps": 8,
+   "loop": true,
+   "duration_s": 0.75,
+   "rows": {
+    "S": 0,
+    "SW": 1,
+    "W": 2,
+    "NW": 3,
+    "N": 4,
+    "NE": 5,
+    "E": 6,
+    "SE": 7
+   },
+   "contact_frame": null
+  },
+  "run": {
+   "asset_id": "hero.penny.run.pixel32.v001",
+   "atlas": "penny.pixel32.run.png",
+   "atlas_px": [
+    288,
+    288
+   ],
+   "atlas_sha256": "3fc5e36ba4a4522e0a4cd0f9c4cea48afe8b69a24d654156ca9241a5cf5c3e71",
+   "source_sha256": "f25d3477208f76326b3c68cbbe584fc85fd0a9d52a9d0c9a8776dc02f4f64fb2",
+   "frames": 8,
+   "fps": 12,
+   "loop": true,
+   "duration_s": 0.666667,
+   "rows": {
+    "S": 0,
+    "SW": 1,
+    "W": 2,
+    "NW": 3,
+    "N": 4,
+    "NE": 5,
+    "E": 6,
+    "SE": 7
+   },
+   "contact_frame": null
+  },
+  "attack": {
+   "asset_id": "hero.penny.attack.pixel32.v001",
+   "atlas": "penny.pixel32.attack.png",
+   "atlas_px": [
+    288,
+    288
+   ],
+   "atlas_sha256": "af134726a379472788b05c52abd1629ab458faeac13790f2b17c1b28b0388552",
+   "source_sha256": "9f72eeb02fe20a8b0ef790df3b8984344f2547f9546dc68d87f7988e1b6ccb48",
+   "frames": 8,
+   "fps": 16,
+   "loop": false,
+   "duration_s": 0.5,
+   "rows": {
+    "S": 0,
+    "SW": 1,
+    "W": 2,
+    "NW": 3,
+    "N": 4,
+    "NE": 5,
+    "E": 6,
+    "SE": 7
+   },
+   "contact_frame": 4,
+   "contact_time_s": 0.1875
+  },
+  "hit": {
+   "asset_id": "hero.penny.hit.pixel32.v001",
+   "atlas": "penny.pixel32.hit.png",
+   "atlas_px": [
+    144,
+    288
+   ],
+   "atlas_sha256": "cfd74df28c833ca43e9d7c42e837e9a3642b1480cf8b4a0a88ffe674c0f060da",
+   "source_sha256": "dae4f21c4c30c4339ac11ca6febc5312767863d95d744515adc047f7a7210588",
+   "frames": 4,
+   "fps": 12,
+   "loop": false,
+   "duration_s": 0.333333,
+   "rows": {
+    "S": 0,
+    "SW": 1,
+    "W": 2,
+    "NW": 3,
+    "N": 4,
+    "NE": 5,
+    "E": 6,
+    "SE": 7
+   },
+   "contact_frame": null
+  },
+  "down": {
+   "asset_id": "hero.penny.down.pixel32.v001",
+   "atlas": "penny.pixel32.down.png",
+   "atlas_px": [
+    288,
+    288
+   ],
+   "atlas_sha256": "963b8871a96f4a973a9c3d4db3e1bf2b0b2d51f863514dedbe53092889bc6a2c",
+   "source_sha256": "2b2adf6c8f87635c85bb2119772e407906ec5e9052753dc31f1c23ac56f99bca",
+   "frames": 8,
+   "fps": 12,
+   "loop": false,
+   "duration_s": 0.666667,
+   "rows": {
+    "S": 0,
+    "SW": 1,
+    "W": 2,
+    "NW": 3,
+    "N": 4,
+    "NE": 5,
+    "E": 6,
+    "SE": 7
+   },
+   "contact_frame": null
+  }
+ },
+ "accepted": [
+  {
+   "field": "assets[0].rows[4].frames[3]",
+   "code": "edge_pixels",
+   "file": "art/source/pixelart/full/heroes/penny/frames/idle_N_04.png",
+   "reason": "KES-C-37: idle.N frame 4, the ponytail tip touches the top row of the 32 px canvas; the 2 px pack padding keeps it whole in the atlas (nothing is cut on screen), two paid redos in KES-C-36 kept touching"
+  }
+ ]
+}

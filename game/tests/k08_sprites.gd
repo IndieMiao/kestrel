@@ -5,6 +5,8 @@ extends SceneTree
 # "hit" on the covered heroes, a wiped team plays "down", rows are never mirrored, a hero whose
 # atlas is deleted falls back to the placeholder with a warning while the battle runs on, and
 # watching a battle with sprites leaves the sim results untouched.
+# KES-C-37: the sets are the 32 px old-school ones (anchor 0.5, 0.94; 36 px cells), drawn at a
+# whole-number scale; penny carries the one reviewed waiver.
 #   godot --headless --path game --script res://tests/k08_sprites.gd
 const HeroSprites = preload("res://src/ui/hero_sprites.gd")
 const BattleSim = preload("res://src/battle/battle_sim.gd")
@@ -14,7 +16,8 @@ const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")   # KES-C-32
 const HEROES := ["bruno", "penny", "nick", "astra"]
 const DIRS := ["S", "SW", "W", "NW", "N", "NE", "E", "SE"]
-const FOOT_TOL := 2.0
+const FOOT_TOL := 2.0          # px on a 96 px figure; KES-C-37 scales it (and the 12 px band) with the figure size, like validate
+const CONTENT := 32            # KES-C-37: the KES-C-36 old-school sets are 32 px, shown at sprites.json scale
 var failures := 0
 var follow: Dictionary
 
@@ -74,7 +77,7 @@ func world_step(dir: String, px: float) -> Vector2:
 
 # Foot point of an opaque figure in an image region, measured like tools/assets.py validate:
 # lower edge of the lowest row with alpha >= 128, mean x of the opaque pixels in the 12 rows above.
-func foot_of(img: Image, r: Rect2i) -> Vector2:
+func foot_of(img: Image, r: Rect2i, band := 12) -> Vector2:
     var bottom := -1
     for y in range(r.size.y - 1, -1, -1):
         for x in range(r.size.x):
@@ -85,7 +88,7 @@ func foot_of(img: Image, r: Rect2i) -> Vector2:
             break
     var sx := 0.0
     var n := 0
-    for y in range(maxi(0, bottom - 11), bottom + 1):
+    for y in range(maxi(0, bottom - band + 1), bottom + 1):
         for x in range(r.size.x):
             if img.get_pixel(r.position.x + x, r.position.y + y).a >= 0.5:
                 sx += x + 0.5
@@ -109,15 +112,17 @@ func test_load():
             continue
         var at = sp.atlas(id)
         check(str(at.meta.review).begins_with("human:"), id + " metadata carries the review record")
-        check(Array(at.directions()) == DIRS and at.meta.anchor == [0.5, 0.82] and at.cell() == Vector2i(100, 100),
-            id + " eight rows, 96 px cells with 2 px padding, foot anchor")
+        check(Array(at.directions()) == DIRS and at.meta.anchor == [0.5, 0.94] and at.cell() == Vector2i(CONTENT + 4, CONTENT + 4),
+            id + " eight rows, 32 px cells with 2 px padding, foot anchor")
         for anim in sp.cfg.animations:
             var t: CanvasTexture = sp.sets[id].tex[anim]
             check(t.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST and t.diffuse_texture.get_size() ==
                 Vector2(at.meta.animations[anim].atlas_px[0], at.meta.animations[anim].atlas_px[1]), id + " " + anim + " texture")
-    var acc: Array = sp.atlas("bruno").meta.get("accepted", [])
-    check(acc.size() == 1 and acc[0].code == "edge_pixels" and acc[0].field == "assets[1].rows[1].frames[0]",
-        "bruno's one reviewed waiver is recorded in the metadata")
+    check(sp.atlas("bruno").meta.get("accepted", []).is_empty(), "bruno's 32 px set needs no waiver")
+    var acc: Array = sp.atlas("penny").meta.get("accepted", [])
+    check(acc.size() == 1 and acc[0].code == "edge_pixels" and acc[0].field == "assets[0].rows[4].frames[3]",
+        "penny's one reviewed waiver (idle.N frame 4 touches the top) is recorded in the metadata")
+    check(int(sp.cfg.scale) == 3, "KES-C-37: heroes drawn at the art scale x3")
 
 func test_foot_pivot():
     var sp = HeroSprites.new()
@@ -142,12 +147,13 @@ func test_foot_pivot():
                 var xs: Array = []
                 var ys: Array = []
                 for f in range(at.frame_count(anim)):
-                    var p: Vector2 = foot_of(img, at.frame_rect(anim, dir, f))
+                    var p: Vector2 = foot_of(img, at.frame_rect(anim, dir, f), maxi(1, roundi(12.0 * CONTENT / 96.0)))
                     xs.append(p.x)
                     ys.append(p.y)
                 var off: Vector2 = Vector2(median(xs), median(ys)) - at.pivot()
                 worst = maxf(worst, maxf(absf(off.x), absf(off.y)))
-        check(worst <= FOOT_TOL, "%s drawn row foot within %.0f px of the pivot in idle/run (worst %.2f)" % [id, FOOT_TOL, worst])
+        var tol := FOOT_TOL * CONTENT / 96.0
+        check(worst <= tol + 0.001, "%s drawn row foot within %.2f px of the pivot in idle/run (worst %.2f)" % [id, tol, worst])
         print("K08_FOOT ", id, " worst=%.2f px" % worst)
 
 func test_eight_way_run():
@@ -162,7 +168,7 @@ func test_eight_way_run():
         var tr: Dictionary = sp.tracks.bruno
         check(tr.dir == dir and tr.anim == "run", "running %s faces %s (got %s %s)" % [dir, dir, tr.anim, tr.dir])
         var d: Dictionary = sp.draw_info(s, h, Ground.to_screen(follow, h.p))
-        check(int(d.region.position.y) == DIRS.find(dir) * 100 and d.texture == sp.sets.bruno.tex.run, dir + " uses its own run row")
+        check(int(d.region.position.y) == DIRS.find(dir) * sp.atlas("bruno").cell().y and d.texture == sp.sets.bruno.tex.run, dir + " uses its own run row")
         var f0: int = d.frame
         for i in range(sp.ticks(float(sp.cfg.idle_after_sec)) + 1):
             tick(sp, s)

@@ -1,0 +1,103 @@
+{
+ "schema": 1,
+ "kind": "kestrel.sprite_anim",
+ "hero": "bomber",
+ "route": "pixel32",
+ "review": "human: KES-C-36 art/review/pixelart/full.md; reserved, not in battle.json yet",
+ "source_manifest": "art/source/pixelart/full/mobs/bomber/manifest.json",
+ "directions": [
+  "W"
+ ],
+ "content_px": [
+  32,
+  32
+ ],
+ "padding_px": 2,
+ "cell_px": [
+  36,
+  36
+ ],
+ "anchor": [
+  0.5,
+  0.94
+ ],
+ "pivot_px": [
+  18.0,
+  32.08
+ ],
+ "animations": {
+  "idle": {
+   "asset_id": "mob.bomber.idle.pixel32.v001",
+   "atlas": "bomber.pixel32.idle.png",
+   "atlas_px": [
+    216,
+    36
+   ],
+   "atlas_sha256": "9a56838b7235245da0f9a3660220a25abe881a490d528847d27ddd513488bdd5",
+   "source_sha256": "cf4122f8e38e4376704678fd6ff035a256f012f6e9d329d38f34562b202a08d9",
+   "frames": 6,
+   "fps": 8,
+   "loop": true,
+   "duration_s": 0.75,
+   "rows": {
+    "W": 0
+   },
+   "contact_frame": null
+  },
+  "attack": {
+   "asset_id": "mob.bomber.attack.pixel32.v001",
+   "atlas": "bomber.pixel32.attack.png",
+   "atlas_px": [
+    288,
+    36
+   ],
+   "atlas_sha256": "7cf5a2d5f7e1d4044c2beae90aabbcc090eb055c36c19dcab2d0c38f8704b2b0",
+   "source_sha256": "db093cae04e875d32ea91945238af4d2defd721422ac4803e4bdcdb84b34a8b3",
+   "frames": 8,
+   "fps": 16,
+   "loop": false,
+   "duration_s": 0.5,
+   "rows": {
+    "W": 0
+   },
+   "contact_frame": 4,
+   "contact_time_s": 0.1875
+  },
+  "hit": {
+   "asset_id": "mob.bomber.hit.pixel32.v001",
+   "atlas": "bomber.pixel32.hit.png",
+   "atlas_px": [
+    144,
+    36
+   ],
+   "atlas_sha256": "247c4c7d552c8d74f241219bb70835b7fb29f1fb4050456c7a6bc0025445c89c",
+   "source_sha256": "50807dd8dbe4fdeca27736a8f4285f09946b5bf61067baacec332fa7f48a602c",
+   "frames": 4,
+   "fps": 12,
+   "loop": false,
+   "duration_s": 0.333333,
+   "rows": {
+    "W": 0
+   },
+   "contact_frame": null
+  },
+  "down": {
+   "asset_id": "mob.bomber.down.pixel32.v001",
+   "atlas": "bomber.pixel32.down.png",
+   "atlas_px": [
+    288,
+    36
+   ],
+   "atlas_sha256": "0fa1e15c718259b70b4db345d6bfd701783da5281e65250f8fa706ad1f031124",
+   "source_sha256": "7b18746c9a559ae978aa376e5ff1c3848ad77e5d297452d216cce8227731c563",
+   "frames": 8,
+   "fps": 12,
+   "loop": false,
+   "duration_s": 0.666667,
+   "rows": {
+    "W": 0
+   },
+   "contact_frame": null
+  }
+ }
+}

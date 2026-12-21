@@ -15,6 +15,9 @@ extends SceneTree
 # argument names a JSON file {res path: sha256} listing every game/data/*.json the build must
 # carry; each one must come out of the pack byte for byte and parse as JSON.
 # KES-C-38: recorded ElevenLabs clips named by data/audio_clips.json ship byte for byte.
+# KES-C-37: check.py runs the probe for the pixel font (ui.json font_file) and for its Noto
+# fallback (font_fallback_file); every prop pack and mob set named by data/pixel_art.json is
+# in the pack with its recorded hashes and sizes.
 # C-27: an optional seventh argument is the release version; the pack's project.binary must
 # carry it as application/config/version (the map corner shows it, "版本 0.1.0").
 var failures := 0
@@ -52,9 +55,11 @@ func probe(pck: String, font: String, font_sha: String, license: String, license
         check(FileAccess.get_sha256(f[0]) == f[1], "pack copy of %s matches the repo file" % f[0])
     check(FileAccess.get_file_as_string(license).contains("SIL Open Font License"), "license text is the OFL")
     var ui = JSON.parse_string(FileAccess.get_file_as_string("res://data/ui.json"))
-    check(ui is Dictionary and ui.get("font_file", "") == font, "pack's ui.json names the bundled font")
+    var main: bool = ui is Dictionary and ui.get("font_file", "") == font
+    check(main or (ui is Dictionary and ui.get("font_fallback_file", "") == font), "pack's ui.json names the bundled font")
     var ff := FontFile.new()
-    check(ff.load_dynamic_font(font) == OK and ff.get_font_name().begins_with("Noto Sans SC"), "font loads from the pack")
+    check(ff.load_dynamic_font(font) == OK and (ff.get_font_name().begins_with("Fusion Pixel") if main
+        else ff.get_font_name().begins_with("Noto Sans SC")), "font loads from the pack")
     if ui is Dictionary:
         var missing := ""
         for group in [ui.text, ui.unit_names, ui.hints]:
@@ -64,9 +69,43 @@ func probe(pck: String, font: String, font_sha: String, license: String, license
                         missing += c
         check(missing == "", "packed font covers ui.json text, missing: " + missing)
     probe_sprites()
+    probe_pixel_art()
     probe_audio()
     probe_no_dev()
     print("EXPORT_PACK font=", font, " bytes=", FileAccess.get_file_as_bytes(font).size(), " name=", ff.get_font_name())
+
+# KES-C-37: the pixel art the game loads (data/pixel_art.json) comes out of the pack intact.
+func probe_pixel_art():
+    var cfg = JSON.parse_string(FileAccess.get_file_as_string("res://data/pixel_art.json"))
+    check(cfg is Dictionary, "pack has data/pixel_art.json")
+    if not cfg is Dictionary:
+        return
+    var n := 0
+    for g in cfg.packs:
+        var path := str(cfg.packs[g])
+        var meta = JSON.parse_string(FileAccess.get_file_as_string(path))
+        check(meta is Dictionary and meta.get("kind") == "kestrel.pixel_pack", "pack has " + path)
+        if not meta is Dictionary:
+            continue
+        for id in meta.items:
+            var e: Dictionary = meta.items[id]
+            var f := path.get_base_dir().path_join(str(e.file))
+            var img := Image.new()
+            check(FileAccess.file_exists(f) and FileAccess.get_sha256(f) == str(e.sha256)
+                and img.load_png_from_buffer(FileAccess.get_file_as_bytes(f)) == OK
+                and img.get_size() == Vector2i(int(e.size[0]) * int(e.get("frames", 1)), int(e.size[1])), "pack has %s intact" % f)
+            n += 1
+    for u in cfg.mobs:
+        var path := str(cfg.mobs[u])
+        var meta = JSON.parse_string(FileAccess.get_file_as_string(path))
+        check(meta is Dictionary and meta.get("kind") == "kestrel.sprite_anim", "pack has mob set " + path)
+        if not meta is Dictionary:
+            continue
+        for anim in meta.animations:
+            var f := path.get_base_dir().path_join(str(meta.animations[anim].atlas))
+            check(FileAccess.file_exists(f) and FileAccess.get_sha256(f) == str(meta.animations[anim].atlas_sha256), "pack has %s intact" % f)
+            n += 1
+    print("EXPORT_PACK pixel_art files=", n)
 
 # KES-C-38: every recorded clip listed in the pack's data/audio_clips.json is in the pack with
 # the recorded hash and decodes as MP3.

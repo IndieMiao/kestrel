@@ -1,0 +1,226 @@
+{
+ "schema": 1,
+ "kind": "kestrel.pixel_pack",
+ "group": "ui",
+ "card": "KES-C-36",
+ "source_manifest": "art/source/pixelart/full/ui/manifest.json",
+ "display_scale": 3,
+ "items": {
+  "panel": {
+   "file": "panel.png",
+   "size": [
+    64,
+    64
+   ],
+   "frames": 1,
+   "sha256": "09a2d940df03ada14b7682be49eeef358ce2f9d247656fcf8723fb7b0e77c12c"
+  },
+  "button": {
+   "file": "button.png",
+   "size": [
+    96,
+    32
+   ],
+   "frames": 1,
+   "sha256": "228fde0dbca61e307fd046f288259f47a500cb65ddb8d034a303b0c0adf110fb"
+  },
+  "button_pressed": {
+   "file": "button_pressed.png",
+   "size": [
+    96,
+    32
+   ],
+   "frames": 1,
+   "sha256": "e4e11cf45ad0e2d8c0f86318e8b33442678af311cdfaee2f9e59306194816dc0"
+  },
+  "banner": {
+   "file": "banner.png",
+   "size": [
+    128,
+    32
+   ],
+   "frames": 1,
+   "sha256": "05f4477335d1a2bbe88094da652c7b32ce1715c0f9e2f2d3e2c95b7a7defa234"
+  },
+  "slot": {
+   "file": "slot.png",
+   "size": [
+    32,
+    32
+   ],
+   "frames": 1,
+   "sha256": "721a24faac4e8bcaef560e04c9edf75e09ea729e0523ed2f80d8d93eb326a75c"
+  },
+  "bar_frame": {
+   "file": "bar_frame.png",
+   "size": [
+    96,
+    32
+   ],
+   "frames": 1,
+   "sha256": "8c3a3e178664bc2f5f49895ffcad94dc0e9093a7ee782c2adda6dfd43a89d148"
+  },
+  "card": {
+   "file": "card.png",
+   "size": [
+    64,
+    96
+   ],
+   "frames": 1,
+   "sha256": "08298e3b25f82218886ac6fca3bb15be53ec91c772b56fede61cf1818b2e7116"
+  },
+  "icon_gold": {
+   "file": "icon_gold.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "eeef928568658f7b0f53d7ea4f977c364d23b9225d941faf818a22103a99cca4"
+  },
+  "icon_ticket": {
+   "file": "icon_ticket.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "d62e1b9d79c7fc354d8431f374f6397df3d6fe0b434809ad395a4d9513b5a0fb"
+  },
+  "icon_star": {
+   "file": "icon_star.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "e8285b3e3453e599b1f9e4af99c2804a687acdbab4869d8b4957bda1ce3dafd6"
+  },
+  "icon_heart": {
+   "file": "icon_heart.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "93252fda7d2636aa4600a936bf44fa2b4708fafcb9cbf1cb1a0239c27708694c"
+  },
+  "icon_sword": {
+   "file": "icon_sword.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "ed7ad9f0f2b5f02d15b922d98ff214726da47d544fe219faf47a9515e5a7c899"
+  },
+  "icon_shield": {
+   "file": "icon_shield.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "ff8e15765a9201fa1cbb8c3d29bf53a2f0ba0355ee89210bf705c6d458ad82e5"
+  },
+  "icon_bolt": {
+   "file": "icon_bolt.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "efe074f150fcab54e7913946417dd447eec4551b7a1ab78281eb5118a4f0f63c"
+  },
+  "icon_bomb": {
+   "file": "icon_bomb.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "e5b0dd5800e358bc767645f9fe31a9838230c4351feeb2e7564af2efcd5abdbb"
+  },
+  "icon_skull": {
+   "file": "icon_skull.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "86a27ba34c08faed2ddd1c369d5faed0b23d75b5309d8f2f53af3f979ed6e92f"
+  },
+  "icon_xp": {
+   "file": "icon_xp.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "57ee64ee0550482f9048870fa95b3564490c52639b83ba299d2005f04eea2307"
+  },
+  "icon_anvil": {
+   "file": "icon_anvil.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "382ccdaf63306f6a11578172c2aafc63313047d644b43876b5c9c59c5975d2d7"
+  },
+  "icon_talent": {
+   "file": "icon_talent.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "eac7b8c66a1333cde8bb5610c1c8059af03bf98c810a0f524c335f1b4cc03404"
+  },
+  "icon_lock": {
+   "file": "icon_lock.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "12413c9f95bf8e542589d6c6b71dbf8d9e922fe28eadc04ac17a1355506072c3"
+  },
+  "icon_pause": {
+   "file": "icon_pause.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "68df1bebd5baef5f834e754e1029fa7233cbb7b049e2927f878a2cd45f34aac6"
+  },
+  "icon_clock": {
+   "file": "icon_clock.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "935ee1d3a26d7a383996af17807d16d13db45c055e77ce78b09425ed1a2fc12e"
+  },
+  "icon_tavern": {
+   "file": "icon_tavern.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "1e257dfe2a98577da874316be77eb50bd968d2700afed32d0d4cd2ebb394b44e"
+  },
+  "icon_chest": {
+   "file": "icon_chest.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "2d91c33fe1cd3560359cc03664a3e8292ab9b5559e7bc44350c22233d13da2a2"
+  }
+ }
+}

@@ -1,0 +1,121 @@
+{
+ "schema": 1,
+ "kind": "kestrel.sprite_anim",
+ "hero": "ogre",
+ "route": "pixel64",
+ "review": "human: KES-C-36 art/review/pixelart/full.md (second take); in game KES-C-37",
+ "source_manifest": "art/source/pixelart/full/boss/ogre/manifest.json",
+ "directions": [
+  "W"
+ ],
+ "content_px": [
+  64,
+  64
+ ],
+ "padding_px": 2,
+ "cell_px": [
+  68,
+  68
+ ],
+ "anchor": [
+  0.5,
+  0.94
+ ],
+ "pivot_px": [
+  34.0,
+  62.16
+ ],
+ "animations": {
+  "idle": {
+   "asset_id": "boss.ogre.idle.pixel64.v001",
+   "atlas": "ogre.pixel64.idle.png",
+   "atlas_px": [
+    408,
+    68
+   ],
+   "atlas_sha256": "3dbe760eda6839fa50c6e482054034c1c5d22ee5e9113b3fa095d3a31626d7f6",
+   "source_sha256": "012cec82f941b8333e4641d2b57b28254c89b33061edbaf0b604225e180e3538",
+   "frames": 6,
+   "fps": 8,
+   "loop": true,
+   "duration_s": 0.75,
+   "rows": {
+    "W": 0
+   },
+   "contact_frame": null
+  },
+  "attack": {
+   "asset_id": "boss.ogre.attack.pixel64.v001",
+   "atlas": "ogre.pixel64.attack.png",
+   "atlas_px": [
+    544,
+    68
+   ],
+   "atlas_sha256": "923fcc29d7aeb1b79b719b670e1ab75e12efec1d51872e57444f7570b664ae60",
+   "source_sha256": "d148ecc89cd29d04799a34dc802582df4de98befb665781b41672d2927d550cd",
+   "frames": 8,
+   "fps": 16,
+   "loop": false,
+   "duration_s": 0.5,
+   "rows": {
+    "W": 0
+   },
+   "contact_frame": 4,
+   "contact_time_s": 0.1875
+  },
+  "hit": {
+   "asset_id": "boss.ogre.hit.pixel64.v001",
+   "atlas": "ogre.pixel64.hit.png",
+   "atlas_px": [
+    272,
+    68
+   ],
+   "atlas_sha256": "4aa73e82cd50bb5b9385188cc62a3250619fa4e8ac5c7e4907f89160200289b3",
+   "source_sha256": "907ebea2f64ec341eb2cee8fdd400c56e91728757b4d0854c84d74409d275e12",
+   "frames": 4,
+   "fps": 12,
+   "loop": false,
+   "duration_s": 0.333333,
+   "rows": {
+    "W": 0
+   },
+   "contact_frame": null
+  },
+  "down": {
+   "asset_id": "boss.ogre.down.pixel64.v001",
+   "atlas": "ogre.pixel64.down.png",
+   "atlas_px": [
+    544,
+    68
+   ],
+   "atlas_sha256": "dfc1218565f3db218c5a12ffa11cb6f4e22f1f977d19cb5e7f6a13ef6fc76915",
+   "source_sha256": "f9fd37ba5ca319ffdae785a6ab6e9e507f3e13d55db61ed3de40740e6957e770",
+   "frames": 8,
+   "fps": 12,
+   "loop": false,
+   "duration_s": 0.666667,
+   "rows": {
+    "W": 0
+   },
+   "contact_frame": null
+  },
+  "cast": {
+   "asset_id": "boss.ogre.cast.pixel64.v001",
+   "atlas": "ogre.pixel64.cast.png",
+   "atlas_px": [
+    544,
+    68
+   ],
+   "atlas_sha256": "024c258c7af6dd82c4137fcb3353bd522646d3cccab72a0c17f46c9c756ded44",
+   "source_sha256": "1160ba3d2c0938084c72d1085092381ea4434bb690564697287bd6d1cd3a23b8",
+   "frames": 8,
+   "fps": 12,
+   "loop": false,
+   "duration_s": 0.666667,
+   "rows": {
+    "W": 0
+   },
+   "contact_frame": null
+  }
+ }
+}

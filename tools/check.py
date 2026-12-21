@@ -39,8 +39,10 @@ try:
     print('ASSET_PIPELINE offline validate+pack OK')
     # K08a: game/assets/sprites must equal a fresh pack of the reviewed art/source sets (art/install.json).
     report=json.loads(run(sys.executable,'tools/assets.py','install','--check'))
-    assert report['ok'] and report['provider_requests']==0 and len(report['heroes'])==4,report
-    installed=['res://assets/sprites/%s/%s.pixel.anim.json'%(h,h) for h in report['heroes']]
+    # KES-C-37: the old-school 32 px heroes, the six mobs and the boss, four prop groups and the pixel font.
+    assert report['ok'] and report['provider_requests']==0 and len(report['heroes'])==4 and len(report['mobs'])==7,report
+    assert set(report['props'])=={'bg','ui','proj','fx'} and report['font']['ok'],report
+    installed=['res://assets/sprites/%s/%s.pixel32.anim.json'%(h,h) for h in report['heroes']]
     print('ASSET_INSTALL game/assets/sprites matches art/source OK')
     engine=os.getenv('GODOT_BIN') or shutil.which('godot') or shutil.which('godot4')
     if not engine:
@@ -48,7 +50,7 @@ try:
     run(engine,'--version')
     for s,token in [('smoke','SQUAD_LAB'),('input_smoke','INPUT_LAB'),('k02_follow','K02_FOLLOW'),('k02_replay','K02_REPLAY'),('k03_battle','K03_BATTLE'),('k03_runs','K03_RUNS'),('k03b_ui','K03B_UI'),('k03b_autoplay','K03B_AUTOPLAY'),('k05_battle','K05_BATTLE'),('k05_runs','K05_RUNS'),
                      ('k04_default','K04_DEFAULT'),('k04_skills','K04_SKILLS'),('k04_hits','K04_HITS'),('k04_team','K04_TEAM'),('k03d_av','K03D_AV'),
-                     ('k05b_battle','K05B_BATTLE'),('k05b_runs','K05B_RUNS'),('k08_sprites','K08_SPRITES'),
+                     ('k05b_battle','K05B_BATTLE'),('k05b_runs','K05B_RUNS'),('k08_sprites','K08_SPRITES'),('k08_pixel','K08_PIXEL'),
                      ('k06a_save','K06A_SAVE'),('k07_tavern','K07_TAVERN'),('k07b_recruit','K07B_RECRUIT'),('k06b_growth','K06B_GROWTH'),('k06c_merge','K06C_MERGE'),('c30_field','C30_FIELD'),('c31_boss','C31_BOSS'),
                      ('talent_tree','TALENT_TREE'),('c32_upgrades','C32_UPGRADES'),('c32_perf','C32_PERF')]:
         run(engine,'--headless','--path','game','--script','res://tests/'+s+'.gd',expected=token+' failures=0')
@@ -59,7 +61,7 @@ try:
     print('TOUR_LOG recorder check OK runs=%d'%len(tour['runs']))
     for meta in metas+installed:
         run(engine,'--headless','--path','game','--script','res://tests/asset_pack_smoke.gd','--',meta,expected='ASSET_PACK failures=0')
-    fallback='falls back to the placeholder'   # K08a sprite warning: the shipped game must load every set
+    fallback='falls back to the placeholder'   # K08a / KES-C-37 sprite and pixel art warnings: the shipped game must load every piece
     run(engine,'--headless','--path','game','--quit-after','4',forbid=fallback)
     # K03d export: pack a scratch copy with the Linux preset, read the font and its license back
     # out of the pack from an empty project, then boot the packed game.
@@ -70,8 +72,8 @@ try:
     probe.mkdir()
     (probe/'project.godot').write_text('config_version=5\n',encoding='utf-8')
     shutil.copy(root/'game'/'tests'/'export_pack_probe.gd',probe)
-    font=json.loads((root/'game'/'data'/'ui.json').read_text(encoding='utf-8'))['font_file']
-    lic=font.rsplit('/',1)[0]+'/OFL.txt'
+    ui=json.loads((root/'game'/'data'/'ui.json').read_text(encoding='utf-8'))
+    fonts=[ui['font_file'],ui['font_fallback_file']]   # KES-C-37: the pixel font and its Noto fallback
     sha=lambda r:hashlib.sha256((root/'game'/r.removeprefix('res://')).read_bytes()).hexdigest()
     data={'res://data/'+f.name:sha('res://data/'+f.name) for f in sorted((root/'game'/'data').glob('*.json')) if not f.name.startswith('dev_')}
     (work/'data.json').write_text(json.dumps(data),encoding='utf-8')
@@ -80,7 +82,9 @@ try:
     for preset,name in (('Linux','kestrel.pck'),('Android Debug','kestrel-android.pck'),('macOS','kestrel-macos.pck')):
         pck=work/name
         run(engine,'--headless','--path',str(proj),'--export-pack',preset,str(pck))
-        run(engine,'--headless','--path',str(probe),'--script','res://export_pack_probe.gd','--',str(pck),font,sha(font),lic,sha(lic),str(work/'data.json'),version,expected='EXPORT_PACK failures=0')
+        for font in fonts:
+            lic=font.rsplit('/',1)[0]+'/OFL.txt'
+            run(engine,'--headless','--path',str(probe),'--script','res://export_pack_probe.gd','--',str(pck),font,sha(font),lic,sha(lic),str(work/'data.json'),version,expected='EXPORT_PACK failures=0')
         run(engine,'--headless','--main-pack',str(pck),'--quit-after','4',forbid=fallback)
 finally:
     shutil.rmtree(work,ignore_errors=True)
