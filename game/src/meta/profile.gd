@@ -13,7 +13,11 @@ extends RefCounted
 #    stages: {stage_id: {stars: {clear, hp, time}, first: bool}},
 #    settled: [run_id],
 #    ledger: [{run, stage, outcome, coins, xp, first, first_key, drops: [{gear, new, scrap}], scrap}],
-#    ops: [{req, op, coins, scrap, xp, ...}] (spending receipts, Progression)}
+#    ops: [{req, op, coins, scrap, xp, ...}] (spending receipts, Progression),
+#    tavern: {pity, universal, orders, placed} (optional, K07b: added by the first pull,
+#            src/meta/tavern.gd; checked by Tavern.check when present)}
+# K07b: wallet.<ticket> (progression.json recruit_tickets.ticket, "blue") holds the
+# recruitment tickets settle() books; ledger entries carry them as "tickets".
 # Schema 3 (K06b) had nine flat talents of three ranks each, bought with coins: talents
 # {id: rank}. Migrating to 4 darkens them all and gives every rank back as
 # migrate_points_per_rank talent points (talent_refund); the old table stays in talents_v3.
@@ -24,6 +28,7 @@ extends RefCounted
 # step; fields schema 2 does not use are carried over untouched, nothing is topped up.
 const TeamRules = preload("res://src/meta/team_rules.gd")
 const Progression = preload("res://src/meta/progression.gd")
+const Tavern = preload("res://src/meta/tavern.gd")
 const SCHEMA := 4
 # The K06b talents a schema 1 or 2 body may carry into schema 3, and their rank cap then.
 const V3_TALENTS := ["strike", "cast", "sunder", "vigor", "march", "rescue", "purse", "forge", "scout"]
@@ -287,6 +292,8 @@ static func check(b: Dictionary) -> String:
             return "ledger"
     if not (b.get("team") is Dictionary):
         return "team"
+    if b.has("tavern"):
+        return Tavern.check(b)
     return ""
 
 # roster: a RosterState built from the body's heroes.
@@ -316,6 +323,10 @@ static func receipt(b: Dictionary, run_id: String) -> Dictionary:
 # K06b: the run's drops (gear IDs) are booked after the badge: new templates are kept,
 # owned ones dismantled into scrap (Progression.book_drops). data is needed for that; without
 # it (K06a callers) drops are not booked.
+# K07b: recruitment tickets (data.progression.recruit_tickets, also only with data):
+# victory per won run, first_clear on a stage's first victory, star for each stage star
+# item held for the first time. A stage's first victory always marks it first (the badge
+# still needs a reward), so the first clear tickets come once per stage.
 # Returns {body, receipt, duplicate}. A run_id already booked returns the stored receipt
 # and the body unchanged.
 static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: String, cfg: Dictionary,
@@ -325,21 +336,26 @@ static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: Strin
         return {"body": b, "receipt": old, "duplicate": true}
     if b.settled.has(run_id):
         return {"body": b, "receipt": {"run": run_id, "stage": str(run.stage), "outcome": str(run.outcome),
-            "coins": 0, "xp": 0, "first": "", "first_key": "", "drops": [], "scrap": 0, "expired": true}, "duplicate": true}
+            "coins": 0, "xp": 0, "first": "", "first_key": "", "drops": [], "scrap": 0, "tickets": 0, "expired": true}, "duplicate": true}
     var n: Dictionary = b.duplicate(true)
     var stage := str(run.stage)
     var win: bool = run.outcome == "victory"
     var st: Dictionary = n.stages.get(stage, {"stars": empty_stars(), "first": false})
     var first := ""
     var first_key := ""
-    if win and not st.first and reward != "":
-        first = reward
-        first_key = "%s/%s/first" % [n.profile_id, stage]
+    var first_win: bool = win and not st.first
+    if first_win:
         st.first = true
-        if not n.gear.owned.has(reward):
-            n.gear.owned.append(reward)
+        if reward != "":
+            first = reward
+            first_key = "%s/%s/first" % [n.profile_id, stage]
+            if not n.gear.owned.has(reward):
+                n.gear.owned.append(reward)
     var got: Dictionary = run.get("stars", {})
+    var new_stars := 0
     for k in STAR_KEYS:
+        if bool(got.get(k, false)) and not bool(st.stars[k]):
+            new_stars += 1
         st.stars[k] = bool(st.stars[k]) or bool(got.get(k, false))
     n.stages[stage] = st
     var coins := int(run.gold)
@@ -347,15 +363,27 @@ static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: Strin
     n.wallet.coins = int(n.wallet.coins) + coins
     n.xp = int(n.xp) + xp
     var loot := {"drops": [], "scrap": 0}
+    var tickets := 0
     if not data.is_empty():
         loot = Progression.book_drops(n, run.get("drops", []), data)
+        tickets = earned_tickets(data, win, first_win, new_stars)
+        if tickets > 0:
+            var kind := str(data.progression.recruit_tickets.ticket)
+            n.wallet[kind] = int(n.wallet.get(kind, 0)) + tickets
     var e := {"run": run_id, "stage": stage, "outcome": str(run.outcome), "coins": coins, "xp": xp,
-        "first": first, "first_key": first_key, "drops": loot.drops, "scrap": int(loot.scrap)}
+        "first": first, "first_key": first_key, "drops": loot.drops, "scrap": int(loot.scrap), "tickets": tickets}
     n.ledger.append(e)
     n.settled.append(run_id)
     _trim(n.ledger, int(cfg.ledger_keep))
     _trim(n.settled, int(cfg.settled_keep))
     return {"body": n, "receipt": e.duplicate(true), "duplicate": false}
+
+# Recruitment tickets one settlement books (progression.json recruit_tickets).
+static func earned_tickets(data: Dictionary, win: bool, first_win: bool, new_stars: int) -> int:
+    var c: Dictionary = data.progression.get("recruit_tickets", {})
+    if c.is_empty():
+        return 0
+    return (int(c.victory) if win else 0) + (int(c.first_clear) if first_win else 0) + new_stars * int(c.star)
 
 static func with_team(b: Dictionary, team: Dictionary) -> Dictionary:
     var n: Dictionary = b.duplicate(true)

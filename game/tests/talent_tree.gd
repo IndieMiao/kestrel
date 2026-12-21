@@ -20,7 +20,8 @@ const Content = preload("res://src/battle/battle_content.gd")
 const Profile = preload("res://src/meta/profile.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
-const ROOT := "user://talent_test"
+# One folder per run, so two runs on the same machine never share files.
+var ROOT := "user://talent_test_%d" % OS.get_process_id()
 const NEVER := 1000000
 const BIG := 99999.0
 const OLD := ["strike", "cast", "sunder", "vigor", "march", "rescue", "purse", "forge", "scout"]
@@ -478,6 +479,12 @@ func test_migration():
     var odd: Dictionary = Profile.migrate(v3_body({"strike": 2, "ghost": 3, "cast": 7, "march": "x", "scout": 1.5}), data, "p").body
     check(odd.talent_refund == 2 and odd.talents.is_empty() and odd.talents_v3.has("ghost") and Profile.check(odd) == "",
         "only whole ranks of known talents come back: 2")
+    # K07b fields (recruitment tickets in the wallet, the tavern section) ride along untouched.
+    var v3t := v3_body({"strike": 1})
+    v3t.wallet.blue = 17
+    v3t.tavern = {"pity": {}, "universal": {}, "orders": [], "placed": []}
+    var bt: Dictionary = Profile.migrate(v3t, data, "p").body
+    check(bt.wallet.blue == 17 and bt.tavern == v3t.tavern and bt.talent_refund == 1, "3 -> 4 keeps the tickets and the tavern section")
     var none: Dictionary = Profile.migrate(v3_body({}), data, "p").body
     check(none.talent_refund == 0 and not none.has("talents_v3"), "nothing lit: nothing back")
     # A lit node on schema 4 is 0 or 1; a rank 3 left on a schema 4 body is damage.

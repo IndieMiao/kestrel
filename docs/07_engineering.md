@@ -49,6 +49,8 @@ M2 使用 user:// 下版本化本地存档。示例为目标结构，字段可�
 3. 波前、强化后和切后台保存物理帧、中心、英雄和敌人、冷却、HP、生成器、机关、子弹、待发效果、随机状态、已领奖记录。优先精确恢复；损坏时回到最近完整波前快照，替换未提交的临时奖励。输入指针永不恢复。版本不兼容时结清已完成波次并退回营地。
 **K07 开发入口与正式构建。** 开发测试池的界面与配置只放在 game/src/dev/ 和 game/data/dev_*.json；export_presets.cfg 的正式预设把两者写进 exclude_filter，BattleFlow 只在 ResourceLoader 能找到 src/dev/dev_tavern.gd 时显示战役图“酒馆”，且用 load() 而非 preload，缺文件不报错。tools/check.py 导出 .pck 后由 export_pack_probe.gd 确认包内没有这三个文件、仍有 battle_flow.gd，并从包启动一次。测试档文件名在 dev_tavern.json save_file，verify.py 要求它与 save.json 的 file 不同。
 
+**K07b 正式酒馆（KES-C-35）。** 正式酒馆的流程、画面与配置不在 src/dev/：game/src/meta/tavern_flow.gd、game/src/ui/tavern_view.gd（battle_view 直接 preload）、game/data/recruit.json，战役图“酒馆”始终显示；开发测试池改为 src/dev/dev_tavern.gd 继承 tavern_flow.gd，入口改为战役图左下“测试池”，仍只在 dev 脚本存在时出现。export_pack_probe.gd 另外核对包内有这三个正式文件，并用包里的 battle_flow 打一局 1-1 胜利、进战役图“酒馆”、用结算发的招募券十连一次，确认没有测试池入口、标记、试玩和重置。招募券与抽卡结果写在同一份 profile.sav（wallet.blue 与可选的 tavern 小节，schema 仍为 3）。
+
 **K06a 实现。** 存档在 user://save（game/data/save.json：dir、file、magic、content、ledger_keep、settled_keep），代码在 game/src/meta/save_store.gd（文件）与 profile.gd（内容与迁移，纯逻辑）。
 - 文件 profile.sav：首行 `KESTREL-SAVE <正文 SHA-256> <正文字节数>`，其后为正文 JSON。schema 2 正文字段：schema、rev、content、profile_id、team {lead, aids}、xp、wallet {coins, …}、heroes {owned, loans}、gear {owned}、stages {关卡: {stars {clear, hp, time}, first}}、settled（已入账 run_id，保留最近 settled_keep 条）、ledger（收据 {run, stage, outcome, coins, xp, first, first_key}，保留最近 ledger_keep 条）。上方示例记为 schema 1（纯 JSON、无首行）。
 - 提交：写 profile.tmp → 重读校验首行、哈希与 rev → 复制当前 profile.sav 为 profile.bak → 把 profile.tmp 改名覆盖 profile.sav。任一步被杀，磁盘上至少有一份完整文件；启动读 .sav、.tmp、.bak，取校验通过且 rev 最高的一份，完整的 .tmp 视为已提交并补完改名，半截 .tmp 直接删除（不算坏档）。写失败时文件保持上一版，内存中的进度保留，结算页显示“保存失败，下一局开始前会再试”，下一局开打前重写。未做 fsync，断电级别的持久性未保证。
