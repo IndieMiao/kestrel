@@ -102,12 +102,11 @@ class Offline(Base):
         out = el.plan(p)
         self.assertEqual(out['provider_requests'], 0)
         self.assertEqual(out['cues'], len(p['cues']) + len(p['music']))
-        if p['plan'].get('usd_per_month') is None:
-            self.assertIsNone(out['budget_ok'])
+        self.assertTrue(out['budget_ok'])
         out = el.plan(profile())
         self.assertAlmostEqual(out['usd_per_credit'], 5 / 30000)
         self.assertTrue(out['budget_ok'])
-        self.assertEqual(out['ceiling_credits_min'], 200 + 200 + 2000)   # hit, victory (3 s x 40 < 200), 10 s music
+        self.assertEqual(out['ceiling_credits_min'], 50 + 120 + 1334)   # hit (min 50), victory (3 s x 40), 10 s music
 
     def test_live_refuses_without_a_price(self):
         p = profile(plan={'tier': None, 'usd_per_month': None, 'credits_per_month': None})
@@ -226,15 +225,29 @@ class Live(Base):
         self.assertEqual(out['cues'], {'hit': 'already accepted'})
 
     def test_budget_stop_before_the_call(self):
-        p = profile(budget_usd=0.53)    # limit 0.03 USD = 180 credits < 200 ceiling
+        p = profile(budget_usd=0.505)    # limit 0.005 USD = 30 credits < 50 ceiling
         fake = Fake()
         out = self.run_live(p, fake)
         self.assertIn('stopped before the call', out['stopped'])
         self.assertEqual([c for c in fake.calls if c[0] == 'POST'], [])
         self.assertEqual(self.ledger()['entries'][0]['status'], 'budget_stop')
 
+    def test_card_credit_cap(self):
+        fake = Fake()
+        out = self.run_live(profile(max_credits=70), fake)    # first call (ceiling 50) fits; 24 used + 120 does not
+        self.assertIn('max_credits', out['stopped'])
+        self.assertEqual(len([c for c in fake.calls if c[0] == 'POST']), 1)
+        self.assertEqual([e['status'] for e in self.ledger()['entries']], ['ok', 'budget_stop'])
+
+    def test_music_with_lagging_counter_booked_at_ceiling(self):
+        p = profile(cues={})
+        out = self.run_live(p, Fake(music_cost=0))
+        e = self.ledger()['entries'][0]
+        self.assertEqual((e['credits'], e['cost_basis']), (1334, 'ceiling (no header, account counter unchanged)'))
+        self.assertEqual(out['cues'], {'battle_bgm': 'accepted'})
+
     def test_plan_limit_stop_no_overage(self):
-        fake = Fake(count=29900, limit=30000)
+        fake = Fake(count=29980, limit=30000)
         out = self.run_live(profile(), fake)
         self.assertIn('no overage', out['stopped'])
         self.assertEqual([c for c in fake.calls if c[0] == 'POST'], [])
@@ -306,6 +319,7 @@ class Committed(unittest.TestCase):
     def test_profile(self):
         p = el.load_profile()
         self.assertLessEqual(p['budget_usd'], 15, 'Q-34 caps ElevenLabs at 15 USD this round')
+        self.assertLessEqual(p['max_credits'], 15000, 'leave the shared account room for sensen-godot')
         self.assertEqual(p['api_hosts'], ['api.elevenlabs.io'])
         self.assertEqual(p['key_file_default'], '~/.config/kestrel/elevenlabs-api-key')
         self.assertTrue(set(p['cues']).isdisjoint(p['music']))

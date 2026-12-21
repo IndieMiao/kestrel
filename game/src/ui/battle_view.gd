@@ -48,8 +48,9 @@ var voices: Array = []         # AudioStreamPlayer pool, round robin
 var music_player: AudioStreamPlayer
 var music_wanted := false      # the battle track should be playing (sound on, in a battle)
 # The headless Dummy driver never mixes, so started playbacks would leak at exit; there the
-# voices only get their streams.
-var audible: bool = AudioServer.get_driver_name() != "Dummy"
+# voices only get their streams. Movie Maker (--write-movie) also runs on the Dummy driver but
+# mixes every frame into the recording, so there the voices do play (KES-C-38).
+var audible: bool = AudioServer.get_driver_name() != "Dummy" or Engine.get_write_movie_path() != ""
 var manual := false            # headless tests call tick() themselves
 var settings_path: String = BattleFlow.SETTINGS_PATH   # tests point this elsewhere before _ready
 var save_dir: String = BattleFlow.SAVE_DIR             # K06a profile folder; "" keeps it in memory
@@ -176,6 +177,8 @@ func _cue(ev: Array, extra: Array = []):
         var v: AudioStreamPlayer = voices[_voice]
         _voice = (_voice + 1) % voices.size()
         v.stream = sfx.stream(id)
+        # Recorded clips peak near full scale, the K03d tones near -8 dBFS: clip_volume_db evens them out.
+        v.volume_db = float(sfx.cfg.volume_db) + (float(sfx.cfg.get("clip_volume_db", 0)) if v.stream is AudioStreamMP3 else 0.0)
         if audible:
             v.play()
 

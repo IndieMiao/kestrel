@@ -5,6 +5,7 @@
  "mix_rate":22050,
  "voices":8,
  "volume_db":-4,
+ "clip_volume_db":-8,
  "attack_sec":0.004,
  "hit_merge_sec":0.08,
  "events":{"damage":"hit","team_damage":"hurt","sunder":"shield_break","rivet_break":"shield_break","wave_start":"wave_start",

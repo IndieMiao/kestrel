@@ -479,6 +479,7 @@ class Validation(unittest.TestCase):
         self.assertTrue(set(s['music'].values())<=set(prof['music']))
         self.assertEqual(set(s['ui']),{'click','choice','gold','draw'})
         self.assertTrue(s['music_volume_db']<=0)
+        self.assertTrue(-24<=s['clip_volume_db']<=0)
         self.assertEqual(s['clips_path'],'res://data/audio_clips.json')
         clips=read('audio_clips')
         self.assertEqual((clips['schema'],clips['provider']),(1,'elevenlabs'))

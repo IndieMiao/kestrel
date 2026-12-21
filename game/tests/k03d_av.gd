@@ -188,7 +188,8 @@ func test_view_audio():
     check(view.voices.size() == int(view.sfx.cfg.voices) and view.voices.all(func(v): return v is AudioStreamPlayer), "voice pool")
     check(tick_until(view, func(): return view.sfx.played.any(func(p): return p[1] == "hit")), "view plays hit cues")
     check(view.sfx.played[0][1] == "wave_start", "first cue is the wave start")
-    check(view.voices.any(func(v): return v.stream is AudioStreamWAV), "a voice got a synthesized stream")
+    check(view.voices.any(func(v): return v.stream is AudioStreamMP3 if view.sfx.source("hit") == "clip" else v.stream is AudioStreamWAV),
+        "a voice got the hit stream (recorded clip when installed, else the tone)")
     # Pause, sound off: voices stop, nothing more is cued.
     view.press(center(f.ui.layout.pause), 1)
     check(view.press(center(f.ui.layout.panel_buttons.sfx), 1) == "sfx" and not f.sfx_on, "view toggles sound off")
@@ -297,6 +298,9 @@ func test_view_ui_and_music():
     check(view.music_wanted, "battle track wanted while the battle runs")
     view.press(center(f.ui.layout.pause), 1)
     check(cue_names(view).has("ui_click"), "pause button clicks")
+    var clip_voice = view.voices.filter(func(v): return v.stream is AudioStreamMP3)
+    check(clip_voice.size() > 0 and is_equal_approx(clip_voice[0].volume_db, float(view.sfx.cfg.volume_db) + float(view.sfx.cfg.clip_volume_db)),
+        "recorded clips play at volume_db + clip_volume_db")
     check(view.music_wanted, "battle track keeps going on the pause panel")
     view.press(center(f.ui.layout.panel_buttons.sfx), 1)
     check(not f.sfx_on and not view.music_wanted, "sound off stops the battle track")

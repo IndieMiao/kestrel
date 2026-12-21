@@ -150,6 +150,9 @@ class Ledger:
     def spent(self):
         return round(sum(e.get('cost_usd') or 0 for e in self.entries), 6)
 
+    def credits(self):
+        return sum(e.get('credits') or 0 for e in self.entries)
+
     def limit(self):
         return round(self.profile['budget_usd'] - self.profile['stop_margin_usd'], 6)
 
@@ -367,6 +370,10 @@ def run_live(p, only='all', takes=None, key=None, transport=urllib_transport, sl
                      'output_format': p['output_format'], 'ceiling_credits': need}
             try:
                 ledger.check(need * rate)
+                used = ledger.credits()
+                if p.get('max_credits') is not None and used + need > p['max_credits']:
+                    raise BudgetStop(f'this card used {used} credits + ceiling {need} would pass max_credits '
+                                     f'{p["max_credits"]} (account shared with sensen); stopped before the call')
                 if sub['character_limit'] is not None and sub['character_count'] + need > sub['character_limit']:
                     raise BudgetStop(f'account credits {sub["character_count"]}/{sub["character_limit"]} + ceiling '
                                      f'{need} would pass the plan limit (no overage); stopped before the call')
@@ -393,7 +400,14 @@ def run_live(p, only='all', takes=None, key=None, transport=urllib_transport, sl
             header = hdrs.get('character-cost')
             delta = (after['character_count'] - sub['character_count']) if after['character_count'] is not None and \
                 sub['character_count'] is not None else None
-            credits = int(header) if header not in (None, '') else delta
+            # The account counter can lag the call (seen 2026-12-21: delta 0 right after a 5-credit sound), so a
+            # call without the header and without a positive delta is booked at its ceiling, never as free.
+            if header not in (None, ''):
+                credits, basis = int(header), 'character-cost header'
+            elif delta:
+                credits, basis = delta, 'subscription delta'
+            else:
+                credits, basis = need, 'ceiling (no header, account counter unchanged)'
             sub = after
             raw = Path(work) / cid / f'take-{take}.mp3'
             raw.parent.mkdir(parents=True, exist_ok=True)
@@ -401,9 +415,7 @@ def run_live(p, only='all', takes=None, key=None, transport=urllib_transport, sl
             probs, info = accept_check(p, job, data, raw, decoder)
             entry.update(status='ok', sec_elapsed=round(time.monotonic() - t0, 2), output_sha256=sha(data),
                          output_bytes=len(data), credits=credits, credits_header=header, credits_delta=delta,
-                         cost_usd=round((credits if credits is not None else need) * rate, 6),
-                         cost_basis='character-cost header' if header not in (None, '') else
-                         ('subscription delta' if delta is not None else 'ceiling'),
+                         cost_usd=round(credits * rate, 6), cost_basis=basis,
                          measured=info, problems=probs, accepted=not probs)
             if not probs:
                 dst = Path(cache) / f'{cid}.mp3'

@@ -2,5 +2,153 @@
  "schema": 1,
  "provider": "elevenlabs",
  "note": "Written by tools/elevenlabs.py install from art/source/elevenlabs (KES-C-38). Cues not listed fall back to the synthesized tones in sfx.json.",
- "clips": {}
+ "clips": {
+  "battle_bgm": {
+   "file": "res://assets/audio/music/battle_bgm.mp3",
+   "sha256": "38881f0c69efa0ca0aeb7dee27de04094443011fcf4eb1d3803a97fd01c10877",
+   "bytes": 960514,
+   "sec": 60.029,
+   "loop": true
+  },
+  "boss_barrage": {
+   "file": "res://assets/audio/sfx/boss_barrage.mp3",
+   "sha256": "a301d15e61b1e9199b94cf679f2d186ea3ee96e095ba9bf4c0e3fbd4c0dfbb7b",
+   "bytes": 24702,
+   "sec": 1.541,
+   "loop": false
+  },
+  "boss_death": {
+   "file": "res://assets/audio/sfx/boss_death.mp3",
+   "sha256": "00bbad392af988cf600011a552773f52d1d70f88557ffe18f836a0c0237b108e",
+   "bytes": 40585,
+   "sec": 2.534,
+   "loop": false
+  },
+  "boss_phase": {
+   "file": "res://assets/audio/sfx/boss_phase.mp3",
+   "sha256": "99acfac366521db640f8ff791e2d797bb753c6d622a1f945a566076ba61941d8",
+   "bytes": 33061,
+   "sec": 2.064,
+   "loop": false
+  },
+  "boss_slam": {
+   "file": "res://assets/audio/sfx/boss_slam.mp3",
+   "sha256": "88ef6e8f629528c67726b426ef5d44bb45d341a6bac7500b602d61a0c58a1a7b",
+   "bytes": 20105,
+   "sec": 1.254,
+   "loop": false
+  },
+  "boss_stun": {
+   "file": "res://assets/audio/sfx/boss_stun.mp3",
+   "sha256": "bf222539d8c4fbbfedddccbc5b4f8c8df3a98e464b522ec68dc1e463c0707ad4",
+   "bytes": 17179,
+   "sec": 1.071,
+   "loop": false
+  },
+  "boss_summon": {
+   "file": "res://assets/audio/sfx/boss_summon.mp3",
+   "sha256": "341676af988cd1be719c5ec6c3465abdf36286dc821e59f2ad85f4d6781ead25",
+   "bytes": 24702,
+   "sec": 1.541,
+   "loop": false
+  },
+  "boss_windup": {
+   "file": "res://assets/audio/sfx/boss_windup.mp3",
+   "sha256": "6f5ed0b71a78907792b18e5f56992c8e46bc1efee07e8b93d18703ec8784a409",
+   "bytes": 20105,
+   "sec": 1.254,
+   "loop": false
+  },
+  "coin": {
+   "file": "res://assets/audio/sfx/coin.mp3",
+   "sha256": "5ed90e60fa93730c371a7ecbcc059170f238044a4856958d671db49ac6f97f3d",
+   "bytes": 17179,
+   "sec": 1.071,
+   "loop": false
+  },
+  "defeat": {
+   "file": "res://assets/audio/sfx/defeat.mp3",
+   "sha256": "04e7d7830c816cc0c8b5e0d4b733bafe48cd946a4ea746ebd7e8bbc9cc7e41f2",
+   "bytes": 48944,
+   "sec": 3.056,
+   "loop": false
+  },
+  "evolve": {
+   "file": "res://assets/audio/sfx/evolve.mp3",
+   "sha256": "2306d96926bc8dae393d97478220dc9761e07ab94825189dd40d5e69207fd567",
+   "bytes": 29300,
+   "sec": 1.829,
+   "loop": false
+  },
+  "gacha_draw": {
+   "file": "res://assets/audio/sfx/gacha_draw.mp3",
+   "sha256": "832e19e2919f77a0514614cd4bc92d37a747ee21e9d1fe1a9c49dc5332384025",
+   "bytes": 33061,
+   "sec": 2.064,
+   "loop": false
+  },
+  "gacha_rare": {
+   "file": "res://assets/audio/sfx/gacha_rare.mp3",
+   "sha256": "c9fba6e5242915605e5f4c782cbba5373c9090064ff2e26e80922a39467df0ee",
+   "bytes": 40585,
+   "sec": 2.534,
+   "loop": false
+  },
+  "hit": {
+   "file": "res://assets/audio/sfx/hit.mp3",
+   "sha256": "7b2e0ff78138d40c2ce2f82e2eba6274723d49e92b3c92e25c4024c434cade63",
+   "bytes": 8820,
+   "sec": 0.549,
+   "loop": false
+  },
+  "hurt": {
+   "file": "res://assets/audio/sfx/hurt.mp3",
+   "sha256": "2aa125a53cd861216d7eba4aec4e1436d9eaf03b2cfb15729075b35e587e9ecf",
+   "bytes": 10492,
+   "sec": 0.653,
+   "loop": false
+  },
+  "levelup_offer": {
+   "file": "res://assets/audio/sfx/levelup_offer.mp3",
+   "sha256": "daf4fd61aed8ab17cc05a717b6322e8b99626de5df9c46c365d0b0aa2b079ae3",
+   "bytes": 20105,
+   "sec": 1.254,
+   "loop": false
+  },
+  "levelup_pick": {
+   "file": "res://assets/audio/sfx/levelup_pick.mp3",
+   "sha256": "0b8af916a0308f551941c801924c73011e1beb37f329bf5bc88dffd06437e52d",
+   "bytes": 10492,
+   "sec": 0.653,
+   "loop": false
+  },
+  "shield_break": {
+   "file": "res://assets/audio/sfx/shield_break.mp3",
+   "sha256": "04657c396217ec08ea9e3879c38c7e1ef327032f46534bcbafc1d9fe97cec8fd",
+   "bytes": 13835,
+   "sec": 0.862,
+   "loop": false
+  },
+  "ui_click": {
+   "file": "res://assets/audio/sfx/ui_click.mp3",
+   "sha256": "59bad05327345d9cf05fe168235dd19bdc212353d3a434700967fda22855b845",
+   "bytes": 8820,
+   "sec": 0.549,
+   "loop": false
+  },
+  "victory": {
+   "file": "res://assets/audio/sfx/victory.mp3",
+   "sha256": "e4144d66799a5e1b73812355379abb4f403a57028602375f52fe8140990bfe97",
+   "bytes": 48944,
+   "sec": 3.056,
+   "loop": false
+  },
+  "wave_start": {
+   "file": "res://assets/audio/sfx/wave_start.mp3",
+   "sha256": "e8103bbcd87d354dccf32cdad6aabfaf2025bec72118adca53d5df23fe46616d",
+   "bytes": 17179,
+   "sec": 1.071,
+   "loop": false
+  }
+ }
 }
