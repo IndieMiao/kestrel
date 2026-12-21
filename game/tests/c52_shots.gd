@@ -51,6 +51,7 @@ func run():
     DirAccess.make_dir_recursive_absolute(out)
     view = load("res://scenes/battle.tscn").instantiate()
     view.manual = true
+    view.home_at_start = false   # KES-C-48: straight into 1-1
     view.save_dir = ""
     view.settings_path = "user://c52_shots_settings.cfg"
     root.add_child(view)

@@ -319,8 +319,19 @@ func test_view():
     root.add_child(view)
     var f = view.flow
     view.ui_probe = true
+    # KES-C-48 home: the team shows the two locked slots with their stage.
+    check(f.overlay == "home", "the game opens on home")
+    var hm: Array = f.home_model().team
+    check(hm.map(func(h): return h.get("locked", false)) == [true, false, true] and hm[0].lock_text == "通关 1-2 解锁"
+        and hm[2].lock_text == "通关 1-4 解锁", "home: aid slots locked with their stage")
     await frame(view)
-    check(view.draw_count > 0, "battle drawn with Bruno alone and two locked slots")
+    for key in ["left", "right"]:
+        var r := BattleFlow.rect(f.ui.layout.home_heroes[key])
+        var got: Array = items_in(view, r).filter(func(b): return b.kind == "text" and str(b.s).begins_with("通关"))
+        check(got.size() == 1 and r.grow(-4).encloses(got[0].rect), "home: %s slot lock text inside its card (%s)" % [key, got])
+    f.home_go()
+    await frame(view)
+    check(view.draw_count > 0 and f.overlay == "", "battle drawn with Bruno alone and two locked slots")
     win(f)
     f.open_prepare()
     await frame(view)

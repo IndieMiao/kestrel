@@ -425,6 +425,8 @@ func test_view_restart():
     view.save_dir = dir
     root.add_child(view)
     check(view.flow.store.dir == dir, "scene uses its save folder")
+    # KES-C-48: the scene opens on home; 出战 starts 1-1.
+    check(view.flow.overlay == "home" and view.press(view.flow.layout("home_go").get_center(), 1) == "go", "出战 from home")
     win(view.flow)
     view.tick(1.0 / 60)
     await process_frame
@@ -436,6 +438,10 @@ func test_view_restart():
     root.add_child(again)
     var f = again.flow
     check(f.coins() == WIN and f.xp_total() == 20 and not f.first_clear_open("pine_01") and f.campaign.cleared("pine_01"), "new scene: profile back")
+    var home: Dictionary = f.home_model()
+    check(f.overlay == "home" and home.coins == WIN and home.tickets == f.tickets() and home.tickets > 0 and home.go == "pine_02",
+        "new scene opens on home with the saved coins and tickets, 出战 offers 1-2")
+    f.home_go()
     win(f)
     f.open_map()
     again.tick(1.0 / 60)

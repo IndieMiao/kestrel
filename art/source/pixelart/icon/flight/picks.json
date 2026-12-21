@@ -1,0 +1,16 @@
+{
+ "attempt": 1,
+ "redo_reason": "first take 32 px: emblem radius 19.8 cells passes the 16.5-cell safe zone",
+ "history": [
+  {
+   "raw": "a0",
+   "ledger_ids": [
+    "icon.flight-0002"
+   ]
+  }
+ ],
+ "raw": "a1",
+ "ledger_ids": [
+  "icon.flight-0006"
+ ]
+}

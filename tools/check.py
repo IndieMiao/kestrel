@@ -22,9 +22,14 @@ run(sys.executable,'tools/test_export_android.py')  # K09a Android preset and AP
 run(sys.executable,'tools/test_export_release.py')  # C-27 three-platform release presets and package checks (no templates needed)
 run(sys.executable,'tools/test_record_tour.py')  # KES-C-28 tour recorder (no Godot or Xvfb needed)
 run(sys.executable,'tools/test_elevenlabs.py')  # KES-C-38 ElevenLabs generator (fake transport) + committed audio cache
+run(sys.executable,'tools/test_status_union.py')  # KES-C-56 STATUS.md union merge (.gitattributes), git merge and merge-tree
 report=json.loads(run(sys.executable,'tools/elevenlabs.py','install','--check'))
 assert report['ok'] and report['provider_requests']==0,report
 print('AUDIO_INSTALL game/assets/audio matches art/source/elevenlabs OK')
+# KES-C-55: game/icon.png and the Android icon layers are the picked candidate enlarged by nearest neighbour.
+report=json.loads(run(sys.executable,'tools/pixelart.py','icon-install','--check'))
+assert report['ok'] and report['provider_requests']==0 and len(report['files'])==5,report
+print('ICON_INSTALL game icons match art/source/pixelart/icon OK')
 work=Path(tempfile.mkdtemp(prefix='kestrel-check-'))
 try:
     metas=[]
@@ -86,6 +91,16 @@ try:
             lic=font.rsplit('/',1)[0]+'/OFL.txt'
             run(engine,'--headless','--path',str(probe),'--script','res://export_pack_probe.gd','--',str(pck),font,sha(font),lic,sha(lic),str(work/'data.json'),version,expected='EXPORT_PACK failures=0')
         run(engine,'--headless','--main-pack',str(pck),'--quit-after','4',forbid=fallback)
+    # KES-C-55: where the Android templates and SDK are installed, export the APK itself and check that every
+    # launcher icon density is the nearest-neighbour render (tools/export_android.py replaces Godot's Lanczos ones).
+    import argparse,export_android
+    st=export_android.preflight(argparse.Namespace(sdk=None,keystore=None))
+    if st['missing']:
+        print('ANDROID_APK icon check skipped, this machine lacks: '+'; '.join(st['missing']))
+    else:
+        rep,problems=export_android.export_apk(st,work/'kestrel-debug.apk')
+        assert not problems and len(rep['icons'])==25,problems
+        print('ANDROID_APK launcher icons nearest OK (%d files)'%len(rep['icons']))
 finally:
     shutil.rmtree(work,ignore_errors=True)
 print('KESTREL BASELINE PASS')
