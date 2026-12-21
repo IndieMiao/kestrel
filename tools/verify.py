@@ -570,8 +570,10 @@ class Validation(unittest.TestCase):
         for s in p['slots']:
             self.assertTrue(t['slot_'+s],s)
         for k in ('grow','grow_title','grow_info','grow_stats','grow_level_up','grow_level_max','grow_tree','grow_branch',
-                  'grow_branch_next','grow_branch_full','drops','drop_new','drop_scrap'):
+                  'grow_branch_next','grow_branch_full','drops','drop_new','drop_scrap','grow_tree_title','grow_tree_points'):
             self.assertTrue(t[k],k)
+        # KES-C-52: a team wipe holds the result panel back briefly (real seconds, at most 3).
+        self.assertTrue(isinstance(u['wipe_result_delay_sec'],(int,float)) and 0<=u['wipe_result_delay_sec']<=3)
         # KES-C-34 talent tree screen: one node per talent, branch by branch in columns (six rows
         # each, top to bottom), heads above, every target at least 48 dp, none overlapping,
         # each column's nodes stacked with a gap for the link.
@@ -720,6 +722,9 @@ class Validation(unittest.TestCase):
                 png=meta_path.parent/meta['animations'][a]['atlas']
                 self.assertTrue(png.is_file(),png)
                 self.assertIn('importer="keep"',(png.parent/(png.name+'.import')).read_text(encoding='utf-8'))
+            # KES-C-52: after a wipe the result waits until every hero's down animation has played.
+            down=float(meta['animations']['down']['duration_s'])
+            self.assertGreaterEqual(read('ui')['wipe_result_delay_sec'],down,'%s down %.2f s ends before the result shows'%(hero,down))
     def test_pixel_art(self):
         # KES-C-37: data/pixel_art.json against the installed packs and sets.
         a=read('pixel_art')

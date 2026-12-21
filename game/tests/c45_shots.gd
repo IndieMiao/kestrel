@@ -62,7 +62,7 @@ func run():
     ticks(5)
     f.sim.team_hp = 0
     f.sim._finish("defeat", "hp")
-    ticks(1)
+    ticks(int(ceil(float(f.ui.get("wipe_result_delay_sec", 0.0)) * HZ)) + 2)   # KES-C-52: the down animation first
     await shot("result_hp")
     f.new_run("pine_03")
     f.sim.up.on = false
