@@ -10,7 +10,8 @@ extends SceneTree
 #    timing and skip, slots, records, 替换主将 / 放入援军 / 稍后, reset with confirm, trial run;
 #  - the test profile is its own file: the formal profile.sav keeps its bytes through
 #    reset, pulls, placement and a trial run; nothing offers real money; without the dev
-#    script (formal build) the map has no tavern entry.
+#    script (formal build) the map has no 测试池 entry (the formal 酒馆 stays, K07b:
+#    tests/k07b_recruit.gd).
 #   godot --headless --path game --script res://tests/k07_tavern.gd
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
@@ -37,7 +38,7 @@ func _initialize():
 func run():
     data = Content.load_all()
     t = Content.read("tavern")
-    dev = DevTavern.load_config()
+    dev = DevTavern.dev_config()
     save_cfg = SaveStore.load_config()
     test_reference()
     test_rec01()
@@ -473,8 +474,9 @@ func test_isolated_and_trial():
     var coins: int = f.coins()
     var formal := profile_files(dir)
     var team: Dictionary = f.roster.team.duplicate(true)
-    check(f.press(center(f.ui.layout.result_map), 1) == "map" and f.tavern_available(), "map, tavern offered in this build")
-    check(f.press(center(f.ui.layout.map_tavern), 1) == "tavern" and f.overlay == "tavern", "map 酒馆 opens the tavern")
+    check(f.press(center(f.ui.layout.result_map), 1) == "map" and f.dev_tavern_available(), "map, dev pool offered in this build")
+    check(f.press(center(f.ui.layout.map_dev_tavern), 1) == "dev_tavern" and f.overlay == "tavern" and f.tavern == f.dev_tavern,
+        "map 测试池 opens the dev pool")
     var d = f.tavern
     check(d.store.main_path() == dir.path_join("dev_tavern.sav") and FileAccess.file_exists(d.store.main_path()),
         "test profile is its own file in the save folder")
@@ -537,12 +539,16 @@ func test_stripped():
     f.dev_tavern_path = ""
     f.quit()
     f.open_map()
-    check(not f.tavern_available(), "without the dev script there is no tavern")
-    check(f.press(center(f.ui.layout.map_tavern), 1) == "blocked" and f.overlay == "map" and f.tavern == null,
-        "the map has no tavern entry")
+    check(not f.dev_tavern_available(), "without the dev script there is no dev pool")
+    check(f.press(center(f.ui.layout.map_dev_tavern), 1) == "blocked" and f.overlay == "map" and f.dev_tavern == null,
+        "the map has no 测试池 entry")
+    check(f.press(center(f.ui.layout.map_tavern), 1) == "tavern" and f.tavern == f.formal_tavern and f.tavern.label() == "",
+        "the formal 酒馆 is still there, without the dev label")
+    check(f.tavern.press(center(dev.layout.trial)) != "trial" and f.tavern.press(center(dev.layout.reset)) != "reset",
+        "the formal tavern has no trial or reset")
     var g = BattleFlow.new()
     g.dev_tavern_path = "res://src/dev/missing.gd"
-    check(not g.tavern_available(), "a missing dev script hides the entry")
+    check(not g.dev_tavern_available(), "a missing dev script hides the entry")
 
 # ---- drawing ----
 
@@ -555,8 +561,8 @@ func test_view():
     var f = view.flow
     f.quit()
     view.press(center(f.ui.layout.result_map), 1)
-    view.press(center(f.ui.layout.map_tavern), 1)
-    check(f.overlay == "tavern", "view opens the tavern")
+    view.press(center(f.ui.layout.map_dev_tavern), 1)
+    check(f.overlay == "tavern" and f.tavern == f.dev_tavern, "view opens the dev pool")
     var d = f.tavern
     d.source = scripted([0, 0, 9999, 9999, 9999, 9999, 9999, 9999, 9999, 9999, 200])
     var steps := [

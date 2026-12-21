@@ -36,6 +36,7 @@ func run():
     test_installed_clips()
     await test_view_audio()
     await test_view_ui_and_music()
+    test_rare_draw()
     DirAccess.remove_absolute(SETTINGS)
     print("K03D_AV failures=", failures)
     quit(1 if failures else 0)
@@ -267,6 +268,14 @@ func test_unit_events():
     check(BV.ui_action("choice:rush") == "choice" and BV.ui_action("tavern:single") == "draw" and BV.ui_action("tavern:multi") == "draw",
         "choice and draw presses")
     check(BV.ui_action("rally") == "" and BV.ui_action("none") == "" and BV.ui_action("blocked") == "", "field presses are silent")
+
+func test_rare_draw():
+    var view = make_view()
+    check(not view.draw_is_rare(null), "no tavern: not rare")
+    check(not view.draw_is_rare({"order": {"items": [{"tier": "SR"}, {"tier": "SR"}]}}), "SR pull is not rare")
+    check(view.draw_is_rare({"order": {"items": [{"tier": "SR"}, {"tier": "SSR"}]}}), "SSR in a pull is rare")
+    check(view.draw_is_rare({"order": {"items": [{"tier": "UR"}]}}), "UR pull is rare")
+    view.free()
 
 # Whatever tools/elevenlabs.py install put in data/audio_clips.json must load as clips.
 func test_installed_clips():

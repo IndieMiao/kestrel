@@ -477,7 +477,8 @@ class Validation(unittest.TestCase):
         for per in s['unit_events'].values(): cues|=set(per.values())
         self.assertTrue(cues<=set(prof['cues']),cues-set(prof['cues']))
         self.assertTrue(set(s['music'].values())<=set(prof['music']))
-        self.assertEqual(set(s['ui']),{'click','choice','gold','draw'})
+        self.assertEqual(set(s['ui']),{'click','choice','gold','draw','draw_rare'})
+        self.assertEqual(s['rare_tiers'],['SSR','UR'])
         self.assertTrue(s['music_volume_db']<=0)
         self.assertTrue(-24<=s['clip_volume_db']<=0)
         self.assertEqual(s['clips_path'],'res://data/audio_clips.json')
@@ -571,20 +572,23 @@ class Validation(unittest.TestCase):
                   'placed_lead','placed_aid','placed_same','placed_bad','save_failed','save_reset'):
             self.assertTrue(d['text'][k],k)
         u=read('ui')
-        self.assertTrue(u['text']['tavern'] and u['text']['trial_result'])
+        self.assertTrue(u['text']['tavern'] and u['text']['dev_tavern'] and u['text']['trial_result'])
         mt=u['layout']['map_tavern']
-        self.assertTrue(inside(mt) and mt[2]>=96 and mt[3]>=96)
-        for r in list(u['layout']['map_nodes'].values())+[u['layout']['map_wallet']]:
-            self.assertFalse(overlap(mt,r),'map tavern button overlaps %s'%r)
+        md=u['layout']['map_dev_tavern']
+        for b in (mt,md):
+            self.assertTrue(inside(b) and b[2]>=96 and b[3]>=96)
+            for r in list(u['layout']['map_nodes'].values())+[u['layout']['map_wallet']]:
+                self.assertFalse(overlap(b,r),'map tavern button overlaps %s'%r)
+        self.assertFalse(overlap(mt,md),'formal tavern and dev pool buttons overlap')
         # C-27: the map corner shows the build version from project.godot; it stays on screen
         # and clear of the tavern button, the stage nodes and the wallet line.
         mv=u['layout']['map_version']
         self.assertTrue(inside(mv) and '%s' in u['text']['map_version'])
-        for r in list(u['layout']['map_nodes'].values())+[u['layout']['map_wallet'],mt]:
+        for r in list(u['layout']['map_nodes'].values())+[u['layout']['map_wallet'],mt,md]:
             self.assertFalse(overlap(mv,r),'map version overlaps %s'%r)
         # No real money anywhere in the game text (docs/04: virtual test tickets only).
         money=('¥','￥','元','充值','购买','付费','支付','价格','人民币')
-        for name in ('ui','dev_tavern'):
+        for name in ('ui','dev_tavern','recruit'):
             for k,v in read(name)['text'].items():
                 self.assertFalse(any(m in v for m in money),'%s text %s mentions money'%(name,k))
         # The formal export leaves the dev tavern out.
@@ -593,6 +597,70 @@ class Validation(unittest.TestCase):
             if line.startswith('exclude_filter='):
                 self.assertIn('src/dev/*',line)
                 self.assertIn('data/dev_*.json',line)
+    def test_recruit(self):
+        # K07b (KES-C-35) formal tavern: the same four heroes as the dev pool in one standing
+        # pool on the formal profile's recruitment tickets, no dev label, test file, grant,
+        # trial or reset; tickets only from battles (progression.json recruit_tickets).
+        r=read('recruit')
+        d=read('dev_tavern')
+        tiers={h['id']:h['tier'] for h in roster}
+        for k in ('label','save_file','grant','trial_stage'):
+            self.assertNotIn(k,r,'formal tavern has no dev field %s'%k)
+        self.assertEqual((r['multi'],r['anim_sec'],r['keep'],r['record_rows']),(d['multi'],d['anim_sec'],d['keep'],d['record_rows']))
+        pools=r['pools']
+        self.assertEqual(len(pools),1)
+        p=pools[0]
+        self.assertEqual(p['heroes'],{'SR':['bruno'],'SSR':['penny','nick'],'UR':['astra']})
+        for tier,ids in p['heroes'].items():
+            self.assertTrue(ids and all(tiers[i]==tier for i in ids))
+        self.assertTrue(set(sum(p['heroes'].values(),[]))<=set(read('team')['selectable']),'drawn heroes can be fielded')
+        self.assertNotIn(p['family'],{x['family'] for x in d['pools']},'formal pity apart from the dev pools')
+        self.assertTrue(isinstance(p['version'],int) and p['version']>=1)
+        rt=read('progression')['recruit_tickets']
+        self.assertEqual(set(rt),{'ticket','victory','first_clear','star'})
+        self.assertEqual(rt['ticket'],p['ticket'],'battles pay the ticket the pool takes')
+        self.assertTrue(all(isinstance(rt[k],int) and rt[k]>=0 for k in ('victory','first_clear','star')))
+        self.assertGreaterEqual(rt['first_clear'],r['multi'],'a first clear pays at least one ten pull')
+        self.assertNotIn(rt['ticket'],('coins','scrap'))
+        L=r['layout']
+        for k in ('trial','reset','badge','confirm','confirm_panel'):
+            self.assertNotIn(k,L,'formal tavern has no %s'%k)
+        def inside(x):
+            return x[0]>=0 and x[1]>=0 and x[2]>0 and x[3]>0 and x[0]+x[2]<=720 and x[1]+x[3]<=1280
+        def overlap(a,b):
+            return a[0]<b[0]+b[2] and b[0]<a[0]+a[2] and a[1]<b[1]+b[3] and b[1]<a[1]+a[3]
+        self.assertEqual(len(L['pool_tabs']),len(pools))
+        self.assertGreaterEqual(len(L['hero_rows']),sum(len(v) for v in p['heroes'].values()))
+        self.assertEqual(len(L['slots']),r['multi'])
+        self.assertEqual(set(L['place']),{'lead','aid','later'})
+        main=L['pool_tabs']+[L[k] for k in ('single','multi','records','back')]
+        screens=[main,[L['skip']],L['slots']+[L['ok']],list(L['place'].values()),[L['back']]]
+        for taps in screens:
+            for x in taps:
+                self.assertTrue(inside(x) and x[2]>=96 and x[3]>=96,'tavern target at least 48 dp: %s'%x)
+            for i in range(len(taps)):
+                for j in range(i+1,len(taps)):
+                    self.assertFalse(overlap(taps[i],taps[j]),'tavern targets overlap: %s %s'%(taps[i],taps[j]))
+        shown=main+[L[k] for k in ('title','tickets','odds','worst','notice')]+L['hero_rows']
+        for i in range(len(shown)):
+            self.assertTrue(inside(shown[i]))
+            for j in range(i+1,len(shown)):
+                self.assertFalse(overlap(shown[i],shown[j]),'tavern main screen overlaps: %s %s'%(shown[i],shown[j]))
+        rows=L['record_first'][1]+L['record_first'][3]+(r['record_rows']-1)*L['record_step']
+        self.assertLessEqual(rows,L['back'][1],'record rows end above the back button')
+        self.assertEqual(r['text']['tickets'].count('%d'),len({x['ticket'] for x in pools}))
+        for k in ('title','tickets','version','single','multi','odds','worst','no_tickets','ticket_'+p['ticket'],'records',
+                  'records_empty','records_count','record_line','kind_single','kind_multi','back','skip','ok',
+                  'kind_new','kind_shards','kind_star_up','kind_universal','stars','stars_max','not_owned','lead','aid','later',
+                  'placed_lead','placed_aid','placed_same','placed_bad','save_failed'):
+            self.assertTrue(r['text'][k],k)
+        for k in ('trial','reset','reset_confirm','save_reset'):
+            self.assertNotIn(k,r['text'])
+        self.assertIn('%d',read('ui')['text']['tickets_gain'])
+        # The formal pack keeps the formal tavern: nothing of it lives under src/dev/ or data/dev_*.
+        for f in ('game/src/meta/tavern_flow.gd','game/src/ui/tavern_view.gd','game/data/recruit.json'):
+            self.assertTrue((base/f).is_file(),f)
+        self.assertFalse((base/'game'/'src'/'dev'/'tavern_view.gd').exists())
     def test_first_event(self):
         draws=t['weekly']['gold']*(t['event_days']//7)+t['first_event_gold']
         self.assertEqual(draws,20)
