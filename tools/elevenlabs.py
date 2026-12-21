@@ -6,6 +6,8 @@ Dry-run by default: no network, no credentials, provider_requests 0.
                                generate every cue that has no accepted original yet: up to N takes each,
                                the first take that passes the acceptance check is accepted into
                                art/source/elevenlabs/<cue>.mp3; resumable (accepted cues are skipped)
+  adjust --cue <id> --credits <n> --note <text>
+                               append a signed correction to a cue's booked credits (offline)
   accept --cue <id> --take <n> replace a cue's accepted original with another kept take (offline, e.g. after
                                the owner listened); the ledger records the switch
   install [--check]            copy the accepted originals to game/assets/audio/ (importer "keep") and write
@@ -52,7 +54,9 @@ class BudgetStop(RuntimeError):
 
 
 class CallFailed(RuntimeError):
-    pass
+    def __init__(self, message, network=False):
+        super().__init__(message)
+        self.network = network      # no HTTP answer (timeout, reset): the server may still have done the work
 
 
 def load_profile(path=PROFILE_PATH):
@@ -207,7 +211,10 @@ class Api:
         s = str(text)
         return s.replace(self.key, '<redacted>') if self.key else s
 
-    def http(self, method, path, query=None, body=None):
+    def http(self, method, path, query=None, body=None, retry_network=True):
+        """Response headers and body. Retries 429 / 5xx answers; network errors only when retry_network (a paid
+        generation request that timed out may already have been charged, so run_live does not resend it).
+        self.attempts is the number of requests this call sent."""
         url = self.p['api_base'] + path + ('?' + urllib.parse.urlencode(query) if query else '')
         if urllib.parse.urlparse(url).hostname not in self.p['api_hosts']:
             raise CallFailed(f'host not allowed: {url}')
@@ -217,22 +224,34 @@ class Api:
             headers['content-type'] = 'application/json'
             data = json.dumps(body).encode()
         h = self.p['http']
-        last = None
+        last, network = None, False
+        self.attempts = 0
         for attempt in range(int(h['max_attempts'])):
             self.requests += 1
+            self.attempts += 1
             try:
                 status, hdrs, raw = self.transport(method, url, headers, data, h['timeout_s'])
-            except Exception as e:   # network error: retry
-                last = f'{type(e).__name__}: {self.redact(e)}'
+            except Exception as e:
+                last, network = f'{type(e).__name__}: {self.redact(e)}'[:300], True
+                if not retry_network:
+                    break
             else:
                 if status == 200:
                     return hdrs, raw
-                last = f'HTTP {status}: {self.redact(raw[:300].decode("utf-8", "replace"))}'
+                # Redact the whole body first, then shorten: a key straddling the cut cannot survive.
+                last, network = f'HTTP {status}: {self.redact(raw.decode("utf-8", "replace"))[:300]}', False
                 if status not in (429, 500, 502, 503, 504):
                     break
             if attempt + 1 < int(h['max_attempts']):
                 self.sleep(h['retry_wait_s'])
-        raise CallFailed(last)
+        raise CallFailed(last, network)
+
+    def try_subscription(self):
+        """subscription(), or None when it cannot be read: a paid call is still booked (at its ceiling)."""
+        try:
+            return self.subscription()
+        except (CallFailed, ValueError):
+            return None
 
     def subscription(self):
         _, raw = self.http('GET', SUB_PATH)
@@ -342,6 +361,13 @@ def accepted(ledger):
     return out
 
 
+def counter_delta(before, after):
+    """Account credits used between two subscription reads, or None when either is missing."""
+    if not before or not after or before.get('character_count') is None or after.get('character_count') is None:
+        return None
+    return after['character_count'] - before['character_count']
+
+
 def run_live(p, only='all', takes=None, key=None, transport=urllib_transport, sleep=time.sleep, cache=CACHE,
              work=WORK, decoder=ffmpeg_pcm, env=os.environ):
     rate = usd_per_credit(p)
@@ -385,21 +411,29 @@ def run_live(p, only='all', takes=None, key=None, transport=urllib_transport, sl
                 break
             t0 = time.monotonic()
             try:
-                hdrs, data = api.http('POST', job['path'], {'output_format': p['output_format']}, job['body'])
+                hdrs, data = api.http('POST', job['path'], {'output_format': p['output_format']}, job['body'],
+                                      retry_network=False)
             except CallFailed as e:
-                # A failed call should cost nothing; the account counter says whether it did.
-                after = api.subscription()
-                delta = (after['character_count'] or 0) - (sub['character_count'] or 0)
-                sub = after
-                entry.update(status='http_error', error=api.redact(e), credits=delta, credits_delta=delta,
-                             cost_usd=round(delta * rate, 6), cost_basis='subscription delta',
+                # An error answer should cost nothing; the account counter says whether it did. Without any answer
+                # (timeout) the work may have been done and charged while the counter lags: book the ceiling.
+                after = api.try_subscription()
+                delta = counter_delta(sub, after)
+                sub = after or sub
+                if delta:
+                    credits, basis = delta, 'subscription delta'
+                elif e.network:
+                    credits, basis = need, 'ceiling (no answer, may have been charged)'
+                else:
+                    credits, basis = 0, 'error answer, account counter unchanged'
+                entry.update(status='http_error', error=api.redact(e), http_attempts=api.attempts, credits=credits,
+                             credits_delta=delta, cost_usd=round(credits * rate, 6), cost_basis=basis,
                              sec_elapsed=round(time.monotonic() - t0, 2))
                 ledger.add(entry)
                 continue
-            after = api.subscription()
+            attempts = api.attempts
+            after = api.try_subscription()
             header = hdrs.get('character-cost')
-            delta = (after['character_count'] - sub['character_count']) if after['character_count'] is not None and \
-                sub['character_count'] is not None else None
+            delta = counter_delta(sub, after)
             # The account counter can lag the call (seen 2026-12-21: delta 0 right after a 5-credit sound), so a
             # call without the header and without a positive delta is booked at its ceiling, never as free.
             if header not in (None, ''):
@@ -407,13 +441,14 @@ def run_live(p, only='all', takes=None, key=None, transport=urllib_transport, sl
             elif delta:
                 credits, basis = delta, 'subscription delta'
             else:
-                credits, basis = need, 'ceiling (no header, account counter unchanged)'
-            sub = after
+                credits, basis = need, 'ceiling (no header, account counter unchanged or unreadable)'
+            sub = after or sub
             raw = Path(work) / cid / f'take-{take}.mp3'
             raw.parent.mkdir(parents=True, exist_ok=True)
             raw.write_bytes(data)
             probs, info = accept_check(p, job, data, raw, decoder)
-            entry.update(status='ok', sec_elapsed=round(time.monotonic() - t0, 2), output_sha256=sha(data),
+            entry.update(status='ok', sec_elapsed=round(time.monotonic() - t0, 2), http_attempts=attempts,
+                         subscription_read=after is not None, output_sha256=sha(data),
                          output_bytes=len(data), credits=credits, credits_header=header, credits_delta=delta,
                          cost_usd=round(credits * rate, 6), cost_basis=basis,
                          measured=info, problems=probs, accepted=not probs)
@@ -473,6 +508,21 @@ def switch(p, cue, take, cache=CACHE, work=WORK):
     return {'cue': cue, 'take': take, 'output_sha256': sha(data)}
 
 
+def adjust(p, cue, credits, note, cache=CACHE):
+    """Append a correction to a cue's booked credits (e.g. a call booked at its ceiling, once the account counter
+    shows the real charge). The original entry stays; report and spent_usd add the correction."""
+    rate = usd_per_credit(p)
+    if rate is None:
+        raise SystemExit('plan price unknown')
+    ledger = Ledger(Path(cache) / 'ledger.json', p)
+    if not any(e.get('cue') == cue and e.get('status') == 'ok' for e in ledger.entries):
+        raise SystemExit(f'no ledgered call for {cue}')
+    entry = {'time': now(), 'cue': cue, 'take': None, 'status': 'adjust', 'credits': int(credits),
+             'cost_usd': round(int(credits) * rate, 6), 'cost_basis': 'correction', 'note': note}
+    ledger.add(entry)
+    return {'cue': cue, 'credits': int(credits), 'cost_usd': entry['cost_usd'], 'spent_usd': ledger.spent()}
+
+
 def write_hashes(cache=CACHE):
     cache = Path(cache)
     files = sorted(f for f in cache.glob('*.mp3'))
@@ -516,6 +566,10 @@ def report(p, cache=CACHE):
         r = rows.setdefault(e['cue'], {'calls': 0, 'failed': 0, 'rejected': 0, 'credits': 0, 'usd': 0.0, 'accepted': None})
         if e.get('status') == 'switch':
             r['accepted'] = f'take {e["take"]} (switched)'
+            continue
+        if e.get('status') == 'adjust':
+            r['credits'] += e['credits']
+            r['usd'] = round(r['usd'] + e['cost_usd'], 6)
             continue
         r['calls'] += e.get('status') in ('ok', 'http_error')
         r['failed'] += e.get('status') == 'http_error'
@@ -620,6 +674,10 @@ def main(argv=None):
     a = sp.add_parser('accept')
     a.add_argument('--cue', required=True)
     a.add_argument('--take', type=int, required=True)
+    d = sp.add_parser('adjust')
+    d.add_argument('--cue', required=True)
+    d.add_argument('--credits', type=int, required=True, help='signed correction, e.g. -7250')
+    d.add_argument('--note', required=True)
     sp.add_parser('install').add_argument('--check', action='store_true')
     sp.add_parser('verify')
     sp.add_parser('report')
@@ -633,6 +691,8 @@ def main(argv=None):
         out = run_live(p, args.cue, args.takes)
     elif args.cmd == 'accept':
         out = switch(p, args.cue, args.take)
+    elif args.cmd == 'adjust':
+        out = adjust(p, args.cue, args.credits, args.note)
     elif args.cmd == 'install':
         out = install(p, args.check)
     elif args.cmd == 'verify':

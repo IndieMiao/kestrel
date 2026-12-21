@@ -41,6 +41,7 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
   - `python3 tools/test_elevenlabs.py` 19 项 OK；`python3 tools/test_record_tour.py` OK；`python3 tools/verify.py` OK；k03d_av K03D_AV failures=0、clips=21、silent 为空；`python3 tools/check.py` 退出码 0，KESTREL BASELINE PASS，三个预设 EXPORT_PACK clips=21。
   - `python3 tools/record_tour.py --audio --out build/tour/kestrel-tour-audio.mp4`：退出码 0，98.63 秒，720×1280，H.264 + AAC，14,980,713 字节；三局胜利与 C-28 相同。音轨每 2 秒 RMS：开场 0 秒静音，之后 −16～−34 dB，全程有声，结束时静音。虚拟屏幕、软件渲染，非实体屏幕；录屏上传到 KES-C-38。
 - **仍待验证**：声音没有人试听过（Agent 不能听），响度、音色、背景乐循环接缝都要所有者试听；不满意的单个音可用 `run --cue <id> --live` 加 `accept` 重出。升级三选一、强化进化、首领三种技能要等 KES-C-31、C-32 发出同名事件才会响。真机声音未测。
+- **审核建议跟进**（V-80、V-81，均通过、无必改项）：生成请求超时不自动重发并按计数差或预留上限记账；调用后查不到账户计数时照样记账并保存音频；每条记录写 http_attempts；报错先脱敏再截断；新增 `adjust` 更正命令。账户计数 13,832（+1,044）后，背景乐用 adjust 从 8,000 改按 750 额度记，账本合计 0.171997 美元。test_elevenlabs.py 23 项 OK。
 - **合入基线**：合入 main 36f8383（KES-C-35 正式酒馆），STATUS.md 两段续作记录都保留；正式酒馆抽到 SSR 或 UR 时改放 gacha_rare（sfx.json rare_tiers），k03d_av 加对应测试。
 - **下一步**：交审；所有者试听后按反馈重出个别音。
 

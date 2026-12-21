@@ -37,15 +37,20 @@ def quiet(_path):
 class Fake:
     """ElevenLabs stand-in: subscription counter, sound generation with character-cost, music without it."""
 
-    def __init__(self, count=1000, limit=30000, cost=24, music_cost=900, fail=None):
+    def __init__(self, count=1000, limit=30000, cost=24, music_cost=900, fail=None, sub_down_after=None, timeout=()):
         self.count, self.limit, self.cost, self.music_cost = count, limit, cost, music_cost
         self.calls = []
         self.fail = fail or {}
+        self.sub_down_after = sub_down_after    # subscription reads after this many POSTs fail (network)
+        self.timeout = set(timeout)             # POST numbers (1-based) that time out after doing the work
 
     def __call__(self, method, url, headers, body, timeout):
         assert headers['xi-api-key'] == KEY
         self.calls.append((method, url, json.loads(body) if body else None))
+        posts = len([c for c in self.calls if c[0] == 'POST'])
         if url.endswith(el.SUB_PATH):
+            if self.sub_down_after is not None and posts >= self.sub_down_after:
+                raise TimeoutError('subscription read timed out')
             return 200, {}, json.dumps({'tier': 'starter', 'character_count': self.count, 'character_limit': self.limit,
                                         'status': 'active'}).encode()
         doc = json.loads(body)
@@ -53,6 +58,9 @@ class Fake:
             self.count += self.music_cost
             return 200, {'song-id': 'x'}, fake_mp3(doc['music_length_ms'] / 1000)
         n = len([c for c in self.calls if el.SFX_PATH in c[1]])
+        if n in self.timeout:
+            self.count += self.cost     # charged, but the answer never arrives
+            raise TimeoutError('read timed out')
         if n in self.fail:
             return self.fail[n], {}, f'{{"detail":"bad key {KEY}"}}'.encode()
         self.count += self.cost
@@ -243,7 +251,7 @@ class Live(Base):
         p = profile(cues={})
         out = self.run_live(p, Fake(music_cost=0))
         e = self.ledger()['entries'][0]
-        self.assertEqual((e['credits'], e['cost_basis']), (1334, 'ceiling (no header, account counter unchanged)'))
+        self.assertEqual((e['credits'], e['cost_basis']), (1334, 'ceiling (no header, account counter unchanged or unreadable)'))
         self.assertEqual(out['cues'], {'battle_bgm': 'accepted'})
 
     def test_plan_limit_stop_no_overage(self):
@@ -262,6 +270,54 @@ class Live(Base):
         self.assertEqual(led[0]['cost_usd'], 0)
         self.assertEqual(out['cues'], {'hit': 'accepted'})
         self.no_key_anywhere(out)
+
+    def test_subscription_down_after_paid_call_still_books_and_keeps_audio(self):
+        p = profile(cues={'hit': profile()['cues']['hit']}, music={'battle_bgm': profile()['music']['battle_bgm']})
+        out = self.run_live(p, Fake(sub_down_after=1))
+        led = self.ledger()['entries']
+        self.assertEqual(out['cues'], {'hit': 'accepted', 'battle_bgm': 'accepted'})
+        self.assertEqual([(e['status'], e['subscription_read']) for e in led], [('ok', False), ('ok', False)])
+        self.assertEqual(led[0]['cost_basis'], 'character-cost header')
+        self.assertEqual((led[1]['credits'], led[1]['cost_basis']), (1334, 'ceiling (no header, account counter unchanged or unreadable)'))
+        self.assertTrue((self.cache / 'battle_bgm.mp3').is_file())
+
+    def test_generation_timeout_not_resent_and_booked_at_ceiling(self):
+        p = profile(cues={'hit': profile()['cues']['hit']}, music={})
+        fake = Fake(timeout={1}, count=1000)
+        out = self.run_live(p, fake)
+        led = self.ledger()['entries']
+        self.assertEqual([(e['status'], e['http_attempts']) for e in led], [('http_error', 1), ('ok', 1)])
+        # The fake account counter moved by the charged-but-lost call, so the delta books it.
+        self.assertEqual((led[0]['credits'], led[0]['cost_basis']), (24, 'subscription delta'))
+        self.assertEqual(out['cues'], {'hit': 'accepted'})
+        lagging = Fake(timeout={1}, cost=24)
+        lagging_count = lagging.count
+        def frozen(*a, **k):    # counter never moves: the lost call is booked at its ceiling
+            try:
+                return lagging(*a, **k)
+            finally:
+                lagging.count = lagging_count
+        shutil.rmtree(self.cache)
+        self.run_live(p, frozen)
+        e = self.ledger()['entries'][0]
+        self.assertEqual((e['credits'], e['cost_basis']), (50, 'ceiling (no answer, may have been charged)'))
+
+    def test_adjust_corrects_a_ceiling_booking(self):
+        p = profile(cues={}, music={'battle_bgm': profile()['music']['battle_bgm']})
+        self.run_live(p, Fake(music_cost=0))
+        out = el.adjust(p, 'battle_bgm', -1000, 'counter shows 334', self.cache)
+        self.assertEqual(out['credits'], -1000)
+        self.assertEqual(el.report(p, self.cache)['cues']['battle_bgm']['credits'], 334)
+        self.assertAlmostEqual(self.ledger()['spent_usd'], 334 * 5 / 30000, places=5)
+        self.assertEqual(el.accepted(el.Ledger(self.cache / 'ledger.json', p))['battle_bgm']['status'], 'ok')
+        with self.assertRaises(SystemExit):
+            el.adjust(p, 'hit', 5, 'never called', self.cache)
+
+    def test_redact_before_truncate(self):
+        api = el.Api(profile(), KEY, lambda *a: (401, {}, (b'x' * 290) + KEY.encode() + b' tail'), sleep=lambda s: None)
+        with self.assertRaises(el.CallFailed) as cm:
+            api.http('GET', el.SUB_PATH)
+        self.assertNotIn(KEY[:10], str(cm.exception))
 
     def test_server_error_retries_then_fails(self):
         p = profile(cues={'hit': profile()['cues']['hit']}, music={}, takes=1)

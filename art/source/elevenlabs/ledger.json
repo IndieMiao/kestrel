@@ -843,7 +843,17 @@
    "problems": [],
    "accepted": true,
    "file": "battle_bgm.mp3"
+  },
+  {
+   "time": "2026-12-21T03:42:31Z",
+   "cue": "battle_bgm",
+   "take": null,
+   "status": "adjust",
+   "credits": -7250,
+   "cost_usd": -1.194438,
+   "cost_basis": "correction",
+   "note": "2026-12-21T03:5x 账户计数 13,832，比生成前 12,788 多 1,044（含 sensen 同期可能的用量）；本卡音效 character-cost 合计 294，背景乐最多 750，改按 750 记（上限估计，不会少记本卡）"
   }
  ],
- "spent_usd": 1.366435
+ "spent_usd": 0.171997
 }
