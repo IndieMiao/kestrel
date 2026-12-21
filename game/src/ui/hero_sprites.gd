@@ -16,6 +16,7 @@ extends RefCounted
 # contact frame shows on the tick the sim lands the hit; the rest plays at the atlas fps.
 const AnimAtlas = preload("res://src/anim_atlas.gd")
 const Ground = preload("res://src/battle/ground.gd")
+const BattleSim = preload("res://src/battle/battle_sim.gd")   # KES-C-31: in_danger for any warning shape
 const CONFIG_PATH := "res://data/sprites.json"
 const DIRS := ["S", "SW", "W", "NW", "N", "NE", "E", "SE"]
 const NO_TARGET := -1
@@ -198,7 +199,8 @@ func covered(sim, e: Dictionary) -> Array:
                 var q := Geometry2D.get_closest_point_to_segment(h.p, start, end)
                 inside = h.p.distance_to(q) <= float(tell.half_width)
             else:
-                inside = h.p.distance_to(tell.center) <= float(tell.radius)
+                # Circles, KES-C-31 multi-area boss skills and whole-field warnings (safe circles out).
+                inside = BattleSim.in_danger(tell, h.p)
             if inside:
                 out.append(h.stats.id)
     if out.is_empty() and not sim.heroes.is_empty():

@@ -71,9 +71,12 @@
  "fx":{
   "hit_flash_sec":0.1,"number_sec":0.8,"number_merge_sec":0.1,"blast_sec":0.35,"ray_sec":0.12,
   "spark_sec":0.2,"coin_sec":0.7,"dodge_sec":0.7,"team_hit_sec":0.5,
-  "circle_dim_after_sec":0.8,"circle_dim_alpha":0.5,"stripe_spacing":16,"stripe_width":3
+  "circle_dim_after_sec":0.8,"circle_dim_alpha":0.5,"stripe_spacing":16,"stripe_width":3,
+  "boss_flash_sec":0.35
  },
+ "boss":{"phase_colors":["8c5c40","b8452f","7d3bb8"],"phase_names":["第一阶段","第二阶段 · 狂怒","第三阶段 · 死斗"]},
  "text":{
+  "boss_down":"首领倒下",
   "pause":"暂停","resume":"继续","retry":"重试","quit":"退出","next_wave":"下一波",
   "lift_on":"指尖：上移 96","lift_off":"指尖：直控","sfx_on":"音效：开","sfx_off":"音效：关",
   "confirm_retry":"重新开始本关？","confirm_quit":"退出本关？","confirm_keep":"按失败结算，保留金币 %d",
