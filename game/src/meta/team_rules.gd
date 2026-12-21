@@ -5,6 +5,7 @@ extends RefCounted
 # three different hero IDs; the lead is required to fight, aids may stay empty (docs/03).
 # Faction pairs (two or more of one faction) apply that faction's bonus once; three of one
 # faction also earns the banner look. Rules and texts live in game/data/team.json.
+# KES-C-47: only the first roster_state.open_slots slots may hold a hero (slot unlocks).
 
 # Slot list (lead, left, right) of hero IDs or null, padded to three entries.
 static func slots(team: Dictionary) -> Array:
@@ -17,21 +18,61 @@ static func slots(team: Dictionary) -> Array:
 static func from_slots(ids: Array) -> Dictionary:
     return {"lead": ids[0], "aids": [ids[1], ids[2]]}
 
+# ---- KES-C-47 slot unlocks ----
+# team.json slot_unlock lists, per slot (lead, left aid, right aid), the stage whose first
+# clear opens it ("" = open from the start). The open slots are always the first n: a body
+# stores n (Profile team_slots) and a hero in a later slot is refused ("locked").
+const MAX_SLOTS := 3
+
+static func unlock_stages(data: Dictionary) -> Array:
+    var u = data.team.get("slot_unlock", [])
+    var out: Array = []
+    for i in range(MAX_SLOTS):
+        out.append(str(u[i]) if u is Array and i < u.size() and u[i] != null else "")
+    return out
+
+# Open slot count for a set of cleared stages (cleared: Callable(stage_id) -> bool).
+static func open_count(data: Dictionary, cleared: Callable) -> int:
+    var n := 0
+    for s in unlock_stages(data):
+        if s == "" or cleared.call(s):
+            n += 1
+    return clampi(n, 1, MAX_SLOTS)
+
+# Stage that opens slot i ("" when it is open from the start).
+static func unlock_stage(data: Dictionary, i: int) -> String:
+    return unlock_stages(data)[i] if i >= 0 and i < MAX_SLOTS else ""
+
+# The team fitted into n open slots: the lead stays, the aids move left in order and the
+# ones that no longer fit leave the team (they stay owned).
+static func fit(team: Dictionary, n: int) -> Dictionary:
+    var ids := slots(team)
+    var aids: Array = [ids[1], ids[2]].filter(func(x): return x != null)
+    var out: Array = [ids[0], null, null]
+    for i in range(mini(aids.size(), maxi(0, n - 1))):
+        out[i + 1] = aids[i]
+    return from_slots(out)
+
 static func _id(v):
     return null if v == null or str(v) == "" else str(v)
 
 # Checks a formation. roster_state answers can_field(id). complete = false accepts a
 # missing lead (a draft while editing); true is the check before a battle.
-# Returns {"ok": bool, "code": "" | lead_missing | too_many | unknown | unavailable |
-# duplicate, "hero": offending ID or ""}. Never changes anything.
+# Returns {"ok": bool, "code": "" | lead_missing | too_many | locked | unknown | unavailable |
+# duplicate, "hero": offending ID or ""}. Never changes anything. Without a roster_state
+# (the battle sim) slot locks are not checked.
 static func validate(team: Dictionary, roster_state, data: Dictionary, complete := true) -> Dictionary:
     var aids = team.get("aids", [])
     if not aids is Array or aids.size() > int(data.team.max_aids):
         return _bad("too_many")
     var seen := {}
-    for id in slots(team):
+    var ids := slots(team)
+    for i in range(ids.size()):
+        var id = ids[i]
         if id == null:
             continue
+        if roster_state != null and i >= int(roster_state.open_slots):
+            return _bad("locked", id)
         if not is_known(id, data):
             return _bad("unknown", id)
         if seen.has(id):

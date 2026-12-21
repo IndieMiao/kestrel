@@ -46,7 +46,7 @@
   "stars":"%d★ 碎片 %d/%d","stars_max":"%d★ 满星",
   "owned":"已拥有","not_owned":"未拥有",
   "lead":"替换主将","aid":"放入援军","later":"稍后",
-  "placed_lead":"已设为主将","placed_aid":"已放入援军","placed_same":"已在队伍中","placed_bad":"无法编入：%s",
+  "placed_lead":"已设为主将","placed_aid":"已放入援军","placed_same":"已在队伍中","placed_bad":"无法编入：%s","placed_locked":"援军位通关 %s 后解锁",
   "save_failed":"保存失败，未抽取"
  }
 }

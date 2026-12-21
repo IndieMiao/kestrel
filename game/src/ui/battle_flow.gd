@@ -60,6 +60,10 @@ extends RefCounted
 # result panel waits ui.json wipe_result_delay_sec of real time in the "falling" overlay, so
 # the heroes' down animation plays out first. "falling" draws no panel and swallows every
 # touch, back press and focus loss; time-outs, quitting and victories open the result at once.
+# KES-C-47: the profile's team_slots limit the team (roster.open_slots). A locked slot on
+# the prepare screen says which stage opens it ("通关 1-2 解锁") and the bottom row shows it
+# locked; a result whose first clear opened a slot has slot_line (the hero Profile.settle put
+# in it) and the 换队 button lit, and the prepare screen then opens with that slot picked.
 # KES-C-48: the "home" overlay (home_model()): team, shared gear, level, coins and tickets,
 # with 出战 (the first unlocked stage not yet won), 选关, 编队, 成长和装备, 天赋, 酒馆 and
 # 设置 (the "settings" overlay: the pause panel's switches). The view opens it at start
@@ -167,10 +171,11 @@ static func new_id(prefix: String) -> String:
 # Roster, team and campaign stars from the profile. A saved team that no longer passes
 # TeamRules (content changed) falls back to the default team and says so.
 func _apply_profile():
-    roster.owned = profile.heroes.owned.duplicate(true)
-    roster.loans = profile.heroes.loans.duplicate(true)
+    _roster_from_profile()
     if not roster.set_team(profile.team).ok:
-        var r: Dictionary = roster.set_team(data.follow.team)
+        var r: Dictionary = roster.set_team(TeamRules.fit(profile.team, roster.open_slots))
+        if not r.ok:
+            r = roster.set_team(TeamRules.fit(data.team.start.get("team", data.follow.team), roster.open_slots))
         profile = Profile.with_team(profile, roster.team)
         if save_notice == "":
             save_notice = "team"
@@ -178,6 +183,12 @@ func _apply_profile():
             push_warning("default team is not valid for the saved heroes")
     for id in profile.stages:
         campaign.best[id] = Profile.stars(profile, id)
+
+# Owned heroes, loans and open slots (KES-C-47) from the live profile.
+func _roster_from_profile():
+    roster.owned = profile.heroes.owned.duplicate(true)
+    roster.loans = profile.heroes.loans.duplicate(true)
+    roster.open_slots = int(profile.get("team_slots", TeamRules.MAX_SLOTS))
 
 # Writes the live profile as the next rev. False keeps save_dirty for a later try.
 func save() -> bool:
@@ -312,6 +323,8 @@ func _settle() -> Dictionary:
     receipt = s.receipt
     if not s.duplicate:
         profile = s.body
+        roster.open_slots = int(profile.team_slots)
+        roster.set_team(profile.team)      # KES-C-47: a hero may have joined the new slot
         save()
     return receipt
 
@@ -677,8 +690,7 @@ func _tavern_commit(b: Dictionary) -> Dictionary:
         return w
     profile = w.body
     save_dirty = false
-    roster.owned = profile.heroes.owned.duplicate(true)
-    roster.loans = profile.heroes.loans.duplicate(true)
+    _roster_from_profile()
     roster.set_team(profile.team)
     return w
 
@@ -817,7 +829,8 @@ func home_model() -> Dictionary:
         var id = ids[i]
         var key: String = SLOT_KEYS[i]
         var h := {"key": key, "label": text("slot_" + key), "hero": "", "name": text("slot_empty"), "tier": "",
-            "skill": "", "loan": false, "rect": rect(L.home_heroes[key])}
+            "skill": "", "loan": false, "rect": rect(L.home_heroes[key]),
+            "locked": not roster.slot_open(i), "lock_text": slot_lock_text(i)}    # KES-C-47
         if id != null:
             h.merge({"hero": id, "name": hero_names[id], "tier": str(heroes_info[id].tier),
                 "skill": str(_skill_entry(id, "lead" if i == 0 else "assist").get("name", "")),
@@ -837,8 +850,9 @@ func open_prepare():
         return
     overlay = "prepare"
     draft = roster.team.duplicate(true)
-    pick_slot = -1
     notice = ""
+    # KES-C-47: right after a slot opened, that slot is picked so the next hero tap fills it.
+    pick_slot = new_slot()
 
 func selectable() -> Array:
     return data.team.selectable
@@ -860,8 +874,12 @@ func _press_prepare(p: Vector2) -> String:
     return "blocked"
 
 # First tap selects a slot, tapping it again deselects, tapping another slot swaps the two.
+# A locked slot (KES-C-47) only says which stage opens it.
 func tap_slot(i: int) -> String:
     notice = ""
+    if not roster.slot_open(i):
+        notice = slot_lock_text(i)
+        return "locked"
     if pick_slot < 0:
         pick_slot = i
         return "slot:%d" % i
@@ -884,8 +902,9 @@ func tap_hero(id: String) -> String:
     var slot := pick_slot
     if slot < 0:
         slot = ids.find(null)
-        if slot < 0:
-            notice = text("team_pick_slot")
+        if slot < 0 or not roster.slot_open(slot):
+            # Every open slot is taken: pick one to replace (or a locked one says how it opens).
+            notice = text("team_pick_slot") if slot < 0 else text("team_full") % slot_lock_text(slot)
             return "rejected"
     ids[slot] = null if ids[slot] == id else id
     var cand := TeamRules.from_slots(ids)
@@ -910,6 +929,35 @@ func start_team() -> String:
     new_run(home_stage() if hub == "home" else "")
     return "start"
 
+# KES-C-47: "通关 1-2 解锁" for a locked slot ("" for an open one).
+func slot_lock_text(i: int) -> String:
+    if roster.slot_open(i):
+        return ""
+    return text("slot_locked") % stage_code(TeamRules.unlock_stage(data, i))
+
+# KES-C-47 result line for a slot this run opened ("" when none did): who joined it, if anyone.
+func slot_line() -> String:
+    var i := new_slot()
+    if i < 0:
+        return ""
+    var hero := str(receipt.get("slot_hero", ""))
+    if hero != "":
+        return text("slot_join_line") % [i + 1, hero_names.get(hero, hero), text("slot_" + SLOT_KEYS[i])]
+    return text("slot_open_line") % [i + 1, text("slot_" + SLOT_KEYS[i])]
+
+# The index of the slot this run's result opened, -1 when none did.
+func new_slot() -> int:
+    var n := int(receipt.get("slots", 0))
+    return n - 1 if n > 0 and not trial else -1
+
+# "1-2": the chapter and stage number of a stage, as in stage_label.
+func stage_code(id: String) -> String:
+    var stages: Array = data.battle.stages
+    for k in range(stages.size()):
+        if stages[k].id == id:
+            return text("stage_code") % (k + 1)
+    return id
+
 func reason_text(r: Dictionary) -> String:
     var t := text("team_err_" + str(r.code))
     return t % hero_names.get(r.hero, r.hero) if "%s" in t else t
@@ -931,7 +979,8 @@ func prepare_model() -> Dictionary:
             "hero": "" if id == null else id, "name": text("slot_empty") if id == null else hero_names[id],
             "skill": str(sk.get("name", "")), "selected": pick_slot == i,
             "triggers": id == null or i == 0 or TeamRules.assist_triggers(draft, data, id),
-            "loan": id != null and roster.status(id) not in ["owned", ""]})
+            "loan": id != null and roster.status(id) not in ["owned", ""],
+            "locked": not roster.slot_open(i), "lock_text": slot_lock_text(i)})
     var cards: Array = []
     var desc_key := "assist" if pick_slot > 0 else "lead"
     for id in selectable():
@@ -1005,7 +1054,7 @@ func boss_percent() -> int:
 
 # Bottom row: left assist, lead, right assist (docs/02). progress 0..1 fills the ring;
 # pips counts a passive's hits toward its trigger. An empty aid slot shows hero "".
-# loan marks a borrowed hero ("试用", docs/03).
+# loan marks a borrowed hero ("试用", docs/03); an empty slot still locked (KES-C-47) is "locked".
 func avatars() -> Array:
     var order := [1, 0, 2]
     var out: Array = []
@@ -1016,7 +1065,8 @@ func avatars() -> Array:
                 h = x
         if h.is_empty():
             out.append({"hero": "", "index": i, "role": "assist", "progress": 0.0, "ready": false, "pips": -1,
-                "pips_max": 0, "returning": false, "loan": false, "empty": true})
+                "pips_max": 0, "returning": false, "loan": false, "empty": true,
+                "locked": not trial and not roster.slot_open(i)})
             continue
         var id: String = h.stats.id
         var a := {"hero": id, "index": i, "role": "lead" if i == 0 else "assist",
@@ -1109,6 +1159,7 @@ func _build_result() -> Dictionary:
         "stars": r.stars, "star_labels": star_labels(), "trial": trial,
         "drops": receipt.get("drops", []).duplicate(true), "scrap": int(receipt.get("scrap", 0)),
         "drops_line": text("drops") % "、".join(drop_parts) if not drop_parts.is_empty() else "",
+        "slot_line": slot_line(),
     }
 
 # Wave choice panel title (timed-wave stages only; KES-C-32 field stages level up instead).

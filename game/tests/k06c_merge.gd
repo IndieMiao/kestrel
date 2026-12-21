@@ -429,7 +429,7 @@ func test_migration_v3():
     v3.ops = [{"req": "old-1", "op": "craft", "gear": "edge", "scrap": 24, "coins": 0, "xp": 0}]
     var m := Profile.migrate(v3, data, "p-new")
     var b: Dictionary = m.body
-    check(m.ok and m.from == 3 and b.schema == 5, "3 -> 5")
+    check(m.ok and m.from == 3 and b.schema == 6, "3 -> 6")
     check(b.gear.stock == {"twin": [1, 0, 0, 0, 0], "edge": [1, 0, 0, 0, 0], "plate": [1, 0, 0, 0, 0], "retired_gear": [1, 0, 0, 0, 0]}
         and not b.gear.has("owned"), "every owned template one white copy, an unknown one too")
     check(b.gear.equipped == {"weapon": "edge", "armor": "plate", "badge": "twin"}, "equipped slots kept")
@@ -459,7 +459,7 @@ func test_migration_v3():
     v4.tavern = k7.tavern.duplicate(true)
     var m4 := Profile.migrate(v4, data, "p")
     var b4: Dictionary = m4.body
-    check(m4.ok and m4.from == 4 and b4.schema == 5 and b4.talents == v4.talents and int(b4.talent_refund) == 2
+    check(m4.ok and m4.from == 4 and b4.schema == 6 and b4.talents == v4.talents and int(b4.talent_refund) == 2
         and b4.wallet == {"coins": 333, "scrap": 37, "blue": 9} and b4.tavern == v4.tavern, "4 -> 5: talents, refund points, tickets, tavern untouched")
     check(b4.gear.stock == b.gear.stock and b4.gear.equipped == b.gear.equipped and Profile.check(b4) == "", "4 -> 5: the same white copies and slots")
     var bad := v3.duplicate(true)
@@ -473,7 +473,7 @@ func test_migration_v3():
     w.store_string(raw)
     w.close()
     var f = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
-    check(f.save_notice == "" and f.profile.schema == 5 and f.profile.rev == 13 and f.scrap() == 37, "the game opens the old file (rev 13, 37 scrap)")
+    check(f.save_notice == "" and f.profile.schema == 6 and f.profile.rev == 13 and f.scrap() == 37, "the game opens the old file (rev 13, 37 scrap)")
     check(FileAccess.get_file_as_string(dir.path_join("profile.schema3")) == raw, "original schema 3 file kept once")
     check(f.sim.opts.gear == ["edge", "plate", "twin"] and f.sim.max_hp == 360, "first battle carries the old loadout")
     f.quit()
@@ -496,7 +496,7 @@ func test_migration_v3():
     w4.store_string(raw4)
     w4.close()
     var f4 = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir4)
-    check(f4.save_notice == "" and f4.profile.schema == 5 and f4.profile.talents == v4.talents and Progression.count(f4.profile, "edge", 0) == 1
+    check(f4.save_notice == "" and f4.profile.schema == 6 and f4.profile.talents == v4.talents and Progression.count(f4.profile, "edge", 0) == 1
         and FileAccess.get_file_as_string(dir4.path_join("profile.schema4")) == raw4, "the game opens a schema 4 file, original kept")
 
 # ---- view ----

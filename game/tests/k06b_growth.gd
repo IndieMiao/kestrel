@@ -587,9 +587,9 @@ func test_migration_v2():
         "stages": {"pine_01": {"stars": {"clear": true, "hp": true, "time": false}, "first": true}}, "settled": ["run-1"], "ledger": [], "extra": 1}
     var m := Profile.migrate(v2, data, "p-new")
     var b: Dictionary = m.body
-    check(m.ok and m.from == 2 and b.schema == 5 and b.level == 1 and b.xp == 140 and b.wallet == {"coins": 328, "scrap": 0}, "2 -> 5: level 1, XP and coins as they were, no scrap")
+    check(m.ok and m.from == 2 and b.schema == 6 and b.level == 1 and b.xp == 140 and b.wallet == {"coins": 328, "scrap": 0}, "2 -> 6: level 1, XP and coins as they were, no scrap")
     check(b.gear == {"stock": {"twin": [1, 0, 0, 0, 0]}, "equipped": {"weapon": "", "armor": "", "badge": ""}} and b.talents.is_empty() and b.ops.is_empty() and b.extra == 1
-        and b.talent_refund == 0, "2 -> 5: nothing equipped, no talents, unknown fields kept")
+        and b.talent_refund == 0, "2 -> 6: nothing equipped, no talents, unknown fields kept")
     check(Profile.check(b) == "", "migrated body passes the check")
     # A schema 1 level and talents table carry over when valid; the tree (schema 4) gives
     # the ranks back as talent points.

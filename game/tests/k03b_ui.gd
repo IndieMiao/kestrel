@@ -14,6 +14,7 @@ const RallyInput = preload("res://src/battle/rally_input.gd")
 const Ground = preload("res://src/battle/ground.gd")
 const UiFont = preload("res://src/ui/ui_font.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
+const Slots = preload("res://tests/lib/slots.gd")
 const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages for wave UI checks
 const FIELD_PT := Vector2(360, 900)
 var failures := 0
@@ -499,6 +500,7 @@ func test_view_layers():
     var f = view.flow
     check(view.font is FontFile and view.font.get_font_name().begins_with("Fusion Pixel") and view.font_grid == 12
         and view.font.fallbacks[0].get_font_name().begins_with("Noto Sans SC"), "battle scene draws with the bundled pixel font, Noto behind it")
+    Slots.open_all(f)   # KES-C-47: the full team, as before slot unlocks (a new profile has Bruno alone)
     # KES-C-30: enemies stay put, so the scripted finger walks the squad into them.
     check(until(f, func(x): return x.sim.warnings().any(func(w): return w.shape != "spawn"), 900, true), "an enemy telegraph is up")
     await process_frame

@@ -113,7 +113,13 @@ func ticket_kinds() -> Array:
     return out
 
 func roster():
-    return RosterState.new(data, {"owned": body.heroes.owned, "loans": body.heroes.loans}, body.team)
+    var r = RosterState.new(data, {"owned": body.heroes.owned, "loans": body.heroes.loans}, body.team)
+    r.open_slots = open_slots()
+    return r
+
+# KES-C-47: open team slots of the body (a body without team_slots has them all).
+func open_slots() -> int:
+    return int(body.get("team_slots", TeamRules.MAX_SLOTS))
 
 # ---- pulls ----
 
@@ -177,7 +183,10 @@ func place(where: String) -> String:
     var it := detail_item()
     if it.is_empty():
         return "none"
-    var cand := Tavern.place(body.team, str(it.hero), where)
+    if where == "aid" and open_slots() < 2:
+        notice = text("placed_locked") % stage_code(TeamRules.unlock_stage(data, 1))
+        return "locked"
+    var cand := Tavern.place(body.team, str(it.hero), where, open_slots())
     if TeamRules.slots(cand) == TeamRules.slots(body.team):
         notice = text("placed_same")
         return "same"
@@ -194,6 +203,14 @@ func place(where: String) -> String:
     notice = text("placed_" + where)
     state = detail_from
     return "placed_" + where
+
+# "1-2" for a stage ID (its place in battle.json, chapter 1 as everywhere in the UI).
+func stage_code(id: String) -> String:
+    var stages: Array = data.battle.stages
+    for k in range(stages.size()):
+        if stages[k].id == id:
+            return "1-%d" % (k + 1)
+    return id
 
 # ---- input ----
 
