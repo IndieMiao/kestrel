@@ -1,11 +1,12 @@
 extends SceneTree
 # Tour recording (KES-C-28; KES-C-30 field gameplay captions and gold; KES-C-40 the 0.2.0 final
-# cut): the main scene played at real speed by synthetic touches only, one rendered frame at a
-# time: 1-1 to its result, "下一关", 1-2 left at once from the pause panel so its result offers
+# cut; KES-C-48 home): the main scene played at real speed by synthetic touches only, one rendered
+# frame at a time: the home screen and its "出战", 1-1 to its result, "下一关", 1-2 left at once from the pause panel so its result offers
 # "换队" (the prepare screen only opens from a result and "出战" restarts that stage), Astra put
 # in Penny's slot, "出战" plays 1-2 with the new team, "下一关" opens 1-3: first the squad stands
 # under the boss without dodging until it is wiped out (the heroes' death), "重试", then it
-# dodges every skill through all boss phases to the boss's death show and the victory. Last a
+# dodges every skill through all boss phases to the boss's death show and the victory, then
+# "回主页" shows home again with the coins, tickets and drops of the tour. Last a
 # short labelled showcase: 1-2 with every upgrade evolved and a full field (a test set-up, not
 # a normal run, as tests/c37_shots.gd late_full). Level-up cards prefer an evolution, then the
 # upgrade already highest, then the summon build, so the field fills with effects. Nothing in
@@ -82,11 +83,15 @@ func run():
     overlay = Node2D.new()
     overlay.draw.connect(_draw_overlay)
     layer.add_child(overlay)
-    check(flow.sim.stage.id == "pine_01" and flow.overlay == "", "opens straight into 1-1")
+    check(flow.overlay == "home" and flow.home_model().go == "pine_01", "opens on home, 出战 offers 1-1")
     print("TOUR start fps=%d commit=%s machine=%s screen=%s movie=%s adapter=%s" % [fps, commit, machine, screen,
         Engine.get_write_movie_path(), RenderingServer.get_video_adapter_name()])
     await hold(TITLE_SEC)
     title = false
+    # KES-C-48: home first, then 出战.
+    caption = "主页：当前队伍、全队装备、金币和招募券"
+    await hold(RESULT_SEC)
+    check(await tap(rect(flow.ui.layout.home_go)) == "go" and flow.sim.stage.id == "pine_01" and flow.overlay == "", "出战: 1-1")
     # 1-1
     caption = "1-1 战斗：怪原地不动、打掉就刷新，手指圈即攻击范围"
     var m1: Dictionary = await play()
@@ -130,6 +135,9 @@ func run():
     check(m4.phases >= 3 and m4.death_show, "1-3 shows every boss phase and the death show")
     caption = "1-3 结算：本局金币 +%d" % m4.gold
     await hold(RESULT_SEC + 1.0)
+    check(await tap(rect(flow.ui.layout.result_home)) == "home" and flow.overlay == "home", "回主页")
+    caption = "回主页：金币、招募券和装备已更新"
+    await hold(RESULT_SEC)
     await showcase()
     print("TOUR steps ", " | ".join(log_steps))
     print("TOUR frames=%d seconds=%.2f" % [frames, float(frames) / fps])

@@ -290,6 +290,7 @@ func test_missing():
 func new_view(cfg_path := ""):
     var view = load("res://scenes/battle.tscn").instantiate()
     view.manual = true
+    view.home_at_start = false   # KES-C-48: straight into 1-1
     view.save_dir = ""
     view.settings_path = "user://k08_pixel_settings.cfg"
     if cfg_path != "":

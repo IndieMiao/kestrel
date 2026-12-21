@@ -574,6 +574,40 @@ class Validation(unittest.TestCase):
             self.assertTrue(t[k],k)
         # KES-C-52: a team wipe holds the result panel back briefly (real seconds, at most 3).
         self.assertTrue(isinstance(u['wipe_result_delay_sec'],(int,float)) and 0<=u['wipe_result_delay_sec']<=3)
+        # KES-C-48 home: one card per team slot, one box per shared gear slot, 出战 and six menu
+        # buttons, every target at least 48 dp and none overlapping; 回主页 on the result panel
+        # beside 换队 and 成长; 返回 on the map; 设置 switches inside the pause-sized panel.
+        self.assertEqual(set(L['home_heroes']),{s['id'] for s in f['slots']})
+        self.assertEqual(set(L['home_gear']),set(p['slots']))
+        htaps=list(L['home_heroes'].values())+list(L['home_gear'].values())+[L['home_'+k] for k in ('go','map','team','grow','talent','tavern','settings')]
+        for r in htaps:
+            self.assertTrue(inside(r) and r[2]>=96 and r[3]>=96,'home targets at least 48 dp: %s'%r)
+        for i in range(len(htaps)):
+            for j in range(i+1,len(htaps)):
+                self.assertFalse(overlap(htaps[i],htaps[j]),'home targets overlap: %s %s'%(htaps[i],htaps[j]))
+        for k in ('home_title','home_wallet','home_team_title','home_gear_title','home_version'):
+            self.assertTrue(inside(L[k]),k)
+            for r in htaps:
+                self.assertFalse(overlap(L[k],r),'%s over a home target'%k)
+        rh=L['result_home']
+        self.assertTrue(rp[0]<=rh[0] and rh[0]+rh[2]<=rp[0]+rp[2] and rp[1]<=rh[1] and rh[1]+rh[3]<=rp[1]+rp[3] and rh[2]>=96 and rh[3]>=96,'回主页 inside the result panel')
+        for k in ('result_retry','result_retry_pair','result_next','result_map','result_map_pair','result_team','result_grow'):
+            self.assertFalse(overlap(L[k],rh),k)
+        mb=L['map_back']
+        self.assertTrue(inside(mb) and mb[2]>=96 and mb[3]>=96)
+        for r in list(L['map_nodes'].values())+[L['map_wallet'],L['map_tavern'],L['map_dev_tavern'],L['map_version']]:
+            self.assertFalse(overlap(r,mb),'map 返回 overlaps %s'%r)
+        self.assertEqual(set(L['settings_buttons']),{'lift','sfx','fx','back'})
+        sb=list(L['settings_buttons'].values())
+        for i,r in enumerate(sb):
+            self.assertTrue(pn[0]<=r[0] and r[0]+r[2]<=pn[0]+pn[2] and pn[1]<=r[1] and r[1]+r[3]<=pn[1]+pn[3] and r[3]>=96,'设置 button inside the panel: %s'%r)
+            for r2 in sb[i+1:]:
+                self.assertFalse(overlap(r,r2))
+        for k in ('home_title','home_go','home_map','home_team','home_grow','home_talent','home_tavern','home_settings','home_team_title',
+                  'home_gear_title','to_home','settings_title'):
+            self.assertTrue(t[k],k)
+        for k in ('home_level','home_coins','home_tickets'):
+            self.assertEqual(t[k].count('%d'),1,k)
         # KES-C-34 talent tree screen: one node per talent, branch by branch in columns (six rows
         # each, top to bottom), heads above, every target at least 48 dp, none overlapping,
         # each column's nodes stacked with a gap for the link.
