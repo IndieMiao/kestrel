@@ -59,6 +59,8 @@ const C_DANGER := Color(0.95, 0.12, 0.1)
 const C_FRIEND := Color("1d3f8f")
 const C_RIVET := Color("4fb3ff")
 const C_STAR := Color("ffd166")
+const DECOR_STROKES := ["slash", "ray", "spark", "chain", "puff", "coin", "up_bounce", "up_pierce", "up_chain",
+    "up_thorns", "up_spirit", "up_frost", "up_pulse"]
 const C_GO := Color("2f6a3f")        # primary / affordable button
 const C_OFF := Color("2a3646")       # unaffordable button
 const C_INK := Color("140c1c")       # kestrel32 darkest: pixel outlines and bars
@@ -805,6 +807,10 @@ func _layer_skills():
     _upgrade_state()
     _pixel_fx()
     for it in fx.items:
+        # KES-C-37: low effects also drops the decorative strokes (swings, rays, sparks, chains,
+        # puffs, coins, upgrade trails); ranges and landing rings (blasts, nova, shield, lash) stay.
+        if flow.low_fx and DECOR_STROKES.has(str(it.kind)):
+            continue
         var a := BattleFx.age(it, now)
         match it.kind:
             "up_bounce":
@@ -1357,10 +1363,10 @@ func _result_panel():
         else:
             lines.append(tk)
     for i in range(lines.size()):
-        center_label(Rect2(x, y + 435 + i * 44, r.size.x, 40), lines[i], 30, Color("ffd166"))
+        center_label(Rect2(x + 84, y + 435 + i * 44, r.size.x - 168, 40), lines[i], 30, Color("ffd166"))   # clear of the icons and the frame
     icon("icon_gold", Vector2(x + 66, y + 455))
     if m.drops_line != "":
-        center_label(Rect2(x, y + 435 + lines.size() * 44, r.size.x, 40), m.drops_line, 24, Color("ffe9a8"))
+        center_label(Rect2(x + 84, y + 435 + lines.size() * 44, r.size.x - 168, 40), m.drops_line, 24, Color("ffe9a8"))
         icon("icon_chest", Vector2(x + 66, y + 455 + lines.size() * 44))
     if m.worst_unit != "":
         center_label(Rect2(x, y + 580, r.size.x, 36), flow.text("worst") % [m.worst_name, m.worst_damage], 22, Color("cfe3f5"))
@@ -1604,7 +1610,7 @@ func _workshop_panel():
             edge = Color("f2c84b")
         box(r, Color("1c3652") if c.count > 0 else Color("172a3f"), edge, 4 if c.selected or c.equipped else 2)
         var col := quality_color(c.q) if c.count > 0 else Color("6f8aa5")
-        center_label(Rect2(r.position + Vector2(0, 10), Vector2(r.size.x, 40)), c.name, 22, col)
+        center_label(Rect2(r.position + Vector2(6, 10), Vector2(r.size.x - 12, 40)), c.name, 22, col)   # inside the cell frame
         center_label(Rect2(r.position + Vector2(0, 56), Vector2(r.size.x, 40)), c.count_text, 26,
             Color("9ff5a8") if c.mergeable else col)
     if m.detail != "":
