@@ -15,6 +15,7 @@ extends SceneTree
 #    the pause panel and growth spending: every receipt booked once, wallet, scrap, gear
 #    and level always match the receipts, the file always equals the live profile.
 #   godot --headless --path game --script res://tests/k06b_growth.gd
+const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
@@ -39,7 +40,7 @@ func _initialize():
     run.call_deferred()
 
 func run():
-    data = Content.load_all()
+    data = WaveContent.load_all()
     cfg = SaveStore.load_config()
     test_data()
     test_loot_stream()
@@ -94,7 +95,7 @@ func rich(coins := 0, scrap := 0, xp := 0) -> Dictionary:
     return b
 
 func content() -> Dictionary:
-    var c: Dictionary = Content.load_all().duplicate(true)
+    var c: Dictionary = WaveContent.load_all().duplicate(true)
     for id in c.battle.units:
         c.battle.units[id].speed = 0
         c.battle.units[id].cd = 999
@@ -285,7 +286,7 @@ func test_loot_booking():
     var d := Profile.settle(c, "run-b", {"stage": "pine_01", "outcome": "defeat", "gold": 30, "xp": 0, "stars": {}, "drops": ["edge"]}, "twin", cfg, data)
     check(d.receipt.scrap == 8 and d.body.wallet.scrap == 20, "精炼 2: dismantle gives 6 + 2")
     # The flow books what the run dropped and shows it.
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(WaveContent.load_all())
     var m := play(f)
     check(m.outcome == "victory" and m.drops.size() == f.sim.drops().size() and m.drops.size() >= 1, "flow: result lists the drops")
     check(m.drops_line.begins_with("掉落：") and m.drops_line.find(Progression.gear_table(data)[m.drops[0].gear].name) > 0, "result drop line: %s" % m.drops_line)
@@ -293,7 +294,7 @@ func test_loot_booking():
 
 # AC1: equip a dropped template into its slot; the next battle is visibly stronger.
 func test_equip_changes_battle():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(WaveContent.load_all())
     var run := {"stage": "pine_01", "outcome": "victory", "gold": 0, "xp": 0, "stars": {"clear": true}, "drops": ["plate", "edge"]}
     f.profile = Profile.settle(f.profile, "run-x", run, "twin", cfg, data).body
     f.retry()
@@ -484,7 +485,7 @@ func test_eco02():
     check(Progression.loadout(r.body, data).level == 20 and first_hit({"level": 20}, "bruno", "normal") == roundi(24 * 1.38), "level 20: 24 -> 33")
     # Through the growth screen: the reason is shown, nothing is written.
     var dir := fresh_dir("eco02")
-    var f = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    var f = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     f.profile = Profile.normalize(rich(10, 5, 30))
     f.save()
     f.quit()
@@ -498,7 +499,7 @@ func test_eco02():
     check(f.press(BattleFlow.rect(L.grow_gear[5]).get_center(), 0) == "rejected" and f.grow_notice == "延时引信 只能由 1-2 突破盾墙 首通获得", "badge refused: %s" % f.grow_notice)
     check(f.press(BattleFlow.rect(L.grow_reset).get_center(), 0) == "rejected" and f.grow_notice == "还没有点过天赋", "reset refused: %s" % f.grow_notice)
     check(not f.grow_notice_ok and f.profile == before and f.profile.rev == rev and open(dir).body == before, "refusals: profile and file unchanged")
-    var g = BattleFlow.new()
+    var g = BattleFlow.new(WaveContent.load_all())
     g.profile = Profile.normalize(fresh_scrap(30))
     g.quit()
     g.open_grow()
@@ -560,7 +561,7 @@ func boots13() -> Array:
 # ---- the growth screen ----
 
 func test_grow_screen():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(WaveContent.load_all())
     f.profile = Profile.normalize(rich(500, 30, 250))
     var m := play(f)
     check(f.press(f.layout("result_grow").get_center(), 0) == "grow" and f.overlay == "grow", "result: 成长 button")
@@ -623,7 +624,7 @@ func test_migration_v2():
 func test_craft_faults():
     for fault in ["tmp_partial", "tmp_written", "backup_copied"]:
         var dir := fresh_dir("craft_" + fault)
-        var f = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+        var f = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
         f.profile = Profile.normalize(rich(0, 30))
         f.save()
         var before: Dictionary = f.profile.duplicate(true)
@@ -652,7 +653,7 @@ func test_craft_faults():
 
 func test_twenty_retries():
     var dir := fresh_dir("retries")
-    var f = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    var f = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     var rev: int = f.profile.rev
     var wins := 0
     var quits := 0
@@ -714,7 +715,7 @@ func test_twenty_retries():
         f.retry()
     check(wins == 16 and quits == 4, "16 wins, 4 retries from pause")
     check(f.profile.ledger.size() == 20 and f.profile.settled.size() == 20, "20 receipts")
-    var g = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    var g = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     check(g.profile == f.profile and g.save_notice == "", "restart: the same profile")
     print("K06B_RETRIES runs=20 wins=%d coins=%d scrap=%d level=%d owned=%s purse=%d rev=%d" % [wins, g.coins(), g.scrap(),
         g.profile.level, g.profile.gear.owned, Progression.rank(g.profile, "purse"), g.profile.rev])

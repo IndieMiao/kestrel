@@ -9,6 +9,8 @@ extends SceneTree
 # unit; UI presses raise click / choice / draw cues and the result its gold cue; the battle
 # track follows the sound switch; every installed clip loads and matches its hash.
 #   godot --headless --path game --script res://tests/k03d_av.gd
+const Finger = preload("res://tests/lib/scripted_finger.gd")
+const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Sfx = preload("res://src/ui/sfx.gd")
 const SETTINGS := "user://k03d_settings.cfg"
@@ -113,7 +115,7 @@ func test_cues():
 
 # The standing 1-1 run (K03a: wins in 66 s, 3 sunders, 7 team hits) raises every battle cue.
 func test_cues_in_battle():
-    var f = BattleFlow.new({}, {}, SETTINGS)
+    var f = BattleFlow.new(WaveContent.load_all(), {}, SETTINGS)
     var s = Sfx.new(tones_cfg(), f.sim.hz)
     var seen := {}
     for i in range(6000):
@@ -140,7 +142,7 @@ func test_cues_in_battle():
 
 func test_settings():
     DirAccess.remove_absolute(SETTINGS)
-    var f = BattleFlow.new({}, {}, SETTINGS)
+    var f = BattleFlow.new(WaveContent.load_all(), {}, SETTINGS)
     check(f.sfx_on == bool(f.ui.sfx_default) and f.sfx_on, "sound on by default, no settings file")
     check(f.press(center(f.ui.layout.panel_buttons.sfx), 0) == "rally", "sound button only acts on the pause panel")
     f.release(0)
@@ -148,12 +150,12 @@ func test_settings():
     check(f.press(center(f.ui.layout.panel_buttons.sfx), 0) == "sfx" and not f.sfx_on, "pause panel turns sound off")
     check(f.overlay == "pause", "toggle keeps the panel open")
     check(FileAccess.file_exists(SETTINGS), "setting saved")
-    var g = BattleFlow.new({}, {}, SETTINGS)
+    var g = BattleFlow.new(WaveContent.load_all(), {}, SETTINGS)
     check(not g.sfx_on, "restart: sound still off")
     g.retry()
     check(not g.sfx_on, "retry keeps sound off")
     g.set_sfx(true)
-    check(BattleFlow.new({}, {}, SETTINGS).sfx_on, "turned back on, restart: on")
+    check(BattleFlow.new(WaveContent.load_all(), {}, SETTINGS).sfx_on, "turned back on, restart: on")
     # Other sections in the file survive a save.
     var c := ConfigFile.new()
     c.load(SETTINGS)
@@ -179,6 +181,7 @@ func tick_until(view, cond: Callable, max_ticks := 6000) -> bool:
     for i in range(max_ticks):
         if cond.call():
             return true
+        Finger.active(view.flow.sim)    # KES-C-30: enemies stay put, walk the squad to them
         view.tick(1.0 / 60.0)
     return cond.call()
 

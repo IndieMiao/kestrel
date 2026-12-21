@@ -2,8 +2,9 @@ extends SceneTree
 # K03b end-to-end: loads the main battle scene, plays 1-1 from the opening to the result
 # with synthetic touches only (finger 0 steers, finger 1 taps HUD buttons), picks the
 # wave 2 option on the panel, then taps "重试" and plays a second run without input.
-# K05a: after that 1-1 victory taps "下一关", plays 1-2 (pine_02) with the same finger to
-# its result, taps "重试" and plays 1-2 again without input (standing still loses there).
+# KES-C-30: the second 1-1 run (no input) loses on time, enemies stand still; "选关" then
+# starts 1-2 (pine_02), played with the same finger to its result, then "重试" and 1-2
+# again without input (standing still loses there).
 # K05b: from that defeat taps "选关", checks the map (1-1, 1-2 won, 1-3 open), starts 1-3
 # from the map, plays it with the finger (rivets broken during the boss trial) to a win
 # with its stars, retries it standing still (0 stars, best kept) and checks the map again.
@@ -53,11 +54,14 @@ func run():
     check(flow.overlay == "result" and flow.input.pointer == RallyInput.NONE, "result overlay open, finger dropped")
     check(stats.choice == "regroup", "wave 2 choice picked on the panel")
     check(stats.blocked_in_choice == 1 and flow.sim.choice == "regroup", "choice panel swallowed a field press")
-    check(stats.next_wave > 0, "next wave button used")
+    check(stats.next_wave == 0 and not flow.hud().next_wave, "field stage: no next wave button (KES-C-30)")
     var m1: Dictionary = flow.result_model()
     check(m1.gold == flow.sim.gold() and m1.gold > 0, "reward preview shows the ledger gold")
     if m1.outcome == "victory":
-        check(m1.gold == 164 and m1.xp == 20 and m1.first_clear_name == "双翼徽记", "1-1 victory preview: 164 gold, 20 xp, first clear badge")
+        var w1: int = flow.sim.result().waves_cleared
+        check(m1.total == 45 and m1.kills >= 45 and w1 == 3 and m1.gold == m1.kills * 2 + w1 * 15 + 50 and m1.xp == 20
+            and m1.first_clear_name == "双翼徽记", "1-1 victory: 45 kills, kill + milestone + win gold, 20 xp, first clear badge")
+        check(m1.gold == flow.coins(), "1-1 gold booked into the wallet")
     print("K03B_RUN scripted outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d xp=%d first=%s presses=%d next_wave=%d draws=%d" % [
         m1.outcome, m1.reason, m1.time, m1.hp, m1.max_hp, m1.kills, m1.total, m1.gold, m1.xp,
         m1.first_clear_name, stats.presses, stats.next_wave, view.draw_count])
@@ -77,18 +81,22 @@ func run():
     check(m2.first_clear_name == "" or m1.outcome != "victory", "first clear reward only once per session")
     print("K03B_RUN still outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d xp=%d first=%s" % [
         m2.outcome, m2.reason, m2.time, m2.hp, m2.max_hp, m2.kills, m2.total, m2.gold, m2.xp, m2.first_clear_name])
-    # K05a: 1-1 cleared -> "下一关" opens 1-2.
-    check(m2.outcome == "victory" and m2.next == "pine_02", "1-1 win offers 1-2")
+    # KES-C-30: enemies never come to a squad that stands still, so 1-1 runs out of time;
+    # a fought-out loss still pays defeat_gold (kills 0) and the result says so.
+    check(m2.outcome == "defeat" and m2.reason == "time" and m2.kills == 0 and m2.gold == 10 and m2.next == "",
+        "standing still loses 1-1 on time, defeat gold only")
+    check(flow.coins() == m1.gold + m2.gold, "defeat gold booked too")
     await shot("result_2")
-    check(tap_rect(flow.result_buttons().next) == "next", "next stage button")
+    # 1-1 was won in run 1: the map opens 1-2.
+    check(tap_rect(flow.result_buttons().map) == "map" and tap_rect(flow.map_model()[1].rect) == "stage:pine_02", "map starts 1-2")
     check(flow.sim.stage.id == "pine_02" and flow.overlay == "" and flow.sim.tick_count == 0 and flow.runs == 3,
-        "next stage starts 1-2 cleanly")
+        "1-2 starts cleanly")
     var stats3 := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0}
     var r3: Dictionary = await play(true, stats3)
     var m3: Dictionary = flow.result_model()
     check(r3.outcome == "victory" and flow.overlay == "result", "scripted finger clears 1-2")
-    check(m3.stage_label == "1-2 突破盾墙" and m3.total == 28, "1-2 result names the stage and counts 28 enemies")
-    check(m3.first_clear_name == "延时引信" and m3.gold == 28 * 2 + 4 * 15 + 50 and m3.xp == 20, "1-2 victory preview")
+    check(m3.stage_label == "1-2 突破盾墙" and m3.total == 50 and m3.kills >= 50, "1-2 result names the stage and the 50 kill goal")
+    check(m3.first_clear_name == "延时引信" and m3.gold == m3.kills * 2 + 3 * 15 + 50 and m3.xp == 20, "1-2 victory preview")
     check(m3.next == "pine_03" and flow.result_buttons().has("next"), "1-2 win offers 1-3")
     print("K05A_RUN scripted stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d xp=%d first=%s presses=%d next_wave=%d" % [
         m3.stage, m3.outcome, m3.reason, m3.time, m3.hp, m3.max_hp, m3.kills, m3.total, m3.gold, m3.xp,
@@ -118,7 +126,9 @@ func run():
     var r5: Dictionary = await play(true, stats5)
     var m5: Dictionary = flow.result_model()
     check(r5.outcome == "victory" and m5.stage_label == "1-3 攻陷松林要塞" and m5.reason_text == "要塞攻陷", "scripted finger clears 1-3")
-    check(m5.total == 25 and m5.gold == 25 * 2 + 4 * 15 + 50 and m5.xp == 20 and m5.first_clear_name == "感应线圈", "1-3 victory preview")
+    var w5: int = flow.sim.result().waves_cleared
+    check(m5.total == 0 and flow.sim.boss_dead and m5.gold == m5.kills * 2 + w5 * 15 + 50 and m5.xp == 20
+        and m5.first_clear_name == "感应线圈", "1-3 victory: boss down, kill + milestone + win gold")
     check(stats5.trials >= 1 and stats5.broken == stats5.trials, "rivet trial met and broken")
     check(m5.stars.clear and m5.best_count == Campaign.count(m5.stars), "1-3 stars judged on the result")
     check(m5.next == "" and flow.result_buttons().has("map") and not flow.result_buttons().has("next"), "1-3 is the last stage")

@@ -15,7 +15,7 @@
   ["purse","赏金","每波额外 3 金币"],["forge","精炼","拆解额外 1 锻材"],["scout","探路","集结半径 +6"]
  ],
  "cost_per_rank":[60,120,240],"craft_cost":24,"salvage":6,
- "kill_gold":2,"wave_gold":15,"win_gold":50,"stage_xp":20,"damage_per_level":0.02,"star_damage":[1.0],
+ "kill_gold":2,"wave_gold":15,"win_gold":50,"defeat_gold":10,"stage_xp":20,"damage_per_level":0.02,"star_damage":[1.0],
  "stage_stars":{"hp_ratio":0.5,"time_sec":75},"xp_per_level":100,"max_level":20,
  "gear_drop_per_wave":0.30,"win_random_gear":1,
  "recruit_tickets":{"ticket":"blue","victory":1,"first_clear":10,"star":2},

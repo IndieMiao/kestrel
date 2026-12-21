@@ -1,0 +1,245 @@
+extends SceneTree
+# KES-C-30 field gameplay on the shipped stages (game/data/battle.json): enemies never move,
+# the field refills as they die, the rally circle is the attack range, a kill goal (1-1,
+# 1-2) or the boss (1-3) wins, time out or a wiped team loses, every fought-out battle pays
+# gold (a win more) and the wallet survives a restart.
+#   still   原地不动: no input at all.
+#   active  走位: tests/lib/scripted_finger.gd (dodge red telegraphs, walk at the nearest enemy).
+# Prints one line per stage and style for STATUS.md.
+#   godot --headless --path game --script res://tests/c30_field.gd
+const BattleSim = preload("res://src/battle/battle_sim.gd")
+const BattleFlow = preload("res://src/ui/battle_flow.gd")
+const Content = preload("res://src/battle/battle_content.gd")
+const Finger = preload("res://tests/lib/scripted_finger.gd")
+const STAGES := ["pine_01", "pine_02", "pine_03"]
+const LIMITS := {"pine_01": 60, "pine_02": 75, "pine_03": 90}
+const MAX_TICKS := 6000
+const ROOT := "user://c30_test"
+var failures := 0
+
+func check(ok: bool, what: String):
+    if not ok:
+        failures += 1
+        printerr("FAIL ", what)
+
+func _initialize():
+    test_data()
+    for id in STAGES:
+        var still := play(id, "still")
+        var active := play(id, "active")
+        check(still.outcome == "defeat" and still.reason in ["time", "hp"], "%s: standing still loses (%s)" % [id, still.reason])
+        check(active.outcome == "victory", "%s: walking the squad wins (%s %s)" % [id, active.outcome, active.reason])
+        check(active.gold > still.gold and still.gold >= 10, "%s: both pay gold, the win more (%d > %d)" % [id, active.gold, still.gold])
+        check(play(id, "active", false) == active, "%s: same input, same run" % id)
+    test_runner_thrust()
+    test_dodge_archer()
+    test_goals()
+    test_gold()
+    test_save_restart()
+    print("C30_FIELD failures=", failures)
+    quit(1 if failures else 0)
+
+func test_data():
+    var c := Content.load_all()
+    for id in STAGES:
+        var st := Content.find_stage(c.battle, id)
+        check(int(st.limit) == LIMITS[id] and st.has("field") and not st.has("waves"), "%s: %d s field stage" % [id, LIMITS[id]])
+        check(st.goal.has("boss") == (id == "pine_03"), "%s goal: %s" % [id, st.goal])
+    check(Content.field_slots(c.battle).size() == 36, "36 grid spots")
+
+# Plays one stage; checks every tick that no enemy moved, the field never empties, spawns
+# keep clear of the rally circle and every hero target sits inside the circle.
+func play(id: String, style: String, report := true) -> Dictionary:
+    var s = BattleSim.new({}, id, {})
+    var home := {}
+    var moved := 0
+    var empty_ticks := 0
+    var near_spawn := 0
+    var out_target := 0
+    var spawns := 0
+    var hits := 0
+    var dodged := 0
+    var min_alive := 999
+    var reach: float = float(s.cfg.radius) + float(s.cfg.lock_extra) + 0.001
+    while s.outcome == "" and s.tick_count < MAX_TICKS:
+        if s.choice_pending:
+            s.choose("regroup")
+        if style == "active":
+            Finger.active(s)
+        s.step()
+        for e in s.drain_events():
+            match e.type:
+                "spawn":
+                    spawns += 1
+                    # Spawns happen before the rally point moves this tick: allow one tick of its travel.
+                    if e.get("boss", false) == false and e.pos.distance_to(s.center) < float(s.bcfg.field_rules.clear_radius) - float(s.cfg.anchor_speed) * s.dt:
+                        near_spawn += 1
+                "team_damage": hits += 1
+                "enemy_miss": dodged += 1
+        var alive := 0
+        for m in s.mobs:
+            if not home.has(m.id):
+                home[m.id] = m.p
+            elif m.p != home[m.id]:
+                moved += 1
+            if m.id != s.boss_id:
+                alive += 1
+        if s.outcome == "":
+            min_alive = mini(min_alive, alive)
+            if alive == 0:
+                empty_ticks += 1
+        for h in s.heroes:
+            if h.target != -1:
+                for m in s.mobs:
+                    if m.id == h.target and m.p.distance_to(s.center) > reach:
+                        out_target += 1
+    var r: Dictionary = s.result()
+    check(moved == 0, "%s %s: no enemy ever moves (%d)" % [id, style, moved])
+    check(empty_ticks == 0 and min_alive >= 1, "%s %s: always something to fight (min %d)" % [id, style, min_alive])
+    check(near_spawn == 0, "%s %s: no spawn inside the rally clear radius" % [id, style])
+    check(out_target == 0, "%s %s: heroes only target enemies in the circle" % [id, style])
+    if style == "active":
+        check(spawns > int(s.field.initial) + int(s.goal_cfg.get("kills", 0)) / 2, "%s: the field keeps refilling (%d spawns)" % [id, spawns])
+    if report:
+        print("C30_RUN %s %s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%s boss=%s gold=%d spawns=%d enemy_hits=%d dodged=%d stars=%d%d%d" % [
+            id, style, r.outcome, r.reason, r.time, r.hp, s.max_hp, r.kills, str(int(s.goal_cfg.kills)) if s.goal_cfg.has("kills") else "boss",
+            s.boss_dead, r.gold, spawns, hits, dodged, int(r.stars.clear), int(r.stars.hp), int(r.stars.time)])
+    return r
+
+func field_only(id: String, uid: String, p: Vector2):
+    var s = BattleSim.new({}, id, {})
+    s.field.initial = 0
+    s.field.cap = 0
+    s.field.erase("boss")
+    s.barrels = []
+    s.lead_cd = 1000000
+    var m: Dictionary = s._make_enemy(uid, p, -1)
+    s.mobs.append(m)
+    return [s, m]
+
+# Runners thrust along their red line and stay where they stand.
+func test_runner_thrust():
+    var x: Array = field_only("pine_01", "runner", Vector2(360, 1020))
+    var s = x[0]
+    var m: Dictionary = x[1]
+    for h in s.heroes:
+        h.cd = 1000000
+    var ev: Array = []
+    for i in range(120):
+        s.step()
+        ev.append_array(s.drain_events())
+    var warn := ev.filter(func(e): return e.type == "warn" and e.target == m.id)
+    check(not warn.is_empty() and warn[0].shape == "line", "runner next to the squad marks a line")
+    check(m.p == Vector2(360, 1020), "runner thrust: no charge movement")
+    check(ev.any(func(e): return e.type in ["team_damage", "enemy_miss"] and e.target == m.id), "runner thrust resolves")
+
+# A red archer circle is dodged by walking the squad away before it lands.
+func test_dodge_archer():
+    var x: Array = field_only("pine_02", "archer", Vector2(360, 880))
+    var s = x[0]
+    var m: Dictionary = x[1]
+    m.hp = 99999.0
+    var warn := {}
+    for i in range(240):
+        s.step()
+        for e in s.drain_events():
+            if e.type == "warn" and e.target == m.id and warn.is_empty():
+                warn = e
+        if not warn.is_empty():
+            break
+    check(not warn.is_empty(), "archer in range telegraphs")
+    if warn.is_empty():
+        return
+    var away: Vector2 = s.center + (s.center - Vector2(warn.center)).normalized() * 260 + Vector2(260, 0)
+    s.set_goal(away)
+    var result := ""
+    for i in range(120):
+        s.step()
+        for e in s.drain_events():
+            if e.get("attack_id", "") == warn.attack_id and e.type in ["team_damage", "enemy_miss"]:
+                result = e.type
+        if result != "":
+            break
+    check(result == "enemy_miss" and s.team_hp == s.max_hp, "walking out of the red circle dodges the arrow (%s)" % result)
+    check(m.p == Vector2(360, 880), "the archer never moved")
+
+func test_goals():
+    var s = BattleSim.new({}, "pine_01", {})
+    s.step()
+    s.kills = 44
+    s._outcome()
+    check(s.outcome == "", "44 kills: not yet")
+    s.kills = 45
+    s._outcome()
+    check(s.outcome == "victory" and s.end_reason == "clear", "45 kills win 1-1")
+    var t = BattleSim.new({}, "pine_03", {})
+    t.step()
+    check(t.boss_id >= 0 and t.mobs.any(func(m): return m.id == t.boss_id and m.max_hp == 2400.0), "1-3 boss on the field (2400 HP)")
+    t.kills = 500
+    t._outcome()
+    check(t.outcome == "", "kills alone do not win 1-3")
+    for m in t.mobs:
+        if m.id == t.boss_id:
+            m.hp = 0
+    t.step()
+    check(t.boss_dead and t.outcome == "victory", "boss down wins 1-3")
+    var u = BattleSim.new({}, "pine_02", {})
+    u.tick_count = u.limit_ticks - 1
+    u.step()
+    check(u.outcome == "defeat" and u.end_reason == "time" and u.limit_ticks == 75 * 60, "1-2 times out at 75 s")
+    var w = BattleSim.new({}, "pine_01", {})
+    w.step()
+    w.team_hp = 0
+    w._outcome()
+    check(w.outcome == "defeat" and w.end_reason == "hp", "wiped team loses")
+    check(not w.can_call_next_wave(), "no next wave in field stages")
+
+func test_gold():
+    var p: Dictionary = Content.load_all().progression
+    var s = BattleSim.new({}, "pine_01", {})
+    s.step()
+    s.tick_count = s.limit_ticks - 1
+    s.step()
+    check(s.outcome == "defeat" and s.gold() == int(p.defeat_gold), "time out with no kills: defeat gold %d" % int(p.defeat_gold))
+    var q = BattleSim.new({}, "pine_01", {})
+    q.step()
+    q.quit_battle()
+    check(q.gold() == 0, "quitting pays no defeat gold")
+    var v = BattleSim.new({}, "pine_01", {})
+    v.step()
+    v._finish("victory", "clear")
+    check(v.gold() == int(p.win_gold) and int(p.win_gold) > int(p.defeat_gold), "a win pays more than a loss")
+
+func wipe(dir: String):
+    if not DirAccess.dir_exists_absolute(dir):
+        return
+    for f in DirAccess.get_files_at(dir):
+        DirAccess.remove_absolute(dir.path_join(f))
+    DirAccess.remove_absolute(dir)
+
+# Result gold is booked into the save and is still there after a restart; a loss books too.
+func test_save_restart():
+    wipe(ROOT)
+    DirAccess.make_dir_recursive_absolute(ROOT)
+    var cfg := ROOT.path_join("settings.cfg")
+    var f = BattleFlow.new({}, {}, cfg, ROOT)
+    check(f.coins() == 0, "fresh profile")
+    for i in range(MAX_TICKS):
+        if f.overlay == "choice":
+            f.press(BattleFlow.rect(f.ui.layout.choice_cards.regroup).get_center(), 1)
+        Finger.active(f.sim)
+        f.step()
+        if f.overlay == "result":
+            break
+    var m: Dictionary = f.result_model()
+    check(m.outcome == "victory" and m.gold > 0 and f.coins() == m.gold and m.coins_total == m.gold, "1-1 win: gold shown and booked (%d)" % m.gold)
+    var g = BattleFlow.new({}, {}, cfg, ROOT)
+    check(g.coins() == m.gold, "restart: the gold is still there (%d)" % g.coins())
+    for i in range(MAX_TICKS):
+        g.step()
+        if g.overlay == "result":
+            break
+    var d: Dictionary = g.result_model()
+    check(d.outcome == "defeat" and d.gold == 10 and g.coins() == m.gold + 10, "standing still: defeat gold booked too")
+    check(BattleFlow.new({}, {}, cfg, ROOT).coins() == m.gold + 10, "restart again: wallet kept")
+    wipe(ROOT)

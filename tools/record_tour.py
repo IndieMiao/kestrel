@@ -1,4 +1,4 @@
-"""KES-C-28: record the 0.1.0 tour (1-1, a pre-battle team change, 1-2, 1-3) on a virtual screen.
+"""KES-C-28: record the tour (1-1, a pre-battle team change, 1-2, 1-3) on a virtual screen; KES-C-30 field gameplay.
 
     python3 tools/record_tour.py                 # -> build/tour/kestrel-tour.mp4 and a JSON report
     python3 tools/record_tour.py --check         # preflight only, list what this machine is missing
@@ -21,7 +21,7 @@ SCRIPT='res://tests/tour_record.gd'
 SIZE=(720,1280)          # project viewport (game/project.godot)
 XVFB_SCREEN='1080x1920x24'   # roomier than the window so it is never clamped
 HZ=60                    # sim ticks per second; fps must divide it
-DURATION=(60.0,150.0)    # sane length of the tour, seconds
+DURATION=(60.0,240.0)    # sane length of the tour, seconds (KES-C-30 field stages run longer)
 DEFAULT_OUT=root/'build'/'tour'/'kestrel-tour.mp4'
 
 def find_godot():

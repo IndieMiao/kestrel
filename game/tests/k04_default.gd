@@ -6,6 +6,7 @@ extends SceneTree
 # own random stream, they never change the fight) are not in the baseline: they are left
 # out of the comparison and checked on their own (one per drop in result().drops).
 #   godot --headless --path game --script res://tests/k04_default.gd [-- --record]
+const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const PATH := "res://tests/replays/k04_default_baseline.json"
@@ -45,7 +46,7 @@ func _initialize():
     quit(1 if failures else 0)
 
 func play(policy: Callable) -> Dictionary:
-    var s = BattleSim.new()
+    var s = BattleSim.new(WaveContent.load_all())
     var events: Array = []
     var loot: Array = []
     while s.outcome == "" and s.tick_count < MAX_TICKS:

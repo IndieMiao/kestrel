@@ -5,6 +5,7 @@ extends SceneTree
 # during the tell, 1-1 untouched by archer data, the 1-1 -> 1-2 flow (下一关, retry,
 # per-stage first clear) and the view drawing archer telegraphs without script errors.
 #   godot --headless --path game --script res://tests/k05_battle.gd
+const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
@@ -35,7 +36,7 @@ func run():
 # ---- helpers (same idea as k03_battle.gd) ----
 
 func content(frozen := true) -> Dictionary:
-    var c: Dictionary = Content.load_all().duplicate(true)
+    var c: Dictionary = WaveContent.load_all().duplicate(true)
     if frozen:
         for id in c.battle.units:
             c.battle.units[id].speed = 0
@@ -79,12 +80,12 @@ func next_warn(s, m: Dictionary, max_ticks := 600) -> Dictionary:
     return {}
 
 func archer_cfg() -> Dictionary:
-    return Content.load_all().battle.units.archer
+    return WaveContent.load_all().battle.units.archer
 
 # ---- stage ----
 
 func test_stage_layout():
-    var s = BattleSim.new({}, "pine_02")
+    var s = BattleSim.new(WaveContent.load_all(), "pine_02")
     check(s.waves.size() == 4 and s.limit_ticks == 5400 and s.stage.reward == "fuse", "pine_02: 4 waves, 90 s, 延时引信")
     check(s.barrels.size() == 2 and s.barrels[0].p == Vector2(200, 600) and s.barrels[1].p == Vector2(540, 810), "pine_02 barrels")
     var l0 := Content.layout(s.bcfg, s.stage.waves[0])
@@ -116,7 +117,7 @@ func test_stage_layout():
     check(t.waves[1].alive == 5, "wave 2 alive counts the flank archers")
 
 func test_pine_01_untouched():
-    var s = BattleSim.new()
+    var s = BattleSim.new(WaveContent.load_all())
     for w in s.stage.waves:
         check(not Content.wave_units(w).has("archer") and not w.has("extra"), "1-1 has no archers or extra groups")
     # Non-archer units have no back bonus, so 1-1 damage is unchanged from any side.
@@ -269,7 +270,7 @@ func test_flow_next_stage():
     check(f.stage_id == "pine_02" and f.sim.stage.id == "pine_02" and f.overlay == "" and f.sim.tick_count == 0 and f.runs == 3,
         "1-2 starts fresh")
     check(not f.first_clear_open("pine_01") and f.first_clear_open("pine_02"), "first clear tracked per stage")
-    check(f.hud().wave_label == "第 1/4 波" and f.hud().hp == 300, "1-2 HUD")
+    check(f.hud().wave_label == "击杀 0/50" and f.hud().hp == 300, "1-2 HUD (KES-C-30: kills toward the goal)")
     # Pause -> retry inside 1-2 stays on 1-2.
     f.press(center(BattleFlow.rect(L.pause)), 1)
     f.press(center(BattleFlow.rect(L.panel_buttons.retry)), 1)
@@ -279,7 +280,7 @@ func test_flow_next_stage():
     f.step()
     m = f.result_model()
     check(m.stage_label == "1-2 突破盾墙" and m.reason_text == "盾墙已破" and m.first_clear_name == "延时引信", "1-2 victory result")
-    check(m.total == 28 and m.next == "pine_03", "1-2 win: 28 enemies, 1-3 next (K05b)")
+    check(m.total == 50 and m.next == "pine_03", "1-2 win: kill goal 50, 1-3 next (KES-C-30)")
     check(f.press(center(f.result_buttons().retry), 0) == "retry" and f.sim.stage.id == "pine_02" and f.sim.opts.first_clear == false,
         "replay 1-2 without a second first clear")
 
@@ -292,6 +293,7 @@ func test_view_archer():
     f.new_run("pine_02")
     view.fx.clear()
     var s = f.sim
+    s.field = {}    # KES-C-30: this check places its own archers (no respawning field)
     for w in s.waves:
         w.spawned = true
         w.cleared = true
