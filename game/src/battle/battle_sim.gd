@@ -15,6 +15,11 @@ extends "res://src/battle/squad_sim.gd"
 # gold and healing, the three badges. Loot rolls on its own random stream (seeded per run
 # and per drop key), so it never changes the fight: each wave clear may drop one normal
 # template, a victory adds win_random_gear more; result().drops lists them in order.
+# KES-C-34 talent tree: the same snapshot carries the opening shield, the damage taken
+# factor and the three capstones: kill_blast (a fallen enemy blasts where it stood, and
+# enemies that blast fells blast in turn), thorns (each hit the team takes sends ratio x
+# that damage back to the enemy that dealt it) and moving (normal attack interval x
+# interval_mult while the rally point travels, x still_mult while it stands).
 # All numbers come from game/data (battle.json, skills.json, progression.json, follow.json,
 # team.json, roster.json factions).
 #
@@ -76,6 +81,9 @@ var xp := 0
 var first_clear_reward := ""
 var clear_since := -1
 var team_hits := {}          # enemy attack_id -> true once it has hurt the team
+var thorn_hits: Array = []    # thorns capstone: hits back at attackers, applied with this tick's hits
+var rally_prev := Vector2.ZERO  # skirmish capstone: rally point at the previous tick
+var rally_moved := false
 var _next_id := 0
 var _next_root := 0
 var field := {}              # KES-C-30 stage "field" (empty: K03 timed waves)
@@ -132,6 +140,8 @@ func reset():
     team_hp = max_hp
     shield = 0
     timed_shields = []
+    if int(mods.get("start_shield", 0)) > 0:
+        shield = int(mods.start_shield)    # never expires; only damage uses it up
     limit_ticks = roundi(float(stage.limit) * hz)
     waves.clear()
     field = stage.get("field", {})
@@ -184,6 +194,9 @@ func reset():
     first_clear_reward = ""
     clear_since = -1
     team_hits = {}
+    thorn_hits = []
+    rally_prev = center
+    rally_moved = false
     _next_id = 0
     _next_root = 0
 
@@ -609,6 +622,7 @@ func _hit(root: int, source: String, m: Dictionary, tag: String, base: float, fr
         "mult": 1.0, "blast": false}
 
 func _attacks():
+    _track_rally()
     for k in assists:
         if assists[k].cd > 0:
             assists[k].cd -= 1
@@ -620,6 +634,8 @@ func _attacks():
     _advance_shots(hits)
     _due_effects(hits)
     _enemy_attacks()
+    hits.append_array(thorn_hits)
+    thorn_hits = []
     var applied := _apply(hits)
     _dispatch_assists(applied)
     _expire_shields()
@@ -642,10 +658,25 @@ func _normal_attacks(hits: Array):
         var m = find_mob(h.target)
         if m == null or h.p.distance_to(m.p) > h.stats.range:
             continue
-        h.cd = ticks(float(h.stats.cd) * attack_mult * float(mods.interval_mult))
+        h.cd = ticks(float(h.stats.cd) * attack_mult * float(mods.interval_mult) * skirmish_mult())
         h.windup = ticks(h.stats.windup)
         h.windup_target = m.id
         emit("attack_start", {"hero": h.stats.id, "target": m.id})
+
+# Skirmish capstone: the rally point is travelling when it moved more than min_gap this
+# tick (a slow drag keeps it on the finger, so the gap to goal says nothing).
+func rally_moving() -> bool:
+    return rally_moved
+
+func _track_rally():
+    rally_moved = center.distance_to(rally_prev) > float(mods.get("moving", {}).get("min_gap", 0.5))
+    rally_prev = center
+
+func skirmish_mult() -> float:
+    var mv: Dictionary = mods.get("moving", {})
+    if mv.is_empty():
+        return 1.0
+    return float(mv.interval_mult) if rally_moving() else float(mv.still_mult)
 
 # Lead skill every leader_cd seconds, ready at the start, only with a valid target and
 # never while the lead is forced back to its slot. Dispatched by skills.json kind.
@@ -933,6 +964,16 @@ func _team_damage(m: Dictionary, tell: Dictionary, hit: bool):
         emit("enemy_miss", {"target": m.id, "attack_id": tell.attack_id})
         return
     var dmg: int = tell.damage
+    if float(mods.get("taken_mult", 1.0)) != 1.0:
+        dmg = maxi(1, roundi(dmg * float(mods.taken_mult)))
+    var th: Dictionary = mods.get("thorns", {})
+    if not th.is_empty() and m.hp > 0:
+        # Thorns capstone: the attacker takes ratio x the hit (before the shield), from the
+        # hero nearest to it, as a talent hit (team level and skill bonuses apply).
+        var h := _nearest_hero(m.p)
+        var back := _hit(_root(), "talent", m, "thorns", float(dmg) * float(th.ratio), h.p, false, "talent")
+        thorn_hits.append(back)
+        emit("thorns", {"target": m.id, "unit": m.unit, "from": h.p, "pos": m.p, "base": float(dmg) * float(th.ratio)})
     var absorbed := mini(shield, dmg)
     shield -= absorbed
     _consume_timed(absorbed)
@@ -1163,6 +1204,12 @@ func _cleanup():
         kills += 1
         _grant("kill:%d" % m.id, int(data.progression.kill_gold))
         emit("kill", {"target": m.id, "unit": m.unit, "wave": m.wave})
+        var kb: Dictionary = mods.get("kill_blast", {})
+        if not kb.is_empty():
+            # Overkill capstone: a blast on the spot next tick; what it fells blasts too.
+            effects.append({"tick": tick_count + 1, "kind": "overkill", "center": m.p, "radius": float(kb.radius),
+                "damage": float(kb.damage), "source": "talent", "root": _root(), "tag": "overkill", "breaks": false,
+                "lead": false})
         mobs.remove_at(i)
         for h in heroes:
             if h.target == m.id:
