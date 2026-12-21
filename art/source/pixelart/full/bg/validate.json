@@ -1,0 +1,11 @@
+{
+ "mode": "offline",
+ "command": "validate-props",
+ "provider_requests": 0,
+ "manifest": "art/source/pixelart/full/bg/manifest.json",
+ "ok": true,
+ "frames_checked": 3,
+ "errors": [],
+ "warnings": [],
+ "items_checked": 3
+}

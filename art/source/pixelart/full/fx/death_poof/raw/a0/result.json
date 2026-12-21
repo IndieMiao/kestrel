@@ -1,0 +1,23 @@
+{
+ "effect_id": "e8d53633-bdcd-48f6-b071-01a8ec4a94df",
+ "name": "kestrel-death_poof",
+ "message": "A chunky 32x32 grey smoke puff: it pops up as a small blob, swells to fill most of the canvas, then breaks apart in blocky pixel chunks over about 0.8 seconds. It uses three grey shades with a dark outline, hard edges, no glow and a transparent background. Try the Size slider to make the puff bigger or smaller.",
+ "canvas": {
+  "h": 32,
+  "w": 32
+ },
+ "frames": 10,
+ "fps": 12,
+ "loop": false,
+ "anchor": {
+  "x": 16,
+  "y": 16,
+  "kind": "origin"
+ },
+ "parts": [],
+ "files": {
+  "kestrel-death-poof.gif": "https://api.pixellab.ai/mcp/pixel-tools/ac89bb40-2245-450f-8320-1a3f038975d0/kestrel-death-poof.gif",
+  "kestrel-death-poof.png": "https://api.pixellab.ai/mcp/pixel-tools/ac89bb40-2245-450f-8320-1a3f038975d0/kestrel-death-poof.png",
+  "kestrel-death-poof.json": "https://api.pixellab.ai/mcp/pixel-tools/ac89bb40-2245-450f-8320-1a3f038975d0/kestrel-death-poof.json"
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "effect_id": "fe433f03-c158-46ae-a78a-8f88662fe60f",
+ "name": "kestrel-burn",
+ "message": "A looping 32x32 pixel flame in four colours (deep red-orange edges, orange, yellow, pale yellow core), with no outline, no glow and a transparent background. It flickers and sways over 8 frames at 10 fps. Try the Height or Tongues sliders to make it taller or fuller.",
+ "canvas": {
+  "h": 32,
+  "w": 32
+ },
+ "frames": 8,
+ "fps": 10,
+ "loop": true,
+ "anchor": {
+  "x": 16,
+  "y": 30,
+  "kind": "origin"
+ },
+ "parts": [],
+ "files": {
+  "kestrel-burn.gif": "https://api.pixellab.ai/mcp/pixel-tools/32699e9c-2158-4859-b6e7-9fac4518ceb9/kestrel-burn.gif",
+  "kestrel-burn.png": "https://api.pixellab.ai/mcp/pixel-tools/32699e9c-2158-4859-b6e7-9fac4518ceb9/kestrel-burn.png",
+  "kestrel-burn.json": "https://api.pixellab.ai/mcp/pixel-tools/32699e9c-2158-4859-b6e7-9fac4518ceb9/kestrel-burn.json"
+ }
+}

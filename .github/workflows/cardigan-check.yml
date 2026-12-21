@@ -99,6 +99,7 @@ jobs:
           }
           python3 tools/verify.py
           python3 tools/test_assets.py
+          python3 tools/test_pixelart.py
           python3 tools/test_export_android.py
           python3 tools/test_export_release.py
           python3 tools/test_record_tour.py

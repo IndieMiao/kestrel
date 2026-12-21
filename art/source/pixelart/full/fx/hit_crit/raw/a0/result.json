@@ -1,0 +1,23 @@
+{
+ "effect_id": "c239b922-c89b-4e53-808b-bd7dc1f21764",
+ "name": "kestrel-hit_crit",
+ "message": "A 48x48 yellow and white crit flash: a bright four-point star of thick 3-pixel rays (long ones up and across, shorter diagonals) with a hard white core, bursting out on the first frames and shrinking away by the end. Transparent background, hard edges, no glow. Try the Frames or the ray length if you want it bigger or shorter; the fade is already baked in.",
+ "canvas": {
+  "h": 48,
+  "w": 48
+ },
+ "frames": 6,
+ "fps": 12,
+ "loop": false,
+ "anchor": {
+  "x": 24,
+  "y": 24,
+  "kind": "origin"
+ },
+ "parts": [],
+ "files": {
+  "kestrel-hit-crit.gif": "https://api.pixellab.ai/mcp/pixel-tools/11e7cee2-0e52-4385-8dbc-5c6beb13c017/kestrel-hit-crit.gif",
+  "kestrel-hit-crit.png": "https://api.pixellab.ai/mcp/pixel-tools/11e7cee2-0e52-4385-8dbc-5c6beb13c017/kestrel-hit-crit.png",
+  "kestrel-hit-crit.json": "https://api.pixellab.ai/mcp/pixel-tools/11e7cee2-0e52-4385-8dbc-5c6beb13c017/kestrel-hit-crit.json"
+ }
+}

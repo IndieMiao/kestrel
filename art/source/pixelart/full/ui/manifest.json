@@ -1,0 +1,702 @@
+{
+ "schema": 1,
+ "kind": "kestrel.pixel_props",
+ "card": "KES-C-36",
+ "group": "ui",
+ "grain_decision": "Q-35",
+ "palette": {
+  "name": "kestrel32",
+  "colors": [
+   "#140c1c",
+   "#3b2d3f",
+   "#6b5a6e",
+   "#a89aa6",
+   "#f2ece4",
+   "#5a2e1e",
+   "#8c4a2c",
+   "#c77b45",
+   "#eab486",
+   "#ffe0b8",
+   "#6e1a26",
+   "#b4283a",
+   "#e8503c",
+   "#ff9070",
+   "#e07a1c",
+   "#f5b331",
+   "#fff07a",
+   "#c8962e",
+   "#1e3a2a",
+   "#2f6b3a",
+   "#5aa83c",
+   "#a8dc54",
+   "#1a4a5a",
+   "#2a8a8a",
+   "#5ee0d0",
+   "#1c2a6e",
+   "#2e52b8",
+   "#5a8ae8",
+   "#a0c8ff",
+   "#4a2468",
+   "#8a4ab8",
+   "#d68ae0"
+  ]
+ },
+ "alpha_cut": 128,
+ "display_scale": 3,
+ "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+ "note": "pixen with transparent background; sizes divisible by 4, square below 32; panels, buttons and frames are 9-slice candidates for C-37",
+ "items": [
+  {
+   "id": "panel",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "panel/raw/a0",
+   "ledger_ids": [
+    "panel-0262"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Square wooden UI panel frame seen straight on, dark brown wood border with gold corner rivets, flat dark parchment centre. Game UI element, blank. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49100,
+   "output_sha256": [
+    "a6b0fbe599e1952b4312d12f9f43dd25cb47bc37a33157e46157b75522358bab"
+   ],
+   "file": "panel/panel.png",
+   "size": [
+    64,
+    64
+   ],
+   "raw_size": [
+    64,
+    64
+   ],
+   "colors_used": 8,
+   "opaque": false
+  },
+  {
+   "id": "button",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "button/raw/a0",
+   "ledger_ids": [
+    "button-0264"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Wide rectangular wooden game button seen straight on, gold trim border, flat warm brown face, blank, no text. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49110,
+   "output_sha256": [
+    "5ef7f27975596d5ca34a7126a0b4fe722572750d774e83ebeeb9b15920228c7b"
+   ],
+   "file": "button/button.png",
+   "size": [
+    96,
+    32
+   ],
+   "raw_size": [
+    96,
+    32
+   ],
+   "colors_used": 6,
+   "opaque": false
+  },
+  {
+   "id": "button_pressed",
+   "take": 1,
+   "redo_reason": "画成了几块拼贴，不是单个按钮",
+   "raw_dir": "button_pressed/raw/a1",
+   "ledger_ids": [
+    "button_pressed-0323"
+   ],
+   "rejected_ledger_ids": [
+    "button_pressed-0265"
+   ],
+   "cost_usd": 0.016,
+   "prompt": "Wide rectangular wooden game button seen straight on in its pressed state: darker brown face, thin gold trim border, one single centred button, blank, no text. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 50120,
+   "output_sha256": [
+    "a35832cba39805e4ecae0a0557925dc6d979144abc6014dcb9fdbf3878363d88"
+   ],
+   "file": "button_pressed/button_pressed.png",
+   "size": [
+    96,
+    32
+   ],
+   "raw_size": [
+    96,
+    32
+   ],
+   "colors_used": 7,
+   "opaque": false
+  },
+  {
+   "id": "banner",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "banner/raw/a0",
+   "ledger_ids": [
+    "banner-0269"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Horizontal red cloth ribbon banner with gold edges and folded ends, blank, no text. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49130,
+   "output_sha256": [
+    "f0e5aca2af528bfe1cb183430cc6e377002c357a3fd912ef9dbba286f0685f14"
+   ],
+   "file": "banner/banner.png",
+   "size": [
+    128,
+    32
+   ],
+   "raw_size": [
+    128,
+    32
+   ],
+   "colors_used": 8,
+   "opaque": false
+  },
+  {
+   "id": "slot",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "slot/raw/a0",
+   "ledger_ids": [
+    "slot-0267"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Square empty inventory slot, dark stone inset with a thin gold border. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49140,
+   "output_sha256": [
+    "d0f8f615f864b39ba88a1ca83e0879e647672b0cc7049de732eac8b36b96c5c8"
+   ],
+   "file": "slot/slot.png",
+   "size": [
+    32,
+    32
+   ],
+   "raw_size": [
+    32,
+    32
+   ],
+   "colors_used": 9,
+   "opaque": false
+  },
+  {
+   "id": "bar_frame",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "bar_frame/raw/a0",
+   "ledger_ids": [
+    "bar_frame-0268"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Long thin empty health bar frame, dark iron border with rivets at both ends, hollow black inside. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49150,
+   "output_sha256": [
+    "5bc833cede76d68e636766b8e032fb2bf3d615a9d94345da3c40802a70f4754e"
+   ],
+   "file": "bar_frame/bar_frame.png",
+   "size": [
+    96,
+    32
+   ],
+   "raw_size": [
+    96,
+    32
+   ],
+   "colors_used": 5,
+   "opaque": false
+  },
+  {
+   "id": "card",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "card/raw/a0",
+   "ledger_ids": [
+    "card-0270"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Vertical hero card frame, blue enamel border with gold corners, empty dark centre. Blank. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49160,
+   "output_sha256": [
+    "d2625ff18c32b6ffa1a9c9693ff5fef1429148aa4d23f49aa9787201f68f4014"
+   ],
+   "file": "card/card.png",
+   "size": [
+    64,
+    96
+   ],
+   "raw_size": [
+    64,
+    96
+   ],
+   "colors_used": 12,
+   "opaque": false
+  },
+  {
+   "id": "icon_gold",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "icon_gold/raw/a0",
+   "ledger_ids": [
+    "icon_gold-0040"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Single shiny gold coin icon. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49200,
+   "output_sha256": [
+    "ce5a90f901b2b47178bbc918b8eccde926c11b24d7fe7ff440979f71d2777370"
+   ],
+   "file": "icon_gold/icon_gold.png",
+   "size": [
+    24,
+    24
+   ],
+   "raw_size": [
+    24,
+    24
+   ],
+   "colors_used": 8,
+   "opaque": false
+  },
+  {
+   "id": "icon_ticket",
+   "take": 1,
+   "redo_reason": "像一张脸，看不出是票",
+   "raw_dir": "icon_ticket/raw/a1",
+   "ledger_ids": [
+    "icon_ticket-0322"
+   ],
+   "rejected_ledger_ids": [
+    "icon_ticket-0274"
+   ],
+   "cost_usd": 0.016,
+   "prompt": "Paper ticket stub icon: a cream rectangle with torn short edges and a red star stamp in the middle. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 50210,
+   "output_sha256": [
+    "e1041c8152841a8f12794e80e985303483e493d4390a7ef9ac867c63fdaec270"
+   ],
+   "file": "icon_ticket/icon_ticket.png",
+   "size": [
+    24,
+    24
+   ],
+   "raw_size": [
+    24,
+    24
+   ],
+   "colors_used": 7,
+   "opaque": false
+  },
+  {
+   "id": "icon_star",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "icon_star/raw/a0",
+   "ledger_ids": [
+    "icon_star-0272"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Single bright yellow star icon. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49220,
+   "output_sha256": [
+    "89d8553d9f5e9106e42391c1dc28c3e8610eefd9704f0f6944174235b2aef2a0"
+   ],
+   "file": "icon_star/icon_star.png",
+   "size": [
+    24,
+    24
+   ],
+   "raw_size": [
+    24,
+    24
+   ],
+   "colors_used": 4,
+   "opaque": false
+  },
+  {
+   "id": "icon_heart",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "icon_heart/raw/a0",
+   "ledger_ids": [
+    "icon_heart-0271"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Single red heart icon. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49230,
+   "output_sha256": [
+    "4834ecad32743440c8d633b1cee033572aae349b5297de24af79afe32c32db79"
+   ],
+   "file": "icon_heart/icon_heart.png",
+   "size": [
+    24,
+    24
+   ],
+   "raw_size": [
+    24,
+    24
+   ],
+   "colors_used": 5,
+   "opaque": false
+  },
+  {
+   "id": "icon_sword",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "icon_sword/raw/a0",
+   "ledger_ids": [
+    "icon_sword-0273"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Single steel short sword icon, diagonal. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49240,
+   "output_sha256": [
+    "e6bb3f8cd8a596acb9e547c3c400ab774aa8b6443998f6caf757673af2b17947"
+   ],
+   "file": "icon_sword/icon_sword.png",
+   "size": [
+    24,
+    24
+   ],
+   "raw_size": [
+    24,
+    24
+   ],
+   "colors_used": 7,
+   "opaque": false
+  },
+  {
+   "id": "icon_shield",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "icon_shield/raw/a0",
+   "ledger_ids": [
+    "icon_shield-0275"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Single round blue shield with gold rim icon. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49250,
+   "output_sha256": [
+    "5d10175617b3c6debf9548f04b3648752e4e7500fd5e3dbf0880b7f2fafb9420"
+   ],
+   "file": "icon_shield/icon_shield.png",
+   "size": [
+    24,
+    24
+   ],
+   "raw_size": [
+    24,
+    24
+   ],
+   "colors_used": 10,
+   "opaque": false
+  },
+  {
+   "id": "icon_bolt",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "icon_bolt/raw/a0",
+   "ledger_ids": [
+    "icon_bolt-0276"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Single cyan lightning bolt icon. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49260,
+   "output_sha256": [
+    "c689d076dde42392070d91acc480780490dcb4d3a191f0c78c9619ae28557ac9"
+   ],
+   "file": "icon_bolt/icon_bolt.png",
+   "size": [
+    24,
+    24
+   ],
+   "raw_size": [
+    24,
+    24
+   ],
+   "colors_used": 4,
+   "opaque": false
+  },
+  {
+   "id": "icon_bomb",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "icon_bomb/raw/a0",
+   "ledger_ids": [
+    "icon_bomb-0277"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Single round black bomb with a lit orange fuse icon. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49270,
+   "output_sha256": [
+    "2259f18a138e1fc3c5ee289a3024b4653370e4ec93b554a6f97e5c0d48ef1af4"
+   ],
+   "file": "icon_bomb/icon_bomb.png",
+   "size": [
+    24,
+    24
+   ],
+   "raw_size": [
+    24,
+    24
+   ],
+   "colors_used": 6,
+   "opaque": false
+  },
+  {
+   "id": "icon_skull",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "icon_skull/raw/a0",
+   "ledger_ids": [
+    "icon_skull-0278"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Single horned boss skull icon. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49280,
+   "output_sha256": [
+    "f73e635dc79d069e0d7e5cef5d0e70a55f9052d5807decfe344922487532c8cd"
+   ],
+   "file": "icon_skull/icon_skull.png",
+   "size": [
+    24,
+    24
+   ],
+   "raw_size": [
+    24,
+    24
+   ],
+   "colors_used": 8,
+   "opaque": false
+  },
+  {
+   "id": "icon_xp",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "icon_xp/raw/a0",
+   "ledger_ids": [
+    "icon_xp-0281"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Single glowing green experience gem icon. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49290,
+   "output_sha256": [
+    "99a571cc3f6349f5707a061c5b0a1db155e8bb553a67b2f4757a7bd986f29092"
+   ],
+   "file": "icon_xp/icon_xp.png",
+   "size": [
+    24,
+    24
+   ],
+   "raw_size": [
+    24,
+    24
+   ],
+   "colors_used": 6,
+   "opaque": false
+  },
+  {
+   "id": "icon_anvil",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "icon_anvil/raw/a0",
+   "ledger_ids": [
+    "icon_anvil-0279"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Single iron anvil with a hammer icon. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49300,
+   "output_sha256": [
+    "0820b32e44d48e41bcbfe81805ad5a686df264ec045ce738db463516b908fdb1"
+   ],
+   "file": "icon_anvil/icon_anvil.png",
+   "size": [
+    24,
+    24
+   ],
+   "raw_size": [
+    24,
+    24
+   ],
+   "colors_used": 6,
+   "opaque": false
+  },
+  {
+   "id": "icon_talent",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "icon_talent/raw/a0",
+   "ledger_ids": [
+    "icon_talent-0280"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Single glowing blue rune stone icon. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49310,
+   "output_sha256": [
+    "ef98105059a5278aad8422fa13fd73361f5de055cda956fd0f05f7b0282d673c"
+   ],
+   "file": "icon_talent/icon_talent.png",
+   "size": [
+    24,
+    24
+   ],
+   "raw_size": [
+    24,
+    24
+   ],
+   "colors_used": 7,
+   "opaque": false
+  },
+  {
+   "id": "icon_lock",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "icon_lock/raw/a0",
+   "ledger_ids": [
+    "icon_lock-0282"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Single closed iron padlock icon. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49320,
+   "output_sha256": [
+    "952443a83d4d826df81147f369520f723bc636ad0225232fa15795e88fc5339c"
+   ],
+   "file": "icon_lock/icon_lock.png",
+   "size": [
+    24,
+    24
+   ],
+   "raw_size": [
+    24,
+    24
+   ],
+   "colors_used": 6,
+   "opaque": false
+  },
+  {
+   "id": "icon_pause",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "icon_pause/raw/a0",
+   "ledger_ids": [
+    "icon_pause-0283"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Pause icon: two thick vertical cream bars on a round dark wooden button. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49330,
+   "output_sha256": [
+    "39b925d693cc0ac31b12dbffe3febf89241438290345ccb21ba9a3780f0c09df"
+   ],
+   "file": "icon_pause/icon_pause.png",
+   "size": [
+    24,
+    24
+   ],
+   "raw_size": [
+    24,
+    24
+   ],
+   "colors_used": 7,
+   "opaque": false
+  },
+  {
+   "id": "icon_clock",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "icon_clock/raw/a0",
+   "ledger_ids": [
+    "icon_clock-0284"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Single brass hourglass icon with sand. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49340,
+   "output_sha256": [
+    "6c75b0068a50a780001e18d8d0b1decb58a86a89cc832d6c68e1c1ca36450365"
+   ],
+   "file": "icon_clock/icon_clock.png",
+   "size": [
+    24,
+    24
+   ],
+   "raw_size": [
+    24,
+    24
+   ],
+   "colors_used": 11,
+   "opaque": false
+  },
+  {
+   "id": "icon_tavern",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "icon_tavern/raw/a0",
+   "ledger_ids": [
+    "icon_tavern-0286"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Single wooden beer mug with foam icon. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49350,
+   "output_sha256": [
+    "7a80dd7e3938a9436e25539f88dcd04f47629d04732fdb2354ed6246f14b2792"
+   ],
+   "file": "icon_tavern/icon_tavern.png",
+   "size": [
+    24,
+    24
+   ],
+   "raw_size": [
+    24,
+    24
+   ],
+   "colors_used": 8,
+   "opaque": false
+  },
+  {
+   "id": "icon_chest",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "icon_chest/raw/a0",
+   "ledger_ids": [
+    "icon_chest-0285"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Single small wooden treasure chest with gold bands icon. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 49360,
+   "output_sha256": [
+    "65e3ce1395b1c6c19a9a869629c96dc9f91169fa3b7c293a483b061ce59277af"
+   ],
+   "file": "icon_chest/icon_chest.png",
+   "size": [
+    24,
+    24
+   ],
+   "raw_size": [
+    24,
+    24
+   ],
+   "colors_used": 6,
+   "opaque": false
+  }
+ ]
+}

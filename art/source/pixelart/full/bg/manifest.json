@@ -1,0 +1,131 @@
+{
+ "schema": 1,
+ "kind": "kestrel.pixel_props",
+ "card": "KES-C-36",
+ "group": "backgrounds",
+ "grain_decision": "Q-35",
+ "palette": {
+  "name": "kestrel32",
+  "colors": [
+   "#140c1c",
+   "#3b2d3f",
+   "#6b5a6e",
+   "#a89aa6",
+   "#f2ece4",
+   "#5a2e1e",
+   "#8c4a2c",
+   "#c77b45",
+   "#eab486",
+   "#ffe0b8",
+   "#6e1a26",
+   "#b4283a",
+   "#e8503c",
+   "#ff9070",
+   "#e07a1c",
+   "#f5b331",
+   "#fff07a",
+   "#c8962e",
+   "#1e3a2a",
+   "#2f6b3a",
+   "#5aa83c",
+   "#a8dc54",
+   "#1a4a5a",
+   "#2a8a8a",
+   "#5ee0d0",
+   "#1c2a6e",
+   "#2e52b8",
+   "#5a8ae8",
+   "#a0c8ff",
+   "#4a2468",
+   "#8a4ab8",
+   "#d68ae0"
+  ]
+ },
+ "alpha_cut": 128,
+ "display_scale": 3,
+ "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+ "note": "pixen 240x428 opaque (pixen sizes must be divisible by 4), cropped to 240x427 and shown x3 (720x1281 covers the 720x1280 view)",
+ "items": [
+  {
+   "id": "pine_01",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "pine_01/raw/a0",
+   "ledger_ids": [
+    "pine_01-0041"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Top-down battle map: a wide sandy dirt road leading out of a goblin camp in a pine forest. Open trampled earth in the middle with grass tufts and small stones; pine trees, bushes and a broken wooden palisade only along the left and right edges. Empty ground, no characters. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 48100,
+   "output_sha256": [
+    "5af5dedb870630c461f27dc390c5341145324153c87938fa6ce9a7df2c07a606"
+   ],
+   "file": "pine_01/pine_01.png",
+   "size": [
+    240,
+    427
+   ],
+   "raw_size": [
+    240,
+    428
+   ],
+   "colors_used": 12,
+   "opaque": true
+  },
+  {
+   "id": "pine_02",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "pine_02/raw/a0",
+   "ledger_ids": [
+    "pine_02-0266"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Top-down battle map: a forest crossroads of packed brown earth, broken wooden barricades and dropped red shields along the edges, pine trees at the sides, open empty ground in the middle. No characters. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 48200,
+   "output_sha256": [
+    "d44b7524cc925c2f983411a33e2a4dcf608d31a1cac055842ccb13f12208ca4b"
+   ],
+   "file": "pine_02/pine_02.png",
+   "size": [
+    240,
+    427
+   ],
+   "raw_size": [
+    240,
+    428
+   ],
+   "colors_used": 10,
+   "opaque": true
+  },
+  {
+   "id": "pine_03",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "pine_03/raw/a0",
+   "ledger_ids": [
+    "pine_03-0263"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Top-down battle map: the courtyard in front of a pine-log fortress; the dark log wall with a big wooden gate across the top edge, torches beside the gate, packed earth and grey flagstones in the middle, pine trees at the lower sides. Empty courtyard, no characters. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+   "seed": 48300,
+   "output_sha256": [
+    "7f303c8f8b98e4710aa23e909be6f845a936fcbc48d6ce41d30abaf50871ed04"
+   ],
+   "file": "pine_03/pine_03.png",
+   "size": [
+    240,
+    427
+   ],
+   "raw_size": [
+    240,
+    428
+   ],
+   "colors_used": 13,
+   "opaque": true
+  }
+ ]
+}

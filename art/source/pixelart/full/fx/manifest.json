@@ -1,0 +1,1194 @@
+{
+ "schema": 1,
+ "kind": "kestrel.pixel_props",
+ "card": "KES-C-36",
+ "group": "fx",
+ "grain_decision": "Q-35",
+ "palette": {
+  "name": "kestrel32",
+  "colors": [
+   "#140c1c",
+   "#3b2d3f",
+   "#6b5a6e",
+   "#a89aa6",
+   "#f2ece4",
+   "#5a2e1e",
+   "#8c4a2c",
+   "#c77b45",
+   "#eab486",
+   "#ffe0b8",
+   "#6e1a26",
+   "#b4283a",
+   "#e8503c",
+   "#ff9070",
+   "#e07a1c",
+   "#f5b331",
+   "#fff07a",
+   "#c8962e",
+   "#1e3a2a",
+   "#2f6b3a",
+   "#5aa83c",
+   "#a8dc54",
+   "#1a4a5a",
+   "#2a8a8a",
+   "#5ee0d0",
+   "#1c2a6e",
+   "#2e52b8",
+   "#5a8ae8",
+   "#a0c8ff",
+   "#4a2468",
+   "#8a4ab8",
+   "#d68ae0"
+  ]
+ },
+ "alpha_cut": 128,
+ "display_scale": 3,
+ "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+ "note": "POST /vfx lite (1 generation for a new effect up to 128 px, never more than 2x the quote); spritesheet PNG + JSON downloaded, then palette and alpha cut like the sprites",
+ "items": [
+  {
+   "id": "hit_slash",
+   "take": 1,
+   "redo_reason": "太小太散，看不清",
+   "raw_dir": "hit_slash/raw/a1",
+   "ledger_ids": [
+    "hit_slash-0324"
+   ],
+   "rejected_ledger_ids": [
+    "hit_slash-0042"
+   ],
+   "cost_usd": 0.016,
+   "prompt": "A big bold white and yellow crescent slash arc sweeping across the whole canvas, then breaking into sparks. About 32x32 pixels. Old-school chunky low-resolution pixel art game effect: bold and easy to read, filling most of the canvas, thick 2-pixel strokes, crisp single pixels, few colours, no anti-aliasing, no soft glow, transparent background.",
+   "seed": null,
+   "output_sha256": [
+    "4eaa7c3b14feccc503c5828feb9563c7555e7ead7b6c11b3cf98b5b6cd8159e6",
+    "ca8b3e9e8899d8e8e0318994b830ec2c7b3b686cc42ae3aafa6d1d32f0fb6138"
+   ],
+   "frames": [
+    "hit_slash/frames/hit_slash_01.png",
+    "hit_slash/frames/hit_slash_02.png",
+    "hit_slash/frames/hit_slash_03.png",
+    "hit_slash/frames/hit_slash_04.png",
+    "hit_slash/frames/hit_slash_05.png",
+    "hit_slash/frames/hit_slash_06.png",
+    "hit_slash/frames/hit_slash_07.png",
+    "hit_slash/frames/hit_slash_08.png"
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "fps": 12,
+   "loop": false,
+   "anchor": {
+    "x": 16,
+    "y": 16,
+    "kind": "origin"
+   },
+   "durations_ms": [
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83
+   ],
+   "dropped_empty_tail": 1,
+   "effect_id": "926dfe75-4778-486c-9922-b2351bca2e4d",
+   "message": "A 32x32 one-shot: a thick white-and-yellow crescent slash sweeps across the top of the canvas, then breaks into a cluster of yellow and white sparks that drift down and fade. It has hard pixel edges, no glow, and a transparent background. The slash spans about 23 of the 32 pixels, so it doesn't reach the full width you asked for, and it touches the top edge at its peak. To widen it, raise the radius or sweep sliders; to scale the whole thing down a little, lower the size.",
+   "colors_used": 4
+  },
+  {
+   "id": "hit_impact",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "hit_impact/raw/a0",
+   "ledger_ids": [
+    "hit_impact-0292"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "A small round impact burst, white core with orange sparks flying out. About 32x32 pixels. Old-school chunky low-resolution pixel art game effect: bold and easy to read, filling most of the canvas, thick 2-pixel strokes, crisp single pixels, few colours, no anti-aliasing, no soft glow, transparent background.",
+   "seed": null,
+   "output_sha256": [
+    "6deba984292b2697565158ba543168030455e61b0e56ffe4aa28838a10382041",
+    "ce380d7da9213785d11d218eb4d28134198dd2e0c87c9cad5e310983ec9d881e"
+   ],
+   "frames": [
+    "hit_impact/frames/hit_impact_01.png",
+    "hit_impact/frames/hit_impact_02.png",
+    "hit_impact/frames/hit_impact_03.png",
+    "hit_impact/frames/hit_impact_04.png",
+    "hit_impact/frames/hit_impact_05.png",
+    "hit_impact/frames/hit_impact_06.png",
+    "hit_impact/frames/hit_impact_07.png"
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "fps": 14,
+   "loop": false,
+   "anchor": {
+    "x": 16,
+    "y": 16,
+    "kind": "origin"
+   },
+   "durations_ms": [
+    71,
+    71,
+    71,
+    71,
+    71,
+    71,
+    71
+   ],
+   "dropped_empty_tail": 0,
+   "effect_id": "f0992f80-7f04-49b7-aef8-7e440982a139",
+   "message": "A 32x32 impact burst: a hard white core with eight orange rays and orange sparks flung out, on a transparent background, in four flat colours with no glow or anti-aliasing. It plays once over about half a second, flashing at the start and fading out. Try the spark speed or count sliders to make the spray denser; keep the speed low so the sparks stay inside the canvas.",
+   "colors_used": 4
+  },
+  {
+   "id": "hit_crit",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "hit_crit/raw/a0",
+   "ledger_ids": [
+    "hit_crit-0293"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "A big star-shaped critical hit flash, yellow and white. About 48x48 pixels. Old-school chunky low-resolution pixel art game effect: bold and easy to read, filling most of the canvas, thick 2-pixel strokes, crisp single pixels, few colours, no anti-aliasing, no soft glow, transparent background.",
+   "seed": null,
+   "output_sha256": [
+    "ff1a5f299833daa24211b1a8fe8bb5e1c87ea5e197c3c5aa48104a656d03fe9b",
+    "81b3bb1900ec0c909f23856b408cba0a487d224d1213b7897da1f4aa4fa7c5ad"
+   ],
+   "frames": [
+    "hit_crit/frames/hit_crit_01.png",
+    "hit_crit/frames/hit_crit_02.png",
+    "hit_crit/frames/hit_crit_03.png",
+    "hit_crit/frames/hit_crit_04.png",
+    "hit_crit/frames/hit_crit_05.png"
+   ],
+   "size": [
+    48,
+    48
+   ],
+   "fps": 12,
+   "loop": false,
+   "anchor": {
+    "x": 24,
+    "y": 24,
+    "kind": "origin"
+   },
+   "durations_ms": [
+    83,
+    83,
+    83,
+    83,
+    83
+   ],
+   "dropped_empty_tail": 1,
+   "effect_id": "c239b922-c89b-4e53-808b-bd7dc1f21764",
+   "message": "A 48x48 yellow and white crit flash: a bright four-point star of thick 3-pixel rays (long ones up and across, shorter diagonals) with a hard white core, bursting out on the first frames and shrinking away by the end. Transparent background, hard edges, no glow. Try the Frames or the ray length if you want it bigger or shorter; the fade is already baked in.",
+   "colors_used": 4
+  },
+  {
+   "id": "shield_spin",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "shield_spin/raw/a0",
+   "ledger_ids": [
+    "shield_spin-0295"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.016,
+   "prompt": "A round blue shield with a gold rim spinning fast in place, looping. About 32x32 pixels. Old-school chunky low-resolution pixel art game effect: bold and easy to read, filling most of the canvas, thick 2-pixel strokes, crisp single pixels, few colours, no anti-aliasing, no soft glow, transparent background.",
+   "seed": null,
+   "output_sha256": [
+    "0aebd64667574c2704f7bbac7e38535a1251efb05b0927b5411c8e9ba56230ea",
+    "be4bbd5d2672bf9b14ce5a5c7575c01ea5b542b9a715192233764f88a69616d4"
+   ],
+   "frames": [
+    "shield_spin/frames/shield_spin_01.png",
+    "shield_spin/frames/shield_spin_02.png",
+    "shield_spin/frames/shield_spin_03.png",
+    "shield_spin/frames/shield_spin_04.png",
+    "shield_spin/frames/shield_spin_05.png",
+    "shield_spin/frames/shield_spin_06.png",
+    "shield_spin/frames/shield_spin_07.png",
+    "shield_spin/frames/shield_spin_08.png"
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "fps": 12,
+   "loop": true,
+   "anchor": {
+    "x": 16,
+    "y": 16,
+    "kind": "origin"
+   },
+   "durations_ms": [
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83
+   ],
+   "dropped_empty_tail": 0,
+   "effect_id": "31692f8b-8faf-4edb-820c-7f954b453761",
+   "message": "A 32x32 round blue shield with a 2-pixel gold rim, spinning in place as a seamless 8-frame loop (it turns edge-on and back). Flat blue with no glow, no anti-aliasing, transparent background. I left out a sparkle because it cluttered the shield at this size; the spin speed is set by the frame rate (12 fps).",
+   "colors_used": 5
+  },
+  {
+   "id": "guard_bubble",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "guard_bubble/raw/a0",
+   "ledger_ids": [
+    "guard_bubble-0294"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "A pale blue protective shield bubble shimmering in place, looping. About 48x48 pixels. Old-school chunky low-resolution pixel art game effect: bold and easy to read, filling most of the canvas, thick 2-pixel strokes, crisp single pixels, few colours, no anti-aliasing, no soft glow, transparent background.",
+   "seed": null,
+   "output_sha256": [
+    "484ff473b8ef3ceb72e3930e382697461a6f3ac5b6f48985b6e9f70a211a9329",
+    "f6e57eaaf4aebd15272b8afc2afeb32eb625e82ae3df736c87e795d3cab8f443"
+   ],
+   "frames": [
+    "guard_bubble/frames/guard_bubble_01.png",
+    "guard_bubble/frames/guard_bubble_02.png",
+    "guard_bubble/frames/guard_bubble_03.png",
+    "guard_bubble/frames/guard_bubble_04.png",
+    "guard_bubble/frames/guard_bubble_05.png",
+    "guard_bubble/frames/guard_bubble_06.png",
+    "guard_bubble/frames/guard_bubble_07.png",
+    "guard_bubble/frames/guard_bubble_08.png"
+   ],
+   "size": [
+    48,
+    48
+   ],
+   "fps": 10,
+   "loop": true,
+   "anchor": {
+    "x": 24,
+    "y": 24,
+    "kind": "origin"
+   },
+   "durations_ms": [
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100
+   ],
+   "dropped_empty_tail": 0,
+   "effect_id": "5f432f8d-7a9a-41a8-a6a0-4cff83bff309",
+   "message": "A 48x48 pale blue shield bubble: a bold 2-pixel rim with a thin inner ring and a faint blue tint inside, looping over 8 frames at 10 fps. The rim brightens and dims as it shimmers, and three small sparkle glints orbit it. Try the rim brightness and the glint count if you want more or less shimmer.",
+   "colors_used": 3
+  },
+  {
+   "id": "bomb_blast",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "bomb_blast/raw/a0",
+   "ledger_ids": [
+    "bomb_blast-0296"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "An orange and red explosion with black smoke puffs. About 64x64 pixels. Old-school chunky low-resolution pixel art game effect: bold and easy to read, filling most of the canvas, thick 2-pixel strokes, crisp single pixels, few colours, no anti-aliasing, no soft glow, transparent background.",
+   "seed": null,
+   "output_sha256": [
+    "c1ee0b16069ba46f0bad5d26edadd0d0b644859d7b02312025cbe37f4ce7dafc",
+    "7fd4b8179735e6bee78447c5d41d054bcc9d1c20ece96f32fdb59dd7d4f4bf87"
+   ],
+   "frames": [
+    "bomb_blast/frames/bomb_blast_01.png",
+    "bomb_blast/frames/bomb_blast_02.png",
+    "bomb_blast/frames/bomb_blast_03.png",
+    "bomb_blast/frames/bomb_blast_04.png",
+    "bomb_blast/frames/bomb_blast_05.png",
+    "bomb_blast/frames/bomb_blast_06.png",
+    "bomb_blast/frames/bomb_blast_07.png",
+    "bomb_blast/frames/bomb_blast_08.png",
+    "bomb_blast/frames/bomb_blast_09.png",
+    "bomb_blast/frames/bomb_blast_10.png",
+    "bomb_blast/frames/bomb_blast_11.png"
+   ],
+   "size": [
+    64,
+    64
+   ],
+   "fps": 12,
+   "loop": false,
+   "anchor": {
+    "x": 30,
+    "y": 37,
+    "kind": "origin"
+   },
+   "durations_ms": [
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83
+   ],
+   "dropped_empty_tail": 1,
+   "effect_id": "8ca5a8fa-73d0-41b8-ae72-535ebba966e7",
+   "message": "A 64x64 chunky one-shot explosion: a white-hot flash that turns into orange and red fireballs, then dark grey smoke puffs that break apart and fade on the last frames. The colours are limited to four per material, with hard edges and no glow or dithering. Try the Colour and Throw sliders for the fire, and Smoke for how much smoke shows.",
+   "colors_used": 6
+  },
+  {
+   "id": "fuse_spark",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "fuse_spark/raw/a0",
+   "ledger_ids": [
+    "fuse_spark-0298"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.016,
+   "prompt": "A tiny sputtering orange fuse spark, looping. About 24x24 pixels. Old-school chunky low-resolution pixel art game effect: bold and easy to read, filling most of the canvas, thick 2-pixel strokes, crisp single pixels, few colours, no anti-aliasing, no soft glow, transparent background.",
+   "seed": null,
+   "output_sha256": [
+    "31919054aa4356f9bbce2aba5fd61f3a6a16726c6a60e18921a336c7a8c07ce3",
+    "448e752cfb20668e3bb36a39f135895a8f993feee839281034299a6ec9061110"
+   ],
+   "frames": [
+    "fuse_spark/frames/fuse_spark_01.png",
+    "fuse_spark/frames/fuse_spark_02.png",
+    "fuse_spark/frames/fuse_spark_03.png",
+    "fuse_spark/frames/fuse_spark_04.png",
+    "fuse_spark/frames/fuse_spark_05.png",
+    "fuse_spark/frames/fuse_spark_06.png",
+    "fuse_spark/frames/fuse_spark_07.png",
+    "fuse_spark/frames/fuse_spark_08.png"
+   ],
+   "size": [
+    24,
+    24
+   ],
+   "fps": 10,
+   "loop": true,
+   "anchor": {
+    "x": 12,
+    "y": 10,
+    "kind": "origin"
+   },
+   "durations_ms": [
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100
+   ],
+   "dropped_empty_tail": 0,
+   "effect_id": "f638b704-bde7-42fc-8a4f-92e626991c89",
+   "message": "A looping 24x24 fuse spark: a hard-edged orange-to-yellow core that pulses, with small chunky 2-pixel sparks flicking up and falling off, on a transparent background with four colours and no glow. Try the Spread and Gravity sliders to make the sparks fly wider or drop faster.",
+   "colors_used": 4
+  },
+  {
+   "id": "arc_bolt",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "arc_bolt/raw/a0",
+   "ledger_ids": [
+    "arc_bolt-0297"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "A cyan electric lightning bolt zapping horizontally from left to right. About 64x64 pixels. Old-school chunky low-resolution pixel art game effect: bold and easy to read, filling most of the canvas, thick 2-pixel strokes, crisp single pixels, few colours, no anti-aliasing, no soft glow, transparent background.",
+   "seed": null,
+   "output_sha256": [
+    "777833dd808ea8f557c4ed86cde6d91e4f94afa22516e204c11da99ab2a82a3d",
+    "f8bc35995c68bda3ebd5a973cc142f895c7236db714011d53de5ab94d98790d0"
+   ],
+   "frames": [
+    "arc_bolt/frames/arc_bolt_01.png",
+    "arc_bolt/frames/arc_bolt_02.png",
+    "arc_bolt/frames/arc_bolt_03.png",
+    "arc_bolt/frames/arc_bolt_04.png",
+    "arc_bolt/frames/arc_bolt_05.png",
+    "arc_bolt/frames/arc_bolt_06.png",
+    "arc_bolt/frames/arc_bolt_07.png",
+    "arc_bolt/frames/arc_bolt_08.png"
+   ],
+   "size": [
+    64,
+    64
+   ],
+   "fps": 12,
+   "loop": true,
+   "anchor": {
+    "x": 32,
+    "y": 32,
+    "kind": "origin"
+   },
+   "durations_ms": [
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83
+   ],
+   "dropped_empty_tail": 0,
+   "effect_id": "6f1de7b4-139e-463d-8cea-e799852f9a3a",
+   "message": "A 64x64 cyan lightning bolt that zaps left to right, flickering through 8 looping frames with a jagged, crisp-pixel shape, no glow and a transparent background. It spans most of the width and now stays inside the canvas. The flicker slider is the one to try if you want it calmer or busier.",
+   "colors_used": 2
+  },
+  {
+   "id": "arc_spark",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "arc_spark/raw/a0",
+   "ledger_ids": [
+    "arc_spark-0299"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "A small yellow and cyan electric spark burst. About 32x32 pixels. Old-school chunky low-resolution pixel art game effect: bold and easy to read, filling most of the canvas, thick 2-pixel strokes, crisp single pixels, few colours, no anti-aliasing, no soft glow, transparent background.",
+   "seed": null,
+   "output_sha256": [
+    "7ec133b5d200330d4565be842f186dddb5bde0eb2e0fb9c1dcbad09732cc6f67",
+    "3424a0f8a36afb6a624ab49e37c82e61f7609b33eb288eb5d8b08d41de750c91"
+   ],
+   "frames": [
+    "arc_spark/frames/arc_spark_01.png",
+    "arc_spark/frames/arc_spark_02.png",
+    "arc_spark/frames/arc_spark_03.png",
+    "arc_spark/frames/arc_spark_04.png",
+    "arc_spark/frames/arc_spark_05.png",
+    "arc_spark/frames/arc_spark_06.png",
+    "arc_spark/frames/arc_spark_07.png",
+    "arc_spark/frames/arc_spark_08.png"
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "fps": 14,
+   "loop": false,
+   "anchor": {
+    "x": 16,
+    "y": 16,
+    "kind": "origin"
+   },
+   "durations_ms": [
+    71,
+    71,
+    71,
+    71,
+    71,
+    71,
+    71,
+    71
+   ],
+   "dropped_empty_tail": 0,
+   "effect_id": "90d69cb0-9463-490a-a5ec-11d848d5e61f",
+   "message": "A 32x32 electric spark burst: cyan forked bolts crackle out from the centre over yellow starburst rays, with small cyan and yellow sparks flung off, then it fades into a few specks by the last frame. It uses a hard-edged, few-colour palette with no glow, no outline and a transparent background. To tune it, try the Spark count and Bolt length sliders, or set the rays' length for a bigger or smaller burst.",
+   "colors_used": 5
+  },
+  {
+   "id": "hammer_strike",
+   "take": 1,
+   "redo_reason": "只有一条细线",
+   "raw_dir": "hammer_strike/raw/a1",
+   "ledger_ids": [
+    "hammer_strike-0325"
+   ],
+   "rejected_ledger_ids": [
+    "hammer_strike-0303"
+   ],
+   "cost_usd": 0.023133,
+   "prompt": "A thick turquoise lightning bolt striking down from the top into the ground, with a big bright turquoise and white impact flash burst at the bottom. About 64x64 pixels. Old-school chunky low-resolution pixel art game effect: bold and easy to read, filling most of the canvas, thick 2-pixel strokes, crisp single pixels, few colours, no anti-aliasing, no soft glow, transparent background.",
+   "seed": null,
+   "output_sha256": [
+    "050db4fb6c6909773ae989562c28abf878ff3e5ef10fb1cde325580d93bac0b6",
+    "80c4fbe5dc39a9d755bdfc6dd35f7070354f2af034fc05887a34990f827a3e86"
+   ],
+   "frames": [
+    "hammer_strike/frames/hammer_strike_01.png",
+    "hammer_strike/frames/hammer_strike_02.png",
+    "hammer_strike/frames/hammer_strike_03.png",
+    "hammer_strike/frames/hammer_strike_04.png",
+    "hammer_strike/frames/hammer_strike_05.png",
+    "hammer_strike/frames/hammer_strike_06.png",
+    "hammer_strike/frames/hammer_strike_07.png"
+   ],
+   "size": [
+    64,
+    64
+   ],
+   "fps": 12,
+   "loop": false,
+   "anchor": {
+    "x": 32,
+    "y": 32,
+    "kind": "origin"
+   },
+   "durations_ms": [
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83
+   ],
+   "dropped_empty_tail": 1,
+   "effect_id": "b2c6d6f9-93a2-48cc-850d-cb8b9b529e12",
+   "message": "A 64x64 chunky turquoise lightning bolt strikes down from the top into a bright white-and-turquoise impact burst with rays and sparks, a one-shot of 8 frames (about 0.7 s) on a transparent background. It uses four colours with hard edges and no outline or glow, and the bolt now starts a few pixels inside the top edge so nothing is cut off. If you want the bolt thicker or the impact bigger, I can adjust those.",
+   "colors_used": 4
+  },
+  {
+   "id": "aftershock_ring",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "aftershock_ring/raw/a0",
+   "ledger_ids": [
+    "aftershock_ring-0300"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "An expanding turquoise electric ring on the ground. About 64x64 pixels. Old-school chunky low-resolution pixel art game effect: bold and easy to read, filling most of the canvas, thick 2-pixel strokes, crisp single pixels, few colours, no anti-aliasing, no soft glow, transparent background.",
+   "seed": null,
+   "output_sha256": [
+    "2efb50342a1289fc3632493b6d5ab2d267bd070e43d8159ed24af18def082656",
+    "4966bb80a273fd1bc88016a415aec2839f58eff8abc3d49bdff890be201adc05"
+   ],
+   "frames": [
+    "aftershock_ring/frames/aftershock_ring_01.png",
+    "aftershock_ring/frames/aftershock_ring_02.png",
+    "aftershock_ring/frames/aftershock_ring_03.png",
+    "aftershock_ring/frames/aftershock_ring_04.png",
+    "aftershock_ring/frames/aftershock_ring_05.png",
+    "aftershock_ring/frames/aftershock_ring_06.png",
+    "aftershock_ring/frames/aftershock_ring_07.png",
+    "aftershock_ring/frames/aftershock_ring_08.png"
+   ],
+   "size": [
+    64,
+    64
+   ],
+   "fps": 12,
+   "loop": false,
+   "anchor": {
+    "x": 32,
+    "y": 32,
+    "kind": "origin"
+   },
+   "durations_ms": [
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83
+   ],
+   "dropped_empty_tail": 0,
+   "effect_id": "b53cac46-bb4d-45d4-929c-182d487d7d47",
+   "message": "An expanding turquoise electric ring on the ground, 64x64 with a transparent background, one shot over about 0.7 s. It grows from a small ring to a wide 2-pixel stroke with a thin inner ring chasing it and a few sparkle pixels flicking off the edge in the first frames. The ring is drawn flat on the ground (camera tilt 0.5), so its width is about 2:1 against its height; the Detail slider adds texture and the camera tilt slider changes how flat it lies.",
+   "colors_used": 2
+  },
+  {
+   "id": "freeze_burst",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "freeze_burst/raw/a0",
+   "ledger_ids": [
+    "freeze_burst-0301"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008318,
+   "prompt": "Ice shards bursting outward, light blue and white. About 48x48 pixels. Old-school chunky low-resolution pixel art game effect: bold and easy to read, filling most of the canvas, thick 2-pixel strokes, crisp single pixels, few colours, no anti-aliasing, no soft glow, transparent background.",
+   "seed": null,
+   "output_sha256": [
+    "9720c91d0c595d3c2f23e9f0df83ed6e4c6a75c79648c5529b25d223bac0b527",
+    "f5c1f52d01ed8b3ff9596584228d04282422883fb96481ce1714f4044a29ac35"
+   ],
+   "frames": [
+    "freeze_burst/frames/freeze_burst_01.png",
+    "freeze_burst/frames/freeze_burst_02.png",
+    "freeze_burst/frames/freeze_burst_03.png",
+    "freeze_burst/frames/freeze_burst_04.png",
+    "freeze_burst/frames/freeze_burst_05.png",
+    "freeze_burst/frames/freeze_burst_06.png",
+    "freeze_burst/frames/freeze_burst_07.png",
+    "freeze_burst/frames/freeze_burst_08.png",
+    "freeze_burst/frames/freeze_burst_09.png"
+   ],
+   "size": [
+    48,
+    48
+   ],
+   "fps": 12,
+   "loop": false,
+   "anchor": {
+    "x": 24,
+    "y": 24,
+    "kind": "origin"
+   },
+   "durations_ms": [
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83
+   ],
+   "dropped_empty_tail": 1,
+   "effect_id": "e83656fc-fe1d-4f71-8e4d-14ffa4dbd550",
+   "message": "A 48x48 burst: a hard white-blue starburst flash, then 16 chunky ice shards and 8 larger chunks flying outward and tumbling down over about 0.8 seconds, on a transparent background with no glow or outline. To tune it, try the shard count and speed sliders in the layer settings; the burst is one-shot, so it plays once.",
+   "colors_used": 3
+  },
+  {
+   "id": "burn",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "burn/raw/a0",
+   "ledger_ids": [
+    "burn-0302"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Small flickering orange and yellow flames, looping. About 32x32 pixels. Old-school chunky low-resolution pixel art game effect: bold and easy to read, filling most of the canvas, thick 2-pixel strokes, crisp single pixels, few colours, no anti-aliasing, no soft glow, transparent background.",
+   "seed": null,
+   "output_sha256": [
+    "b2f13526639ea495c767480d68f3a0bc7bd519f5f1dc19ac79314e48967a033a",
+    "5499c6ae40844fe1f784035ff318a601de6b0144e3baaa43ee045ce407ae7ac8"
+   ],
+   "frames": [
+    "burn/frames/burn_01.png",
+    "burn/frames/burn_02.png",
+    "burn/frames/burn_03.png",
+    "burn/frames/burn_04.png",
+    "burn/frames/burn_05.png",
+    "burn/frames/burn_06.png",
+    "burn/frames/burn_07.png",
+    "burn/frames/burn_08.png"
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "fps": 10,
+   "loop": true,
+   "anchor": {
+    "x": 16,
+    "y": 30,
+    "kind": "origin"
+   },
+   "durations_ms": [
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100
+   ],
+   "dropped_empty_tail": 0,
+   "effect_id": "fe433f03-c158-46ae-a78a-8f88662fe60f",
+   "message": "A looping 32x32 pixel flame in four colours (deep red-orange edges, orange, yellow, pale yellow core), with no outline, no glow and a transparent background. It flickers and sways over 8 frames at 10 fps. Try the Height or Tongues sliders to make it taller or fuller.",
+   "colors_used": 4
+  },
+  {
+   "id": "poison_cloud",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "poison_cloud/raw/a0",
+   "ledger_ids": [
+    "poison_cloud-0309"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008812,
+   "prompt": "A small bubbling green poison cloud, looping. About 48x48 pixels. Old-school chunky low-resolution pixel art game effect: bold and easy to read, filling most of the canvas, thick 2-pixel strokes, crisp single pixels, few colours, no anti-aliasing, no soft glow, transparent background.",
+   "seed": null,
+   "output_sha256": [
+    "1bf7030f7541cfd01910cf59626bb2aacccf58c42eac19f3b87f85f71ff285a9",
+    "15e124dd8d205925af3f9e5fa9286d8e5ae680f84175f829b14c092f97cd04ae"
+   ],
+   "frames": [
+    "poison_cloud/frames/poison_cloud_01.png",
+    "poison_cloud/frames/poison_cloud_02.png",
+    "poison_cloud/frames/poison_cloud_03.png",
+    "poison_cloud/frames/poison_cloud_04.png",
+    "poison_cloud/frames/poison_cloud_05.png",
+    "poison_cloud/frames/poison_cloud_06.png",
+    "poison_cloud/frames/poison_cloud_07.png",
+    "poison_cloud/frames/poison_cloud_08.png",
+    "poison_cloud/frames/poison_cloud_09.png",
+    "poison_cloud/frames/poison_cloud_10.png",
+    "poison_cloud/frames/poison_cloud_11.png",
+    "poison_cloud/frames/poison_cloud_12.png",
+    "poison_cloud/frames/poison_cloud_13.png",
+    "poison_cloud/frames/poison_cloud_14.png",
+    "poison_cloud/frames/poison_cloud_15.png",
+    "poison_cloud/frames/poison_cloud_16.png",
+    "poison_cloud/frames/poison_cloud_17.png",
+    "poison_cloud/frames/poison_cloud_18.png",
+    "poison_cloud/frames/poison_cloud_19.png",
+    "poison_cloud/frames/poison_cloud_20.png"
+   ],
+   "size": [
+    48,
+    48
+   ],
+   "fps": 12,
+   "loop": true,
+   "anchor": {
+    "x": 24,
+    "y": 24,
+    "kind": "origin"
+   },
+   "durations_ms": [
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83
+   ],
+   "dropped_empty_tail": 0,
+   "effect_id": "9c2ca2b3-fd31-41ff-af85-8b32b39c36e6",
+   "message": "A looping 48x48 green poison cloud: a chunky four-tone green puff with bubbles rising and popping and bright specks on top. It is scaled to sit inside the canvas; the cloud drifts a few pixels as it loops and may come close to the border. The speed, colour, amount and thickness sliders on the page will adjust it.",
+   "colors_used": 4
+  },
+  {
+   "id": "heal_up",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "heal_up/raw/a0",
+   "ledger_ids": [
+    "heal_up-0305"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "Green plus signs and sparkles rising upward. About 32x32 pixels. Old-school chunky low-resolution pixel art game effect: bold and easy to read, filling most of the canvas, thick 2-pixel strokes, crisp single pixels, few colours, no anti-aliasing, no soft glow, transparent background.",
+   "seed": null,
+   "output_sha256": [
+    "e96a49699b784c97a3fe17d5e24aadf33c349b382428f1e749f35ce0ad2a74c2",
+    "e79c0b8ed2449fd6eaf77470ce8db75ff03d3bb531c9ff9a45dc03bdc0152234"
+   ],
+   "frames": [
+    "heal_up/frames/heal_up_01.png",
+    "heal_up/frames/heal_up_02.png",
+    "heal_up/frames/heal_up_03.png",
+    "heal_up/frames/heal_up_04.png",
+    "heal_up/frames/heal_up_05.png",
+    "heal_up/frames/heal_up_06.png",
+    "heal_up/frames/heal_up_07.png",
+    "heal_up/frames/heal_up_08.png",
+    "heal_up/frames/heal_up_09.png",
+    "heal_up/frames/heal_up_10.png",
+    "heal_up/frames/heal_up_11.png",
+    "heal_up/frames/heal_up_12.png",
+    "heal_up/frames/heal_up_13.png",
+    "heal_up/frames/heal_up_14.png",
+    "heal_up/frames/heal_up_15.png",
+    "heal_up/frames/heal_up_16.png"
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "fps": 12,
+   "loop": true,
+   "anchor": {
+    "x": 16,
+    "y": 16,
+    "kind": "origin"
+   },
+   "durations_ms": [
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83
+   ],
+   "dropped_empty_tail": 0,
+   "effect_id": "51cd78f5-9e78-431e-9d56-bef945583ec1",
+   "message": "A 32x32 looping heal effect: green plus signs and pale sparkles drift up from the bottom, with a few-colour green ramp and crisp pixels on a transparent background. Try the Speed or Count sliders to make the rise quicker or busier.",
+   "colors_used": 2
+  },
+  {
+   "id": "level_up",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "level_up/raw/a0",
+   "ledger_ids": [
+    "level_up-0304"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "A golden light pillar rising with sparkles. About 48x48 pixels. Old-school chunky low-resolution pixel art game effect: bold and easy to read, filling most of the canvas, thick 2-pixel strokes, crisp single pixels, few colours, no anti-aliasing, no soft glow, transparent background.",
+   "seed": null,
+   "output_sha256": [
+    "eebdc4c958182875f69c92654ec37f599f49cfec7d60dd630c2ce7539e073623",
+    "d950f52f6312366a2c4ceae5fc9c42d5e19826d6e4a8fdb65023003b2dc4c790"
+   ],
+   "frames": [
+    "level_up/frames/level_up_01.png",
+    "level_up/frames/level_up_02.png",
+    "level_up/frames/level_up_03.png",
+    "level_up/frames/level_up_04.png",
+    "level_up/frames/level_up_05.png",
+    "level_up/frames/level_up_06.png",
+    "level_up/frames/level_up_07.png",
+    "level_up/frames/level_up_08.png"
+   ],
+   "size": [
+    48,
+    48
+   ],
+   "fps": 10,
+   "loop": true,
+   "anchor": {
+    "x": 24,
+    "y": 24,
+    "kind": "origin"
+   },
+   "durations_ms": [
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100
+   ],
+   "dropped_empty_tail": 0,
+   "effect_id": "1897b7e5-138e-437a-b57f-19e154aefbba",
+   "message": "A 48x48 golden light pillar on a transparent background: a bold, chunky column rising from a glowing ring at its base, with gold sparkles drifting up through it on a seamless 8-frame loop. Try the Reroll or the ring's size to vary it; the palette is four golden tones, with no soft glow or anti-aliasing.",
+   "colors_used": 4
+  },
+  {
+   "id": "death_poof",
+   "take": 1,
+   "redo_reason": "像一块石头，不像烟",
+   "raw_dir": "death_poof/raw/a1",
+   "ledger_ids": [
+    "death_poof-0326"
+   ],
+   "rejected_ledger_ids": [
+    "death_poof-0306"
+   ],
+   "cost_usd": 0.022356,
+   "prompt": "A round puff of white and light grey smoke clouds expanding outward and fading away. About 32x32 pixels. Old-school chunky low-resolution pixel art game effect: bold and easy to read, filling most of the canvas, thick 2-pixel strokes, crisp single pixels, few colours, no anti-aliasing, no soft glow, transparent background.",
+   "seed": null,
+   "output_sha256": [
+    "c5397d4e41ad4cdf643fdb510c253d3652e1aebc4ef9e999776dfbcadbd6e0da",
+    "70119016a26d1cade0254f100c4492b0ec972b23cb13ce35355edc24a97a18ea"
+   ],
+   "frames": [
+    "death_poof/frames/death_poof_01.png",
+    "death_poof/frames/death_poof_02.png",
+    "death_poof/frames/death_poof_03.png",
+    "death_poof/frames/death_poof_04.png",
+    "death_poof/frames/death_poof_05.png"
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "fps": 12,
+   "loop": false,
+   "anchor": {
+    "x": 16,
+    "y": 16,
+    "kind": "origin"
+   },
+   "durations_ms": [
+    83,
+    83,
+    83,
+    83,
+    83
+   ],
+   "dropped_empty_tail": 1,
+   "effect_id": "e3c45811-06aa-4036-8eed-a3880bba6f19",
+   "message": "A 32x32 chunky smoke puff: a round white-to-light-grey cloud that starts as a small bright core, swells to about 16 px across, then breaks up and fades over about half a second on a transparent background, with no glow. The Intensity and Size sliders are the ones to try; the last frame is a clean empty end.",
+   "colors_used": 3
+  },
+  {
+   "id": "spawn_portal",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "spawn_portal/raw/a0",
+   "ledger_ids": [
+    "spawn_portal-0308"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "A dark purple swirling portal opening on the ground, then closing. About 48x48 pixels. Old-school chunky low-resolution pixel art game effect: bold and easy to read, filling most of the canvas, thick 2-pixel strokes, crisp single pixels, few colours, no anti-aliasing, no soft glow, transparent background.",
+   "seed": null,
+   "output_sha256": [
+    "cafd816f897653245a37d6afc4c644a85f6d9a64ff6cf34e3cc24d57be83f155",
+    "6ab39cb3b30b0edbac499f481e3ad16522320526c8b83a67e98d2364bc1ec53d"
+   ],
+   "frames": [
+    "spawn_portal/frames/spawn_portal_01.png",
+    "spawn_portal/frames/spawn_portal_02.png",
+    "spawn_portal/frames/spawn_portal_03.png",
+    "spawn_portal/frames/spawn_portal_04.png",
+    "spawn_portal/frames/spawn_portal_05.png",
+    "spawn_portal/frames/spawn_portal_06.png",
+    "spawn_portal/frames/spawn_portal_07.png",
+    "spawn_portal/frames/spawn_portal_08.png",
+    "spawn_portal/frames/spawn_portal_09.png",
+    "spawn_portal/frames/spawn_portal_10.png",
+    "spawn_portal/frames/spawn_portal_11.png",
+    "spawn_portal/frames/spawn_portal_12.png"
+   ],
+   "size": [
+    48,
+    48
+   ],
+   "fps": 12,
+   "loop": false,
+   "anchor": {
+    "x": 24,
+    "y": 24,
+    "kind": "origin"
+   },
+   "durations_ms": [
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83
+   ],
+   "dropped_empty_tail": 0,
+   "effect_id": "4d4d10c9-d04c-4b9c-ad87-cb2bb08f846b",
+   "message": "I made a 48x48 one-shot portal on the ground: it opens from a small dot to a dark purple disc over about 0.4 of the run, holds, then closes back to nothing over 12 frames at 12 fps, with a transparent background and a few hard single-pixel shades. Be aware the swirl is weak at this size: at 1x it reads more as a dark purple disc with a dashed ring than as a clear spiral. If you want more swirl, try the portal's spin or turn count, or ask me for a bolder spiral arm.",
+   "colors_used": 2
+  },
+  {
+   "id": "coin_burst",
+   "take": 1,
+   "redo_reason": "金币太小",
+   "raw_dir": "coin_burst/raw/a1",
+   "ledger_ids": [
+    "coin_burst-0327"
+   ],
+   "rejected_ledger_ids": [
+    "coin_burst-0307"
+   ],
+   "cost_usd": 0.020116,
+   "prompt": "Five big shiny gold coins bursting upward and outward from the centre, spinning, then falling. About 32x32 pixels. Old-school chunky low-resolution pixel art game effect: bold and easy to read, filling most of the canvas, thick 2-pixel strokes, crisp single pixels, few colours, no anti-aliasing, no soft glow, transparent background.",
+   "seed": null,
+   "output_sha256": [
+    "2121e4c60d7761adbe79004f61b7a132b86707e115b5bfd2d7d95275a955b8e8",
+    "91b11fe4d45a1beb028588b3f9d32d277d4bccf846fa330c814c7cfb35713a59"
+   ],
+   "frames": [
+    "coin_burst/frames/coin_burst_01.png",
+    "coin_burst/frames/coin_burst_02.png",
+    "coin_burst/frames/coin_burst_03.png",
+    "coin_burst/frames/coin_burst_04.png",
+    "coin_burst/frames/coin_burst_05.png",
+    "coin_burst/frames/coin_burst_06.png",
+    "coin_burst/frames/coin_burst_07.png"
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "fps": 12,
+   "loop": false,
+   "anchor": {
+    "x": 16,
+    "y": 16,
+    "kind": "origin"
+   },
+   "durations_ms": [
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83
+   ],
+   "dropped_empty_tail": 2,
+   "effect_id": "adf9e291-5fba-47cb-82ed-91a94ab0d1e7",
+   "message": "Five gold coins burst up and out from the centre of a 32x32 transparent canvas, spin, and fall back over about 0.75 seconds, then the effect ends. The coins are small pixel discs in four gold shades with no glow or anti-aliasing. Try the Coins slider for count and the Throw speed slider for how high they fly. The coins are only about 5 px each, so they read as small sparkles rather than the bold 2-pixel strokes you asked for; I couldn't make them chunkier and still keep all five inside the 32x32 canvas.",
+   "colors_used": 4
+  },
+  {
+   "id": "boss_slam",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "boss_slam/raw/a0",
+   "ledger_ids": [
+    "boss_slam-0311"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.015964,
+   "prompt": "A heavy ground slam shockwave: brown dust ring and flying earth debris. About 64x64 pixels. Old-school chunky low-resolution pixel art game effect: bold and easy to read, filling most of the canvas, thick 2-pixel strokes, crisp single pixels, few colours, no anti-aliasing, no soft glow, transparent background.",
+   "seed": null,
+   "output_sha256": [
+    "f14e97ec38e6e86f3a98ab6e439ace6db0f1b9738c446f5dde24ab47e0645163",
+    "4895d1008787560ae15986390c3a2d5d0c5177a7acd8cbcd81d9115ae8d94642"
+   ],
+   "frames": [
+    "boss_slam/frames/boss_slam_01.png",
+    "boss_slam/frames/boss_slam_02.png",
+    "boss_slam/frames/boss_slam_03.png",
+    "boss_slam/frames/boss_slam_04.png",
+    "boss_slam/frames/boss_slam_05.png",
+    "boss_slam/frames/boss_slam_06.png",
+    "boss_slam/frames/boss_slam_07.png",
+    "boss_slam/frames/boss_slam_08.png",
+    "boss_slam/frames/boss_slam_09.png",
+    "boss_slam/frames/boss_slam_10.png",
+    "boss_slam/frames/boss_slam_11.png"
+   ],
+   "size": [
+    64,
+    64
+   ],
+   "fps": 12,
+   "loop": false,
+   "anchor": {
+    "x": 37,
+    "y": 18,
+    "kind": "origin"
+   },
+   "durations_ms": [
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83,
+    83
+   ],
+   "dropped_empty_tail": 1,
+   "effect_id": "69dd8a90-97c9-47bc-8937-28deb7dbe47c",
+   "message": "A 64x64 one-shot ground slam: a brown shockwave ring spreads out along the ground, kicking up a dust ring and flying earth chunks and grit that settle and fade over about one second. The ring is a bit smaller than the full canvas so its edges stay inside the frame; use the Shockwave size or Debris speed sliders to make it bigger or throw the rocks further.",
+   "colors_used": 6
+  },
+  {
+   "id": "warn_ring",
+   "take": 0,
+   "redo_reason": null,
+   "raw_dir": "warn_ring/raw/a0",
+   "ledger_ids": [
+    "warn_ring-0310"
+   ],
+   "rejected_ledger_ids": [],
+   "cost_usd": 0.008,
+   "prompt": "A pulsing red danger warning circle outline on the ground, looping. About 64x64 pixels. Old-school chunky low-resolution pixel art game effect: bold and easy to read, filling most of the canvas, thick 2-pixel strokes, crisp single pixels, few colours, no anti-aliasing, no soft glow, transparent background.",
+   "seed": null,
+   "output_sha256": [
+    "68222029c96c3245df4fc0aca9de902a53c4401fc09b3f87985a8676bd7e1181",
+    "a842685a1140e4381d7ccc42a1ad9d7217180e54221d1c2b7796a1769df0d179"
+   ],
+   "frames": [
+    "warn_ring/frames/warn_ring_01.png",
+    "warn_ring/frames/warn_ring_02.png",
+    "warn_ring/frames/warn_ring_03.png",
+    "warn_ring/frames/warn_ring_04.png",
+    "warn_ring/frames/warn_ring_05.png",
+    "warn_ring/frames/warn_ring_06.png",
+    "warn_ring/frames/warn_ring_07.png",
+    "warn_ring/frames/warn_ring_08.png"
+   ],
+   "size": [
+    64,
+    64
+   ],
+   "fps": 10,
+   "loop": true,
+   "anchor": {
+    "x": 32,
+    "y": 32,
+    "kind": "origin"
+   },
+   "durations_ms": [
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100
+   ],
+   "dropped_empty_tail": 0,
+   "effect_id": "b05bd486-a5f7-448b-bcbe-821a8d5c323e",
+   "message": "A red danger circle on the ground, 64x64 with a transparent background, looping over 8 frames at 10 fps. It has a crisp 2-pixel ring with no glow, three red shades, and no anti-aliasing. The ring swells and dims in a smooth pulse; the rendered frames show the ring filling most of the canvas.",
+   "colors_used": 1
+  }
+ ]
+}

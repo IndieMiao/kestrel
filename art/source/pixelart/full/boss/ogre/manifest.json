@@ -1,0 +1,482 @@
+{
+ "schema": 1,
+ "hero": "ogre",
+ "route": "pixel64",
+ "directions": [
+  "W"
+ ],
+ "generated_px": [
+  56,
+  56
+ ],
+ "content_px": [
+  64,
+  64
+ ],
+ "padding_px": 2,
+ "anchor": [
+  0.5,
+  0.94
+ ],
+ "frames_root": "frames",
+ "normalize": {
+  "idle.W": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     64,
+     64
+    ]
+   ],
+   "drift_row_px": [
+    0.0,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.0,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 7,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "idle_W_a0",
+   "animator": "text"
+  },
+  "attack.W": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     64,
+     64
+    ]
+   ],
+   "drift_row_px": [
+    9.86,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    9.86,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "attack_W_a0",
+   "animator": "text"
+  },
+  "cast.W": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     64,
+     64
+    ]
+   ],
+   "drift_row_px": [
+    0.15,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.15,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "cast_W_a0",
+   "animator": "text"
+  },
+  "hit.W": {
+   "shift_px": [
+    -1,
+    0
+   ],
+   "source_px": [
+    [
+     64,
+     64
+    ]
+   ],
+   "drift_row_px": [
+    0.06,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.06,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 5,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "hit_W_a0",
+   "animator": "text"
+  },
+  "down.W": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     64,
+     64
+    ]
+   ],
+   "drift_row_px": [
+    3.91,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    3.91,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "down_W_a0",
+   "animator": "text"
+  }
+ },
+ "assets": [
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "boss.ogre.idle.pixel64.v001",
+   "action": "idle",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.ogre",
+   "frame_count_per_view": 6,
+   "fps": 8,
+   "loop": true,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    247102
+   ],
+   "prompt": [
+    "standing idle, facing left (west, side view), gentle breathing, feet planted on the same ground point, seamless loop, war hammer stays on its shoulder or in both hands"
+   ],
+   "input_hash": [
+    "d9dc654312ff65bf5886f1aaca9b412b95f52727f676625c9911bfab9994a87e"
+   ],
+   "output_hash": [
+    "6b559b28962f33b36a055caedeb855dd0ef566fa3a5b0f41120823be8119a74f",
+    "25428bc10fbe24618e09db61e77498f04266621c8fdd9d2bff93c704df6a91f8",
+    "d62830c70f6bceafa0f7473bdf6ed27f62626b1645accdaf1115de1086045928",
+    "a1d47720d7155feb98836ff6d133d57a93ffd97b396244517c602895b11e6ba9",
+    "3a19f1ddee7d3e6f13ffe9744a46c078b939a661832ec9ba498022993b32c44d",
+    "852ef169c8af569695d2cf7dc1a6610e1038138045f24b811d08f1ea227be230",
+    "f5a3cdda7c89236571d62ac0e43823f409d6d16a3e8c1e75a99dc26a96d0a051"
+   ],
+   "attempts": [
+    "ogre-0318"
+   ],
+   "actual_cost": 0.008,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "idle_W_01.png",
+      "idle_W_02.png",
+      "idle_W_03.png",
+      "idle_W_04.png",
+      "idle_W_05.png",
+      "idle_W_06.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "boss.ogre.attack.pixel64.v001",
+   "action": "attack",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.ogre",
+   "frame_count_per_view": 8,
+   "fps": 16,
+   "loop": false,
+   "contact_frame": 4,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    247103
+   ],
+   "prompt": [
+    "raises the giant war hammer overhead and slams it down to the ground in front, facing left (west, side view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance"
+   ],
+   "input_hash": [
+    "d9dc654312ff65bf5886f1aaca9b412b95f52727f676625c9911bfab9994a87e"
+   ],
+   "output_hash": [
+    "6b559b28962f33b36a055caedeb855dd0ef566fa3a5b0f41120823be8119a74f",
+    "7a89f4d8cf55aa77dc2cf3704b2799c34155b54aba2db3a9f7aaff7c60bbe248",
+    "8c7a7a986f5b7e97ab0134428ba949fcb4a05c8de13563f0d2493255877fabeb",
+    "ab307caf19cf9314f508877b7886a440830e21819c7b99c7928316753b08e13a",
+    "45910e776645237ad04bfda64c24c46db39bf497fac83ec92038bfef2768f446",
+    "bddbff0dc48218c196cc4d04bca00323e5288c593112e00d39f36333d9387447",
+    "5f8ef7c72300fd8e462679818ae993a71df052d273a99c7ff965f73789dbfbd4",
+    "6fb3430271b9802824ddeb9fec0d37a3b54d535d2b9513c38d78ba9fa10060ff",
+    "d56394650a03b54a47da054c6b5b1857462bb1fd8047784ec33be30642960d48"
+   ],
+   "attempts": [
+    "ogre-0320"
+   ],
+   "actual_cost": 0.008,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "attack_W_01.png",
+      "attack_W_02.png",
+      "attack_W_03.png",
+      "attack_W_04.png",
+      "attack_W_05.png",
+      "attack_W_06.png",
+      "attack_W_07.png",
+      "attack_W_08.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "boss.ogre.cast.pixel64.v001",
+   "action": "cast",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.ogre",
+   "frame_count_per_view": 8,
+   "fps": 12,
+   "loop": false,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    247104
+   ],
+   "prompt": [
+    "roars with its head thrown back and pounds its chest with one fist, calling for help, facing left (west, side view), feet planted, returns to the stance"
+   ],
+   "input_hash": [
+    "d9dc654312ff65bf5886f1aaca9b412b95f52727f676625c9911bfab9994a87e"
+   ],
+   "output_hash": [
+    "6b559b28962f33b36a055caedeb855dd0ef566fa3a5b0f41120823be8119a74f",
+    "117354db1786e23a795a66f4cfe9a629ab7a9fe97a5f552c2386a5d432de34d8",
+    "a949091b891c0ab8480916896cf082d61bd4f0aa306916cea3a98e0814e55ab7",
+    "3458450274fb823593661b93730b12100f777f758b74c9b2898d9843ef67b7af",
+    "cb428c6c939b89593a070ac8a7fe6bd30992fb37d1369b734c4107dcaf87d582",
+    "42c0a348c3c833c4ed2f57ea7e7ff8d4538310c90a04d29a105379982a43ea42",
+    "199080e4e3a80601d50a3b5c3dd7863ec285437c21ddee654cbdf8a6143ad76f",
+    "3e451b4d39b34b7936b6bb066db5fb450fa66c8017bea0476b0b9324d9906ce2",
+    "4b6ee6da2cab4c6c7dcf620f380d09b31ae14fb2f6f6b91100d99b118fbc8655"
+   ],
+   "attempts": [
+    "ogre-0319"
+   ],
+   "actual_cost": 0.008,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "cast_W_01.png",
+      "cast_W_02.png",
+      "cast_W_03.png",
+      "cast_W_04.png",
+      "cast_W_05.png",
+      "cast_W_06.png",
+      "cast_W_07.png",
+      "cast_W_08.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "boss.ogre.hit.pixel64.v001",
+   "action": "hit",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.ogre",
+   "frame_count_per_view": 4,
+   "fps": 12,
+   "loop": false,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    247105
+   ],
+   "prompt": [
+    "flinches back from a hit, facing left (west, side view), feet planted, recovers to the stance, war hammer stays on its shoulder or in both hands"
+   ],
+   "input_hash": [
+    "d9dc654312ff65bf5886f1aaca9b412b95f52727f676625c9911bfab9994a87e"
+   ],
+   "output_hash": [
+    "6b559b28962f33b36a055caedeb855dd0ef566fa3a5b0f41120823be8119a74f",
+    "d72853e87a8aaac0ae2d7760452b26ef9b217995311dfcadb910a51c7703fd08",
+    "e2522c724d895b8e8c602b41479a984e3b5bc51becdc80a5b7896aedadff4d3c",
+    "e130b193fc619e992b49b89b22e2a9f68e98f238ea125ec2c471ff43cb137884",
+    "3e49591a79be4153da884ba49968077505993a07351afa5194dd88fb973863d7"
+   ],
+   "attempts": [
+    "ogre-0317"
+   ],
+   "actual_cost": 0.008,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "hit_W_01.png",
+      "hit_W_02.png",
+      "hit_W_03.png",
+      "hit_W_04.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "boss.ogre.down.pixel64.v001",
+   "action": "down",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.ogre",
+   "frame_count_per_view": 8,
+   "fps": 12,
+   "loop": false,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    247106
+   ],
+   "prompt": [
+    "collapses and falls to the ground defeated, facing left (west, side view), ends lying still on the ground, war hammer stays on its shoulder or in both hands"
+   ],
+   "input_hash": [
+    "d9dc654312ff65bf5886f1aaca9b412b95f52727f676625c9911bfab9994a87e"
+   ],
+   "output_hash": [
+    "6b559b28962f33b36a055caedeb855dd0ef566fa3a5b0f41120823be8119a74f",
+    "b2ed58364e3d1d668cf457f2ba0d477f4c393456930c082e77d1d314d5b67ec0",
+    "0354680a4b8235700e8cdeec0e3b470aa054f6832f1a22516a3651a78823b914",
+    "a8203e704beee8c6fc6fc8a8b7cd9fc47295008150ce798f2c89cadbb91bc9e8",
+    "160aa7c21a7fddc4103b1af4c1a4390110312be2d30f206273550f3c34f9acb0",
+    "eeb138e307c98585eaeda6803fa920d643beb1a04841704d8e12382e518b2f00",
+    "f0403aa4cd9bc02005bd83db285e4cc42408b5d055fc0509ff7d819bedc51999",
+    "ac1e6a0d1f7bf286f2db6791930c09e37ffad3e9780693a8b048c53d228025df",
+    "e34bdda986e2110247b012e80eed7131eb0d90956c8e647fd9462c7ac29bae6c"
+   ],
+   "attempts": [
+    "ogre-0321"
+   ],
+   "actual_cost": 0.008,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "down_W_01.png",
+      "down_W_02.png",
+      "down_W_03.png",
+      "down_W_04.png",
+      "down_W_05.png",
+      "down_W_06.png",
+      "down_W_07.png",
+      "down_W_08.png"
+     ]
+    }
+   ]
+  }
+ ],
+ "palette": {
+  "name": "kestrel32",
+  "colors": [
+   "#140c1c",
+   "#3b2d3f",
+   "#6b5a6e",
+   "#a89aa6",
+   "#f2ece4",
+   "#5a2e1e",
+   "#8c4a2c",
+   "#c77b45",
+   "#eab486",
+   "#ffe0b8",
+   "#6e1a26",
+   "#b4283a",
+   "#e8503c",
+   "#ff9070",
+   "#e07a1c",
+   "#f5b331",
+   "#fff07a",
+   "#c8962e",
+   "#1e3a2a",
+   "#2f6b3a",
+   "#5aa83c",
+   "#a8dc54",
+   "#1a4a5a",
+   "#2a8a8a",
+   "#5ee0d0",
+   "#1c2a6e",
+   "#2e52b8",
+   "#5a8ae8",
+   "#a0c8ff",
+   "#4a2468",
+   "#8a4ab8",
+   "#d68ae0"
+  ],
+  "alpha_cut": 128
+ }
+}

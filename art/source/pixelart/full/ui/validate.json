@@ -1,0 +1,36 @@
+{
+ "mode": "offline",
+ "command": "validate-props",
+ "provider_requests": 0,
+ "manifest": "art/source/pixelart/full/ui/manifest.json",
+ "ok": true,
+ "frames_checked": 24,
+ "errors": [],
+ "warnings": [
+  {
+   "file": "art/source/pixelart/full/ui/panel/panel.png",
+   "field": "items[0].file",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the border (check by looking)"
+  },
+  {
+   "file": "art/source/pixelart/full/ui/button_pressed/button_pressed.png",
+   "field": "items[2].file",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the border (check by looking)"
+  },
+  {
+   "file": "art/source/pixelart/full/ui/slot/slot.png",
+   "field": "items[4].file",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the border (check by looking)"
+  },
+  {
+   "file": "art/source/pixelart/full/ui/card/card.png",
+   "field": "items[6].file",
+   "code": "edge_pixels",
+   "message": "opaque pixels touch the border (check by looking)"
+  }
+ ],
+ "items_checked": 24
+}

@@ -1,0 +1,15 @@
+{
+ "base": {
+  "dir": "base",
+  "ledger_ids": [
+   "archer-0022"
+  ]
+ },
+ "idle.W": {
+  "dir": "idle_W_a0",
+  "ledger_ids": [
+   "archer-0024"
+  ],
+  "padded_to": null
+ }
+}

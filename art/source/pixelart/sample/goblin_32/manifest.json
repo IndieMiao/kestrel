@@ -1,0 +1,70 @@
+{
+ "schema": 1,
+ "card": "KES-C-36",
+ "sample": "goblin.32",
+ "subject": "goblin",
+ "kind": "mob",
+ "size_px": 32,
+ "display_scale": 3,
+ "palette": "kestrel32",
+ "palette_colors_used": 13,
+ "alpha_cut": 128,
+ "base_foot": [
+  19.46153846153846,
+  32
+ ],
+ "rows": {
+  "idle.W": {
+   "frames": [
+    "idle_W_01.png",
+    "idle_W_02.png",
+    "idle_W_03.png",
+    "idle_W_04.png",
+    "idle_W_05.png",
+    "idle_W_06.png"
+   ],
+   "raw_dir": "idle_W_a0",
+   "returned": 7,
+   "dropped": "first (reference frame returned with the animation)",
+   "padded_to": null,
+   "shift_px": [
+    0,
+    0
+   ],
+   "clipped_px": 0,
+   "foot_drift_px": [
+    0.0,
+    0.0
+   ],
+   "fps": 8,
+   "loop": true
+  }
+ },
+ "take": 0,
+ "redo_reason": null,
+ "ledger_ids": [
+  "goblin-0011",
+  "goblin-0019"
+ ],
+ "rejected_ledger_ids": [],
+ "cost_usd": 0.016,
+ "seeds": [
+  36332,
+  36342
+ ],
+ "prompts": [
+  "Small green goblin raider, big pointed ears, ragged brown tunic, rusty short knife in its hand. Chibi, full body standing, feet visible, side view facing left. Old-school 16-bit era chunky pixel art sprite, bold readable silhouette, very few pixels, limited palette, flat shading, no blur, no gradient, no anti-aliasing, transparent background, one actor, no ground shadow, no text.",
+  "standing idle, facing left (west, side view), gentle breathing, feet planted on the same ground point, seamless loop, knife stays in its hand"
+ ],
+ "output_sha256": [
+  "08a202323034bddd1580198905c84c2bfd4f8ded8694dd25a19be76eea1caba6",
+  "08a202323034bddd1580198905c84c2bfd4f8ded8694dd25a19be76eea1caba6",
+  "db1e668dbdb6c942c4ee795d60dc332c30417a3a0000bff97646554705774fa6",
+  "ffe9ef5cb31a56fcb1c6b51b5219ec845ff01e1869d542d41a465c29a431d04e",
+  "ed1b13b69edf40c5e06ad2cfbbee80e3d9479248d7add8db40992cc587c00afd",
+  "9801efcd9c612883675ce97dbd2807b7576330ef5b0ccdb4ce66c36e25ca05ef",
+  "67ee405c43efaacc43ed1efaf28d265d93364d0d7b7d7bd3c56bf4d0b36b1892",
+  "654b3f0dcfa1142230bac7324e00051cf04adcda57dbb22fca771bde94dccaf6"
+ ],
+ "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded"
+}

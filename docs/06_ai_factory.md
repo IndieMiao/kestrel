@@ -51,3 +51,9 @@
 3. 目录约定为 art/source 存设定、分层和模型，art/work 存待验收中间件，art/review 存对照和成本；仅把通过验收的贴图、动画、字体、音频和清单复制入 game/assets。原始模型、PSD、失败版本及参考图不进包。
 4. M0 样品覆盖布鲁诺、持刀兵、红盾兵、草地要塞、飞盾／破甲／金币三种特效及一个抽卡样片。再用佩妮或尼克复用模板验证单个新增英雄的成本。没有真实样品时，只提交 dry-run 日志和未完成清单。
 5. 主场景独立生成可平铺草地、道路、城门、三种墙段、角塔、松树、旗帜、火药桶和散件，按网格与独立碰撞层组装。特效优先程序粒子、渐变、短序列帧和 Shader。UI 背板九宫格拉伸，计数与文案用真字体；所有正式素材留存使用依据。
+
+### 老派像素（KES-C-36）
+
+所有者在 KES-C-29 要求全部美术换成更粗颗粒的老派像素，先看颗粒度样品再铺开。第一步样品由 tools/pixelart.py 生成（配置 art/pixelart.json，接口与价格沿用 art/pixellab.json）：布鲁诺、佩妮和哥布林持刀兵、红盾兵、弓手各出 32×32 与 24×24 两种画布，pixen 按目标尺寸直接出基准图，animate-with-text-v3 出英雄朝南待机、跑动与怪朝左待机；离线把透明度切成 0／255、每个像素就近换到固定 32 色调色板 kestrel32、整行脚点对齐基准图。对照图按同一屏幕尺寸（32 ×3、24 ×4，都是 96 像素）并排，只作卡片附件。原件、帧、清单、账本与 hashes.json 在 art/source/pixelart，报告 art/review/pixelart/sample.md。所有者选定颗粒度之前不批量生成；选定后英雄八向、怪和首领只出向左（向右镜像）、背景、特效、界面元素与像素字体按选定尺寸出，80→96 的角色合同随之改写。
+
+第二步全量（所有者在 Q-35 选 32×32）：art/contract.json 新增 pixel32（32×32）与 pixel64（首领 64×64）两条路线，锚点 (0.5, 0.94)，显示时放大 3 倍；原 pixel（96）与 render 路线不变。`tools/pixelart.py full-run --live` 依次处理：四名英雄走 tools/pixellab.py 的 run_live（pixen 出 28×28 基准图，居中补成 32×32、脚踩第 30 行，再八向旋转、五动作 × 八朝向文字动画），六类怪（goblin、guard、archer、runner 与预留的 shaman、bomber）和首领 ogre 只出朝左，怪做 idle、attack、hit、down，首领多一个 cast；处理时切成 0／255 透明度、换到 kestrel32 调色板、整行对锚，idle／run 漂移超限逐帧对齐，再按合同校验和内容重试。之后用 pixen 出三关背景（240×428 裁成 240×427）、界面元素与飞行物，用 POST /vfx 出命中与技能特效（精灵表 PNG + JSON）。`full-process` 离线重做全部处理和校验（角色走 validate，道具走新增的 `assets.py validate-props`），`full-sheet` 在 art/work/pixelart/full 出接触表、总览图和 GIF（卡片附件，不入库），`full-hash` / `full-verify` 管 art/source/pixelart/full 的哈希与账本对账。像素字体不生成：`font --source` 把开源的 Fusion Pixel Font 12 像素简体（SIL OFL 1.1）裁成与 tools/font_subset.py 相同的字符集，放在 art/source/pixelart/font。看图退回用 `--redo`：`bruno=原因` 整个角色重出一套（旧的移到 rejected/take<N>），`bruno:attack.N=原因` 重出单行，`fx.burn=原因` 重出单项。账本与样品共用 art/source/pixelart/ledger.json，本阶段工作上限 10 美元（Q-34 批准 30 美元）。报告 art/review/pixelart/full.md。本卡只出图入库，接进游戏由 KES-C-37 做。

@@ -1,0 +1,422 @@
+{
+ "schema": 1,
+ "hero": "archer",
+ "route": "pixel32",
+ "directions": [
+  "W"
+ ],
+ "generated_px": [
+  28,
+  28
+ ],
+ "content_px": [
+  32,
+  32
+ ],
+ "padding_px": 2,
+ "anchor": [
+  0.5,
+  0.94
+ ],
+ "frames_root": "frames",
+ "normalize": {
+  "idle.W": {
+   "shift_px": [
+    -2,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.15,
+    0.0
+   ],
+   "align": "frame",
+   "frame_shift_px": [
+    [
+     -1,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     -2,
+     0
+    ]
+   ],
+   "drift_final_px": [
+    0.31,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 7,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "idle_W_a0",
+   "animator": "text"
+  },
+  "attack.W": {
+   "shift_px": [
+    -2,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.44,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    1.44,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "attack_W_a0",
+   "animator": "text"
+  },
+  "hit.W": {
+   "shift_px": [
+    -1,
+    1
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.22,
+    0.5
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.22,
+    0.5
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 5,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "hit_W_a0",
+   "animator": "text"
+  },
+  "down.W": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.99,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.99,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "down_W_a0",
+   "animator": "text"
+  }
+ },
+ "assets": [
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "mob.archer.idle.pixel32.v001",
+   "action": "idle",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.archer",
+   "frame_count_per_view": 6,
+   "fps": 8,
+   "loop": true,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    43102
+   ],
+   "prompt": [
+    "standing idle, facing left (west, side view), gentle breathing, feet planted on the same ground point, seamless loop, bow stays in its hand"
+   ],
+   "input_hash": [
+    "edc6c2200be61ad2a9258fcc9e70798fb4fc4302aa416c67e48a993263aa8b6d"
+   ],
+   "output_hash": [
+    "bc5739da8271f95fac0826a1eb41b37ed7035db31f5023b180f5ea903b7122c7",
+    "54cf8f90140ab97b794e9b11ff6304834c4d141857e81b11a511acc5f2dd6470",
+    "ba509f6f84f4f9b023573c6a816671ac493c64a9d35ee4d9654164e66144f086",
+    "5184c23a1cdda38bebf2a6511bc1279c149e4efc86851a5ae56b60fb875f345a",
+    "074878687f94494360b9390f5d1923ff966086f1d25dcef50fa61450ead62c83",
+    "c233537667d964c1055440cdb4726168f02452da3cead15f784d9bddf8f29efa",
+    "047209d5ad545cd2fc5c5b8ea65dc7453450bfb031c2de3fc256800044fba849"
+   ],
+   "attempts": [
+    "archer-0233"
+   ],
+   "actual_cost": 0.008,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "idle_W_01.png",
+      "idle_W_02.png",
+      "idle_W_03.png",
+      "idle_W_04.png",
+      "idle_W_05.png",
+      "idle_W_06.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "mob.archer.attack.pixel32.v001",
+   "action": "attack",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.archer",
+   "frame_count_per_view": 8,
+   "fps": 16,
+   "loop": false,
+   "contact_frame": 4,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    43103
+   ],
+   "prompt": [
+    "draws the bow and shoots an arrow to the left, facing left (west, side view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance"
+   ],
+   "input_hash": [
+    "edc6c2200be61ad2a9258fcc9e70798fb4fc4302aa416c67e48a993263aa8b6d"
+   ],
+   "output_hash": [
+    "bc5739da8271f95fac0826a1eb41b37ed7035db31f5023b180f5ea903b7122c7",
+    "83591c527d3d3d566e7e8afe625730a26ab5d71eebc76dcab8607f4061f684c1",
+    "0cd41b16d661069062877f300db789c38f8d971603d538a5130965a5a3582bc9",
+    "6457a3fd301a5e9d23f2a1746aeb42e58c6c0e05d576ef476b161c12a71e9da2",
+    "a44b7700452c04444bd269119b696f286af03014b29bc311f80220b4577aae3b",
+    "0581b45a4c6d645cf24f7fae951c4e0e68cc82b6e8e318a39b45b562142aa1fb",
+    "683117ee3c4ee4ec4fea74e60623a4f2d030aea3c5cc6eb94be8198d0f6a40bf",
+    "7bebd9d51509c27986bf89750ba4869218f9447e80bdfb6c6bad00f99e212812",
+    "593481b1194e3c5066aae86a344a11058dd24ee713ca06a7adb2e95a5f8afcf2"
+   ],
+   "attempts": [
+    "archer-0235"
+   ],
+   "actual_cost": 0.008,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "attack_W_01.png",
+      "attack_W_02.png",
+      "attack_W_03.png",
+      "attack_W_04.png",
+      "attack_W_05.png",
+      "attack_W_06.png",
+      "attack_W_07.png",
+      "attack_W_08.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "mob.archer.hit.pixel32.v001",
+   "action": "hit",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.archer",
+   "frame_count_per_view": 4,
+   "fps": 12,
+   "loop": false,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    43104
+   ],
+   "prompt": [
+    "flinches back from a hit, facing left (west, side view), feet planted, recovers to the stance, bow stays in its hand"
+   ],
+   "input_hash": [
+    "edc6c2200be61ad2a9258fcc9e70798fb4fc4302aa416c67e48a993263aa8b6d"
+   ],
+   "output_hash": [
+    "bc5739da8271f95fac0826a1eb41b37ed7035db31f5023b180f5ea903b7122c7",
+    "b72bbc1b0145f18ee468263061e2215cf4f18f8a8c447f8a3a73e90a3056480c",
+    "1d3f36db1d3dcec52e19e23d432fc327a5da286778858ea0dce1ff4a1de3e2ac",
+    "51dc1e730143792ca570814fa9b75fafa06ffba34cdb3afeb1d66d09cec78434",
+    "a75fdf8a21cea5904967141b0049daee2c049917755b6527ee6e6997210b5387"
+   ],
+   "attempts": [
+    "archer-0232"
+   ],
+   "actual_cost": 0.008,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "hit_W_01.png",
+      "hit_W_02.png",
+      "hit_W_03.png",
+      "hit_W_04.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "mob.archer.down.pixel32.v001",
+   "action": "down",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.archer",
+   "frame_count_per_view": 8,
+   "fps": 12,
+   "loop": false,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 d76bcb112c3497a0abb1d91c324ab3821ed721d027394fc018cc7173a4eae09d",
+   "seed": [
+    43105
+   ],
+   "prompt": [
+    "collapses and falls to the ground defeated, facing left (west, side view), ends lying still on the ground, bow stays in its hand"
+   ],
+   "input_hash": [
+    "edc6c2200be61ad2a9258fcc9e70798fb4fc4302aa416c67e48a993263aa8b6d"
+   ],
+   "output_hash": [
+    "bc5739da8271f95fac0826a1eb41b37ed7035db31f5023b180f5ea903b7122c7",
+    "dc4288a33deba72b7107d23aabaa4732da3d05889e59316c202735d3fbba8cf1",
+    "237df53f6086e0af7e0e7e8eac9336664304702d12d3f5485938e379a09b8ae1",
+    "730118ac0dcc7072713bc0ca7acb81052a0f54c3cec8385695d407bbe98eb9f3",
+    "e2e276888962370bdb3eef2c3a782442d8b5b6ad66ac3bbb309b940cb5ba97cc",
+    "4daf2957654f71966e91b0adc4be697d450b4e3e2919d1c64f8f471a275d1c06",
+    "b76457f45092057aedd2c362fb8071865d45f370863aff08793f188d5858d10d",
+    "2c06fc8b2d2457a154510a9997a65908d4f56db839a68377223df8c4f5d01c56",
+    "fa970e0950e2c7b0fdcd6bf4796b10767122c5ddc493617a59120a52114d4528"
+   ],
+   "attempts": [
+    "archer-0234"
+   ],
+   "actual_cost": 0.008,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "down_W_01.png",
+      "down_W_02.png",
+      "down_W_03.png",
+      "down_W_04.png",
+      "down_W_05.png",
+      "down_W_06.png",
+      "down_W_07.png",
+      "down_W_08.png"
+     ]
+    }
+   ]
+  }
+ ],
+ "palette": {
+  "name": "kestrel32",
+  "colors": [
+   "#140c1c",
+   "#3b2d3f",
+   "#6b5a6e",
+   "#a89aa6",
+   "#f2ece4",
+   "#5a2e1e",
+   "#8c4a2c",
+   "#c77b45",
+   "#eab486",
+   "#ffe0b8",
+   "#6e1a26",
+   "#b4283a",
+   "#e8503c",
+   "#ff9070",
+   "#e07a1c",
+   "#f5b331",
+   "#fff07a",
+   "#c8962e",
+   "#1e3a2a",
+   "#2f6b3a",
+   "#5aa83c",
+   "#a8dc54",
+   "#1a4a5a",
+   "#2a8a8a",
+   "#5ee0d0",
+   "#1c2a6e",
+   "#2e52b8",
+   "#5a8ae8",
+   "#a0c8ff",
+   "#4a2468",
+   "#8a4ab8",
+   "#d68ae0"
+  ],
+  "alpha_cut": 128
+ }
+}

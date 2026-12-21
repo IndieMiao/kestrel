@@ -30,6 +30,8 @@ own licenses.
       art/source/pixellab/**       PixelLab 生成的英雄图像与动画帧（raw/ 原始生成、frames/ 规范帧）
       art/source/elevenlabs/**     ElevenLabs 生成的音效与音乐（KES-C-38；生成来源与
                                    服务条款依据见该目录的 LICENSE.md）
+      art/source/pixelart/**       PixelLab 生成的老派像素英雄、怪、首领、背景、界面、飞行物与特效
+                                   （KES-C-36；art/source/pixelart/font/ 除外，见第 3 节）
       以后新增的 art/source/<供应商或类别>/** 同样适用。
   art/review/** 中的图片、动画、音频、视频文件
       审图对照图等（目录中的 .md 文字报告按 Apache License 2.0）。
@@ -65,6 +67,10 @@ own licenses.
       Noto Sans SC（Google 发行的思源黑体）子集，按 SIL Open Font License 1.1 授权，
       原授权文本：game/assets/fonts/OFL.txt；来源与子集方式见 game/assets/fonts/README.md。
       同目录的 OFL.txt 与 .import 文件随字体一起按原样分发。
+
+  art/source/pixelart/font/fusion-pixel-12px-proportional-zh_hans.subset.ttf
+      Fusion Pixel Font（TakWolf）12 像素比例宽度简体中文版的子集，按 SIL Open Font License 1.1 授权，
+      原授权文本：art/source/pixelart/font/OFL.txt；来源、哈希与子集方式见同目录 font.json（KES-C-36）。
 
 以后加入的第三方素材，应连同其原授权文件放在同一目录，并补列在本节。
 

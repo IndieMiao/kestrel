@@ -1,0 +1,16 @@
+{
+ "attempt": 1,
+ "redo_reason": "像一张脸，看不出是票",
+ "history": [
+  {
+   "raw": "a0",
+   "ledger_ids": [
+    "icon_ticket-0274"
+   ]
+  }
+ ],
+ "raw": "a1",
+ "ledger_ids": [
+  "icon_ticket-0322"
+ ]
+}

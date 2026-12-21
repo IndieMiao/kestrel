@@ -1,0 +1,292 @@
+{
+ "idle.NW": {
+  "dir": "idle_NW_a0",
+  "ledger_ids": [
+   "penny-0089"
+  ],
+  "animator": "text"
+ },
+ "idle.S": {
+  "dir": "idle_S_a0",
+  "ledger_ids": [
+   "penny-0090"
+  ],
+  "animator": "text"
+ },
+ "idle.W": {
+  "dir": "idle_W_a0",
+  "ledger_ids": [
+   "penny-0091"
+  ],
+  "animator": "text"
+ },
+ "idle.SW": {
+  "dir": "idle_SW_a0",
+  "ledger_ids": [
+   "penny-0092"
+  ],
+  "animator": "text"
+ },
+ "idle.N": {
+  "dir": "idle_N_a2",
+  "ledger_ids": [
+   "penny-0093",
+   "penny-0130",
+   "penny-0312",
+   "penny-0314",
+   "penny-0328",
+   "penny-0329"
+  ],
+  "animator": "text"
+ },
+ "idle.NE": {
+  "dir": "idle_NE_a1",
+  "ledger_ids": [
+   "penny-0094",
+   "penny-0129"
+  ],
+  "animator": "text"
+ },
+ "idle.E": {
+  "dir": "idle_E_a0",
+  "ledger_ids": [
+   "penny-0095"
+  ],
+  "animator": "text"
+ },
+ "idle.SE": {
+  "dir": "idle_SE_a0",
+  "ledger_ids": [
+   "penny-0096"
+  ],
+  "animator": "text"
+ },
+ "run.S": {
+  "dir": "run_S_a0",
+  "ledger_ids": [
+   "penny-0097"
+  ],
+  "animator": "text"
+ },
+ "run.SW": {
+  "dir": "run_SW_a0",
+  "ledger_ids": [
+   "penny-0098"
+  ],
+  "animator": "text"
+ },
+ "run.W": {
+  "dir": "run_W_a0",
+  "ledger_ids": [
+   "penny-0099"
+  ],
+  "animator": "text"
+ },
+ "run.NW": {
+  "dir": "run_NW_a0",
+  "ledger_ids": [
+   "penny-0100"
+  ],
+  "animator": "text"
+ },
+ "run.N": {
+  "dir": "run_N_a1",
+  "ledger_ids": [
+   "penny-0101",
+   "penny-0133"
+  ],
+  "animator": "text"
+ },
+ "run.SE": {
+  "dir": "run_SE_a0",
+  "ledger_ids": [
+   "penny-0102"
+  ],
+  "animator": "text"
+ },
+ "attack.S": {
+  "dir": "attack_S_a0",
+  "ledger_ids": [
+   "penny-0103"
+  ],
+  "animator": "text"
+ },
+ "run.E": {
+  "dir": "run_E_a0",
+  "ledger_ids": [
+   "penny-0104"
+  ],
+  "animator": "text"
+ },
+ "run.NE": {
+  "dir": "run_NE_a1",
+  "ledger_ids": [
+   "penny-0105",
+   "penny-0132"
+  ],
+  "animator": "text"
+ },
+ "attack.W": {
+  "dir": "attack_W_a0",
+  "ledger_ids": [
+   "penny-0106"
+  ],
+  "animator": "text"
+ },
+ "attack.NW": {
+  "dir": "attack_NW_a0",
+  "ledger_ids": [
+   "penny-0107"
+  ],
+  "animator": "text"
+ },
+ "attack.SW": {
+  "dir": "attack_SW_a0",
+  "ledger_ids": [
+   "penny-0108"
+  ],
+  "animator": "text"
+ },
+ "attack.N": {
+  "dir": "attack_N_a0",
+  "ledger_ids": [
+   "penny-0109"
+  ],
+  "animator": "text"
+ },
+ "hit.S": {
+  "dir": "hit_S_a0",
+  "ledger_ids": [
+   "penny-0110"
+  ],
+  "animator": "text"
+ },
+ "attack.NE": {
+  "dir": "attack_NE_a0",
+  "ledger_ids": [
+   "penny-0111"
+  ],
+  "animator": "text"
+ },
+ "attack.E": {
+  "dir": "attack_E_a0",
+  "ledger_ids": [
+   "penny-0112"
+  ],
+  "animator": "text"
+ },
+ "attack.SE": {
+  "dir": "attack_SE_a0",
+  "ledger_ids": [
+   "penny-0113"
+  ],
+  "animator": "text"
+ },
+ "hit.SW": {
+  "dir": "hit_SW_a0",
+  "ledger_ids": [
+   "penny-0114"
+  ],
+  "animator": "text"
+ },
+ "hit.W": {
+  "dir": "hit_W_a0",
+  "ledger_ids": [
+   "penny-0115"
+  ],
+  "animator": "text"
+ },
+ "hit.NW": {
+  "dir": "hit_NW_a0",
+  "ledger_ids": [
+   "penny-0116"
+  ],
+  "animator": "text"
+ },
+ "hit.N": {
+  "dir": "hit_N_a0",
+  "ledger_ids": [
+   "penny-0117"
+  ],
+  "animator": "text"
+ },
+ "hit.NE": {
+  "dir": "hit_NE_a0",
+  "ledger_ids": [
+   "penny-0118"
+  ],
+  "animator": "text"
+ },
+ "hit.E": {
+  "dir": "hit_E_a0",
+  "ledger_ids": [
+   "penny-0119"
+  ],
+  "animator": "text"
+ },
+ "hit.SE": {
+  "dir": "hit_SE_a0",
+  "ledger_ids": [
+   "penny-0120"
+  ],
+  "animator": "text"
+ },
+ "down.S": {
+  "dir": "down_S_a0",
+  "ledger_ids": [
+   "penny-0121"
+  ],
+  "animator": "text"
+ },
+ "down.SW": {
+  "dir": "down_SW_a2",
+  "ledger_ids": [
+   "penny-0122",
+   "penny-0131",
+   "penny-0313"
+  ],
+  "animator": "text"
+ },
+ "down.W": {
+  "dir": "down_W_a0",
+  "ledger_ids": [
+   "penny-0123"
+  ],
+  "animator": "text"
+ },
+ "down.NW": {
+  "dir": "down_NW_a0",
+  "ledger_ids": [
+   "penny-0124"
+  ],
+  "animator": "text"
+ },
+ "down.NE": {
+  "dir": "down_NE_a0",
+  "ledger_ids": [
+   "penny-0125"
+  ],
+  "animator": "text"
+ },
+ "down.N": {
+  "dir": "down_N_a0",
+  "ledger_ids": [
+   "penny-0126"
+  ],
+  "animator": "text"
+ },
+ "down.SE": {
+  "dir": "down_SE_a0",
+  "ledger_ids": [
+   "penny-0127"
+  ],
+  "animator": "text"
+ },
+ "down.E": {
+  "dir": "down_E_a0",
+  "ledger_ids": [
+   "penny-0128"
+  ],
+  "animator": "text"
+ }
+}

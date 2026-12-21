@@ -1,0 +1,23 @@
+{
+ "effect_id": "1897b7e5-138e-437a-b57f-19e154aefbba",
+ "name": "kestrel-level_up",
+ "message": "A 48x48 golden light pillar on a transparent background: a bold, chunky column rising from a glowing ring at its base, with gold sparkles drifting up through it on a seamless 8-frame loop. Try the Reroll or the ring's size to vary it; the palette is four golden tones, with no soft glow or anti-aliasing.",
+ "canvas": {
+  "h": 48,
+  "w": 48
+ },
+ "frames": 8,
+ "fps": 10,
+ "loop": true,
+ "anchor": {
+  "x": 24,
+  "y": 24,
+  "kind": "origin"
+ },
+ "parts": [],
+ "files": {
+  "kestrel-level-up.gif": "https://api.pixellab.ai/mcp/pixel-tools/a24bb810-9f13-4bd5-bf2b-520a82ba5feb/kestrel-level-up.gif",
+  "kestrel-level-up.png": "https://api.pixellab.ai/mcp/pixel-tools/a24bb810-9f13-4bd5-bf2b-520a82ba5feb/kestrel-level-up.png",
+  "kestrel-level-up.json": "https://api.pixellab.ai/mcp/pixel-tools/a24bb810-9f13-4bd5-bf2b-520a82ba5feb/kestrel-level-up.json"
+ }
+}

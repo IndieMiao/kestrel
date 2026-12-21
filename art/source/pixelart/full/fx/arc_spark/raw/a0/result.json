@@ -1,0 +1,23 @@
+{
+ "effect_id": "90d69cb0-9463-490a-a5ec-11d848d5e61f",
+ "name": "kestrel-arc_spark",
+ "message": "A 32x32 electric spark burst: cyan forked bolts crackle out from the centre over yellow starburst rays, with small cyan and yellow sparks flung off, then it fades into a few specks by the last frame. It uses a hard-edged, few-colour palette with no glow, no outline and a transparent background. To tune it, try the Spark count and Bolt length sliders, or set the rays' length for a bigger or smaller burst.",
+ "canvas": {
+  "h": 32,
+  "w": 32
+ },
+ "frames": 8,
+ "fps": 14,
+ "loop": false,
+ "anchor": {
+  "x": 16,
+  "y": 16,
+  "kind": "origin"
+ },
+ "parts": [],
+ "files": {
+  "kestrel-arc-spark.gif": "https://api.pixellab.ai/mcp/pixel-tools/2d5b55a0-1a17-4c8e-893d-2439afa8f260/kestrel-arc-spark.gif",
+  "kestrel-arc-spark.png": "https://api.pixellab.ai/mcp/pixel-tools/2d5b55a0-1a17-4c8e-893d-2439afa8f260/kestrel-arc-spark.png",
+  "kestrel-arc-spark.json": "https://api.pixellab.ai/mcp/pixel-tools/2d5b55a0-1a17-4c8e-893d-2439afa8f260/kestrel-arc-spark.json"
+ }
+}
