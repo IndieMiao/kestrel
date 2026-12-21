@@ -1,23 +1,33 @@
 extends SceneTree
-# Tour recording (KES-C-28; KES-C-30 field gameplay captions and gold): the main scene played at real speed by synthetic touches
-# only, one rendered frame at a time: 1-1 to its result, "下一关", 1-2 left at once from the
-# pause panel so its result offers "换队" (the prepare screen only opens from a result and
-# "出战" restarts that stage), Astra put in Penny's slot, "出战" plays 1-2 with the new team,
-# "下一关" plays 1-3 to its result. Nothing in the game is changed; the in-memory profile
-# never touches the player's save. A title card and a bottom strip mark the picture as a
-# virtual screen, not a physical display; taps show as rings, the steering finger as a dot.
+# Tour recording (KES-C-28; KES-C-30 field gameplay captions and gold; KES-C-40 the 0.2.0 final
+# cut): the main scene played at real speed by synthetic touches only, one rendered frame at a
+# time: 1-1 to its result, "下一关", 1-2 left at once from the pause panel so its result offers
+# "换队" (the prepare screen only opens from a result and "出战" restarts that stage), Astra put
+# in Penny's slot, "出战" plays 1-2 with the new team, "下一关" opens 1-3: first the squad stands
+# under the boss without dodging until it is wiped out (the heroes' death), "重试", then it
+# dodges every skill through all boss phases to the boss's death show and the victory. Last a
+# short labelled showcase: 1-2 with every upgrade evolved and a full field (a test set-up, not
+# a normal run, as tests/c37_shots.gd late_full). Level-up cards prefer an evolution, then the
+# upgrade already highest, then the summon build, so the field fills with effects. Nothing in
+# the game is changed; the in-memory profile never touches the player's save. A title card and
+# a bottom strip mark the picture as a virtual screen, not a physical display; taps show as
+# rings, the steering finger as a dot.
 #   godot --headless --path game --script res://tests/tour_record.gd      (flow check only)
 # Recorded by tools/record_tour.py (Movie Maker under xvfb-run), which passes:
-#   -- --fps 30 --commit <sha> --machine <host> --screen "<virtual screen>"
+#   -- --fps 30 --commit <sha> --machine <host> --screen "<virtual screen>" --version <v> [--sound]
 const RallyInput = preload("res://src/battle/rally_input.gd")
 const Ground = preload("res://src/battle/ground.gd")
 const ScreenPolicy = preload("res://tests/lib/screen_policy.gd")
+const BossFinger = preload("res://tests/lib/boss_finger.gd")
+const Upgrades = preload("res://src/battle/upgrades.gd")
+const LevelUp = preload("res://tests/lib/levelup.gd")
 const HZ := 60
 const MAX_TICKS := 6000
 const TITLE_SEC := 4.0
 const RESULT_SEC := 3.0
 const STEP_SEC := 1.0
 const RING_SEC := 0.4
+const SHOWCASE_SEC := 10.0
 const STRIP := Rect2(0, 1244, 720, 36)
 var failures := 0
 var view
@@ -26,6 +36,8 @@ var fps := 30
 var commit := "unknown"
 var machine := "unknown"
 var screen := "虚拟屏幕"
+var version := ""
+var sound := false
 var overlay: Node2D
 var caption := ""
 var title := true
@@ -48,6 +60,10 @@ func _initialize():
             "--commit": commit = args[k + 1]
             "--machine": machine = args[k + 1]
             "--screen": screen = args[k + 1]
+            "--version": version = args[k + 1]
+    sound = args.has("--sound")
+    if version == "":
+        version = str(ProjectSettings.get_setting("application/config/version", ""))
     check(fps > 0 and HZ % fps == 0, "--fps divides %d (got %d)" % [HZ, fps])
     if failures:
         quit(1)
@@ -101,11 +117,20 @@ func run():
     caption = "1-2 结算：本局金币 +%d" % m2.gold
     await hold(RESULT_SEC)
     check(await tap(flow.result_buttons().next) == "next" and flow.sim.stage.id == "pine_03", "next: 1-3")
-    caption = "1-3 战斗：躲开首领红区与弹幕，打死首领即胜"
-    var m3: Dictionary = await play()
-    check(m3.stage == "pine_03" and m3.outcome == "victory", "1-3 won")
-    caption = "1-3 结算：本局金币 +%d" % m3.gold
+    # KES-C-40: 1-3 first without dodging (the squad is wiped out), then "重试" and dodge.
+    caption = "1-3 站在首领脚下硬打、不躲技能"
+    var m3: Dictionary = await play(BossFinger.tank)
+    check(m3.stage == "pine_03" and m3.outcome == "defeat" and m3.reason == "hp", "1-3 lost by standing still (wiped out)")
+    caption = "1-3 不躲技能：全队倒下，失败"
+    await hold(RESULT_SEC)
+    check(await tap(flow.result_buttons().retry) == "retry" and flow.sim.stage.id == "pine_03" and flow.overlay == "", "retry 1-3")
+    caption = "1-3 重试：走位躲开红区、进安全圈、踩碎铆钉"
+    var m4: Dictionary = await play()
+    check(m4.stage == "pine_03" and m4.outcome == "victory", "1-3 won by dodging")
+    check(m4.phases >= 3 and m4.death_show, "1-3 shows every boss phase and the death show")
+    caption = "1-3 结算：本局金币 +%d" % m4.gold
     await hold(RESULT_SEC + 1.0)
+    await showcase()
     print("TOUR steps ", " | ".join(log_steps))
     print("TOUR frames=%d seconds=%.2f" % [frames, float(frames) / fps])
     print("TOUR_RECORD failures=", failures)
@@ -158,9 +183,12 @@ func tap(r: Rect2, settle := STEP_SEC) -> String:
 func screen_for(goal: Vector2) -> Vector2:
     return Ground.to_screen(flow.sim.cfg, goal) + Vector2(0, flow.input.lift())
 
-# Plays the current stage to its result at real speed (HZ / fps sim ticks per frame).
-func play() -> Dictionary:
+# Plays the current stage to its result at real speed (HZ / fps sim ticks per frame), steering
+# with policy (sim -> ground goal or null). Notes the deepest boss phase and the death show.
+func play(policy: Callable = ScreenPolicy.pick) -> Dictionary:
     var n := 0
+    var phase := -1
+    var death_show := false
     finger_down = false
     while flow.overlay != "result" and n < MAX_TICKS:
         if flow.overlay == "choice":
@@ -169,14 +197,18 @@ func play() -> Dictionary:
             await tap(rect(flow.ui.layout.choice_cards.regroup), 0.3)
             continue
         if flow.overlay == "levelup":
-            # KES-C-32: take the first card, with a short look at the panel.
+            # KES-C-32 panel, with a short look at it; KES-C-40 card choice: see showy_card().
             lift_finger()
             await hold(STEP_SEC)
-            await tap(rect(flow.ui.layout.levelup_cards[0]), 0.3)
+            await tap(rect(flow.ui.layout.levelup_cards[showy_card()]), 0.3)
             continue
         if flow.sim.can_call_next_wave():
             await tap(rect(flow.ui.layout.next_wave), 0.0)
-        var goal = ScreenPolicy.pick(flow.sim)
+        var b = flow.sim.find_mob(flow.sim.boss_id) if not flow.sim.kit.is_empty() else null
+        if b != null and b.has("phase"):
+            phase = maxi(phase, int(b.phase))
+        death_show = death_show or flow.sim.boss_dying()
+        var goal = policy.call(flow.sim)
         if goal == null:
             lift_finger()
         elif not finger_down:
@@ -193,10 +225,75 @@ func play() -> Dictionary:
     lift_finger()
     check(flow.overlay == "result", "%s reaches a result within %d ticks" % [flow.sim.stage.id, MAX_TICKS])
     var m: Dictionary = flow.result_model()
-    print("TOUR_RUN stage=%s outcome=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d team=%s" % [m.stage, m.outcome, m.time,
-        m.hp, m.max_hp, m.kills, m.total, m.gold, ",".join([flow.roster.team.lead] + flow.roster.team.aids)])
+    m["reason"] = str(flow.sim.end_reason)
+    m["phases"] = phase + 1
+    m["death_show"] = death_show
+    print("TOUR_RUN stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d phases=%d death_show=%s team=%s" % [
+        m.stage, m.outcome, m.reason, m.time, m.hp, m.max_hp, m.kills, m.total, m.gold, m.phases,
+        "yes" if death_show else "no", ",".join([flow.roster.team.lead] + flow.roster.team.aids)])
     log_steps.append("%s %s" % [m.stage, m.outcome])
     return m
+
+# KES-C-40: level-up card for a busy screen: one that evolves, else the upgrade already
+# highest, else the summon build (orbit, spirit, meteor, nova, chain, burn), else the first.
+func showy_card() -> int:
+    var offer: Array = flow.sim.up.get("offer", [])
+    var n := mini(offer.size(), flow.ui.layout.levelup_cards.size())
+    var best := -1
+    var best_from := 0
+    for i in range(n):
+        var c: Dictionary = Upgrades.card(flow.sim, offer[i])
+        if c.fallback:
+            continue
+        if c.evolve:
+            return i
+        if int(c.from) > best_from:
+            best = i
+            best_from = int(c.from)
+    if best >= 0:
+        return best
+    return LevelUp.choose(offer.slice(0, n), LevelUp.BUILDS.summon)
+
+# KES-C-40: a few seconds of 1-2 with every upgrade evolved and a full field (26 enemies with
+# 12x HP, no level-ups, team HP topped up every tick), as tests/c37_shots.gd late_full. A test
+# set-up, not a normal run; the caption says so.
+func showcase():
+    flow.new_run("pine_02")
+    var s = flow.sim
+    s.field.cap = 26
+    s.field.initial = 26
+    s.field.respawn_sec = 0.2
+    for uid in s.bcfg.units:
+        s.bcfg.units[uid].hp = float(s.bcfg.units[uid].hp) * 12.0
+    s.goal_cfg.kills = 1000000
+    s.limit_ticks = 1000000
+    s.up.xp = -1000000000
+    for id in Upgrades.defs(s):
+        Upgrades.grant(s, id, Upgrades.max_level(s))
+    caption = "满场特效演示：全部强化已进化（测试布置，非正常一局）"
+    finger_down = false
+    var most := 0
+    for n in range(roundi(SHOWCASE_SEC * HZ)):
+        s.team_hp = s.max_hp
+        var goal = ScreenPolicy.pick(s)
+        if goal == null:
+            lift_finger()
+        elif not finger_down:
+            if view.press(screen_for(s.center), 0) == "rally":
+                finger_down = true
+                drag(0, screen_for(goal))
+        else:
+            drag(0, screen_for(goal))
+        view.tick(1.0 / HZ)
+        if (n + 1) % (HZ / fps) == 0:
+            await frame()
+            most = maxi(most, int(view.fx_drawn))
+    lift_finger()
+    check(flow.overlay == "" and s.outcome == "", "showcase stays in the fight")
+    check(Upgrades.owned(s).all(func(o): return o.evolved), "showcase: every upgrade evolved")
+    print("TOUR_SHOWCASE stage=%s seconds=%.1f mobs=%d upgrades=%d fx_max=%d" % [s.stage.id, SHOWCASE_SEC, s.mobs.size(),
+        Upgrades.owned(s).size(), most])
+    log_steps.append("showcase")
 
 func lift_finger():
     if finger_down:
@@ -209,11 +306,13 @@ func _draw_overlay():
     var font: Font = view.font
     if title:
         overlay.draw_rect(Rect2(0, 0, 720, 1280), Color(0.03, 0.06, 0.1))
-        var lines := [["红隼 玩法改正 自动对局录屏", 44, Color.WHITE], ["非实体屏幕", 64, Color("ffd166")],
+        var lines := [["红隼 %s 终版自动对局录屏" % version, 44, Color.WHITE], ["非实体屏幕", 64, Color("ffd166")],
             [screen, 28, Color.WHITE], [RenderingServer.get_video_adapter_name(), 22, Color("9fb4c8")],
             ["提交 " + commit, 26, Color.WHITE], ["录制机器 " + machine, 26, Color.WHITE],
-            ["1-1 → 1-2（战前换队）→ 1-3", 30, Color.WHITE], ["怪不动 · 持续刷新 · 手指圈控制攻击范围", 26, Color.WHITE], ["合成触摸自动操作，无声音", 26, Color("9fb4c8")]]
-        var y := 360.0
+            ["1-1 → 1-2（战前换队）→ 1-3 首领", 30, Color.WHITE], ["1-3 先不躲技能全队倒下，再走位打过三个阶段", 26, Color.WHITE],
+            ["最后是满场特效演示（测试布置）", 26, Color.WHITE],
+            ["合成触摸自动操作，" + ("游戏音效为录制混音" if sound else "无声音"), 26, Color("9fb4c8")]]
+        var y := 330.0
         for l in lines:
             overlay.draw_string(font, Vector2(0, y), l[0], HORIZONTAL_ALIGNMENT_CENTER, 720, l[1], l[2])
             y += l[1] * 1.9

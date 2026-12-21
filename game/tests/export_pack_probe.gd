@@ -19,7 +19,7 @@ extends SceneTree
 # fallback (font_fallback_file); every prop pack and mob set named by data/pixel_art.json is
 # in the pack with its recorded hashes and sizes.
 # C-27: an optional seventh argument is the release version; the pack's project.binary must
-# carry it as application/config/version (the map corner shows it, "版本 0.1.0").
+# carry it as application/config/version (the map corner shows it, "版本 0.2.0").
 var failures := 0
 
 func check(ok: bool, what: String):

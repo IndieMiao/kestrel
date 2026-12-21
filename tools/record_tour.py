@@ -1,8 +1,11 @@
-"""KES-C-28: record the tour (1-1, a pre-battle team change, 1-2, 1-3) on a virtual screen; KES-C-30 field gameplay.
+"""KES-C-28: record the tour (1-1, a pre-battle team change, 1-2, 1-3) on a virtual screen; KES-C-30 field gameplay;
+KES-C-40 final cut: 1-3 lost once without dodging (the squad's death), retried with dodging through every boss
+phase to the boss's death show, then a labelled full-field effects showcase.
 
     python3 tools/record_tour.py                 # -> build/tour/kestrel-tour.mp4 and a JSON report
     python3 tools/record_tour.py --check         # preflight only, list what this machine is missing
     python3 tools/record_tour.py --out <mp4> --fps 30
+    python3 tools/record_tour.py --audio         # keep the game's sound (KES-C-38); the title card says so
 
 Needs a Linux machine with Xvfb (xvfb-run), ffmpeg/ffprobe and Godot 4.8 stable (GODOT_BIN).
 Godot runs game/tests/tour_record.gd inside xvfb-run with Movie Maker (--write-movie, fixed
@@ -21,7 +24,9 @@ SCRIPT='res://tests/tour_record.gd'
 SIZE=(720,1280)          # project viewport (game/project.godot)
 XVFB_SCREEN='1080x1920x24'   # roomier than the window so it is never clamped
 HZ=60                    # sim ticks per second; fps must divide it
-DURATION=(60.0,240.0)    # sane length of the tour, seconds (KES-C-30 field stages run longer)
+DURATION=(60.0,300.0)    # sane length of the tour, seconds (KES-C-40 final cut is about 3.3 minutes)
+STAGES=['pine_01','pine_02','pine_03','pine_03']
+OUTCOMES=['victory','victory','defeat','victory']
 DEFAULT_OUT=root/'build'/'tour'/'kestrel-tour.mp4'
 
 def find_godot():
@@ -69,12 +74,24 @@ def stage_project(dst,size=SIZE):
     pg.write_text(movie_settings(pg.read_text(encoding='utf-8'),size),encoding='utf-8')
     return Path(dst)
 
-def godot_cmd(godot,movie,fps,commit,machine,size=SIZE,project=None):
+def project_version(project=None):
+    for line in (Path(project or root/'game')/'project.godot').read_text(encoding='utf-8').splitlines():
+        if line.startswith('config/version='):
+            return line.split('=',1)[1].strip().strip('"')
+    return ''
+
+def godot_cmd(godot,movie,fps,commit,machine,size=SIZE,project=None,sound=False):
     w,h=size
     screen='Xvfb 虚拟屏幕 %d×%d'%(w,h)
     return ['xvfb-run','-a','-s','-screen 0 '+XVFB_SCREEN,godot,'--path',str(project or root/'game'),
             '--resolution','%dx%d'%(w,h),'--fixed-fps',str(fps),'--write-movie',str(movie),
-            '--script',SCRIPT,'--','--fps',str(fps),'--commit',commit,'--machine',machine,'--screen',screen]
+            '--script',SCRIPT,'--','--fps',str(fps),'--commit',commit,'--machine',machine,'--screen',screen,
+            '--version',project_version(project)]+(['--sound'] if sound else [])
+
+def field(run,key):
+    """Value of key=... in one TOUR_RUN line, None if absent."""
+    m=re.search(r'\b%s=(\S+)'%key,run)
+    return m.group(1) if m else None
 
 def parse_log(text):
     """Stage runs and the adapter from the tour output; raises if the tour did not finish cleanly."""
@@ -84,13 +101,21 @@ def parse_log(text):
     if not m or m.group(1)!='0':
         raise SystemExit('tour did not finish with failures=0')
     runs=re.findall(r'^TOUR_RUN (.*)$',text,re.M)
-    stages=[re.search(r'stage=(\S+)',r).group(1) for r in runs]
-    if stages!=['pine_01','pine_02','pine_03'] or any('outcome=victory' not in r for r in runs):
+    stages=[field(r,'stage') for r in runs]
+    if stages!=STAGES or [field(r,'outcome') for r in runs]!=OUTCOMES:
         raise SystemExit('unexpected stage runs: %r'%runs)
-    if not re.search(r'^TOUR steps .*\bteam\b.*\bstart\b',text,re.M):
-        raise SystemExit('no team change in the tour steps')
+    # KES-C-40: the first 1-3 ends with the squad wiped out; the second reaches every boss phase and the death show.
+    if field(runs[2],'reason')!='hp':
+        raise SystemExit('the first 1-3 run must end with the squad wiped out: %r'%runs[2])
+    if int(field(runs[3],'phases') or 0)<3 or field(runs[3],'death_show')!='yes':
+        raise SystemExit('the second 1-3 run must show all three boss phases and the death show: %r'%runs[3])
+    if not re.search(r'^TOUR steps .*\bteam\b.*\bstart\b.*\bretry\b.*\bshowcase$',text,re.M):
+        raise SystemExit('tour steps miss the team change, the 1-3 retry or the showcase')
+    show=re.search(r'^TOUR_SHOWCASE .*\bfx_max=(\d+)',text,re.M)
+    if not show or int(show.group(1))<20:
+        raise SystemExit('no full-field effects showcase (fx_max >= 20)')
     adapter=re.search(r'^TOUR start .* adapter=(.*)$',text,re.M)
-    return {'runs':runs,'adapter':adapter.group(1).strip() if adapter else ''}
+    return {'runs':runs,'showcase':re.search(r'^TOUR_SHOWCASE (.*)$',text,re.M).group(1),'adapter':adapter.group(1).strip() if adapter else ''}
 
 def pick_encoder(run=subprocess.run):
     out=run(['ffmpeg','-hide_banner','-encoders'],capture_output=True,text=True).stdout
@@ -160,7 +185,7 @@ def main(argv=None):
     try:
         movie=work/'tour.avi'
         proj=stage_project(work/'game')
-        cmd=godot_cmd(godot,movie,fps,commit,a.machine,project=proj)
+        cmd=godot_cmd(godot,movie,fps,commit,a.machine,project=proj,sound=a.audio)
         print('>',' '.join(cmd),flush=True)
         cp=subprocess.run(cmd,cwd=root,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8',errors='replace')
         print(cp.stdout)
@@ -178,7 +203,7 @@ def main(argv=None):
     finally:
         shutil.rmtree(work,ignore_errors=True)
     report={'ok':True,'out':str(a.out),'bytes':a.out.stat().st_size,'sha256':sha256(a.out),**facts,'commit':commit,
-            'machine':a.machine,'screen':'Xvfb %dx%d'%SIZE,'adapter':tour['adapter'],'godot':version,'runs':tour['runs']}
+            'machine':a.machine,'screen':'Xvfb %dx%d'%SIZE,'adapter':tour['adapter'],'godot':version,'runs':tour['runs'],'showcase':tour['showcase']}
     print(json.dumps(report,ensure_ascii=False,indent=1))
     return 0
 
