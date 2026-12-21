@@ -359,6 +359,7 @@ func test_music_scenes():
     for o in ["home", "map", "prepare", "grow", "tree", "workshop", "tavern", "notice"]:
         check(s.music_scene(o, false) == "home" and s.music_scene(o, true) == "home", "menu overlay %s: home theme" % o)
     check(s.music_scene("result", false) == "" and s.music_scene("result", true) == "", "result panel: no track")
+    check(s.music_scene("falling", false) == "" and s.music_scene("falling", true) == "", "KES-C-52 wipe fall: the track fades out")
     check(s.cfg.music.stage != s.cfg.music.boss and s.cfg.music.boss != s.cfg.music.home, "three different tracks")
 
 # The installed tracks: QOA AudioStreamWAV looping forward over every frame; mixed across the

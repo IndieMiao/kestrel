@@ -520,6 +520,7 @@ class Rounds(Base):
         self.assertEqual(out['cues'], {'hit': 'accepted'})
         led = self.ledger()
         self.assertEqual(led['entries'][-1]['card'], 'KES-C-49')
+        self.assertEqual((led['card'], led['budget_usd'], led['rounds']), ('KES-C-49', 0.51, p['rounds']))
         self.assertEqual(set(led['spent_by_card']), {'KES-C-38', 'KES-C-49'})
         self.assertAlmostEqual(led['spent_by_card']['KES-C-38'], 1.5)
         self.assertAlmostEqual(led['spent_usd'], 1.5 + 24 * 5 / 30000, places=6)
@@ -583,6 +584,8 @@ class CommittedMusic(unittest.TestCase):
             self.assertEqual(e['prompt'], p['music'][e['cue']]['text'], 'the ledger records the prompt sent')
         self.assertLessEqual(led.spent('KES-C-49'), p['rounds']['KES-C-49']['budget_usd'])
         self.assertLessEqual(led.credits('KES-C-49'), p['max_credits'])
+        self.assertEqual((led.data['card'], led.data['budget_usd'], led.data['rounds']), (p['card'], p['budget_usd'], p['rounds']),
+                         'the committed ledger header names the current round')
 
     def test_loops_line_up(self):
         p = el.load_profile()

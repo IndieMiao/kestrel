@@ -101,6 +101,13 @@ var fx_restriped := 0          # warnings whose hatching was drawn again over ef
 var _fx_rects: Array = []      # screen rects of the effects drawn this frame
 var draw_count := 0
 var layer_log: Array = []      # layers drawn in the last frame, in order
+# KES-C-52 layout probe (tests): with ui_probe on, each frame records every text, icon and frame
+# it draws as {"kind": "text"|"icon"|"frame", "rect", "inner" (frames: where text may go),
+# "s" and "k" (text, its pixel size) / "name"}; icons record their opaque pixels. Off in the game.
+var ui_probe := false
+var ui_boxes: Array = []
+var ui_overlay_from := 0       # index of the first box the overlay layer drew
+var _icon_used := {}           # icon id -> opaque Rect2i in source pixels (probe only)
 var _cfg: Dictionary
 var _still_ticks := 0
 var _last_center := Vector2.INF
@@ -304,9 +311,65 @@ func fs(size: int) -> int:
 
 func dstr(p: Vector2, s: String, align: int, width: float, size: int, col := Color.WHITE):
     draw_string(font, p.round(), s, align, width, fs(size), col)
+    if ui_probe and s != "":
+        _probe_text(p.round(), s, align, width, fs(size), font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs(size)))
 
 func dmstr(p: Vector2, s: String, align: int, width: float, size: int, max_lines := -1, col := Color.WHITE):
     draw_multiline_string(font, p.round(), s, align, width, fs(size), max_lines, col)
+    if ui_probe and s != "":
+        _probe_text(p.round(), s, align, width, fs(size), font.get_multiline_string_size(s, align, width, fs(size), max_lines))
+
+# Ink box of a draw_string at baseline p: aligned inside width; from the top of the tallest
+# glyph to the bottom of a descender (the font's ascent and descent include line spacing).
+func _probe_text(p: Vector2, s: String, align: int, width: float, k: int, sz: Vector2):
+    var x := p.x
+    if width > 0.0 and align == HORIZONTAL_ALIGNMENT_CENTER:
+        x += (width - sz.x) * 0.5
+    elif width > 0.0 and align == HORIZONTAL_ALIGNMENT_RIGHT:
+        x += width - sz.x
+    var ink := _ink(k)
+    var lines := maxi(1, roundi(sz.y / font.get_height(k)))
+    ui_boxes.append({"kind": "text", "s": s, "k": k, "rect": Rect2(x, p.y + ink.x, sz.x, -ink.x + ink.y + (lines - 1) * font.get_height(k))})
+
+var _ink_cache := {}
+func _ink(k: int) -> Vector2:
+    if not _ink_cache.has(k):
+        var ts := TextServerManager.get_primary_interface()
+        var line := TextLine.new()
+        line.add_string("升级经验Agjy", font, k)
+        var top := 0.0
+        var bot := 0.0
+        for g in ts.shaped_text_get_glyphs(line.get_rid()):
+            if g.font_rid == RID():
+                continue
+            var off: Vector2 = ts.font_get_glyph_offset(g.font_rid, Vector2i(k, 0), g.index)
+            var gs: Vector2 = ts.font_get_glyph_size(g.font_rid, Vector2i(k, 0), g.index)
+            top = minf(top, off.y)
+            bot = maxf(bot, off.y + gs.y)
+        _ink_cache[k] = Vector2(top, bot)
+    return _ink_cache[k]
+
+func _probe_frame(name: String, r: Rect2, inner: Rect2):
+    if ui_probe:
+        ui_boxes.append({"kind": "frame", "name": name, "rect": r, "inner": inner})
+
+# KES-C-52: where text may go inside a nine-slice frame: its margins at the art scale (the
+# rim and bevel), or 8 px without the art.
+func frame_inner(name: String, r: Rect2) -> Rect2:
+    var m: Array = art.cfg.nine.get(name, []) if art.has("ui." + name) else []
+    if m.size() < 4:
+        return r.grow(-8.0)
+    var k := float(art.scale)
+    return Rect2(r.position + Vector2(m[0], m[1]) * k, r.size - Vector2(float(m[0]) + float(m[2]), float(m[1]) + float(m[3])) * k)
+
+# Inside of a box(): the dark outline and the widest inner ring (one art pixel each, two when
+# highlighted).
+func box_inner(r: Rect2) -> Rect2:
+    return r.grow(-3.0 * float(art.scale))
+
+# Width of a pixel icon on screen (the whole source square, transparent margin included).
+func icon_width(name: String) -> float:
+    return float(art.size("ui." + name).x * art.scale) if art.has("ui." + name) else 0.0
 
 func label(p: Vector2, s: String, size: int, col := Color.WHITE, width := -1.0,
         align := HORIZONTAL_ALIGNMENT_LEFT):
@@ -325,24 +388,43 @@ func center_label(r: Rect2, s: String, size: int, col := Color.WHITE, dy := 0.0)
 
 # Wood nine-slice button; green tint for the primary / affordable action, grey when it cannot
 # be afforded. Text gets a dark outline so it reads on the wood.
-func button(r: Rect2, s: String, size := 30, fill := C_BTN):
+# KES-C-52: the label fits inside the rim (frame_inner); `sub` adds a second line (sub_col)
+# below it, both lines centred in the inner height.
+func button(r: Rect2, s: String, size := 30, fill := C_BTN, sub := "", sub_col := Color("ffd166")):
     var mod := Color.WHITE
     if fill == C_GO:
         mod = Color(0.6, 1.0, 0.5)
     elif fill == C_OFF:
         mod = Color(0.55, 0.55, 0.6)
+    var inner := frame_inner("button", r)
+    _probe_frame("button", r, inner)
     if art.nine(self, "button", r, mod):
-        var k := fit(s, size, r.size.x - 8.0)   # long labels may run over the rim (outlined text stays readable)
-        var p := Vector2(r.position.x, r.position.y + r.size.y * 0.5 + k * 0.36).round()
-        draw_string_outline(font, p, s, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, k, maxi(4, k / 6), C_INK)
-        dstr(p, s, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, k)
+        var k := fit(s, size, inner.size.x)
+        if sub == "":
+            var p := Vector2(r.position.x, r.position.y + r.size.y * 0.5 + k * 0.36).round()
+            _outlined(p, s, r.size.x, k, Color.WHITE)
+            return
+        var k2 := fit(sub, size, inner.size.x)
+        var gap := (inner.size.y - k - k2) / 3.0
+        _outlined(Vector2(r.position.x, inner.position.y + gap + k * 0.86).round(), s, r.size.x, k, Color.WHITE)
+        _outlined(Vector2(r.position.x, inner.end.y - gap - k2 * 0.14).round(), sub, r.size.x, k2, sub_col)
         return
     draw_rect(r, fill)
     draw_rect(r, C_BTN_EDGE, false, 3)
-    center_label(r, s, size)
+    if sub == "":
+        center_label(inner, s, size)
+        return
+    center_label(Rect2(inner.position, Vector2(inner.size.x, inner.size.y * 0.5)), s, size)
+    center_label(Rect2(inner.position + Vector2(0, inner.size.y * 0.5), Vector2(inner.size.x, inner.size.y * 0.5)), sub, size, sub_col)
+
+# Centred button text with a dark outline so it reads on the wood.
+func _outlined(p: Vector2, s: String, width: float, k: int, col: Color):
+    draw_string_outline(font, p, s, HORIZONTAL_ALIGNMENT_CENTER, width, k, maxi(4, k / 6), C_INK)
+    dstr(p, s, HORIZONTAL_ALIGNMENT_CENTER, width, k, col)
 
 # Big framed panel: the wood nine-slice over a dark fill, or the K03b flat panel.
 func panel(r: Rect2):
+    _probe_frame("panel", r, frame_inner("panel", r))
     if not art.nine(self, "panel", r):
         draw_rect(r, C_PANEL)
         draw_rect(r, C_BTN_EDGE, false, 3)
@@ -352,6 +434,7 @@ func panel(r: Rect2):
 func box(r: Rect2, fill: Color, edge := C_BTN_EDGE, width := 3.0):
     var k := float(art.scale)
     var q := Rect2((r.position / k).round() * k, (r.size / k).round() * k)
+    _probe_frame("box", q, box_inner(q))
     draw_rect(q, fill)
     draw_rect(q.grow(-k * 0.5), C_INK, false, k)
     var ring := C_BEVEL if edge == C_BTN_EDGE else edge
@@ -379,7 +462,18 @@ func screen_bg(fallback: Color = C_PANEL):
 
 # Pixel icon (ui.<name>) centred on c at the art scale; false when missing.
 func icon(name: String, c: Vector2, mod := Color.WHITE) -> bool:
-    return art.draw_center(self, "ui." + name, c, 0, -1, mod)
+    var ok: bool = art.draw_center(self, "ui." + name, c, 0, -1, mod)
+    if ok and ui_probe:
+        var id := "ui." + name
+        if not _icon_used.has(id):
+            var tex = art.items[id].tex
+            var img: Image = tex.get_image() if tex is Texture2D else null
+            _icon_used[id] = img.get_used_rect() if img != null else Rect2i(Vector2i.ZERO, art.size(id))
+        var k := float(art.scale)
+        var u: Rect2i = _icon_used[id]
+        var o: Vector2 = (c - Vector2(art.size(id)) * k * 0.5).round()
+        ui_boxes.append({"kind": "icon", "name": name, "rect": Rect2(o + Vector2(u.position) * k, Vector2(u.size) * k)})
+    return ok
 
 # KES-C-37 hero portrait: the hero's south-facing idle frame at scale k (the art scale unless
 # a big card asks for a multiple of it), centred on c; false when the set is missing.
@@ -422,8 +516,11 @@ func _draw():
     _cfg = flow.sim.cfg
     draw_count += 1
     layer_log.clear()
+    ui_boxes.clear()
     for l in LAYERS:
         layer_log.append(l)
+        if l == "overlay":
+            ui_overlay_from = ui_boxes.size()
         call("_layer_" + l)
 
 func _layer_ground():
@@ -814,9 +911,15 @@ func _draw_mob_sprite(m: Dictionary, alpha: float):
     draw_rect(bar.grow(3), Color(C_INK, 0.8 * alpha))
     draw_rect(Rect2(bar.position, Vector2(roundf(w * frac), 6)), Color(1, 0.35, 0.3, alpha))
 
+# KES-C-52: the clock one-shot effects (bursts, swings, numbers, flashes) play on: the sim tick,
+# plus real time once the battle has ended, so they finish while the team falls instead of
+# freezing over it. The same clock the hero sprites use for their down animation.
+func fx_now() -> int:
+    return sprites.now_tick(flow.sim)
+
 func _layer_skills():
     var sim = flow.sim
-    var now: int = sim.tick_count
+    var now: int = fx_now()
     for e in sim.effects:
         var c := scr(e.center)
         draw_set_transform(c, 0, Vector2(1, sim.cfg.y_scale))
@@ -917,7 +1020,7 @@ func _pixel_fx():
     if flow.low_fx:
         return
     var sim = flow.sim
-    var now: int = sim.tick_count
+    var now: int = fx_now()
     var tells: Array = sim.warnings().filter(func(w): return w.shape != "spawn")
     for it in pfx.items:
         var k: int = pfx.frame(it, now)
@@ -1028,7 +1131,7 @@ func _layer_warn_outline():
             draw_polyline(closed(Shapes.scaled(warn_poly(w), 0.86)), Color(1, 0.85, 0.3, 0.95), 3, true)
 
 func _layer_numbers():
-    var now: int = flow.sim.tick_count
+    var now: int = fx_now()
     for it in fx.items:
         var a := BattleFx.age(it, now)
         var rise := Vector2(0, -50 - 40 * a)
@@ -1103,7 +1206,7 @@ func _layer_hud():
     for i in range(h.avatars.size()):
         _avatar(Vector2(L.avatar_x[i], L.avatar_y), float(L.avatar_r), h.avatars[i])
     _boss_banner()
-    var now: int = flow.sim.tick_count
+    var now: int = fx_now()
     for it in fx.items:
         if it.kind == "flash" and not flow.low_fx:
             draw_rect(Rect2(0, 0, 720, 1280), Color(Color(it.color), 0.35 * (1.0 - BattleFx.age(it, now))))
@@ -1364,14 +1467,18 @@ func _result_panel():
     var win: bool = m.outcome == "victory"
     var x := r.position.x
     var y := r.position.y
+    # KES-C-52: every line stays inside the wood frame (ix .. ix + iw).
+    var inner := frame_inner("panel", r)
+    var ix := inner.position.x
+    var iw := inner.size.x
     art.nine(self, "banner", Rect2(x + 60, y + 18, r.size.x - 120, 96), Color.WHITE if win else Color(0.6, 0.6, 0.7))
     center_label(Rect2(x, y + 20, r.size.x, 90), m.title, 64, Color("ffd166") if win else Color("ff6b5e"))
-    center_label(Rect2(x, y + 110, r.size.x, 40), "%s · %s" % [m.stage_label, m.reason_text], 26, Color("cfe3f5"))
+    center_label(Rect2(ix, y + 110, iw, 40), "%s · %s" % [m.stage_label, m.reason_text], 26, Color("cfe3f5"))
     var mins := floori(m.time / 60.0)
     var t := "%d:%04.1f" % [mins, m.time - mins * 60]
     var stats: String = flow.text("stats") % [t, m.hp, m.kills, m.total] if m.total > 0 \
         else flow.text("stats_boss") % [t, m.hp, m.kills]
-    center_label(Rect2(x, y + 155, r.size.x, 40), stats, 24)
+    center_label(Rect2(ix, y + 155, iw, 40), stats, 24)
     draw_rect(Rect2(x + 42, y + 207, r.size.x - 84, 3), Color("5a2e1e"))
     # K05b: this run's three stars; an item only held from an earlier run stays dim gold.
     var L: Dictionary = flow.ui.layout
@@ -1398,20 +1505,23 @@ func _result_panel():
             lines[1] += " · " + tk
         else:
             lines.append(tk)
+    # Gold (coin icon), first clear and tickets, drops (chest icon), then the defeat lines:
+    # icon and text centred together inside the frame; a line too long for 24 px wraps onto a
+    # second line and the rows below move down (KES-C-52). Same spacing as before otherwise.
+    var cy := y + 435
     for i in range(lines.size()):
-        center_label(Rect2(x + 84, y + 435 + i * 44, r.size.x - 168, 40), lines[i], 30, Color("ffd166"))   # clear of the icons and the frame
-    icon("icon_gold", Vector2(x + 66, y + 455))
+        cy += icon_row(Rect2(ix, cy, iw, 40), "icon_gold" if i == 0 else "", lines[i], 30, Color("ffd166")) + 4.0
     if m.drops_line != "":
-        center_label(Rect2(x + 84, y + 435 + lines.size() * 44, r.size.x - 168, 40), m.drops_line, 24, Color("ffe9a8"))
-        icon("icon_chest", Vector2(x + 66, y + 455 + lines.size() * 44))
+        cy += icon_row(Rect2(ix, cy, iw, 40), "icon_chest", m.drops_line, 24, Color("ffe9a8")) + 4.0
+    cy = maxf(cy + 13.0, y + 580)
     if m.worst_unit != "":
-        center_label(Rect2(x, y + 580, r.size.x, 36), flow.text("worst") % [m.worst_name, m.worst_damage], 22, Color("cfe3f5"))
+        cy += icon_row(Rect2(ix, cy, iw, 36), "", flow.text("worst") % [m.worst_name, m.worst_damage], 22, Color("cfe3f5")) + 4.0
     if m.hint != "":
-        center_label(Rect2(x, y + 620, r.size.x, 36), m.hint, 24, Color("ffc865"))
+        cy += icon_row(Rect2(ix, cy, iw, 36), "", m.hint, 24, Color("ffc865")) + 9.0
     if m.save_failed:
-        center_label(Rect2(x, y + 665, r.size.x, 36), flow.text("save_failed"), 24, Color("ff9c8a"))
+        icon_row(Rect2(ix, cy, iw, 36), "", flow.text("save_failed"), 24, Color("ff9c8a"))
     if m.trial:
-        center_label(Rect2(x, y + 665, r.size.x, 36), flow.text("trial_result"), 24, Color("ffc865"))
+        icon_row(Rect2(ix, cy, iw, 36), "", flow.text("trial_result"), 24, Color("ffc865"))
     var buttons: Dictionary = flow.result_buttons()
     button(buttons.retry, flow.text("retry"), 34)
     button(buttons.map, flow.text("map"), 34)
@@ -1419,6 +1529,62 @@ func _result_panel():
         button(buttons.next, flow.text("next_stage"), 34, C_GO)
     button(BattleFlow.rect(flow.ui.layout.result_team), flow.text("team"), 34)
     button(flow.layout("result_grow"), flow.text("grow"), 34)
+
+# KES-C-52: an optional pixel icon and a line of text centred together in r; the text gets the
+# width the icon leaves, so the two never overlap. Too long for 24 px on one line, it wraps onto
+# a second line (the icon centred on both), broken at a list separator when one fits;
+# longer still, it shrinks a grid step at a time. Returns the height used: r.size.y, plus one
+# line when wrapped.
+const ICON_GAP := 6.0
+const ROW_MIN := 24
+const BREAKS := ["、", "，", " · "]
+func icon_row(r: Rect2, icon_name: String, s: String, size: int, col: Color) -> float:
+    var iw := icon_width(icon_name) if icon_name != "" else 0.0
+    var room := r.size.x - (iw + ICON_GAP if iw > 0.0 else 0.0)
+    var k := fit(s, size, room)
+    var two: Array = []
+    if font_grid > 0 and k < fs(ROW_MIN):
+        two = split_two(s, room, fs(ROW_MIN))
+        if not two.is_empty():
+            k = fs(ROW_MIN)
+    var lh := font.get_height(k) if not two.is_empty() else 0.0
+    var tw := room if not two.is_empty() else font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, k).x
+    var total := tw + (iw + ICON_GAP if iw > 0.0 else 0.0)
+    var x0 := r.position.x + maxf(0.0, (r.size.x - total) * 0.5)
+    if iw > 0.0:
+        icon(icon_name, Vector2(x0 + iw * 0.5, r.position.y + (r.size.y + lh) * 0.5))
+        x0 += iw + ICON_GAP
+    var base := Vector2(x0, r.position.y + r.size.y * 0.5 + k * 0.36)
+    if two.is_empty():
+        dstr(base, s, HORIZONTAL_ALIGNMENT_LEFT, -1, k, col)
+    elif two.size() == 2:
+        dstr(base, two[0], HORIZONTAL_ALIGNMENT_CENTER, room, k, col)
+        dstr(base + Vector2(0, lh), two[1], HORIZONTAL_ALIGNMENT_CENTER, room, k, col)
+    else:
+        dmstr(base, s, HORIZONTAL_ALIGNMENT_CENTER, room, k, 2, col)
+    return r.size.y + lh
+
+# Two lines of s at k px within width: [first, second] split at the separator nearest the
+# middle whose halves both fit (the separator ends the first line; " · " is dropped), or
+# [s] when only the font's own wrapping fits it in two lines, or [] when nothing does.
+func split_two(s: String, width: float, k: int) -> Array:
+    var best: Array = []
+    var best_w := INF
+    for sep in BREAKS:
+        var at := s.find(sep)
+        while at > 0:
+            var a := s.substr(0, at + (0 if sep == " · " else sep.length()))
+            var b := s.substr(at + sep.length())
+            var wa := font.get_string_size(a, HORIZONTAL_ALIGNMENT_LEFT, -1, k).x
+            var wb := font.get_string_size(b, HORIZONTAL_ALIGNMENT_LEFT, -1, k).x
+            if wa <= width and wb <= width and maxf(wa, wb) < best_w:
+                best = [a, b]
+                best_w = maxf(wa, wb)
+            at = s.find(sep, at + 1)
+    if not best.is_empty():
+        return best
+    var m := font.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_CENTER, width, k)
+    return [s] if roundi(m.y / font.get_height(k)) <= 2 else []
 
 # Star icon: bright when earned now, dim gold when held from before, dark otherwise.
 func _star(c: Vector2, r: float, now: bool, held: bool):
@@ -1587,11 +1753,13 @@ func _grow_panel():
         elif g.focus:
             edge = Color("9ff5ff")
         box(r, fill, edge, 4 if g.equipped or g.focus else 2)
-        label(r.position + Vector2(16, 38), g.name, 26, quality_color(g.q) if g.owned else Color("8aa2b8"))
-        dstr(r.position + Vector2(0, 38), g.slot_label, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 20,
+        # KES-C-52: name, slot and action stay inside the cell (12 px from its edge).
+        var room := r.size.x - 24.0
+        label(r.position + Vector2(12, 38), g.name, fit(g.name, 26, room - 60.0), quality_color(g.q) if g.owned else Color("8aa2b8"))
+        dstr(r.position + Vector2(0, 38), g.slot_label, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 12, 20,
             Color("7bead3"))
         var col := Color("ffd166") if g.state in ["equipped", "owned", "craft"] else Color("8aa2b8")
-        label(r.position + Vector2(16, 78), g.action, 20, col)
+        label(r.position + Vector2(12, 78), g.action, fit(g.action, 20, room), col)
     if m.detail != "":
         dmstr(BattleFlow.rect(L.grow_detail).position + Vector2(0, 22), m.detail,
             HORIZONTAL_ALIGNMENT_LEFT, BattleFlow.rect(L.grow_detail).size.x, 20, 3, Color("cfe3f5"))
@@ -1599,28 +1767,26 @@ func _grow_panel():
         var b: Dictionary = m.branches[i]
         var r: Rect2 = BattleFlow.rect(L.grow_branches[i])
         box(r, Color("1c3652") if b.lit > 0 else Color("172a3f"))
-        icon("icon_talent", r.position + Vector2(30, 34))
+        # KES-C-52: icon, nodes and both lines inside the card (274 high, under a 3-line detail).
+        icon("icon_talent", r.position + Vector2(40, 38))
         center_label(Rect2(r.position + Vector2(0, 14), Vector2(r.size.x, 40)), b.name, 30, Color("ffc865"))
         for k in range(b.size):
-            var c := r.position + Vector2(r.size.x * 0.5, 84 + k * 28)
+            var c := r.position + Vector2(r.size.x * 0.5, 72 + k * 24)
             if k > 0:
-                draw_line(c - Vector2(0, 20), c - Vector2(0, 8), Color("ffd166") if k < b.lit else Color("2d3f52"), 3)
+                draw_line(c - Vector2(0, 16), c - Vector2(0, 8), Color("ffd166") if k < b.lit else Color("2d3f52"), 3)
             draw_circle(c, 11 if k == b.size - 1 else 8, Color("ffd166") if k < b.lit else Color("2d3f52"))
-        center_label(Rect2(r.position + Vector2(0, 240), Vector2(r.size.x, 28)), b.line, 20)
-        center_label(Rect2(r.position + Vector2(0, 268), Vector2(r.size.x, 28)), b.next_line, 18, Color("7bead3"))
+        var inner := box_inner(r)
+        center_label(Rect2(inner.position.x, r.position.y + 206, inner.size.x, 28), b.line, 20)
+        center_label(Rect2(inner.position.x, r.position.y + 234, inner.size.x, 28), b.next_line, 18, Color("7bead3"))
     if m.notice != "":
         center_label(BattleFlow.rect(L.grow_notice), m.notice, 24, Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
     button(BattleFlow.rect(L.grow_back), flow.text("back"), 30)
-    if m.level_coins_text == "":
-        button(BattleFlow.rect(L.grow_level), m.level_text, 24, C_GO if m.can_level else C_BTN)
-    else:
-        # KES-C-39: XP and coin price on two lines.
-        var lr := BattleFlow.rect(L.grow_level)
-        button(lr, "", 24, C_GO if m.can_level else C_BTN)
-        center_label(lr, m.level_text, 22, Color.WHITE, -16)
-        center_label(lr, m.level_coins_text, 22, Color("ffd166"), 18)
+    # KES-C-39: XP and coin price on two lines; KES-C-52: both inside the button's rim.
+    # The coin price reads gold on wood, white on the green (affordable) button.
+    button(BattleFlow.rect(L.grow_level), m.level_text, 24, C_GO if m.can_level else C_BTN, m.level_coins_text,
+        Color.WHITE if m.can_level else Color("ffd166"))
     button(BattleFlow.rect(L.grow_ws), flow.text("workshop"), 28)
-    button(BattleFlow.rect(L.grow_tree), m.tree_text, 24, C_GO if m.points > 0 else C_BTN)
+    button(BattleFlow.rect(L.grow_tree), m.tree_lines[0], 24, C_GO if m.points > 0 else C_BTN, m.tree_lines[1], Color.WHITE)
 
 # C-33 quality colours (ui.json quality_colors, white .. gold).
 func quality_color(q: int) -> Color:
@@ -1646,8 +1812,10 @@ func _workshop_panel():
             edge = Color("f2c84b")
         box(r, Color("1c3652") if c.count > 0 else Color("172a3f"), edge, 4 if c.selected or c.equipped else 2)
         var col := quality_color(c.q) if c.count > 0 else Color("6f8aa5")
-        center_label(Rect2(r.position + Vector2(6, 10), Vector2(r.size.x - 12, 40)), c.name, 22, col)   # inside the cell frame
-        center_label(Rect2(r.position + Vector2(0, 56), Vector2(r.size.x, 40)), c.count_text, 26,
+        # KES-C-52: template name on top, "<quality> ×n" below, both inside the cell frame.
+        var inner := box_inner(r)
+        center_label(Rect2(inner.position.x, r.position.y + 10, inner.size.x, 40), c.base, 24, col)
+        center_label(Rect2(inner.position.x, r.position.y + 56, inner.size.x, 40), "%s %s" % [c.q_name, c.count_text], 26,
             Color("9ff5a8") if c.mergeable else col)
     if m.detail != "":
         dmstr(BattleFlow.rect(L.ws_detail).position + Vector2(0, 26), m.detail,

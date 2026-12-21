@@ -1,8 +1,8 @@
 {
  "schema": 1,
  "provider": "elevenlabs",
- "card": "KES-C-38",
- "budget_usd": 15,
+ "card": "KES-C-49",
+ "budget_usd": 10,
  "stop_margin_usd": 0.5,
  "entries": [
   {
@@ -985,5 +985,15 @@
  "spent_by_card": {
   "KES-C-38": 0.171997,
   "KES-C-49": 0.407757
+ },
+ "rounds": {
+  "KES-C-38": {
+   "budget_usd": 15,
+   "approval": "Q-34"
+  },
+  "KES-C-49": {
+   "budget_usd": 10,
+   "approval": "Q-59"
+  }
  }
 }

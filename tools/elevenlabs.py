@@ -189,6 +189,11 @@ class Ledger:
         self.save()
 
     def save(self):
+        # KES-C-49 review V-142: the header names the current round, so a reader does not take an old cap for this one.
+        self.data.update(card=self.profile.get('card'), budget_usd=self.profile['budget_usd'],
+                         stop_margin_usd=self.profile['stop_margin_usd'])
+        if self.profile.get('rounds'):
+            self.data['rounds'] = self.profile['rounds']
         self.data['spent_usd'] = self.spent()
         self.data['spent_by_card'] = self.by_card()
         write_json(self.path, self.data)
