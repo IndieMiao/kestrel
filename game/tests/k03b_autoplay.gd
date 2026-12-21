@@ -2,6 +2,8 @@ extends SceneTree
 # K03b end-to-end: loads the main battle scene, plays 1-1 from the opening to the result
 # with synthetic touches only (finger 0 steers, finger 1 taps HUD buttons), picks the
 # wave 2 option on the panel, then taps "重试" and plays a second run without input.
+# KES-C-32: field stages open the level-up panel instead; the finger is lifted, a field
+# press is swallowed once and the first card is tapped each time.
 # KES-C-30: the second 1-1 run (no input) loses on time, enemies stand still; "选关" then
 # starts 1-2 (pine_02), played with the same finger to its result, then "重试" and 1-2
 # again without input (standing still loses there).
@@ -52,8 +54,8 @@ func run():
     var r1: Dictionary = await play(true, stats)
     check(r1.outcome != "", "run 1 reaches a result")
     check(flow.overlay == "result" and flow.input.pointer == RallyInput.NONE, "result overlay open, finger dropped")
-    check(stats.choice == "regroup", "wave 2 choice picked on the panel")
-    check(stats.blocked_in_choice == 1 and flow.sim.choice == "regroup", "choice panel swallowed a field press")
+    check(int(stats.get("picks", 0)) > 0 and flow.sim.up.picks.size() == int(stats.picks), "level-up cards picked on the panel (%d)" % int(stats.get("picks", 0)))
+    check(stats.blocked_in_choice == 1 and flow.sim.choice == "", "level-up panel swallowed a field press, no wave choice")
     check(stats.next_wave == 0 and not flow.hud().next_wave, "field stage: no next wave button (KES-C-30)")
     var m1: Dictionary = flow.result_model()
     check(m1.gold == flow.sim.gold() and m1.gold > 0, "reward preview shows the ledger gold")
@@ -190,7 +192,7 @@ func play(steer: bool, stats: Dictionary) -> Dictionary:
     var n := 0
     finger_down = false
     while flow.overlay != "result" and n < MAX_TICKS:
-        if flow.overlay == "choice":
+        if flow.overlay == "choice" or flow.overlay == "levelup":
             if finger_down:
                 touch(0, false, Vector2.ZERO)
                 finger_down = false
@@ -199,11 +201,15 @@ func play(steer: bool, stats: Dictionary) -> Dictionary:
                 if view.press(Vector2(360, 1000), 0) == "blocked":
                     stats.blocked_in_choice += 1
                 view.tick(1.0 / 60)
-                check(flow.sim.tick_count == before and flow.input.pointer == RallyInput.NONE, "choice panel holds the sim")
-                await shot("choice")
-            var what := tap(flow.ui.layout.choice_cards.regroup)
-            if what.begins_with("choice:"):
-                stats.choice = what.substr(7)
+                check(flow.sim.tick_count == before and flow.input.pointer == RallyInput.NONE, "panel holds the sim")
+                await shot(flow.overlay)
+            if flow.overlay == "levelup":
+                if tap(flow.ui.layout.levelup_cards[0]).begins_with("pick:"):
+                    stats["picks"] = int(stats.get("picks", 0)) + 1
+            else:
+                var what := tap(flow.ui.layout.choice_cards.regroup)
+                if what.begins_with("choice:"):
+                    stats.choice = what.substr(7)
         elif steer:
             if flow.sim.can_call_next_wave() and tap(flow.ui.layout.next_wave) == "next_wave":
                 stats.next_wave += 1

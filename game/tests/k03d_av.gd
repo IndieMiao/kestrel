@@ -177,10 +177,13 @@ func make_view():
     root.add_child(view)
     return view
 
-func tick_until(view, cond: Callable, max_ticks := 6000) -> bool:
+# KES-C-32: unless pick is false, a level-up panel is answered by tapping its first card.
+func tick_until(view, cond: Callable, max_ticks := 6000, pick := true) -> bool:
     for i in range(max_ticks):
         if cond.call():
             return true
+        if pick and view.flow.overlay == "levelup":
+            view.press(center(view.flow.ui.layout.levelup_cards[0]), 1)
         Finger.active(view.flow.sim)    # KES-C-30: enemies stay put, walk the squad to them
         view.tick(1.0 / 60.0)
     return cond.call()
@@ -195,6 +198,8 @@ func test_view_audio():
     check(view.voices.any(func(v): return v.stream is AudioStreamMP3 if view.sfx.source("hit") == "clip" else v.stream is AudioStreamWAV),
         "a voice got the hit stream (recorded clip when installed, else the tone)")
     # Pause, sound off: voices stop, nothing more is cued.
+    if f.overlay == "levelup":
+        view.press(center(f.ui.layout.levelup_cards[0]), 1)
     view.press(center(f.ui.layout.pause), 1)
     check(view.press(center(f.ui.layout.panel_buttons.sfx), 1) == "sfx" and not f.sfx_on, "view toggles sound off")
     check(view.voices.all(func(v): return not v.playing), "turning sound off stops playing voices")
@@ -202,8 +207,12 @@ func test_view_audio():
     view.press(center(f.ui.layout.panel_buttons.resume), 1)
     var n: int = view.sfx.played.size()
     for i in range(600):
+        if f.overlay == "levelup":
+            view.press(center(f.ui.layout.levelup_cards[0]), 1)
         view.tick(1.0 / 60.0)
     check(view.sfx.played.size() == n, "sound off: no cues during 10 s of battle")
+    if f.overlay == "levelup":
+        view.press(center(f.ui.layout.levelup_cards[0]), 1)
     view.press(center(f.ui.layout.pause), 1)
     view.press(center(f.ui.layout.panel_buttons.quit), 1)
     view.press(center(f.ui.layout.confirm_buttons.yes), 1)
@@ -324,9 +333,9 @@ func test_view_ui_and_music():
     view.press(center(f.ui.layout.panel_buttons.sfx), 1)
     check(f.sfx_on and view.music_wanted, "sound back on: track wanted again")
     view.press(center(f.ui.layout.panel_buttons.resume), 1)
-    check(tick_until(view, func(): return f.overlay == "choice"), "battle reaches the wave choice")
-    view.press(center(f.ui.layout.choice_cards.regroup), 1)
-    check(cue_names(view).has("levelup_pick"), "choice card raises the pick cue")
+    check(tick_until(view, func(): return f.overlay == "levelup", 6000, false), "battle reaches a level-up (KES-C-32)")
+    view.press(center(f.ui.layout.levelup_cards[0]), 1)
+    check(cue_names(view).has("levelup_pick"), "upgrade card raises the pick cue")
     check(tick_until(view, func(): return f.overlay == "result"), "battle reaches the result")
     check(f.result_model().gold > 0 and cue_names(view).has("coin"), "result with gold raises the coin cue")
     check(not view.music_wanted, "result panel: no battle track")

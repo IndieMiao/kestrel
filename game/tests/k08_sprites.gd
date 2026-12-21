@@ -11,6 +11,7 @@ const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Ground = preload("res://src/battle/ground.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
+const LevelUp = preload("res://tests/lib/levelup.gd")   # KES-C-32
 const HEROES := ["bruno", "penny", "nick", "astra"]
 const DIRS := ["S", "SW", "W", "NW", "N", "NE", "E", "SE"]
 const FOOT_TOL := 2.0
@@ -298,8 +299,7 @@ func test_battle_contact():
     var rows := {}
     var anims := {}
     while sim.outcome == "" and sim.tick_count < 6000:
-        if sim.choice_pending:
-            sim.choose("regroup")
+        LevelUp.sim(sim)
         Finger.active(sim)
         sim.step()
         var ev: Array = sim.drain_events()
@@ -332,8 +332,7 @@ func test_sim_untouched():
         var sim = BattleSim.new()
         var log: Array = []
         while sim.outcome == "" and sim.tick_count < 6000:
-            if sim.choice_pending:
-                sim.choose("regroup")
+            LevelUp.sim(sim)
             Finger.active(sim)
             sim.step()
             var ev: Array = sim.drain_events()

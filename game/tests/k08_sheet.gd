@@ -10,6 +10,7 @@ extends SceneTree
 const HeroSprites = preload("res://src/ui/hero_sprites.gd")
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const Ground = preload("res://src/battle/ground.gd")
+const LevelUp = preload("res://tests/lib/levelup.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const SHOTS := [150, 420, 700, 1000]
 
@@ -91,8 +92,7 @@ func battle(path: String):
     sheet.fill(Color("1e2a36"))
     var k := 0
     while sim.outcome == "" and k < SHOTS.size():
-        if sim.choice_pending:
-            sim.choose("regroup")
+        LevelUp.sim(sim)   # KES-C-32 level-ups on the field stage
         Finger.active(sim)
         sim.step()
         sp.observe(sim, sim.drain_events())

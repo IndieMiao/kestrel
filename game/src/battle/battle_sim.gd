@@ -29,6 +29,11 @@ extends "res://src/battle/squad_sim.gd"
 # with the rescue talent and the second one offers the wave choice. Without "field" the
 # K03 timed waves below still run (mechanics tests build their own enemies that way).
 #
+# KES-C-32 in-run upgrades (src/battle/upgrades.gd, data/upgrades.json) on field stages:
+# kills give run XP, every level-up pauses the battle with three upgrades to pick from
+# (levelup_pending(), pick()); the milestone wave choice is gone there. options.upgrades
+# false turns them off (mechanics tests that pin the KES-C-30 field numbers).
+#
 # Step order (docs/02 "伤害和反馈"): input -> spawn -> rally, enemy and hero movement
 # -> barrel proximity -> timed attacks resolve in one batch -> assists dispatched once
 # -> cleanup deaths and loot -> outcome. Last kill and team death on the same tick is a
@@ -36,6 +41,7 @@ extends "res://src/battle/squad_sim.gd"
 const Content = preload("res://src/battle/battle_content.gd")
 const TeamRules = preload("res://src/meta/team_rules.gd")
 const Progression = preload("res://src/meta/progression.gd")
+const Upgrades = preload("res://src/battle/upgrades.gd")
 
 var data: Dictionary = {}
 var bcfg: Dictionary = {}
@@ -86,6 +92,8 @@ var field_cursor := 0        # next grid spot to try
 var field_slots: Array = []  # Vector2 spawn spots
 var boss_id := -1
 var boss_dead := false
+var up := {}                 # KES-C-32 run upgrades state (Upgrades.reset)
+var _cfg_base := {}          # follow config before upgrades changed radius or speed
 
 # content: Content.load_all() dictionary (or empty for the default). stage_id picks the stage.
 # options: gear (Array of equipped gear IDs), talents ({id: rank}), first_clear (bool),
@@ -122,6 +130,12 @@ func lineup_ids() -> Array:
     return TeamRules.slots(team) if not team.is_empty() else super.lineup_ids()
 
 func reset():
+    var up_on: bool = not bcfg.is_empty() and stage.has("field") and bool(opts.get("upgrades", true)) \
+        and data.has("upgrades")
+    if _cfg_base.is_empty():
+        _cfg_base = cfg
+    # Upgrades change the circle radius and speeds of this battle only: work on a copy.
+    cfg = _cfg_base.duplicate(true) if up_on else _cfg_base
     super.reset()
     if bcfg.is_empty():
         return
@@ -186,6 +200,7 @@ func reset():
     team_hits = {}
     _next_id = 0
     _next_root = 0
+    Upgrades.reset(self, up_on)
 
 func _skill(hero_id: String, slot: String) -> Dictionary:
     var entry: Dictionary = data.skills.heroes.get(hero_id, {})
@@ -196,7 +211,7 @@ func _skill(hero_id: String, slot: String) -> Dictionary:
 
 # Lead skill cooldown in ticks (spring badge multiplies it).
 func lead_cd_full() -> int:
-    return ticks(float(bcfg.leader_cd) * float(mods.lead_cd_mult))
+    return ticks(float(bcfg.leader_cd) * float(mods.lead_cd_mult) * Upgrades.lead_cd_mult(self))
 
 func unit(m: Dictionary) -> Dictionary:
     return bcfg.units[m.unit]
@@ -293,8 +308,15 @@ func _next_wave():
 
 # ---- time ----
 
+# KES-C-32: a level-up offer is open; the battle waits for pick().
+func levelup_pending() -> bool:
+    return not up.get("offer", []).is_empty()
+
+func pick(id: String) -> bool:
+    return Upgrades.pick(self, id)
+
 func step():
-    if outcome != "" or paused or choice_pending:
+    if outcome != "" or paused or choice_pending or levelup_pending():
         return
     tick_count += 1
     _spawn()
@@ -399,7 +421,7 @@ func _make_enemy(uid: String, p: Vector2, wave: int) -> Dictionary:
     var u: Dictionary = bcfg.units[uid]
     var m := {"id": _next_id, "unit": uid, "p": p, "hp": float(u.hp), "max_hp": float(u.hp), "wave": wave, "cd": 0,
         "tell": null, "charge": null, "facing": Vector2.DOWN, "face_lock": 0, "broken": 0,
-        "shield": bool(u.get("shield", false)), "shots": 0, "trial": null, "stun": 0}
+        "shield": bool(u.get("shield", false)), "shots": 0, "trial": null, "stun": 0, "frozen": 0}
     _next_id += 1
     return m
 
@@ -427,9 +449,15 @@ func _move_mobs():
             m.broken -= 1
             if m.broken == 0:
                 emit("sunder_end", {"target": m.id})
+        var u := unit(m)
+        if m.frozen > 0:
+            # KES-C-32 frost: no turning, no attacks; the cooldown waits too.
+            m.frozen -= 1
+            if m.frozen == 0:
+                emit("thaw", {"target": m.id})
+            continue
         if m.cd > 0:
             m.cd -= 1
-        var u := unit(m)
         if m.stun > 0:
             # K05b boss stun: no movement, no attacks; the attack cycle restarts afterwards.
             m.stun -= 1
@@ -620,8 +648,10 @@ func _attacks():
     _advance_shots(hits)
     _due_effects(hits)
     _enemy_attacks()
+    Upgrades.tick(self, hits)
     var applied := _apply(hits)
     _dispatch_assists(applied)
+    _apply(Upgrades.follow(self, applied))
     _expire_shields()
 
 func _normal_attacks(hits: Array):
@@ -633,8 +663,10 @@ func _normal_attacks(hits: Array):
                 if m == null:
                     emit("attack_miss", {"hero": h.stats.id, "target": h.windup_target})
                 else:
-                    hits.append(_hit(_root(), h.stats.id, m, "normal", float(h.stats.damage), h.p,
-                        h.stats.id == lead.stats.id, "normal"))
+                    var nh := _hit(_root(), h.stats.id, m, "normal", float(h.stats.damage), h.p,
+                        h.stats.id == lead.stats.id, "normal", Upgrades.ignore_front(self))
+                    Upgrades.on_normal(self, nh)
+                    hits.append(nh)
                 h.windup_target = NO_TARGET
             continue
         if h.returning or h.target == NO_TARGET or h.cd > 0:
@@ -642,7 +674,7 @@ func _normal_attacks(hits: Array):
         var m = find_mob(h.target)
         if m == null or h.p.distance_to(m.p) > h.stats.range:
             continue
-        h.cd = ticks(float(h.stats.cd) * attack_mult * float(mods.interval_mult))
+        h.cd = ticks(float(h.stats.cd) * attack_mult * float(mods.interval_mult) * Upgrades.interval_mult(self))
         h.windup = ticks(h.stats.windup)
         h.windup_target = m.id
         emit("attack_start", {"hero": h.stats.id, "target": m.id})
@@ -939,6 +971,7 @@ func _team_damage(m: Dictionary, tell: Dictionary, hit: bool):
     team_hp = maxi(0, team_hp - (dmg - absorbed))
     emit("team_damage", {"target": m.id, "attack_id": tell.attack_id, "damage": dmg - absorbed,
         "absorbed": absorbed, "hp": team_hp, "unit": m.unit})
+    Upgrades.on_team_hit(self, m)
 
 # ---- damage ----
 
@@ -999,16 +1032,21 @@ func _apply(hits: Array) -> Array:
         # Team level and star scale hero damage only; barrels keep their table value.
         # K06b: normal attacks (edge, strike), lead skills (cast, fuse without bombs) and
         # other skills (cast) each add their percentages, then multiply.
-        var scale: float = 1.0 if hit.source == "barrel" else lc * _mod_mult(hit)
+        # KES-C-32 "proc" hits (ricochet, pierce, blast) derive from an amount already scaled.
+        var scale: float = 1.0 if hit.source == "barrel" or hit.kind == "proc" else lc * _mod_mult(hit)
         # Chain decay comes last (docs/02: bonuses first, then decay).
-        var amount := maxi(1, roundi(hit.base * scale * d[0] * float(hit.get("mult", 1.0))))
+        var amount := maxi(1, roundi(hit.base * scale * d[0] * float(hit.get("mult", 1.0)) * Upgrades.taken(self, m)))
         m.hp -= amount
         var r: Dictionary = hit.duplicate()
         r.merge({"amount": amount, "broke": d[1], "coef": d[0], "back": d[2]}, true)
         out.append(r)
-        emit("damage", {"root_id": hit.root, "source_id": hit.source, "target": m.id, "target_id": m.id,
+        Upgrades.record(self, r)
+        var de := {"root_id": hit.root, "source_id": hit.source, "target": m.id, "target_id": m.id,
             "tag": hit.tag, "amount": amount, "impact": hit.impact, "coef": d[0], "broke": d[1], "hp": m.hp,
-            "back": d[2]})
+            "back": d[2]}
+        if hit.get("crit", false):
+            de["crit"] = true
+        emit("damage", de)
         if d[1]:
             emit("sunder", {"target": m.id, "source_id": hit.source, "root_id": hit.root})
         if d[2]:
@@ -1017,7 +1055,7 @@ func _apply(hits: Array) -> Array:
 
 func _mod_mult(hit: Dictionary) -> float:
     if hit.kind == "normal":
-        return 1.0 + float(mods.normal_add)
+        return 1.0 + float(mods.normal_add) + Upgrades.normal_add(self)
     if hit.lead:
         return 1.0 + float(mods.skill_add) + float(mods.lead_add)
     return 1.0 + float(mods.skill_add)
@@ -1131,6 +1169,22 @@ func _aftershock(a: Dictionary, lead_hits: Array, follow: Array):
         a.cd = ticks(sk.cd)
         emit("aftershock", {"hero": src.stats.id, "root_id": root, "cause": root_id, "pos": b.center, "targets": ids})
 
+# Nearest living enemy to p within r, not in visited; with circle_r < INF only enemies
+# within circle_r of circle_c count. Ties by lowest ID.
+func _nearest_enemy_not(p: Vector2, r: float, visited: Dictionary, circle_c := Vector2.ZERO, circle_r := INF):
+    var best = null
+    var bd := INF
+    for m in mobs:
+        if m.hp <= 0 or visited.has(m.id):
+            continue
+        if circle_r < INF and m.p.distance_to(circle_c) > circle_r:
+            continue
+        var d: float = m.p.distance_to(p)
+        if d <= r and (d < bd or (d == bd and m.id < best.id)):
+            best = m
+            bd = d
+    return best
+
 func _nearest_enemy(p: Vector2, r: float, exclude: int):
     var best = null
     var bd := INF
@@ -1163,6 +1217,7 @@ func _cleanup():
         kills += 1
         _grant("kill:%d" % m.id, int(data.progression.kill_gold))
         emit("kill", {"target": m.id, "unit": m.unit, "wave": m.wave})
+        Upgrades.on_kill(self, m)
         mobs.remove_at(i)
         for h in heroes:
             if h.target == m.id:
@@ -1195,7 +1250,8 @@ func _clear_wave(w: Dictionary):
         var before := team_hp
         team_hp = mini(max_hp, team_hp + int(mods.wave_heal))
         emit("heal", {"amount": team_hp - before, "hp": team_hp, "wave": w.index})
-    if w.index + 1 == int(bcfg.wave_choice.after_wave) and choice == "":
+    # KES-C-32: on field stages level-ups replace the milestone choice.
+    if w.index + 1 == int(bcfg.wave_choice.after_wave) and choice == "" and w.pattern != "field":
         choice_pending = true
     if w.pattern == "field" and w.index + 1 < waves.size():
         waves[w.index + 1].spawned = true      # the next milestone is now the one in play
@@ -1240,9 +1296,8 @@ func _outcome():
             _finish("defeat", "hp")
         elif tick_count >= limit_ticks:
             _finish("defeat", "time")
-        elif choice_pending:
-            emit("choice_offer", {"wave": int(bcfg.wave_choice.after_wave) - 1,
-                "options": bcfg.wave_choice.options.keys()})
+        else:
+            Upgrades.check_level(self)
         return
     var all_spawned := waves.all(func(w): return w.spawned)
     if all_spawned and mobs.is_empty() and pending.is_empty():
@@ -1261,6 +1316,9 @@ func _finish(result: String, reason: String):
     outcome = result
     end_reason = reason
     choice_pending = false
+    if not up.is_empty():
+        up.offer = []
+        up.queue = 0
     release()
     if result == "defeat" and reason != "quit" and not field.is_empty():
         # KES-C-30: a fought-out loss still pays a little (never for quitting).
@@ -1290,4 +1348,5 @@ func result() -> Dictionary:
     return {"stage": stage.id, "team": team.duplicate(true), "outcome": outcome, "reason": end_reason, "ticks": tick_count,
         "time": time_sec(), "hp": team_hp, "kills": kills, "gold": gold(), "xp": xp,
         "waves_cleared": waves.filter(func(w): return w.cleared).size(), "first_clear": first_clear_reward,
-        "choice": choice, "stars": stars(), "drops": drops()}
+        "choice": choice, "stars": stars(), "drops": drops(), "level": int(up.get("level", 1)),
+        "upgrades": up.get("stacks", {}).duplicate(), "picks": up.get("picks", []).map(func(x): return x.pick)}

@@ -11,6 +11,7 @@ const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
+const LevelUp = preload("res://tests/lib/levelup.gd")   # KES-C-32: take the first card on each level-up
 const STAGES := ["pine_01", "pine_02", "pine_03"]
 const LIMITS := {"pine_01": 60, "pine_02": 75, "pine_03": 90}
 const MAX_TICKS := 6000
@@ -62,8 +63,7 @@ func play(id: String, style: String, report := true) -> Dictionary:
     var min_alive := 999
     var reach: float = float(s.cfg.radius) + float(s.cfg.lock_extra) + 0.001
     while s.outcome == "" and s.tick_count < MAX_TICKS:
-        if s.choice_pending:
-            s.choose("regroup")
+        LevelUp.sim(s)
         if style == "active":
             Finger.active(s)
         s.step()
@@ -107,7 +107,7 @@ func play(id: String, style: String, report := true) -> Dictionary:
     return r
 
 func field_only(id: String, uid: String, p: Vector2):
-    var s = BattleSim.new({}, id, {})
+    var s = BattleSim.new({}, id, {"upgrades": false})   # KES-C-32: mechanics only, no level-ups
     s.field.initial = 0
     s.field.cap = 0
     s.field.erase("boss")
@@ -225,8 +225,7 @@ func test_save_restart():
     var f = BattleFlow.new({}, {}, cfg, ROOT)
     check(f.coins() == 0, "fresh profile")
     for i in range(MAX_TICKS):
-        if f.overlay == "choice":
-            f.press(BattleFlow.rect(f.ui.layout.choice_cards.regroup).get_center(), 1)
+        LevelUp.flow(f)
         Finger.active(f.sim)
         f.step()
         if f.overlay == "result":

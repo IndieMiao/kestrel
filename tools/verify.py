@@ -490,6 +490,60 @@ class Validation(unittest.TestCase):
                 png=meta_path.parent/meta['animations'][a]['atlas']
                 self.assertTrue(png.is_file(),png)
                 self.assertIn('importer="keep"',(png.parent/(png.name+'.import')).read_text(encoding='utf-8'))
+    def test_upgrades(self):
+        # KES-C-32 in-run upgrades: pool size, levels, evolved forms, texts, offer and panel layout.
+        import re
+        u=read('upgrades'); b=read('battle'); ui=read('ui'); L=ui['layout']
+        ups=u['upgrades']; maxl=u['max_level']
+        self.assertGreaterEqual(len(ups),20,'about 20 upgrades')
+        self.assertGreaterEqual(maxl,3,'at least two stacks before the evolved form')
+        ids=[x['id'] for x in ups]
+        self.assertEqual(len(ids),len(set(ids)))
+        names=[x['name'] for x in ups]+[x['evolve'] for x in ups]
+        self.assertEqual(len(names),len(set(names)),'base and evolved names all distinct')
+        self.assertNotIn(u['fallback']['id'],ids)
+        falling={'cd','every','hit_cd','fall'}
+        for x in ups:
+            self.assertGreater(x['weight'],0,x['id'])
+            self.assertEqual(len(x['lv']),maxl,x['id'])
+            keys=set(x['lv'][0])
+            for lv in x['lv']:
+                self.assertEqual(set(lv),keys,x['id']+' every level has the same values')
+            for t in (x['desc'],x.get('evolve_desc',x['desc'])):
+                for k in re.findall(r'\{(\w+)\}',t):
+                    self.assertIn(k,keys,'%s text uses %s'%(x['id'],k))
+            for k in keys:
+                vals=[lv[k] for lv in x['lv']]
+                if isinstance(vals[0],bool):
+                    continue
+                for a,c in zip(vals,vals[1:]):
+                    if k in falling:
+                        self.assertLessEqual(c,a,'%s %s gets shorter with level'%(x['id'],k))
+                    else:
+                        self.assertGreaterEqual(c,a,'%s %s grows with level'%(x['id'],k))
+                if k in falling:
+                    self.assertGreater(vals[0],0,'%s %s > 0'%(x['id'],k))
+            self.assertNotEqual(x['lv'][-1],x['lv'][-2],x['id']+' evolved form is stronger')
+        self.assertTrue(set(b['units'])<=set(u['xp']['units']),'every unit gives XP')
+        xp=u['xp']; self.assertTrue(xp['base']>=1 and xp['step']>=0 and xp['cap']>=xp['base'])
+        oc=u['offer']; self.assertEqual(oc['count'],3,'three cards'); self.assertTrue(oc['owned_weight']>=1 and oc['evolve_weight']>=1)
+        self.assertEqual(len(L['levelup_cards']),oc['count'])
+        panel=L['levelup_panel']
+        def overlap(a,c):
+            return a[0]<c[0]+c[2] and c[0]<a[0]+a[2] and a[1]<c[1]+c[3] and c[1]<a[1]+a[3]
+        for i,r in enumerate(L['levelup_cards']):
+            self.assertTrue(r[2]>=96 and r[3]>=96,'cards at least 48 dp')
+            self.assertTrue(panel[0]<=r[0] and r[0]+r[2]<=panel[0]+panel[2] and panel[1]<=r[1] and r[1]+r[3]<=panel[1]+panel[3],'card inside the panel')
+            for c in L['levelup_cards'][i+1:]:
+                self.assertFalse(overlap(r,c))
+        self.assertTrue(0<=panel[0] and panel[0]+panel[2]<=720 and 0<=panel[1] and panel[1]+panel[3]<=1280)
+        xb=L['xp_bar']; self.assertTrue(xb[1]+xb[3]<=L['top_bar'][1]+L['top_bar'][3],'XP bar inside the top bar')
+        for k in ('level','levelup_title','levelup_evolve','levelup_new','levelup_lv','levelup_owned'):
+            self.assertTrue(ui['text'][k],k)
+        text=json.dumps(u,ensure_ascii=False)
+        for w in ('充值','购买','元','¥','$'):
+            self.assertNotIn(w,text)
+
     def test_sfx(self):
         s=read('sfx')
         self.assertTrue(8000<=s['mix_rate']<=48000 and 1<=s['voices']<=12,'docs/05: at most 12 voices')

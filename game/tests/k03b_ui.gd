@@ -80,7 +80,9 @@ func test_hud_field():
     f.sim.mobs[0].hp = 0
     f.step()
     check(f.hud().wave_label == "击杀 1/45" and not f.hud().next_wave, "a kill counts, no next wave button")
-    check(f.choice_title() == "击杀 30 · 二选一", "field choice panel names the kill milestone")
+    # KES-C-32: field stages show the run level and XP instead of a milestone choice.
+    check(h.level_on and h.level == 1 and h.xp == 0 and h.xp_need == 2, "field HUD: Lv 1, XP 0/2")
+    check(f.hud().xp == 1, "a goblin kill gives 1 XP")
     f.new_run("pine_03")
     f.step()
     check(f.hud().wave_label == "首领 100%", "1-3 HUD shows the boss HP")

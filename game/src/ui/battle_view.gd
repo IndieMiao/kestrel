@@ -11,6 +11,9 @@ extends Node2D
 # KES-C-38: recorded clips where there are any, UI cues (button click, choice pick, tavern
 # draw, result gold) and the looping battle track on its own player; the pause panel's
 # sound switch silences all of it.
+# KES-C-32: XP bar and run level under the top bar, the level-up panel (three cards), and
+# the upgrade effects: orbit blades, hawks, fire patches, meteor marks, frozen enemies,
+# bounce / pierce / blast / nova / chain strokes, crit numbers and pick banners.
 # K08a: heroes draw as packed eight-direction sprites (src/ui/hero_sprites.gd) with the foot
 # pivot on the sim foot point; a hero without a loadable set keeps its placeholder.
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
@@ -21,6 +24,7 @@ const RallyInput = preload("res://src/battle/rally_input.gd")
 const UiFont = preload("res://src/ui/ui_font.gd")
 const Sfx = preload("res://src/ui/sfx.gd")
 const HeroSprites = preload("res://src/ui/hero_sprites.gd")
+const Upgrades = preload("res://src/battle/upgrades.gd")
 
 const LAYERS := ["ground", "decals", "rally_circle", "danger_fill", "warn_stripes", "units", "skills",
     "warn_outline", "numbers", "hud", "overlay"]
@@ -160,7 +164,7 @@ func draw_is_rare(tavern) -> bool:
 static func ui_action(what: String) -> String:
     if what in SILENT_PRESSES:
         return ""
-    if what.begins_with("choice:"):
+    if what.begins_with("choice:") or what.begins_with("pick:"):
         return "choice"
     if what in ["tavern:single", "tavern:multi"]:
         return "draw"
@@ -193,7 +197,7 @@ func _cue(ev: Array, extra: Array = []):
 
 # The battle track loops while sound is on and a battle is running or paused.
 func _music():
-    music_wanted = flow.sfx_on and music_player.stream != null and flow.overlay in ["", "pause", "confirm", "choice"]
+    music_wanted = flow.sfx_on and music_player.stream != null and flow.overlay in ["", "pause", "confirm", "choice", "levelup"]
     if not audible:
         return
     if music_wanted and not music_player.playing:
@@ -294,6 +298,7 @@ func _layer_decals():
             draw_colored_polygon(PackedVector2Array([Vector2(x, y - 46), Vector2(x - 22, y + 8), Vector2(x + 22, y + 8)]),
                 Color("1f4d2b"))
     _draw_rivet_zones()
+    _upgrade_ground()
 
 func _layer_rally_circle():
     var sim = flow.sim
@@ -517,6 +522,10 @@ func _draw_mob(m: Dictionary, alpha: float):
             draw_circle(b, 17, outline)
             draw_circle(b, 14, Color(1, 1, 1, alpha) if flash else Color(0.62, 0.77, 0.23, alpha))
             draw_line(b + Vector2(10, -2), b + Vector2(22, -14), Color(0.85, 0.85, 0.9, alpha), 3)
+    if int(m.get("frozen", 0)) > 0:
+        # KES-C-32 frost: an ice shell over the body.
+        draw_colored_polygon(Shapes.regular(b, 26, 6, PI / 6), Color(0.6, 0.88, 1.0, 0.45 * alpha))
+        draw_polyline(closed(Shapes.regular(b, 26, 6, PI / 6)), Color(0.85, 0.97, 1.0, 0.9 * alpha), 2)
     var u: Dictionary = sim.bcfg.units[m.unit]
     var frac := clampf(float(m.hp) / float(m.get("max_hp", u.hp)), 0.0, 1.0)
     var bar := Rect2(b + Vector2(-18, -32), Vector2(36, 5))
@@ -543,9 +552,38 @@ func _layer_skills():
             draw_colored_polygon(Shapes.kite(scr(s.pos) + Vector2(0, -20), spin, 14), Color("f2c84b"))
             draw_colored_polygon(Shapes.kite(scr(s.pos) + Vector2(0, -20), spin, 7), Color("2f6fe0"))
     _draw_rivets()
+    _upgrade_state()
     for it in fx.items:
         var a := BattleFx.age(it, now)
         match it.kind:
+            "up_bounce":
+                for k in range(it.points.size() - 1):
+                    draw_line(scr(it.points[k]) + Vector2(0, -20), scr(it.points[k + 1]) + Vector2(0, -20), Color(1, 0.82, 0.4, 1 - a), 3)
+            "up_pierce":
+                draw_line(scr(it.from) + Vector2(0, -20), scr(it.to) + Vector2(0, -20), Color(0.75, 0.9, 1, 0.8 * (1 - a)),
+                    maxf(2.0, float(it.width) * 0.5))
+            "up_blast", "up_meteor":
+                var c := scr(it.pos)
+                var rr: float = float(it.radius) * (0.3 + 0.7 * a)
+                var col := Color(1, 0.55, 0.15) if it.kind == "up_blast" else Color(1, 0.4, 0.1)
+                draw_set_transform(c, 0, Vector2(1, sim.cfg.y_scale))
+                draw_circle(Vector2.ZERO, rr, Color(col, 0.3 * (1 - a)))
+                draw_arc(Vector2.ZERO, rr, 0, TAU, 40, Color(1, 0.85, 0.4, 1 - a), 3)
+                draw_set_transform(Vector2.ZERO)
+            "up_nova":
+                draw_set_transform(scr(it.pos), 0, Vector2(1, sim.cfg.y_scale))
+                draw_arc(Vector2.ZERO, float(it.radius) * (0.2 + 0.8 * a), 0, TAU, 64, Color(1, 0.95, 0.65, 1 - a), 6)
+                draw_set_transform(Vector2.ZERO)
+            "up_chain":
+                for k in range(it.points.size() - 1):
+                    _zigzag(scr(it.points[k]) + Vector2(0, -22), scr(it.points[k + 1]) + Vector2(0, -20), Color(0.62, 0.92, 1, 1 - a))
+            "up_thorns", "up_spirit":
+                var col := Color(0.55, 0.85, 0.48, 1 - a) if it.kind == "up_thorns" else Color(1, 0.78, 0.94, 1 - a)
+                draw_line(scr(it.from) + Vector2(0, -20), scr(it.pos) + Vector2(0, -20), col, 3)
+            "up_pulse":
+                draw_arc(scr(it.pos) + Vector2(0, -24), 50 + 30 * a, 0, TAU, 48, Color(0.75, 0.9, 1, 1 - a), 4)
+            "up_frost":
+                draw_colored_polygon(Shapes.star(scr(it.pos) + Vector2(0, -20), 16 + 10 * a), Color(0.8, 0.95, 1, 1 - a))
             "ray":
                 draw_line(scr(it.from) + Vector2(0, -24), scr(it.pos) + Vector2(0, -20), Color(1, 0.89, 0.55, 1 - a), 4)
             "slash":
@@ -570,6 +608,43 @@ func _layer_skills():
                 var p := scr(it.pos) + Vector2(0, -30 - 40 * a)
                 draw_circle(p, 8, Color(1, 0.82, 0.25, 1 - a * 0.5))
                 draw_circle(p, 5, Color(1, 0.93, 0.55, 1 - a * 0.5))
+
+# KES-C-32 fire patches lie on the ground: under the rally circle and every enemy telegraph.
+func _upgrade_ground():
+    var sim = flow.sim
+    if not Upgrades.enabled(sim):
+        return
+    var now: int = sim.tick_count
+    for b in sim.up.burns:
+        draw_set_transform(scr(b.p), 0, Vector2(1, sim.cfg.y_scale))
+        var flick := 0.85 + 0.15 * sin(now * 0.5 + b.p.x)
+        draw_circle(Vector2.ZERO, float(b.radius) * flick, Color(1, 0.35, 0.08, 0.16))
+        draw_arc(Vector2.ZERO, float(b.radius) * flick, 0, TAU, 32, Color(1, 0.6, 0.2, 0.5), 2)
+        draw_set_transform(Vector2.ZERO)
+
+# KES-C-32 upgrade state above the units: falling meteors, orbit blades and hawks.
+func _upgrade_state():
+    var sim = flow.sim
+    if not Upgrades.enabled(sim):
+        return
+    var now: int = sim.tick_count
+    for x in sim.up.meteors:
+        var t := clampf(float(now - int(x.start)) / maxf(1.0, int(x.land) - int(x.start)), 0.0, 1.0)
+        var c := scr(x.p)
+        draw_set_transform(c, 0, Vector2(1, sim.cfg.y_scale))
+        draw_arc(Vector2.ZERO, float(x.radius), 0, TAU, 40, Color(1, 0.6, 0.15, 0.9), 3)
+        draw_circle(Vector2.ZERO, float(x.radius) * t, Color(1, 0.55, 0.1, 0.18))
+        draw_set_transform(Vector2.ZERO)
+        draw_circle(c + Vector2(0, -260 * (1.0 - t) - 20), 14, Color(1, 0.7, 0.3))
+    var spin := Vector2.RIGHT.rotated(now * 0.5)
+    for p in Upgrades.blades(sim):
+        draw_colored_polygon(Shapes.kite(scr(p) + Vector2(0, -22), spin, 13), Color("e6e6ff"))
+        draw_colored_polygon(Shapes.kite(scr(p) + Vector2(0, -22), spin, 6), Color("7b7bff"))
+    for x in sim.up.spirits:
+        var c := scr(x.p) + Vector2(0, -46)
+        var flap := sin(now * 0.6) * 8.0
+        draw_colored_polygon(PackedVector2Array([c + Vector2(-18, -flap), c, c + Vector2(18, -flap), c + Vector2(0, 8)]),
+            Color("ffc8f0"))
 
 func _zigzag(a: Vector2, b: Vector2, col: Color):
     var pts := PackedVector2Array([a])
@@ -605,7 +680,11 @@ func _layer_numbers():
         match it.kind:
             "number":
                 var col := Color(0.8, 0.8, 0.8, 1 - a) if it.reduced else Color(1, 1, 1, 1 - a)
-                label(scr(it.pos) + rise + Vector2(-12, 0), str(it.amount), 22 if it.reduced else 26, col)
+                if it.get("crit", false):
+                    col = Color(1, 0.85, 0.25, 1 - a)
+                label(scr(it.pos) + rise + Vector2(-12, 0), str(it.amount), 34 if it.get("crit", false) else (22 if it.reduced else 26), col)
+            "banner":
+                label(scr(it.pos) + Vector2(-80, -150 - 30 * a), it.text, 34 if it.evolve else 28, Color(Color(it.color), 1 - a * 0.7))
             "text":
                 label(scr(it.pos) + rise + Vector2(-22, -20), it.text, 24, Color(Color(it.color), 1 - a))
             "coin":
@@ -655,6 +734,12 @@ func _layer_hud():
     draw_rect(Rect2(pr.position + Vector2(54, 26), Vector2(12, 44)), Color.WHITE)
     if h.next_wave:
         button(BattleFlow.rect(L.next_wave), flow.text("next_wave"), 30, Color("2f6a3f"))
+    if h.level_on:
+        # KES-C-32 run level and XP toward the next one.
+        var xr: Rect2 = BattleFlow.rect(L.xp_bar)
+        draw_rect(xr, Color("2d3f52"))
+        draw_rect(Rect2(xr.position, Vector2(xr.size.x * clampf(float(h.xp) / maxf(1, h.xp_need), 0, 1), xr.size.y)), Color("9fe8ff"))
+        draw_string(font, Vector2(24, xr.end.y + 1), flow.text("level") % h.level, HORIZONTAL_ALIGNMENT_LEFT, 70, 18, Color("9fe8ff"))
     _boss_bar()
     for i in range(h.avatars.size()):
         _avatar(Vector2(L.avatar_x[i], L.avatar_y), float(L.avatar_r), h.avatars[i])
@@ -756,6 +841,9 @@ func _layer_overlay():
                 center_label(Rect2(cr.position + Vector2(0, 30), Vector2(cr.size.x, 70)), o.title, 34, Color("ffd166"))
                 draw_multiline_string(font, cr.position + Vector2(16, 160), o.desc, HORIZONTAL_ALIGNMENT_CENTER,
                     cr.size.x - 32, 26, -1, Color.WHITE)
+        "levelup":
+            _dim()
+            _levelup_panel()
         "result":
             _dim()
             _result_panel()
@@ -775,6 +863,29 @@ func _layer_overlay():
             draw_multiline_string(font, r.position + Vector2(40, 110), flow.notice_text(), HORIZONTAL_ALIGNMENT_CENTER,
                 r.size.x - 80, 32, -1, Color("ffc865"))
             button(flow.layout("notice_ok"), flow.text("notice_ok"), 34)
+
+func _levelup_panel():
+    var m: Dictionary = flow.levelup_model()
+    var r: Rect2 = flow.layout("levelup_panel")
+    draw_rect(r, C_PANEL)
+    draw_rect(r, C_BTN_EDGE, false, 3)
+    center_label(Rect2(r.position + Vector2(0, 20), Vector2(r.size.x, 80)), m.title, 34, Color("ffc865"))
+    for c in m.cards:
+        var cr: Rect2 = c.rect
+        var col := Color(c.color)
+        draw_rect(cr, C_BTN)
+        draw_rect(cr, Color("ffd166") if c.evolve else col, false, 5 if c.evolve else 3)
+        draw_circle(cr.position + Vector2(cr.size.x * 0.5, 90), 42, col.darkened(0.55))
+        draw_colored_polygon(Shapes.star(cr.position + Vector2(cr.size.x * 0.5, 90), 30 if c.evolve else 22), col)
+        if c.tag != "":
+            center_label(Rect2(cr.position + Vector2(0, 150), Vector2(cr.size.x, 40)), c.tag, 22,
+                Color("ffd166") if c.evolve else Color("cfe3f5"))
+        center_label(Rect2(cr.position + Vector2(0, 190), Vector2(cr.size.x, 60)), c.name, 30, Color("ffd166") if c.evolve else Color.WHITE)
+        draw_multiline_string(font, cr.position + Vector2(14, 290), c.desc, HORIZONTAL_ALIGNMENT_CENTER, cr.size.x - 28, 22, -1,
+            Color("e8f6ff"))
+    if m.owned_line != "":
+        draw_multiline_string(font, r.position + Vector2(24, r.size.y - 100), m.owned_line, HORIZONTAL_ALIGNMENT_LEFT,
+            r.size.x - 48, 22, 2, Color("cfe3f5"))
 
 func _dim():
     draw_rect(Rect2(0, 0, 720, 1280), Color(0, 0, 0, 0.5))

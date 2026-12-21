@@ -168,6 +168,12 @@ func play() -> Dictionary:
             await hold(STEP_SEC)
             await tap(rect(flow.ui.layout.choice_cards.regroup), 0.3)
             continue
+        if flow.overlay == "levelup":
+            # KES-C-32: take the first card, with a short look at the panel.
+            lift_finger()
+            await hold(STEP_SEC)
+            await tap(rect(flow.ui.layout.levelup_cards[0]), 0.3)
+            continue
         if flow.sim.can_call_next_wave():
             await tap(rect(flow.ui.layout.next_wave), 0.0)
         var goal = ScreenPolicy.pick(flow.sim)
