@@ -50,6 +50,10 @@ extends RefCounted
 # on, or the next queued level-up opens. Like every overlay it swallows other touches; the
 # pause button and device back do nothing until a card is taken. hud() adds the run level
 # and XP bar.
+# KES-C-52: when the whole team falls (defeat, reason "hp") the run is booked at once but the
+# result panel waits ui.json wipe_result_delay_sec of real time in the "falling" overlay, so
+# the heroes' down animation plays out first. "falling" draws no panel and swallows every
+# touch, back press and focus loss; time-outs, quitting and victories open the result at once.
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const Upgrades = preload("res://src/battle/upgrades.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
@@ -105,6 +109,7 @@ var dev_tavern = null             # dev test pool flow once opened (K07)
 var trial := false                # this run is a tavern trial: nothing is booked
 var trial_team := {}
 var _result := {}
+var falling_left := 0.0           # KES-C-52: seconds until the result panel shows after a wipe
 
 static func load_ui(path := "res://data/ui.json") -> Dictionary:
     var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -199,6 +204,7 @@ func new_run(id := "", t: Dictionary = {}):
     input.set_lift_mode(lift_mode)
     overlay = ""
     confirm_action = ""
+    falling_left = 0.0
     team_damage_by_unit = {}
     _result = {}
     runs += 1
@@ -210,6 +216,8 @@ func new_run(id := "", t: Dictionary = {}):
 func advance(seconds: float) -> Array:
     if overlay == "tavern":
         tavern.advance(seconds)
+    if overlay == "falling":
+        _fall(seconds)
     if overlay != "":
         return []
     sim.advance(seconds)
@@ -217,6 +225,8 @@ func advance(seconds: float) -> Array:
 
 # One logic tick; used by headless tests for exact stepping.
 func step() -> Array:
+    if overlay == "falling":
+        _fall(1.0 / float(sim.hz))
     if overlay != "":
         return []
     sim.step()
@@ -237,10 +247,25 @@ func _after_step() -> Array:
         input.clear()
     return ev
 
+# KES-C-52: real seconds the result waits after this run ended (0: show it now). Capped at
+# WIPE_DELAY_MAX like tools/verify.py, so a bad ui.json value cannot hold the input for long.
+const WIPE_DELAY_MAX := 3.0
+func result_delay() -> float:
+    if sim.outcome == "defeat" and sim.end_reason == "hp":
+        return clampf(float(ui.get("wipe_result_delay_sec", 0.0)), 0.0, WIPE_DELAY_MAX)
+    return 0.0
+
+func _fall(seconds: float):
+    falling_left -= seconds
+    if falling_left <= 1e-6:
+        falling_left = 0.0
+        overlay = "result"
+
 func _open_result():
-    if overlay == "result":
+    if overlay == "result" or overlay == "falling":
         return
-    overlay = "result"
+    falling_left = result_delay()
+    overlay = "falling" if falling_left > 0.0 else "result"
     confirm_action = ""
     input.clear()
     var before: Dictionary = campaign.stars_of(stage_id)
@@ -279,6 +304,8 @@ func _abandon():
 # "stage:<id>", "locked", "blocked" or "none".
 func press(p: Vector2, id: int) -> String:
     match overlay:
+        "falling":
+            return "blocked"
         "result":
             var buttons := result_buttons()
             if buttons.has("next") and buttons.next.has_point(p):
@@ -1162,6 +1189,8 @@ func grow_model() -> Dictionary:
         "notice": grow_notice, "notice_ok": grow_notice_ok,
         "points": Progression.points_free(profile, data),
         "tree_text": text("grow_tree") % Progression.points_free(profile, data),
+        # KES-C-52: the 天赋树 button on two lines (name, free points) so neither runs over its rim.
+        "tree_lines": [text("grow_tree_title"), text("grow_tree_points") % Progression.points_free(profile, data)],
     }
 
 # ---- workshop (C-33): merge three copies of one template and quality into one higher ----
@@ -1268,7 +1297,9 @@ func workshop_model() -> Dictionary:
         var n := Progression.count(profile, c.id, c.q)
         var slot := str(Progression.gear_table(data)[c.id].slot)
         var used: bool = str(profile.gear.equipped.get(slot, "")) == c.id and Progression.best_quality(profile, c.id) == c.q
+        # KES-C-52: the cell shows the template name on its own line and "<quality> ×n" below.
         cells.append({"id": c.id, "q": c.q, "rect": c.rect, "name": Progression.item_name(data, c.id, c.q), "count": n,
+            "base": str(Progression.gear_table(data)[c.id].name), "q_name": Progression.quality_name(data, c.q),
             "count_text": text("ws_count") % n, "mergeable": Progression.merge_block(profile, data, c.id, c.q).code == "",
             "equipped": used, "selected": not ws_sel.is_empty() and ws_sel.id == c.id and int(ws_sel.q) == c.q})
     var detail := ""
