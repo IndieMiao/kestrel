@@ -1,12 +1,15 @@
 extends RefCounted
-# K03d synthesized cue sounds. Every cue is built at runtime from data/sfx.json tone
-# segments (sine / square / triangle / saw / noise with a pitch sweep and a short attack
-# then squared fade), so no audio files ship. View-only: picks cues from sim events and
-# never feeds back into the simulation. The view owns the AudioStreamPlayers.
+# K03d synthesized cue sounds, KES-C-38 recorded clips. A cue plays the ElevenLabs original
+# listed in data/audio_clips.json (MP3 shipped as an importer="keep" file, decoded from its
+# bytes) when there is one, else the tone built at runtime from data/sfx.json segments (sine /
+# square / triangle / saw / noise with a pitch sweep and a short attack then squared fade); a
+# cue with neither stays silent. View-only: picks cues from sim events and never feeds back
+# into the simulation. The view owns the AudioStreamPlayers.
 #
-# Cues: hit (damage), hurt (team_damage), shield_break (sunder), wave_start, victory and
-# defeat (result panel). A sunder in a batch replaces that batch's hit; hits within
-# hit_merge_sec of the last played hit merge into it (docs/05: 80 ms).
+# Cues come from sim events (events, and unit_events for one unit's events, e.g. the boss),
+# UI actions (ui: click, choice, gold, draw) and the result panel (results). A sunder in a
+# batch replaces that batch's hit; hits within hit_merge_sec of the last played hit merge into
+# it (docs/05: 80 ms). music.battle names the looping battle track.
 const WAVES := ["sine", "square", "triangle", "saw", "noise"]
 const LOG_MAX := 256
 
@@ -14,6 +17,8 @@ var cfg: Dictionary
 var hz := 60
 var enabled := true
 var played: Array = []          # [tick, cue] of cues handed to the view, oldest first
+var clips := {}                 # cue -> {file, sha256, bytes, sec, loop} from audio_clips.json
+var problems: Array = []        # clips that are listed but cannot be used (missing, wrong hash, bad MP3)
 var _streams := {}
 var _last_hit := -100000
 
@@ -22,9 +27,29 @@ static func load_cfg(path := "res://data/sfx.json") -> Dictionary:
     assert(parsed is Dictionary, "cannot parse " + path)
     return parsed
 
+# c.clips (a Dictionary) overrides the clips file, so tests can point a cue at a fixture.
 func _init(c: Dictionary = {}, tick_hz := 60):
     cfg = c if not c.is_empty() else load_cfg()
     hz = tick_hz
+    if cfg.has("clips"):
+        clips = cfg.clips.duplicate(true)
+    elif str(cfg.get("clips_path", "")) != "" and FileAccess.file_exists(cfg.clips_path):
+        var parsed = JSON.parse_string(FileAccess.get_file_as_string(cfg.clips_path))
+        if parsed is Dictionary and parsed.get("clips") is Dictionary:
+            clips = parsed.clips
+        else:
+            problems.append("cannot parse " + str(cfg.clips_path))
+
+# "clip", "synth" or "" (silent) for a cue.
+func source(id: String) -> String:
+    if id == "":
+        return ""
+    if clips.has(id) and stream(id) is AudioStreamMP3:
+        return "clip"
+    return "synth" if cfg.sounds.has(id) else ""
+
+func has_sound(id: String) -> bool:
+    return source(id) != ""
 
 func clear():
     played.clear()
@@ -33,8 +58,15 @@ func clear():
 func ids() -> Array:
     return cfg.sounds.keys()
 
-func stream(id: String) -> AudioStreamWAV:
+func stream(id: String) -> AudioStream:
     if not _streams.has(id):
+        var clip = _clip(id) if clips.has(id) else null
+        if clip != null:
+            _streams[id] = clip
+            return clip
+        clips.erase(id)     # unusable clip (see problems): fall back to the tone from now on
+        if not cfg.sounds.has(id):
+            return null
         var s := AudioStreamWAV.new()
         s.format = AudioStreamWAV.FORMAT_16_BITS
         s.mix_rate = int(cfg.mix_rate)
@@ -43,16 +75,47 @@ func stream(id: String) -> AudioStreamWAV:
         _streams[id] = s
     return _streams[id]
 
+# The recorded clip of a cue, or null (logged in problems) when its file is missing, its
+# bytes differ from the recorded hash or they do not decode as MP3.
+func _clip(id: String):
+    var c: Dictionary = clips[id]
+    var path := str(c.get("file", ""))
+    if not FileAccess.file_exists(path):
+        problems.append("%s: missing %s" % [id, path])
+        return null
+    var bytes := FileAccess.get_file_as_bytes(path)
+    if c.has("sha256") and FileAccess.get_sha256(path) != str(c.sha256):
+        problems.append("%s: %s does not match its sha256" % [id, path])
+        return null
+    # Check the MPEG frame sync / ID3 tag first: the decoder logs an engine error on junk.
+    var looks_mp3 := bytes.size() > 4 and ((bytes[0] == 0xFF and (bytes[1] & 0xE0) == 0xE0)
+        or bytes.slice(0, 3).get_string_from_ascii() == "ID3")
+    var m := AudioStreamMP3.new()
+    if looks_mp3:
+        m.data = bytes
+    if not looks_mp3 or m.get_length() <= 0.0:
+        problems.append("%s: %s does not decode as MP3" % [id, path])
+        return null
+    m.loop = bool(c.get("loop", false))
+    return m
+
+# The cue a sim event raises: the unit's own mapping first (boss skills), then the event's.
+func event_cue(e: Dictionary) -> String:
+    var t := str(e.get("type", ""))
+    var per: Dictionary = cfg.get("unit_events", {}).get(str(e.get("unit", "")), {})
+    if per.has(t):
+        return str(per[t])
+    return str(cfg.events.get(t, ""))
+
 # Cues to play for one batch of sim events (empty while disabled).
 func cues(events: Array) -> Array:
     var out: Array = []
     if not enabled:
         return out
-    var map: Dictionary = cfg.events
     var broke := events.any(func(e): return str(e.type) == "sunder")
     for e in events:
-        var id: String = map.get(str(e.type), "")
-        if id == "" or out.has(id):
+        var id: String = event_cue(e)
+        if id == "" or out.has(id) or not has_sound(id):
             continue
         if id == "hit":
             if broke or int(e.tick) - _last_hit < roundi(float(cfg.hit_merge_sec) * hz):
@@ -64,10 +127,23 @@ func cues(events: Array) -> Array:
 
 func result_cue(outcome: String, tick: int) -> String:
     var id: String = cfg.results.get(outcome, "")
-    if not enabled or id == "":
+    if not enabled or not has_sound(id):
         return ""
     _log(tick, id)
     return id
+
+# Cue of a UI action ("click", "choice", "gold", "draw"), "" when disabled or silent.
+func ui_cue(action: String, tick: int) -> String:
+    var id := str(cfg.get("ui", {}).get(action, ""))
+    if not enabled or not has_sound(id):
+        return ""
+    _log(tick, id)
+    return id
+
+# The looping track for a scene ("battle"), or null when there is no recorded clip for it.
+func music(scene: String) -> AudioStream:
+    var id := str(cfg.get("music", {}).get(scene, ""))
+    return stream(id) if id != "" and clips.has(id) else null
 
 func _log(tick: int, id: String):
     played.append([tick, id])

@@ -1,0 +1,9 @@
+# ElevenLabs 音效与音乐原件 · 授权说明（KES-C-38）
+
+- 来源：本目录的 .mp3 由 tools/elevenlabs.py 调用 ElevenLabs 接口生成（音效 /v1/sound-generation，模型 eleven_text_to_sound_v2；
+  音乐 /v1/music，模型 music_v2）。每个文件的提示词、模型、请求与输出哈希、花费见 ledger.json，哈希见 hashes.json。
+- 账号：项目所有者本人的 ElevenLabs 账号（拍板 KES-Q-34；与 sensen-godot 共用，见 KES-C-38 H-15），首次生成时套餐 starter，记录于 2026-12-21T03:14:01Z。
+- 授权依据：ElevenLabs 服务条款规定付费套餐的生成内容可以商用；免费套餐只可非商用并须署名。本项目要求使用付费套餐
+  （KES-C-38 H-15）。条款原文未存档于仓库，以 ElevenLabs 当时的条款为准；如套餐降为免费，这些原件不得用于对外发布的版本。
+- 未使用第三方游戏的原始音频，也没有上传任何私有素材作为输入；提示词只描述声音。
+- 游戏内用的是 game/assets/audio/ 下的逐字节副本（tools/elevenlabs.py install），不依赖重新生成。

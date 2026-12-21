@@ -4,6 +4,10 @@ extends SceneTree
 # shield_break / wave_start and the result panel to victory / defeat; hits merge inside
 # 80 ms; the pause panel toggle silences cues, stops playing voices, and a new flow or a
 # new battle scene reading the same settings file starts with sound still off.
+# KES-C-38: a cue listed in data/audio_clips.json plays its recorded MP3 (fixture here), a
+# listed clip that is missing, altered or not MP3 falls back to the tone; boss events map by
+# unit; UI presses raise click / choice / draw cues and the result its gold cue; the battle
+# track follows the sound switch; every installed clip loads and matches its hash.
 #   godot --headless --path game --script res://tests/k03d_av.gd
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
@@ -11,6 +15,8 @@ const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Sfx = preload("res://src/ui/sfx.gd")
 const SETTINGS := "user://k03d_settings.cfg"
 const CUES := ["hit", "hurt", "shield_break", "wave_start", "victory", "defeat"]
+const TONE := "res://tests/fixtures/tone.mp3"
+const TONE_SHA := "1eefa10ef1043bd3b442818fecec81f263fae03faca17a2cdfead822a76c0557"
 var failures := 0
 
 func check(ok: bool, what: String):
@@ -27,7 +33,12 @@ func run():
     test_cues()
     test_cues_in_battle()
     test_settings()
+    test_clips()
+    test_unit_events()
+    test_installed_clips()
     await test_view_audio()
+    await test_view_ui_and_music()
+    test_rare_draw()
     DirAccess.remove_absolute(SETTINGS)
     print("K03D_AV failures=", failures)
     quit(1 if failures else 0)
@@ -40,8 +51,19 @@ func ev(type: String, tick: int) -> Dictionary:
 
 # ---- tests ----
 
+# Config with no recorded clips: the tone tests hold whatever clips are installed.
+func tones_cfg() -> Dictionary:
+    var c: Dictionary = Sfx.load_cfg()
+    c["clips"] = {}
+    return c
+
+func with_clips(clips: Dictionary) -> Dictionary:
+    var c: Dictionary = Sfx.load_cfg()
+    c["clips"] = clips
+    return c
+
 func test_synth():
-    var s = Sfx.new()
+    var s = Sfx.new(tones_cfg())
     var rate: int = s.cfg.mix_rate
     for id in s.ids():
         var segs: Array = s.cfg.sounds[id]
@@ -69,11 +91,11 @@ func test_mapping():
     var mapped: Array = s.cfg.events.values() + s.cfg.results.values()
     for c in CUES:
         check(c in mapped and s.cfg.sounds.has(c), "cue %s is mapped and has a sound" % c)
-    for id in mapped:
-        check(s.cfg.sounds.has(id), "mapped cue %s exists" % id)
+    for id in s.cfg.results.values():
+        check(s.cfg.sounds.has(id), "result cue %s has a tone fallback" % id)
 
 func test_cues():
-    var s = Sfx.new()
+    var s = Sfx.new(tones_cfg())
     check(s.cues([ev("damage", 10)]) == ["hit"], "damage -> hit")
     check(s.cues([ev("damage", 12)]).is_empty(), "hit 2 ticks later merges")
     check(s.cues([ev("damage", 15)]) == ["hit"], "hit 5 ticks (83 ms) later plays again")
@@ -94,7 +116,7 @@ func test_cues():
 # The standing 1-1 run (K03a: wins in 66 s, 3 sunders, 7 team hits) raises every battle cue.
 func test_cues_in_battle():
     var f = BattleFlow.new(WaveContent.load_all(), {}, SETTINGS)
-    var s = Sfx.new({}, f.sim.hz)
+    var s = Sfx.new(tones_cfg(), f.sim.hz)
     var seen := {}
     for i in range(6000):
         for c in s.cues(f.step()):
@@ -144,6 +166,9 @@ func test_settings():
     c.load(SETTINGS)
     check(c.get_value("other", "keep", 0) == 7 and c.get_value("audio", "sfx_on", true) == false, "save keeps other settings")
 
+func cue_names(view) -> Array:
+    return view.sfx.played.map(func(p): return p[1])
+
 func make_view():
     var view = load("res://scenes/battle.tscn").instantiate()
     view.save_dir = ""   # K06a: in-memory profile, never the player's save
@@ -167,7 +192,8 @@ func test_view_audio():
     check(view.voices.size() == int(view.sfx.cfg.voices) and view.voices.all(func(v): return v is AudioStreamPlayer), "voice pool")
     check(tick_until(view, func(): return view.sfx.played.any(func(p): return p[1] == "hit")), "view plays hit cues")
     check(view.sfx.played[0][1] == "wave_start", "first cue is the wave start")
-    check(view.voices.any(func(v): return v.stream is AudioStreamWAV), "a voice got a synthesized stream")
+    check(view.voices.any(func(v): return v.stream is AudioStreamMP3 if view.sfx.source("hit") == "clip" else v.stream is AudioStreamWAV),
+        "a voice got the hit stream (recorded clip when installed, else the tone)")
     # Pause, sound off: voices stop, nothing more is cued.
     view.press(center(f.ui.layout.pause), 1)
     check(view.press(center(f.ui.layout.panel_buttons.sfx), 1) == "sfx" and not f.sfx_on, "view toggles sound off")
@@ -193,11 +219,115 @@ func test_view_audio():
     check(f.sfx_on, "turned back on")
     view.press(center(f.ui.layout.panel_buttons.quit), 1)
     view.press(center(f.ui.layout.confirm_buttons.yes), 1)
-    check(view.sfx.played.size() > 0 and view.sfx.played[-1][1] == "defeat", "quit plays the defeat cue once sound is on")
-    var d: int = view.sfx.played.size()
+    check(f.overlay == "result" and cue_names(view).has("defeat"), "quit plays the defeat cue once sound is on")
+    var d: int = cue_names(view).count("defeat")
     view.tick(1.0 / 60.0)
     view.press(Vector2(10, 10), 1)
-    check(view.sfx.played.size() == d, "result cue plays once")
+    check(cue_names(view).count("defeat") == d, "result cue plays once")
     view.press(center(f.ui.layout.result_retry), 1)
-    check(f.overlay == "" and view.sfx.played.is_empty(), "retry clears the cue log")
+    check(f.overlay == "" and cue_names(view).all(func(c): return c == "ui_click"), "retry clears the cue log")
+    view.free()
+
+# ---- KES-C-38 recorded clips ----
+
+func test_clips():
+    var s = Sfx.new(with_clips({"hit": {"file": TONE, "sha256": TONE_SHA}, "boss_windup": {"file": TONE, "sha256": TONE_SHA},
+        "battle_bgm": {"file": TONE, "sha256": TONE_SHA, "loop": true}}))
+    check(s.source("hit") == "clip" and s.stream("hit") is AudioStreamMP3, "listed clip plays the MP3")
+    var sec: float = s.stream("hit").get_length()
+    check(sec > 0.25 and sec < 0.5, "fixture clip decodes to about 0.3 s (%.3f)" % sec)
+    check(s.source("hurt") == "synth" and s.stream("hurt") is AudioStreamWAV, "unlisted cue keeps its tone")
+    check(s.source("boss_windup") == "clip", "clip-only cue plays its clip")
+    check(s.source("boss_slam") == "" and s.stream("boss_slam") == null, "cue with neither clip nor tone is silent")
+    check(s.cues([{"type": "boss_slam", "tick": 1}]).is_empty(), "silent cue is not cued")
+    check(s.music("battle") is AudioStreamMP3 and s.music("battle").loop, "battle track loops")
+    check(Sfx.new(tones_cfg()).music("battle") == null, "no recorded battle track: no music")
+    check(s.problems.is_empty(), "no clip problems: " + str(s.problems))
+    # Unusable clips fall back to the tone and say why.
+    var bad = Sfx.new(with_clips({"hit": {"file": TONE, "sha256": "00"}, "hurt": {"file": "res://tests/fixtures/none.mp3"},
+        "wave_start": {"file": "res://tests/fixtures/rec_reference.json"}}))
+    for id in ["hit", "hurt", "wave_start"]:
+        check(bad.source(id) == "synth" and bad.stream(id) is AudioStreamWAV, id + ": unusable clip falls back to the tone")
+    check(bad.problems.size() == 3, "three clip problems reported: " + str(bad.problems))
+    check(bad.cues([ev("damage", 1)]) == ["hit"], "fallback tone is cued")
+
+func test_unit_events():
+    var s = Sfx.new(with_clips({"boss_windup": {"file": TONE}, "boss_death": {"file": TONE}, "boss_phase": {"file": TONE}}))
+    check(s.event_cue({"type": "warn", "unit": "ogre"}) == "boss_windup", "ogre warn -> boss wind-up")
+    check(s.event_cue({"type": "warn", "unit": "archer"}) == "", "archer warn has no cue")
+    check(s.event_cue({"type": "kill", "unit": "ogre"}) == "boss_death", "ogre kill -> boss death")
+    check(s.event_cue({"type": "kill", "unit": "goblin"}) == "", "goblin kill has no cue")
+    check(s.event_cue({"type": "trial_start", "unit": "ogre"}) == "boss_phase", "rivet trial -> boss phase")
+    check(s.event_cue({"type": "damage", "unit": "ogre"}) == "hit", "other ogre events use the event map")
+    check(s.cues([{"type": "warn", "unit": "ogre", "tick": 5}, {"type": "kill", "unit": "ogre", "tick": 5}]) == ["boss_windup", "boss_death"],
+        "boss cues in one batch")
+    check(s.ui_cue("click", 6) == "" and s.ui_cue("gold", 6) == "", "UI cues silent without a clip or tone")
+    var u = Sfx.new(with_clips({"ui_click": {"file": TONE}, "coin": {"file": TONE}}))
+    check(u.ui_cue("click", 7) == "ui_click" and u.ui_cue("gold", 7) == "coin", "UI cues with clips")
+    u.enabled = false
+    check(u.ui_cue("click", 8) == "", "UI cue silent while sound is off")
+    var BV = load("res://src/ui/battle_view.gd")
+    check(BV.ui_action("pause") == "click" and BV.ui_action("next") == "click" and BV.ui_action("stage:1-2") == "click", "buttons click")
+    check(BV.ui_action("choice:rush") == "choice" and BV.ui_action("tavern:single") == "draw" and BV.ui_action("tavern:multi") == "draw",
+        "choice and draw presses")
+    check(BV.ui_action("rally") == "" and BV.ui_action("none") == "" and BV.ui_action("blocked") == "", "field presses are silent")
+
+func test_rare_draw():
+    var view = make_view()
+    check(not view.draw_is_rare(null), "no tavern: not rare")
+    check(not view.draw_is_rare({"order": {"items": [{"tier": "SR"}, {"tier": "SR"}]}}), "SR pull is not rare")
+    check(view.draw_is_rare({"order": {"items": [{"tier": "SR"}, {"tier": "SSR"}]}}), "SSR in a pull is rare")
+    check(view.draw_is_rare({"order": {"items": [{"tier": "UR"}]}}), "UR pull is rare")
+    view.free()
+
+# Whatever tools/elevenlabs.py install put in data/audio_clips.json must load as clips.
+func test_installed_clips():
+    var s = Sfx.new()
+    check(FileAccess.file_exists(str(s.cfg.clips_path)), "clips file present")
+    var n := 0
+    for id in s.clips.keys():
+        check(s.source(id) == "clip", "installed clip %s loads" % id)
+        n += 1
+    check(s.problems.is_empty(), "installed clips have no problems: " + str(s.problems))
+    var silent: Array = []
+    var named: Array = s.cfg.events.values() + s.cfg.results.values() + s.cfg.ui.values() + s.cfg.music.values()
+    for per in s.cfg.unit_events.values():
+        named += per.values()
+    for id in named:
+        if not s.has_sound(id) and not silent.has(id):
+            silent.append(id)
+    print("K03D_AV clips=", n, " silent=", ",".join(silent))
+
+func test_view_ui_and_music():
+    DirAccess.remove_absolute(SETTINGS)
+    var view = make_view()
+    var f = view.flow
+    view.sfx = Sfx.new(with_clips({"ui_click": {"file": TONE}, "coin": {"file": TONE}, "levelup_pick": {"file": TONE},
+        "battle_bgm": {"file": TONE, "loop": true}}), f.sim.hz)
+    view.music_player.stream = view.sfx.music("battle")
+    check(view.music_player.stream is AudioStreamMP3, "view has the battle track")
+    view.tick(1.0 / 60.0)
+    check(view.music_wanted, "battle track wanted while the battle runs")
+    view.press(center(f.ui.layout.pause), 1)
+    check(cue_names(view).has("ui_click"), "pause button clicks")
+    var clip_voice = view.voices.filter(func(v): return v.stream is AudioStreamMP3)
+    check(clip_voice.size() > 0 and is_equal_approx(clip_voice[0].volume_db, float(view.sfx.cfg.volume_db) + float(view.sfx.cfg.clip_volume_db)),
+        "recorded clips play at volume_db + clip_volume_db")
+    check(view.music_wanted, "battle track keeps going on the pause panel")
+    view.press(center(f.ui.layout.panel_buttons.sfx), 1)
+    check(not f.sfx_on and not view.music_wanted, "sound off stops the battle track")
+    var n: int = view.sfx.played.size()
+    view.press(center(f.ui.layout.panel_buttons.resume), 1)
+    check(view.sfx.played.size() == n, "sound off: buttons are silent")
+    await process_frame
+    view.press(center(f.ui.layout.pause), 1)
+    view.press(center(f.ui.layout.panel_buttons.sfx), 1)
+    check(f.sfx_on and view.music_wanted, "sound back on: track wanted again")
+    view.press(center(f.ui.layout.panel_buttons.resume), 1)
+    check(tick_until(view, func(): return f.overlay == "choice"), "battle reaches the wave choice")
+    view.press(center(f.ui.layout.choice_cards.regroup), 1)
+    check(cue_names(view).has("levelup_pick"), "choice card raises the pick cue")
+    check(tick_until(view, func(): return f.overlay == "result"), "battle reaches the result")
+    check(f.result_model().gold > 0 and cue_names(view).has("coin"), "result with gold raises the coin cue")
+    check(not view.music_wanted, "result panel: no battle track")
     view.free()
