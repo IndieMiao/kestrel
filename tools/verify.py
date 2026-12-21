@@ -102,7 +102,7 @@ class Validation(unittest.TestCase):
     def test_stages(self):
         b=read('battle')
         p=read('progression')
-        self.assertEqual((len(b['stages']),len(p['gear']),len(p['talents'])),(3,7,9))
+        self.assertEqual((len(b['stages']),len(p['gear']),len(p['talents'])),(3,7,18))
         for stage in b['stages']:
             self.assertIn(stage['reward'],[v[0] for v in p['gear']])
             ts=[w['at'] for w in stage['waves']]
@@ -369,13 +369,13 @@ class Validation(unittest.TestCase):
         self.assertTrue(inside(L['map_wallet']))
         for r in L['map_nodes'].values():
             self.assertTrue(r[1]+r[3]<=L['map_wallet'][1],'map wallet line below the stage nodes')
-        # K06b growth screen: one card per gear and talent, three slots, every target at least
-        # 48 dp and none overlapping; 成长 on the result panel beside 换队.
+        # K06b growth screen: one card per gear and (KES-C-34) per talent branch, three slots,
+        # every target at least 48 dp and none overlapping; 成长 on the result panel beside 换队.
         p=read('progression')
         self.assertEqual(len(L['grow_gear']),len(p['gear']))
-        self.assertEqual(len(L['grow_talents']),len(p['talents']))
+        self.assertEqual(len(L['grow_branches']),len(p['talent_tree']['branches']))
         self.assertEqual(set(L['grow_slots']),set(p['slots']))
-        gtaps=L['grow_gear']+L['grow_talents']+list(L['grow_slots'].values())+[L['grow_back'],L['grow_level'],L['grow_reset']]
+        gtaps=L['grow_gear']+L['grow_branches']+list(L['grow_slots'].values())+[L['grow_back'],L['grow_level'],L['grow_tree']]
         for r in gtaps+[L['result_grow']]:
             self.assertTrue(inside(r) and r[2]>=96 and r[3]>=96,'growth targets at least 48 dp: %s'%r)
         for i in range(len(gtaps)):
@@ -388,14 +388,41 @@ class Validation(unittest.TestCase):
         for k in ('result_retry','result_retry_pair','result_next','result_map','result_map_pair','result_team'):
             self.assertFalse(overlap(L[k],L['result_grow']),k)
         self.assertTrue(rp[0]<=L['result_grow'][0] and L['result_grow'][0]+L['result_grow'][2]<=rp[0]+rp[2] and L['result_grow'][1]+L['result_grow'][3]<=rp[1]+rp[3],'成长 inside the result panel')
-        for k in ('coins','scrap','xp','max_level','max_rank','owned','badge','locked','not_owned','unknown','nothing'):
+        for k in ('coins','scrap','xp','max_level','points','prereq','lit','owned','badge','locked','not_owned','unknown','nothing'):
             self.assertTrue(t['grow_err_'+k],k)
-        for k in ('craft','equip','unequip','rank','level','reset'):
+        for k in ('craft','equip','unequip','level'):
             self.assertTrue(t['grow_ok_'+k],k)
         for s in p['slots']:
             self.assertTrue(t['slot_'+s],s)
-        for k in ('grow','grow_title','grow_info','grow_stats','grow_level_up','grow_level_max','grow_reset','drops','drop_new','drop_scrap'):
+        for k in ('grow','grow_title','grow_info','grow_stats','grow_level_up','grow_level_max','grow_tree','grow_branch',
+                  'grow_branch_next','grow_branch_full','drops','drop_new','drop_scrap'):
             self.assertTrue(t[k],k)
+        # KES-C-34 talent tree screen: one node per talent, branch by branch in columns (six rows
+        # each, top to bottom), heads above, every target at least 48 dp, none overlapping,
+        # each column's nodes stacked with a gap for the link.
+        tree=p['talent_tree']
+        nodes=L['tree_nodes']
+        self.assertEqual(len(nodes),len(p['talents']))
+        self.assertEqual(len(L['tree_heads']),len(tree['branches']))
+        ttaps=nodes+[L['tree_back'],L['tree_reset']]
+        for r in ttaps:
+            self.assertTrue(inside(r) and r[2]>=96 and r[3]>=96,'tree targets at least 48 dp: %s'%r)
+        for i in range(len(ttaps)):
+            for j in range(i+1,len(ttaps)):
+                self.assertFalse(overlap(ttaps[i],ttaps[j]),'tree targets overlap: %s %s'%(ttaps[i],ttaps[j]))
+        for b,(bid,name,ids) in enumerate(tree['branches']):
+            col=nodes[b*len(ids):(b+1)*len(ids)]
+            self.assertTrue(all(r[0]==col[0][0] for r in col),'%s nodes in one column'%bid)
+            self.assertTrue(all(col[k][1]+col[k][3]<col[k+1][1] for k in range(len(col)-1)),'%s nodes top to bottom with a gap'%bid)
+            self.assertEqual(L['tree_heads'][b][0],col[0][0])
+            self.assertLessEqual(L['tree_heads'][b][1]+L['tree_heads'][b][3],col[0][1])
+        for k in ('tree_title','tree_info','tree_detail','tree_notice'):
+            self.assertTrue(inside(L[k]),k)
+            for r in ttaps+L['tree_heads']:
+                self.assertFalse(overlap(L[k],r),'%s over a tree target'%k)
+        for k in ('tree_title','tree_info','tree_cost','tree_lit','tree_need','tree_cap','tree_reset','tree_ok_unlock','tree_ok_reset'):
+            self.assertTrue(t[k],k)
+        self.assertEqual((t['tree_info'].count('%d'),t['tree_ok_unlock'].count('%'),t['tree_ok_reset'].count('%d'),t['grow_err_points'].count('%d')),(4,2,2,2))
     def test_progression(self):
         # K06b: gear and talent effects are structured data dispatched by ID (docs/07), one
         # entry per gear / talent, with the numbers docs/03 gives.
@@ -408,7 +435,7 @@ class Validation(unittest.TestCase):
         self.assertEqual(p['slots'],['weapon','armor','badge'])
         self.assertEqual(set(gear),set(p['gear_fx']))
         self.assertEqual([t[0] for t in p['talents']],list(p['talent_fx']))
-        self.assertEqual(len(p['talents']),9)
+        self.assertEqual(len(p['talents']),18)
         normal=[g[0] for g in p['gear'] if g[2] in p['normal_slots']]
         self.assertEqual(normal,['edge','spring','plate','boots'])
         badges=[g[0] for g in p['gear'] if g[2]=='badge']
@@ -424,14 +451,45 @@ class Validation(unittest.TestCase):
         self.assertTrue(all(sk['skills'][x]['kind'] in ('bounce_bomb','stick_bomb') for x in fx['fuse']['bomb_skills']))
         self.assertEqual((fx['coil']['extra_jumps'],fx['coil']['last_decay'],fx['coil']['interval_mult']),(1,0.25,0.92))
         self.assertTrue(set(fx['coil']['chain_kinds'])<={s['kind'] for s in sk['skills'].values()})
-        self.assertEqual(p['talent_fx'],{'strike':{'normal_add':0.05},'cast':{'skill_add':0.05},'sunder':{'break_sec':0.4},
-            'vigor':{'hp_add':15},'march':{'speed_add':0.04},'rescue':{'wave_heal':6},'purse':{'wave_gold':3},
-            'forge':{'salvage_add':1},'scout':{'radius_add':6}})
-        self.assertEqual((p['cost_per_rank'],p['craft_cost'],p['salvage'],p['xp_per_level'],p['max_level']),([60,120,240],24,6,100,20))
+        self.assertEqual((p['craft_cost'],p['salvage'],p['xp_per_level'],p['max_level']),(24,6,100,20))
+        self.assertNotIn('cost_per_rank',p)
         self.assertTrue(0<p['gear_drop_per_wave']<1 and p['win_random_gear']>=0)
         # docs/03: 1-1 expects 4 x 0.3 + 1 = 2.2 normal templates a victory.
         s1=next(x for x in b['stages'] if x['id']=='pine_01')
         self.assertAlmostEqual(len(s1['waves'])*p['gear_drop_per_wave']+p['win_random_gear'],2.2)
+    def test_talent_tree(self):
+        # KES-C-34: three branches of six nodes, every talent in exactly one, the nine K06b
+        # talents all kept; each node's effect is structured data with the numbers docs/03
+        # gives; the sixth node of a branch is its capstone; costs per tier, points from the
+        # team level, migration and reset rules.
+        p=read('progression')
+        tree=p['talent_tree']
+        ids=[t[0] for t in p['talents']]
+        self.assertTrue(all(len(t)==3 and t[1] and t[2] for t in p['talents']))
+        self.assertEqual([b[0] for b in tree['branches']],['offense','defense','craft'])
+        self.assertEqual([b[1] for b in tree['branches']],['进攻','守备','技艺'])
+        nodes=[n for b in tree['branches'] for n in b[2]]
+        self.assertTrue(all(len(b[2])==6 for b in tree['branches']))
+        self.assertEqual(sorted(nodes),sorted(ids),'every talent is one tree node')
+        self.assertEqual(len(set(nodes)),18)
+        self.assertEqual(nodes,ids,'talents listed branch by branch, as the screen lays them out')
+        self.assertTrue({'strike','cast','sunder','vigor','march','rescue','purse','forge','scout'}<=set(nodes),'the nine K06b talents are in the tree')
+        self.assertEqual([b[2][-1] for b in tree['branches']],['overkill','thorns','skirmish'])
+        self.assertTrue(all(t[2].startswith('大天赋') for t in p['talents'] if t[0] in ('overkill','thorns','skirmish')))
+        self.assertEqual(tree['costs'],[1,1,1,2,2,3])
+        self.assertEqual((tree['points_start'],tree['points_per_level'],tree['migrate_points_per_rank'],tree['reset_coins']),(1,1,1,60))
+        # Level 20 gives 20 points, the whole tree costs 30: two branches at most.
+        self.assertLess(tree['points_start']+tree['points_per_level']*(p['max_level']-1),sum(tree['costs'])*len(tree['branches']))
+        self.assertEqual(p['talent_fx'],{
+            'strike':{'normal_add':0.10},'cast':{'skill_add':0.10},'sunder':{'break_sec':0.8},'haste':{'interval_mult':0.9},
+            'focus':{'lead_cd_mult':0.88},'overkill':{'kill_blast':{'radius':80,'damage':24}},
+            'vigor':{'hp_add':30},'rescue':{'wave_heal':12},'bulwark':{'start_shield':30},'tough':{'taken_mult':0.9},
+            'hardy':{'hp_add':45},'thorns':{'thorns':{'ratio':3.0}},
+            'march':{'speed_add':0.08},'scout':{'radius_add':12},'purse':{'wave_gold':6},'forge':{'salvage_add':2},
+            'swift':{'anchor_add':0.12},'skirmish':{'moving':{'interval_mult':0.7,'still_mult':1.2,'min_gap':1.0}}})
+        known={'normal_add','skill_add','break_sec','interval_mult','lead_cd_mult','kill_blast','hp_add','wave_heal','start_shield',
+            'taken_mult','thorns','speed_add','radius_add','wave_gold','salvage_add','anchor_add','moving'}
+        self.assertTrue(all(set(fx)<=known for fx in p['talent_fx'].values()),'every talent effect is one BattleSim reads')
     def test_save(self):
         # K06a save.json: where and how the profile file is written (docs/07 持久化).
         c=read('save')

@@ -119,6 +119,7 @@ jobs:
           godot_run 'K06A_SAVE failures=0' --headless --path game --script res://tests/k06a_save.gd
           godot_run 'K07_TAVERN failures=0' --headless --path game --script res://tests/k07_tavern.gd
           godot_run 'K06B_GROWTH failures=0' --headless --path game --script res://tests/k06b_growth.gd
+          godot_run 'TALENT_TREE failures=0' --headless --path game --script res://tests/talent_tree.gd
           godot_run 'TOUR_RECORD failures=0' --headless --path game --script res://tests/tour_record.gd
       - name: lint
         run: |

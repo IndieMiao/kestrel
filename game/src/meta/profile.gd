@@ -4,15 +4,19 @@ extends RefCounted
 # access (SaveStore does the writing). Every change returns a modified deep copy, so a
 # failed save leaves the caller's state as it was.
 #
-# Schema 3 (current, K06b):
+# Schema 4 (current, KES-C-34 talent tree):
 #   {schema, rev, content, profile_id,
 #    team: {lead, aids:[a, b]}, level, xp (unspent), wallet: {coins, scrap, ...},
 #    heroes: {owned: {id: {stars}}, loans: {id: kind}},
-#    gear: {owned: [id], equipped: {weapon, armor, badge: id or ""}}, talents: {id: rank},
+#    gear: {owned: [id], equipped: {weapon, armor, badge: id or ""}},
+#    talents: {node id: 1} (lit tree nodes), talent_refund (points given back by migration),
 #    stages: {stage_id: {stars: {clear, hp, time}, first: bool}},
 #    settled: [run_id],
 #    ledger: [{run, stage, outcome, coins, xp, first, first_key, drops: [{gear, new, scrap}], scrap}],
 #    ops: [{req, op, coins, scrap, xp, ...}] (spending receipts, Progression)}
+# Schema 3 (K06b) had nine flat talents of three ranks each, bought with coins: talents
+# {id: rank}. Migrating to 4 darkens them all and gives every rank back as
+# migrate_points_per_rank talent points (talent_refund); the old table stays in talents_v3.
 # Schema 2 (K06a) had no level, scrap, equipped slots, talents or ops; XP was a running
 # total, now it is the unspent balance (level 1, nothing spent yet).
 # Schema 1 is the docs/07 target example (flat team.level / team.xp, heroes as owned map,
@@ -20,7 +24,10 @@ extends RefCounted
 # step; fields schema 2 does not use are carried over untouched, nothing is topped up.
 const TeamRules = preload("res://src/meta/team_rules.gd")
 const Progression = preload("res://src/meta/progression.gd")
-const SCHEMA := 3
+const SCHEMA := 4
+# The K06b talents a schema 1 or 2 body may carry into schema 3, and their rank cap then.
+const V3_TALENTS := ["strike", "cast", "sunder", "vigor", "march", "rescue", "purse", "forge", "scout"]
+const V3_MAX_RANK := 3
 const STAR_KEYS := ["clear", "hp", "time"]
 
 static func empty_stars() -> Dictionary:
@@ -33,7 +40,7 @@ static func fresh(data: Dictionary, cfg: Dictionary, profile_id: String) -> Dict
         "team": TeamRules.from_slots(TeamRules.slots(data.follow.team)),
         "level": 1, "xp": 0, "wallet": {"coins": 0, "scrap": 0},
         "heroes": {"owned": start.get("owned", {}).duplicate(true), "loans": start.get("loans", {}).duplicate(true)},
-        "gear": {"owned": [], "equipped": Progression.empty_slots(data)}, "talents": {},
+        "gear": {"owned": [], "equipped": Progression.empty_slots(data)}, "talents": {}, "talent_refund": 0,
         "stages": {}, "settled": [], "ledger": [], "ops": [],
     })
 
@@ -56,6 +63,8 @@ static func migrate(body: Dictionary, data: Dictionary, profile_id: String) -> D
                 b = _v1_to_v2(b, data, profile_id)
             2:
                 b = _v2_to_v3(b, data)
+            3:
+                b = _v3_to_v4(b, data)
         at += 1
     b.schema = SCHEMA
     return {"ok": true, "code": "", "from": from, "body": b}
@@ -143,12 +152,33 @@ static func _v2_to_v3(b: Dictionary, data: Dictionary) -> Dictionary:
     if keep:
         for id in t:
             var r = t[id]
-            if not Progression.talent_ids(data).has(id) or not _count(r) or int(r) > Progression.max_rank(data):
+            if not V3_TALENTS.has(id) or not _count(r) or int(r) > V3_MAX_RANK:
                 keep = false
     if t != null and not keep:
         out.talents_v1 = t
     out.talents = t if keep else {}
     out.ops = []
+    return out
+
+# Schema 3 -> 4 (talent tree): every old rank of a known K06b talent comes back as
+# migrate_points_per_rank points in talent_refund and no node is lit; the coins once paid
+# stay spent. The old table is kept in talents_v3; entries that are not a K06b talent
+# with a whole rank in range give nothing. Receipts, wallet and the rest stay as they were.
+static func _v3_to_v4(b: Dictionary, data: Dictionary) -> Dictionary:
+    var out: Dictionary = b.duplicate(true)
+    var t = b.get("talents", {})
+    var refund := 0
+    if t is Dictionary:
+        for id in t:
+            var r = t[id]
+            if V3_TALENTS.has(id) and _count(r) and int(r) <= V3_MAX_RANK:
+                refund += int(r) * int(data.progression.talent_tree.migrate_points_per_rank)
+        if not t.is_empty():
+            out.talents_v3 = t
+    elif t != null:
+        out.talents_v3 = t
+    out.talents = {}
+    out.talent_refund = refund
     return out
 
 # Schema 1 stored a stage's best either as {clear, hp, time} or as a star count. A count
@@ -190,7 +220,7 @@ static func _ints(v):
             v[i] = _ints(v[i])
     return v
 
-# Shape and range check of a schema 2 body. Returns "" or the first bad field. The team is
+# Shape and range check of a current schema body. Returns "" or the first bad field. The team is
 # judged separately (team_ok), since content updates may retire a hero without the save
 # being damaged.
 static func check(b: Dictionary) -> String:
@@ -229,8 +259,10 @@ static func check(b: Dictionary) -> String:
     if not (tl is Dictionary):
         return "talents"
     for id in tl:
-        if not _count(tl[id]):
+        if not _count(tl[id]) or int(tl[id]) > 1:
             return "talents." + str(id)
+    if not _count(b.get("talent_refund")):
+        return "talent_refund"
     if not (b.get("ops") is Array):
         return "ops"
     for e in b.ops:
