@@ -13,8 +13,8 @@ import record_tour as rt
 LOG='''TOUR start fps=30 commit=abc machine=ci screen=Xvfb movie=/tmp/t.avi adapter=llvmpipe (LLVM 15.0.7, 256 bits)
 TOUR_RUN stage=pine_01 outcome=victory reason=clear time=24.37s hp=260/300 kills=45/45 gold=185 phases=0 death_show=no team=bruno,penny,nick
 TOUR_RUN stage=pine_02 outcome=victory reason=clear time=34.18s hp=221/300 kills=50/50 gold=195 phases=0 death_show=no team=bruno,astra,nick
-TOUR_RUN stage=pine_03 outcome=defeat reason=hp time=13.52s hp=0/300 kills=3/0 gold=16 phases=1 death_show=no team=bruno,astra,nick
-TOUR_RUN stage=pine_03 outcome=victory reason=clear time=47.33s hp=183/300 kills=23/0 gold=156 phases=3 death_show=yes team=bruno,astra,nick
+TOUR_RUN stage=pine_03 outcome=defeat reason=hp time=13.52s hp=0/300 kills=3/0 gold=16 phases=1 death_show=no boss_moves=0 team=bruno,astra,nick
+TOUR_RUN stage=pine_03 outcome=victory reason=clear time=47.33s hp=183/300 kills=23/0 gold=156 phases=3 death_show=yes boss_moves=2 team=bruno,astra,nick
 TOUR_SHOWCASE stage=pine_02 seconds=10.0 mobs=18 upgrades=21 fx_max=73
 TOUR steps pine_01 victory | next | pause | confirm_quit | quit | team | slot:1 | hero:astra | start | pine_02 victory | next | pine_03 defeat | retry | pine_03 victory | showcase
 TOUR_RECORD failures=0
@@ -97,13 +97,15 @@ class RecordTour(unittest.TestCase):
         self.assertEqual(len(r['runs']),4)
         self.assertEqual(r['adapter'],'llvmpipe (LLVM 15.0.7, 256 bits)')
         self.assertIn('fx_max=73',r['showcase'])
-        # KES-C-40: a wipe-out first 1-3, all three boss phases and the death show in the second, a showcase.
+        # KES-C-40: a wipe-out first 1-3, all three boss phases and the death show in the second, a showcase;
+        # KES-C-53: the boss walks at least once in the second.
         for bad in (LOG.replace('failures=0','failures=2'),LOG.replace('TOUR_RECORD failures=0\n',''),
                     LOG.replace('stage=pine_02 outcome=victory','stage=pine_02 outcome=defeat'),
                     LOG.replace('TOUR_RUN stage=pine_03','TOUR_RUN stage=pine_02'),
                     LOG.replace('outcome=defeat reason=hp','outcome=defeat reason=time'),
                     LOG.replace('outcome=defeat','outcome=victory'),
                     LOG.replace('phases=3','phases=2'),LOG.replace('death_show=yes','death_show=no'),
+                    LOG.replace('boss_moves=2','boss_moves=0'),LOG.replace(' boss_moves=2',''),
                     LOG.replace(' | retry',''),LOG.replace(' | showcase',''),LOG.replace('fx_max=73','fx_max=4'),
                     '\n'.join(l for l in LOG.splitlines() if not l.startswith('TOUR_SHOWCASE'))+'\n',
                     LOG.replace(' team | ',' | '),LOG+'SCRIPT ERROR: x\n'):

@@ -205,7 +205,7 @@ func test_restart():
     check(g.campaign.stars_of("pine_01") == {"clear": true, "hp": true, "time": true} and g.campaign.unlocked("pine_02"), "restart: best stars and unlock back")
     check(g.map_model()[1].unlocked and g.map_model()[0].count == 3, "restart: map shows them")
     check(g.wallet_line() == "等级 1 · 经验 20 · 金币 50 · 锻材 %d" % g.scrap(), "map wallet line")
-    check(g.version_line() == "版本 0.2.0", "map corner shows the build version (C-27): " + g.version_line())
+    check(g.version_line() == "版本 0.3.0", "map corner shows the build version (C-27): " + g.version_line())
     check(g.profile.profile_id == f.profile.profile_id and g.profile.rev == f.profile.rev, "same profile, same rev")
     win(g, 100, 6000)
     check(g.result_model().first_clear == "" and g.coins() == 2 * WIN, "second win after restart: no badge, normal reward")
