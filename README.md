@@ -35,7 +35,7 @@ Windows 下如果 Godot 未加入 PATH，可在 PowerShell 把 $env:GODOT_BIN �
 ## 许可
 
 - 代码（源码、脚本、工具、配置、测试）按 Apache License 2.0 授权，全文见根目录 [LICENSE](LICENSE)。
-- 美术、音效、音乐等素材（PixelLab、ElevenLabs 生成的和手绘的图片、动画、音频，以及 reference/ 参考图）保留所有权利，不适用 Apache-2.0，未经许可不得使用。具体目录见 [ASSETS-LICENSE](ASSETS-LICENSE)：reference/、art/source/、game/assets/（字体除外）、game/icon.svg，以及仓库中其它位置的图片、音频、视频文件，以后在这些目录新增的素材同样适用。
+- 美术、音效、音乐等素材（PixelLab、ElevenLabs 生成的和手绘的图片、动画、音频，以及 reference/ 参考图）保留所有权利，不适用 Apache-2.0，未经许可不得使用。具体目录见 [ASSETS-LICENSE](ASSETS-LICENSE)：reference/、art/source/、game/assets/（字体除外）、game/icon.png，以及仓库中其它位置的图片、音频、视频文件，以后在这些目录新增的素材同样适用。
 - 第三方文件保持原授权：game/assets/fonts 的 Noto Sans SC 子集按 SIL Open Font License 1.1，原文见 game/assets/fonts/OFL.txt。
 
 ## 文件导航

@@ -6,7 +6,7 @@ config/version="0.2.0"
 run/main_scene="res://scenes/battle.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 config/quit_on_go_back=false
-config/icon="res://icon.svg"
+config/icon="res://icon.png"
 
 [display]
 window/size/viewport_width=720
