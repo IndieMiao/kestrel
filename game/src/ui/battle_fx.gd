@@ -72,6 +72,11 @@ func consume(sim, events: Array):
                 team_hit_tick = t
                 items.append({"kind": "team_hit", "t0": t, "dur": ticks(fx.team_hit_sec), "pos": sim.center,
                     "text": "-%d" % int(e.damage) if int(e.damage) > 0 else "盾 -%d" % int(e.absorbed)})
+            "thorns":
+                # KES-C-34 thorns capstone: the hit goes back from the nearest hero to the attacker.
+                items.append({"kind": "spark", "t0": t, "dur": ticks(fx.spark_sec), "from": e.from, "pos": e.pos})
+                items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec), "pos": e.pos + Vector2(0, -30),
+                    "text": "反震", "color": "ffb36b"})
             "rivet_break":
                 items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec), "pos": e.pos,
                     "text": "击碎", "color": "8fd3ff"})
