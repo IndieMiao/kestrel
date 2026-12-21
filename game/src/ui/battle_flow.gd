@@ -459,11 +459,11 @@ func stage_label(id := "") -> String:
             return text("stage_label") % [k + 1, str(stages[k].name)]
     return id
 
-# Labels of the three stage stars, thresholds from progression.json stage_stars.
+# Labels of the three stage stars: HP from progression.json stage_stars, time from the stage (sim.star_time).
 func star_labels() -> Dictionary:
     var c: Dictionary = data.progression.stage_stars
     return {"clear": text("star_clear"), "hp": text("star_hp") % roundi(float(c.hp_ratio) * 100),
-        "time": text("star_time") % roundi(float(c.time_sec))}
+        "time": text("star_time") % roundi(sim.star_time())}
 
 # One node per stage_order entry: best stars this session, unlocked, cleared, button rect.
 func map_model() -> Array:
@@ -651,7 +651,7 @@ func prepare_model() -> Dictionary:
 func kept_gold() -> int:
     var g := 0
     for k in sim.ledger:
-        if not str(k).begins_with("win"):
+        if not str(k).begins_with("win") and str(k) != "end":
             g += int(sim.ledger[k])
     return g
 
@@ -669,13 +669,27 @@ func hud() -> Dictionary:
         waves.append(state)
     var left := maxf(0.0, float(sim.limit_ticks - sim.tick_count) / sim.hz)
     var secs := int(ceil(left - 0.0001))
+    var wave_label: String = text("wave") % [maxi(1, started), sim.waves.size()]
+    if not sim.field.is_empty():
+        # KES-C-30 field stages: progress is kills toward the goal, or the boss's HP.
+        if sim.goal_cfg.has("boss"):
+            wave_label = text("goal_boss") % [boss_percent(), sim.kills]
+        else:
+            wave_label = text("goal_kills") % [sim.kills, int(sim.goal_cfg.kills)]
     return {
-        "waves": waves, "wave_label": text("wave") % [maxi(1, started), sim.waves.size()],
+        "waves": waves, "wave_label": wave_label,
         "hp": sim.team_hp, "max_hp": sim.max_hp, "shield": sim.shield,
         "time_left": left, "timer": "%d:%02d" % [floori(secs / 60.0), secs % 60],
         "next_wave": overlay == "" and sim.can_call_next_wave(),
         "avatars": avatars(), "overlay": overlay,
     }
+
+# Goal boss HP left in whole percent (0 once it is down).
+func boss_percent() -> int:
+    for m in sim.mobs:
+        if m.id == sim.boss_id:
+            return ceili(100.0 * float(m.hp) / float(m.max_hp))
+    return 0
 
 # Bottom row: left assist, lead, right assist (docs/02). progress 0..1 fills the ring;
 # pips counts a passive's hits toward its trigger. An empty aid slot shows hero "".
@@ -720,18 +734,23 @@ func result_model() -> Dictionary:
 func _build_result() -> Dictionary:
     var r: Dictionary = sim.result()
     var total := 0
-    for w in sim.stage.waves:
+    for w in sim.stage.get("waves", []):
         for n in Content.wave_units(w).values():
             total += int(n)
+    if not sim.field.is_empty():
+        total = int(sim.goal_cfg.get("kills", 0))   # field: the kill goal (0: boss stage)
     var kill_gold := 0
     var wave_gold := 0
     var win_gold := 0
+    var end_gold := 0
     for k in sim.ledger:
         var g := int(sim.ledger[k])
         if str(k).begins_with("kill:"):
             kill_gold += g
         elif str(k).begins_with("wave:"):
             wave_gold += g
+        elif str(k) == "end":
+            end_gold += g
         else:
             win_gold += g
     var worst := ""
@@ -760,7 +779,7 @@ func _build_result() -> Dictionary:
         "stage": stage_id, "stage_label": stage_label(), "next": next_stage_id(),
         "time": r.time, "hp": r.hp, "max_hp": sim.max_hp, "kills": r.kills, "total": total,
         "gold": int(receipt.get("coins", r.gold)), "kill_gold": kill_gold, "wave_gold": wave_gold, "win_gold": win_gold,
-        "xp": int(receipt.get("xp", r.xp)),
+        "end_gold": end_gold, "xp": int(receipt.get("xp", r.xp)),
         "first_clear": first, "first_clear_name": first_name,
         "run_id": run_id, "save_failed": save_dirty, "coins_total": coins(), "xp_total": xp_total(),
         "worst_unit": worst, "worst_damage": worst_dmg,

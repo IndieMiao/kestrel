@@ -85,3 +85,14 @@ static func layout(battle: Dictionary, wave: Dictionary) -> Array:
         for i in range(ids.size()):
             out.append([ids[i], position(g.pattern, i, ids[i])])
     return out
+
+# KES-C-30 field spawn grid (battle.json field_rules.grid): rows from y0 every dy; even rows
+# use cols, odd rows the staggered cols_odd. Row-major order, top row first.
+static func field_slots(battle: Dictionary) -> Array:
+    var g: Dictionary = battle.field_rules.grid
+    var out: Array = []
+    for r in range(int(g.rows)):
+        var y := float(g.y0) + float(g.dy) * r
+        for x in (g.cols if r % 2 == 0 else g.cols_odd):
+            out.append(Vector2(float(x), y))
+    return out

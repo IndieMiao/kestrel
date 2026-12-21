@@ -2,6 +2,7 @@ extends SceneTree
 # K04 headless tests: formations in the battle sim, the four lead skills and four assists,
 # faction pair bonuses and the timed guard shield. Each check names the rule in docs/03.
 #   godot --headless --path game --script res://tests/k04_skills.gd
+const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const TeamRules = preload("res://src/meta/team_rules.gd")
@@ -34,7 +35,7 @@ func _initialize():
 # ---- helpers (same shape as tests/k03_battle.gd) ----
 
 func content() -> Dictionary:
-    var c: Dictionary = Content.load_all().duplicate(true)
+    var c: Dictionary = WaveContent.load_all().duplicate(true)
     for id in c.battle.units:
         c.battle.units[id].speed = 0
         c.battle.units[id].cd = 999   # enemies never attack unless a test wants it
@@ -288,7 +289,7 @@ func test_banner():
             h.faction = "wing"
     var f := TeamRules.factions(team("bruno", "penny", "nick"), c)
     check(f.banner == "wing" and f.active.size() == 1, "three wing: banner")
-    check(TeamRules.factions(team("bruno", "penny", "nick"), Content.load_all()).banner == "", "default team: no banner")
+    check(TeamRules.factions(team("bruno", "penny", "nick"), WaveContent.load_all()).banner == "", "default team: no banner")
 
 func test_lead_skill_ready_and_cd():
     for id in ["bruno", "penny", "nick", "astra"]:

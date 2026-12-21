@@ -4,6 +4,7 @@ extends SceneTree
 # the next wave). Both pick "regroup" at the wave 2 choice. Prints outcome, time and
 # remaining HP for STATUS.md; numbers are reported as they are, not tuned to a target.
 #   godot --headless --path game --script res://tests/k03_runs.gd
+const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const CHOICE := "regroup"
@@ -32,7 +33,7 @@ func _initialize():
     quit(1 if failures else 0)
 
 func play(name: String, policy: Callable, report := true) -> Dictionary:
-    var s = BattleSim.new()
+    var s = BattleSim.new(WaveContent.load_all())
     var stats := {"dodged": 0, "hits": 0, "barrel": 0, "breaks": 0, "sparks": 0, "bombs": 0, "returns": 0, "taken": 0}
     while s.outcome == "" and s.tick_count < MAX_TICKS:
         if s.choice_pending:

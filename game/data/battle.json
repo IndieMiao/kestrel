@@ -17,21 +17,15 @@
    "aftershock":{"below":0.5,"tell":0.65,"ratio":0.5}}
  },
  "barrel":{"radius":165,"damage":70,"fuse":0.30,"trigger":55,"hit_radius":18},
+ "field_rules":{"grid":{"y0":240,"dy":120,"rows":8,"cols":[120,240,360,480,600],"cols_odd":[180,300,420,540]},
+  "slot_gap":70,"clear_radius":230,"stride":7},
  "stages":[
-  {"id":"pine_01","name":"冲出营道","limit":90,"reward":"twin","barrels":[[300,680]],"waves":[
-   {"at":0,"pattern":"lanes","units":{"goblin":6}},
-   {"at":14,"pattern":"flanks","units":{"goblin":6,"runner":2}},
-   {"at":32,"pattern":"gate","units":{"goblin":4,"guard":2}},
-   {"at":50,"pattern":"flanks","units":{"goblin":5,"guard":2}}]},
-  {"id":"pine_02","name":"突破盾墙","limit":90,"reward":"fuse","barrels":[[200,600],[540,810]],"waves":[
-   {"at":0,"pattern":"lanes","units":{"goblin":6}},
-   {"at":12,"pattern":"gate","units":{"guard":3},"extra":[{"pattern":"flanks","units":{"archer":2}}]},
-   {"at":30,"pattern":"flanks","units":{"runner":4,"archer":3}},
-   {"at":49,"pattern":"gate","units":{"guard":3,"archer":3,"goblin":4}}]},
-  {"id":"pine_03","name":"攻陷松林要塞","limit":90,"reward":"coil","barrels":[[160,420],[555,535]],"waves":[
-   {"at":0,"pattern":"lanes","units":{"goblin":6,"guard":2}},
-   {"at":16,"pattern":"flanks","units":{"archer":3,"runner":3}},
-   {"at":34,"pattern":"gate","units":{"guard":2,"goblin":4}},
-   {"at":49,"pattern":"boss","units":{"ogre":1,"goblin":4}}]}
+  {"id":"pine_01","name":"冲出营道","limit":60,"reward":"twin","barrels":[[300,680]],"goal":{"kills":45},"star_time":45,
+   "field":{"initial":8,"cap":10,"respawn_sec":0.5,"order":["goblin","goblin","runner","goblin","guard","goblin"],"milestones":[15,30,45]}},
+  {"id":"pine_02","name":"突破盾墙","limit":75,"reward":"fuse","barrels":[[200,600],[540,810]],"goal":{"kills":50},"star_time":60,
+   "field":{"initial":9,"cap":11,"respawn_sec":0.5,"order":["goblin","archer","guard","goblin","runner","archer","guard"],"milestones":[17,34,50]}},
+  {"id":"pine_03","name":"攻陷松林要塞","limit":90,"reward":"coil","barrels":[[160,420],[555,535]],"goal":{"boss":"ogre"},"star_time":70,
+   "field":{"initial":8,"cap":10,"respawn_sec":0.6,"order":["goblin","guard","archer","goblin","runner"],"milestones":[10,20,30],
+    "boss":{"unit":"ogre","pos":[360,205],"hp":1500}}}
  ]
 }

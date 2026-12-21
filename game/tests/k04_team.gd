@@ -5,6 +5,8 @@ extends SceneTree
 # team change leaves the state as it was and shows why). Also draws the prepare screen
 # and a battle with every lead skill on the view to catch drawing errors.
 #   godot --headless --path game --script res://tests/k04_team.gd
+const Finger = preload("res://tests/lib/scripted_finger.gd")
+const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const TeamRules = preload("res://src/meta/team_rules.gd")
@@ -51,7 +53,7 @@ func card_pt(f, id: String) -> Vector2:
 # ---- rules ----
 
 func test_validate():
-    var d := Content.load_all()
+    var d := WaveContent.load_all()
     var rs = RosterState.new(d)
     var ok := func(t, complete := true): return TeamRules.validate(t, rs, d, complete)
     check(ok.call(team("bruno", "penny", "nick")).ok, "default team valid")
@@ -72,7 +74,7 @@ func test_validate():
     check(not r.ok and r.code == "unavailable" and r.hero == "astra", "not owned and not loaned refused")
 
 func test_factions():
-    var d := Content.load_all()
+    var d := WaveContent.load_all()
     var f := TeamRules.factions(team("bruno", "penny", "nick"), d)
     check(f.counts == {"wing": 2, "storm": 1} and f.active.keys() == ["wing"] and f.banner == "", "default team: wing pair")
     check(TeamRules.faction_benefits(team("bruno", "penny", "nick"), d, "wing"), "Bruno lead boomerang breaks: wing pair benefits")
@@ -85,7 +87,7 @@ func test_factions():
     check(h.active.keys() == ["wing"] and h.counts.storm == 1, "one storm hero: no storm pair")
 
 func test_roster_state():
-    var d := Content.load_all()
+    var d := WaveContent.load_all()
     var rs = RosterState.new(d)
     check(rs.owned_ids() == ["bruno"] and rs.owned_count() == 1, "start: only Bruno owned")
     check(rs.status("penny") == "tutorial" and rs.status("nick") == "tutorial" and rs.status("astra") == "trial",
@@ -106,7 +108,7 @@ func test_roster_state():
 # ---- prepare screen through screen taps ----
 
 func test_prepare_flow():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(WaveContent.load_all())
     check(f.sim.team == team("bruno", "penny", "nick"), "boot fights with the default team")
     check(f.press(slot_pt(f, "lead"), 1) == "rally" and f.overlay == "", "during a battle the slot area is just battlefield")
     f.release(1)
@@ -140,7 +142,7 @@ func test_prepare_flow():
     check(f.back() == "back" and f.overlay == "result", "device back leaves the prepare screen")
 
 func test_prepare_rejects():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(WaveContent.load_all())
     to_result(f)
     f.press(center(f.ui.layout.result_team), 1)
     var before: Dictionary = f.draft.duplicate(true)
@@ -158,7 +160,7 @@ func test_prepare_rejects():
     check(f.press(center(f.ui.layout.prepare_start), 1) == "rejected" and f.notice == "需要一名主将", "出战 without a lead refused")
     check(f.runs == runs and f.overlay == "prepare" and f.roster.team == team("bruno", "penny", "nick"), "refusal keeps run and roster")
     # Full team, no slot picked: a hero card asks for a slot.
-    var g = BattleFlow.new()
+    var g = BattleFlow.new(WaveContent.load_all())
     to_result(g)
     g.press(center(g.ui.layout.result_team), 1)
     check(g.press(card_pt(g, "astra"), 1) == "rejected" and g.notice == "先选一个位置" and g.draft == team("bruno", "penny", "nick"),
@@ -172,7 +174,7 @@ func test_prepare_rejects():
     check(g.press(center(g.ui.layout.prepare_start), 1) == "start" and g.sim.heroes.size() == 2, "two-hero team fights")
 
 func test_prepare_model():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(WaveContent.load_all())
     to_result(f)
     f.press(center(f.ui.layout.result_team), 1)
     var m: Dictionary = f.prepare_model()
@@ -196,7 +198,7 @@ func test_prepare_model():
     check(m.factions == ["风暴：当前无受益技能"], "Nick + Astra as aids: storm pair without a jump skill: %s" % [m.factions])
 
 func test_avatars_for_team():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(WaveContent.load_all())
     var a: Array = f.avatars()
     check(a.map(func(x): return x.hero) == ["penny", "bruno", "nick"] and a[0].loan and not a[1].loan, "default avatars, loans tagged")
     f.roster.set_team(team("astra", null, "bruno"))
@@ -229,6 +231,7 @@ func test_view_prepare_and_skills():
         view.fx.clear()
         var seen := {}
         for i in range(900):
+            Finger.active(f.sim)    # KES-C-30: enemies stay put, the finger takes the squad to them
             view.tick(1.0 / 60.0)
             for it in view.fx.items:
                 seen[it.kind] = true

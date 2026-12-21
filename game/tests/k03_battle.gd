@@ -2,6 +2,7 @@ extends SceneTree
 # K03 headless acceptance tests for the 1-1 battle rules (src/battle/battle_sim.gd):
 # stage load, enemy behaviour and telegraphs, hero skills, shared HP, COM-02, COM-03,
 # COM-05, wave 2 choice, time limit, next wave, spawn safety and rewards (ECO-01 numbers).
+const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const NEVER := 1000000
@@ -44,7 +45,7 @@ func _initialize():
 
 # Content copy with every enemy frozen in place (speed 0) unless overridden.
 func content(frozen := true) -> Dictionary:
-    var c: Dictionary = Content.load_all().duplicate(true)
+    var c: Dictionary = WaveContent.load_all().duplicate(true)
     if frozen:
         for id in c.battle.units:
             c.battle.units[id].speed = 0
@@ -101,7 +102,7 @@ func play(s, policy: Callable, max_ticks := 7000) -> Array:
 # ---- stage load ----
 
 func test_stage_load():
-    var s = BattleSim.new()
+    var s = BattleSim.new(WaveContent.load_all())
     check(s.max_hp == 300 and s.team_hp == 300, "shared team hp 300")
     check(s.limit_ticks == 5400, "90 s limit")
     check(s.waves.size() == 4 and s.barrels.size() == 1 and s.barrels[0].p == Vector2(300, 680), "pine_01 waves and barrel")
@@ -507,7 +508,7 @@ func test_com05():
     check(s2.outcome == "victory", "clear field on the last tick is a victory")
 
 func test_wave_choice():
-    var s = BattleSim.new()
+    var s = BattleSim.new(WaveContent.load_all())
     var ev := play_until(s, func(x): return x.choice_pending, 4000)
     check(s.choice_pending and s.waves[1].cleared, "wave 2 clear opens the choice")
     var offers := of(ev, "choice_offer")
@@ -528,11 +529,11 @@ func test_wave_choice():
                 cds.append(b.cd)
     check(cds.size() > 0 and cds.all(func(v): return v == s_r.ticks(0.55 * 0.85)), "rush: attack interval x0.85 (33 -> 28 ticks)")
     # Regroup: heal 25% of max HP (capped) plus 25 temporary shield.
-    var s2 = BattleSim.new()
+    var s2 = BattleSim.new(WaveContent.load_all())
     play_until(s2, func(x): return x.choice_pending, 4000)
     s2.team_hp = 100
     check(s2.choose("regroup") and s2.team_hp == 175 and s2.shield == 25, "regroup: +75 HP and 25 shield")
-    var s3 = BattleSim.new()
+    var s3 = BattleSim.new(WaveContent.load_all())
     play_until(s3, func(x): return x.choice_pending, 4000)
     s3.team_hp = 290
     s3.choose("regroup")
@@ -556,7 +557,7 @@ func test_time_limit():
     check(s.gold() == 0 and s.xp == 0 and of(ev, "battle_end").size() == 1, "time-out: no win gold, no xp")
 
 func test_next_wave():
-    var s = BattleSim.new()
+    var s = BattleSim.new(WaveContent.load_all())
     run(s, 2)
     for m in s.mobs:
         m.hp = 0
@@ -573,7 +574,7 @@ func test_next_wave():
     check(cleared_at > 0 and not s.call_next_wave(), "cannot call while enemies are on the field")
 
 func test_spawn_safety():
-    var s = BattleSim.new()
+    var s = BattleSim.new(WaveContent.load_all())
     s.center = Vector2(360, 760)
     s.goal = s.center
     for h in s.heroes:
@@ -588,7 +589,7 @@ func test_spawn_safety():
     check(of(ev, "activate", "target", id).size() == 1 and s.find_mob(id) != null, "activates after 0.8 s")
 
 func test_pause():
-    var s = BattleSim.new()
+    var s = BattleSim.new(WaveContent.load_all())
     s.set_goal(Vector2(360, 600))
     run(s, 10)
     s.pause()
@@ -603,9 +604,9 @@ func test_pause():
 
 func test_rewards_and_determinism():
     var still := func(_s): pass
-    var s1 = BattleSim.new({}, "pine_01", {"first_clear": true})
+    var s1 = BattleSim.new(WaveContent.load_all(), "pine_01", {"first_clear": true})
     var e1 := play(s1, still)
-    var s2 = BattleSim.new({}, "pine_01", {"first_clear": true})
+    var s2 = BattleSim.new(WaveContent.load_all(), "pine_01", {"first_clear": true})
     var e2 := play(s2, still)
     check(e1.map(BattleSim.signature) == e2.map(BattleSim.signature), "same input, same event sequence")
     var r: Dictionary = s1.result()
@@ -624,7 +625,7 @@ func test_rewards_and_determinism():
         and e.tick >= warns[e.attack_id].end_tick), "every enemy attack resolves after its telegraph")
 
 func test_defeat_keeps_loot():
-    var s = BattleSim.new({}, "pine_01", {"first_clear": true})
+    var s = BattleSim.new(WaveContent.load_all(), "pine_01", {"first_clear": true})
     s.team_hp = 3
     play(s, func(_s): pass)
     var r: Dictionary = s.result()
