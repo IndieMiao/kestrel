@@ -282,9 +282,10 @@ class Validation(unittest.TestCase):
                     # From anywhere the rally point can be, some safe circle of the set is reachable in time.
                     worst=max(min(((cx-x0)**2+(cy-y0)**2)**.5 for x0,y0 in spots) for cx in (lo,360,hi[0]) for cy in (lo,700,hi[1]))
                     self.assertLess(max(0,worst-br['safe_radius']+slot_r)/hero_speed,br['tell'],'barrage set %s dodgeable'%spots)
-        # KES-C-51: both field bosses stand mid-field (not under the top bar) and walk slowly
-        # between 3-4 route points in order after a readable hint; the opening spot is out of
-        # reach of the squad's start, no barrel or spawn spot sits on the route.
+        # KES-C-51: both field bosses stand mid-field (route points at y 650 or lower, so the
+        # whole squad fits between the boss bar and the boss: tests/c31_boss.gd test_room) and
+        # walk slowly between 3-4 route points in order after a readable hint; the opening spot
+        # is out of reach of the squad's start, no barrel or spawn spot sits on the route.
         def seg(p,a,c):
             dx,dy=c[0]-a[0],c[1]-a[1]
             t=max(0,min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy)))
@@ -299,7 +300,7 @@ class Validation(unittest.TestCase):
             self.assertTrue(isinstance(mv['every'],int) and mv['every']>=1 and 0.6<=mv['tell']<=2 and 0<mv['speed']<=80 and mv['clear']>0,st['id']+' boss walk')
             self.assertTrue(3<=len(path)<=4 and bo['pos']==path[0],st['id']+' route of 3-4 points from the opening spot')
             for x,y in path:
-                self.assertTrue(lo<=x<=hi[0] and 400<=y<=f['world_size'][1]/2+100,st['id']+' route point (%s,%s) mid-field'%(x,y))
+                self.assertTrue(lo<=x<=hi[0] and 650<=y<=f['world_size'][1]/2+150,st['id']+' route point (%s,%s) mid-field'%(x,y))
             self.assertGreater(((path[0][0]-lead[0])**2+(path[0][1]-lead[1])**2)**.5,kit['reach'],st['id']+' boss leaves the start alone')
             legs=[(path[i],path[(i+1)%len(path)]) for i in range(len(path))]
             for q in st['barrels']:

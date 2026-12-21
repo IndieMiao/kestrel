@@ -8,6 +8,7 @@ extends SceneTree
 #     --script res://tests/c51_shots.gd -- <out dir>
 # Prints one C51_SHOTS line per picture (boss foot point, walk state) and C51_SHOTS failures=0.
 const Ground = preload("res://src/battle/ground.gd")
+const BossRoom = preload("res://tests/lib/boss_room.gd")
 const HZ := 60.0
 var out := ""
 var view
@@ -74,10 +75,15 @@ func stage_shots(stage_id: String, tag: String):
     check(b.p == f.sim.boss_path[0], "%s: boss on its first route point" % tag)
     check(foot_y(b) >= 420.0, "%s: boss foot well under the top bar (%d)" % [tag, foot_y(b)])
     await shot(tag + "_boss_spot")
-    # The squad walks into the room above the boss.
-    place(b.p + Vector2(0, -260))
-    ticks(20)
+    # The squad in the room above the boss: the middle of the spots where every hero sprite
+    # stays under the boss bar and over the boss (tests/lib/boss_room.gd).
+    var spots: Array = BossRoom.spots(view, f.sim)
+    check(not spots.is_empty(), "%s: room above the boss" % tag)
+    var d: int = spots[spots.size() / 2] if not spots.is_empty() else 300
+    place(b.p - Vector2(0, d))
+    check(BossRoom.fits(view, f.sim), "%s: squad clear of the bar and the boss" % tag)
     await shot(tag + "_room_above")
+    print("C51_SHOTS %s squad %d u above the boss (fits %d..%d)" % [tag, d, spots[0] if not spots.is_empty() else 0, spots[-1] if not spots.is_empty() else 0])
     # Opening skill from the new spot, the squad under the boss.
     place(b.p + Vector2(0, 265))
     check(wait_warn("", 0.6), "%s: opening skill warned" % tag)

@@ -743,7 +743,6 @@ func _draw_barrel(b: Dictionary):
     draw_rect(Rect2(f + Vector2(-15, -14), Vector2(30, 4)), Color("3b2414"))
     draw_colored_polygon(Shapes.regular(f + Vector2(0, -20), 7, 4, PI * 0.25), Color("e23b2e"))
 
-# K05b rivet trial: each unbroken rivet's zone (rivet_radius on the ground) under the units.
 # KES-C-51: where the boss is about to walk (under the red warnings, never red): a dashed
 # route with chevrons to a ring at the spot; through the hint the ring fills up, then it
 # stays while the boss walks there.
@@ -776,6 +775,7 @@ func _draw_boss_move():
         draw_arc(Vector2.ZERO, 44, -PI * 0.5, -PI * 0.5 + TAU * k, 40, col, 6)
         draw_set_transform(Vector2.ZERO)
 
+# K05b rivet trial: each unbroken rivet's zone (rivet_radius on the ground) under the units.
 func _draw_rivet_zones():
     for m in flow.sim.mobs:
         if m.trial == null or m.trial.fail != null:

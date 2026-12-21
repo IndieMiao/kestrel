@@ -14,7 +14,8 @@ const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const BossFinger = preload("res://tests/lib/boss_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
-const MAX_TICKS := 6000
+const BossRoom = preload("res://tests/lib/boss_room.gd")
+const MAX_TICKS := 6900   # KES-C-51: past the 1-3 limit (110 s); the walking boss makes the fight longer
 const DELAYS := [0, 9, 18]
 const CHOICES := ["first", "defense"]   # KES-C-32 level-up picks (tests/lib/levelup.gd), was the wave choice
 const GEARS := [[], ["twin"]]
@@ -44,6 +45,8 @@ func run():
     test_flow_death()
     test_glyphs()
     await test_view()
+    await test_room("pine_03")
+    await test_room("pine_05")
     test_runs()
     print("C31_BOSS failures=", failures)
     quit(1 if failures else 0)
@@ -454,6 +457,25 @@ func test_view():
         view.tick(1.0 / 60)
     await process_frame
     check(f.overlay == "result", "result after the death show")
+    view.free()
+
+# KES-C-51 (V-165): on the opening spot there is room above the boss for the whole squad:
+# some rally point straight above it puts every hero sprite under the boss bar and over the
+# boss sprite (tests/lib/boss_room.gd), with at least 30 u of slack.
+func test_room(stage_id: String):
+    var view = load("res://scenes/battle.tscn").instantiate()
+    view.save_dir = ""
+    view.manual = true
+    root.add_child(view)
+    var f = view.flow
+    f.new_run(stage_id)
+    f.sim.up.on = false
+    view.tick(1.0 / 60)
+    await process_frame
+    var spots: Array = BossRoom.spots(view, f.sim)
+    print("C31_ROOM %s boss=%s squad_fits_at=%s" % [stage_id, f.sim.find_mob(f.sim.boss_id).p,
+        "none" if spots.is_empty() else "%d..%d u above" % [spots[0], spots[-1]]])
+    check(spots.size() >= 7, "%s: the squad fits above the boss (%d spots)" % [stage_id, spots.size()])
     view.free()
 
 # ---- scripted runs ----
