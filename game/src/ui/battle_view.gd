@@ -1241,7 +1241,14 @@ func _grow_panel():
     if m.notice != "":
         center_label(BattleFlow.rect(L.grow_notice), m.notice, 24, Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
     button(BattleFlow.rect(L.grow_back), flow.text("back"), 30)
-    button(BattleFlow.rect(L.grow_level), m.level_text, 24, Color("2f6a3f") if m.can_level else C_BTN)
+    if m.level_coins_text == "":
+        button(BattleFlow.rect(L.grow_level), m.level_text, 24, Color("2f6a3f") if m.can_level else C_BTN)
+    else:
+        # KES-C-39: XP and coin price on two lines.
+        var lr := BattleFlow.rect(L.grow_level)
+        button(lr, "", 24, Color("2f6a3f") if m.can_level else C_BTN)
+        center_label(lr, m.level_text, 22, Color.WHITE, -16)
+        center_label(lr, m.level_coins_text, 22, Color("ffd166"), 18)
     button(BattleFlow.rect(L.grow_ws), flow.text("workshop"), 28)
     button(BattleFlow.rect(L.grow_tree), m.tree_text, 24, Color("2f6a3f") if m.points > 0 else C_BTN)
 

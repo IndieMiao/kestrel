@@ -198,6 +198,7 @@ func test_phases():
     var seen := {}
     for ph in range(k.phases.size()):
         var t = boss_only()
+        t.team_hp = 99999      # KES-C-39: rotation order only; the standing squad must outlive six casts
         var tb := boss_of(t)
         if ph > 0:
             tb.hp = tb.max_hp * float(k.phases[ph].below)

@@ -47,6 +47,12 @@ extends "res://src/battle/squad_sim.gd"
 # (the other enemies scatter, nothing spawns or hurts) before the victory; time and the
 # time star count up to the killing blow.
 #
+# KES-C-39 per-stage tuning: field.scale {hp, hit} multiplies the HP and the hits of the
+# stage's field enemies (boss summons included, the boss itself not: its HP is field.boss.hp
+# and its skills come from its kit); stage "pay" {kill, wave, win, xp} overrides the
+# progression.json kill_gold, wave_gold, win_gold and stage_xp for that stage; field.boss.hit
+# multiplies the boss's skill and trial hits.
+#
 # KES-C-32 in-run upgrades (src/battle/upgrades.gd, data/upgrades.json) on field stages:
 # kills give run XP, every level-up pauses the battle with three upgrades to pick from
 # (levelup_pending(), pick()); the milestone wave choice is gone there. options.upgrades
@@ -403,9 +409,9 @@ func _spawn_field():
         var b: Dictionary = field.get("boss", {})
         if not b.is_empty():
             var m := _make_enemy(str(b.unit), pair(b.pos), -1)
-            if b.has("hp"):
-                m.hp = float(b.hp)          # field boss toughness of this stage
-                m.max_hp = m.hp
+            m.hp = float(b.get("hp", bcfg.units[str(b.unit)].hp))   # field boss toughness of this stage
+            m.max_hp = m.hp
+            m.hit_mult = float(b.get("hit", 1.0))   # KES-C-39: the boss's own scale (field.scale is for the rank and file)
             boss_id = m.id
             if not kit.is_empty():
                 m.merge({"phase": 0, "rot": 0, "roar": 0, "casts": {}, "phase_tick": -1}, true)
@@ -460,9 +466,23 @@ func _make_enemy(uid: String, p: Vector2, wave: int) -> Dictionary:
     var u: Dictionary = bcfg.units[uid]
     var m := {"id": _next_id, "unit": uid, "p": p, "hp": float(u.hp), "max_hp": float(u.hp), "wave": wave, "cd": 0,
         "tell": null, "charge": null, "facing": Vector2.DOWN, "face_lock": 0, "broken": 0,
-        "shield": bool(u.get("shield", false)), "shots": 0, "trial": null, "stun": 0, "frozen": 0}
+        "shield": bool(u.get("shield", false)), "shots": 0, "trial": null, "stun": 0, "frozen": 0, "hit_mult": 1.0}
+    if wave < 0 and not field.is_empty():
+        # KES-C-39: the stage's field scale (the field boss resets its HP from field.boss.hp).
+        var sc: Dictionary = field.get("scale", {})
+        m.hp = float(u.hp) * float(sc.get("hp", 1.0))
+        m.max_hp = m.hp
+        m.hit_mult = float(sc.get("hit", 1.0))
     _next_id += 1
     return m
+
+# KES-C-39: an enemy's hit with its stage scale.
+func _scaled(m: Dictionary, base) -> int:
+    return roundi(float(base) * float(m.get("hit_mult", 1.0)))
+
+# KES-C-39: the stage's pay override (stage.pay[key]) or the progression.json value.
+func pay(key: String, global_key: String) -> int:
+    return int(stage.get("pay", {}).get(key, data.progression[global_key]))
 
 func _near_hero(p: Vector2, r: float) -> bool:
     for h in heroes:
@@ -534,7 +554,7 @@ func _move_mobs():
 
 func _start_tell(m: Dictionary, u: Dictionary, h: Dictionary):
     var tell := {"attack_id": "%d:%d" % [m.id, tick_count], "shape": u.shape, "end_tick": tick_count + ticks(u.tell),
-        "start_tick": tick_count, "damage": int(u.hit)}
+        "start_tick": tick_count, "damage": _scaled(m, u.hit)}
     if u.shape == "line":
         var dir: Vector2 = (h.p - m.p).normalized() if h.p != m.p else m.facing
         tell.merge({"from": m.p, "dir": dir, "to": m.p + dir * float(u.length), "half_width": float(u.width) * 0.5})
@@ -553,7 +573,7 @@ func _start_tell(m: Dictionary, u: Dictionary, h: Dictionary):
         if u.has("volley") and (m.shots - 1) % int(u.volley.every) == 0:
             var v: Dictionary = u.volley
             tell.merge({"volley": true, "end_tick": tick_count + ticks(v.tell), "radius": float(v.radius),
-                "damage": int(v.hit)}, true)
+                "damage": _scaled(m, v.hit)}, true)
     if u.has("trial"):
         m.shots += 1
     _set_tell(m, tell)
@@ -617,7 +637,7 @@ func _advance_trial(m: Dictionary, u: Dictionary):
         emit("stun", {"target": m.id, "unit": m.unit, "end_tick": tick_count + m.stun})
     elif tick_count >= tr.end_tick:
         tr.fail = {"attack_id": tr.id + ":fail", "shape": "field", "start_tick": tick_count,
-            "end_tick": tick_count + ticks(t.fail_tell), "damage": int(t.fail_hit), "trial": true}
+            "end_tick": tick_count + ticks(t.fail_tell), "damage": _scaled(m, t.fail_hit), "trial": true}
         _set_tell(m, tr.fail)
 
 # ---- KES-C-31 boss kit: skill rotation, phases, death show ----
@@ -658,7 +678,7 @@ func _boss_think(m: Dictionary):
     var n := int(m.casts.get(sid, 0))
     m.casts[sid] = n + 1
     var tell := {"attack_id": "%d:%d:%s" % [m.id, tick_count, sid], "skill": sid, "start_tick": tick_count,
-        "end_tick": tick_count + ticks(float(sk.tell)), "damage": int(sk.hit), "phase": int(m.phase)}
+        "end_tick": tick_count + ticks(float(sk.tell)), "damage": _scaled(m, sk.hit), "phase": int(m.phase)}
     match sid:
         "slam":
             tell.merge({"shape": "circle", "center": h.p, "radius": float(sk.radius)})
@@ -1174,7 +1194,7 @@ func _enemy_attacks():
             var a: Dictionary = u.aftershock
             _set_tell(m, {"attack_id": tell.attack_id + ":after", "shape": "circle", "center": tell.center,
                 "radius": tell.radius, "start_tick": tick_count, "end_tick": tick_count + ticks(a.tell),
-                "damage": roundi(float(u.hit) * float(a.ratio)), "aftershock": true})
+                "damage": roundi(float(_scaled(m, u.hit)) * float(a.ratio)), "aftershock": true})
 
 func _advance_charge(m: Dictionary, u: Dictionary):
     var tell: Dictionary = m.tell
@@ -1463,7 +1483,7 @@ func _cleanup():
         if m.hp > 0:
             continue
         kills += 1
-        _grant("kill:%d" % m.id, int(data.progression.kill_gold))
+        _grant("kill:%d" % m.id, pay("kill", "kill_gold"))
         emit("kill", {"target": m.id, "unit": m.unit, "wave": m.wave})
         Upgrades.on_kill(self, m)
         var kb: Dictionary = mods.get("kill_blast", {})
@@ -1501,7 +1521,7 @@ func _cleanup():
 
 func _clear_wave(w: Dictionary):
     w.cleared = true
-    _grant("wave:%d" % w.index, int(data.progression.wave_gold) + int(mods.wave_gold))
+    _grant("wave:%d" % w.index, pay("wave", "wave_gold") + int(mods.wave_gold))
     emit("wave_clear", {"wave": w.index})
     _roll_loot("wave:%d" % w.index)
     if int(mods.wave_heal) > 0 and w.index + 1 < waves.size() and team_hp > 0:
@@ -1591,8 +1611,8 @@ func _finish(result: String, reason: String):
         # KES-C-30: a fought-out loss still pays a little (never for quitting).
         _grant("end", int(data.progression.defeat_gold))
     if result == "victory":
-        _grant("win", int(data.progression.win_gold))
-        xp = int(data.progression.stage_xp)
+        _grant("win", pay("win", "win_gold"))
+        xp = pay("xp", "stage_xp")
         for k in range(int(data.progression.win_random_gear)):
             _roll_loot("win:%d" % k)
         if opts.get("first_clear", false):

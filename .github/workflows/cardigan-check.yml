@@ -128,6 +128,7 @@ jobs:
           godot_run 'C31_BOSS failures=0' --headless --path game --script res://tests/c31_boss.gd
           godot_run 'C32_UPGRADES failures=0' --headless --path game --script res://tests/c32_upgrades.gd
           godot_run 'C32_PERF failures=0' --headless --path game --script res://tests/c32_perf.gd
+          godot_run 'C39_BALANCE failures=0' --headless --path game --script res://tests/c39_balance.gd
           godot_run 'TOUR_RECORD failures=0' --headless --path game --script res://tests/tour_record.gd
       - name: lint
         run: |

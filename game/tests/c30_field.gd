@@ -12,8 +12,9 @@ const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")   # KES-C-32: take the first card on each level-up
-const STAGES := ["pine_01", "pine_02", "pine_03"]
-const LIMITS := {"pine_01": 60, "pine_02": 75, "pine_03": 90}
+const STAGES := ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"]   # KES-C-39: five stages
+const LIMITS := {"pine_01": 45, "pine_02": 50, "pine_03": 90, "pine_04": 65, "pine_05": 100}   # KES-C-39 tuning
+const BOSS_STAGES := ["pine_03", "pine_05"]
 const MAX_TICKS := 6000
 const ROOT := "user://c30_test"
 var failures := 0
@@ -29,7 +30,8 @@ func _initialize():
         var still := play(id, "still")
         var active := play(id, "active")
         check(still.outcome == "defeat" and still.reason in ["time", "hp"], "%s: standing still loses (%s)" % [id, still.reason])
-        check(active.outcome == "victory", "%s: walking the squad wins (%s %s)" % [id, active.outcome, active.reason])
+        # KES-C-39: a fresh squad is meant to struggle on 1-5 (tests/c39_balance.gd covers it with growth).
+        check(active.outcome == "victory" or id == "pine_05", "%s: walking the squad wins (%s %s)" % [id, active.outcome, active.reason])
         check(active.gold > still.gold and still.gold >= 10, "%s: both pay gold, the win more (%d > %d)" % [id, active.gold, still.gold])
         check(play(id, "active", false) == active, "%s: same input, same run" % id)
     test_runner_thrust()
@@ -45,7 +47,7 @@ func test_data():
     for id in STAGES:
         var st := Content.find_stage(c.battle, id)
         check(int(st.limit) == LIMITS[id] and st.has("field") and not st.has("waves"), "%s: %d s field stage" % [id, LIMITS[id]])
-        check(st.goal.has("boss") == (id == "pine_03"), "%s goal: %s" % [id, st.goal])
+        check(st.goal.has("boss") == (id in BOSS_STAGES), "%s goal: %s" % [id, st.goal])
     check(Content.field_slots(c.battle).size() == 36, "36 grid spots")
 
 # Plays one stage; checks every tick that no enemy moved, the field never empties, spawns
@@ -89,6 +91,7 @@ func play(id: String, style: String, report := true) -> Dictionary:
             min_alive = mini(min_alive, alive)
             if alive == 0:
                 empty_ticks += 1
+        reach = float(s.cfg.radius) + float(s.cfg.lock_extra) + 0.001   # the 扩圈 upgrade widens the circle mid-run
         for h in s.heroes:
             if h.target != -1:
                 for m in s.mobs:
@@ -175,7 +178,7 @@ func test_goals():
     check(s.outcome == "victory" and s.end_reason == "clear", "45 kills win 1-1")
     var t = BattleSim.new({}, "pine_03", {})
     t.step()
-    check(t.boss_id >= 0 and t.mobs.any(func(m): return m.id == t.boss_id and m.max_hp == 2400.0), "1-3 boss on the field (2400 HP)")
+    check(t.boss_id >= 0 and t.mobs.any(func(m): return m.id == t.boss_id and m.max_hp == 2800.0), "1-3 boss on the field (2800 HP, KES-C-39)")
     t.kills = 500
     t._outcome()
     check(t.outcome == "", "kills alone do not win 1-3")
@@ -190,7 +193,7 @@ func test_goals():
     var u = BattleSim.new({}, "pine_02", {})
     u.tick_count = u.limit_ticks - 1
     u.step()
-    check(u.outcome == "defeat" and u.end_reason == "time" and u.limit_ticks == 75 * 60, "1-2 times out at 75 s")
+    check(u.outcome == "defeat" and u.end_reason == "time" and u.limit_ticks == 50 * 60, "1-2 times out at 50 s (KES-C-39)")
     var w = BattleSim.new({}, "pine_01", {})
     w.step()
     w.team_hp = 0

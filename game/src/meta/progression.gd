@@ -408,7 +408,13 @@ static func unlock(b: Dictionary, req: String, id: String, data: Dictionary) -> 
     n.talents[id] = 1
     return _done(n, {"req": req, "op": "unlock", "talent": id, "points": cost, "coins": 0, "scrap": 0, "xp": 0})
 
-# One team level for xp_per_level XP, up to max_level.
+# KES-C-39: coins for the next team level, level_coins.base + level_coins.step x (level - 1)
+# (no level_coins: free).
+static func level_coins(b: Dictionary, data: Dictionary) -> int:
+    var c: Dictionary = data.progression.get("level_coins", {})
+    return int(c.get("base", 0)) + int(c.get("step", 0)) * (level(b) - 1)
+
+# One team level for xp_per_level XP and level_coins coins (KES-C-39), up to max_level.
 static func level_up(b: Dictionary, req: String, data: Dictionary) -> Dictionary:
     var again := _replay(b, req)
     if not again.is_empty():
@@ -419,10 +425,14 @@ static func level_up(b: Dictionary, req: String, data: Dictionary) -> Dictionary
     var cost := int(p.xp_per_level)
     if int(b.xp) < cost:
         return _reject(b, "xp", [cost, int(b.xp)])
+    var price := level_coins(b, data)
+    if int(b.wallet.coins) < price:
+        return _reject(b, "coins", [price, int(b.wallet.coins)])
     var n: Dictionary = b.duplicate(true)
     n.xp = int(n.xp) - cost
+    n.wallet.coins = int(n.wallet.coins) - price
     n.level = level(b) + 1
-    return _done(n, {"req": req, "op": "level_up", "level": int(n.level), "xp": cost, "coins": 0, "scrap": 0})
+    return _done(n, {"req": req, "op": "level_up", "level": int(n.level), "xp": cost, "coins": price, "scrap": 0})
 
 # Darkens every node and gives all their points back, for reset_coins coins
 # (talent_tree; 0 makes it free). Refused when nothing is lit or the coins are short.
