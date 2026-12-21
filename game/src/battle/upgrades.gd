@@ -258,7 +258,7 @@ static func _rearm(s, id: String, cd: float):
 # Normal hits applied this tick -> ricochet, pierce, blast extra hits and frost.
 static func follow(s, applied: Array) -> Array:
     var out: Array = []
-    if not enabled(s) or s.up.stacks.is_empty():
+    if not enabled(s) or s.up.stacks.is_empty() or s.boss_dying():
         return out
     var rc := p(s, "ricochet")
     var pc := p(s, "pierce")
@@ -303,8 +303,8 @@ static func follow(s, applied: Array) -> Array:
 # ---- every tick: timed effects (added to the tick's hit batch) ----
 
 static func tick(s, hits: Array):
-    if not enabled(s) or s.up.stacks.is_empty():
-        return
+    if not enabled(s) or s.up.stacks.is_empty() or s.boss_dying():
+        return    # KES-C-31 boss death show: nothing fires
     var now: int = s.tick_count
     var rg := p(s, "regen")
     if not rg.is_empty() and s.team_hp > 0 and s.team_hp < s.max_hp:

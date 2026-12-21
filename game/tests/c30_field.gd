@@ -72,7 +72,8 @@ func play(id: String, style: String, report := true) -> Dictionary:
                 "spawn":
                     spawns += 1
                     # Spawns happen before the rally point moves this tick: allow one tick of its travel.
-                    if e.get("boss", false) == false and e.pos.distance_to(s.center) < float(s.bcfg.field_rules.clear_radius) - float(s.cfg.anchor_speed) * s.dt:
+                    # KES-C-31: boss summons land on the squad on purpose (red-warned).
+                    if e.get("boss", false) == false and not e.get("summoned", false) and e.pos.distance_to(s.center) < float(s.bcfg.field_rules.clear_radius) - float(s.cfg.anchor_speed) * s.dt:
                         near_spawn += 1
                 "team_damage": hits += 1
                 "enemy_miss": dodged += 1
@@ -84,7 +85,7 @@ func play(id: String, style: String, report := true) -> Dictionary:
                 moved += 1
             if m.id != s.boss_id:
                 alive += 1
-        if s.outcome == "":
+        if s.outcome == "" and not s.boss_dying():   # KES-C-31: the field empties for the death show
             min_alive = mini(min_alive, alive)
             if alive == 0:
                 empty_ticks += 1
@@ -182,7 +183,10 @@ func test_goals():
         if m.id == t.boss_id:
             m.hp = 0
     t.step()
-    check(t.boss_dead and t.outcome == "victory", "boss down wins 1-3")
+    check(t.boss_dead and t.outcome == "" and t.boss_dying(), "boss down: the death show plays first (KES-C-31)")
+    for i in range(t.ticks(float(t.kit.death_sec))):
+        t.step()
+    check(t.boss_dead and t.outcome == "victory", "boss down wins 1-3 after the death show")
     var u = BattleSim.new({}, "pine_02", {})
     u.tick_count = u.limit_ticks - 1
     u.step()

@@ -101,7 +101,7 @@ func run():
     caption = "1-2 结算：本局金币 +%d" % m2.gold
     await hold(RESULT_SEC)
     check(await tap(flow.result_buttons().next) == "next" and flow.sim.stage.id == "pine_03", "next: 1-3")
-    caption = "1-3 战斗：打死原地不动的首领即胜"
+    caption = "1-3 战斗：躲开首领红区与弹幕，打死首领即胜"
     var m3: Dictionary = await play()
     check(m3.stage == "pine_03" and m3.outcome == "victory", "1-3 won")
     caption = "1-3 结算：本局金币 +%d" % m3.gold

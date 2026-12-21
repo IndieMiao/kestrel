@@ -5,9 +5,10 @@ extends RefCounted
 #
 # Item: {kind, t0, dur, pos (ground), ...}. kinds: number, ray, slash, spark, chain,
 # shield, blast, coin, text, team_hit. K05b adds texts for a broken
-# rivet and the boss stun. KES-C-32 upgrades: up_<fx> items (bounce, pierce, blast, nova,
-# chain, meteor, pulse, thorns, spirit), frost marks, crit numbers and a banner for each
-# pick and evolution.
+# rivet and the boss stun. KES-C-31 adds lash (a boss sweep line landing), flash (whole
+# screen: barrage, phase change, boss death) and puff (an enemy scattering at the boss death).
+# KES-C-32 upgrades: up_<fx> items (bounce, pierce, blast, nova, chain, meteor, pulse,
+# thorns, spirit), frost marks, crit numbers and a banner for each pick and evolution.
 var fx: Dictionary
 var hz := 60
 var items: Array = []
@@ -96,6 +97,27 @@ func consume(sim, events: Array):
                 if int(e.amount) > 0:
                     items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec), "pos": sim.center + Vector2(0, -40),
                         "text": "+%d 生命" % int(e.amount), "color": "9ff5a8"})
+            "boss_slam", "boss_aftershock", "boss_summon", "boss_sweep", "boss_barrage":
+                # KES-C-31: where a boss skill lands. Circles burst, lines flash, a barrage
+                # flashes the whole screen.
+                for part in e.parts:
+                    if part.shape == "circle":
+                        items.append({"kind": "blast", "t0": t, "dur": ticks(fx.blast_sec) * 2, "pos": part.center,
+                            "radius": float(part.radius), "blast": "boss"})
+                    elif part.shape == "line":
+                        items.append({"kind": "lash", "t0": t, "dur": ticks(fx.blast_sec) * 2, "pos": part.from,
+                            "from": part.from, "to": part.to, "half_width": float(part.half_width)})
+                if e.type == "boss_barrage":
+                    items.append({"kind": "flash", "t0": t, "dur": ticks(fx.boss_flash_sec), "pos": Vector2.ZERO,
+                        "color": "ff3b2e"})
+            "boss_phase":
+                items.append({"kind": "flash", "t0": t, "dur": ticks(fx.boss_flash_sec) * 2, "pos": Vector2.ZERO,
+                    "color": "ff5a2e"})
+            "boss_death":
+                items.append({"kind": "flash", "t0": t, "dur": ticks(fx.boss_flash_sec) * 2, "pos": Vector2.ZERO,
+                    "color": "ffffff"})
+            "scatter":
+                items.append({"kind": "puff", "t0": t, "dur": ticks(fx.coin_sec), "pos": e.pos})
             "up_fx":
                 # KES-C-32 upgrade effects; meteor marks live in sim.up.meteors (drawn from state).
                 if str(e.fx) != "meteor_mark":

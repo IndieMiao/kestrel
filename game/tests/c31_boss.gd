@@ -1,0 +1,418 @@
+extends SceneTree
+# KES-C-31 1-3 boss kit on the shipped data (game/data/battle.json boss_kits.pine_ogre):
+# at least three different red-warned skills (slam, summon, barrage with safe circles,
+# sweep) plus the rivet trial weak point, each dodged by walking out; phases by HP ratio
+# change the rotation, call off the open warning, roar and raise a banner; the boss's death
+# plays its show (others scatter, nothing hurts, nothing spawns) before the victory, whose
+# time stops at the killing blow. Scripted 1-3 runs compare standing under the boss (tank)
+# with dodging (dodge) and print one line per run plus a summary for STATUS.md.
+#   godot --headless --path game --script res://tests/c31_boss.gd
+const BattleSim = preload("res://src/battle/battle_sim.gd")
+const BattleFlow = preload("res://src/ui/battle_flow.gd")
+const Content = preload("res://src/battle/battle_content.gd")
+const BossFinger = preload("res://tests/lib/boss_finger.gd")
+const LevelUp = preload("res://tests/lib/levelup.gd")
+const MAX_TICKS := 6000
+const DELAYS := [0, 9, 18]
+const CHOICES := ["first", "defense"]   # KES-C-32 level-up picks (tests/lib/levelup.gd), was the wave choice
+const GEARS := [[], ["twin"]]
+const NEVER := 1000000
+var failures := 0
+
+func check(ok: bool, what: String):
+    if not ok:
+        failures += 1
+        printerr("FAIL ", what)
+
+func _initialize():
+    run.call_deferred()
+
+func run():
+    test_data()
+    for sid in ["slam", "summon", "barrage", "sweep"]:
+        test_skill(sid)
+    test_summon_minions()
+    test_trial_in_kit()
+    test_phases()
+    test_phase_cancels_warning()
+    test_death_show()
+    test_flow_death()
+    test_glyphs()
+    await test_view()
+    test_runs()
+    print("C31_BOSS failures=", failures)
+    quit(1 if failures else 0)
+
+func test_data():
+    var c := Content.load_all()
+    var st := Content.find_stage(c.battle, "pine_03")
+    var kit: Dictionary = c.battle.boss_kits[st.field.boss.kit]
+    var skills := {}
+    for ph in kit.phases:
+        for sid in ph.rotation:
+            if sid != "trial":
+                skills[sid] = true
+    check(skills.size() >= 3, "at least three boss skills besides the trial (%s)" % str(skills.keys()))
+    check(kit.phases.size() >= 2, "at least two phases")
+    for i in range(1, kit.phases.size()):
+        check(float(kit.phases[i].below) < (1.0 if i == 1 else float(kit.phases[i - 1].below)), "phase %d threshold falls" % i)
+        check(kit.phases[i].rotation != kit.phases[i - 1].rotation, "phase %d changes the skill mix" % i)
+    for ph in kit.phases:
+        check(ph.rotation.has("trial"), "every phase keeps the rivet trial weak point")
+
+# ---- one skill at a time ----
+
+# 1-3 with only the boss (no field enemies, no barrels); heroes do not attack unless asked.
+func boss_only(rotation: Array = [], attack := false):
+    var s = BattleSim.new({}, "pine_03", {"upgrades": false})   # KES-C-32: boss mechanics only, no level-ups
+    s.field.initial = 0
+    s.field.cap = 0
+    s.barrels = []
+    s.kit = s.kit.duplicate(true)
+    if not rotation.is_empty():
+        for ph in s.kit.phases:
+            ph.rotation = rotation
+    s.step()
+    if not attack:
+        s.lead_cd = NEVER
+        for h in s.heroes:
+            h.cd = NEVER
+    place(s, Vector2(360, 470))
+    return s
+
+func place(s, c: Vector2):
+    s.center = c
+    s.goal = c
+    for h in s.heroes:
+        h.p = c + s.pair(h.stats.offset)
+        h.target = s.NO_TARGET
+
+func boss_of(s) -> Dictionary:
+    return s.find_mob(s.boss_id)
+
+# Steps until the boss warns with skill sid; returns the warn event ({} if none).
+func wait_warn(s, sid: String, limit := 600) -> Dictionary:
+    for i in range(limit):
+        s.step()
+        for e in s.drain_events():
+            if e.type == "warn" and e.target == s.boss_id and e.get("skill", "") == sid:
+                return e
+    return {}
+
+# Steps until attack_id resolves; returns "team_damage", "enemy_miss" or "".
+func resolve(s, attack_id: String, dodge: bool, limit := 400) -> String:
+    for i in range(limit):
+        if dodge:
+            var ws := BossFinger.threats(s, 0)
+            if not ws.is_empty():
+                s.set_goal(BossFinger.escape(s, ws))
+        s.step()
+        for e in s.drain_events():
+            if e.get("attack_id", "") == attack_id and e.type in ["team_damage", "enemy_miss"]:
+                return e.type
+    return ""
+
+func test_skill(sid: String):
+    for dodge in [false, true]:
+        var s = boss_only([sid])
+        var w := wait_warn(s, sid)
+        check(not w.is_empty(), "%s: the boss warns first" % sid)
+        if w.is_empty():
+            return
+        check(int(w.end_tick) - int(w.start_tick) >= s.ticks(0.8), "%s: warning at least 0.8 s before it lands" % sid)
+        var ws: Array = s.warnings().filter(func(x): return x.get("attack_id", "") == w.attack_id)
+        var parts := {"slam": 1, "summon": s.heroes.size(), "barrage": 1, "sweep": int(s.kit.skills.sweep.lines)}
+        check(ws.size() == parts[sid], "%s: %d red areas drawn (%d)" % [sid, parts[sid], ws.size()])
+        if sid == "barrage":
+            check(ws[0].shape == "field" and ws[0].safe.size() >= 1, "barrage: whole field with safe circles")
+        var got := resolve(s, w.attack_id, dodge)
+        var hp_left: int = s.team_hp
+        if dodge:
+            check(got == "enemy_miss" and hp_left == s.max_hp, "%s: walking out dodges it (%s)" % [sid, got])
+        else:
+            check(got == "team_damage" and hp_left == s.max_hp - int(w.damage), "%s: standing still takes %d (%s)" % [sid, int(w.damage), got])
+        check(boss_of(s).p == Vector2(360, 205), "%s: the boss never moves" % sid)
+
+func test_summon_minions():
+    var s = boss_only(["summon"])
+    var w := wait_warn(s, "summon")
+    var spots: Array = s.warnings().map(func(x): return x.center)
+    var spawned: Array = []
+    for i in range(200):
+        s.step()
+        for e in s.drain_events():
+            if e.type == "spawn" and e.get("summoned", false):
+                spawned.append(e)
+        if not spawned.is_empty():
+            break
+    check(spawned.size() == spots.size() and spawned.all(func(e): return e.unit == "goblin"), "summon: one goblin per circle (%d)" % spawned.size())
+    check(spawned.all(func(e): return spots.any(func(p): return p.distance_to(e.pos) < 1.0)), "summon: minions where the circles were")
+
+# The K05b rivet trial is the kit's weak point: rally point on both rivets -> stun x1.5.
+func test_trial_in_kit():
+    var s = boss_only(["trial"])
+    var started := false
+    for i in range(300):
+        s.step()
+        if s.drain_events().any(func(e): return e.type == "trial_start"):
+            started = true
+            break
+    check(started, "trial in the kit rotation opens a rivet trial")
+    var b := boss_of(s)
+    var stunned := false
+    for i in range(400):
+        var g = BossFinger.rivet(s)
+        if g != null:
+            s.set_goal(g)
+        s.step()
+        if s.drain_events().any(func(e): return e.type == "stun"):
+            stunned = true
+            break
+    check(stunned and b.stun > 0 and s._defense(b, Vector2(360, 400), false, false)[0] == float(s.unit(b).trial.stun_taken),
+        "breaking both rivets stuns the kit boss and exposes it")
+
+func test_phases():
+    var s = boss_only()
+    var b := boss_of(s)
+    var k: Dictionary = s.kit
+    check(int(b.phase) == 0, "phase 1 at full HP")
+    b.hp = b.max_hp * (float(k.phases[1].below) + 0.01)
+    s.step()
+    check(int(b.phase) == 0, "above the threshold: still phase 1")
+    b.hp = b.max_hp * float(k.phases[1].below)
+    s.step()
+    var ev: Array = s.drain_events()
+    var pe: Array = ev.filter(func(e): return e.type == "boss_phase")
+    check(int(b.phase) == 1 and pe.size() == 1 and int(pe[0].phase) == 1, "at the threshold: phase 2, one banner event")
+    check(b.roar > 0 and b.tell == null and int(b.phase_tick) == s.tick_count, "phase change: the boss roars, banner from now")
+    var first := str(k.phases[1].rotation[0])
+    var w := wait_warn(s, first)
+    check(not w.is_empty() and int(w.start_tick) >= int(b.phase_tick) + s.ticks(float(k.roar_sec)), "after the roar the new rotation opens with %s" % first)
+    var c = boss_only()
+    var cb := boss_of(c)
+    cb.hp = 1.0
+    c.step()
+    var phases: Array = c.drain_events().filter(func(e): return e.type == "boss_phase")
+    check(int(cb.phase) == k.phases.size() - 1 and phases.size() == 1, "a big hit skips straight to the last phase")
+    # The mix differs between phases (the data check covers the rotations; here the sim uses them).
+    var seen := {}
+    for ph in range(k.phases.size()):
+        var t = boss_only()
+        var tb := boss_of(t)
+        if ph > 0:
+            tb.hp = tb.max_hp * float(k.phases[ph].below)
+            t._boss_phase_check()
+        var skills := []
+        for i in range(3000):
+            t.step()
+            for e in t.drain_events():
+                if e.type == "warn" and e.target == t.boss_id and e.has("skill") and e.skill != "aftershock":
+                    skills.append(str(e.skill))
+                if e.type == "trial_start":
+                    skills.append("trial")
+            if skills.size() >= k.phases[ph].rotation.size():
+                break
+            if tb.trial != null and tb.trial.fail == null:
+                tb.trial.end_tick = t.tick_count      # let trials time out at once
+        seen[ph] = skills
+        var want: Array = k.phases[ph].rotation
+        check(skills.slice(0, want.size()) == want, "phase %d casts its rotation %s (%s)" % [ph + 1, want, skills])
+
+func test_phase_cancels_warning():
+    var s = boss_only(["slam"])
+    var w := wait_warn(s, "slam")
+    var b := boss_of(s)
+    b.hp = b.max_hp * 0.5
+    s.step()
+    var ev: Array = s.drain_events()
+    check(ev.any(func(e): return e.type == "boss_cancel" and e.attack_id == w.attack_id), "phase change calls off the open slam")
+    check(resolve(s, w.attack_id, false, 200) == "", "the called-off slam never lands")
+
+func test_death_show():
+    var s = boss_only([], true)
+    var g: Dictionary = s._make_enemy("goblin", Vector2(600, 900), -1)
+    s.mobs.append(g)
+    var b := boss_of(s)
+    var before: int = s.team_hp
+    var kills_before: int = s.kills
+    b.hp = 0
+    s.step()
+    var ev: Array = s.drain_events()
+    var kill_tick: int = s.tick_count
+    check(ev.any(func(e): return e.type == "boss_death") and s.boss_dead and s.outcome == "" and s.boss_dying(), "boss down: death show, no result yet")
+    check(ev.any(func(e): return e.type == "scatter" and e.target == g.id) and s.mobs.is_empty(), "the other enemies scatter")
+    check(s.kills == kills_before + 1 and s.gold() == int(s.data.progression.kill_gold), "a scattered enemy is no kill and no gold")
+    var spawns := 0
+    var hurt := 0
+    var early := false
+    for i in range(s.ticks(float(s.kit.death_sec)) - 1):
+        s.step()
+        early = early or s.outcome != ""
+        for e in s.drain_events():
+            if e.type == "spawn":
+                spawns += 1
+            if e.type == "team_damage":
+                hurt += 1
+    check(not early and spawns == 0 and hurt == 0 and s.team_hp == before, "the show runs its full length; nothing spawns or hurts")
+    s.step()
+    check(s.outcome == "victory" and s.end_reason == "clear", "victory after %.1f s of death show" % float(s.kit.death_sec))
+    var r: Dictionary = s.result()
+    check(r.ticks == kill_tick and is_equal_approx(r.time, kill_tick / 60.0), "result time stops at the killing blow")
+    check(s.fight_ticks() == kill_tick and s.tick_count > kill_tick, "the show runs after the fight time")
+    var q = boss_only([], true)
+    boss_of(q).hp = 0
+    q.step()
+    q.quit_battle()
+    check(q.outcome == "victory" and q.result().ticks == q.tick_count, "quitting during the death show keeps the win")
+
+func test_flow_death():
+    var f = BattleFlow.new()
+    f.new_run("pine_03")
+    f.step()
+    var b = f.sim.find_mob(f.sim.boss_id)
+    b.hp = 0
+    f.step()
+    check(f.overlay == "" and f.sim.boss_dying() and f.hud().wave_label == "首领 0%", "flow: the death show plays on the battle screen")
+    for i in range(f.sim.ticks(float(f.sim.kit.death_sec))):
+        f.step()
+    check(f.overlay == "result" and f.result_model().outcome == "victory", "flow: then the result")
+
+func test_glyphs():
+    var ui := BattleFlow.load_ui()
+    var font := FontFile.new()
+    font.load_dynamic_font(str(ui.font_file))
+    var missing := ""
+    for t in ui.boss.phase_names + [ui.text.boss_down]:
+        for c in str(t):
+            if not font.has_char(c.unicode_at(0)):
+                missing += c
+    check(missing == "", "bundled font has every boss banner glyph (%s)" % missing)
+
+func test_view():
+    var view = load("res://scenes/battle.tscn").instantiate()
+    view.save_dir = ""
+    view.manual = true
+    root.add_child(view)
+    var f = view.flow
+    f.new_run("pine_03")
+    view.tick(1.0 / 60)
+    var s = f.sim
+    s.up.on = false    # KES-C-32: drawing the boss skills only, no level-up panel
+    s.kit = s.kit.duplicate(true)
+    s.lead_cd = NEVER
+    for h in s.heroes:
+        h.cd = NEVER
+    place(s, Vector2(360, 470))
+    s.team_hp = 99999      # drawing only: the squad stands in every skill
+    for sid in ["barrage", "summon", "sweep", "slam"]:
+        for ph in s.kit.phases:
+            ph.rotation = [sid]
+        var b = s.find_mob(s.boss_id)
+        b.tell = null
+        b.cd = 0
+        var warned := false
+        for i in range(300):
+            view.tick(1.0 / 60)
+            if b.tell != null:
+                warned = true
+                break
+        await process_frame
+        check(warned and view.layer_log.size() == view.LAYERS.size(), "%s warning drawn" % sid)
+        for i in range(200):
+            view.tick(1.0 / 60)
+            if b.tell == null:
+                break
+        await process_frame
+        check(view.layer_log.size() == view.LAYERS.size(), "%s landing drawn" % sid)
+    var b = s.find_mob(s.boss_id)
+    b.hp = b.max_hp * 0.5
+    view.tick(1.0 / 60)
+    await process_frame
+    check(int(b.phase) == 1 and view.layer_log.size() == view.LAYERS.size(), "phase banner drawn (phase %d, overlay %s, outcome %s, layers %d)" % [int(b.phase), f.overlay, s.outcome, view.layer_log.size()])
+    b.hp = 0
+    view.tick(1.0 / 60)
+    await process_frame
+    check(s.boss_dying() and view.layer_log.size() == view.LAYERS.size(), "death show drawn")
+    for i in range(s.ticks(float(s.kit.death_sec)) + 2):
+        view.tick(1.0 / 60)
+    await process_frame
+    check(f.overlay == "result", "result after the death show")
+    view.free()
+
+# ---- scripted runs ----
+
+func play(style: String, delay: int, choice: String, gear: Array, report := true) -> Dictionary:
+    var s = BattleSim.new({}, "pine_03", {"gear": gear})
+    var st := {"warns": 0, "hits": 0, "boss_hits": 0, "boss_taken": 0, "taken": 0, "dodged": 0, "phases": 0,
+        "trials": 0, "broken": 0, "kill_tick": -1, "skills": {}}
+    var queue: Array = []
+    while s.outcome == "" and s.tick_count < MAX_TICKS:
+        LevelUp.sim(s, LevelUp.BUILDS[choice])
+        var cmd = BossFinger.tank(s) if style == "tank" else BossFinger.dodge(s, delay)
+        queue.append(cmd)
+        if queue.size() > delay:
+            var g = queue.pop_front()
+            if g == null:
+                s.release()
+            else:
+                s.set_goal(g)
+        s.step()
+        for e in s.drain_events():
+            match e.type:
+                "warn":
+                    if e.target == s.boss_id:
+                        st.warns += 1
+                        var k := str(e.get("skill", "trial_fail"))
+                        st.skills[k] = int(st.skills.get(k, 0)) + 1
+                "team_damage":
+                    st.taken += int(e.damage) + int(e.absorbed)
+                    if e.target == s.boss_id:
+                        st.boss_hits += 1
+                        st.boss_taken += int(e.damage) + int(e.absorbed)
+                "enemy_miss":
+                    if e.target == s.boss_id:
+                        st.dodged += 1
+                "boss_phase": st.phases += 1
+                "trial_start": st.trials += 1
+                "rivet_break": st.broken += 1
+                "boss_death": st.kill_tick = s.tick_count
+    var r: Dictionary = s.result()
+    r.merge(st)
+    if report:
+        print("C31_RUN %s delay=%.2fs choice=%s gear=%s outcome=%s reason=%s time=%.2fs hp=%d/%d phases=%d boss_warns=%d boss_hits=%d dodged=%d boss_taken=%d taken=%d trials=%d rivets=%d skills=%s" % [
+            style, delay / 60.0, choice, "twin" if gear.has("twin") else "none", r.outcome, r.reason, r.time, r.hp, s.max_hp,
+            r.phases, r.warns, r.boss_hits, r.dodged, r.boss_taken, r.taken, r.trials, r.broken, JSON.stringify(r.skills)])
+    return r
+
+func test_runs():
+    var table := {}
+    for style in ["tank", "dodge"]:
+        var rows: Array = []
+        for delay in DELAYS:
+            for choice in CHOICES:
+                for gear in GEARS:
+                    rows.append(play(style, delay, choice, gear))
+        table[style] = rows
+    for style in table:
+        var rows: Array = table[style]
+        var wins := rows.filter(func(r): return r.outcome == "victory")
+        var hp := 0
+        var t := 0.0
+        var taken := 0
+        for r in rows:
+            taken += int(r.boss_taken)
+        for r in wins:
+            hp += int(r.hp)
+            t += float(r.time)
+        var n := maxi(1, wins.size())
+        print("C31_RATE %s clears=%d/%d avg_win_time=%.2fs avg_win_hp=%d avg_boss_taken=%d" % [style, wins.size(), rows.size(),
+            t / n, hp / n, taken / rows.size()])
+    var tank_wins: int = table.tank.filter(func(r): return r.outcome == "victory").size()
+    var dodge_wins: int = table.dodge.filter(func(r): return r.outcome == "victory").size()
+    # Acceptance: standing under the boss loses clearly more often than dodging its skills.
+    check(dodge_wins >= table.dodge.size() - 1 and tank_wins <= table.tank.size() / 4 and dodge_wins - tank_wins >= table.dodge.size() / 2,
+        "standing still loses clearly more often (tank %d/%d, dodge %d/%d)" % [tank_wins, table.tank.size(), dodge_wins, table.dodge.size()])
+    check(table.dodge.all(func(r): return r.phases == 2), "dodging runs see all three phases")
+    var again := play("dodge", 9, "defense", [], false)
+    var ref: Dictionary = table.dodge[DELAYS.find(9) * CHOICES.size() * GEARS.size() + CHOICES.find("defense") * GEARS.size()]
+    check(again.ticks == ref.ticks and again.hp == ref.hp and again.taken == ref.taken, "same input, same boss run")

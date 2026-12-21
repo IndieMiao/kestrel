@@ -3,9 +3,13 @@ extends RefCounted
 # (same idea as tests/lib/scripted_finger.gd, but it only picks a goal; the caller moves a
 # synthetic finger there): break boss rivets during a trial (K05b), dodge red telegraphs,
 # light the barrel under a crowd, approach guards from behind, otherwise walk at the
-# nearest enemy. Returns a ground goal, or null to lift the finger.
+# nearest enemy. Returns a ground goal, or null to lift the finger. Against a boss kit
+# (KES-C-31) it uses tests/lib/boss_finger.gd.
+const BossFinger = preload("res://tests/lib/boss_finger.gd")
 
 static func pick(s):
+    if not s.kit.is_empty():
+        return BossFinger.dodge(s)    # KES-C-31: boss kit skills, rivets, back under the boss
     # K05b: during a rivet trial walk the rally point onto the nearest unbroken rivet.
     for m in s.mobs:
         if m.trial == null or m.trial.fail != null:
