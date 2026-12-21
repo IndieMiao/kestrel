@@ -1,0 +1,52 @@
+{
+ "schema":1,
+ "multi":10,
+ "keep":{"orders":50,"placed":200},
+ "record_rows":12,
+ "anim_sec":{"SR":0.6,"SSR":1.2,"UR":2.5},
+ "pools":[
+  {"id":"standard","name":"常驻招募","ticket":"blue","family":"standard","version":1,
+   "heroes":{"SR":["bruno"],"SSR":["penny","nick"],"UR":["astra"]}}
+ ],
+ "layout":{
+  "title":[0,20,720,70],
+  "pool_tabs":[[160,120,400,96]],
+  "tickets":[0,240,720,50],
+  "hero_rows":[[40,314,640,96],[40,420,640,96],[40,526,640,96],[40,632,640,96]],
+  "odds":[0,736,720,40],
+  "worst":[0,778,720,40],
+  "notice":[0,822,720,44],
+  "single":[40,876,310,110],
+  "multi":[370,876,310,110],
+  "records":[210,1010,300,96],
+  "back":[210,1140,300,96],
+  "card":[160,230,400,600],
+  "skip":[460,1140,220,96],
+  "slots":[[40,150,310,150],[370,150,310,150],[40,315,310,150],[370,315,310,150],[40,480,310,150],
+   [370,480,310,150],[40,645,310,150],[370,645,310,150],[40,810,310,150],[370,810,310,150]],
+  "ok":[210,1140,300,96],
+  "detail":[110,180,500,640],
+  "place":{"lead":[40,880,200,110],"aid":[260,880,200,110],"later":[480,880,200,110]},
+  "record_first":[40,190,640,70],"record_step":76
+ },
+ "text":{
+  "title":"酒馆",
+  "tickets":"招募券 %d",
+  "version":"第 %d 期",
+  "single":"单抽 · %d 券",
+  "multi":"十连 · %d 券",
+  "odds":"下一抽　SR %s · SSR %s · UR %s",
+  "worst":"最多 %d 抽必出 UR · %d 抽必出 SSR 以上",
+  "no_tickets":"%s不足 %d 张，未扣券",
+  "ticket_blue":"招募券",
+  "records":"招募记录","records_empty":"没有记录","records_count":"共 %d 抽","kind_single":"单抽","kind_multi":"十连",
+  "record_line":"%s %s · %s第 %d 抽 · %s %s · %s",
+  "back":"返回","skip":"跳过","ok":"确定",
+  "kind_new":"新卡","kind_shards":"碎片 +%d","kind_star_up":"升星 %d★","kind_universal":"%s 通用碎片 +%d",
+  "stars":"%d★ 碎片 %d/%d","stars_max":"%d★ 满星",
+  "owned":"已拥有","not_owned":"未拥有",
+  "lead":"替换主将","aid":"放入援军","later":"稍后",
+  "placed_lead":"已设为主将","placed_aid":"已放入援军","placed_same":"已在队伍中","placed_bad":"无法编入：%s",
+  "save_failed":"保存失败，未抽取"
+ }
+}
