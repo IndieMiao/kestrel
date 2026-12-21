@@ -9,7 +9,12 @@ extends RefCounted
 #   casual  普通走位 (KES-C-45): every 0.6-1.2 s (seeded) drag to the enemy nearest the rally
 #           point, never dodging; a slow, plain hand that has learned "go to the enemies".
 # Level-up offers are taken with tests/lib/levelup.gd and a build's preference list.
+# KES-C-47: without opts.team a run fields the team a player has on reaching the stage
+# (stage_team): the slots the stages before it open (team.json slot_unlock), filled from
+# follow.json's team in order. 1-1 and 1-2 are played by Bruno alone.
 const BattleSim = preload("res://src/battle/battle_sim.gd")
+const Content = preload("res://src/battle/battle_content.gd")
+const TeamRules = preload("res://src/meta/team_rules.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
 const MAX_TICKS := 9000
@@ -20,6 +25,8 @@ const PARK := Vector2(360, 690)
 static func play(stage: String, o: Dictionary) -> Dictionary:
     var opts: Dictionary = o.get("opts", {}).duplicate(true)
     opts["seed"] = int(o.get("seed", 1))
+    if not opts.has("team"):
+        opts["team"] = stage_team(stage)
     var s = BattleSim.new({}, stage, opts)
     var rng := RandomNumberGenerator.new()
     rng.seed = hash("c39:%s:%d" % [stage, int(o.get("seed", 1))])
@@ -68,3 +75,19 @@ static func play(stage: String, o: Dictionary) -> Dictionary:
         var b = s.find_mob(s.boss_id)
         r["boss_left"] = 0.0 if b == null or s.boss_dead else float(b.hp) / float(b.max_hp)
     return r
+
+static var _data := {}
+
+# The team on first reaching stage: slots opened by the stages before it in battle.json order.
+static func stage_team(stage: String, data: Dictionary = {}) -> Dictionary:
+    if data.is_empty():
+        if _data.is_empty():
+            _data = Content.load_all()
+        data = _data
+    var order: Array = data.battle.stages.map(func(x): return str(x.id))
+    var at := order.find(stage)
+    var n := TeamRules.open_count(data, func(id): return order.find(id) >= 0 and order.find(id) < at)
+    return TeamRules.fit(data.follow.team, n)
+
+static func team_size(team: Dictionary) -> int:
+    return TeamRules.slots(team).filter(func(x): return x != null).size()

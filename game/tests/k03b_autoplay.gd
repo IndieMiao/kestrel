@@ -10,6 +10,10 @@ extends SceneTree
 # K05b: from that defeat taps "选关", checks the map (1-1, 1-2 won, 1-3 open), starts 1-3
 # from the map, plays it with the finger (rivets broken during the boss trial) to a win
 # with its stars, retries it standing still (0 stars, best kept) and checks the map again.
+# KES-C-47: a new profile fields Bruno alone. The 1-2 win opens the second slot and Penny
+# joins it: the result says so and lights 换队; that opens the prepare screen with the left
+# slot picked, Nick is tapped in instead and 出战 starts 1-2 again with the two of them (the
+# standing-still run), so 1-3 is fought as a pair.
 # The view draws on real frames in between, so draw code runs too.
 #   godot --headless --path game --script res://tests/k03b_autoplay.gd
 # Screenshots (needs a display, not --headless; e.g. xvfb-run):
@@ -48,6 +52,8 @@ func run():
     root.add_child(view)
     flow = view.flow
     check(flow != null and flow.sim.stage.id == "pine_01" and flow.overlay == "", "opens straight into 1-1")
+    check(flow.sim.heroes.size() == 1 and flow.sim.heroes[0].stats.id == "bruno", "a new profile fields Bruno alone (KES-C-47)")
+    check(flow.hud().avatars.map(func(a): return a.get("locked", false)) == [true, false, true], "both aid slots show locked")
     await process_frame
     # Run 1: scripted finger.
     var stats := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0}
@@ -97,15 +103,22 @@ func run():
     var r3: Dictionary = await play(true, stats3)
     var m3: Dictionary = flow.result_model()
     check(r3.outcome == "victory" and flow.overlay == "result", "scripted finger clears 1-2")
-    check(m3.stage_label == "1-2 突破盾墙" and m3.total == 45 and m3.kills >= 45, "1-2 result names the stage and the 45 kill goal")
-    check(m3.first_clear_name == "延时引信" and m3.gold == m3.kills * 2 + 3 * 15 + 60 and m3.xp == 20, "1-2 victory preview (win 60, KES-C-45)")
+    check(m3.stage_label == "1-2 突破盾墙" and m3.total == 40 and m3.kills >= 40, "1-2 result names the stage and the 40 kill goal (KES-C-47)")
+    check(m3.first_clear_name == "延时引信" and m3.gold == m3.kills * 2 + 3 * 15 + 70 and m3.xp == 20, "1-2 victory preview (win 70, KES-C-47)")
+    check(m3.slot_line == "解锁第 2 个英雄位：佩妮 加入左援！点「换队」调整" and flow.profile.team_slots == 2
+        and flow.roster.team.aids == ["penny", null], "1-2 first clear opens the second slot, Penny joins")
     check(m3.next == "pine_03" and flow.result_buttons().has("next"), "1-2 win offers 1-3")
     print("K05A_RUN scripted stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d xp=%d first=%s presses=%d next_wave=%d" % [
         m3.stage, m3.outcome, m3.reason, m3.time, m3.hp, m3.max_hp, m3.kills, m3.total, m3.gold, m3.xp,
         m3.first_clear_name, stats3.presses, stats3.next_wave])
     await shot("result_3")
-    check(tap_rect(flow.result_buttons().retry) == "retry" and flow.sim.stage.id == "pine_02" and flow.runs == 4,
-        "retry replays 1-2")
+    # KES-C-47: 换队 opens the prepare screen on the new slot; Nick replaces Penny, 出战 replays 1-2.
+    check(tap(flow.ui.layout.result_team) == "team" and flow.overlay == "prepare" and flow.pick_slot == 1, "换队 opens with the new slot picked")
+    await shot("prepare_1")
+    check(tap(flow.ui.layout.prepare_cards[2]) == "hero:nick" and flow.prepare_model().slots[1].hero == "nick", "Nick into the left slot")
+    check(flow.prepare_model().slots[2].locked and flow.prepare_model().slots[2].lock_text == "通关 1-4 解锁", "right slot still locked until 1-4")
+    check(tap(flow.ui.layout.prepare_start) == "start" and flow.sim.stage.id == "pine_02" and flow.runs == 4
+        and flow.sim.heroes.size() == 2, "出战 replays 1-2 with Bruno and Nick")
     var stats4 := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0}
     var r4: Dictionary = await play(false, stats4)
     var m4: Dictionary = flow.result_model()

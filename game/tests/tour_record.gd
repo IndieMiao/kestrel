@@ -1,9 +1,10 @@
 extends SceneTree
 # Tour recording (KES-C-28; KES-C-30 field gameplay captions and gold; KES-C-40 the 0.2.0 final
-# cut): the main scene played at real speed by synthetic touches only, one rendered frame at a
-# time: 1-1 to its result, "下一关", 1-2 left at once from the pause panel so its result offers
-# "换队" (the prepare screen only opens from a result and "出战" restarts that stage), Astra put
-# in Penny's slot, "出战" plays 1-2 with the new team, "下一关" opens 1-3: first the squad stands
+# cut; KES-C-47 slot unlocks): the main scene played at real speed by synthetic touches only, one
+# rendered frame at a time: Bruno alone plays 1-1 to its result, "下一关", 1-2 to its result,
+# whose first clear opens the second hero slot (Penny joins it); "换队" opens the prepare
+# screen on that slot, Astra takes it, "出战" restarts 1-2 with the pair, left at once from the pause panel;
+# "选关" and the map open 1-3: first the squad stands
 # under the boss without dodging until it is wiped out (the heroes' death), "重试", then it
 # dodges every skill through all boss phases to the boss's death show and the victory. Last a
 # short labelled showcase: 1-2 with every upgrade evolved and a full field (a test set-up, not
@@ -87,36 +88,42 @@ func run():
         Engine.get_write_movie_path(), RenderingServer.get_video_adapter_name()])
     await hold(TITLE_SEC)
     title = false
-    # 1-1
-    caption = "1-1 战斗：怪原地不动、打掉就刷新，手指圈即攻击范围"
+    # 1-1: a new profile fields Bruno alone (KES-C-47).
+    check(flow.sim.heroes.size() == 1, "1-1 with Bruno alone")
+    caption = "1-1 新档只有布鲁诺一人：怪原地不动、打掉就刷新，手指圈即攻击范围"
     var m1: Dictionary = await play()
     check(m1.stage == "pine_01" and m1.outcome == "victory", "1-1 won")
     caption = "1-1 结算：本局金币 +%d" % m1.gold
     await hold(RESULT_SEC)
     check(await tap(flow.result_buttons().next) == "next" and flow.sim.stage.id == "pine_02", "next: 1-2")
-    # 1-2 left at once: its result is where "换队" opens for 1-2.
-    caption = "1-2 开局即退出，到结算页换队"
+    caption = "1-2 仍是一人：击杀 %d 即胜，首通解锁第二个英雄位" % int(flow.sim.goal_cfg.kills)
+    var m2: Dictionary = await play()
+    check(m2.stage == "pine_02" and m2.outcome == "victory", "1-2 won by Bruno alone")
+    check(flow.result_model().slot_line != "", "the 1-2 result announces the second slot")
+    caption = "1-2 结算：解锁第二个英雄位，佩妮加入，“换队”亮起"
+    await hold(RESULT_SEC + 1.0)
+    var lead: String = flow.roster.team.lead
+    check(await tap(rect(flow.ui.layout.result_team)) == "team" and flow.overlay == "prepare" and flow.pick_slot == 1,
+        "team opens the prepare screen on the new slot")
+    caption = "编队：新开的左援位已选中，换上阿斯特拉；右援位通关 1-4 解锁"
+    await hold(STEP_SEC)
+    var left_slot = flow.roster.team.aids[0]
+    var card: Array = flow.ui.layout.prepare_cards[flow.selectable().find("astra")]
+    check(await tap(rect(card)) == "hero:astra", "Astra into the slot")
+    check(flow.draft.aids[0] == "astra" and flow.draft.lead == lead, "draft: Astra in the new slot (was %s)" % left_slot)
+    await hold(STEP_SEC)
+    check(await tap(rect(flow.ui.layout.prepare_start)) == "start", "start")
+    check(flow.roster.team.aids[0] == "astra" and flow.sim.stage.id == "pine_02" and flow.overlay == "" and flow.sim.heroes.size() == 2,
+        "1-2 with the new team")
+    log_steps.append("team %s,%s->%s" % [lead, left_slot, ",".join(flow.roster.team.aids.map(func(x): return str(x)))])
+    # 出战 restarts 1-2; it is left at once and 选关 opens 1-3 for the pair.
+    caption = "两人出战；退出本局，从选关进入 1-3"
     await hold(STEP_SEC)
     check(await tap(rect(flow.ui.layout.pause)) == "pause", "pause")
     check(await tap(rect(flow.ui.layout.panel_buttons.quit)) == "confirm_quit", "quit asks")
     check(await tap(rect(flow.ui.layout.confirm_buttons.yes)) == "quit" and flow.overlay == "result", "quit to the result")
-    var lead: String = flow.roster.team.lead
-    check(await tap(rect(flow.ui.layout.result_team)) == "team" and flow.overlay == "prepare", "team opens the prepare screen")
-    caption = "战前换队：阿斯特拉换下佩妮"
-    var left_slot = flow.roster.team.aids[0]
-    check(await tap(rect(flow.ui.layout.prepare_slots.left)) == "slot:1", "pick the left aid slot")
-    var card: Array = flow.ui.layout.prepare_cards[flow.selectable().find("astra")]
-    check(await tap(rect(card)) == "hero:astra", "Astra into the slot")
-    check(flow.draft.aids[0] == "astra" and flow.draft.lead == lead, "draft: Astra replaces %s" % left_slot)
-    check(await tap(rect(flow.ui.layout.prepare_start)) == "start", "start")
-    check(flow.roster.team.aids[0] == "astra" and flow.sim.stage.id == "pine_02" and flow.overlay == "", "1-2 with the new team")
-    log_steps.append("team %s,%s->%s" % [lead, left_slot, ",".join(flow.roster.team.aids)])
-    caption = "1-2 战斗（新编队）：击杀 %d 即胜" % int(flow.sim.goal_cfg.kills)
-    var m2: Dictionary = await play()
-    check(m2.stage == "pine_02" and m2.outcome == "victory", "1-2 won with the new team")
-    caption = "1-2 结算：本局金币 +%d" % m2.gold
-    await hold(RESULT_SEC)
-    check(await tap(flow.result_buttons().next) == "next" and flow.sim.stage.id == "pine_03", "next: 1-3")
+    check(await tap(flow.result_buttons().map) == "map" and flow.overlay == "map", "map")
+    check(await tap(flow.map_model()[2].rect) == "stage:pine_03" and flow.sim.stage.id == "pine_03", "map: 1-3")
     # KES-C-40: 1-3 first without dodging (the squad is wiped out), then "重试" and dodge.
     caption = "1-3 站在首领脚下硬打、不躲技能"
     var m3: Dictionary = await play(BossFinger.tank)
@@ -235,7 +242,7 @@ func play(policy: Callable = ScreenPolicy.pick) -> Dictionary:
     m["death_show"] = death_show
     print("TOUR_RUN stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d phases=%d death_show=%s team=%s" % [
         m.stage, m.outcome, m.reason, m.time, m.hp, m.max_hp, m.kills, m.total, m.gold, m.phases,
-        "yes" if death_show else "no", ",".join([flow.roster.team.lead] + flow.roster.team.aids)])
+        "yes" if death_show else "no", ",".join(flow.sim.heroes.map(func(h): return str(h.stats.id)))])   # KES-C-47: who fought (a slot may open after)
     log_steps.append("%s %s" % [m.stage, m.outcome])
     return m
 

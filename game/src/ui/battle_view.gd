@@ -1181,6 +1181,10 @@ func _layer_hud():
             draw_rect(Rect2(0, 0, 720, 1280), Color(Color(it.color), 0.35 * (1.0 - BattleFx.age(it, now))))
 
 # KES-C-45: 0..1 once per second, for the countdown pulse and the guide hand.
+# 0..1 blink from real time, for panels shown while the battle clock stands still.
+func _ring() -> float:
+    return 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * TAU)
+
 func _pulse() -> float:
     var t: float = float(flow.sim.tick_count % flow.sim.hz) / flow.sim.hz
     return 1.0 - t
@@ -1346,7 +1350,10 @@ func _avatar(c: Vector2, r: float, a: Dictionary):
     draw_arc(c, r + 4, 0, TAU, 48, Color("33506d"), 6)
     if a.get("empty", false):
         draw_arc(c, r, 0, TAU, 48, Color("33506d"), 3)
-        center_label(Rect2(c - Vector2(r, r), Vector2(r * 2, r * 2)), flow.text("slot_empty"), 26, Color("6f8aa5"))
+        if a.get("locked", false):
+            _lock(c)        # KES-C-47: a slot not unlocked yet
+        else:
+            center_label(Rect2(c - Vector2(r, r), Vector2(r * 2, r * 2)), flow.text("slot_empty"), 26, Color("6f8aa5"))
         return
     draw_arc(c, r + 4, -PI * 0.5, -PI * 0.5 + TAU * clampf(a.progress, 0, 1), 48,
         Color("7bead3") if a.ready else Color("f2c84b"), 6)
@@ -1529,6 +1536,8 @@ func _result_panel():
         cy += icon_row(Rect2(ix, cy, iw, 40), "icon_gold" if i == 0 else "", lines[i], 30, Color("ffd166")) + 4.0
     if m.drops_line != "":
         cy += icon_row(Rect2(ix, cy, iw, 40), "icon_chest", m.drops_line, 24, Color("ffe9a8")) + 4.0
+    if m.slot_line != "":
+        cy += icon_row(Rect2(ix, cy, iw, 40), "", m.slot_line, 26, Color("7bead3")) + 4.0   # KES-C-47
     cy = maxf(cy + 13.0, y + 580)
     if m.worst_unit != "":
         cy += icon_row(Rect2(ix, cy, iw, 36), "", flow.text("worst") % [m.worst_name, m.worst_damage], 22, Color("cfe3f5")) + 4.0
@@ -1543,7 +1552,11 @@ func _result_panel():
     button(buttons.map, flow.text("map"), 34)
     if buttons.has("next"):
         button(buttons.next, flow.text("next_stage"), 34, C_GO)
-    button(BattleFlow.rect(flow.ui.layout.result_team), flow.text("team"), 34)
+    # KES-C-47: a slot just opened lights 换队 and rings it, pointing to the prepare screen.
+    var team_r := BattleFlow.rect(flow.ui.layout.result_team)
+    button(team_r, flow.text("team"), 34, C_GO if m.slot_line != "" else C_BTN)
+    if m.slot_line != "":
+        draw_rect(team_r.grow(6), Color(1.0, 0.82, 0.4, 0.4 + 0.6 * _ring()), false, 4.0)
     button(flow.layout("result_grow"), flow.text("grow"), 34)
 
 # KES-C-52: an optional pixel icon and a line of text centred together in r; the text gets the
@@ -1670,6 +1683,14 @@ func _map():
             draw_rect(Rect2(c + Vector2(-22, -14), Vector2(44, 36)), Color("8aa2b8"))
             draw_circle(c + Vector2(0, 2), 5, Color("1c3045"))
 
+# KES-C-47: the padlock icon centred on c (drawn shapes when the icon is missing).
+func _lock(c: Vector2):
+    if icon("icon_lock", c):
+        return
+    draw_arc(c + Vector2(0, -14), 16, PI, TAU, 16, Color("8aa2b8"), 5)
+    draw_rect(Rect2(c + Vector2(-22, -14), Vector2(44, 36)), Color("8aa2b8"))
+    draw_circle(c + Vector2(0, 2), 5, Color("1c3045"))
+
 # K07 / K07b tavern (src/ui/tavern_view.gd): the formal tavern or the dev test pool.
 func _tavern_panel():
     _tavern_view.draw(self, flow.tavern)
@@ -1713,6 +1734,11 @@ func _prepare_panel():
         card(r, Color("f2c84b") if sl.selected else Color(0, 0, 0, 0), 6.0)
         center_label(Rect2(r.position + Vector2(0, 8), Vector2(r.size.x, 36)), sl.label, 26,
             Color("ffd166") if sl.index == 0 else Color("7bead3"))
+        if sl.locked:
+            # KES-C-47: padlock and the stage that opens the slot.
+            _lock(r.position + Vector2(r.size.x * 0.5, 104))
+            dmstr(r.position + Vector2(8, 150), sl.lock_text, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16, 24, 2, Color("8aa2b8"))
+            continue
         if sl.hero == "":
             center_label(Rect2(r.position + Vector2(0, 80), Vector2(r.size.x, 60)), sl.name, 30, Color("6f8aa5"))
             continue

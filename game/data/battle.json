@@ -1,5 +1,5 @@
 {
- "schema":1,"team_hp":300,"leader_cd":4.0,"rally_after_sec":1.4,"guard_time":3.0,"guard_factor":0.30,"broken_multiplier":1.15,
+ "schema":1,"team_hp":300,"team_hp_by_heroes":[300,300,300],"leader_cd":4.0,"rally_after_sec":1.4,"guard_time":3.0,"guard_factor":0.30,"broken_multiplier":1.15,
  "guard_front_deg":120,"guard_face_lock":1.2,
  "next_wave_min_gap":4.0,"spawn_safe_dist":100,"spawn_safe_sec":0.8,
  "spawn_order":["guard","goblin","archer","runner","ogre"],
@@ -49,9 +49,9 @@
    "level":{"hero_cd":0.025,"lead_cd":0.02,"assist_cd":0.02,"floor":0.6}}},
  "stages":[
   {"id":"pine_01","name":"冲出营道","limit":60,"reward":"twin","barrels":[[300,680]],"goal":{"kills":30},"star_time":35,"pay":{"kill":3},
-   "field":{"initial":6,"cap":6,"respawn_sec":0.4,"order":["goblin","goblin","runner","goblin","guard","goblin"],"milestones":[10,20,30],"scale":{"hit":1.2}}},
-  {"id":"pine_02","name":"突破盾墙","limit":65,"reward":"fuse","barrels":[[200,600],[540,810]],"goal":{"kills":45},"star_time":45,"pay":{"win":60},
-   "field":{"initial":8,"cap":8,"respawn_sec":0.4,"order":["goblin","archer","guard","goblin","runner","archer","guard"],"milestones":[15,30,45],"scale":{"hit":1.5}}},
+   "field":{"initial":6,"cap":6,"respawn_sec":0.4,"order":["goblin","goblin","runner","goblin","guard","goblin"],"milestones":[10,20,30],"scale":{"hp":0.65,"hit":1.2}}},
+  {"id":"pine_02","name":"突破盾墙","limit":70,"reward":"fuse","barrels":[[200,600],[540,810]],"goal":{"kills":40},"star_time":45,"pay":{"win":70},
+   "field":{"initial":8,"cap":8,"respawn_sec":0.4,"order":["goblin","archer","guard","goblin","runner","archer","guard"],"milestones":[13,26,40],"scale":{"hp":0.55,"hit":1.5}}},
   {"id":"pine_03","name":"攻陷松林要塞","limit":110,"reward":"coil","barrels":[[160,420],[555,535]],"goal":{"boss":"ogre"},"star_time":85,
    "pay":{"win":80,"xp":30},
    "field":{"initial":8,"cap":10,"respawn_sec":0.6,"order":["goblin","guard","archer","goblin","runner"],"milestones":[10,20,30],"scale":{"hit":1.35},

@@ -59,6 +59,9 @@ func _profile_id() -> String:
 # failed (the fresh body is still used for this session).
 func reset() -> bool:
     var b: Dictionary = Tavern.with_state(Profile.fresh(data, store.cfg, _profile_id()))
+    # KES-C-47: the test pool tries full teams, so its test profile has every slot open.
+    b.team_slots = TeamRules.MAX_SLOTS
+    b.team = TeamRules.from_slots(TeamRules.slots(data.follow.team))
     for k in cfg.grant:
         b.wallet[k] = int(cfg.grant[k])
     b.rev = int(body.get("rev", 0))
@@ -67,6 +70,9 @@ func reset() -> bool:
     order = {}
     state = "main"
     return w.ok
+
+func open_slots() -> int:
+    return TeamRules.MAX_SLOTS
 
 func team() -> Dictionary:
     return body.team.duplicate(true)

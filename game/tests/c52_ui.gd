@@ -9,6 +9,7 @@ const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
+const Slots = preload("res://tests/lib/slots.gd")
 const SCREEN := Rect2(0, 0, 720, 1280)
 var failures := 0
 
@@ -50,6 +51,7 @@ func frame(view) -> Array:
 func test_wipe_waits():
     var view = new_view()
     var f = view.flow
+    Slots.open_all(f)                  # KES-C-47: three heroes to fall (a new profile has Bruno alone)
     view.ui_probe = true
     f.sim.team_hp = 1
     f.sim.limit_ticks = 1000000
@@ -217,11 +219,13 @@ func test_result_layout():
     m.first_clear_name = longest
     m.tickets = 99
     m.drops_line = f.text("drops") % "、".join([f.text("drop_new") % (longest + "·金"), f.text("drop_scrap") % [longest + "·紫", 999]])
+    m.slot_line = f.text("slot_join_line") % [3, "阿斯特拉", f.text("slot_right")]   # KES-C-47: a slot opened too
     await frame(view)
     check_inside(view, "result (worst-case rewards)")
     check_above_buttons(view, "result (worst-case rewards)")
     # A wipe: the worst source, the hint and a failed save line.
-    f.new_run()
+    m.slot_line = ""
+    Slots.open_all(f)                  # KES-C-47: a full team to wipe (new run)
     f.sim.team_hp = 1
     f.sim.limit_ticks = 1000000
     f.sim.up.xp = -1000000000          # no level-up shields: the first hit ends it

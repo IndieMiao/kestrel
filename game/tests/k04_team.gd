@@ -7,6 +7,7 @@ extends SceneTree
 #   godot --headless --path game --script res://tests/k04_team.gd
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
+const Slots = preload("res://tests/lib/slots.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const TeamRules = preload("res://src/meta/team_rules.gd")
@@ -72,6 +73,15 @@ func test_validate():
     var rs2 = RosterState.new(d, {"owned": {"bruno": {"stars": 1}}, "loans": {}}, team("bruno"))
     r = TeamRules.validate(team("bruno", "astra"), rs2, d)
     check(not r.ok and r.code == "unavailable" and r.hero == "astra", "not owned and not loaned refused")
+    # KES-C-47: only the first open_slots slots may hold a hero; the order of checks keeps the
+    # other reasons as they were.
+    rs.open_slots = 1
+    r = ok.call(team("bruno", "penny"))
+    check(not r.ok and r.code == "locked" and r.hero == "penny", "aid in a locked slot refused: locked penny")
+    check(ok.call(team("astra")).ok and not rs.set_team(team("bruno", "penny")).ok, "lead alone fine, a locked team never set")
+    rs.open_slots = 2
+    check(ok.call(team("bruno", "penny")).ok and ok.call(team("bruno", null, "nick")).code == "locked", "two slots: right aid still locked")
+    rs.open_slots = 3
 
 func test_factions():
     var d := WaveContent.load_all()
@@ -215,6 +225,7 @@ func test_view_prepare_and_skills():
     view.manual = true
     root.add_child(view)
     var f = view.flow
+    Slots.open_all(f)   # KES-C-47: all three slots, as before slot unlocks
     to_result(f)
     view.press(center(f.ui.layout.result_team), 1)
     var n: int = view.draw_count

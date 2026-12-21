@@ -270,7 +270,7 @@ func test_flow_next_stage():
     check(f.stage_id == "pine_02" and f.sim.stage.id == "pine_02" and f.overlay == "" and f.sim.tick_count == 0 and f.runs == 3,
         "1-2 starts fresh")
     check(not f.first_clear_open("pine_01") and f.first_clear_open("pine_02"), "first clear tracked per stage")
-    check(f.hud().wave_label == "击杀 0/45" and f.hud().hp == 300, "1-2 HUD (KES-C-30: kills toward the goal)")
+    check(f.hud().wave_label == "击杀 0/40" and f.hud().hp == 300, "1-2 HUD (KES-C-30: kills toward the goal; KES-C-47: 40)")
     # Pause -> retry inside 1-2 stays on 1-2.
     f.press(center(BattleFlow.rect(L.pause)), 1)
     f.press(center(BattleFlow.rect(L.panel_buttons.retry)), 1)
@@ -280,7 +280,7 @@ func test_flow_next_stage():
     f.step()
     m = f.result_model()
     check(m.stage_label == "1-2 突破盾墙" and m.reason_text == "盾墙已破" and m.first_clear_name == "延时引信", "1-2 victory result")
-    check(m.total == 45 and m.next == "pine_03", "1-2 win: kill goal 45, 1-3 next (KES-C-30)")
+    check(m.total == 40 and m.next == "pine_03", "1-2 win: kill goal 40 (KES-C-47), 1-3 next (KES-C-30)")
     check(f.press(center(f.result_buttons().retry), 0) == "retry" and f.sim.stage.id == "pine_02" and f.sim.opts.first_clear == false,
         "replay 1-2 without a second first clear")
 
@@ -304,7 +304,7 @@ func test_view_archer():
     var b := add(s, "archer", Vector2(520, 800))
     next_warn(s, a)
     b.shots = 1   # next shot of b is a normal one
-    s._start_tell(b, s.bcfg.units.archer, s.heroes[2])
+    s._start_tell(b, s.bcfg.units.archer, s.heroes[-1])   # KES-C-47: a new profile fields Bruno alone
     var ws: Array = s.warnings()
     check(ws.size() == 2 and ws.any(func(w): return w.get("volley", false)) and ws.any(func(w): return not w.get("volley", false)),
         "one volley and one normal archer telegraph up")
