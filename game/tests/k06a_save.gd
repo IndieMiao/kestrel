@@ -13,6 +13,7 @@ extends SceneTree
 #    silently reset, the newest complete copy is used and the player sees a notice; a save
 #    from a newer schema is left untouched; a schema 1 file migrates without topping up.
 #   godot --headless --path game --script res://tests/k06a_save.gd
+const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const Profile = preload("res://src/meta/profile.gd")
@@ -33,7 +34,7 @@ func _initialize():
     run.call_deferred()
 
 func run():
-    data = Content.load_all()
+    data = WaveContent.load_all()
     test_fresh()
     test_eco01()
     test_abandon()
@@ -116,7 +117,7 @@ func consistent(b: Dictionary, what: String):
 # ---- tests ----
 
 func test_fresh():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(WaveContent.load_all())
     check(f.store.dir == "" and f.save_notice == "" and f.overlay == "", "default flow keeps the profile in memory")
     check(f.coins() == 0 and f.xp_total() == 0 and f.first_clear_open("pine_01"), "fresh profile: no coins, no XP, first clear open")
     check(f.profile.schema == Profile.SCHEMA and f.profile.team == {"lead": "bruno", "aids": ["penny", "nick"]}, "fresh profile: schema and default team")
@@ -128,7 +129,7 @@ func test_fresh():
 
 # ECO-01 on the real 1-1 battle (standing still, no gear).
 func test_eco01():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(WaveContent.load_all())
     check(f.sim.opts.get("gear", []).is_empty(), "no gear in the run")
     var m := play(f)
     check(m.outcome == "victory", "1-1 standing still is won (%s %s)" % [m.outcome, m.reason])
@@ -165,7 +166,7 @@ func test_eco01():
     check(s.receipt.first == "" and Progression.total(s.body, "twin") == 1, "first clear decided by the profile, not the run")
     consistent(f.profile, "ECO-01")
     # Defeat: kill and wave gold only, no XP, first clear not used up.
-    var g = BattleFlow.new()
+    var g = BattleFlow.new(WaveContent.load_all())
     g.new_run("pine_02")
     g.sim.kills = 0
     g.quit()
@@ -173,7 +174,7 @@ func test_eco01():
     check(d.outcome == "defeat" and d.xp == 0 and g.xp_total() == 0 and g.first_clear_open("pine_02"), "defeat: no XP, first clear open")
 
 func test_abandon():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(WaveContent.load_all())
     for i in range(60 * 25):
         if f.overlay == "choice":
             f.press(BattleFlow.rect(f.ui.layout.choice_cards.rush).get_center(), 0)
@@ -192,13 +193,13 @@ func test_abandon():
 # AC1: win, quit the game, start again.
 func test_restart():
     var dir := fresh_dir("restart")
-    var f = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    var f = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     check(f.save_notice == "" and f.store.dir == dir, "empty folder: new profile, no notice")
     win(f, 200, 4200)
     var m: Dictionary = f.result_model()
     check(m.gold == WIN and m.xp == 20 and m.first_clear == "twin" and not m.save_failed, "1-1 won and saved")
     check(files(dir) == ["profile.bak", "profile.sav"] or files(dir) == ["profile.sav"], "only the profile and its backup on disk: %s" % [files(dir)])
-    var g = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    var g = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     check(g.coins() == WIN and g.xp_total() == 20, "restart: coins and XP back")
     check(not g.first_clear_open("pine_01") and g.first_clear_open("pine_02") and g.sim.opts.first_clear == false, "restart: first clear remembered")
     check(g.campaign.stars_of("pine_01") == {"clear": true, "hp": true, "time": true} and g.campaign.unlocked("pine_02"), "restart: best stars and unlock back")
@@ -208,18 +209,18 @@ func test_restart():
     check(g.profile.profile_id == f.profile.profile_id and g.profile.rev == f.profile.rev, "same profile, same rev")
     win(g, 100, 6000)
     check(g.result_model().first_clear == "" and g.coins() == 2 * WIN, "second win after restart: no badge, normal reward")
-    var h = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    var h = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     check(h.coins() == 2 * WIN and h.xp_total() == 40 and h.campaign.stars_of("pine_01").hp, "best kept item by item across restarts")
     consistent(h.profile, "restart")
 
 func test_team_saved():
     var dir := fresh_dir("team")
-    var f = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    var f = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     win(f)
     f.open_prepare()
     f.draft = {"lead": "astra", "aids": ["bruno", null]}
     check(f.start_team() == "start", "team changed")
-    var g = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    var g = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     check(g.roster.team == {"lead": "astra", "aids": ["bruno", null]} and g.sim.team.lead == "astra", "restart: team back (%s)" % [g.roster.team])
     check(g.coins() == WIN, "team change kept the rewards")
 
@@ -227,7 +228,7 @@ func test_team_saved():
 func test_faults():
     for fault in ["tmp_partial", "tmp_written", "backup_copied"]:
         var dir := fresh_dir("fault_" + fault)
-        var f = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+        var f = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
         win(f)
         var before: Dictionary = f.profile.duplicate(true)
         f.retry()
@@ -275,7 +276,7 @@ func corrupt(p: String, how: String):
     f.close()
 
 func two_commits(dir: String) -> Dictionary:
-    var f = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    var f = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     win(f)
     var first: Dictionary = f.profile.duplicate(true)
     f.retry()
@@ -292,14 +293,14 @@ func test_damaged():
         check(o.body == p.first, "%s: the previous complete version, coins %d" % [how, o.body.wallet.coins])
         check(FileAccess.file_exists(dir.path_join("profile.sav.bad-1")), "%s: damaged file kept aside, not deleted" % how)
         check(SaveStore.new(dir).read_file(dir.path_join("profile.sav")).ok, "%s: main file rewritten from the backup" % how)
-        var g = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+        var g = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
         check(g.save_notice == "" and g.coins() == WIN, "%s: next start is clean" % how)
     # Both copies unreadable: a new profile, nothing deleted, the player is told.
     var dir := fresh_dir("damaged_all")
     two_commits(dir)
     corrupt(dir.path_join("profile.sav"), "garbage")
     corrupt(dir.path_join("profile.bak"), "truncate")
-    var f = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    var f = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     check(f.save_notice == "reset" and f.coins() == 0 and f.overlay == "notice", "nothing readable: reset with a notice")
     check(f.notice_text() == "存档损坏无法读取，已另存旧文件并重新开始", "reset notice text")
     var names := files(dir)
@@ -312,19 +313,19 @@ func test_damaged():
     check(f.sim.tick_count == 1, "battle runs after the notice")
     # Damaged main without any backup, the back key also closes the notice.
     dir = fresh_dir("damaged_single")
-    var g = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    var g = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     win(g)
     corrupt(dir.path_join("profile.sav"), "flip")
-    var h = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    var h = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     check(h.save_notice == "reset" and h.back() == "notice_ok" and h.overlay == "", "single damaged file: reset notice, back closes it")
     # A leftover half temp file after a kill is no damage at all.
     dir = fresh_dir("leftover_tmp")
-    g = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    g = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     win(g)
     var t := FileAccess.open(dir.path_join("profile.tmp"), FileAccess.WRITE)
     t.store_string("KESTREL-SAVE 00 12\n{\"schem")
     t.close()
-    h = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    h = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     check(h.save_notice == "" and h.coins() == WIN and not FileAccess.file_exists(dir.path_join("profile.tmp")), "half temp file: ignored and removed")
 
 func test_newer():
@@ -336,7 +337,7 @@ func test_newer():
     var w := FileAccess.open(dir.path_join("profile.sav"), FileAccess.WRITE)
     w.store_string(raw)
     w.close()
-    var f = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    var f = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     check(f.save_notice == "newer" and f.store.read_only and f.coins() == 0, "newer schema: notice, played unsaved")
     check(f.notice_text() == "存档来自更新的版本，本次进度不会保存", "newer notice text")
     f.overlay = ""
@@ -382,25 +383,25 @@ func test_migration():
     check(FileAccess.get_file_as_string(dir.path_join("profile.sav")).begins_with("KESTREL-SAVE "), "main file now in the current format")
     var o2 := open(dir)
     check(o2.migrated_from == 0 and o2.source == "main" and o2.body == b, "second open: no migration")
-    var f = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    var f = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     check(not f.first_clear_open("pine_01") and f.campaign.unlocked("pine_03") and f.coins() == 300, "flow on a migrated profile")
     check(Profile.migrate({"rev": 1}, data, "p").code == "bad" and Profile.migrate({"schema": "1"}, data, "p").code == "bad", "no schema number: bad")
     check(Profile.migrate({"schema": Profile.SCHEMA + 1}, data, "p").code == "newer", "unknown higher schema: newer")
 
 func test_bad_team():
     var dir := fresh_dir("bad_team")
-    var f = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    var f = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     win(f)
     var b: Dictionary = f.profile.duplicate(true)
     b.team = {"lead": "nobody", "aids": []}
     check(f.store.commit(b).ok, "write a team that is no longer valid")
-    var g = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    var g = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     check(g.save_notice == "team" and g.roster.team == {"lead": "bruno", "aids": ["penny", "nick"]} and g.coins() == WIN,
         "invalid saved team: default team, rewards kept, notice")
 
 func test_write_failure():
     var dir := fresh_dir("readonly")
-    var f = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    var f = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     win(f)
     var rev: int = f.profile.rev
     # The disk refuses the write.

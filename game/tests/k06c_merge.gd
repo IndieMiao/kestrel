@@ -9,14 +9,18 @@ extends SceneTree
 #    (k06c_writer.gd) leaves only whole states: never the copies gone without the new one.
 #  - AC3: drops repeat templates and every copy is booked (no automatic dismantling); real
 #    1-1 runs through BattleFlow, the stock always equals the receipts.
-#  - AC4: a schema 3 file (K06b, one copy per template) migrates: gear, equipped slots and
-#    scrap kept; the game opens it and plays on.
+#  - AC4: schema 3 (K06b) and schema 4 (KES-C-34 talent tree) files, one copy per template,
+#    migrate to 5: gear, equipped slots, scrap, tickets, tavern and talents kept; the game
+#    opens them and plays on.
+# Battles use the old timed-wave stages (tests/lib/wave_content.gd, as k06b does) so the
+# numbers stay deterministic after KES-C-30's field mode.
 #   godot --headless --path game --script res://tests/k06c_merge.gd
 # Screenshots of the growth screen and the workshop (needs a display, e.g. xvfb-run):
 #   godot --path game --script res://tests/k06c_merge.gd -- --shots /tmp/k06c
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
+const WaveContent = preload("res://tests/lib/wave_content.gd")
 const Profile = preload("res://src/meta/profile.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
@@ -41,7 +45,7 @@ func run():
     if i >= 0 and i + 1 < args.size():
         shots_dir = args[i + 1]
         DirAccess.make_dir_recursive_absolute(shots_dir)
-    data = Content.load_all()
+    data = WaveContent.load_all()
     cfg = SaveStore.load_config()
     test_data()
     test_merge_rules()
@@ -270,7 +274,7 @@ func test_quality_in_battle():
 # ---- AC1 / AC2 through the workshop ----
 
 func test_workshop_screen():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(WaveContent.load_all())
     f.profile = body({"edge": [3, 0, 0, 0, 0]}, 10)
     f.profile.gear.equipped.weapon = "edge"
     f.retry()
@@ -317,7 +321,7 @@ func test_workshop_screen():
 # AC2 on a real save folder: refusals write nothing; a merge is one commit.
 func test_refusals_on_disk():
     var dir := fresh_dir("refuse")
-    var f = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    var f = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     f.profile = body({"spring": [2, 3, 0, 0, 0]}, 7)
     f.save()
     f.quit()
@@ -335,7 +339,7 @@ func test_refusals_on_disk():
     f.press(BattleFlow.rect(L.ws_cells[6]).get_center(), 0)
     check(f.press(BattleFlow.rect(L.ws_merge).get_center(), 0) == "merge" and Progression.stock_of(f.profile, "spring", data) == [1, 0, 1, 0, 0] and f.scrap() == 5, "3 green -> blue")
     check(open(dir, false).body == f.profile, "the file equals the live profile")
-    var g = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    var g = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     check(g.profile == f.profile and g.save_notice == "", "restart: the same profile")
 
 # ---- AC2: SAVE-01 for merging ----
@@ -343,7 +347,7 @@ func test_refusals_on_disk():
 func test_merge_faults():
     for fault in ["tmp_partial", "tmp_written", "backup_copied", "write_fail"]:
         var dir := fresh_dir("merge_" + fault)
-        var f = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+        var f = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
         f.profile = body({"edge": [3, 0, 0, 0, 0]}, 4)
         f.save()
         var before: Dictionary = f.profile.duplicate(true)
@@ -384,7 +388,7 @@ func test_repeat_drops():
     check(Progression.merge(s.body, "r-m", "boots", 0, data).code == "", "three dropped copies can be merged")
     # Real 1-1 runs through the flow until some template dropped twice.
     var dir := fresh_dir("drops")
-    var f = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    var f = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     var dropped := {}
     var runs := 0
     var rush: Rect2 = BattleFlow.rect(f.ui.layout.choice_cards.rush)
@@ -409,10 +413,11 @@ func test_repeat_drops():
     check(open(dir, false).body == f.profile, "the file equals the live profile")
     print("K06C_DROPS runs=%d dropped=%s" % [runs, dropped])
 
-# ---- AC4: schema 3 -> 4 ----
+# ---- AC4: schema 3 -> 4 -> 5 and 4 -> 5 ----
 
 func test_migration_v3():
     var v3 := Profile.fresh(data, cfg, "p-old")
+    v3.erase("talent_refund")
     v3.schema = 3
     v3.rev = 12
     v3.gear = {"owned": ["twin", "edge", "plate", "retired_gear"], "equipped": {"weapon": "edge", "armor": "plate", "badge": "twin"}}
@@ -424,11 +429,13 @@ func test_migration_v3():
     v3.ops = [{"req": "old-1", "op": "craft", "gear": "edge", "scrap": 24, "coins": 0, "xp": 0}]
     var m := Profile.migrate(v3, data, "p-new")
     var b: Dictionary = m.body
-    check(m.ok and m.from == 3 and b.schema == 4, "3 -> 4")
+    check(m.ok and m.from == 3 and b.schema == 5, "3 -> 5")
     check(b.gear.stock == {"twin": [1, 0, 0, 0, 0], "edge": [1, 0, 0, 0, 0], "plate": [1, 0, 0, 0, 0], "retired_gear": [1, 0, 0, 0, 0]}
         and not b.gear.has("owned"), "every owned template one white copy, an unknown one too")
     check(b.gear.equipped == {"weapon": "edge", "armor": "plate", "badge": "twin"}, "equipped slots kept")
-    check(b.wallet == {"coins": 333, "scrap": 37} and b.level == 3 and b.xp == 40 and b.talents == {"forge": 1} and b.ops.size() == 1, "scrap, coins, level, talents, receipts as they were")
+    var per := int(data.progression.talent_tree.migrate_points_per_rank)
+    check(b.wallet == {"coins": 333, "scrap": 37} and b.level == 3 and b.xp == 40 and b.ops.size() == 1, "scrap, coins, level, receipts as they were")
+    check(b.talents.is_empty() and int(b.talent_refund) == per and b.talents_v3 == {"forge": 1}, "the old 精炼 rank comes back as a talent point (KES-C-34 step)")
     check(Profile.check(b) == "", "migrated body passes the check")
     var long := b.duplicate(true)
     long.gear.stock.edge = [0, 0, 0, 0, 0, 1]
@@ -442,7 +449,19 @@ func test_migration_v3():
         "first_key": "p-old/pine_01/first", "drops": [{"gear": "edge", "new": true, "scrap": 0}], "scrap": 0, "tickets": 17}]
     var m7 := Profile.migrate(k7, data, "p")
     check(m7.ok and m7.body.wallet == {"coins": 333, "scrap": 37, "blue": 17} and m7.body.tavern == k7.tavern
-        and m7.body.ledger == k7.ledger and Profile.check(m7.body) == "", "3 -> 4 keeps the tickets, the tavern state and old receipts")
+        and m7.body.ledger == k7.ledger and Profile.check(m7.body) == "", "3 -> 5 keeps the tickets, the tavern state and old receipts")
+    # A KES-C-34 schema 4 body (talent tree lit, refund points) -> 5: talents untouched.
+    var v4 := v3.duplicate(true)
+    v4.schema = 4
+    v4.talents = {"strike": 1, "cast": 1}
+    v4.talent_refund = 2
+    v4.wallet.blue = 9
+    v4.tavern = k7.tavern.duplicate(true)
+    var m4 := Profile.migrate(v4, data, "p")
+    var b4: Dictionary = m4.body
+    check(m4.ok and m4.from == 4 and b4.schema == 5 and b4.talents == v4.talents and int(b4.talent_refund) == 2
+        and b4.wallet == {"coins": 333, "scrap": 37, "blue": 9} and b4.tavern == v4.tavern, "4 -> 5: talents, refund points, tickets, tavern untouched")
+    check(b4.gear.stock == b.gear.stock and b4.gear.equipped == b.gear.equipped and Profile.check(b4) == "", "4 -> 5: the same white copies and slots")
     var bad := v3.duplicate(true)
     bad.gear.equipped.weapon = "spring"
     check(Profile.migrate(bad, data, "p").body.gear.equipped.weapon == "", "an equipped template not owned is taken off, not invented")
@@ -453,8 +472,8 @@ func test_migration_v3():
     var w := FileAccess.open(dir.path_join("profile.sav"), FileAccess.WRITE)
     w.store_string(raw)
     w.close()
-    var f = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
-    check(f.save_notice == "" and f.profile.schema == 4 and f.profile.rev == 13 and f.scrap() == 37, "the game opens the old file (rev 13, 37 scrap)")
+    var f = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
+    check(f.save_notice == "" and f.profile.schema == 5 and f.profile.rev == 13 and f.scrap() == 37, "the game opens the old file (rev 13, 37 scrap)")
     check(FileAccess.get_file_as_string(dir.path_join("profile.schema3")) == raw, "original schema 3 file kept once")
     check(f.sim.opts.gear == ["edge", "plate", "twin"] and f.sim.max_hp == 360, "first battle carries the old loadout")
     f.quit()
@@ -468,8 +487,17 @@ func test_migration_v3():
     check(f.grow_model().slots[0].gear == "retired_gear" and f.grow_unequip("weapon") == "unequip" and f.profile.gear.equipped.weapon == "", "unknown equipped template: shown, taken off")
     f.open_workshop()
     check(f.workshop_model().cells[0].count == 1, "workshop shows the migrated copy")
-    var g = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
+    var g = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     check(g.profile == f.profile and g.save_notice == "", "second open: no migration, same profile")
+    # A schema 4 file on disk opens the same way and keeps the original once.
+    var dir4 := fresh_dir("v4")
+    var raw4 := SaveStore.new(dir4).encode(v4)
+    var w4 := FileAccess.open(dir4.path_join("profile.sav"), FileAccess.WRITE)
+    w4.store_string(raw4)
+    w4.close()
+    var f4 = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir4)
+    check(f4.save_notice == "" and f4.profile.schema == 5 and f4.profile.talents == v4.talents and Progression.count(f4.profile, "edge", 0) == 1
+        and FileAccess.get_file_as_string(dir4.path_join("profile.schema4")) == raw4, "the game opens a schema 4 file, original kept")
 
 # ---- view ----
 

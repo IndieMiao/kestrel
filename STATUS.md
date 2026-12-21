@@ -1,6 +1,6 @@
 # 当前快照 · 交接日 2026-12-20
 
-K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、K01 资产管线离线部分（validate / pack / 占位图集）已合入，K03b 1-1 可玩切片（画面与流程）已交付待审（见下方续作记录），K03c 修复 macOS 上界面字体读取失败（mac-mini 上 check.py 恢复通过），K05a 1-2 弓手关、K04 四人编队（阿斯特拉加入、拥有与借用分开、结算页换队、四人主将技与援技、阵营双人效果、命中序列回放）、K03d 内置开源中文字体与合成提示音（KES-C-24）与 K08a 战斗中四名英雄换上 PixelLab 八向精灵（KES-C-23，敌人与场景仍是占位）已合入，K05b 1-3 首领、星章与选关已交付待审（1-2 胜利后点“下一关”进入 1-3，结算页“选关”打开战役图，见下方续作记录），K06a 本地存档与结算入账（KES-C-19）已交付待审：金币、经验、首通、各关最佳星章、解锁与编队写入 user://save，原子提交、断写恢复、版本迁移与坏档提示。K07 酒馆试抽（KES-C-21）已交付待审：战役图“酒馆”进入开发测试池（蓝池、金池各四人，独立计数），单抽／十连、双保底、碎片与升星、跳过演出、替换主将／放入援军、试玩、招募记录，只写独立测试档 dev_tavern.sav，正式导出包剔除入口，没有真钱入口。K07b 正式酒馆（KES-C-35）已交付待审：正式包战役图“酒馆”打开正式存档上的“常驻招募”（同四人），招募券靠打关获得（胜利 1、首通 10、新星章 2，可配置），单抽／十连、双保底、碎片、招募记录与测试池一致，抽卡与编入立即写入 profile.sav；开发测试池改从战役图左下“测试池”进入，正式包仍不带。K06b 掉落、锻造、三槽装备、等级与天赋（KES-C-20）已交付待审：每波 30% 掉一件普通装备、胜利再掉一件，重复自动拆成锻材；结算页“成长”可锻造、穿戴三槽（武器、护甲、徽记）、花经验升级、花金币点九个天赋，余额不足说明原因且不扣；全部写进同一存档（schema 3），断写与重放不会扣费无物或双发。K09a Android 调试包（KES-C-25）已交付待审：`python3 tools/export_android.py` 在 cardigan-ci 导出调试 APK（57,769,643 字节，包名 dev.kestrel.debug），装机试玩由设备验证项完成，真机性能未测。0.1.0 录屏（KES-C-28）：`python3 tools/record_tour.py` 在有 Xvfb 的 Linux 机器上自动打 1-1、战前换队、1-2、1-3 并录成无声 mp4，已在 cardigan-ci 的 Xvfb 虚拟屏幕录出约 98.6 秒的无声 mp4（720×1280），上传到 KES-C-28，只给所有者看。C-33 装备合成已交付待审：装备分白、绿、蓝、紫、金五个品质，成长面板“工坊”里三件同名同品质加少量锻材合成高一品（金色不能再合），紫色起多一条特效；掉落可以重复掉同名装备、全部入库（取消自动拆解），多余的可手动拆成锻材；存档升到 schema 4，旧档装备与锻材原样迁移。尚未完成 M0。启动 `godot --path game` 直接进入 1-1，结算页“换队”可换主将与援军，进度退出后保留。下一步按 08 节依赖做 K09 余下部分（真机性能与可用性、iOS 工程）；K01 真实供应商部分待授权。工作项定义见 docs/08_delivery.md。
+K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、K01 资产管线离线部分（validate / pack / 占位图集）已合入，K03b 1-1 可玩切片（画面与流程）已交付待审（见下方续作记录），K03c 修复 macOS 上界面字体读取失败（mac-mini 上 check.py 恢复通过），K05a 1-2 弓手关、K04 四人编队（阿斯特拉加入、拥有与借用分开、结算页换队、四人主将技与援技、阵营双人效果、命中序列回放）、K03d 内置开源中文字体与合成提示音（KES-C-24）与 K08a 战斗中四名英雄换上 PixelLab 八向精灵（KES-C-23，敌人与场景仍是占位）已合入，K05b 1-3 首领、星章与选关已交付待审（1-2 胜利后点“下一关”进入 1-3，结算页“选关”打开战役图，见下方续作记录），K06a 本地存档与结算入账（KES-C-19）已交付待审：金币、经验、首通、各关最佳星章、解锁与编队写入 user://save，原子提交、断写恢复、版本迁移与坏档提示。K07 酒馆试抽（KES-C-21）已交付待审：战役图“酒馆”进入开发测试池（蓝池、金池各四人，独立计数），单抽／十连、双保底、碎片与升星、跳过演出、替换主将／放入援军、试玩、招募记录，只写独立测试档 dev_tavern.sav，正式导出包剔除入口，没有真钱入口。K07b 正式酒馆（KES-C-35）已交付待审：正式包战役图“酒馆”打开正式存档上的“常驻招募”（同四人），招募券靠打关获得（胜利 1、首通 10、新星章 2，可配置），单抽／十连、双保底、碎片、招募记录与测试池一致，抽卡与编入立即写入 profile.sav；开发测试池改从战役图左下“测试池”进入，正式包仍不带。K06b 掉落、锻造、三槽装备、等级与天赋（KES-C-20）已交付待审：每波 30% 掉一件普通装备、胜利再掉一件，重复自动拆成锻材；结算页“成长”可锻造、穿戴三槽（武器、护甲、徽记）、花经验升级、花金币点九个天赋，余额不足说明原因且不扣；全部写进同一存档（schema 3），断写与重放不会扣费无物或双发。K09a Android 调试包（KES-C-25）已交付待审：`python3 tools/export_android.py` 在 cardigan-ci 导出调试 APK（57,769,643 字节，包名 dev.kestrel.debug），装机试玩由设备验证项完成，真机性能未测。0.1.0 录屏（KES-C-28）：`python3 tools/record_tour.py` 在有 Xvfb 的 Linux 机器上自动打 1-1、战前换队、1-2、1-3 并录成无声 mp4，已在 cardigan-ci 的 Xvfb 虚拟屏幕录出约 98.6 秒的无声 mp4（720×1280），上传到 KES-C-28，只给所有者看。天赋树（KES-C-34）已交付待审：结算页“成长”→“天赋树”，进攻、守备、技艺三枝各 6 格，天赋点来自远征团等级，三个大天赋改变打法，重置花 60 金币，旧档已点天赋迁移时退为天赋点。C-33 装备合成已交付待审：装备分白、绿、蓝、紫、金五个品质，成长面板“工坊”里三件同名同品质加少量锻材合成高一品（金色不能再合），紫色起多一条特效；掉落可以重复掉同名装备、全部入库（取消自动拆解），多余的可手动拆成锻材；存档升到 schema 5，旧档装备与锻材原样迁移。尚未完成 M0。启动 `godot --path game` 直接进入 1-1，结算页“换队”可换主将与援军，进度退出后保留。下一步按 08 节依赖做 K09 余下部分（真机性能与可用性、iOS 工程）；K01 真实供应商部分待授权。工作项定义见 docs/08_delivery.md。
 
 | 状态 | 范围 |
 |---|---|
@@ -19,10 +19,13 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
 | 已运行（K07） | game/src/meta/tavern.gd（品质判定、双保底、重复转换、订单去重、编入）与 game/src/dev/（开发测试池界面，正式导出排除）；REC-01～04 GDScript 测试，并与 tools/verify.py 参照逐条比对（fixtures/rec_reference.json）；测试档与正式存档隔离、导出包不含入口。无窗口测试 + Xvfb 软件渲染截图（非实体屏幕）；真实立绘演出未做。 |
 | 已交付待审（K07b） | 正式酒馆 game/src/meta/tavern_flow.gd（流程，测试池 src/dev/dev_tavern.gd 继承它）、game/src/ui/tavern_view.gd、game/data/recruit.json；Profile.settle 按 progression.json recruit_tickets 发招募券；game/tests/k07b_recruit.gd 与导出包探针（从包里打 1-1 → 酒馆 → 十连）。画面只在无窗口测试中绘制，未目视。 |
 | 已运行（K06b） | game/src/meta/progression.gd（掉落入账、锻造、三槽、等级、天赋、进场属性快照）、profile.gd schema 3 与 2 → 3 迁移、battle_sim 接上 7 件装备与 9 个天赋效果和独立掉落随机流、结算页掉落行与“成长”面板；k06b_growth.gd：每件装备每个天赋在真实战斗模拟上的数值、掉落概率与确定性、ECO-02 各类拒绝不改档、三个断点的锻造中断与重放、6 次真实 SIGKILL 子进程锻造、1-1 连续 20 次（含 4 次暂停重试）账目逐次对齐。无窗口测试 + Xvfb 软件渲染截图（非实体屏幕）；手感与数值平衡未试玩。 |
-| 已交付待审（C-33） | progression.gd 品质、合成、拆解与按品质放大的进场快照，profile.gd schema 4（gear.stock）与 3 → 4 迁移，成长面板“工坊”整屏；k06c_merge.gd：合成与拒绝规则、五档品质在真实战斗模拟上的数值、工坊点按流程、拒绝不改档（含磁盘）、四个断点的合成中断与重放、6 次真实 SIGKILL 子进程合成、1-1 真实对局重复掉落入账、schema 3 文件迁移后照常开打；k06a、k06b 测试按新规则更新。无窗口测试 + Xvfb 软件渲染截图（非实体屏幕）；合成节奏与数值未试玩。 |
+| 已交付待审（C-33） | progression.gd 品质、合成、拆解与按品质放大的进场快照，profile.gd schema 5（gear.stock）与 4 → 5 迁移，成长面板“工坊”整屏；k06c_merge.gd：合成与拒绝规则、五档品质在真实战斗模拟上的数值、工坊点按流程、拒绝不改档（含磁盘）、四个断点的合成中断与重放、6 次真实 SIGKILL 子进程合成、1-1 真实对局重复掉落入账、schema 3、4 文件迁移后照常开打；k06a、k06b 测试按新规则更新。无窗口测试 + Xvfb 软件渲染截图（非实体屏幕）；合成节奏与数值未试玩。 |
 | 已运行（K09a） | game/export_presets.cfg“Android Debug”预设与 tools/export_android.py（预检、导出、包内逐文件核对、apksigner 验签）；cardigan-ci 上已导出调试 APK（arm64-v8a、x86_64，调试签名）；check.py 导出该预设的 .pck 并核对全部正式 data JSON、字体与精灵，能从包启动。装机打完 1-1 由设备验证项完成，本记录未亲测；**真机性能未测**（本卡不测）。 |
 | 已交付待审（C-27） | 0.1.0（代号 finger）三平台自用包：game/export_presets.cfg 新增 macOS（Apple 芯片、ad-hoc 签名、不公证）预设，版本号统一 0.1.0 并显示在战役图右下角；`python3 tools/export_release.py` 从同一提交导出 Linux、macOS、Android 三个包并逐包核对。三个包已导出；Linux 包在 Xvfb 虚拟屏幕上打完 1-1；macOS 启动与 Android 装机由设备验证项做。见下方 C-27 续作记录。 |
 | 已运行（C-28） | game/tests/tour_record.gd（录屏用自动对局：1-1 →“下一关”→ 1-2 开局退出到结算页“换队”放入阿斯特拉 →“出战”打 1-2 →“下一关”打 1-3，片头与底条标“非实体屏幕”）与 tools/record_tour.py（xvfb-run + Movie Maker 逐帧渲染，ffmpeg 去音轨转 mp4，ffprobe 核对）；无窗口流程与录屏工具单元测试已跑；cardigan-ci 上已录出 98.6 秒 720×1280 无声 mp4 并逐段抽帧目视（Xvfb + llvmpipe 软件渲染，非实体屏幕）。 |
+| 已交付待审（C-34） | 天赋树：进攻、守备、技艺三枝各 6 格（共 18 格，原九个天赋并入），同枝前一格亮了才能点下一格，每格花 1～3 天赋点（等级给点），三个大天赋殉爆、反震、游击各改一种打法；重置花 60 金币退全部点数；存档 schema 4，旧档已点天赋每阶退 1 点。game/tests/talent_tree.gd 无窗口测试（含 6 次真实 SIGKILL）；天赋树画面只做了无窗口绘制，未截图目视。见下方 C-34 续作记录。 |
+| 已交付待审（C-30） | 玩法改正（KES-C-30）：三关改为场上玩法——怪原地不动、打掉就在离集结圈较远处持续刷新，手指圈就是攻击范围；1-1 60 秒击杀 45、1-2 75 秒击杀 50、1-3 90 秒打死首领即胜，超时或全队倒下为负；每局结算先发金币（打满的失败也有 10 保底，胜利更多），结算页写“本局获得”并立即存档。旧波次表移到 game/tests/fixtures/wave_stages.json 只供机制测试。见下方 C-30 续作记录。 |
+| 已运行（C-38） | ElevenLabs 音效与背景乐：20 个音效 + 1 段 60 秒循环战斗背景乐已真实生成（21 次调用，全部一次通过机检），原件、哈希、账本和授权说明在 art/source/elevenlabs，逐字节装进 game/assets/audio；游戏优先放原件、缺失时退回合成音；按钮点击、选卡、抽卡、结算金币、首领事件、背景乐已接线，暂停面板“音效”开关统一管理。账本记 1.366 美元（背景乐按预留上限记）。带声音的录屏在 Xvfb 虚拟屏幕录制；**声音未经人试听**。 |
 | 待开发 | AI 视觉复核。局内断点续玩（07 第 3 条）、营地、正式招募（M3 常驻／活动池）、正式音效与音乐、支付均未接入运行时。正式美术、动画、渲染插值未做。 |
 | 未验证 | macOS arm64 上基线检查曾因系统字体 PingFang 读取失败而不通过（见 K00c），K03c 已修复，mac-mini 上 check.py 通过；macOS 上中文实际画面未目视。实体屏幕显示、Android / iOS 包、真机手感、低端机性能、资产成本、AI 供应商与立绘插件、真实样品画质、留存与收入。 |
 
@@ -34,14 +37,75 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
 - **改动**：
   - progression.json：qualities（白、绿、蓝、紫、金）、quality_mult 1.0 / 1.4 / 1.8 / 2.3 / 3.0、merge_count 3、merge_scrap 4 / 8 / 16 / 32、extra_from 3（紫色起）、gear_extra（锋刃普攻间隔 ×0.92、发条技能 +10%、重甲每过一波回 8 生命、疾行靴集结半径 +6）、drop_quality 0。
   - progression.gd：库存按模板 × 品质计件（stock_of、count、best_quality、owned_ids）；merge（扣三件和手续费、给高一品一件，同一次提交，按请求号去重）、dismantle（一件换 (6 + 精炼) × (品质 + 1) 锻材，徽记与装备中最后一件不能拆）；book_drops 每件掉落都入库为白色（取消自动拆解）；gear_fx_at 按品质放大并加特效，battle_mods 多收 gear_q；loadout 给出每件装备用的品质（库存最高的一件）。battle_sim 只多传 gear_q 一个参数。
-  - profile.gd：schema 4，gear.owned → gear.stock，3 → 4 迁移（每个已拥有模板一件白色，不认识的也保留；装备着的保持装备；锻材、金币等原样），字段检查同步。
+  - profile.gd：schema 5（排在 KES-C-34 天赋树的 schema 4 之后），gear.owned → gear.stock，4 → 5 迁移（每个已拥有模板一件白色，不认识的也保留；装备着的保持装备；锻材、金币等原样），字段检查同步。
   - battle_flow.gd / battle_view.gd / ui.json：成长面板底排加“工坊”；装备卡、槽位显示“名称·品质”并按品质着色，说明行写该品质实际数值；工坊整屏 4 × 5 格、选格后显示当前与合成后的效果、合成 / 拆解按钮与结果或拒绝原因；结算页掉落行写“锋刃·白（新）、锋刃·白”。
   - 测试：新增 game/tests/k06c_merge.gd 与 k06c_writer.gd（SIGKILL 子进程），check.py 加 K06C_MERGE；k06a_save.gd、k06b_growth.gd、k06b_writer.gd 按库存模型更新（重复掉落不再拆、锻材改由手动拆解获得）；verify.py 校验品质表、手续费、特效键与工坊布局（目标 ≥ 48 dp、互不重叠），以及“合成后再拆总比投入少”。
-  - 文档：docs/03 C-33 规则、docs/05 工坊画面、docs/07 schema 4、DECISIONS 8 条 C-33、README。
+  - 文档：docs/03 C-33 规则、docs/05 工坊画面、docs/07 schema 5、DECISIONS 8 条 C-33、README。
 - **已跑**（本机 Linux，Godot 4.7.2 headless）：`python3 tools/verify.py` 18 项通过；`godot --headless --path game --script res://tests/k06c_merge.gd` K06C_MERGE failures=0（K06C_KILL 6 次真实 SIGKILL，所有文件夹都是“未提交 / 已放入三件白色 / 已合成一件绿色”之一）；k06b_growth、k06a_save failures=0；其余 game/tests（smoke、input、k02、k03、k03b、k04、k05、k05b、k08、k03d、tour_record）逐个 failures=0。`xvfb-run … k06c_merge.gd -- --shots` 截了成长面板与工坊图（Xvfb 软件渲染，非实体屏幕）。
 - **失败与恢复**：本机 `python3 tools/check.py` 在 k07_tavern.gd 后中止：该测试自身 failures=0，但本机 Godot 4.7.2 退出时打印“2 resources still in use at exit”被 check.py 当作 ERROR；改动前的基线 3261e04 同样如此，与本卡无关，以远程预检为准。
 - **仍待验证**：合成节奏（1 白到 1 金约需 81 件白色，按 1-1 每胜约 2.2 件计单件模板约 150 场）与手续费是否合适，留给 KES-C-39 调；实体屏幕显示与手感未看；与同期 KES-C-34（天赋树）可能都要升存档 schema，后合入的一方需顺延迁移序号。
+- **合入基线 fafed568（KES-C-30 玩法改正、KES-C-34 天赋树、KES-C-38 音效、KES-C-42）**：按 C-30 → C-34 → C-33 的合并顺序最后合入。KES-C-34 已占用 schema 4（天赋树），本卡迁移顺延为 4 → 5（profile.schema4 留原件），3 → 4 → 5 链式迁移；成长面板底排改为“返回 / 工坊 / 升级 / 天赋树 · n 点”；k06c_merge 与 k06b 一样用 tests/lib/wave_content.gd 的旧波次关卡做确定性数值；talent_tree.gd 的精炼用例改为手动拆解（6 + 2）、schema 断言改为 5。k06c 补 4 → 5 迁移（天赋格、退还点、招募券、酒馆原样）与磁盘上 schema 4 文件打开测试。本机逐个跑 verify.py（20 项）与全部 game/tests（含 c30_field、talent_tree、k07b_recruit）均 failures=0。
 - **下一步**：KES-C-39 调数值时连同合成节奏一起看。
+
+### 2026-12-21 / C-34 / 天赋树：三条分支 18 个节点（KES-C-34）
+
+- **启动**：`godot --path game` 进 1-1，打完后结算页“成长”→ 三张枝卡（或右下“天赋树 · n 点”）→ 天赋树。无窗口测试：`"$GODOT_BIN" --headless --path game --script res://tests/talent_tree.gd`。
+- **改动**：
+  - game/data/progression.json（schema 3）：talents 扩到 18 格（id、名称、说明），新增 talent_tree（branches 三枝各 6 格、costs 1/1/1/2/2/3、points_start 1、points_per_level 1、migrate_points_per_rank 1、reset_coins 60），talent_fx 改为每格一次的效果并新增 anchor_add、start_shield、taken_mult、乘法 interval_mult / lead_cd_mult 与三个大天赋 kill_blast、thorns、moving；删去 cost_per_rank。原九个天赋数值按“一格顶原来两阶”。
+  - game/src/meta/progression.gd：talent_table 带枝、格序、点数、前一格；新增 branches、lit、points_total / spent / free、talent_block、unlock（扣天赋点，不扣金币）；reset_talents 改为扣 60 金币、熄灭全部格、退回全部点数；rank_up、talent_cost、max_rank 删除；battle_mods 接上新效果。
+  - game/src/meta/profile.gd：schema 4（talents 为已点亮格 {id: 1}、talent_refund），3 → 4 迁移把旧天赋每阶退 1 点、旧表留 talents_v3，金币不退；schema 1/2 的天赋表按旧规则判断。
+  - game/src/battle/battle_sim.gd：开局护盾、受伤系数、殉爆（倒下下一拍原地爆炸，可连锁）、反震（受击 3 倍反弹给出手者）、游击（集结点本拍移动时普攻间隔 ×0.7，停住 ×1.2）。
+  - 界面：battle_flow.gd 新增“tree”层（open_tree、tree_tap、tree_reset、tree_model），成长面板天赋区换成三张枝卡、右下按钮换成“天赋树 · n 点”；battle_view.gd 画天赋树（三列六行、连线、已点亮 / 可点 / 点数不够 / 被挡住四种样子、大天赋双边框）、游击加速时集结圈外的金圈；battle_fx.gd 反震火花与“反震”字。ui.json 加 grow_branches、grow_tree、tree_* 布局与文字，去掉 grow_talents、grow_reset 与旧天赋文字。
+  - 测试：新增 game/tests/talent_tree.gd 与 talent_writer.gd（真实 SIGKILL 子进程）；k06b_growth.gd 去掉旧天赋用例，账目核对、锻造、20 次连打改用天赋树；tools/verify.py 新增 test_talent_tree 与天赋树布局检查；tools/check.py 与 .github/workflows/cardigan-check.yml 的 test 步加上 talent_tree。
+  - 文档：docs/03 天赋表换成天赋树并写实现说明，docs/07 记 schema 4，DECISIONS 记 10 条 C-34。
+- **已跑命令与结果**（mac-mini，macOS arm64，`GODOT_BIN=/opt/godot-4.8/Godot.app/Contents/MacOS/Godot`，4.8.stable）：
+  - `"$GODOT_BIN" --headless --path game --script res://tests/talent_tree.gd`：TALENT_TREE failures=0。首轮 4 项失败并已修：一处测试把等级写错；“游击”起初按集结点离手指的距离判断，慢拖时集结点贴着手指算成“停住”，绕圈脚本反而攻击更少，改为按集结点本拍移动距离判断后通过。TALENT_KILL：6 次 SIGKILL，各子目录都打开成“未提交 / 初始 / 已点亮 / 已重置”之一，杀在提交中途留下 .tmp 的 2 次也一样。
+  - 脚本 1-1（合入 KES-C-30 新玩法后重跑；等级 20、各点满一枝 10 点；“走位”用 tests/lib/scripted_finger.gd 躲红圈、走向最近的怪，“停驻”每 2 秒只走 0.5 秒其余松手）：走位无天赋 27.10 秒胜 270/300；进攻（殉爆）20.83 秒胜 293/300，44 次爆炸、爆炸伤害 645；守备（反震）26.52 秒胜 368/375，反震伤害 211；技艺 24.75 秒胜。只点游击时普攻频率走位 ×1.12、停驻 ×1.00。停驻无天赋 48.40 秒胜，进攻 28.48 秒胜（爆炸伤害 1058）。脚本手指不代表真人，难度留给 KES-C-39。
+  - `"$GODOT_BIN" --headless --path game --script res://tests/k06b_growth.gd`：K06B_GROWTH failures=0（20 次连打途中点亮技艺枝，账目逐次对齐）。
+  - `python3 tools/verify.py`：19 项 OK。`python3 tools/check.py`：退出码 0，KESTREL BASELINE PASS（含 k06a_save、tour_record 与三平台导出包探针）。
+- **合入基线 36f83833（KES-C-35 正式酒馆）**：冲突在 STATUS.md、profile.gd（文件头说明、SCHEMA 常量）、battle_flow.gd（文件头说明）、tools/check.py（测试列表），两边都保留；schema 升为 4，C-35 的招募券与 tavern 小节随 3 → 4 迁移原样带过（talent_tree.gd 新增用例）。talent_tree.gd 的测试目录改为按进程号分开，同机并发运行不互相覆盖。合入后 `python3 tools/check.py` 退出码 0，KESTREL BASELINE PASS（含 K07B_RECRUIT、TALENT_TREE、K06B_GROWTH）。
+- **合入基线 77c8d6b8（KES-C-38 ElevenLabs 音效）**：只有 STATUS.md、DECISIONS.md 两边各自追加的行冲突，两边都保留；代码无冲突。
+- **合入基线 d4923c88（KES-C-30 玩法改正、KES-C-42 开源许可）**：冲突在检查工作流、check.py、verify.py（测试列表与关卡断言，两边保留）、progression.json（保留天赋树，加上 C-30 的 defeat_gold）、STATUS.md、DECISIONS.md。C-30 把波次改成击杀里程碑，救援、赏金按里程碑结算，代码无需改。新玩法下怪按网格刷新（同排间距 120），殉爆半径 80 一个邻居都炸不到（44 次爆炸、伤害 0），改为 150（DECISIONS 记一条）；talent_tree.gd 的打法脚本改用走位手指，测试用的空场关掉自动刷新。合入后 `python3 tools/check.py` 退出码 0。
+- **仍待验证**：天赋树与成长面板的画面只做了无窗口绘制（不报错），本机没有图形会话，未截图目视；手感、数值平衡、大天赋在 KES-C-30 新玩法下的表现待 KES-C-39 调；KES-C-33（装备合成）也会动存档版本与精炼天赋，合并时需对齐。
+- **下一步**：KES-C-30 合入后，在新玩法下复跑 talent_tree 的打法脚本；KES-C-39 按成长节奏调格价、点数与大天赋数值。
+
+### 2026-12-21 / C-30 / 玩法改正：怪不动、持续刷新、手指圈即攻击范围、战后发金币（KES-C-30）
+
+- **改动**：battle_sim.gd 新增 field 模式（关卡带 field 与 goal 即启用）：敌人永不移动，突袭兵原地沿红线突刺，近战怪只打贴身英雄，弓手与首领原地放红色预警；开局 initial 只、之后每 respawn_sec 补 1 只直到 cap，出生点为 36 个网格点中离集结点 ≥230、离英雄 ≥100、离其他怪 ≥70 的下一个空位；胜负为击杀数（1-1 45、1-2 50）或打死首领（1-3，本关 2400 生命），限时 60／75／90 秒；“波”改为击杀里程碑（发波奖、掉落、救援回血、第 2 个后二选一），没有“下一波”。金币：击杀 2、里程碑 15、胜利 50，超时或全队倒下另发 10（主动退出不发）；结算页“本局获得 金币 +n（共 m）”，结算即存档。用时星按关卡 star_time（45／60／70 秒）。顶栏写“击杀 n/45”或“首领 xx%”。battle.json 三关改写，旧波次表移到 game/tests/fixtures/wave_stages.json（tests/lib/wave_content.gd 换入），机制测试与 k04 回放仍在旧波次上跑、数字不变；实打流程测试（k03b_autoplay、k03b_ui 顶栏、k03d_av、k04_team 画面、k05_runs、tour_record）改到新关卡；新增 game/tests/c30_field.gd。docs/01、02、03 与 DECISIONS 同步。数值取值见 DECISIONS C-30。
+- **已跑命令与结果**（cardigan-ci，Godot 4.8 stable）：`python3 tools/verify.py` 18 项通过；`python3 tools/test_record_tour.py` 通过；全部 Godot 测试逐个无窗口运行，failures=0（含新 c30_field）。c30_field 脚本对局（脚本手指不代表真人）：站着不动 1-1 超时负（0 杀，金币 10）、1-2 被弓手打空负（54.7 秒，金币 10）、1-3 超时负（金币 10）；走位 1-1 28.4 秒胜（300/300，185 金币）、1-2 40.4 秒胜（297/300，195 金币）、1-3 37.7 秒胜（210/300，首领死）；每帧核对敌人位置不变、场上非首领怪始终 ≥1、新刷的怪不在集结圈清空半径内、英雄目标都在圈内（R+16）；同输入同结果；金币入账后新开流程（模拟重启）仍在，失败的 10 金币也入账。k03b_autoplay 用合成触摸实打：1-1 30.1 秒胜 185 金币、站着不动超时 10 金币、1-2 41.4 秒胜 195 金币、站着不动被弓手打败、1-3 27.6 秒胜（铆钉试炼击破 1 次）。k05_runs：站着不动 0/4、两种走位各 12/12 通关。
+- **录屏**：`python3 tools/record_tour.py --machine cardigan-ci` 在 cardigan-ci 的 Xvfb 虚拟屏幕（llvmpipe 软件渲染，非实体屏幕）录出无声 mp4，720×1280，片头与底条标“非实体屏幕”，字幕写明“怪原地不动、打掉就刷新，手指圈即攻击范围”和每关结算金币；上传到 KES-C-30。
+- **仍待验证**：实体屏幕与真机手感、真人难度（脚本手指偏强，1-3 首领偏弱）；数值只求“最薄可玩”，留给 KES-C-31（首领机制）、KES-C-39（难度调优）。
+- **合入基线**：合入 main 36f8383（含 KES-C-35 正式酒馆），解冲突：battle_flow.gd 结算模型同时保留 end_gold 与 tickets；tools/check.py 同时跑 k07b_recruit 与 c30_field，.github/workflows/cardigan-check.yml 补上 c30_field；STATUS 两条续作记录都保留。k07b_recruit 的速胜捷径改为 40 秒（1-1 用时星现为 45 秒），其余不变；导出包探针打 1-1 胜利的那一局超过 45 秒，所以包内招募券为 15（无用时星），探针不断言该数。合入后 `python3 tools/check.py` 退出码 0。
+- **再合入基线**：合入 main 77c8d6b（含 KES-C-38 ElevenLabs 音效），解冲突：k03d_av.gd 战斗提示音用例同时用旧波次内容与 tones_cfg()；STATUS、DECISIONS 两边都保留。另按审核 V-82 建议把场上关卡二选一标题改为“击杀 30 · 二选一”。合入后 `python3 tools/check.py` 退出码 0。
+- **下一步**：KES-C-31 首领技能与阶段、KES-C-32 局内升级（取代里程碑二选一）。
+### 2026-12-21 / C-38 / ElevenLabs 音效真实生成、入库与接入（KES-C-38，续）
+
+- **启动**：游戏照常 `godot --path game`。重新装原件：`python3 tools/elevenlabs.py install`；核对：`python3 tools/elevenlabs.py verify`、`report`；带声音录屏：`python3 tools/record_tour.py --audio --out build/tour/kestrel-tour-audio.mp4`（Linux + Xvfb）。
+- **前置**：H-15 由张良放好密钥。复用所有者在 sensen-godot 开的 Starter 账号：每月 40,000 额度，本月开工前已用 12,788，不允许超额。读 /v1/user/subscription 得月费 6.59 美元（next_invoice），写入 art/elevenlabs.json 的 plan；本卡另设 max_credits 12,000，给 sensen 留余量。
+- **已跑命令与结果**（cardigan-ci，`GODOT_BIN=/opt/godot-4.8/godot`，4.8.stable.official.6b1d9928d）：
+  - 先单独 `python3 tools/elevenlabs.py run --cue hit --live --takes 1` 实测：5 额度（character-cost 头），0.55 秒，峰值 −0.03 dBFS，账户计数当时没变（滞后）。据此把音效预留从最少 200 降到 50（每秒 40 不变），音乐预留为每分钟 8,000；没有响应头且计数没动的调用按预留上限记账。
+  - `python3 tools/elevenlabs.py run --live`：其余 19 个音效和背景乐全部一次通过（共 21 次生成调用，0 次失败，0 次退回）。音效 5～30 额度一个，合计 294 额度；背景乐 60.03 秒，没有响应头、计数没动，按 8,000 额度记账。账本合计 1.366435 美元（上限 15 美元）。生成后账户计数 13,072（+284，背景乐的扣费还没显示）。
+  - `python3 tools/elevenlabs.py install`：21 个原件装进 game/assets/audio/sfx 与 music（keep 导入），写 game/data/audio_clips.json；`verify` ok（21 个原件、哈希、账本、LICENSE.md 一致）。仓库与临时目录里用密钥文件内容做 `grep -rlF`：无命中。
+  - `python3 tools/test_elevenlabs.py` 19 项 OK；`python3 tools/test_record_tour.py` OK；`python3 tools/verify.py` OK；k03d_av K03D_AV failures=0、clips=21、silent 为空；`python3 tools/check.py` 退出码 0，KESTREL BASELINE PASS，三个预设 EXPORT_PACK clips=21。
+  - `python3 tools/record_tour.py --audio --out build/tour/kestrel-tour-audio.mp4`：退出码 0，98.63 秒，720×1280，H.264 + AAC，14,980,713 字节；三局胜利与 C-28 相同。音轨每 2 秒 RMS：开场 0 秒静音，之后 −16～−34 dB，全程有声，结束时静音。虚拟屏幕、软件渲染，非实体屏幕；录屏上传到 KES-C-38。
+- **仍待验证**：声音没有人试听过（Agent 不能听），响度、音色、背景乐循环接缝都要所有者试听；不满意的单个音可用 `run --cue <id> --live` 加 `accept` 重出。升级三选一、强化进化、首领三种技能要等 KES-C-31、C-32 发出同名事件才会响。真机声音未测。
+- **审核建议跟进**（V-80、V-81，均通过、无必改项）：生成请求超时不自动重发并按计数差或预留上限记账；调用后查不到账户计数时照样记账并保存音频；每条记录写 http_attempts；报错先脱敏再截断；新增 `adjust` 更正命令。账户计数 13,832（+1,044）后，背景乐用 adjust 从 8,000 改按 750 额度记，账本合计 0.171997 美元。test_elevenlabs.py 23 项 OK。
+- **合入基线**：合入 main 36f8383（KES-C-35 正式酒馆），STATUS.md 两段续作记录都保留；正式酒馆抽到 SSR 或 UR 时改放 gacha_rare（sfx.json rare_tiers），k03d_av 加对应测试。
+- **下一步**：交审；所有者试听后按反馈重出个别音。
+
+### 2026-12-21 / C-38 / ElevenLabs 音效：不花钱的接入准备（KES-C-38，未真实调用）
+
+- **启动**：`python3 tools/elevenlabs.py plan` 看调用清单与额度估算（不联网）；所有者放好密钥并在 art/elevenlabs.json 填上套餐价格后，在 cardigan-ci 上 `python3 tools/elevenlabs.py run --live` 生成、`python3 tools/elevenlabs.py install` 装进游戏、`python3 tools/elevenlabs.py verify` / `report` 核对。
+- **改动**：
+  - 新增 art/elevenlabs.json（20 个音效提示词与时长、1 段 60 秒战斗背景乐、模型、输出格式、预算 15 美元、预留额度、验收阈值）与 tools/elevenlabs.py（plan / run / accept / install / verify / report / apicheck）。密钥只从文件读，只进 xi-api-key 请求头；每次尝试写 art/source/elevenlabs/ledger.json；超预算或超套餐额度前停下；首次收件写 LICENSE.md。
+  - game/data/sfx.json schema 2 与新文件 game/data/audio_clips.json（目前为空）；src/ui/sfx.gd 优先放原件（MP3、keep 导入、核对哈希），否则退回合成音；按单位对应首领事件；界面音与背景乐接口。battle_view.gd 接上按钮点击、选卡、抽卡、结算金币与背景乐（随暂停面板“音效”开关）。
+  - k03d_av.gd 增加原件、回退、首领事件、界面音与背景乐测试（用 game/tests/fixtures/tone.mp3，ffmpeg 生成的 0.37 秒正弦音）；export_pack_probe.gd 核对包内原件哈希与解码；verify.py test_sfx 核对每个提示音都在生成清单里；新增 tools/test_elevenlabs.py（17 项，假传输）；check.py 与工作流 test 步运行它和 `install --check`。docs/05、06、DECISIONS（5 条 C-38）同步。
+- **已跑命令与结果**（cardigan-ci，`GODOT_BIN=/opt/godot-4.8/godot`，4.8.stable.official.6b1d9928d）：
+  - `python3 tools/elevenlabs.py apicheck` 的检查逻辑对 2026-12-21 下载的公开接口说明（SHA-256 1308427a…）通过：两个端点、output_format、请求字段、模型名、character-cost 响应头、/v1/user/subscription 都在。
+  - `python3 tools/elevenlabs.py plan`：21 次调用（最多 42 次），预留 16,000～32,000 额度，套餐价格未知所以美元估算为空。
+  - `python3 tools/test_elevenlabs.py` 17 项 OK；`python3 tools/verify.py` 18 项 OK；`"$GODOT_BIN" --headless --path game --script res://tests/k03d_av.gd` K03D_AV failures=0（clips=0，无原件的 15 个提示音列为 silent）；`python3 tools/check.py` 退出码 0，KESTREL BASELINE PASS，三个预设 EXPORT_PACK clips=0。
+- **仍待验证**：真实生成、花费、原件入库与授权说明都等 H-15；游戏里还听不到新音效。声音未试听（Agent 无法试听），手感未测。升级三选一、强化进化、首领技能、稀有抽卡的事件要等 KES-C-31、C-32、C-35 发出。
+- **下一步**：拿到密钥与套餐价格后真实生成、入库、安装，再交付。
 
 ### 2026-12-21 / K07b / 正式酒馆：招募券靠打关获得（KES-C-35）
 

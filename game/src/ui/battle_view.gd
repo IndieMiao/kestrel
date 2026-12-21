@@ -8,8 +8,13 @@ extends Node2D
 # K05b: the 1-3 ogre (rivet trial ring, stun), blue rivet zones, the whole-field timeout
 # warning, a boss HP bar, stage stars on the result panel and the campaign map overlay.
 # K03d: plays synthesized cues (src/ui/sfx.gd) on a small pool of AudioStreamPlayers.
+# KES-C-38: recorded clips where there are any, UI cues (button click, choice pick, tavern
+# draw, result gold) and the looping battle track on its own player; the pause panel's
+# sound switch silences all of it.
 # K08a: heroes draw as packed eight-direction sprites (src/ui/hero_sprites.gd) with the foot
 # pivot on the sim foot point; a hero without a loadable set keeps its placeholder.
+# KES-C-34: the talent tree overlay; with the skirmish capstone the rally circle gets an
+# outer gold ring while the rally point travels (the faster attacks are on).
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const BattleFx = preload("res://src/ui/battle_fx.gd")
 const Shapes = preload("res://src/ui/shapes.gd")
@@ -42,9 +47,12 @@ var font: Font
 var sfx
 var sprites
 var voices: Array = []         # AudioStreamPlayer pool, round robin
+var music_player: AudioStreamPlayer
+var music_wanted := false      # the battle track should be playing (sound on, in a battle)
 # The headless Dummy driver never mixes, so started playbacks would leak at exit; there the
-# voices only get their streams.
-var audible: bool = AudioServer.get_driver_name() != "Dummy"
+# voices only get their streams. Movie Maker (--write-movie) also runs on the Dummy driver but
+# mixes every frame into the recording, so there the voices do play (KES-C-38).
+var audible: bool = AudioServer.get_driver_name() != "Dummy" or Engine.get_write_movie_path() != ""
 var manual := false            # headless tests call tick() themselves
 var settings_path: String = BattleFlow.SETTINGS_PATH   # tests point this elsewhere before _ready
 var save_dir: String = BattleFlow.SAVE_DIR             # K06a profile folder; "" keeps it in memory
@@ -70,6 +78,10 @@ func _ready():
         v.volume_db = float(sfx.cfg.volume_db)
         add_child(v)
         voices.append(v)
+    music_player = AudioStreamPlayer.new()
+    music_player.volume_db = float(sfx.cfg.get("music_volume_db", -14))
+    music_player.stream = sfx.music("battle")
+    add_child(music_player)
     font = UiFont.make(flow.ui.font_names, flow.ui.font_file)
     get_tree().quit_on_go_back = false
 
@@ -124,25 +136,72 @@ func press(p: Vector2, id: int) -> String:
     if what == "sfx" and not flow.sfx_on:
         for v in voices:
             v.stop()
-    _cue([])
+    var ui: Array = []
+    var action := ui_action(what)
+    if action == "draw" and draw_is_rare(flow.tavern):
+        action = "draw_rare"
+    if action != "":
+        sfx.enabled = flow.sfx_on
+        var cue: String = sfx.ui_cue(action, flow.sim.tick_count)
+        if cue != "":
+            ui.append(cue)
+    _cue([], ui)
     return what
+
+# KES-C-38: the UI cue a handled press raises: "choice" for a wave choice card, "draw" for a
+# tavern pull, "click" for any other button; presses on the field or on nothing are silent.
+const SILENT_PRESSES := ["", "none", "rally", "blocked", "rejected", "empty", "locked"]
+
+# A pull whose best card is in sfx.json rare_tiers (SSR, UR) gets the rare reveal sound.
+func draw_is_rare(tavern) -> bool:
+    if tavern == null or not (tavern.get("order") is Dictionary):
+        return false
+    var items: Array = tavern.order.get("items", [])
+    return items.any(func(it): return str(it.get("tier", "")) in sfx.cfg.get("rare_tiers", []))
+
+static func ui_action(what: String) -> String:
+    if what in SILENT_PRESSES:
+        return ""
+    if what.begins_with("choice:"):
+        return "choice"
+    if what in ["tavern:single", "tavern:multi"]:
+        return "draw"
+    return "click"
 
 # ---- sound ----
 
-func _cue(ev: Array):
+func _cue(ev: Array, extra: Array = []):
     sfx.enabled = flow.sfx_on
-    var ids: Array = sfx.cues(ev)
+    var ids: Array = sfx.cues(ev) + extra
     if flow.overlay == "result" and _result_cued != flow.runs:
         _result_cued = flow.runs
-        var r: String = sfx.result_cue(str(flow.result_model().outcome), flow.sim.tick_count)
+        var res: Dictionary = flow.result_model()
+        var r: String = sfx.result_cue(str(res.outcome), flow.sim.tick_count)
         if r != "":
             ids.append(r)
+        if int(res.get("gold", 0)) > 0:
+            var g: String = sfx.ui_cue("gold", flow.sim.tick_count)
+            if g != "":
+                ids.append(g)
+    _music()
     for id in ids:
         var v: AudioStreamPlayer = voices[_voice]
         _voice = (_voice + 1) % voices.size()
         v.stream = sfx.stream(id)
+        # Recorded clips peak near full scale, the K03d tones near -8 dBFS: clip_volume_db evens them out.
+        v.volume_db = float(sfx.cfg.volume_db) + (float(sfx.cfg.get("clip_volume_db", 0)) if v.stream is AudioStreamMP3 else 0.0)
         if audible:
             v.play()
+
+# The battle track loops while sound is on and a battle is running or paused.
+func _music():
+    music_wanted = flow.sfx_on and music_player.stream != null and flow.overlay in ["", "pause", "confirm", "choice"]
+    if not audible:
+        return
+    if music_wanted and not music_player.playing:
+        music_player.play()
+    elif not music_wanted and music_player.playing:
+        music_player.stop()
 
 func _notification(what):
     if flow == null:
@@ -249,6 +308,8 @@ func _layer_rally_circle():
     for k in range(4):
         var d := Vector2.RIGHT.rotated(k * PI * 0.5)
         draw_line(d * (r - 12), d * (r + 12), Color(C_MINT, dim), 4)
+    if not sim.mods.get("moving", {}).is_empty() and sim.rally_moving():
+        draw_arc(Vector2.ZERO, r + 10, 0, TAU, 96, Color("f2c84b"), 3, true)
     draw_set_transform(Vector2.ZERO)
     if flow.input.pointer != RallyInput.NONE:
         if sim.goal.distance_to(sim.center) > sim.cfg.goal_line_min:
@@ -445,7 +506,7 @@ func _draw_mob(m: Dictionary, alpha: float):
                     draw_colored_polygon(Shapes.star(b + Vector2(cos(a) * 30, -44 + sin(a) * 8), 9), C_STAR)
             var bar_o := Rect2(b + Vector2(-30, -52), Vector2(60, 7))
             draw_rect(bar_o, Color(0, 0, 0, 0.6 * alpha))
-            draw_rect(Rect2(bar_o.position, Vector2(60 * clampf(float(m.hp) / float(sim.bcfg.units[m.unit].hp), 0.0, 1.0), 7)),
+            draw_rect(Rect2(bar_o.position, Vector2(60 * clampf(float(m.hp) / float(m.get("max_hp", sim.bcfg.units[m.unit].hp)), 0.0, 1.0), 7)),
                 Color(1, 0.35, 0.3, alpha))
             return
         "archer":
@@ -461,7 +522,7 @@ func _draw_mob(m: Dictionary, alpha: float):
             draw_circle(b, 14, Color(1, 1, 1, alpha) if flash else Color(0.62, 0.77, 0.23, alpha))
             draw_line(b + Vector2(10, -2), b + Vector2(22, -14), Color(0.85, 0.85, 0.9, alpha), 3)
     var u: Dictionary = sim.bcfg.units[m.unit]
-    var frac := clampf(float(m.hp) / float(u.hp), 0.0, 1.0)
+    var frac := clampf(float(m.hp) / float(m.get("max_hp", u.hp)), 0.0, 1.0)
     var bar := Rect2(b + Vector2(-18, -32), Vector2(36, 5))
     draw_rect(bar, Color(0, 0, 0, 0.6 * alpha))
     draw_rect(Rect2(bar.position, Vector2(36 * frac, 5)), Color(1, 0.35, 0.3, alpha))
@@ -618,7 +679,7 @@ func _boss_bar():
             col = C_RIVET
         elif m.stun > 0:
             col = C_STAR
-        draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(float(m.hp) / float(u.hp), 0.0, 1.0), r.size.y)), col)
+        draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(float(m.hp) / float(m.get("max_hp", u.hp)), 0.0, 1.0), r.size.y)), col)
         if u.has("aftershock"):
             draw_rect(Rect2(r.position.x + r.size.x * float(u.aftershock.below) - 1, r.position.y, 2, r.size.y),
                 Color(1, 1, 1, 0.6))
@@ -691,7 +752,7 @@ func _layer_overlay():
             draw_rect(r, C_PANEL)
             draw_rect(r, C_BTN_EDGE, false, 3)
             center_label(Rect2(r.position + Vector2(0, 30), Vector2(r.size.x, 80)),
-                flow.text("choice_title") % int(flow.sim.bcfg.wave_choice.after_wave), 32, Color("ffc865"))
+                flow.choice_title(), 32, Color("ffc865"))
             for o in flow.choice_model():
                 var cr: Rect2 = BattleFlow.rect(flow.ui.layout.choice_cards[o.id])
                 draw_rect(cr, C_BTN)
@@ -710,6 +771,8 @@ func _layer_overlay():
             _grow_panel()
         "workshop":
             _workshop_panel()
+        "tree":
+            _tree_panel()
         "tavern":
             _tavern_panel()
         "notice":
@@ -736,7 +799,9 @@ func _result_panel():
     center_label(Rect2(x, y + 110, r.size.x, 40), "%s · %s" % [m.stage_label, m.reason_text], 26, Color("cfe3f5"))
     var mins := floori(m.time / 60.0)
     var t := "%d:%04.1f" % [mins, m.time - mins * 60]
-    center_label(Rect2(x, y + 155, r.size.x, 40), flow.text("stats") % [t, m.hp, m.kills, m.total], 24)
+    var stats: String = flow.text("stats") % [t, m.hp, m.kills, m.total] if m.total > 0 \
+        else flow.text("stats_boss") % [t, m.hp, m.kills]
+    center_label(Rect2(x, y + 155, r.size.x, 40), stats, 24)
     draw_line(Vector2(x + 40, y + 210), Vector2(x + r.size.x - 40, y + 210), Color("33506d"), 2)
     # K05b: this run's three stars; an item only held from an earlier run stays dim gold.
     var L: Dictionary = flow.ui.layout
@@ -751,7 +816,7 @@ func _result_panel():
     center_label(Rect2(x, sy + 80, r.size.x, 36), flow.text("best") % m.best_count, 22, Color("cfe3f5"))
     draw_line(Vector2(x + 40, y + 375), Vector2(x + r.size.x - 40, y + 375), Color("33506d"), 2)
     center_label(Rect2(x, y + 385, r.size.x, 40), flow.text("reward"), 28, Color("7bead3"))
-    var lines: Array = [flow.text("gold") % m.gold]
+    var lines: Array = [flow.text("gold") % m.gold + flow.text("gold_total") % m.coins_total]
     if m.xp > 0:
         lines[0] += " · " + flow.text("xp") % m.xp
     if m.first_clear_name != "":
@@ -906,8 +971,8 @@ func _prepare_panel():
 
 # K06b growth screen: level / XP / coins / scrap, the battle stats the loadout gives, the
 # three slots (tap to take off), seven gear cards (tap to equip, take off or forge), the
-# description of the last tapped item, nine talents (tap for the next rank), the last
-# result or rejection, back / level up / reset talents.
+# description of the last tapped item, three talent branch cards (tap to open the tree),
+# the last result or rejection, back / level up / talent tree.
 func _grow_panel():
     var m: Dictionary = flow.grow_model()
     var L: Dictionary = flow.ui.layout
@@ -941,23 +1006,25 @@ func _grow_panel():
     if m.detail != "":
         draw_multiline_string(font, BattleFlow.rect(L.grow_detail).position + Vector2(0, 22), m.detail,
             HORIZONTAL_ALIGNMENT_LEFT, BattleFlow.rect(L.grow_detail).size.x, 20, 3, Color("cfe3f5"))
-    for i in range(m.talents.size()):
-        var t: Dictionary = m.talents[i]
-        var r: Rect2 = BattleFlow.rect(L.grow_talents[i])
-        draw_rect(r, Color("1c3652") if t.rank > 0 else Color("172a3f"))
-        draw_rect(r, Color("9ff5ff") if t.focus else C_BTN_EDGE, false, 3 if t.focus else 2)
-        center_label(Rect2(r.position + Vector2(0, 8), Vector2(r.size.x, 34)), "%s %d/%d" % [t.name, t.rank, t.max], 24)
-        for k in range(t.max):
-            draw_circle(r.position + Vector2(r.size.x * 0.5 + (k - 1) * 26, 52), 8,
-                Color("ffd166") if k < t.rank else Color("2d3f52"))
-        center_label(Rect2(r.position + Vector2(0, 62), Vector2(r.size.x, 30)), t.cost_text, 20,
-            Color("ffd166") if t.cost >= 0 else Color("8aa2b8"))
+    for i in range(m.branches.size()):
+        var b: Dictionary = m.branches[i]
+        var r: Rect2 = BattleFlow.rect(L.grow_branches[i])
+        draw_rect(r, Color("1c3652") if b.lit > 0 else Color("172a3f"))
+        draw_rect(r, C_BTN_EDGE, false, 2)
+        center_label(Rect2(r.position + Vector2(0, 14), Vector2(r.size.x, 40)), b.name, 30, Color("ffc865"))
+        for k in range(b.size):
+            var c := r.position + Vector2(r.size.x * 0.5, 84 + k * 28)
+            if k > 0:
+                draw_line(c - Vector2(0, 20), c - Vector2(0, 8), Color("ffd166") if k < b.lit else Color("2d3f52"), 3)
+            draw_circle(c, 11 if k == b.size - 1 else 8, Color("ffd166") if k < b.lit else Color("2d3f52"))
+        center_label(Rect2(r.position + Vector2(0, 240), Vector2(r.size.x, 28)), b.line, 20)
+        center_label(Rect2(r.position + Vector2(0, 268), Vector2(r.size.x, 28)), b.next_line, 18, Color("7bead3"))
     if m.notice != "":
         center_label(BattleFlow.rect(L.grow_notice), m.notice, 24, Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
     button(BattleFlow.rect(L.grow_back), flow.text("back"), 30)
     button(BattleFlow.rect(L.grow_level), m.level_text, 24, Color("2f6a3f") if m.can_level else C_BTN)
-    button(BattleFlow.rect(L.grow_reset), flow.text("grow_reset"), 26)
     button(BattleFlow.rect(L.grow_ws), flow.text("workshop"), 28)
+    button(BattleFlow.rect(L.grow_tree), m.tree_text, 24, Color("2f6a3f") if m.points > 0 else C_BTN)
 
 # C-33 quality colours (ui.json quality_colors, white .. gold).
 func quality_color(q: int) -> Color:
@@ -994,3 +1061,49 @@ func _workshop_panel():
     button(BattleFlow.rect(L.ws_back), flow.text("back"), 30)
     button(BattleFlow.rect(L.ws_merge), m.merge_text, 26, Color("2f6a3f") if m.can_merge else C_BTN)
     button(BattleFlow.rect(L.ws_dismantle), m.dismantle_text, 24)
+
+# KES-C-34 talent tree: free / total points, three branch columns of six nodes linked top
+# to bottom (gold link once both ends are lit), each node lit (gold), open (mint edge),
+# short of points (orange cost) or behind a dark node (grey); capstones have a double edge.
+# Below: the tapped node's description, the last result or rejection, back / reset.
+func _tree_panel():
+    var m: Dictionary = flow.tree_model()
+    var L: Dictionary = flow.ui.layout
+    draw_rect(Rect2(0, 0, 720, 1280), C_PANEL)
+    center_label(BattleFlow.rect(L.tree_title), flow.text("tree_title"), 40, Color("ffc865"))
+    center_label(BattleFlow.rect(L.tree_info), m.info, 26, Color("ffd166"))
+    for i in range(m.heads.size()):
+        var h: Dictionary = m.heads[i]
+        center_label(BattleFlow.rect(L.tree_heads[i]), "%s %d/%d" % [h.name, h.lit, h.size], 26, Color("7bead3"))
+    for i in range(m.nodes.size()):
+        var n: Dictionary = m.nodes[i]
+        var r: Rect2 = BattleFlow.rect(L.tree_nodes[i])
+        if n.tier > 0:
+            var top := r.position + Vector2(r.size.x * 0.5, 0)
+            var gap: float = r.position.y - BattleFlow.rect(L.tree_nodes[i - 1]).end.y
+            draw_line(top - Vector2(0, gap), top, Color("ffd166") if n.lit else (C_MINT if n.prev_lit else Color("2d3f52")), 4)
+        var fill := Color("4a3a12") if n.lit else (Color("1c3652") if n.state != "locked" else Color("172a3f"))
+        draw_rect(r, fill)
+        var edge := Color("f2c84b") if n.lit else (C_MINT if n.state == "open" else C_BTN_EDGE)
+        if n.focus:
+            edge = Color("9ff5ff")
+        draw_rect(r, edge, false, 4 if n.focus or n.state == "open" else 2)
+        if n.capstone:
+            draw_rect(r.grow(-6), edge, false, 2)
+            center_label(Rect2(r.position + Vector2(0, 8), Vector2(r.size.x, 24)), flow.text("tree_cap"), 18, Color("ffc865"))
+        center_label(Rect2(r.position + Vector2(0, 30), Vector2(r.size.x, 40)), n.name, 28,
+            Color.WHITE if n.state != "locked" else Color("8aa2b8"))
+        var col := Color("ffd166")
+        match n.state:
+            "short":
+                col = Color("ff9c8a")
+            "locked":
+                col = Color("8aa2b8")
+        center_label(Rect2(r.position + Vector2(0, 68), Vector2(r.size.x, 30)), n.status, 20, col)
+    if m.detail != "":
+        draw_multiline_string(font, BattleFlow.rect(L.tree_detail).position + Vector2(0, 24), m.detail,
+            HORIZONTAL_ALIGNMENT_LEFT, BattleFlow.rect(L.tree_detail).size.x, 22, 3, Color("cfe3f5"))
+    if m.notice != "":
+        center_label(BattleFlow.rect(L.tree_notice), m.notice, 24, Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
+    button(BattleFlow.rect(L.tree_back), flow.text("back"), 30)
+    button(BattleFlow.rect(L.tree_reset), m.reset_text, 26, C_BTN)

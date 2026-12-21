@@ -91,7 +91,7 @@ func flow(dir: String):
     return BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
 
 # Shortcut win (as k06a_save.gd): hp and time decide the hp / time stars.
-func win(f, hp := 300, ticks := 3000):
+func win(f, hp := 300, ticks := 2400):   # 40 s: inside the 1-1 time star (45 s, KES-C-30)
     f.sim.team_hp = hp
     f.sim.tick_count = ticks
     f.sim._finish("victory", "clear")

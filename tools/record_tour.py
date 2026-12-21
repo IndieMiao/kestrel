@@ -1,4 +1,4 @@
-"""KES-C-28: record the 0.1.0 tour (1-1, a pre-battle team change, 1-2, 1-3) on a virtual screen.
+"""KES-C-28: record the tour (1-1, a pre-battle team change, 1-2, 1-3) on a virtual screen; KES-C-30 field gameplay.
 
     python3 tools/record_tour.py                 # -> build/tour/kestrel-tour.mp4 and a JSON report
     python3 tools/record_tour.py --check         # preflight only, list what this machine is missing
@@ -21,7 +21,7 @@ SCRIPT='res://tests/tour_record.gd'
 SIZE=(720,1280)          # project viewport (game/project.godot)
 XVFB_SCREEN='1080x1920x24'   # roomier than the window so it is never clamped
 HZ=60                    # sim ticks per second; fps must divide it
-DURATION=(60.0,150.0)    # sane length of the tour, seconds
+DURATION=(60.0,240.0)    # sane length of the tour, seconds (KES-C-30 field stages run longer)
 DEFAULT_OUT=root/'build'/'tour'/'kestrel-tour.mp4'
 
 def find_godot():
@@ -98,19 +98,25 @@ def pick_encoder(run=subprocess.run):
         return ['-c:v','libx264','-preset','medium','-crf','20','-pix_fmt','yuv420p']
     return ['-c:v','mpeg4','-q:v','3','-pix_fmt','yuv420p']
 
-def encode_cmd(src,out,encoder):
-    return ['ffmpeg','-hide_banner','-loglevel','error','-y','-i',str(src),'-an',*encoder,'-movflags','+faststart',str(out)]
+def encode_cmd(src,out,encoder,audio=False):
+    # KES-C-38: --audio keeps the game's own mix (AAC) for listening to the recorded sounds; default stays silent.
+    sound=['-c:a','aac','-b:a','128k'] if audio else ['-an']
+    return ['ffmpeg','-hide_banner','-loglevel','error','-y','-i',str(src),*sound,*encoder,'-movflags','+faststart',str(out)]
 
 def probe(path,run=subprocess.run):
     cp=run(['ffprobe','-v','error','-show_streams','-show_format','-of','json',str(path)],capture_output=True,text=True,check=True)
     return json.loads(cp.stdout)
 
-def check_probe(info,size=SIZE,duration=DURATION):
-    """Video facts from ffprobe JSON; raises unless one video stream of the given size, no audio, sane length."""
+def check_probe(info,size=SIZE,duration=DURATION,audio=False):
+    """Video facts from ffprobe JSON; raises unless one video stream of the given size, sane length, and an audio
+    stream exactly when audio is asked for."""
     streams=info.get('streams',[])
     video=[s for s in streams if s.get('codec_type')=='video']
-    if any(s.get('codec_type')=='audio' for s in streams):
+    has_audio=any(s.get('codec_type')=='audio' for s in streams)
+    if has_audio and not audio:
         raise SystemExit('the mp4 still has an audio stream')
+    if audio and not has_audio:
+        raise SystemExit('the mp4 has no audio stream')
     if len(video)!=1:
         raise SystemExit('expected one video stream, got %d'%len(video))
     v=video[0]
@@ -121,7 +127,7 @@ def check_probe(info,size=SIZE,duration=DURATION):
         raise SystemExit('video is %.1f s, expected %g-%g s'%(sec,*duration))
     num,_,den=str(v.get('avg_frame_rate','0/1')).partition('/')
     fps=float(num)/float(den or 1) if float(den or 1) else 0.0
-    return {'width':v['width'],'height':v['height'],'seconds':round(sec,2),'fps':round(fps,2),'codec':v.get('codec_name',''),'audio':False}
+    return {'width':v['width'],'height':v['height'],'seconds':round(sec,2),'fps':round(fps,2),'codec':v.get('codec_name',''),'audio':has_audio}
 
 def sha256(path):
     h=hashlib.sha256()
@@ -136,6 +142,7 @@ def main(argv=None):
     ap.add_argument('--fps',type=int,default=30)
     ap.add_argument('--machine',default=socket.gethostname())
     ap.add_argument('--check',action='store_true',help='preflight only')
+    ap.add_argument('--audio',action='store_true',help='keep the game audio (AAC) instead of a silent mp4')
     a=ap.parse_args(argv)
     fps=check_fps(a.fps)
     godot=find_godot()
@@ -166,8 +173,8 @@ def main(argv=None):
         if not raw or (raw[0].get('width'),raw[0].get('height'))!=SIZE:
             raise SystemExit('Movie Maker recorded %s, expected %dx%d'%(['%sx%s'%(v.get('width'),v.get('height')) for v in raw],*SIZE))
         a.out.parent.mkdir(parents=True,exist_ok=True)
-        subprocess.run(encode_cmd(movie,a.out,pick_encoder()),check=True)
-        facts=check_probe(probe(a.out))
+        subprocess.run(encode_cmd(movie,a.out,pick_encoder(),a.audio),check=True)
+        facts=check_probe(probe(a.out),audio=a.audio)
     finally:
         shutil.rmtree(work,ignore_errors=True)
     report={'ok':True,'out':str(a.out),'bytes':a.out.stat().st_size,'sha256':sha256(a.out),**facts,'commit':commit,

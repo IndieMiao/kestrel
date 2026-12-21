@@ -10,12 +10,27 @@
   ["coil","感应线圈","badge","雷电技能第一段弧光额外跳一次，末段再衰减 25%，无雷电则普攻间隔乘 0.92"]
  ],
  "talents":[
-  ["strike","锋利","普攻 +5%"],["cast","强攻","技能 +5%"],["sunder","破盾","破甲持续 +0.4 秒"],
-  ["vigor","强健","生命上限 +15"],["march","行军","英雄移动速度 +4%"],["rescue","救援","每过一波回复 6 生命，末波除外"],
-  ["purse","赏金","每波额外 3 金币"],["forge","精炼","拆解额外 1 锻材"],["scout","探路","集结半径 +6"]
+  ["strike","锋利","普攻伤害 +10%"],["cast","强攻","技能伤害 +10%"],["sunder","破盾","破甲持续 +0.8 秒"],
+  ["haste","急袭","普攻间隔 ×0.9"],["focus","凝神","主将技能冷却 ×0.88"],
+  ["overkill","殉爆","大天赋：敌人倒下时原地爆炸，半径 150 内造成 24 伤害，爆炸击倒的敌人会接着爆"],
+  ["vigor","强健","生命上限 +30"],["rescue","救援","每过一波回复 12 生命，末波除外"],["bulwark","坚盾","开局获得 30 点护盾"],
+  ["tough","硬朗","队伍受到的伤害 ×0.9"],["hardy","坚韧","生命上限 +45"],
+  ["thorns","反震","大天赋：队伍每次受击，向出手的敌人反弹 3 倍伤害"],
+  ["march","行军","英雄移动速度 +8%"],["scout","探路","集结半径 +12"],["purse","赏金","每波额外 6 金币"],
+  ["forge","精炼","拆解额外 2 锻材"],["swift","疾驰","集结点移动速度 +12%"],
+  ["skirmish","游击","大天赋：集结点移动时普攻间隔 ×0.7，停住时 ×1.2"]
  ],
- "cost_per_rank":[60,120,240],"craft_cost":24,"salvage":6,
- "kill_gold":2,"wave_gold":15,"win_gold":50,"stage_xp":20,"damage_per_level":0.02,"star_damage":[1.0],
+ "talent_tree":{
+  "branches":[["offense","进攻",["strike","cast","sunder","haste","focus","overkill"]],
+   ["defense","守备",["vigor","rescue","bulwark","tough","hardy","thorns"]],
+   ["craft","技艺",["march","scout","purse","forge","swift","skirmish"]]],
+  "costs":[1,1,1,2,2,3],
+  "points_start":1,"points_per_level":1,
+  "migrate_points_per_rank":1,
+  "reset_coins":60
+ },
+ "craft_cost":24,"salvage":6,
+ "kill_gold":2,"wave_gold":15,"win_gold":50,"defeat_gold":10,"stage_xp":20,"damage_per_level":0.02,"star_damage":[1.0],
  "stage_stars":{"hp_ratio":0.5,"time_sec":75},"xp_per_level":100,"max_level":20,
  "gear_drop_per_wave":0.30,"win_random_gear":1,"drop_quality":0,
  "qualities":[["white","白"],["green","绿"],["blue","蓝"],["purple","紫"],["gold","金"]],
@@ -41,14 +56,23 @@
   "boots":{"radius_add":6}
  },
  "talent_fx":{
-  "strike":{"normal_add":0.05},
-  "cast":{"skill_add":0.05},
-  "sunder":{"break_sec":0.4},
-  "vigor":{"hp_add":15},
-  "march":{"speed_add":0.04},
-  "rescue":{"wave_heal":6},
-  "purse":{"wave_gold":3},
-  "forge":{"salvage_add":1},
-  "scout":{"radius_add":6}
+  "strike":{"normal_add":0.10},
+  "cast":{"skill_add":0.10},
+  "sunder":{"break_sec":0.8},
+  "haste":{"interval_mult":0.9},
+  "focus":{"lead_cd_mult":0.88},
+  "overkill":{"kill_blast":{"radius":150,"damage":24}},
+  "vigor":{"hp_add":30},
+  "rescue":{"wave_heal":12},
+  "bulwark":{"start_shield":30},
+  "tough":{"taken_mult":0.9},
+  "hardy":{"hp_add":45},
+  "thorns":{"thorns":{"ratio":3.0}},
+  "march":{"speed_add":0.08},
+  "scout":{"radius_add":12},
+  "purse":{"wave_gold":6},
+  "forge":{"salvage_add":2},
+  "swift":{"anchor_add":0.12},
+  "skirmish":{"moving":{"interval_mult":0.7,"still_mult":1.2,"min_gap":1.0}}
  }
 }

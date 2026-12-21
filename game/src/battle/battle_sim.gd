@@ -15,8 +15,24 @@ extends "res://src/battle/squad_sim.gd"
 # gold and healing, the three badges. Loot rolls on its own random stream (seeded per run
 # and per drop key), so it never changes the fight: each wave clear may drop one normal
 # template, a victory adds win_random_gear more; result().drops lists them in order.
+# KES-C-34 talent tree: the same snapshot carries the opening shield, the damage taken
+# factor and the three capstones: kill_blast (a fallen enemy blasts where it stood, and
+# enemies that blast fells blast in turn), thorns (each hit the team takes sends ratio x
+# that damage back to the enemy that dealt it) and moving (normal attack interval x
+# interval_mult while the rally point travels, x still_mult while it stands).
 # All numbers come from game/data (battle.json, skills.json, progression.json, follow.json,
 # team.json, roster.json factions).
+#
+# KES-C-30 field mode (stage "field" + "goal"): enemies never move. They hold their
+# spawn spot, telegraph only when a hero is in reach (melee hits who stands next to them,
+# archers and the boss throw red-warned strikes from where they stand, runners thrust along
+# their line without moving) and are replaced as they die: initial at the start, then one
+# every respawn_sec while fewer than cap are alive, on grid spots away from the rally
+# circle (clear_radius), so standing still runs dry and the squad has to go hunting. The
+# stage's goal wins it: goal.kills kills, or the goal.boss unit killed. "waves" become kill
+# milestones (field.milestones): each one reached pays wave gold, rolls wave loot, heals
+# with the rescue talent and the second one offers the wave choice. Without "field" the
+# K03 timed waves below still run (mechanics tests build their own enemies that way).
 #
 # Step order (docs/02 "伤害和反馈"): input -> spawn -> rally, enemy and hero movement
 # -> barrel proximity -> timed attacks resolve in one batch -> assists dispatched once
@@ -65,8 +81,19 @@ var xp := 0
 var first_clear_reward := ""
 var clear_since := -1
 var team_hits := {}          # enemy attack_id -> true once it has hurt the team
+var thorn_hits: Array = []    # thorns capstone: hits back at attackers, applied with this tick's hits
+var rally_prev := Vector2.ZERO  # skirmish capstone: rally point at the previous tick
+var rally_moved := false
 var _next_id := 0
 var _next_root := 0
+var field := {}              # KES-C-30 stage "field" (empty: K03 timed waves)
+var goal_cfg := {}           # stage "goal": {kills} or {boss}
+var field_next := 0          # tick of the next respawn
+var field_spawned := 0       # field enemies made so far (picks the next unit in order)
+var field_cursor := 0        # next grid spot to try
+var field_slots: Array = []  # Vector2 spawn spots
+var boss_id := -1
+var boss_dead := false
 
 # content: Content.load_all() dictionary (or empty for the default). stage_id picks the stage.
 # options: gear (Array of equipped gear IDs), gear_q ({id: quality}, C-33), talents ({id: rank}), first_clear (bool),
@@ -113,9 +140,23 @@ func reset():
     team_hp = max_hp
     shield = 0
     timed_shields = []
+    if int(mods.get("start_shield", 0)) > 0:
+        shield = int(mods.start_shield)    # never expires; only damage uses it up
     limit_ticks = roundi(float(stage.limit) * hz)
     waves.clear()
-    for i in range(stage.waves.size()):
+    field = stage.get("field", {})
+    goal_cfg = stage.get("goal", {})
+    field_next = 1
+    field_spawned = 0
+    field_cursor = 0
+    boss_id = -1
+    boss_dead = false
+    field_slots = Content.field_slots(bcfg) if not field.is_empty() else []
+    for i in range(field.get("milestones", []).size()):
+        # Field mode: wave i is the i-th kill milestone (no timed spawn of its own).
+        waves.append({"index": i, "at_tick": 0, "units": {}, "pattern": "field", "src": {}, "spawned": false,
+            "alive": 0, "cleared": false, "kills": int(field.milestones[i]), "has_guard": false})
+    for i in range(stage.get("waves", []).size()):
         var w: Dictionary = stage.waves[i]
         var all_units := Content.wave_units(w)
         waves.append({"index": i, "at_tick": roundi(float(w.at) * hz), "units": all_units,
@@ -153,6 +194,9 @@ func reset():
     first_clear_reward = ""
     clear_since = -1
     team_hits = {}
+    thorn_hits = []
+    rally_prev = center
+    rally_moved = false
     _next_id = 0
     _next_root = 0
 
@@ -229,6 +273,8 @@ func choose(option: String) -> bool:
 # "下一波": field clear for rally_after_sec and the next wave more than next_wave_min_gap
 # away. Later waves keep their relative gaps; the time limit is unchanged.
 func can_call_next_wave() -> bool:
+    if not field.is_empty():
+        return false
     if outcome != "" or choice_pending or not mobs.is_empty() or not pending.is_empty():
         return false
     var w = _next_wave()
@@ -278,13 +324,15 @@ func step():
 # ---- spawning ----
 
 func _spawn():
+    if not field.is_empty():
+        _spawn_field()
     for p in pending.duplicate():
         if tick_count >= p.activate_tick:
             pending.erase(p)
             mobs.append(p.enemy)
             emit("activate", {"target": p.enemy.id, "unit": p.enemy.unit})
     for w in waves:
-        if w.spawned or tick_count < w.at_tick:
+        if w.spawned or tick_count < w.at_tick or w.pattern == "field":
             continue
         w.spawned = true
         emit("wave_start", {"wave": w.index})
@@ -299,9 +347,70 @@ func _spawn():
                 mobs.append(m)
             emit("spawn", {"target": m.id, "unit": m.unit, "wave": w.index, "pos": m.p})
 
+# ---- KES-C-30 field spawning: static enemies kept at a density ----
+
+func _spawn_field():
+    if tick_count == 1:
+        if not waves.is_empty():
+            waves[0].spawned = true
+            emit("wave_start", {"wave": 0})
+        var b: Dictionary = field.get("boss", {})
+        if not b.is_empty():
+            var m := _make_enemy(str(b.unit), pair(b.pos), -1)
+            if b.has("hp"):
+                m.hp = float(b.hp)          # field boss toughness of this stage
+                m.max_hp = m.hp
+            boss_id = m.id
+            mobs.append(m)
+            emit("spawn", {"target": m.id, "unit": m.unit, "wave": -1, "pos": m.p, "boss": true})
+        for k in range(int(field.initial)):
+            if not _field_one():
+                break
+        field_next = tick_count + ticks(float(field.respawn_sec))
+        return
+    if tick_count < field_next:
+        return
+    if _field_alive() < int(field.cap) and _field_one():
+        field_next = tick_count + ticks(float(field.respawn_sec))
+
+func _field_alive() -> int:
+    var n := pending.size()
+    for m in mobs:
+        if m.id != boss_id:
+            n += 1
+    return n
+
+# One enemy on the next free grid spot (scan from the cursor): no enemy within slot_gap,
+# no hero within spawn_safe_dist, the rally point at least clear_radius away. Nothing free
+# this tick: try again next tick.
+func _field_one() -> bool:
+    var rules: Dictionary = bcfg.field_rules
+    var n := field_slots.size()
+    for k in range(n):
+        var i: int = (field_cursor + k) % n
+        var p: Vector2 = field_slots[i]
+        if p.distance_to(center) < float(rules.clear_radius) or _near_hero(p, float(bcfg.spawn_safe_dist)):
+            continue
+        var taken := false
+        for m in mobs:
+            if m.p.distance_to(p) < float(rules.slot_gap):
+                taken = true
+                break
+        if taken:
+            continue
+        field_cursor = (i + int(rules.stride)) % n
+        var order: Array = field.order
+        var uid: String = str(order[field_spawned % order.size()])
+        field_spawned += 1
+        var m := _make_enemy(uid, p, -1)
+        mobs.append(m)
+        emit("spawn", {"target": m.id, "unit": m.unit, "wave": -1, "pos": m.p})
+        return true
+    return false
+
 func _make_enemy(uid: String, p: Vector2, wave: int) -> Dictionary:
     var u: Dictionary = bcfg.units[uid]
-    var m := {"id": _next_id, "unit": uid, "p": p, "hp": float(u.hp), "wave": wave, "cd": 0,
+    var m := {"id": _next_id, "unit": uid, "p": p, "hp": float(u.hp), "max_hp": float(u.hp), "wave": wave, "cd": 0,
         "tell": null, "charge": null, "facing": Vector2.DOWN, "face_lock": 0, "broken": 0,
         "shield": bool(u.get("shield", false)), "shots": 0, "trial": null, "stun": 0}
     _next_id += 1
@@ -357,7 +466,7 @@ func _move_mobs():
                 m.face_lock = ticks(u.face_lock)
         var d: float = m.p.distance_to(h.p)
         var reach: float = u.reach
-        if d > reach:
+        if d > reach and field.is_empty():
             m.p = _clamp_edge(m.p.move_toward(h.p, minf(float(u.speed) * dt, d - reach)))
             d = m.p.distance_to(h.p)
         if d <= reach + 0.001 and m.cd == 0:
@@ -513,6 +622,7 @@ func _hit(root: int, source: String, m: Dictionary, tag: String, base: float, fr
         "mult": 1.0, "blast": false}
 
 func _attacks():
+    _track_rally()
     for k in assists:
         if assists[k].cd > 0:
             assists[k].cd -= 1
@@ -524,6 +634,8 @@ func _attacks():
     _advance_shots(hits)
     _due_effects(hits)
     _enemy_attacks()
+    hits.append_array(thorn_hits)
+    thorn_hits = []
     var applied := _apply(hits)
     _dispatch_assists(applied)
     _expire_shields()
@@ -546,10 +658,25 @@ func _normal_attacks(hits: Array):
         var m = find_mob(h.target)
         if m == null or h.p.distance_to(m.p) > h.stats.range:
             continue
-        h.cd = ticks(float(h.stats.cd) * attack_mult * float(mods.interval_mult))
+        h.cd = ticks(float(h.stats.cd) * attack_mult * float(mods.interval_mult) * skirmish_mult())
         h.windup = ticks(h.stats.windup)
         h.windup_target = m.id
         emit("attack_start", {"hero": h.stats.id, "target": m.id})
+
+# Skirmish capstone: the rally point is travelling when it moved more than min_gap this
+# tick (a slow drag keeps it on the finger, so the gap to goal says nothing).
+func rally_moving() -> bool:
+    return rally_moved
+
+func _track_rally():
+    rally_moved = center.distance_to(rally_prev) > float(mods.get("moving", {}).get("min_gap", 0.5))
+    rally_prev = center
+
+func skirmish_mult() -> float:
+    var mv: Dictionary = mods.get("moving", {})
+    if mv.is_empty():
+        return 1.0
+    return float(mv.interval_mult) if rally_moving() else float(mv.still_mult)
 
 # Lead skill every leader_cd seconds, ready at the start, only with a valid target and
 # never while the lead is forced back to its slot. Dispatched by skills.json kind.
@@ -780,6 +907,16 @@ func _enemy_attacks():
         if m.tell == null or tick_count < m.tell.end_tick:
             continue
         var tell: Dictionary = m.tell
+        if tell.shape == "line" and not field.is_empty():
+            # Field mode: the runner thrusts along its marked line and stays put.
+            var thrust := false
+            for h in heroes:
+                if _seg_dist(h.p, tell.from, tell.to) <= tell.half_width:
+                    thrust = true
+            _team_damage(m, tell, thrust)
+            m.tell = null
+            m.cd = ticks(u.cd)
+            continue
         if tell.shape == "line":
             m.charge = {"left": float(u.length), "prev": m.p}
             _advance_charge(m, u)
@@ -793,7 +930,7 @@ func _enemy_attacks():
         if tell.get("aftershock", false):
             continue    # the cooldown already runs from the hammer it follows
         m.cd = ticks(u.cd)
-        if u.has("aftershock") and m.hp <= float(u.hp) * float(u.aftershock.below):
+        if u.has("aftershock") and m.hp <= float(m.max_hp) * float(u.aftershock.below):
             # K05b: below half HP each hammer leaves an aftershock on the same spot.
             var a: Dictionary = u.aftershock
             _set_tell(m, {"attack_id": tell.attack_id + ":after", "shape": "circle", "center": tell.center,
@@ -827,6 +964,16 @@ func _team_damage(m: Dictionary, tell: Dictionary, hit: bool):
         emit("enemy_miss", {"target": m.id, "attack_id": tell.attack_id})
         return
     var dmg: int = tell.damage
+    if float(mods.get("taken_mult", 1.0)) != 1.0:
+        dmg = maxi(1, roundi(dmg * float(mods.taken_mult)))
+    var th: Dictionary = mods.get("thorns", {})
+    if not th.is_empty() and m.hp > 0:
+        # Thorns capstone: the attacker takes ratio x the hit (before the shield), from the
+        # hero nearest to it, as a talent hit (team level and skill bonuses apply).
+        var h := _nearest_hero(m.p)
+        var back := _hit(_root(), "talent", m, "thorns", float(dmg) * float(th.ratio), h.p, false, "talent")
+        thorn_hits.append(back)
+        emit("thorns", {"target": m.id, "unit": m.unit, "from": h.p, "pos": m.p, "base": float(dmg) * float(th.ratio)})
     var absorbed := mini(shield, dmg)
     shield -= absorbed
     _consume_timed(absorbed)
@@ -1039,6 +1186,8 @@ func _nearest_enemy(p: Vector2, r: float, exclude: int):
 
 # "本波无 guard": the most recently started wave has no guard in its unit list.
 func _wave_has_guard() -> bool:
+    if not field.is_empty():
+        return mobs.any(func(m): return m.unit == "guard")   # field mode: a guard on the field
     var last = null
     for w in waves:
         if w.spawned:
@@ -1055,29 +1204,49 @@ func _cleanup():
         kills += 1
         _grant("kill:%d" % m.id, int(data.progression.kill_gold))
         emit("kill", {"target": m.id, "unit": m.unit, "wave": m.wave})
+        var kb: Dictionary = mods.get("kill_blast", {})
+        if not kb.is_empty():
+            # Overkill capstone: a blast on the spot next tick; what it fells blasts too.
+            effects.append({"tick": tick_count + 1, "kind": "overkill", "center": m.p, "radius": float(kb.radius),
+                "damage": float(kb.damage), "source": "talent", "root": _root(), "tag": "overkill", "breaks": false,
+                "lead": false})
         mobs.remove_at(i)
         for h in heroes:
             if h.target == m.id:
                 _drop_target(h, "dead")
+        if m.id == boss_id:
+            boss_dead = true
+        if m.wave < 0:
+            # Field mode: milestones count kills, in order.
+            for w in waves:
+                if not w.cleared and w.pattern == "field" and kills >= int(w.kills):
+                    _clear_wave(w)
+            continue
         var w: Dictionary = waves[m.wave]
         w.alive -= 1
         if w.alive == 0 and not w.cleared:
-            w.cleared = true
-            _grant("wave:%d" % w.index, int(data.progression.wave_gold) + int(mods.wave_gold))
-            emit("wave_clear", {"wave": w.index})
-            _roll_loot("wave:%d" % w.index)
-            if int(mods.wave_heal) > 0 and w.index + 1 < waves.size() and team_hp > 0:
-                # Rescue talent: heal after every wave but the last.
-                var before := team_hp
-                team_hp = mini(max_hp, team_hp + int(mods.wave_heal))
-                emit("heal", {"amount": team_hp - before, "hp": team_hp, "wave": w.index})
-            if w.index + 1 == int(bcfg.wave_choice.after_wave) and choice == "":
-                choice_pending = true
+            _clear_wave(w)
     if mobs.is_empty() and pending.is_empty():
         if clear_since < 0:
             clear_since = tick_count
     else:
         clear_since = -1
+
+func _clear_wave(w: Dictionary):
+    w.cleared = true
+    _grant("wave:%d" % w.index, int(data.progression.wave_gold) + int(mods.wave_gold))
+    emit("wave_clear", {"wave": w.index})
+    _roll_loot("wave:%d" % w.index)
+    if int(mods.wave_heal) > 0 and w.index + 1 < waves.size() and team_hp > 0:
+        # Rescue talent: heal after every wave but the last.
+        var before := team_hp
+        team_hp = mini(max_hp, team_hp + int(mods.wave_heal))
+        emit("heal", {"amount": team_hp - before, "hp": team_hp, "wave": w.index})
+    if w.index + 1 == int(bcfg.wave_choice.after_wave) and choice == "":
+        choice_pending = true
+    if w.pattern == "field" and w.index + 1 < waves.size():
+        waves[w.index + 1].spawned = true      # the next milestone is now the one in play
+        emit("wave_start", {"wave": w.index + 1})
 
 # Loot stream: one RandomNumberGenerator per drop key, seeded from the run seed and the
 # key, so a drop does not depend on what else happened (or in which order). Waves drop with
@@ -1104,7 +1273,24 @@ func _grant(key: String, amount: int):
         return
     ledger[key] = amount
 
+# Field mode goal reached: enough kills, or the goal boss down.
+func goal_met() -> bool:
+    if goal_cfg.has("boss"):
+        return boss_dead
+    return goal_cfg.has("kills") and kills >= int(goal_cfg.kills)
+
 func _outcome():
+    if not field.is_empty():
+        if goal_met():
+            _finish("victory", "clear")
+        elif team_hp <= 0:
+            _finish("defeat", "hp")
+        elif tick_count >= limit_ticks:
+            _finish("defeat", "time")
+        elif choice_pending:
+            emit("choice_offer", {"wave": int(bcfg.wave_choice.after_wave) - 1,
+                "options": bcfg.wave_choice.options.keys()})
+        return
     var all_spawned := waves.all(func(w): return w.spawned)
     if all_spawned and mobs.is_empty() and pending.is_empty():
         _finish("victory", "clear")
@@ -1123,6 +1309,9 @@ func _finish(result: String, reason: String):
     end_reason = reason
     choice_pending = false
     release()
+    if result == "defeat" and reason != "quit" and not field.is_empty():
+        # KES-C-30: a fought-out loss still pays a little (never for quitting).
+        _grant("end", int(data.progression.defeat_gold))
     if result == "victory":
         _grant("win", int(data.progression.win_gold))
         xp = int(data.progression.stage_xp)
@@ -1138,7 +1327,11 @@ func stars() -> Dictionary:
     var c: Dictionary = data.progression.stage_stars
     var win := outcome == "victory"
     return {"clear": win, "hp": win and team_hp >= float(max_hp) * float(c.hp_ratio) - 0.000001,
-        "time": win and tick_count <= ticks(c.time_sec)}
+        "time": win and tick_count <= ticks(star_time())}
+
+# Time star threshold: the stage's own star_time (KES-C-30 field stages) or stage_stars.time_sec.
+func star_time() -> float:
+    return float(stage.get("star_time", data.progression.stage_stars.time_sec))
 
 func result() -> Dictionary:
     return {"stage": stage.id, "team": team.duplicate(true), "outcome": outcome, "reason": end_reason, "ticks": tick_count,

@@ -4,12 +4,12 @@ extends RefCounted
 # access (SaveStore does the writing). Every change returns a modified deep copy, so a
 # failed save leaves the caller's state as it was.
 #
-# Schema 4 (current, C-33 merging):
+# Schema 5 (current, C-33 gear qualities):
 #   {schema, rev, content, profile_id,
 #    team: {lead, aids:[a, b]}, level, xp (unspent), wallet: {coins, scrap, ...},
 #    heroes: {owned: {id: {stars}}, loans: {id: kind}},
 #    gear: {stock: {id: [copies per quality, white..gold]}, equipped: {weapon, armor, badge: id or ""}},
-#    talents: {id: rank},
+#    talents: {node id: 1} (lit tree nodes), talent_refund (points given back by migration),
 #    stages: {stage_id: {stars: {clear, hp, time}, first: bool}},
 #    settled: [run_id],
 #    ledger: [{run, stage, outcome, coins, xp, first, first_key, drops: [{gear, new, scrap}], scrap}],
@@ -18,7 +18,11 @@ extends RefCounted
 #            src/meta/tavern.gd; checked by Tavern.check when present)}
 # K07b: wallet.<ticket> (progression.json recruit_tickets.ticket, "blue") holds the
 # recruitment tickets settle() books; ledger entries carry them as "tickets".
-# Schema 3 (K06b) kept gear.owned [id], one copy per template; each becomes one white copy.
+# Schema 4 (KES-C-34 talent tree) kept gear.owned [id], one copy per template; migrating
+# to 5 (C-33) makes each one white copy in gear.stock.
+# Schema 3 (K06b) had nine flat talents of three ranks each, bought with coins: talents
+# {id: rank}. Migrating to 4 darkens them all and gives every rank back as
+# migrate_points_per_rank talent points (talent_refund); the old table stays in talents_v3.
 # Schema 2 (K06a) had no level, scrap, equipped slots, talents or ops; XP was a running
 # total, now it is the unspent balance (level 1, nothing spent yet).
 # Schema 1 is the docs/07 target example (flat team.level / team.xp, heroes as owned map,
@@ -27,7 +31,10 @@ extends RefCounted
 const TeamRules = preload("res://src/meta/team_rules.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const Tavern = preload("res://src/meta/tavern.gd")
-const SCHEMA := 4
+const SCHEMA := 5
+# The K06b talents a schema 1 or 2 body may carry into schema 3, and their rank cap then.
+const V3_TALENTS := ["strike", "cast", "sunder", "vigor", "march", "rescue", "purse", "forge", "scout"]
+const V3_MAX_RANK := 3
 const STAR_KEYS := ["clear", "hp", "time"]
 const MAX_QUALITIES := 5      # gear.stock rows: white .. gold (progression.json qualities, verify.py)
 
@@ -41,7 +48,7 @@ static func fresh(data: Dictionary, cfg: Dictionary, profile_id: String) -> Dict
         "team": TeamRules.from_slots(TeamRules.slots(data.follow.team)),
         "level": 1, "xp": 0, "wallet": {"coins": 0, "scrap": 0},
         "heroes": {"owned": start.get("owned", {}).duplicate(true), "loans": start.get("loans", {}).duplicate(true)},
-        "gear": {"stock": {}, "equipped": Progression.empty_slots(data)}, "talents": {},
+        "gear": {"stock": {}, "equipped": Progression.empty_slots(data)}, "talents": {}, "talent_refund": 0,
         "stages": {}, "settled": [], "ledger": [], "ops": [],
     })
 
@@ -66,6 +73,8 @@ static func migrate(body: Dictionary, data: Dictionary, profile_id: String) -> D
                 b = _v2_to_v3(b, data)
             3:
                 b = _v3_to_v4(b, data)
+            4:
+                b = _v4_to_v5(b, data)
         at += 1
     b.schema = SCHEMA
     return {"ok": true, "code": "", "from": from, "body": b}
@@ -153,7 +162,7 @@ static func _v2_to_v3(b: Dictionary, data: Dictionary) -> Dictionary:
     if keep:
         for id in t:
             var r = t[id]
-            if not Progression.talent_ids(data).has(id) or not _count(r) or int(r) > Progression.max_rank(data):
+            if not V3_TALENTS.has(id) or not _count(r) or int(r) > V3_MAX_RANK:
                 keep = false
     if t != null and not keep:
         out.talents_v1 = t
@@ -161,10 +170,31 @@ static func _v2_to_v3(b: Dictionary, data: Dictionary) -> Dictionary:
     out.ops = []
     return out
 
-# Schema 3 -> 4 (C-33): every template in gear.owned becomes one white copy in gear.stock
+# Schema 3 -> 4 (talent tree): every old rank of a known K06b talent comes back as
+# migrate_points_per_rank points in talent_refund and no node is lit; the coins once paid
+# stay spent. The old table is kept in talents_v3; entries that are not a K06b talent
+# with a whole rank in range give nothing. Receipts, wallet and the rest stay as they were.
+static func _v3_to_v4(b: Dictionary, data: Dictionary) -> Dictionary:
+    var out: Dictionary = b.duplicate(true)
+    var t = b.get("talents", {})
+    var refund := 0
+    if t is Dictionary:
+        for id in t:
+            var r = t[id]
+            if V3_TALENTS.has(id) and _count(r) and int(r) <= V3_MAX_RANK:
+                refund += int(r) * int(data.progression.talent_tree.migrate_points_per_rank)
+        if not t.is_empty():
+            out.talents_v3 = t
+    elif t != null:
+        out.talents_v3 = t
+    out.talents = {}
+    out.talent_refund = refund
+    return out
+
+# Schema 4 -> 5 (C-33): every template in gear.owned becomes one white copy in gear.stock
 # (unknown IDs too, so a content rollback loses nothing); a slot stays equipped when its
 # template is in stock. Scrap, coins, XP, talents, receipts are untouched; nothing is topped up.
-static func _v3_to_v4(b: Dictionary, data: Dictionary) -> Dictionary:
+static func _v4_to_v5(b: Dictionary, data: Dictionary) -> Dictionary:
     var out: Dictionary = b.duplicate(true)
     var g = out.get("gear", {})
     g = g if g is Dictionary else {}
@@ -271,8 +301,10 @@ static func check(b: Dictionary) -> String:
     if not (tl is Dictionary):
         return "talents"
     for id in tl:
-        if not _count(tl[id]):
+        if not _count(tl[id]) or int(tl[id]) > 1:
             return "talents." + str(id)
+    if not _count(b.get("talent_refund")):
+        return "talent_refund"
     if not (b.get("ops") is Array):
         return "ops"
     for e in b.ops:

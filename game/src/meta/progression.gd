@@ -4,10 +4,17 @@ extends RefCounted
 # logic on plain Dictionaries; numbers come from progression.json (gear_fx, talent_fx,
 # costs) and battle.json (which stage's first clear gives which badge).
 #
-# Every spending transaction (craft, rank_up, level_up, reset_talents) takes a request ID
+# KES-C-34: the talent tree (progression.json talent_tree): three branches of six nodes,
+# each node lit once for its tier's cost in talent points, only after the node before it
+# in the same branch; the sixth node of each branch is a capstone that changes how the
+# squad fights. Points come from the team level (points_start + points_per_level x
+# (level - 1)) plus talent_refund (points the schema 4 migration gave back for old ranks).
+#
+# Every spending transaction (craft, unlock, level_up, reset_talents) takes a request ID
 # and returns {ok, body, receipt, code, args, duplicate}:
 #   - ok false: nothing changed, body is the input; code names the reason (coins, scrap,
-#     xp, max_level, max_rank, owned, badge, locked, unknown, nothing), args fill the text.
+#     xp, points, prereq, lit, max_level, owned, badge, locked, unknown, nothing), args
+#     fill the text.
 #   - ok true: body is a new deep copy with the cost taken and the item given in the same
 #     body, so one commit holds both (SAVE-01: never paid without the item, never twice).
 #     The receipt is appended to body.ops.
@@ -35,19 +42,30 @@ static func gear_table(data: Dictionary) -> Dictionary:
 static func gear_ids(data: Dictionary) -> Array:
     return data.progression.gear.map(func(g): return g[0])
 
+# Talent nodes by ID: name, description, branch, tier (0-5), point cost and the node
+# that has to be lit first ("" for the first of a branch).
 static func talent_table(data: Dictionary) -> Dictionary:
+    var tree: Dictionary = data.progression.talent_tree
+    var where := {}
+    for br in tree.branches:
+        for k in range(br[2].size()):
+            where[br[2][k]] = {"branch": br[0], "tier": k, "prev": br[2][k - 1] if k > 0 else ""}
     var out := {}
     var i := 0
     for t in data.progression.talents:
-        out[t[0]] = {"id": t[0], "name": t[1], "desc": t[2], "index": i}
+        var w: Dictionary = where.get(t[0], {"branch": "", "tier": -1, "prev": ""})
+        out[t[0]] = {"id": t[0], "name": t[1], "desc": t[2], "index": i, "branch": w.branch, "tier": w.tier,
+            "prev": w.prev, "cost": int(tree.costs[w.tier]) if w.tier >= 0 else -1,
+            "capstone": w.tier == tree.costs.size() - 1}
         i += 1
     return out
 
 static func talent_ids(data: Dictionary) -> Array:
     return data.progression.talents.map(func(t): return t[0])
 
-static func max_rank(data: Dictionary) -> int:
-    return data.progression.cost_per_rank.size()
+# [{id, name, nodes: [talent IDs in order]}]
+static func branches(data: Dictionary) -> Array:
+    return data.progression.talent_tree.branches.map(func(br): return {"id": br[0], "name": br[1], "nodes": br[2].duplicate()})
 
 # Gear that can drop and be forged: the templates of the normal (non badge) slots.
 static func normal_pool(data: Dictionary) -> Array:
@@ -193,14 +211,15 @@ static func equipped_ids(b: Dictionary, data: Dictionary) -> Array:
             out.append(id)
     return out
 
-# Known talents with a rank above 0, ranks capped at the table's maximum.
+static func lit(b: Dictionary, id: String) -> bool:
+    return rank(b, id) > 0
+
+# Lit nodes this build knows, as {id: 1} (the battle snapshot multiplies by it).
 static func talent_ranks(b: Dictionary, data: Dictionary) -> Dictionary:
     var out := {}
-    var t: Dictionary = b.get("talents", {})
     for id in talent_ids(data):
-        var r := clampi(int(t.get(id, 0)), 0, max_rank(data))
-        if r > 0:
-            out[id] = r
+        if lit(b, id):
+            out[id] = 1
     return out
 
 # What a new battle starts with (BattleSim options). gear_q: the quality each equipped
@@ -218,17 +237,36 @@ static func salvage_value(b: Dictionary, data: Dictionary, q := 0) -> int:
     var p: Dictionary = data.progression
     return (int(p.salvage) + rank(b, "forge") * int(p.talent_fx.forge.salvage_add)) * (q + 1)
 
-static func talent_cost(b: Dictionary, data: Dictionary, id: String) -> int:
-    var r := rank(b, id)
-    return int(data.progression.cost_per_rank[r]) if r < max_rank(data) else -1
+# Points the team level gives plus those the migration refunded.
+static func points_total(b: Dictionary, data: Dictionary) -> int:
+    var t: Dictionary = data.progression.talent_tree
+    return int(t.points_start) + int(t.points_per_level) * (level(b) - 1) + int(b.get("talent_refund", 0))
 
-static func talent_spent(b: Dictionary, data: Dictionary) -> int:
-    var costs: Array = data.progression.cost_per_rank
+static func points_spent(b: Dictionary, data: Dictionary) -> int:
+    var table := talent_table(data)
     var total := 0
     for id in talent_ranks(b, data):
-        for k in range(int(talent_ranks(b, data)[id])):
-            total += int(costs[k])
+        total += maxi(0, int(table[id].cost))
     return total
+
+# Never below 0, even if a content update made lit nodes dearer.
+static func points_free(b: Dictionary, data: Dictionary) -> int:
+    return maxi(0, points_total(b, data) - points_spent(b, data))
+
+# Why a node cannot be lit now ("" when it can): unknown, lit, prereq (the node before it
+# in its branch is dark), points.
+static func talent_block(b: Dictionary, data: Dictionary, id: String) -> Dictionary:
+    var table := talent_table(data)
+    if not table.has(id) or int(table[id].tier) < 0:
+        return {"code": "unknown", "args": [id]}
+    var t: Dictionary = table[id]
+    if lit(b, id):
+        return {"code": "lit", "args": [t.name]}
+    if t.prev != "" and not lit(b, t.prev):
+        return {"code": "prereq", "args": [table[t.prev].name]}
+    if points_free(b, data) < int(t.cost):
+        return {"code": "points", "args": [int(t.cost), points_free(b, data)]}
+    return {"code": "", "args": []}
 
 # Why a template cannot be forged now ("" when it can): unknown, owned, badge (first clear
 # only), locked (no clear of the unlock stage yet), scrap.
@@ -355,25 +393,20 @@ static func dismantle(b: Dictionary, req: String, id: String, q: int, data: Dict
     n.wallet.scrap = int(n.wallet.scrap) + gain
     return _done(n, {"req": req, "op": "dismantle", "gear": id, "q": q, "gain": gain, "scrap": 0, "coins": 0, "xp": 0})
 
-# Next talent rank for cost_per_rank[current rank] coins.
-static func rank_up(b: Dictionary, req: String, id: String, data: Dictionary) -> Dictionary:
+# Lights one node for its tier's cost in talent points (no coins).
+static func unlock(b: Dictionary, req: String, id: String, data: Dictionary) -> Dictionary:
     var again := _replay(b, req)
     if not again.is_empty():
         return again
-    var table := talent_table(data)
-    if not table.has(id):
-        return _reject(b, "unknown", [id])
-    var cost := talent_cost(b, data, id)
-    if cost < 0:
-        return _reject(b, "max_rank", [table[id].name, max_rank(data)])
-    if int(b.wallet.coins) < cost:
-        return _reject(b, "coins", [cost, int(b.wallet.coins)])
+    var why := talent_block(b, data, id)
+    if why.code != "":
+        return _reject(b, why.code, why.args)
+    var cost := int(talent_table(data)[id].cost)
     var n: Dictionary = b.duplicate(true)
-    n.wallet.coins = int(n.wallet.coins) - cost
     if not (n.get("talents") is Dictionary):
         n.talents = {}
-    n.talents[id] = rank(b, id) + 1
-    return _done(n, {"req": req, "op": "rank_up", "talent": id, "rank": int(n.talents[id]), "coins": cost, "scrap": 0, "xp": 0})
+    n.talents[id] = 1
+    return _done(n, {"req": req, "op": "unlock", "talent": id, "points": cost, "coins": 0, "scrap": 0, "xp": 0})
 
 # One team level for xp_per_level XP, up to max_level.
 static func level_up(b: Dictionary, req: String, data: Dictionary) -> Dictionary:
@@ -391,18 +424,22 @@ static func level_up(b: Dictionary, req: String, data: Dictionary) -> Dictionary
     n.level = level(b) + 1
     return _done(n, {"req": req, "op": "level_up", "level": int(n.level), "xp": cost, "coins": 0, "scrap": 0})
 
-# Full refund of every talent rank (docs/03 首版允许全额重置).
+# Darkens every node and gives all their points back, for reset_coins coins
+# (talent_tree; 0 makes it free). Refused when nothing is lit or the coins are short.
 static func reset_talents(b: Dictionary, req: String, data: Dictionary) -> Dictionary:
     var again := _replay(b, req)
     if not again.is_empty():
         return again
-    var refund := talent_spent(b, data)
     if talent_ranks(b, data).is_empty():
         return _reject(b, "nothing", [])
+    var price := int(data.progression.talent_tree.reset_coins)
+    if int(b.wallet.coins) < price:
+        return _reject(b, "coins", [price, int(b.wallet.coins)])
+    var refund := points_spent(b, data)
     var n: Dictionary = b.duplicate(true)
-    n.wallet.coins = int(n.wallet.coins) + refund
+    n.wallet.coins = int(n.wallet.coins) - price
     n.talents = {}
-    return _done(n, {"req": req, "op": "reset_talents", "refund": refund, "coins": 0, "scrap": 0, "xp": 0})
+    return _done(n, {"req": req, "op": "reset_talents", "refund": refund, "coins": price, "scrap": 0, "xp": 0})
 
 # Puts an owned template into its own slot (replacing what was there).
 static func equip(b: Dictionary, id: String, data: Dictionary) -> Dictionary:
@@ -460,18 +497,26 @@ static func battle_mods(gear: Array, talents: Dictionary, lead_skill_id: String,
     var m := {"normal_add": 0.0, "skill_add": 0.0, "lead_add": 0.0, "lead_cd_mult": 1.0, "hp_add": 0,
         "speed_add": 0.0, "anchor_add": 0.0, "break_sec": 0.0, "wave_heal": 0, "wave_gold": 0, "radius_add": 0.0,
         "interval_mult": 1.0, "twin": false, "range_add": 0.0, "fuse": {}, "coil": {}, "gear": gear.duplicate(),
-        "talents": talents.duplicate(), "gear_q": {}}
+        "talents": talents.duplicate(), "start_shield": 0, "taken_mult": 1.0, "kill_blast": {}, "thorns": {},
+        "moving": {}, "gear_q": {}}
     for id in talents:
         if not tfx.has(id):
             continue
         var r := int(talents[id])
         var fx: Dictionary = tfx[id]
-        for k in ["normal_add", "skill_add", "speed_add", "break_sec", "radius_add"]:
+        for k in ["normal_add", "skill_add", "speed_add", "anchor_add", "break_sec", "radius_add"]:
             if fx.has(k):
                 m[k] += float(fx[k]) * r
-        for k in ["hp_add", "wave_heal", "wave_gold"]:
+        for k in ["hp_add", "wave_heal", "wave_gold", "start_shield"]:
             if fx.has(k):
                 m[k] += int(fx[k]) * r
+        for k in ["interval_mult", "lead_cd_mult", "taken_mult"]:
+            if fx.has(k):
+                m[k] *= pow(float(fx[k]), r)
+        # The three capstones (KES-C-34), read by BattleSim as they are.
+        for k in ["kill_blast", "thorns", "moving"]:
+            if fx.has(k) and r > 0:
+                m[k] = fx[k].duplicate(true)
     var lead_kind := str(data.skills.skills.get(lead_skill_id, {}).get("kind", ""))
     var fielded: Array = [lead_skill_id] + assist_skill_ids
     for id in gear:

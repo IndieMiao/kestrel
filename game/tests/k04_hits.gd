@@ -5,6 +5,7 @@ extends SceneTree
 # commands and the expected hit sequence; this test plays each file twice and compares.
 # Re-record after an intended behaviour change (review the JSON diff):
 #   godot --headless --path game --script res://tests/k04_hits.gd -- --record
+const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
 const BattleReplay = preload("res://src/battle/battle_replay.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
@@ -37,7 +38,7 @@ func check(ok: bool, what: String):
         printerr("FAIL ", what)
 
 func _initialize():
-    var content := Content.load_all()
+    var content := WaveContent.load_all()
     var recording := "--record" in OS.get_cmdline_user_args()
     for name in LINEUPS:
         var path: String = DIR + "k04_hits_%s.json" % name

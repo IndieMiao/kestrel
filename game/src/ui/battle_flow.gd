@@ -32,6 +32,9 @@ extends RefCounted
 # the "workshop" overlay: a grid of the four normal templates by the five qualities; tap a
 # cell, then 合成 (three copies -> one a quality higher, scrap fee) or 拆解 (one copy ->
 # scrap). Same transaction and save rules as the growth screen.
+# KES-C-34: the grow overlay shows one card per talent branch; a card or "天赋树" opens the
+# "tree" overlay: three branches of six nodes with the links between them, tap a node to
+# light it for talent points, "重置" darkens all of them for coins. Back returns to "grow".
 # K07b (KES-C-35): the map's "酒馆" opens the formal tavern overlay ("tavern",
 # src/meta/tavern_flow.gd with data/recruit.json) on this flow's profile: pulls spend the
 # profile's recruitment tickets (earned by Profile.settle: victories, first clears, new stage
@@ -86,6 +89,7 @@ var grow_notice := ""             # last growth result or rejection reason (K06b
 var grow_notice_ok := true
 var grow_focus := ""              # gear or talent ID whose description the grow panel shows
 var ws_sel := {}                  # C-33 workshop: selected {id, q} cell, {} for none
+var tree_focus := ""              # talent node whose description the tree panel shows
 var last_op := {}                 # last Progression result, for tests
 var dev_tavern_path := DEV_TAVERN_PATH   # "" hides the dev test pool (as in a formal build)
 var tavern = null                 # the tavern flow last opened: formal or dev test pool
@@ -314,6 +318,8 @@ func press(p: Vector2, id: int) -> String:
             return _press_grow(p)
         "workshop":
             return _press_workshop(p)
+        "tree":
+            return _press_tree(p)
         "choice":
             for key in ui.layout.choice_cards:
                 if rect(ui.layout.choice_cards[key]).has_point(p) and sim.choose(key):
@@ -387,6 +393,9 @@ func back() -> String:
             return "back"
         "workshop":
             return close_workshop()
+        "tree":
+            overlay = "grow"
+            return "back"
         "tavern":
             if tavern.back() == "close":
                 overlay = "map"
@@ -478,11 +487,11 @@ func stage_label(id := "") -> String:
             return text("stage_label") % [k + 1, str(stages[k].name)]
     return id
 
-# Labels of the three stage stars, thresholds from progression.json stage_stars.
+# Labels of the three stage stars: HP from progression.json stage_stars, time from the stage (sim.star_time).
 func star_labels() -> Dictionary:
     var c: Dictionary = data.progression.stage_stars
     return {"clear": text("star_clear"), "hp": text("star_hp") % roundi(float(c.hp_ratio) * 100),
-        "time": text("star_time") % roundi(float(c.time_sec))}
+        "time": text("star_time") % roundi(sim.star_time())}
 
 # One node per stage_order entry: best stars this session, unlocked, cleared, button rect.
 func map_model() -> Array:
@@ -704,7 +713,7 @@ func prepare_model() -> Dictionary:
 func kept_gold() -> int:
     var g := 0
     for k in sim.ledger:
-        if not str(k).begins_with("win"):
+        if not str(k).begins_with("win") and str(k) != "end":
             g += int(sim.ledger[k])
     return g
 
@@ -722,13 +731,27 @@ func hud() -> Dictionary:
         waves.append(state)
     var left := maxf(0.0, float(sim.limit_ticks - sim.tick_count) / sim.hz)
     var secs := int(ceil(left - 0.0001))
+    var wave_label: String = text("wave") % [maxi(1, started), sim.waves.size()]
+    if not sim.field.is_empty():
+        # KES-C-30 field stages: progress is kills toward the goal, or the boss's HP.
+        if sim.goal_cfg.has("boss"):
+            wave_label = text("goal_boss") % boss_percent()
+        else:
+            wave_label = text("goal_kills") % [sim.kills, int(sim.goal_cfg.kills)]
     return {
-        "waves": waves, "wave_label": text("wave") % [maxi(1, started), sim.waves.size()],
+        "waves": waves, "wave_label": wave_label,
         "hp": sim.team_hp, "max_hp": sim.max_hp, "shield": sim.shield,
         "time_left": left, "timer": "%d:%02d" % [floori(secs / 60.0), secs % 60],
         "next_wave": overlay == "" and sim.can_call_next_wave(),
         "avatars": avatars(), "overlay": overlay,
     }
+
+# Goal boss HP left in whole percent (0 once it is down).
+func boss_percent() -> int:
+    for m in sim.mobs:
+        if m.id == sim.boss_id:
+            return ceili(100.0 * float(m.hp) / float(m.max_hp))
+    return 0
 
 # Bottom row: left assist, lead, right assist (docs/02). progress 0..1 fills the ring;
 # pips counts a passive's hits toward its trigger. An empty aid slot shows hero "".
@@ -773,18 +796,23 @@ func result_model() -> Dictionary:
 func _build_result() -> Dictionary:
     var r: Dictionary = sim.result()
     var total := 0
-    for w in sim.stage.waves:
+    for w in sim.stage.get("waves", []):
         for n in Content.wave_units(w).values():
             total += int(n)
+    if not sim.field.is_empty():
+        total = int(sim.goal_cfg.get("kills", 0))   # field: the kill goal (0: boss stage)
     var kill_gold := 0
     var wave_gold := 0
     var win_gold := 0
+    var end_gold := 0
     for k in sim.ledger:
         var g := int(sim.ledger[k])
         if str(k).begins_with("kill:"):
             kill_gold += g
         elif str(k).begins_with("wave:"):
             wave_gold += g
+        elif str(k) == "end":
+            end_gold += g
         else:
             win_gold += g
     var worst := ""
@@ -821,7 +849,7 @@ func _build_result() -> Dictionary:
         "stage": stage_id, "stage_label": stage_label(), "next": next_stage_id(),
         "time": r.time, "hp": r.hp, "max_hp": sim.max_hp, "kills": r.kills, "total": total,
         "gold": int(receipt.get("coins", r.gold)), "kill_gold": kill_gold, "wave_gold": wave_gold, "win_gold": win_gold,
-        "xp": int(receipt.get("xp", r.xp)),
+        "end_gold": end_gold, "xp": int(receipt.get("xp", r.xp)),
         "tickets": int(receipt.get("tickets", 0)),
         "first_clear": first, "first_clear_name": first_name,
         "run_id": run_id, "save_failed": save_dirty, "coins_total": coins(), "xp_total": xp_total(),
@@ -831,6 +859,13 @@ func _build_result() -> Dictionary:
         "drops": receipt.get("drops", []).duplicate(true), "scrap": int(receipt.get("scrap", 0)),
         "drops_line": text("drops") % "、".join(drop_parts) if not drop_parts.is_empty() else "",
     }
+
+# Wave choice panel title; field stages name the kill milestone that opened it (KES-C-30).
+func choice_title() -> String:
+    var n := int(sim.bcfg.wave_choice.after_wave)
+    if not sim.field.is_empty() and n >= 1 and n <= sim.waves.size():
+        return text("choice_title_field") % int(sim.waves[n - 1].kills)
+    return text("choice_title") % n
 
 func choice_model() -> Array:
     var o: Dictionary = sim.bcfg.wave_choice.options
@@ -859,16 +894,16 @@ func _press_grow(p: Vector2) -> String:
     for i in range(mini(ids.size(), L.grow_gear.size())):
         if rect(L.grow_gear[i]).has_point(p):
             return grow_gear(str(ids[i]))
-    var tids := Progression.talent_ids(data)
-    for i in range(mini(tids.size(), L.grow_talents.size())):
-        if rect(L.grow_talents[i]).has_point(p):
-            return grow_rank(str(tids[i]))
+    var brs := Progression.branches(data)
+    for i in range(mini(brs.size(), L.grow_branches.size())):
+        if rect(L.grow_branches[i]).has_point(p):
+            return open_tree(str(brs[i].id))
     if layout("grow_level").has_point(p):
         return grow_level_up()
-    if layout("grow_reset").has_point(p):
-        return grow_reset()
     if layout("grow_ws").has_point(p):
         return open_workshop()
+    if layout("grow_tree").has_point(p):
+        return open_tree()
     if layout("grow_back").has_point(p):
         overlay = "result"
         return "back"
@@ -899,19 +934,9 @@ func grow_craft(id: String) -> String:
     var nm: String = Progression.gear_table(data).get(id, {}).get("name", id)
     return _apply_op(r, "craft", text("grow_ok_craft") % [nm, int(r.receipt.get("scrap", 0))])
 
-func grow_rank(id: String) -> String:
-    grow_focus = id
-    var r := Progression.rank_up(profile, new_id("req"), id, data)
-    var nm: String = Progression.talent_table(data).get(id, {}).get("name", id)
-    return _apply_op(r, "rank", text("grow_ok_rank") % [nm, int(r.receipt.get("rank", 0)), int(r.receipt.get("coins", 0))])
-
 func grow_level_up() -> String:
     var r := Progression.level_up(profile, new_id("req"), data)
     return _apply_op(r, "level", text("grow_ok_level") % [int(r.receipt.get("level", 0)), int(r.receipt.get("xp", 0))])
-
-func grow_reset() -> String:
-    var r := Progression.reset_talents(profile, new_id("req"), data)
-    return _apply_op(r, "reset", text("grow_ok_reset") % int(r.receipt.get("refund", 0)))
 
 # Accepted: the new body becomes the profile and is saved (a failed write keeps it and
 # retries before the next run, as for settlements). Rejected: nothing changes, the
@@ -928,6 +953,89 @@ func _apply_op(r: Dictionary, what: String, ok_text: String) -> String:
     grow_notice = ok_text
     grow_notice_ok = true
     return what
+
+# ---- talent tree (KES-C-34) ----
+
+# From the grow panel; branch "" or a branch ID (its first dark node gets the focus).
+func open_tree(branch := "") -> String:
+    if overlay != "grow":
+        return "blocked"
+    overlay = "tree"
+    grow_notice = ""
+    grow_notice_ok = true
+    tree_focus = ""
+    for br in Progression.branches(data):
+        if br.id == branch:
+            for id in br.nodes:
+                if not Progression.lit(profile, id):
+                    tree_focus = id
+                    break
+    return "tree"
+
+func _press_tree(p: Vector2) -> String:
+    var L: Dictionary = ui.layout
+    var ids := tree_ids()
+    for i in range(mini(ids.size(), L.tree_nodes.size())):
+        if rect(L.tree_nodes[i]).has_point(p):
+            return tree_tap(str(ids[i]))
+    if layout("tree_reset").has_point(p):
+        return tree_reset()
+    if layout("tree_back").has_point(p):
+        overlay = "grow"
+        return "back"
+    return "blocked"
+
+# Node IDs in layout order: branch by branch, top to bottom (tree_nodes[i]).
+func tree_ids() -> Array:
+    var out: Array = []
+    for br in Progression.branches(data):
+        out.append_array(br.nodes)
+    return out
+
+# A lit node only shows its description; a dark one is lit if the rules allow it.
+func tree_tap(id: String) -> String:
+    tree_focus = id
+    if Progression.lit(profile, id):
+        grow_notice = ""
+        return "focus"
+    var r := Progression.unlock(profile, new_id("req"), id, data)
+    var nm: String = Progression.talent_table(data).get(id, {}).get("name", id)
+    return _apply_op(r, "unlock", text("tree_ok_unlock") % [nm, int(r.receipt.get("points", 0))])
+
+func tree_reset() -> String:
+    var r := Progression.reset_talents(profile, new_id("req"), data)
+    return _apply_op(r, "reset", text("tree_ok_reset") % [int(r.receipt.get("refund", 0)), int(r.receipt.get("coins", 0))])
+
+func tree_model() -> Dictionary:
+    var table := Progression.talent_table(data)
+    var free := Progression.points_free(profile, data)
+    var heads: Array = []
+    var nodes: Array = []
+    for br in Progression.branches(data):
+        var n := 0
+        for id in br.nodes:
+            var t: Dictionary = table[id]
+            var on := Progression.lit(profile, id)
+            n += 1 if on else 0
+            var why := Progression.talent_block(profile, data, id)
+            var state := "lit" if on else ("open" if why.code == "" else ("short" if why.code == "points" else "locked"))
+            var status := text("tree_lit") if on else (text("tree_need") if state == "locked" else text("tree_cost") % int(t.cost))
+            nodes.append({"id": id, "name": t.name, "desc": t.desc, "branch": br.id, "tier": int(t.tier),
+                "cost": int(t.cost), "capstone": bool(t.capstone), "lit": on, "state": state, "status": status,
+                "prev_lit": t.prev == "" or Progression.lit(profile, t.prev), "focus": tree_focus == id})
+        heads.append({"id": br.id, "name": br.name, "lit": n, "size": br.nodes.size()})
+    var detail := ""
+    if table.has(tree_focus):
+        var t: Dictionary = table[tree_focus]
+        detail = "%s：%s" % [t.name, t.desc]
+    var price := int(data.progression.talent_tree.reset_coins)
+    return {
+        "info": text("tree_info") % [free, Progression.points_total(profile, data), Progression.level(profile), coins()],
+        "free": free, "heads": heads, "nodes": nodes, "detail": detail,
+        "notice": grow_notice, "notice_ok": grow_notice_ok,
+        "reset_text": text("tree_reset") % price,
+        "can_reset": not Progression.talent_ranks(profile, data).is_empty() and coins() >= price,
+    }
 
 func op_reason(r: Dictionary) -> String:
     var args: Array = []
@@ -974,14 +1082,20 @@ func grow_model() -> Dictionary:
         gear.append({"id": id, "name": Progression.item_name(data, id, bq) if owned else g.name, "slot": g.slot,
             "slot_label": text("slot_" + g.slot), "desc": g.desc, "q": bq, "copies": Progression.total(profile, id),
             "owned": owned, "equipped": on, "state": state, "action": action, "focus": grow_focus == id})
-    var talents: Array = []
+    # KES-C-34: one card per talent branch (lit count, next dark node); tap opens the tree.
+    var branches: Array = []
     var ttable := Progression.talent_table(data)
-    for id in Progression.talent_ids(data):
-        var t: Dictionary = ttable[id]
-        var cost := Progression.talent_cost(profile, data, id)
-        talents.append({"id": id, "name": t.name, "desc": t.desc, "rank": Progression.rank(profile, id),
-            "max": Progression.max_rank(data), "cost": cost,
-            "cost_text": text("grow_talent_max") if cost < 0 else text("grow_talent_cost") % cost, "focus": grow_focus == id})
+    for br in Progression.branches(data):
+        var n := 0
+        var nxt := ""
+        for id in br.nodes:
+            if Progression.lit(profile, id):
+                n += 1
+            elif nxt == "":
+                nxt = id
+        branches.append({"id": br.id, "name": br.name, "lit": n, "size": br.nodes.size(),
+            "next": str(ttable[nxt].name) if nxt != "" else "", "line": text("grow_branch") % [n, br.nodes.size()],
+            "next_line": text("grow_branch_next") % ttable[nxt].name if nxt != "" else text("grow_branch_full")})
     var focus_desc := ""
     if table.has(grow_focus):
         var fq := Progression.best_quality(profile, grow_focus)
@@ -989,8 +1103,6 @@ func grow_model() -> Dictionary:
             focus_desc = "%s：%s" % [Progression.item_name(data, grow_focus, fq), fx_text(grow_focus, fq)]
         else:
             focus_desc = "%s：%s" % [table[grow_focus].name, table[grow_focus].desc]
-    elif ttable.has(grow_focus):
-        focus_desc = "%s：%s" % [ttable[grow_focus].name, ttable[grow_focus].desc]
     var maxed := lv >= int(p.max_level)
     return {
         "info": text("grow_info") % [lv, xp_total(), int(p.xp_per_level), coins(), scrap()],
@@ -998,9 +1110,10 @@ func grow_model() -> Dictionary:
             roundi(float(m.skill_add) * 100), roundi(float(m.speed_add) * 100), roundi(float(data.follow.radius) + float(m.radius_add)), level_coef],
         "mods": m, "level": lv, "level_text": text("grow_level_max") if maxed else text("grow_level_up") % int(p.xp_per_level),
         "can_level": not maxed and xp_total() >= int(p.xp_per_level),
-        "slots": slots, "gear": gear, "talents": talents, "detail": focus_desc,
+        "slots": slots, "gear": gear, "branches": branches, "detail": focus_desc,
         "notice": grow_notice, "notice_ok": grow_notice_ok,
-        "can_reset": not Progression.talent_ranks(profile, data).is_empty(),
+        "points": Progression.points_free(profile, data),
+        "tree_text": text("grow_tree") % Progression.points_free(profile, data),
     }
 
 # ---- workshop (C-33): merge three copies of one template and quality into one higher ----
