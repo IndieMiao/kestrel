@@ -109,7 +109,8 @@ func run():
     var stats4 := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0}
     var r4: Dictionary = await play(false, stats4)
     var m4: Dictionary = flow.result_model()
-    check(r4.outcome == "defeat" and m4.hint != "" and m4.worst_unit == "archer", "standing still loses 1-2 to the archers")
+    # KES-C-39: the sparser 1-2 field leaves no archer in reach of the start; standing still times out.
+    check(r4.outcome == "defeat" and r4.reason == "time" and m4.hint != "", "standing still loses 1-2")
     check(not flow.result_buttons().has("next") and m4.first_clear_name == "", "defeat: retry only, no first clear")
     print("K05A_RUN still stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d worst=%s %d hint=%s" % [
         m4.stage, m4.outcome, m4.reason, m4.time, m4.hp, m4.max_hp, m4.kills, m4.total, m4.gold, m4.worst_unit,
@@ -120,7 +121,7 @@ func run():
     check(tap_rect(flow.result_buttons().map) == "map" and flow.overlay == "map", "map button opens the stage select")
     await shot("map_1")
     var nodes: Array = flow.map_model()
-    check(nodes.map(func(n): return n.id) == ["pine_01", "pine_02", "pine_03"], "map lists 1-1, 1-2, 1-3")
+    check(nodes.map(func(n): return n.id) == ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"], "map lists 1-1 to 1-5 (KES-C-39)")
     check(nodes[0].cleared and nodes[1].cleared and nodes[2].unlocked and not nodes[2].cleared, "1-1 and 1-2 won, 1-3 open")
     check(tap_rect(nodes[2].rect) == "stage:pine_03" and flow.sim.stage.id == "pine_03" and flow.overlay == ""
         and flow.runs == 5, "map starts 1-3")
@@ -129,11 +130,11 @@ func run():
     var m5: Dictionary = flow.result_model()
     check(r5.outcome == "victory" and m5.stage_label == "1-3 攻陷松林要塞" and m5.reason_text == "要塞攻陷", "scripted finger clears 1-3")
     var w5: int = flow.sim.result().waves_cleared
-    check(m5.total == 0 and flow.sim.boss_dead and m5.gold == m5.kills * 2 + w5 * 15 + 50 and m5.xp == 20
+    check(m5.total == 0 and flow.sim.boss_dead and m5.gold == m5.kills * 2 + w5 * 15 + 80 and m5.xp == 30   # KES-C-39 1-3 pay
         and m5.first_clear_name == "感应线圈", "1-3 victory: boss down, kill + milestone + win gold")
     check(stats5.trials >= 1 and stats5.broken == stats5.trials, "rivet trial met and broken")
     check(m5.stars.clear and m5.best_count == Campaign.count(m5.stars), "1-3 stars judged on the result")
-    check(m5.next == "" and flow.result_buttons().has("map") and not flow.result_buttons().has("next"), "1-3 is the last stage")
+    check(m5.next == "pine_04" and flow.result_buttons().has("next"), "1-3 win offers 1-4 (KES-C-39)")
     print("K05B_RUN scripted stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d xp=%d first=%s stars=%d%d%d trials=%d broken=%d" % [
         m5.stage, m5.outcome, m5.reason, m5.time, m5.hp, m5.max_hp, m5.kills, m5.total, m5.gold, m5.xp,
         m5.first_clear_name, int(m5.stars.clear), int(m5.stars.hp), int(m5.stars.time), stats5.trials, stats5.broken])

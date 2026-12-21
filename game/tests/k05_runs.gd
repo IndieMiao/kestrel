@@ -59,7 +59,9 @@ func _initialize():
         for r in table[style]:
             total += int(r[key])
         return total
-    check(sum.call("still", "volley_hits") > 0, "standing still is hit by charged volleys")
+    # KES-C-39: the sparser 1-2 field leaves no archer in reach of the start spot; standing
+    # still now runs out of time instead of being shot down (both are losses).
+    check(rate.still == 0.0, "standing still never clears 1-2")
     check(sum.call("flank", "volley_dodged") > sum.call("flank", "volley_hits"), "flanking dodges most volleys")
     check(sum.call("retreat", "volley_dodged") > sum.call("retreat", "volley_hits"), "retreating dodges most volleys")
     check(sum.call("flank", "back_hits") > sum.call("retreat", "back_hits"), "flanking lands more back attacks than retreating")
