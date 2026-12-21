@@ -1,5 +1,5 @@
 extends SceneTree
-# 0.1.0 tour recording (KES-C-28): the main scene played at real speed by synthetic touches
+# Tour recording (KES-C-28; KES-C-30 field gameplay captions and gold): the main scene played at real speed by synthetic touches
 # only, one rendered frame at a time: 1-1 to its result, "下一关", 1-2 left at once from the
 # pause panel so its result offers "换队" (the prepare screen only opens from a result and
 # "出战" restarts that stage), Astra put in Penny's slot, "出战" plays 1-2 with the new team,
@@ -72,10 +72,10 @@ func run():
     await hold(TITLE_SEC)
     title = false
     # 1-1
-    caption = "1-1 战斗"
+    caption = "1-1 战斗：怪原地不动、打掉就刷新，手指圈即攻击范围"
     var m1: Dictionary = await play()
     check(m1.stage == "pine_01" and m1.outcome == "victory", "1-1 won")
-    caption = "1-1 结算"
+    caption = "1-1 结算：本局金币 +%d" % m1.gold
     await hold(RESULT_SEC)
     check(await tap(flow.result_buttons().next) == "next" and flow.sim.stage.id == "pine_02", "next: 1-2")
     # 1-2 left at once: its result is where "换队" opens for 1-2.
@@ -95,16 +95,16 @@ func run():
     check(await tap(rect(flow.ui.layout.prepare_start)) == "start", "start")
     check(flow.roster.team.aids[0] == "astra" and flow.sim.stage.id == "pine_02" and flow.overlay == "", "1-2 with the new team")
     log_steps.append("team %s,%s->%s" % [lead, left_slot, ",".join(flow.roster.team.aids)])
-    caption = "1-2 战斗（新编队）"
+    caption = "1-2 战斗（新编队）：击杀 50 即胜"
     var m2: Dictionary = await play()
     check(m2.stage == "pine_02" and m2.outcome == "victory", "1-2 won with the new team")
-    caption = "1-2 结算"
+    caption = "1-2 结算：本局金币 +%d" % m2.gold
     await hold(RESULT_SEC)
     check(await tap(flow.result_buttons().next) == "next" and flow.sim.stage.id == "pine_03", "next: 1-3")
-    caption = "1-3 战斗"
+    caption = "1-3 战斗：打死原地不动的首领即胜"
     var m3: Dictionary = await play()
     check(m3.stage == "pine_03" and m3.outcome == "victory", "1-3 won")
-    caption = "1-3 结算"
+    caption = "1-3 结算：本局金币 +%d" % m3.gold
     await hold(RESULT_SEC + 1.0)
     print("TOUR steps ", " | ".join(log_steps))
     print("TOUR frames=%d seconds=%.2f" % [frames, float(frames) / fps])
@@ -187,8 +187,8 @@ func play() -> Dictionary:
     lift_finger()
     check(flow.overlay == "result", "%s reaches a result within %d ticks" % [flow.sim.stage.id, MAX_TICKS])
     var m: Dictionary = flow.result_model()
-    print("TOUR_RUN stage=%s outcome=%s time=%.2fs hp=%d/%d kills=%d/%d team=%s" % [m.stage, m.outcome, m.time,
-        m.hp, m.max_hp, m.kills, m.total, ",".join([flow.roster.team.lead] + flow.roster.team.aids)])
+    print("TOUR_RUN stage=%s outcome=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d team=%s" % [m.stage, m.outcome, m.time,
+        m.hp, m.max_hp, m.kills, m.total, m.gold, ",".join([flow.roster.team.lead] + flow.roster.team.aids)])
     log_steps.append("%s %s" % [m.stage, m.outcome])
     return m
 
@@ -203,10 +203,10 @@ func _draw_overlay():
     var font: Font = view.font
     if title:
         overlay.draw_rect(Rect2(0, 0, 720, 1280), Color(0.03, 0.06, 0.1))
-        var lines := [["红隼 0.1.0 自动对局录屏", 44, Color.WHITE], ["非实体屏幕", 64, Color("ffd166")],
+        var lines := [["红隼 玩法改正 自动对局录屏", 44, Color.WHITE], ["非实体屏幕", 64, Color("ffd166")],
             [screen, 28, Color.WHITE], [RenderingServer.get_video_adapter_name(), 22, Color("9fb4c8")],
             ["提交 " + commit, 26, Color.WHITE], ["录制机器 " + machine, 26, Color.WHITE],
-            ["1-1 → 1-2（战前换队）→ 1-3", 30, Color.WHITE], ["合成触摸自动操作，无声音", 26, Color("9fb4c8")]]
+            ["1-1 → 1-2（战前换队）→ 1-3", 30, Color.WHITE], ["怪不动 · 持续刷新 · 手指圈控制攻击范围", 26, Color.WHITE], ["合成触摸自动操作，无声音", 26, Color("9fb4c8")]]
         var y := 360.0
         for l in lines:
             overlay.draw_string(font, Vector2(0, y), l[0], HORIZONTAL_ALIGNMENT_CENTER, 720, l[1], l[2])

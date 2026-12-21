@@ -26,6 +26,6 @@
    "field":{"initial":9,"cap":11,"respawn_sec":0.5,"order":["goblin","archer","guard","goblin","runner","archer","guard"],"milestones":[17,34,50]}},
   {"id":"pine_03","name":"攻陷松林要塞","limit":90,"reward":"coil","barrels":[[160,420],[555,535]],"goal":{"boss":"ogre"},"star_time":70,
    "field":{"initial":8,"cap":10,"respawn_sec":0.6,"order":["goblin","guard","archer","goblin","runner"],"milestones":[10,20,30],
-    "boss":{"unit":"ogre","pos":[360,205],"hp":1500}}}
+    "boss":{"unit":"ogre","pos":[360,205],"hp":2400}}}
  ]
 }

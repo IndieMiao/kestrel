@@ -103,13 +103,31 @@ class Validation(unittest.TestCase):
         b=read('battle')
         p=read('progression')
         self.assertEqual((len(b['stages']),len(p['gear']),len(p['talents'])),(3,7,9))
+        # KES-C-30 field stages: static enemies kept at a density, kill or boss goal, 60/75/90 s.
+        self.assertEqual([(x['id'],x['limit']) for x in b['stages']],[('pine_01',60),('pine_02',75),('pine_03',90)])
         for stage in b['stages']:
             self.assertIn(stage['reward'],[v[0] for v in p['gear']])
-            ts=[w['at'] for w in stage['waves']]
-            self.assertTrue(ts==sorted(set(ts)) and ts[0]==0 and ts[-1]<stage['limit'])
-            for w in stage['waves']:
-                self.assertTrue(w['units'].keys()<=b['units'].keys())
-                self.assertTrue(all(i>0 for i in w['units'].values()))
+            self.assertNotIn('waves',stage,'field stages have no timed waves')
+            fd,goal=stage['field'],stage['goal']
+            self.assertTrue(0<fd['initial']<=fd['cap'] and fd['respawn_sec']>0,stage['id'])
+            self.assertTrue(fd['order'] and set(fd['order'])<=b['units'].keys()-{'ogre'},stage['id'])
+            ms=fd['milestones']
+            self.assertTrue(ms==sorted(set(ms)) and ms[0]>0,stage['id'])
+            self.assertEqual(len(goal),1)
+            if 'kills' in goal:
+                self.assertEqual(goal['kills'],ms[-1],'last milestone is the kill goal')
+                self.assertNotIn('boss',fd)
+            else:
+                self.assertEqual(goal['boss'],fd['boss']['unit'])
+                self.assertIn(fd['boss']['unit'],b['units'])
+                self.assertTrue(fd['boss']['hp']>0 and len(fd['boss']['pos'])==2)
+            self.assertTrue(0<stage['star_time']<stage['limit'])
+        self.assertEqual([list(x['goal'].items())[0] for x in b['stages']],[('kills',45),('kills',50),('boss','ogre')])
+        fr=b['field_rules']
+        g=fr['grid']
+        self.assertTrue(g['rows']>0 and g['dy']>0 and g['cols'] and g['cols_odd'] and fr['slot_gap']>0 and fr['stride']>0)
+        self.assertGreater(fr['clear_radius'],read('follow')['radius']+read('follow')['lock_extra'],
+            'respawns land outside the rally circle, so standing still runs dry')
     def test_battle_rules(self):
         b=read('battle')
         p=read('progression')
@@ -131,12 +149,14 @@ class Validation(unittest.TestCase):
         self.assertTrue(bar['radius']>0 and bar['damage']>0 and bar['fuse']>0 and bar['trigger']>0 and bar['hit_radius']>=0)
         ch=b['wave_choice']
         self.assertEqual(set(ch['options']),{'rush','regroup'})
-        self.assertTrue(1<=ch['after_wave']<len(b['stages'][0]['waves']))
+        self.assertTrue(1<=ch['after_wave']<len(b['stages'][0]['field']['milestones']))
         self.assertTrue(0<ch['options']['rush']['attack_interval']<1)
         rg=ch['options']['regroup']
         self.assertTrue(0<rg['heal_ratio']<=1 and rg['shield']>=0 and rg['shield_sec']>=0)
         patterns={'lanes','flanks','gate','boss'}
-        for stage in b['stages']:
+        # The K03-K05b timed-wave stages live on as a test fixture (game/tests/fixtures).
+        old=json.loads((base/'game'/'tests'/'fixtures'/'wave_stages.json').read_text(encoding='utf-8'))['stages']
+        for stage in old:
             for w in stage['waves']:
                 self.assertIn(w['pattern'],patterns)
                 # K05a: optional extra groups, each with its own pattern and unit counts.
@@ -144,7 +164,7 @@ class Validation(unittest.TestCase):
                     self.assertEqual(set(g),{'pattern','units'},g)
                     self.assertIn(g['pattern'],patterns)
                     self.assertTrue(g['units'] and all(k in b['units'] and n>0 for k,n in g['units'].items()),g)
-        self.assertFalse(any('extra' in w for w in b['stages'][0]['waves']),'1-1 waves unchanged (no extra groups)')
+        self.assertFalse(any('extra' in w for w in old[0]['waves']),'1-1 waves unchanged (no extra groups)')
         # K05a archer: aim line, facing, back attack bonus and the charged volley.
         a=b['units']['archer']
         self.assertEqual((a['hp'],a['speed'],a['hit'],a['reach'],a['cd'],a['tell'],a['radius']),(42,62,15,320,2.8,0.8,68),'02 archer row')
@@ -231,7 +251,7 @@ class Validation(unittest.TestCase):
         # K05b stage stars: clear, HP ratio left, battle time.
         st=p['stage_stars']
         self.assertEqual(set(st),{'hp_ratio','time_sec'})
-        self.assertTrue(0<st['hp_ratio']<=1 and all(0<st['time_sec']<=x['limit'] for x in b['stages']))
+        self.assertTrue(0<st['hp_ratio']<=1 and all(0<x.get('star_time',st['time_sec'])<=x['limit'] for x in b['stages']))
         self.assertTrue(p['damage_per_level']>=0)
     def test_team(self):
         tm=read('team')
@@ -257,8 +277,15 @@ class Validation(unittest.TestCase):
         self.assertEqual(sorted(tm['selectable']),sorted(f['heroes']))
         self.assertTrue(set(tm['selectable'])<=fieldable and set(tm['selectable'])<=set(sk['heroes']))
     def test_stage_reward(self):
+        # KES-C-30: a field win pays at least goal kills x kill_gold + every milestone + the
+        # win bonus (1-1 185, 1-2 195); a fought-out loss pays defeat_gold plus its kills.
         b=read('battle')
         p=read('progression')
+        st={x['id']:x for x in b['stages']}
+        win=lambda s:s['goal']['kills']*p['kill_gold']+len(s['field']['milestones'])*p['wave_gold']+p['win_gold']
+        self.assertEqual((win(st['pine_01']),win(st['pine_02']),p['stage_xp']),(185,195,20))
+        self.assertTrue(0<p['defeat_gold']<p['win_gold'])
+        b={'stages':json.loads((base/'game'/'tests'/'fixtures'/'wave_stages.json').read_text(encoding='utf-8'))['stages']}
         def count(s):
             return sum(sum(w['units'].values())+sum(sum(g['units'].values()) for g in w.get('extra',[])) for w in s['waves'])
         s=next(x for x in b['stages'] if x['id']=='pine_01')
@@ -429,9 +456,9 @@ class Validation(unittest.TestCase):
             'forge':{'salvage_add':1},'scout':{'radius_add':6}})
         self.assertEqual((p['cost_per_rank'],p['craft_cost'],p['salvage'],p['xp_per_level'],p['max_level']),([60,120,240],24,6,100,20))
         self.assertTrue(0<p['gear_drop_per_wave']<1 and p['win_random_gear']>=0)
-        # docs/03: 1-1 expects 4 x 0.3 + 1 = 2.2 normal templates a victory.
+        # KES-C-30: 1-1 expects 3 milestones x 0.3 + 1 = 1.9 normal templates a victory.
         s1=next(x for x in b['stages'] if x['id']=='pine_01')
-        self.assertAlmostEqual(len(s1['waves'])*p['gear_drop_per_wave']+p['win_random_gear'],2.2)
+        self.assertAlmostEqual(len(s1['field']['milestones'])*p['gear_drop_per_wave']+p['win_random_gear'],1.9)
     def test_save(self):
         # K06a save.json: where and how the profile file is written (docs/07 持久化).
         c=read('save')

@@ -117,9 +117,9 @@ func play(style: String, delay: int, choice: String, gear: Array, report := true
     var r: Dictionary = s.result()
     r.merge(stats)
     if report:
-        print("K05_RUN %s delay=%.2fs choice=%s gear=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/28 waves=%d taken=%d archer_taken=%d hits=%d dodged=%d volleys=%d volley_hits=%d volley_dodged=%d back_hits=%d interrupts=%d barrel=%d breaks=%d calls=%d" % [
+        print("K05_RUN %s delay=%.2fs choice=%s gear=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d waves=%d taken=%d archer_taken=%d hits=%d dodged=%d volleys=%d volley_hits=%d volley_dodged=%d back_hits=%d interrupts=%d barrel=%d breaks=%d calls=%d" % [
             style, delay / 60.0, choice, "twin" if gear.has("twin") else "none", r.outcome, r.reason, r.time,
-            r.hp, s.max_hp, r.kills, r.waves_cleared, r.taken, r.archer_taken, r.hits, r.dodged, r.volleys,
+            r.hp, s.max_hp, r.kills, int(s.goal_cfg.get("kills", 0)), r.waves_cleared, r.taken, r.archer_taken, r.hits, r.dodged, r.volleys,
             r.volley_hits, r.volley_dodged, r.back_hits, r.interrupts, r.barrel, r.breaks, r.calls])
     return r
 
