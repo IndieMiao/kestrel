@@ -5,7 +5,7 @@ extends SceneTree
 #    cannot be lit (refused with the reason).
 #  - AC2: lighting a node takes its tier's talent points; every node changes the real
 #    BattleSim as talent_fx says; the three capstones each change how the squad fights
-#    (scripted 1-1 runs, numbers printed for STATUS.md).
+#    (scripted 1-1 runs on the KES-C-30 field gameplay, numbers printed for STATUS.md).
 #  - AC3: too few points is refused with the reason and changes nothing; the reset takes
 #    reset_coins and gives every point back; a commit stopped at each step, or a real child
 #    process SIGKILLed while it keeps lighting and resetting (talent_writer.gd), opens as a
@@ -20,6 +20,7 @@ const Content = preload("res://src/battle/battle_content.gd")
 const Profile = preload("res://src/meta/profile.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
+const Finger = preload("res://tests/lib/scripted_finger.gd")
 # One folder per run, so two runs on the same machine never share files.
 var ROOT := "user://talent_test_%d" % OS.get_process_id()
 const NEVER := 1000000
@@ -101,6 +102,11 @@ func bare(opts: Dictionary, c: Dictionary = {}):
         "alive": 0, "cleared": false, "has_guard": false})
     s.barrels = []
     s.choice = "test"
+    if not s.field.is_empty():
+        # KES-C-30 field stages refill themselves; here only the enemies a test adds fight.
+        s.field.initial = 0
+        s.field.cap = 0
+        s.field.erase("boss")
     return s
 
 func add(s, uid: String, p: Vector2, hp := BIG) -> Dictionary:
@@ -345,7 +351,9 @@ func kill_waves(s) -> Array:
     var heals: Array = []
     for w in s.waves:
         w.at_tick = 0
-    for i in range(400):
+    # KES-C-30 field stages: the waves are kill milestones and the field refills every
+    # respawn_sec, so it takes a while to fell enough enemies.
+    for i in range(20000):
         for m in s.mobs:
             m.hp = 0
         s.step()
@@ -355,14 +363,14 @@ func kill_waves(s) -> Array:
     return heals
 
 func test_capstones():
-    # 殉爆: a fallen enemy blasts 24 within 80 next tick; what that fells blasts in turn.
+    # 殉爆: a fallen enemy blasts 24 within 150 next tick; what that fells blasts in turn.
     for on in [false, true]:
         var s = bare({"talents": {"overkill": 1}} if on else {})
         var p: Vector2 = s.center + Vector2(0, -600)
         var a := add(s, "goblin", p, 0)
         var b := add(s, "goblin", p + Vector2(70, 0), 20)
         var c := add(s, "goblin", p + Vector2(140, 0), 20)
-        var d := add(s, "goblin", p + Vector2(300, 0), 20)
+        var d := add(s, "goblin", p + Vector2(320, 0), 20)
         var ev := steps(s, 6)
         var blasts := of(ev, "blast", "kind", "overkill")
         if on:
@@ -419,17 +427,20 @@ func attack_cd(opts: Dictionary, moving: bool) -> int:
             return int(hero(s, "bruno").cd)
     return -1
 
-# Scripted 1-1 at level 20 with one full branch (10 points), the finger either never
-# touching ("still") or circling the start ("circle", radius 120, one turn in 3 s).
+# Scripted 1-1 (KES-C-30 field: static enemies, the circle is the attack range) at level 20
+# with one full branch (10 points). "hunt" is tests/lib/scripted_finger.gd: dodge red
+# telegraphs, walk at the nearest enemy; "park" walks there the same way but holds the
+# rally point still for 1.5 s out of every 2 s, so the squad fights mostly standing.
 func scripted(talents: Dictionary, finger: String) -> Dictionary:
     var s = BattleSim.new(data, "pine_01", {"talents": talents, "level": 20})
-    var c: Vector2 = s.center
     var out := {"normal": 0, "overkill": 0, "thorns": 0, "blasts": 0}
     while s.outcome == "" and s.tick_count < 6000:
         if s.choice_pending:
             s.choose("rush")
-        if finger == "circle":
-            s.set_goal(c + Vector2(0, -150) + Vector2(120, 0).rotated(TAU * s.tick_count / 180.0))
+        if finger == "hunt" or s.tick_count % 120 < 30:
+            Finger.active(s)
+        else:
+            s.release()
         s.step()
         for e in s.drain_events():
             if e.type == "attack_start":
@@ -446,18 +457,22 @@ func test_playstyles():
     var brs := Progression.branches(data)
     var line := ""
     var res := {}
-    for finger in ["still", "circle"]:
-        res[finger] = {"none": scripted({}, finger)}
+    for finger in ["hunt", "park"]:
+        res[finger] = {"none": scripted({}, finger), "skirmish": scripted({"skirmish": 1}, finger)}
         for b in brs:
             res[finger][b.id] = scripted(lit(b.nodes), finger)
-            line += " %s/%s=%s" % [b.id, finger, res[finger][b.id]]
-        line += " none/%s=%s" % [finger, res[finger].none]
+        for k in res[finger]:
+            line += " %s/%s=%s" % [k, finger, res[finger][k]]
     print("TALENT_PLAYSTYLE" + line)
-    check(res.still.offense.blasts > 0 and res.still.offense.overkill > 0, "进攻 capstone: fallen enemies blast (%d blasts, %d damage)" % [res.still.offense.blasts, res.still.offense.overkill])
-    check(res.still.defense.thorns > 0, "守备 capstone: the enemies that hit the squad take damage back (%d)" % res.still.defense.thorns)
-    check(res.circle.craft.normal > res.circle.none.normal and res.still.craft.normal < res.circle.craft.normal,
-        "技艺 capstone: more attacks on the move (%d) than without it (%d) or standing (%d)" % [res.circle.craft.normal, res.circle.none.normal, res.still.craft.normal])
-    check(res.still.none.overkill == 0 and res.still.none.thorns == 0, "no capstone, no capstone damage")
+    check(res.hunt.offense.blasts > 0 and res.hunt.offense.overkill > 0, "进攻 capstone: fallen enemies blast (%d blasts, %d damage)" % [res.hunt.offense.blasts, res.hunt.offense.overkill])
+    check(res.hunt.defense.thorns > 0, "守备 capstone: the enemies that hit the squad take damage back (%d)" % res.hunt.defense.thorns)
+    # 游击 alone (no other node): attacks a second against no talent, moving vs parked.
+    var rate := func(r: Dictionary) -> float: return float(r.normal) / maxf(0.01, float(r.time))
+    var gain_hunt: float = rate.call(res.hunt.skirmish) / rate.call(res.hunt.none)
+    var gain_park: float = rate.call(res.park.skirmish) / rate.call(res.park.none)
+    check(gain_hunt > 1.0 and gain_hunt > gain_park, "技艺 capstone pays on the move: attack rate x%.2f moving, x%.2f parked" % [gain_hunt, gain_park])
+    print("TALENT_SKIRMISH rate_gain hunt=%.2f park=%.2f" % [gain_hunt, gain_park])
+    check(res.hunt.none.overkill == 0 and res.hunt.none.thorns == 0, "no capstone, no capstone damage")
 
 # ---- AC4: migrating a schema 3 save ----
 
@@ -524,6 +539,7 @@ func test_migration_file():
     for i in range(int(g.sim.limit_ticks) + 10):
         if g.overlay == "choice":
             g.press(BattleFlow.rect(g.ui.layout.choice_cards.rush).get_center(), 0)
+        Finger.active(g.sim)
         g.step()
         if g.overlay == "result":
             break

@@ -506,7 +506,7 @@ func _draw_mob(m: Dictionary, alpha: float):
                     draw_colored_polygon(Shapes.star(b + Vector2(cos(a) * 30, -44 + sin(a) * 8), 9), C_STAR)
             var bar_o := Rect2(b + Vector2(-30, -52), Vector2(60, 7))
             draw_rect(bar_o, Color(0, 0, 0, 0.6 * alpha))
-            draw_rect(Rect2(bar_o.position, Vector2(60 * clampf(float(m.hp) / float(sim.bcfg.units[m.unit].hp), 0.0, 1.0), 7)),
+            draw_rect(Rect2(bar_o.position, Vector2(60 * clampf(float(m.hp) / float(m.get("max_hp", sim.bcfg.units[m.unit].hp)), 0.0, 1.0), 7)),
                 Color(1, 0.35, 0.3, alpha))
             return
         "archer":
@@ -522,7 +522,7 @@ func _draw_mob(m: Dictionary, alpha: float):
             draw_circle(b, 14, Color(1, 1, 1, alpha) if flash else Color(0.62, 0.77, 0.23, alpha))
             draw_line(b + Vector2(10, -2), b + Vector2(22, -14), Color(0.85, 0.85, 0.9, alpha), 3)
     var u: Dictionary = sim.bcfg.units[m.unit]
-    var frac := clampf(float(m.hp) / float(u.hp), 0.0, 1.0)
+    var frac := clampf(float(m.hp) / float(m.get("max_hp", u.hp)), 0.0, 1.0)
     var bar := Rect2(b + Vector2(-18, -32), Vector2(36, 5))
     draw_rect(bar, Color(0, 0, 0, 0.6 * alpha))
     draw_rect(Rect2(bar.position, Vector2(36 * frac, 5)), Color(1, 0.35, 0.3, alpha))
@@ -679,7 +679,7 @@ func _boss_bar():
             col = C_RIVET
         elif m.stun > 0:
             col = C_STAR
-        draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(float(m.hp) / float(u.hp), 0.0, 1.0), r.size.y)), col)
+        draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(float(m.hp) / float(m.get("max_hp", u.hp)), 0.0, 1.0), r.size.y)), col)
         if u.has("aftershock"):
             draw_rect(Rect2(r.position.x + r.size.x * float(u.aftershock.below) - 1, r.position.y, 2, r.size.y),
                 Color(1, 1, 1, 0.6))
@@ -752,7 +752,7 @@ func _layer_overlay():
             draw_rect(r, C_PANEL)
             draw_rect(r, C_BTN_EDGE, false, 3)
             center_label(Rect2(r.position + Vector2(0, 30), Vector2(r.size.x, 80)),
-                flow.text("choice_title") % int(flow.sim.bcfg.wave_choice.after_wave), 32, Color("ffc865"))
+                flow.choice_title(), 32, Color("ffc865"))
             for o in flow.choice_model():
                 var cr: Rect2 = BattleFlow.rect(flow.ui.layout.choice_cards[o.id])
                 draw_rect(cr, C_BTN)
@@ -797,7 +797,9 @@ func _result_panel():
     center_label(Rect2(x, y + 110, r.size.x, 40), "%s · %s" % [m.stage_label, m.reason_text], 26, Color("cfe3f5"))
     var mins := floori(m.time / 60.0)
     var t := "%d:%04.1f" % [mins, m.time - mins * 60]
-    center_label(Rect2(x, y + 155, r.size.x, 40), flow.text("stats") % [t, m.hp, m.kills, m.total], 24)
+    var stats: String = flow.text("stats") % [t, m.hp, m.kills, m.total] if m.total > 0 \
+        else flow.text("stats_boss") % [t, m.hp, m.kills]
+    center_label(Rect2(x, y + 155, r.size.x, 40), stats, 24)
     draw_line(Vector2(x + 40, y + 210), Vector2(x + r.size.x - 40, y + 210), Color("33506d"), 2)
     # K05b: this run's three stars; an item only held from an earlier run stays dim gold.
     var L: Dictionary = flow.ui.layout
@@ -812,7 +814,7 @@ func _result_panel():
     center_label(Rect2(x, sy + 80, r.size.x, 36), flow.text("best") % m.best_count, 22, Color("cfe3f5"))
     draw_line(Vector2(x + 40, y + 375), Vector2(x + r.size.x - 40, y + 375), Color("33506d"), 2)
     center_label(Rect2(x, y + 385, r.size.x, 40), flow.text("reward"), 28, Color("7bead3"))
-    var lines: Array = [flow.text("gold") % m.gold]
+    var lines: Array = [flow.text("gold") % m.gold + flow.text("gold_total") % m.coins_total]
     if m.xp > 0:
         lines[0] += " · " + flow.text("xp") % m.xp
     if m.first_clear_name != "":

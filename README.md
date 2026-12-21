@@ -30,6 +30,12 @@ Windows 下如果 Godot 未加入 PATH，可在 PowerShell 把 $env:GODOT_BIN �
 - 跟随实验仍可单独启动：`godot --path game res://squad_lab.tscn`（24 个无伤目标，右下切换指尖模式，左下重开）。
 - 只有 Python 时运行 python tools/verify.py 和 python tools/assets.py plan --hero bruno。前者核对配置及招募参考规则，后者打印两条路线的任务，不生成图像、不扣费。资产校验与打包见 docs/06：`python tools/assets.py synth`、`validate --manifest <path>`、`pack --manifest <path>`，测试为 `python tools/test_assets.py`。
 
+## 许可
+
+- 代码（源码、脚本、工具、配置、测试）按 Apache License 2.0 授权，全文见根目录 [LICENSE](LICENSE)。
+- 美术、音效、音乐等素材（PixelLab、ElevenLabs 生成的和手绘的图片、动画、音频，以及 reference/ 参考图）保留所有权利，不适用 Apache-2.0，未经许可不得使用。具体目录见 [ASSETS-LICENSE](ASSETS-LICENSE)：reference/、art/source/、game/assets/（字体除外）、game/icon.svg，以及仓库中其它位置的图片、音频、视频文件，以后在这些目录新增的素材同样适用。
+- 第三方文件保持原授权：game/assets/fonts 的 Noto Sans SC 子集按 SIL Open Font License 1.1，原文见 game/assets/fonts/OFL.txt。
+
 ## 文件导航
 
 | 入口 | 用途 |
@@ -44,3 +50,4 @@ Windows 下如果 Godot 未加入 PATH，可在 PowerShell 把 $env:GODOT_BIN �
 | game/ | 可运行原型、JSON 设计数据、Godot 测试 |
 | tools/ | 配置和经济参考、资产任务生成、综合检查 |
 | verification.txt | 打包前运行的无窗口测试记录 |
+| LICENSE / ASSETS-LICENSE | 代码的 Apache-2.0 全文；素材保留所有权利的目录清单与第三方授权 |

@@ -12,7 +12,7 @@
  "talents":[
   ["strike","锋利","普攻伤害 +10%"],["cast","强攻","技能伤害 +10%"],["sunder","破盾","破甲持续 +0.8 秒"],
   ["haste","急袭","普攻间隔 ×0.9"],["focus","凝神","主将技能冷却 ×0.88"],
-  ["overkill","殉爆","大天赋：敌人倒下时原地爆炸，半径 80 内造成 24 伤害，爆炸击倒的敌人会接着爆"],
+  ["overkill","殉爆","大天赋：敌人倒下时原地爆炸，半径 150 内造成 24 伤害，爆炸击倒的敌人会接着爆"],
   ["vigor","强健","生命上限 +30"],["rescue","救援","每过一波回复 12 生命，末波除外"],["bulwark","坚盾","开局获得 30 点护盾"],
   ["tough","硬朗","队伍受到的伤害 ×0.9"],["hardy","坚韧","生命上限 +45"],
   ["thorns","反震","大天赋：队伍每次受击，向出手的敌人反弹 3 倍伤害"],
@@ -30,7 +30,7 @@
   "reset_coins":60
  },
  "craft_cost":24,"salvage":6,
- "kill_gold":2,"wave_gold":15,"win_gold":50,"stage_xp":20,"damage_per_level":0.02,"star_damage":[1.0],
+ "kill_gold":2,"wave_gold":15,"win_gold":50,"defeat_gold":10,"stage_xp":20,"damage_per_level":0.02,"star_damage":[1.0],
  "stage_stars":{"hp_ratio":0.5,"time_sec":75},"xp_per_level":100,"max_level":20,
  "gear_drop_per_wave":0.30,"win_random_gear":1,
  "recruit_tickets":{"ticket":"blue","victory":1,"first_clear":10,"star":2},
@@ -52,7 +52,7 @@
   "sunder":{"break_sec":0.8},
   "haste":{"interval_mult":0.9},
   "focus":{"lead_cd_mult":0.88},
-  "overkill":{"kill_blast":{"radius":80,"damage":24}},
+  "overkill":{"kill_blast":{"radius":150,"damage":24}},
   "vigor":{"hp_add":30},
   "rescue":{"wave_heal":12},
   "bulwark":{"start_shield":30},

@@ -8,6 +8,7 @@ extends SceneTree
 # judgment at the thresholds, best-per-item across retries, unlocks, the map flow and the
 # view drawing boss, rivets, field warning, result stars and map without script errors.
 #   godot --headless --path game --script res://tests/k05b_battle.gd
+const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
@@ -49,7 +50,7 @@ func run():
 # ---- helpers (same idea as k03_battle.gd / k05_battle.gd) ----
 
 func content(frozen := true) -> Dictionary:
-    var c: Dictionary = Content.load_all().duplicate(true)
+    var c: Dictionary = WaveContent.load_all().duplicate(true)
     if frozen:
         for id in c.battle.units:
             c.battle.units[id].speed = 0
@@ -111,7 +112,7 @@ func open_trial(s, m: Dictionary):
 # ---- stage ----
 
 func test_stage_layout():
-    var s = BattleSim.new({}, "pine_03")
+    var s = BattleSim.new(WaveContent.load_all(), "pine_03")
     check(s.stage.name == "攻陷松林要塞" and s.waves.size() == 4 and s.limit_ticks == 90 * 60, "1-3 loads")
     var total := 0
     for w in s.stage.waves:
@@ -130,7 +131,7 @@ func test_stage_layout():
     check(s.stage.reward == "coil" and s.barrels.size() == 2, "1-3 first clear 感应线圈, two barrels")
 
 func test_trial_order():
-    var t: Dictionary = BattleSim.new().bcfg.units.ogre.trial
+    var t: Dictionary = BattleSim.new(WaveContent.load_all()).bcfg.units.ogre.trial
     var picks: Array = []
     for n in range(1, 10):
         if BattleSim._trial_strike(t, n):
@@ -365,7 +366,7 @@ func test_com05_boss():
     check(r1.stars == {"clear": true, "hp": false, "time": false}, "stars: cleared, 0 HP, over 75 s")
 
 func test_com05_boss_flow():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(WaveContent.load_all())
     f.new_run("pine_03")
     var s = f.sim
     for w in s.waves:
@@ -388,7 +389,7 @@ func test_com05_boss_flow():
 # ---- stars ----
 
 func test_stars():
-    var s = BattleSim.new({}, "pine_01")
+    var s = BattleSim.new(WaveContent.load_all(), "pine_01")
     check(s.stars() == {"clear": false, "hp": false, "time": false}, "unfinished run: no stars")
     s.tick_count = 4500
     s.team_hp = 150
@@ -399,7 +400,7 @@ func test_stars():
     check(s.stars() == {"clear": true, "hp": false, "time": false}, "149 HP, 75.02 s: clear only")
     s.team_hp = 300
     check(s.stars() == {"clear": true, "hp": true, "time": false}, "items judged on their own")
-    var d = BattleSim.new({}, "pine_02")
+    var d = BattleSim.new(WaveContent.load_all(), "pine_02")
     d.tick_count = 600
     d._finish("defeat", "quit")
     check(d.stars() == {"clear": false, "hp": false, "time": false} and d.team_hp == 300, "defeat: 0 stars even at full HP")
@@ -439,7 +440,7 @@ func test_flow_stars_and_map():
     f.quit()
     var m: Dictionary = f.result_model()
     check(Campaign.count(m.stars) == 0 and m.best_count == 0, "1-1 defeat: 0 stars")
-    check(m.star_labels == {"clear": "通关", "hp": "生命 ≥50%", "time": "用时 ≤75 秒"}, "star labels from the thresholds")
+    check(m.star_labels == {"clear": "通关", "hp": "生命 ≥50%", "time": "用时 ≤45 秒"}, "star labels from the thresholds (KES-C-30: 1-1 star_time 45)")
     check(f.result_buttons().has("map") and not f.result_buttons().has("next"), "defeat: retry + map")
     check(f.press(center(f.result_buttons().map), 0) == "map" and f.overlay == "map", "map opens")
     var nodes: Array = f.map_model()
@@ -465,7 +466,7 @@ func test_flow_stars_and_map():
     m = f.result_model()
     check(Campaign.count(m.stars) == 0 and m.best_count == 2, "a defeat keeps 2 best stars")
     f.retry()
-    win(f, 100, 3000)
+    win(f, 100, 2700)
     check(f.result_model().best_count == 3, "time star added by a third run")
     # 1-2 now open; 1-3 still locked.
     f.press(center(f.result_buttons().map), 0)
