@@ -1,6 +1,6 @@
 # 当前快照 · 交接日 2026-12-20
 
-K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、K01 资产管线离线部分（validate / pack / 占位图集）已合入，K03b 1-1 可玩切片（画面与流程）已交付待审（见下方续作记录），K03c 修复 macOS 上界面字体读取失败（mac-mini 上 check.py 恢复通过），K05a 1-2 弓手关、K04 四人编队（阿斯特拉加入、拥有与借用分开、结算页换队、四人主将技与援技、阵营双人效果、命中序列回放）、K03d 内置开源中文字体与合成提示音（KES-C-24）与 K08a 战斗中四名英雄换上 PixelLab 八向精灵（KES-C-23，敌人与场景仍是占位）已合入，K05b 1-3 首领、星章与选关已交付待审（1-2 胜利后点“下一关”进入 1-3，结算页“选关”打开战役图，见下方续作记录），K06a 本地存档与结算入账（KES-C-19）已交付待审：金币、经验、首通、各关最佳星章、解锁与编队写入 user://save，原子提交、断写恢复、版本迁移与坏档提示。K07 酒馆试抽（KES-C-21）已交付待审：战役图“酒馆”进入开发测试池（蓝池、金池各四人，独立计数），单抽／十连、双保底、碎片与升星、跳过演出、替换主将／放入援军、试玩、招募记录，只写独立测试档 dev_tavern.sav，正式导出包剔除入口，没有真钱入口。K07b 正式酒馆（KES-C-35）已交付待审：正式包战役图“酒馆”打开正式存档上的“常驻招募”（同四人），招募券靠打关获得（胜利 1、首通 10、新星章 2，可配置），单抽／十连、双保底、碎片、招募记录与测试池一致，抽卡与编入立即写入 profile.sav；开发测试池改从战役图左下“测试池”进入，正式包仍不带。K06b 掉落、锻造、三槽装备、等级与天赋（KES-C-20）已交付待审：每波 30% 掉一件普通装备、胜利再掉一件，重复自动拆成锻材；结算页“成长”可锻造、穿戴三槽（武器、护甲、徽记）、花经验升级、花金币点九个天赋，余额不足说明原因且不扣；全部写进同一存档（schema 3），断写与重放不会扣费无物或双发。K09a Android 调试包（KES-C-25）已交付待审：`python3 tools/export_android.py` 在 cardigan-ci 导出调试 APK（57,769,643 字节，包名 dev.kestrel.debug），装机试玩由设备验证项完成，真机性能未测。0.1.0 录屏（KES-C-28）：`python3 tools/record_tour.py` 在有 Xvfb 的 Linux 机器上自动打 1-1、战前换队、1-2、1-3 并录成无声 mp4，已在 cardigan-ci 的 Xvfb 虚拟屏幕录出约 98.6 秒的无声 mp4（720×1280），上传到 KES-C-28，只给所有者看。尚未完成 M0。启动 `godot --path game` 直接进入 1-1，结算页“换队”可换主将与援军，进度退出后保留。下一步按 08 节依赖做 K09 余下部分（真机性能与可用性、iOS 工程）；K01 真实供应商部分待授权。工作项定义见 docs/08_delivery.md。
+K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、K01 资产管线离线部分（validate / pack / 占位图集）已合入，K03b 1-1 可玩切片（画面与流程）已交付待审（见下方续作记录），K03c 修复 macOS 上界面字体读取失败（mac-mini 上 check.py 恢复通过），K05a 1-2 弓手关、K04 四人编队（阿斯特拉加入、拥有与借用分开、结算页换队、四人主将技与援技、阵营双人效果、命中序列回放）、K03d 内置开源中文字体与合成提示音（KES-C-24）与 K08a 战斗中四名英雄换上 PixelLab 八向精灵（KES-C-23，敌人与场景仍是占位）已合入，K05b 1-3 首领、星章与选关已交付待审（1-2 胜利后点“下一关”进入 1-3，结算页“选关”打开战役图，见下方续作记录），K06a 本地存档与结算入账（KES-C-19）已交付待审：金币、经验、首通、各关最佳星章、解锁与编队写入 user://save，原子提交、断写恢复、版本迁移与坏档提示。K07 酒馆试抽（KES-C-21）已交付待审：战役图“酒馆”进入开发测试池（蓝池、金池各四人，独立计数），单抽／十连、双保底、碎片与升星、跳过演出、替换主将／放入援军、试玩、招募记录，只写独立测试档 dev_tavern.sav，正式导出包剔除入口，没有真钱入口。K07b 正式酒馆（KES-C-35）已交付待审：正式包战役图“酒馆”打开正式存档上的“常驻招募”（同四人），招募券靠打关获得（胜利 1、首通 10、新星章 2，可配置），单抽／十连、双保底、碎片、招募记录与测试池一致，抽卡与编入立即写入 profile.sav；开发测试池改从战役图左下“测试池”进入，正式包仍不带。K06b 掉落、锻造、三槽装备、等级与天赋（KES-C-20）已交付待审：每波 30% 掉一件普通装备、胜利再掉一件，重复自动拆成锻材；结算页“成长”可锻造、穿戴三槽（武器、护甲、徽记）、花经验升级、花金币点九个天赋，余额不足说明原因且不扣；全部写进同一存档（schema 3），断写与重放不会扣费无物或双发。K09a Android 调试包（KES-C-25）已交付待审：`python3 tools/export_android.py` 在 cardigan-ci 导出调试 APK（57,769,643 字节，包名 dev.kestrel.debug），装机试玩由设备验证项完成，真机性能未测。0.1.0 录屏（KES-C-28）：`python3 tools/record_tour.py` 在有 Xvfb 的 Linux 机器上自动打 1-1、战前换队、1-2、1-3 并录成无声 mp4，已在 cardigan-ci 的 Xvfb 虚拟屏幕录出约 98.6 秒的无声 mp4（720×1280），上传到 KES-C-28，只给所有者看。天赋树（KES-C-34）已交付待审：结算页“成长”→“天赋树”，进攻、守备、技艺三枝各 6 格，天赋点来自远征团等级，三个大天赋改变打法，重置花 60 金币，旧档已点天赋迁移时退为天赋点。尚未完成 M0。启动 `godot --path game` 直接进入 1-1，结算页“换队”可换主将与援军，进度退出后保留。下一步按 08 节依赖做 K09 余下部分（真机性能与可用性、iOS 工程）；K01 真实供应商部分待授权。工作项定义见 docs/08_delivery.md。
 
 | 状态 | 范围 |
 |---|---|
@@ -22,10 +22,10 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
 | 已运行（K09a） | game/export_presets.cfg“Android Debug”预设与 tools/export_android.py（预检、导出、包内逐文件核对、apksigner 验签）；cardigan-ci 上已导出调试 APK（arm64-v8a、x86_64，调试签名）；check.py 导出该预设的 .pck 并核对全部正式 data JSON、字体与精灵，能从包启动。装机打完 1-1 由设备验证项完成，本记录未亲测；**真机性能未测**（本卡不测）。 |
 | 已交付待审（C-27） | 0.1.0（代号 finger）三平台自用包：game/export_presets.cfg 新增 macOS（Apple 芯片、ad-hoc 签名、不公证）预设，版本号统一 0.1.0 并显示在战役图右下角；`python3 tools/export_release.py` 从同一提交导出 Linux、macOS、Android 三个包并逐包核对。三个包已导出；Linux 包在 Xvfb 虚拟屏幕上打完 1-1；macOS 启动与 Android 装机由设备验证项做。见下方 C-27 续作记录。 |
 | 已运行（C-28） | game/tests/tour_record.gd（录屏用自动对局：1-1 →“下一关”→ 1-2 开局退出到结算页“换队”放入阿斯特拉 →“出战”打 1-2 →“下一关”打 1-3，片头与底条标“非实体屏幕”）与 tools/record_tour.py（xvfb-run + Movie Maker 逐帧渲染，ffmpeg 去音轨转 mp4，ffprobe 核对）；无窗口流程与录屏工具单元测试已跑；cardigan-ci 上已录出 98.6 秒 720×1280 无声 mp4 并逐段抽帧目视（Xvfb + llvmpipe 软件渲染，非实体屏幕）。 |
-| 已运行（C-36 全量） | 所有者在 Q-35 选 32×32 后全量出图：四名英雄八向五动作（各 272 帧，32×32）、六类怪与首领朝左（怪 32×32 各 26 帧、ogre 64×64 34 帧）、三关背景 240×427、界面 24 件、飞行物 5 件、特效 21 个，统一 kestrel32 调色板；像素字体用开源 Fusion Pixel 12 像素简体子集。原件、帧、清单、账本与哈希在 art/source/pixelart/full 与 font，报告 art/review/pixelart/full.md；校验只剩佩妮 idle.N 一帧贴边。未接进游戏（KES-C-37）。 |
-| 已运行（C-36 样品） | 老派像素颗粒度样品：tools/pixelart.py 用 PixelLab 为布鲁诺、佩妮和三类怪各出 32×32 与 24×24 两种画布（英雄朝南待机 + 跑动，怪朝左待机），固定 32 色调色板、透明度二值化、脚点对齐；原件与账本在 art/source/pixelart，报告 art/review/pixelart/sample.md；对照图已上传 KES-C-36 等所有者选颗粒度。未接进游戏，全量出图待选定后做。 |
+| 已交付待审（C-34） | 天赋树：进攻、守备、技艺三枝各 6 格（共 18 格，原九个天赋并入），同枝前一格亮了才能点下一格，每格花 1～3 天赋点（等级给点），三个大天赋殉爆、反震、游击各改一种打法；重置花 60 金币退全部点数；存档 schema 4，旧档已点天赋每阶退 1 点。game/tests/talent_tree.gd 无窗口测试（含 6 次真实 SIGKILL）；天赋树画面只做了无窗口绘制，未截图目视。见下方 C-34 续作记录。 |
 | 已交付待审（C-30） | 玩法改正（KES-C-30）：三关改为场上玩法——怪原地不动、打掉就在离集结圈较远处持续刷新，手指圈就是攻击范围；1-1 60 秒击杀 45、1-2 75 秒击杀 50、1-3 90 秒打死首领即胜，超时或全队倒下为负；每局结算先发金币（打满的失败也有 10 保底，胜利更多），结算页写“本局获得”并立即存档。旧波次表移到 game/tests/fixtures/wave_stages.json 只供机制测试。见下方 C-30 续作记录。 |
 | 已运行（C-38） | ElevenLabs 音效与背景乐：20 个音效 + 1 段 60 秒循环战斗背景乐已真实生成（21 次调用，全部一次通过机检），原件、哈希、账本和授权说明在 art/source/elevenlabs，逐字节装进 game/assets/audio；游戏优先放原件、缺失时退回合成音；按钮点击、选卡、抽卡、结算金币、首领事件、背景乐已接线，暂停面板“音效”开关统一管理。账本记 1.366 美元（背景乐按预留上限记）。带声音的录屏在 Xvfb 虚拟屏幕录制；**声音未经人试听**。 |
+| 已交付待审（C-36） | 老派像素美术（32×32 样品与全量出图，PixelLab）：状态、续作记录与决定见 docs/plans/C-36.md。 |
 | 待开发 | AI 视觉复核。局内断点续玩（07 第 3 条）、营地、正式招募（M3 常驻／活动池）、正式音效与音乐、支付均未接入运行时。正式美术、动画、渲染插值未做。 |
 | 未验证 | macOS arm64 上基线检查曾因系统字体 PingFang 读取失败而不通过（见 K00c），K03c 已修复，mac-mini 上 check.py 通过；macOS 上中文实际画面未目视。实体屏幕显示、Android / iOS 包、真机手感、低端机性能、资产成本、AI 供应商与立绘插件、真实样品画质、留存与收入。 |
 
@@ -33,29 +33,28 @@ K00 已在接手环境复测通过，K02 跟随模拟、K03a 1-1 战斗规则、
 
 ## 续作记录
 
-### 2026-12-21 / C-36 / 老派像素全量出图（KES-C-36 第二步，Q-35 = 32×32）
+### 2026-12-21 / C-34 / 天赋树：三条分支 18 个节点（KES-C-34）
 
-- **启动**：`python3 tools/pixelart.py full-plan`（不联网）；`python3 tools/pixelart.py full-run --live`（读 ~/.config/kestrel/pixellab-api-key，可续跑）；看图退回 `--redo 'ogre=<原因>'`（整套）、`--redo 'penny:idle.N=<原因>'`（单行）、`--redo 'fx.burn=<原因>'`（单项）；`full-process` → `full-sheet`（总览写到 art/work/pixelart/full，不入库）→ `full-hash` → `full-verify`；字体 `font --source <ttf>`（需要 fontTools）。
-- **改动**：art/contract.json 新增 pixel32 / pixel64 路线（锚 0.5, 0.94）、试验动作 cast、mobs 名单；tools/assets.py 支持路线锚点、mob./boss. 资产号、调色板与 0／255 透明度检查和新命令 validate-props；tools/pixellab.py 的 run_live 加可选项（base_dir、base_canvas、palette、asset_kind、ledger_tags、spec_checked，/vfx 的 202 应答），默认行为不变；tools/pixelart.py 加 full-* 与 font 命令；art/pixelart.json 加 full 段（角色提示词、背景、界面、飞行物、特效、字体来源与哈希、全量工作上限 10 美元）。入库 art/source/pixelart/full（heroes、mobs、boss、bg、ui、proj、fx，各自 raw、frames、picks、manifest、validate，run.json、hashes.json）与 art/source/pixelart/font；报告 art/review/pixelart/full.md；docs/06 加一段，DECISIONS 记 10 条 C-36。游戏代码与数据未改。
-- **已跑命令与结果**（mac-mini-2，macOS arm64，Python 3.14.11）：
-  - `full-run --live` 四次：先试跑 goblin、一张背景、一个图标、一个特效（101.6 秒），再跑其余全部（2482 秒），再退回 10 项重出（240.2 秒），佩妮 idle.N 再重出一次（55.3 秒）；共 295 次调用全部成功，账本折算全量 2.4027 美元（连样品 2.6747），实际从订阅扣（1966 → 1665.66 次），美元余额 2.1651 不变；未碰到 Q-34 的 30 美元，也远低于本阶段 10 美元。
-  - `full-process`：英雄 4 × 272 帧、怪 6 × 26 帧、首领 34 帧过 validate，唯一错误是佩妮 idle.N 第 4 帧马尾贴画布上边（重出两次仍贴）；背景、界面、飞行物、特效过 validate-props（只有贴边和特效定格帧提示）。`full-verify`：3,480 个文件哈希一致，原件都出自账本里的成功调用；样品目录 289 个文件仍一致。仓库与临时输出里搜不到密钥。
-  - 字体：Fusion Pixel Font 2026.11.10 zip 与其中 zh_hans TTF 按 SHA-256 核对后裁子集（7,541 个请求码位，得 7,474），游戏文本里的“≤”“≥”缺字。
-  - `python3 tools/test_pixelart.py`（19 项）、`python3 tools/test_assets.py`（44 项）、`python3 tools/test_pixellab.py`（29 项）全部 OK。
-- **仍待验证**：只看了接触表和总览图，没有接进游戏、没有真机；特效偏小偏淡；首领绿色肤色不明显；字体缺“≤”“≥”。接入、满场特效和真机观察在 KES-C-37。
-- **下一步**：KES-C-37 把这些素材装进游戏（整数倍放大、最近邻、像素字体）；记忆 art/character-sprites 的尺寸规则已在卡上提议修改，等 PM 和所有者确认。
+- **启动**：`godot --path game` 进 1-1，打完后结算页“成长”→ 三张枝卡（或右下“天赋树 · n 点”）→ 天赋树。无窗口测试：`"$GODOT_BIN" --headless --path game --script res://tests/talent_tree.gd`。
+- **改动**：
+  - game/data/progression.json（schema 3）：talents 扩到 18 格（id、名称、说明），新增 talent_tree（branches 三枝各 6 格、costs 1/1/1/2/2/3、points_start 1、points_per_level 1、migrate_points_per_rank 1、reset_coins 60），talent_fx 改为每格一次的效果并新增 anchor_add、start_shield、taken_mult、乘法 interval_mult / lead_cd_mult 与三个大天赋 kill_blast、thorns、moving；删去 cost_per_rank。原九个天赋数值按“一格顶原来两阶”。
+  - game/src/meta/progression.gd：talent_table 带枝、格序、点数、前一格；新增 branches、lit、points_total / spent / free、talent_block、unlock（扣天赋点，不扣金币）；reset_talents 改为扣 60 金币、熄灭全部格、退回全部点数；rank_up、talent_cost、max_rank 删除；battle_mods 接上新效果。
+  - game/src/meta/profile.gd：schema 4（talents 为已点亮格 {id: 1}、talent_refund），3 → 4 迁移把旧天赋每阶退 1 点、旧表留 talents_v3，金币不退；schema 1/2 的天赋表按旧规则判断。
+  - game/src/battle/battle_sim.gd：开局护盾、受伤系数、殉爆（倒下下一拍原地爆炸，可连锁）、反震（受击 3 倍反弹给出手者）、游击（集结点本拍移动时普攻间隔 ×0.7，停住 ×1.2）。
+  - 界面：battle_flow.gd 新增“tree”层（open_tree、tree_tap、tree_reset、tree_model），成长面板天赋区换成三张枝卡、右下按钮换成“天赋树 · n 点”；battle_view.gd 画天赋树（三列六行、连线、已点亮 / 可点 / 点数不够 / 被挡住四种样子、大天赋双边框）、游击加速时集结圈外的金圈；battle_fx.gd 反震火花与“反震”字。ui.json 加 grow_branches、grow_tree、tree_* 布局与文字，去掉 grow_talents、grow_reset 与旧天赋文字。
+  - 测试：新增 game/tests/talent_tree.gd 与 talent_writer.gd（真实 SIGKILL 子进程）；k06b_growth.gd 去掉旧天赋用例，账目核对、锻造、20 次连打改用天赋树；tools/verify.py 新增 test_talent_tree 与天赋树布局检查；tools/check.py 与 .github/workflows/cardigan-check.yml 的 test 步加上 talent_tree。
+  - 文档：docs/03 天赋表换成天赋树并写实现说明，docs/07 记 schema 4，DECISIONS 记 10 条 C-34。
+- **已跑命令与结果**（mac-mini，macOS arm64，`GODOT_BIN=/opt/godot-4.8/Godot.app/Contents/MacOS/Godot`，4.8.stable）：
+  - `"$GODOT_BIN" --headless --path game --script res://tests/talent_tree.gd`：TALENT_TREE failures=0。首轮 4 项失败并已修：一处测试把等级写错；“游击”起初按集结点离手指的距离判断，慢拖时集结点贴着手指算成“停住”，绕圈脚本反而攻击更少，改为按集结点本拍移动距离判断后通过。TALENT_KILL：6 次 SIGKILL，各子目录都打开成“未提交 / 初始 / 已点亮 / 已重置”之一，杀在提交中途留下 .tmp 的 2 次也一样。
+  - 脚本 1-1（合入 KES-C-30 新玩法后重跑；等级 20、各点满一枝 10 点；“走位”用 tests/lib/scripted_finger.gd 躲红圈、走向最近的怪，“停驻”每 2 秒只走 0.5 秒其余松手）：走位无天赋 27.10 秒胜 270/300；进攻（殉爆）20.83 秒胜 293/300，44 次爆炸、爆炸伤害 645；守备（反震）26.52 秒胜 368/375，反震伤害 211；技艺 24.75 秒胜。只点游击时普攻频率走位 ×1.12、停驻 ×1.00。停驻无天赋 48.40 秒胜，进攻 28.48 秒胜（爆炸伤害 1058）。脚本手指不代表真人，难度留给 KES-C-39。
+  - `"$GODOT_BIN" --headless --path game --script res://tests/k06b_growth.gd`：K06B_GROWTH failures=0（20 次连打途中点亮技艺枝，账目逐次对齐）。
+  - `python3 tools/verify.py`：19 项 OK。`python3 tools/check.py`：退出码 0，KESTREL BASELINE PASS（含 k06a_save、tour_record 与三平台导出包探针）。
+- **合入基线 36f83833（KES-C-35 正式酒馆）**：冲突在 STATUS.md、profile.gd（文件头说明、SCHEMA 常量）、battle_flow.gd（文件头说明）、tools/check.py（测试列表），两边都保留；schema 升为 4，C-35 的招募券与 tavern 小节随 3 → 4 迁移原样带过（talent_tree.gd 新增用例）。talent_tree.gd 的测试目录改为按进程号分开，同机并发运行不互相覆盖。合入后 `python3 tools/check.py` 退出码 0，KESTREL BASELINE PASS（含 K07B_RECRUIT、TALENT_TREE、K06B_GROWTH）。
+- **合入基线 77c8d6b8（KES-C-38 ElevenLabs 音效）**：只有 STATUS.md、DECISIONS.md 两边各自追加的行冲突，两边都保留；代码无冲突。
+- **合入基线 d4923c88（KES-C-30 玩法改正、KES-C-42 开源许可）**：冲突在检查工作流、check.py、verify.py（测试列表与关卡断言，两边保留）、progression.json（保留天赋树，加上 C-30 的 defeat_gold）、STATUS.md、DECISIONS.md。C-30 把波次改成击杀里程碑，救援、赏金按里程碑结算，代码无需改。新玩法下怪按网格刷新（同排间距 120），殉爆半径 80 一个邻居都炸不到（44 次爆炸、伤害 0），改为 150（DECISIONS 记一条）；talent_tree.gd 的打法脚本改用走位手指，测试用的空场关掉自动刷新。合入后 `python3 tools/check.py` 退出码 0。
+- **仍待验证**：天赋树与成长面板的画面只做了无窗口绘制（不报错），本机没有图形会话，未截图目视；手感、数值平衡、大天赋在 KES-C-30 新玩法下的表现待 KES-C-39 调；KES-C-33（装备合成）也会动存档版本与精炼天赋，合并时需对齐。
+- **下一步**：KES-C-30 合入后，在新玩法下复跑 talent_tree 的打法脚本；KES-C-39 按成长节奏调格价、点数与大天赋数值。
 
-### 2026-12-21 / C-36 / 老派像素颗粒度样品（KES-C-36 第一步）
-
-- **启动**：`python3 tools/pixelart.py plan`（不联网）；`python3 tools/pixelart.py sample --live`（读 ~/.config/kestrel/pixellab-api-key，可续跑）；看图退回用 `--redo '<样品>=<原因>'`；`process` → `sheet`（对照图写到 art/work/pixelart，不入库）→ `hash` → `verify`。
-- **改动**：新增 tools/pixelart.py、art/pixelart.json（调色板 kestrel32、两种画布、五个对象的提示词与种子、样品阶段上限 1 美元）、tools/test_pixelart.py（13 项，假接口；check.py 与远程检查 test 步都运行它）；入库 art/source/pixelart（ledger.json、sample/<对象>_<尺寸>/raw、frames、picks、manifest、run.json、hashes.json）与报告 art/review/pixelart/sample.md；docs/06 加一节，DECISIONS 记 6 条 C-36。游戏代码与数据未改。
-- **已跑命令与结果**（mac-mini-2，macOS arm64，Python 3.14.11）：
-  - `GET /balance`（免费）：美元余额 2.1651；账户已开订阅 Tier 1: Pixel Apprentice（2000 generations）。
-  - `python3 tools/pixelart.py sample --live`：退出码 0，161.6 秒，24 次调用全部成功，24×24 动画没有被拒绝。看图退回 guard.32（朝右）、archer.32（画成人类女孩）、penny.32（头发和炸弹被画布边切掉），`--redo` 重出，penny.32 又因脚下画了绿草再重出一次。三轮共 34 次成功调用、0 次失败；账本折算 0.272 美元（每 generation 0.008 美元），实际从订阅扣 34 generations（2000 → 1966），美元余额不变。
-  - `process`：10 套样品，每套 10～24 色；脚点漂移最大 bruno.24 跑动 2.43 像素（原尺寸），其余 ≤2.13。`sheet`：1016×784 PNG 与 24 帧 GIF。`verify`：289 个文件哈希一致，每个原件都出自账本里一次成功调用。仓库、临时目录里搜不到密钥。
-  - `python3 tools/test_pixelart.py`：13 项 OK（1 项在入库前跳过，入库后通过）。
-- **仍待验证**：只看了对照图，没有接进游戏、没有真机；红盾兵朝向不干净、32 像素的 pixen 图会贴画布边，全量时处理；颗粒度等所有者选定。
-- **下一步**：所有者选定颗粒度后，按选定尺寸全量出图（英雄八向，怪和首领向左 + 镜像，三关背景、特效、界面、像素字体），并提议修改记忆 art/character-sprites 的尺寸规则。
 ### 2026-12-21 / C-30 / 玩法改正：怪不动、持续刷新、手指圈即攻击范围、战后发金币（KES-C-30）
 
 - **改动**：battle_sim.gd 新增 field 模式（关卡带 field 与 goal 即启用）：敌人永不移动，突袭兵原地沿红线突刺，近战怪只打贴身英雄，弓手与首领原地放红色预警；开局 initial 只、之后每 respawn_sec 补 1 只直到 cap，出生点为 36 个网格点中离集结点 ≥230、离英雄 ≥100、离其他怪 ≥70 的下一个空位；胜负为击杀数（1-1 45、1-2 50）或打死首领（1-3，本关 2400 生命），限时 60／75／90 秒；“波”改为击杀里程碑（发波奖、掉落、救援回血、第 2 个后二选一），没有“下一波”。金币：击杀 2、里程碑 15、胜利 50，超时或全队倒下另发 10（主动退出不发）；结算页“本局获得 金币 +n（共 m）”，结算即存档。用时星按关卡 star_time（45／60／70 秒）。顶栏写“击杀 n/45”或“首领 xx%”。battle.json 三关改写，旧波次表移到 game/tests/fixtures/wave_stages.json（tests/lib/wave_content.gd 换入），机制测试与 k04 回放仍在旧波次上跑、数字不变；实打流程测试（k03b_autoplay、k03b_ui 顶栏、k03d_av、k04_team 画面、k05_runs、tour_record）改到新关卡；新增 game/tests/c30_field.gd。docs/01、02、03 与 DECISIONS 同步。数值取值见 DECISIONS C-30。

@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "note": "Old-school pixel art (KES-C-36; memory art/character-sprites). Read by tools/pixelart.py on top of the provider settings in art/pixellab.json (api hosts, http, poll, prices). Step 1 = grain sample: 2 heroes + 3 mobs at 32x32 and 24x24, one comparison sheet for the owner. Step 2 (full, after Q-35 = grain_32): heroes 8 directions, mobs and boss facing left, backgrounds, UI, projectiles, effects, pixel font. Change docs/06, docs/DECISIONS.md and tools/test_pixelart.py together.",
+ "note": "Old-school pixel art (KES-C-36; memory art/character-sprites). Read by tools/pixelart.py on top of the provider settings in art/pixellab.json (api hosts, http, poll, prices). Step 1 = grain sample: 2 heroes + 3 mobs at 32x32 and 24x24, one comparison sheet for the owner. Step 2 (full, after Q-35 = grain_32): heroes 8 directions, mobs and boss facing left, backgrounds, UI, projectiles, effects, pixel font. Change docs/06, docs/plans/C-36.md and tools/test_pixelart.py together.",
  "card": "KES-C-36",
  "owner_cap_usd": 30,
  "cap_decision": "Q-34",

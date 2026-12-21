@@ -13,7 +13,7 @@
 | 界面 24 件 | panel、button、button_pressed、banner、slot、bar_frame、card，图标 17 个（金币、招募券、星、心、剑、盾、闪电、炸弹、首领骷髅、经验、铁砧、天赋、锁、暂停、计时、酒馆、宝箱） | 24×24～128×32 | pixen 透明底 |
 | 飞行物 5 件 | arrow、bomb、keg、hex_orb、rivet | 16×16、24×24 | pixen 透明底 |
 | 特效 21 个 | 命中（hit_slash、hit_impact、hit_crit）、技能（shield_spin、guard_bubble、bomb_blast、fuse_spark、arc_bolt、arc_spark、hammer_strike、aftershock_ring）、强化类（freeze_burst、burn、poison_cloud、heal_up、level_up）、战场（death_poof、spawn_portal、coin_burst、boss_slam、warn_ring） | 24～64 见方，5～20 帧 | POST /vfx（lite），下载精灵表 PNG + JSON 切帧 |
-| 像素字体 | Fusion Pixel Font 12 像素简体（SIL OFL 1.1）子集，7,474 个码位 | — | 不生成，开源字体裁子集（理由见 DECISIONS） |
+| 像素字体 | Fusion Pixel Font 12 像素简体（SIL OFL 1.1）子集，7,474 个码位 | — | 不生成，开源字体裁子集（理由见 docs/plans/C-36.md） |
 
 所有图都离线切成透明度 0／255、每个像素换到固定 32 色调色板 kestrel32（与样品同一套）。角色整行脚点对锚（0.5, 0.94），idle、run 行超出容差再逐帧对齐。
 
