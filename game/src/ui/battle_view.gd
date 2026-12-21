@@ -16,6 +16,8 @@ extends Node2D
 # bounce / pierce / blast / nova / chain strokes, crit numbers and pick banners.
 # K08a: heroes draw as packed eight-direction sprites (src/ui/hero_sprites.gd) with the foot
 # pivot on the sim foot point; a hero without a loadable set keeps its placeholder.
+# KES-C-34: the talent tree overlay; with the skirmish capstone the rally circle gets an
+# outer gold ring while the rally point travels (the faster attacks are on).
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const BattleFx = preload("res://src/ui/battle_fx.gd")
 const Shapes = preload("res://src/ui/shapes.gd")
@@ -311,6 +313,8 @@ func _layer_rally_circle():
     for k in range(4):
         var d := Vector2.RIGHT.rotated(k * PI * 0.5)
         draw_line(d * (r - 12), d * (r + 12), Color(C_MINT, dim), 4)
+    if not sim.mods.get("moving", {}).is_empty() and sim.rally_moving():
+        draw_arc(Vector2.ZERO, r + 10, 0, TAU, 96, Color("f2c84b"), 3, true)
     draw_set_transform(Vector2.ZERO)
     if flow.input.pointer != RallyInput.NONE:
         if sim.goal.distance_to(sim.center) > sim.cfg.goal_line_min:
@@ -853,6 +857,8 @@ func _layer_overlay():
             _prepare_panel()
         "grow":
             _grow_panel()
+        "tree":
+            _tree_panel()
         "tavern":
             _tavern_panel()
         "notice":
@@ -1074,8 +1080,8 @@ func _prepare_panel():
 
 # K06b growth screen: level / XP / coins / scrap, the battle stats the loadout gives, the
 # three slots (tap to take off), seven gear cards (tap to equip, take off or forge), the
-# description of the last tapped item, nine talents (tap for the next rank), the last
-# result or rejection, back / level up / reset talents.
+# description of the last tapped item, three talent branch cards (tap to open the tree),
+# the last result or rejection, back / level up / talent tree.
 func _grow_panel():
     var m: Dictionary = flow.grow_model()
     var L: Dictionary = flow.ui.layout
@@ -1109,19 +1115,67 @@ func _grow_panel():
     if m.detail != "":
         draw_multiline_string(font, BattleFlow.rect(L.grow_detail).position + Vector2(0, 22), m.detail,
             HORIZONTAL_ALIGNMENT_LEFT, BattleFlow.rect(L.grow_detail).size.x, 20, 3, Color("cfe3f5"))
-    for i in range(m.talents.size()):
-        var t: Dictionary = m.talents[i]
-        var r: Rect2 = BattleFlow.rect(L.grow_talents[i])
-        draw_rect(r, Color("1c3652") if t.rank > 0 else Color("172a3f"))
-        draw_rect(r, Color("9ff5ff") if t.focus else C_BTN_EDGE, false, 3 if t.focus else 2)
-        center_label(Rect2(r.position + Vector2(0, 8), Vector2(r.size.x, 34)), "%s %d/%d" % [t.name, t.rank, t.max], 24)
-        for k in range(t.max):
-            draw_circle(r.position + Vector2(r.size.x * 0.5 + (k - 1) * 26, 52), 8,
-                Color("ffd166") if k < t.rank else Color("2d3f52"))
-        center_label(Rect2(r.position + Vector2(0, 62), Vector2(r.size.x, 30)), t.cost_text, 20,
-            Color("ffd166") if t.cost >= 0 else Color("8aa2b8"))
+    for i in range(m.branches.size()):
+        var b: Dictionary = m.branches[i]
+        var r: Rect2 = BattleFlow.rect(L.grow_branches[i])
+        draw_rect(r, Color("1c3652") if b.lit > 0 else Color("172a3f"))
+        draw_rect(r, C_BTN_EDGE, false, 2)
+        center_label(Rect2(r.position + Vector2(0, 14), Vector2(r.size.x, 40)), b.name, 30, Color("ffc865"))
+        for k in range(b.size):
+            var c := r.position + Vector2(r.size.x * 0.5, 84 + k * 28)
+            if k > 0:
+                draw_line(c - Vector2(0, 20), c - Vector2(0, 8), Color("ffd166") if k < b.lit else Color("2d3f52"), 3)
+            draw_circle(c, 11 if k == b.size - 1 else 8, Color("ffd166") if k < b.lit else Color("2d3f52"))
+        center_label(Rect2(r.position + Vector2(0, 240), Vector2(r.size.x, 28)), b.line, 20)
+        center_label(Rect2(r.position + Vector2(0, 268), Vector2(r.size.x, 28)), b.next_line, 18, Color("7bead3"))
     if m.notice != "":
         center_label(BattleFlow.rect(L.grow_notice), m.notice, 24, Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
     button(BattleFlow.rect(L.grow_back), flow.text("back"), 30)
     button(BattleFlow.rect(L.grow_level), m.level_text, 24, Color("2f6a3f") if m.can_level else C_BTN)
-    button(BattleFlow.rect(L.grow_reset), flow.text("grow_reset"), 26)
+    button(BattleFlow.rect(L.grow_tree), m.tree_text, 24, Color("2f6a3f") if m.points > 0 else C_BTN)
+
+# KES-C-34 talent tree: free / total points, three branch columns of six nodes linked top
+# to bottom (gold link once both ends are lit), each node lit (gold), open (mint edge),
+# short of points (orange cost) or behind a dark node (grey); capstones have a double edge.
+# Below: the tapped node's description, the last result or rejection, back / reset.
+func _tree_panel():
+    var m: Dictionary = flow.tree_model()
+    var L: Dictionary = flow.ui.layout
+    draw_rect(Rect2(0, 0, 720, 1280), C_PANEL)
+    center_label(BattleFlow.rect(L.tree_title), flow.text("tree_title"), 40, Color("ffc865"))
+    center_label(BattleFlow.rect(L.tree_info), m.info, 26, Color("ffd166"))
+    for i in range(m.heads.size()):
+        var h: Dictionary = m.heads[i]
+        center_label(BattleFlow.rect(L.tree_heads[i]), "%s %d/%d" % [h.name, h.lit, h.size], 26, Color("7bead3"))
+    for i in range(m.nodes.size()):
+        var n: Dictionary = m.nodes[i]
+        var r: Rect2 = BattleFlow.rect(L.tree_nodes[i])
+        if n.tier > 0:
+            var top := r.position + Vector2(r.size.x * 0.5, 0)
+            var gap: float = r.position.y - BattleFlow.rect(L.tree_nodes[i - 1]).end.y
+            draw_line(top - Vector2(0, gap), top, Color("ffd166") if n.lit else (C_MINT if n.prev_lit else Color("2d3f52")), 4)
+        var fill := Color("4a3a12") if n.lit else (Color("1c3652") if n.state != "locked" else Color("172a3f"))
+        draw_rect(r, fill)
+        var edge := Color("f2c84b") if n.lit else (C_MINT if n.state == "open" else C_BTN_EDGE)
+        if n.focus:
+            edge = Color("9ff5ff")
+        draw_rect(r, edge, false, 4 if n.focus or n.state == "open" else 2)
+        if n.capstone:
+            draw_rect(r.grow(-6), edge, false, 2)
+            center_label(Rect2(r.position + Vector2(0, 8), Vector2(r.size.x, 24)), flow.text("tree_cap"), 18, Color("ffc865"))
+        center_label(Rect2(r.position + Vector2(0, 30), Vector2(r.size.x, 40)), n.name, 28,
+            Color.WHITE if n.state != "locked" else Color("8aa2b8"))
+        var col := Color("ffd166")
+        match n.state:
+            "short":
+                col = Color("ff9c8a")
+            "locked":
+                col = Color("8aa2b8")
+        center_label(Rect2(r.position + Vector2(0, 68), Vector2(r.size.x, 30)), n.status, 20, col)
+    if m.detail != "":
+        draw_multiline_string(font, BattleFlow.rect(L.tree_detail).position + Vector2(0, 24), m.detail,
+            HORIZONTAL_ALIGNMENT_LEFT, BattleFlow.rect(L.tree_detail).size.x, 22, 3, Color("cfe3f5"))
+    if m.notice != "":
+        center_label(BattleFlow.rect(L.tree_notice), m.notice, 24, Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
+    button(BattleFlow.rect(L.tree_back), flow.text("back"), 30)
+    button(BattleFlow.rect(L.tree_reset), m.reset_text, 26, C_BTN)
