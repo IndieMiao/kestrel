@@ -31,6 +31,10 @@ extends Node2D
 # (pause panel) skips the decorative effects and screen flashes; warnings, ranges and landing
 # marks always draw, and an effect over a live warning is dimmed. Telegraph outlines get a
 # dark under-stroke so they read over bright effects.
+# KES-C-48: the game opens on the home screen (home_at_start; tests that want a battle at once
+# turn it off), drawn with the same background, cards, slots and buttons; 设置 is a panel over
+# it. Music follows the screen (KES-C-49, sfx.music_scene): the stage or boss track in a
+# battle, the home theme on home and the menus, nothing on a result.
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const BattleFx = preload("res://src/ui/battle_fx.gd")
 const Shapes = preload("res://src/ui/shapes.gd")
@@ -82,6 +86,7 @@ var music_scene := ""          # KES-C-49: scene of the current track: "stage", 
 var music_fade := 1.0          # progress of the crossfade into the current track, 0..1
 var music_out_gain := 0.0      # clip gain of the track fading out
 var music_out_level := 0.0     # its linear level when it started fading out (a swap mid-fade)
+var home_at_start := true      # KES-C-48: open on the home screen
 # The headless Dummy driver never mixes, so started playbacks would leak at exit; there the
 # voices only get their streams. Movie Maker (--write-movie) also runs on the Dummy driver but
 # mixes every frame into the recording, so there the voices do play (KES-C-38).
@@ -142,6 +147,8 @@ func _ready():
     font_grid = int(flow.ui.get("font_pixel", 0))
     font = UiFont.make(flow.ui.font_names, flow.ui.font_file, str(flow.ui.get("font_fallback_file", "")), font_grid > 0)
     get_tree().quit_on_go_back = false
+    if home_at_start:
+        flow.open_home()
 
 # ---- time ----
 
@@ -1153,6 +1160,8 @@ func _layer_numbers():
 func _layer_hud():
     var h: Dictionary = flow.hud()
     var L: Dictionary = flow.ui.layout
+    _drag_guide(h.guide)
+    _countdown(int(h.countdown))
     _bar_band(BattleFlow.rect(L.top_bar), false)
     _bar_band(BattleFlow.rect(L.bottom_bar), true)
     # Wave progress: one segment per wave.
@@ -1185,7 +1194,10 @@ func _layer_hud():
         dstr(bar.position + Vector2(0, 19), flow.text("shield") % h.shield, HORIZONTAL_ALIGNMENT_RIGHT,
             bar.size.x - 8, 18, Color("e8f6ff"))
     var tr: Rect2 = BattleFlow.rect(L.timer)
-    center_label(tr, h.timer, 40, Color("ffc865") if h.time_left <= 15 else Color.WHITE)
+    var tcol := Color("ffc865") if h.time_left <= 15 else Color.WHITE
+    if int(h.countdown) > 0:
+        tcol = Color("ff4d3d") if _pulse() > 0.5 else Color("ffd0c8")
+    center_label(tr, h.timer, 40, tcol)
     # Pause button: two bars.
     var pr: Rect2 = BattleFlow.rect(L.pause)
     if not (art.nine(self, "button", pr) and icon("icon_pause", pr.get_center())):
@@ -1210,6 +1222,51 @@ func _layer_hud():
     for it in fx.items:
         if it.kind == "flash" and not flow.low_fx:
             draw_rect(Rect2(0, 0, 720, 1280), Color(Color(it.color), 0.35 * (1.0 - BattleFx.age(it, now))))
+
+# KES-C-45: 0..1 once per second, for the countdown pulse and the guide hand.
+func _pulse() -> float:
+    var t: float = float(flow.sim.tick_count % flow.sim.hz) / flow.sim.hz
+    return 1.0 - t
+
+# KES-C-45 drag guide: a dashed arrow from the squad to the nearest enemy, a fingertip
+# sliding along it and one line of text in a dark box above the squad.
+func _drag_guide(g: Dictionary):
+    if g.is_empty():
+        return
+    var a: Vector2 = scr(g.from)
+    var b: Vector2 = scr(g.to)
+    var col := Color("ffe08a")
+    if a.distance_to(b) > 40:
+        var dir := (b - a).normalized()
+        var tip := b - dir * 40
+        draw_dashed_line(a, tip, Color(col, 0.85), 6, 18)
+        var n := Vector2(-dir.y, dir.x)
+        draw_colored_polygon(PackedVector2Array([tip + dir * 26, tip + n * 18, tip - n * 18]), Color(col, 0.9))
+        var t := 1.0 - _pulse()
+        var f := a.lerp(tip, t)
+        draw_circle(f, 26, Color(1, 1, 1, 0.25 + 0.35 * (1.0 - t)))
+        draw_circle(f, 14, Color(1, 1, 1, 0.9))
+    var tw := 520.0
+    var y := clampf(a.y - 190, 240, 900)
+    var r := Rect2(360 - tw * 0.5, y, tw, 64)
+    draw_rect(r, Color(C_INK, 0.82))
+    draw_rect(r, Color(col, 0.9), false, 3)
+    center_label(r, str(g.text), 30, col)
+
+# KES-C-45: the last seconds big in the middle of the field, pulsing red.
+func _countdown(n: int):
+    if n <= 0:
+        return
+    var k := _pulse()
+    var red := Color(1.0, 0.3, 0.24)
+    # Red frame round the field, strongest on each new second.
+    var fr: Rect2 = flow.layout("field")
+    draw_rect(fr.grow(-6), Color(red, 0.5 + 0.45 * k), false, 12)
+    # The number: outlined, no box, so the enemies under it stay visible.
+    var r := Rect2(0, 170, 720, 150)
+    for d in [Vector2(-5, 0), Vector2(5, 0), Vector2(0, -5), Vector2(0, 5)]:
+        center_label(Rect2(r.position + d, r.size), str(n), 144, Color(C_INK, 0.9))
+    center_label(r, str(n), 144, red.lerp(Color.WHITE, 0.45 * k))
 
 # KES-C-37 top / bottom bar: the darkest palette colour with a wood rim (three art pixels)
 # and a dark line on the field side.
@@ -1385,7 +1442,7 @@ func _layer_overlay():
             center_label(Rect2(r.position + Vector2(0, 180), Vector2(r.size.x, 100)),
                 flow.text("confirm_" + flow.confirm_action), 38, Color("ffc865"))
             center_label(Rect2(r.position + Vector2(0, 290), Vector2(r.size.x, 80)),
-                flow.text("confirm_keep") % flow.kept_gold(), 26)
+                flow.confirm_note(), 26)
             var b: Dictionary = flow.ui.layout.confirm_buttons
             button(BattleFlow.rect(b.yes), flow.text("yes"))
             button(BattleFlow.rect(b.no), flow.text("no"))
@@ -1419,7 +1476,15 @@ func _layer_overlay():
             _tree_panel()
         "tavern":
             _tavern_panel()
+        "home":
+            _home()
+        "settings":
+            _home()
+            _dim()
+            _settings_panel()
         "notice":
+            if flow.after_notice == "home":
+                _home()
             _dim()
             var r: Rect2 = flow.layout("notice_panel")
             panel(r)
@@ -1472,8 +1537,10 @@ func _result_panel():
     var ix := inner.position.x
     var iw := inner.size.x
     art.nine(self, "banner", Rect2(x + 60, y + 18, r.size.x - 120, 96), Color.WHITE if win else Color(0.6, 0.6, 0.7))
-    center_label(Rect2(x, y + 20, r.size.x, 90), m.title, 64, Color("ffd166") if win else Color("ff6b5e"))
-    center_label(Rect2(ix, y + 110, iw, 40), "%s · %s" % [m.stage_label, m.reason_text], 26, Color("cfe3f5"))
+    # KES-C-45: a defeat's reason is the big headline ("时间到", "全队倒下"), "失败" moves to the line below.
+    center_label(Rect2(x, y + 20, r.size.x, 90), m.headline, 64, Color("ffd166") if win else Color("ff6b5e"))
+    var sub: String = "%s · %s" % [m.stage_label, m.reason_text] if win else flow.text("defeat_line") % m.stage_label
+    center_label(Rect2(ix, y + 110, iw, 40), sub, 26, Color("cfe3f5"))
     var mins := floori(m.time / 60.0)
     var t := "%d:%04.1f" % [mins, m.time - mins * 60]
     var stats: String = flow.text("stats") % [t, m.hp, m.kills, m.total] if m.total > 0 \
@@ -1529,6 +1596,7 @@ func _result_panel():
         button(buttons.next, flow.text("next_stage"), 34, C_GO)
     button(BattleFlow.rect(flow.ui.layout.result_team), flow.text("team"), 34)
     button(flow.layout("result_grow"), flow.text("grow"), 34)
+    button(flow.layout("result_home"), flow.text("to_home"), 34)
 
 # KES-C-52: an optional pixel icon and a line of text centred together in r; the text gets the
 # width the icon leaves, so the two never overlap. Too long for 24 px on one line, it wraps onto
@@ -1624,6 +1692,7 @@ func _map():
     icon("icon_tavern", flow.layout("map_tavern").position + Vector2(54, 48))
     if flow.dev_tavern_available():
         button(flow.layout("map_dev_tavern"), flow.text("dev_tavern"), 28)
+    button(flow.layout("map_back"), flow.text("back"), 28)
     var nodes: Array = flow.map_model()
     for i in range(nodes.size() - 1):
         draw_dashed_line(nodes[i].rect.get_center(), nodes[i + 1].rect.get_center(), Color("eab486"), 6, 18)
@@ -1653,6 +1722,71 @@ func _map():
             draw_arc(c + Vector2(0, -14), 16, PI, TAU, 16, Color("8aa2b8"), 5)
             draw_rect(Rect2(c + Vector2(-22, -14), Vector2(44, 36)), Color("8aa2b8"))
             draw_circle(c + Vector2(0, 2), 5, Color("1c3045"))
+
+const GEAR_ICONS := {"weapon": "icon_sword", "armor": "icon_shield", "badge": "icon_star"}
+
+# KES-C-48 home: the fortress background, the title on the red banner, level / coins / tickets
+# with their icons, the team in battle order (slot, portrait, name and tier, skill; the lead
+# outlined gold), the three shared gear slots, 出战 with the stage it starts, six menu buttons
+# and the version in the corner. The gear band spans the three hero columns so each hero's own
+# slots can take its place later (KES-C-46).
+func _home():
+    var m: Dictionary = flow.home_model()
+    screen_bg()
+    var tr: Rect2 = flow.layout("home_title")
+    art.nine(self, "banner", tr)
+    center_label(tr, flow.text("home_title"), 48, Color("ffc865"))
+    var wr: Rect2 = flow.layout("home_wallet")
+    box(wr, Color("1c3652"))
+    var parts := [["icon_xp", flow.text("home_level") % m.level], ["icon_gold", flow.text("home_coins") % m.coins],
+        ["icon_ticket", flow.text("home_tickets") % m.tickets]]
+    var w := wr.size.x / parts.size()
+    for i in range(parts.size()):
+        var cell := Rect2(wr.position.x + i * w, wr.position.y, w, wr.size.y)
+        icon(parts[i][0], cell.position + Vector2(36, cell.size.y * 0.5))
+        center_label(Rect2(cell.position + Vector2(60, 0), Vector2(cell.size.x - 68, cell.size.y)), parts[i][1], 26, Color("ffd166"))
+    label(flow.layout("home_team_title").position + Vector2(0, 30), flow.text("home_team_title"), 26, Color("7bead3"))
+    for h in m.team:
+        var r: Rect2 = h.rect
+        var lead: bool = h.key == "lead"
+        card(r, Color("f2c84b") if lead else Color(0, 0, 0, 0), 6.0)
+        center_label(Rect2(r.position + Vector2(0, 12), Vector2(r.size.x, 36)), h.label, 24, Color("ffd166") if lead else Color("7bead3"))
+        if h.hero == "":
+            center_label(Rect2(r.position + Vector2(0, 120), Vector2(r.size.x, 60)), h.name, 30, Color("6f8aa5"))
+            continue
+        _hero_icon(r.position + Vector2(r.size.x * 0.5, 124), h.hero, 48)
+        center_label(Rect2(r.position + Vector2(8, 190), Vector2(r.size.x - 16, 36)), "%s %s" % [h.name, h.tier], 26)
+        center_label(Rect2(r.position + Vector2(12, 236), Vector2(r.size.x - 24, 32)), h.skill, 22, Color("cfe3f5"))
+        if h.loan:
+            _tag(r.position + Vector2(12, 52), flow.text("loan"))
+    label(flow.layout("home_gear_title").position + Vector2(0, 30), flow.text("home_gear_title"), 26, Color("7bead3"))
+    for g in m.gear:
+        var r: Rect2 = g.rect
+        box(r, C_BTN, Color("f2c84b") if g.gear != "" else C_BTN_EDGE)
+        icon(str(GEAR_ICONS.get(g.slot, "")), r.position + Vector2(36, 34))
+        center_label(Rect2(r.position + Vector2(56, 14), Vector2(r.size.x - 72, 36)), g.label, 22, Color("7bead3"))
+        center_label(Rect2(r.position + Vector2(12, 60), Vector2(r.size.x - 24, 40)), g.name, 26,
+            quality_color(g.q) if g.gear != "" else Color("6f8aa5"))
+    var go: Rect2 = flow.layout("home_go")
+    button(go, "", 40, C_GO)
+    center_label(go, flow.text("home_go"), 48, Color.WHITE, -20)
+    center_label(go, m.go_label, 26, Color("ffe9a8"), 32)
+    for k in ["map", "team", "grow", "talent", "tavern", "settings"]:
+        button(flow.layout("home_" + k), flow.text("home_" + k), 30)
+    var vr: Rect2 = flow.layout("home_version")
+    label(vr.position + Vector2(0, 26), m.version, 22, Color("8aa2b8"), vr.size.x, HORIZONTAL_ALIGNMENT_RIGHT)
+
+# KES-C-48 设置: the pause panel's three switches and 返回, with the version under them.
+func _settings_panel():
+    var r: Rect2 = flow.layout("panel")
+    panel(r)
+    center_label(Rect2(r.position, Vector2(r.size.x, 110)), flow.text("settings_title"), 40, Color("ffc865"))
+    var b: Dictionary = flow.ui.layout.settings_buttons
+    button(BattleFlow.rect(b.lift), flow.text("lift_on") if flow.lift_mode else flow.text("lift_off"))
+    button(BattleFlow.rect(b.sfx), flow.text("sfx_on") if flow.sfx_on else flow.text("sfx_off"))
+    button(BattleFlow.rect(b.fx), flow.text("fx_low") if flow.low_fx else flow.text("fx_full"))
+    center_label(Rect2(r.position.x, BattleFlow.rect(b.fx).end.y + 40, r.size.x, 40), flow.version_line(), 22, Color("8aa2b8"))
+    button(BattleFlow.rect(b.back), flow.text("back"))
 
 # K07 / K07b tavern (src/ui/tavern_view.gd): the formal tavern or the dev test pool.
 func _tavern_panel():

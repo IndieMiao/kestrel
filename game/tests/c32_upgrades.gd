@@ -287,7 +287,7 @@ func metric(id: String, lv: int) -> float:
         "pulse": return scene(id, lv).shield
         "leech": return scene(id, lv, {"hp": 30, "refill": true, "team_hp": 50}).heal
         "burn": return scene(id, lv, {"hp": 60, "refill": true}).dealt
-        "thorns": return scene(id, lv, {"hit": 5}).dealt
+        "thorns": return scene(id, lv, {"hit": 5, "ticks": 1800}).dealt   # KES-C-45: slower enemies, a longer window
         "horn": return scene(id, lv, {"ticks": 3600}).casts
         "pierce": return scene(id, lv, {"line": true}).dealt
     return scene(id, lv).dealt
@@ -388,6 +388,7 @@ func test_flow_panel():
 func test_view():
     var view = load("res://scenes/battle.tscn").instantiate()
     view.manual = true
+    view.home_at_start = false   # KES-C-48: straight into 1-1
     view.save_dir = ""
     view.settings_path = "user://c32_settings.cfg"
     root.add_child(view)

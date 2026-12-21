@@ -18,6 +18,7 @@ const Finger = preload("res://tests/lib/scripted_finger.gd")
 const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Sfx = preload("res://src/ui/sfx.gd")
+const BattleView = preload("res://src/ui/battle_view.gd")
 const SETTINGS := "user://k03d_settings.cfg"
 const CUES := ["hit", "hurt", "shield_break", "wave_start", "victory", "defeat"]
 const TONE := "res://tests/fixtures/tone.mp3"
@@ -46,6 +47,7 @@ func run():
     await test_view_audio()
     await test_view_ui_and_music()
     test_view_music_scenes()
+    await test_view_home_music()
     test_rare_draw()
     DirAccess.remove_absolute(SETTINGS)
     print("K03D_AV failures=", failures)
@@ -177,10 +179,11 @@ func test_settings():
 func cue_names(view) -> Array:
     return view.sfx.played.map(func(p): return p[1])
 
-func make_view():
+func make_view(home := false):
     var view = load("res://scenes/battle.tscn").instantiate()
     view.save_dir = ""   # K06a: in-memory profile, never the player's save
     view.manual = true
+    view.home_at_start = home   # KES-C-48: straight into 1-1 unless home is asked for
     view.settings_path = SETTINGS
     root.add_child(view)
     return view
@@ -356,7 +359,7 @@ func test_music_scenes():
     var s = Sfx.new(tones_cfg())
     for o in ["", "pause", "confirm", "choice", "levelup"]:
         check(s.music_scene(o, false) == "stage" and s.music_scene(o, true) == "boss", "battle overlay '%s': stage / boss" % o)
-    for o in ["home", "map", "prepare", "grow", "tree", "workshop", "tavern", "notice"]:
+    for o in ["home", "settings", "map", "prepare", "grow", "tree", "workshop", "tavern", "notice"]:
         check(s.music_scene(o, false) == "home" and s.music_scene(o, true) == "home", "menu overlay %s: home theme" % o)
     check(s.music_scene("result", false) == "" and s.music_scene("result", true) == "", "result panel: no track")
     check(s.music_scene("falling", false) == "" and s.music_scene("falling", true) == "", "KES-C-52 wipe fall: the track fades out")
@@ -462,3 +465,34 @@ func test_view_music_scenes():
     check(view.music_scene == "home" and view.music_wanted, "sound back on: home theme again")
     view.free()
     DirAccess.remove_absolute(SETTINGS)
+
+# KES-C-48 home screen with the KES-C-49 tracks: home, the map and 设置 play the home theme,
+# 设置 sound off stops it, 出战 crossfades to the battle track, 回主页 brings the theme back.
+func test_view_home_music():
+    var view = make_view(true)
+    var f = view.flow
+    view.tick(1.0 / 60.0)
+    var home_track = view.sfx.music("home")
+    check(f.overlay == "home" and view.music_scene == "home" and home_track is AudioStreamWAV
+        and view.music_player.stream == home_track and view.music_wanted, "home screen plays the home theme")
+    view.press(center(f.ui.layout.home_map), 1)
+    check(f.overlay == "map" and view.music_player.stream == home_track and view.music_wanted, "home theme goes on over the map")
+    view.press(center(f.ui.layout.map_back), 1)
+    view.press(center(f.ui.layout.home_settings), 1)
+    check(f.overlay == "settings" and view.music_scene == "home" and view.music_player.stream == home_track, "设置 keeps the home theme")
+    view.press(center(f.ui.layout.settings_buttons.sfx), 1)
+    check(not f.sfx_on and not view.music_wanted and view.music_player.stream == null, "设置 sound off stops the home theme")
+    view.press(center(f.ui.layout.settings_buttons.sfx), 1)
+    view.press(center(f.ui.layout.settings_buttons.back), 1)
+    check(f.sfx_on and view.music_wanted and view.music_scene == "home", "sound back on: home theme again")
+    view.press(center(f.ui.layout.home_go), 1)
+    view.tick(1.0 / 60.0)
+    check(view.music_scene in ["stage", "boss"] and view.music_player.stream == view.sfx.music(view.music_scene)
+        and view.music_out.stream == home_track and view.music_wanted, "出战 crossfades to the battle track")
+    f.pause()
+    f.quit()
+    view.tick(1.0 / 60.0)
+    check(not view.music_wanted, "result: no music")
+    view.press(center(f.ui.layout.result_home), 1)
+    check(view.music_scene == "home" and view.music_player.stream == home_track and view.music_wanted, "回主页 brings the home theme back")
+    view.free()
