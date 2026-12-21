@@ -123,6 +123,7 @@ jobs:
           godot_run 'K07B_RECRUIT failures=0' --headless --path game --script res://tests/k07b_recruit.gd
           godot_run 'K06B_GROWTH failures=0' --headless --path game --script res://tests/k06b_growth.gd
           godot_run 'C30_FIELD failures=0' --headless --path game --script res://tests/c30_field.gd
+          godot_run 'C31_BOSS failures=0' --headless --path game --script res://tests/c31_boss.gd
           godot_run 'TOUR_RECORD failures=0' --headless --path game --script res://tests/tour_record.gd
       - name: lint
         run: |

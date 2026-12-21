@@ -7,6 +7,10 @@ extends Node2D
 # Enemy telegraph hatching and outlines are therefore always above the engage circle.
 # K05b: the 1-3 ogre (rivet trial ring, stun), blue rivet zones, the whole-field timeout
 # warning, a boss HP bar, stage stars on the result panel and the campaign map overlay.
+# KES-C-31 boss kit: a barrage's safe circles cut out of the red field, multi-area skills
+# (each part drawn as its own warning), the boss tinted per phase with roar rings, phase
+# marks on the boss bar, a phase banner, landing bursts and screen flashes, and the death
+# show (the boss flashes, sinks and shakes the ground with rings, "首领倒下").
 # K03d: plays synthesized cues (src/ui/sfx.gd) on a small pool of AudioStreamPlayers.
 # KES-C-38: recorded clips where there are any, UI cues (button click, choice pick, tavern
 # draw, result gold) and the looping battle track on its own player; the pause panel's
@@ -327,6 +331,11 @@ func _layer_danger_fill():
             else:
                 grow = Shapes.scaled(poly, t)
             draw_colored_polygon(grow, Color(C_DANGER, 0.2))
+        for z in w.get("safe", []):
+            # KES-C-31 barrage: the safe circles are plain ground with a mint wash.
+            var hole := Shapes.ellipse(_cfg, z.center, z.radius, 48)
+            draw_colored_polygon(hole, C_GRASS)
+            draw_colored_polygon(hole, Color(C_MINT, 0.22))
 
 func _layer_warn_stripes():
     var spacing: float = flow.ui.fx.stripe_spacing
@@ -334,7 +343,10 @@ func _layer_warn_stripes():
     for w in flow.sim.warnings():
         if w.shape == "spawn":
             continue
-        for seg in Shapes.stripes(warn_poly(w), spacing):
+        var segs := Shapes.stripes(warn_poly(w), spacing)
+        if w.has("safe"):
+            segs = Shapes.cut(segs, w.safe.map(func(z): return Shapes.ellipse(_cfg, z.center, z.radius, 48)))
+        for seg in segs:
             draw_line(seg[0], seg[seg.size() - 1], Color(1, 0.18, 0.12, 0.8), width)
 
 func _layer_units():
@@ -349,9 +361,12 @@ func _layer_units():
         list.append([m.p.y, "mob", m])
     for p in sim.pending:
         list.append([p.enemy.p.y, "ghost", p.enemy])
+    if not sim.boss_death.is_empty():
+        list.append([sim.boss_death.p.y, "corpse", sim.boss_death])
     list.sort_custom(func(a, b): return a[0] < b[0])
     for it in list:
         match it[1]:
+            "corpse": _draw_boss_death(it[2])
             "barrel": _draw_barrel(it[2])
             "hero": _draw_hero(it[2])
             "mob": _draw_mob(it[2], 1.0)
@@ -484,8 +499,16 @@ func _draw_mob(m: Dictionary, alpha: float):
             # K05b boss: big brown body with a hammer; a blue ring counts down a rivet trial,
             # gold stars spin while stunned.
             b = f + Vector2(0, -36)
+            var body := Color(0.55, 0.36, 0.25, alpha)
+            if m.has("phase"):
+                # KES-C-31 kit boss: body colour per phase; red rings while it roars.
+                body = Color(_phase_color(int(m.phase)), alpha)
+                if m.roar > 0:
+                    for k in range(3):
+                        var rr: float = 40.0 + fmod(sim.tick_count * 3.0 + k * 30.0, 90.0)
+                        draw_arc(b, rr, 0, TAU, 40, Color(1, 0.3, 0.2, 1.0 - (rr - 40.0) / 90.0), 4)
             draw_circle(b, 38, outline)
-            draw_circle(b, 33, Color(1, 1, 1, alpha) if flash else Color(0.55, 0.36, 0.25, alpha))
+            draw_circle(b, 33, Color(1, 1, 1, alpha) if flash else body)
             draw_rect(Rect2(b + Vector2(26, -40), Vector2(10, 44)), Color(0.35, 0.25, 0.18, alpha))
             draw_rect(Rect2(b + Vector2(16, -52), Vector2(30, 18)), Color(0.5, 0.5, 0.55, alpha))
             if m.trial != null:
@@ -566,6 +589,12 @@ func _layer_skills():
                 draw_circle(Vector2.ZERO, it.radius * (0.4 + 0.6 * a), Color(1, 0.7, 0.25, 0.35 * (1 - a)))
                 draw_arc(Vector2.ZERO, it.radius * (0.4 + 0.6 * a), 0, TAU, 48, Color(1, 0.85, 0.4, 1 - a), 4)
                 draw_set_transform(Vector2.ZERO)
+            "lash":
+                draw_colored_polygon(Shapes.lane(_cfg, it.from, it.to, it.half_width * (1.0 - 0.5 * a)),
+                    Color(1, 0.55, 0.3, 0.55 * (1 - a)))
+            "puff":
+                var p := scr(it.pos) + Vector2(0, -20)
+                draw_circle(p, 14 + 22 * a, Color(0.85, 0.85, 0.85, 0.5 * (1 - a)))
             "coin":
                 var p := scr(it.pos) + Vector2(0, -30 - 40 * a)
                 draw_circle(p, 8, Color(1, 0.82, 0.25, 1 - a * 0.5))
@@ -593,6 +622,9 @@ func _layer_warn_outline():
             draw_dashed_line(scr(w.from) + Vector2(0, -24), scr(w.center), Color(1, 0.3, 0.2, 0.9),
                 4 if w.get("volley", false) else 2, 12)
         draw_polyline(closed(warn_poly(w)), Color(1, 0.2, 0.15, 0.95), 3, true)
+        for z in w.get("safe", []):
+            var pulse := 0.6 + 0.4 * sin(flow.sim.tick_count * 0.3)
+            draw_polyline(closed(Shapes.ellipse(_cfg, z.center, z.radius, 48)), Color(C_MINT, pulse), 5, true)
         if w.get("volley", false):
             # Charged volley: second, inner outline so it reads apart from a normal shot.
             draw_polyline(closed(Shapes.scaled(warn_poly(w), 0.86)), Color(1, 0.85, 0.3, 0.95), 3, true)
@@ -658,6 +690,11 @@ func _layer_hud():
     _boss_bar()
     for i in range(h.avatars.size()):
         _avatar(Vector2(L.avatar_x[i], L.avatar_y), float(L.avatar_r), h.avatars[i])
+    _boss_banner()
+    var now: int = flow.sim.tick_count
+    for it in fx.items:
+        if it.kind == "flash":
+            draw_rect(Rect2(0, 0, 720, 1280), Color(Color(it.color), 0.35 * (1.0 - BattleFx.age(it, now))))
 
 # K05b: a wide HP bar for a boss on the field, under the top bar; blue during a rivet
 # trial, gold while stunned, with a tick at the aftershock threshold.
@@ -676,11 +713,82 @@ func _boss_bar():
         elif m.stun > 0:
             col = C_STAR
         draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(float(m.hp) / float(m.get("max_hp", u.hp)), 0.0, 1.0), r.size.y)), col)
-        if u.has("aftershock"):
+        var name := str(flow.ui.unit_names.get(m.unit, m.unit))
+        if m.has("phase"):
+            # KES-C-31: a mark at each phase threshold; the label names the current phase.
+            for i in range(1, sim.kit.phases.size()):
+                var x: float = r.position.x + r.size.x * float(sim.kit.phases[i].below) - 2
+                draw_rect(Rect2(x, r.position.y - 6, 4, 9), Color(1, 1, 1, 0.9))
+                draw_rect(Rect2(x, r.end.y - 3, 4, 9), Color(1, 1, 1, 0.9))
+            name += " · " + _phase_name(int(m.phase))
+        elif u.has("aftershock"):
             draw_rect(Rect2(r.position.x + r.size.x * float(u.aftershock.below) - 1, r.position.y, 2, r.size.y),
                 Color(1, 1, 1, 0.6))
-        center_label(r, str(flow.ui.unit_names.get(m.unit, m.unit)), 18, Color.WHITE, -1)
+        center_label(r, name, 18, Color.WHITE, -1)
         return
+
+func _phase_color(i: int) -> Color:
+    var cols: Array = flow.ui.boss.phase_colors
+    return Color(str(cols[clampi(i, 0, cols.size() - 1)]))
+
+func _phase_name(i: int) -> String:
+    var names: Array = flow.ui.boss.phase_names
+    return str(names[clampi(i, 0, names.size() - 1)])
+
+# KES-C-31: a wide band across the field for banner_sec after a phase change, and
+# "首领倒下" through the death show.
+func _boss_banner():
+    var sim = flow.sim
+    var text := ""
+    var col := Color.WHITE
+    var k := 0.0
+    if not sim.boss_death.is_empty():
+        text = flow.text("boss_down")
+        col = C_STAR
+        k = clampf(float(sim.tick_count - sim.boss_death.start_tick) / maxf(1.0, sim.boss_death.end_tick - sim.boss_death.start_tick), 0, 1)
+    else:
+        var m = sim.find_mob(sim.boss_id)
+        if m == null or not m.has("phase") or int(m.phase_tick) < 0:
+            return
+        var span: int = sim.ticks(float(sim.kit.banner_sec))
+        if sim.tick_count - int(m.phase_tick) > span:
+            return
+        text = _phase_name(int(m.phase))
+        col = _phase_color(int(m.phase)).lightened(0.45)
+        k = float(sim.tick_count - int(m.phase_tick)) / span
+    var a := clampf(minf(k * 6.0, (1.0 - k) * 4.0), 0.0, 1.0)
+    var band := Rect2(0, 520, 720, 150)
+    draw_rect(band, Color(0.05, 0.02, 0.02, 0.7 * a))
+    draw_rect(Rect2(0, band.position.y, 720, 4), Color(col, a))
+    draw_rect(Rect2(0, band.end.y - 4, 720, 4), Color(col, a))
+    center_label(band, text, 60, Color(col, a))
+
+# KES-C-31 death show: the boss flashes, sinks into the ground and fades while rings and
+# debris spread from where it stood.
+func _draw_boss_death(d: Dictionary):
+    var sim = flow.sim
+    var k := clampf(float(sim.tick_count - d.start_tick) / maxf(1.0, d.end_tick - d.start_tick), 0.0, 1.0)
+    var f := scr(d.p)
+    for i in range(3):
+        var rk := clampf(k * 1.6 - i * 0.25, 0.0, 1.0)
+        if rk > 0.0 and rk < 1.0:
+            draw_set_transform(f, 0, Vector2(1, sim.cfg.y_scale))
+            draw_arc(Vector2.ZERO, 40 + 320 * rk, 0, TAU, 64, Color(1, 0.85, 0.4, 1.0 - rk), 6, true)
+            draw_set_transform(Vector2.ZERO)
+    var sink := clampf((k - 0.35) / 0.65, 0.0, 1.0)
+    var alpha := 1.0 - sink
+    var b := f + Vector2(0, -36 + 36 * sink)
+    var white: bool = k < 0.35 and int(sim.tick_count / 4.0) % 2 == 0
+    var body := Color.WHITE if white else Color(_phase_color(int(d.phase)), alpha)
+    draw_set_transform(b, 0, Vector2(1.0 + 0.3 * sink, 1.0 - 0.7 * sink))
+    draw_circle(Vector2.ZERO, 38, Color(0.55, 0.08, 0.08, alpha))
+    draw_circle(Vector2.ZERO, 33, body)
+    draw_set_transform(Vector2.ZERO)
+    for i in range(10):
+        var ang := TAU * i / 10.0 + 0.3
+        var dist := 30.0 + 200.0 * k
+        var p := f + Vector2(cos(ang) * dist, sin(ang) * dist * sim.cfg.y_scale - 60.0 * sin(PI * k))
+        draw_rect(Rect2(p - Vector2(5, 5), Vector2(10, 10)), Color(0.45, 0.3, 0.2, 1.0 - k))
 
 func _avatar(c: Vector2, r: float, a: Dictionary):
     draw_circle(c, r + 8, Color("1a2f47"))

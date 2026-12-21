@@ -200,6 +200,54 @@ class Validation(unittest.TestCase):
         for uid,u in b['units'].items():
             if uid!='ogre':
                 self.assertFalse({'trial','aftershock'}&set(u),uid+' has no boss rules')
+        # KES-C-31 boss kit of the 1-3 field boss: three or more red-warned skills besides the
+        # rivet trial, HP-ratio phases that change the mix, every skill dodgeable in its tell.
+        kits=b['boss_kits']
+        boss=b['stages'][2]['field']['boss']
+        self.assertIn(boss['kit'],kits)
+        for st in b['stages'][:2]:
+            self.assertNotIn('boss',st['field'])
+        kit=kits[boss['kit']]
+        self.assertTrue(kit['reach']>0 and kit['roar_sec']>0 and kit['banner_sec']>0 and kit['death_sec']>0)
+        ph=kit['phases']
+        self.assertGreaterEqual(len(ph),2)
+        self.assertNotIn('below',ph[0])
+        belows=[x['below'] for x in ph[1:]]
+        self.assertTrue(all(0<v<1 for v in belows) and belows==sorted(belows,reverse=True) and len(set(belows))==len(belows),'phase thresholds fall')
+        used=set()
+        for i,x in enumerate(ph):
+            self.assertTrue(x['rest']>0 and x['rotation'] and 'trial' in x['rotation'],'phase %d keeps the weak point'%i)
+            self.assertTrue(set(x['rotation'])<=set(kit['skills'])|{'trial'})
+            self.assertTrue(set(x.get('skills',{}))<=set(kit['skills']))
+            if i:
+                self.assertNotEqual(x['rotation'],ph[i-1]['rotation'],'phase %d changes the skill mix'%i)
+            used|=set(x['rotation'])-{'trial'}
+        self.assertGreaterEqual(len(used),3,'three different boss skills')
+        self.assertTrue(set(kit['skills'])-{'aftershock'}<=used)
+        if any(x.get('aftershock') for x in ph):
+            self.assertTrue(0<kit['skills']['aftershock']['ratio']<=1 and kit['skills']['aftershock']['tell']>0)
+        hero_speed=min(h['speed'] for h in f['heroes'].values())
+        for i,x in enumerate(ph):
+            ks={k:dict(v,**x.get('skills',{}).get(k,{})) for k,v in kit['skills'].items()}
+            for sid in set(x['rotation'])-{'trial'}:
+                self.assertTrue(ks[sid]['tell']>0 and ks[sid]['hit']>0,sid)
+            # Circles under the squad: the slowest hero can walk out within the tell.
+            for sid in ('slam','summon'):
+                self.assertLess((ks[sid]['radius']+30)/hero_speed,ks[sid]['tell'],'%s dodgeable in phase %d'%(sid,i))
+            self.assertIn(ks['summon']['unit'],b['units'])
+            sw=ks['sweep']
+            self.assertTrue(sw['lines']>=1 and sw['width']>0 and sw['length']>0 and 0<sw['spread_deg']*(sw['lines']-1)<180)
+            self.assertLess((sw['width']/2+90)/hero_speed,sw['tell'],'sweep: step aside in time')
+            br=ks['barrage']
+            slot_r=max((o['offset'][0]**2+o['offset'][1]**2)**.5 for o in f['slots'])
+            self.assertGreater(br['safe_radius'],slot_r+f['slot_settle'],'a safe circle holds the whole squad')
+            for spots in br['safe_sets']:
+                self.assertTrue(spots)
+                for x0,y0 in spots:
+                    self.assertTrue(lo<=x0<=hi[0] and lo<=y0<=hi[1],'safe circle (%s,%s) reachable'%(x0,y0))
+                # From anywhere the rally point can be, some safe circle of the set is reachable in time.
+                worst=max(min(((cx-x0)**2+(cy-y0)**2)**.5 for x0,y0 in spots) for cx in (lo,360,hi[0]) for cy in (lo,700,hi[1]))
+                self.assertLess(max(0,worst-br['safe_radius']+slot_r)/hero_speed,br['tell'],'barrage set %s dodgeable'%spots)
         # Skills: explicit IDs per prototype hero, no natural-language parsing at runtime.
         roster_ids={h['id'] for h in roster}
         for hid,slots in sk['heroes'].items():
@@ -352,6 +400,10 @@ class Validation(unittest.TestCase):
         self.assertEqual(set(L['choice_cards']),set(b['wave_choice']['options']))
         self.assertEqual(len(L['avatar_x']),len(f['slots']))
         self.assertTrue(all(v>0 for v in u['fx'].values()))
+        # KES-C-31: one colour and one banner name per boss kit phase.
+        nph=max(len(k['phases']) for k in b['boss_kits'].values())
+        self.assertTrue(len(u['boss']['phase_colors'])>=nph and len(u['boss']['phase_names'])>=nph and all(u['boss']['phase_names']))
+        self.assertTrue(u['text']['boss_down'])
         self.assertTrue(0<u['fx']['circle_dim_alpha']<=1)
         self.assertTrue(set(b['units'])<=set(u['unit_names']))
         self.assertTrue(set(u['hints'])<=set(b['units'])|{'time'})
