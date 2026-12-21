@@ -26,6 +26,8 @@
 
 **K05a 1-2 与弓手画面。** 1-1 胜利后结算页并排显示“重试”和“下一关”（ui.json stage_order 列出可玩关卡的顺序，目前为 pine_01、pine_02；失败或没有下一关时只显示居中的“重试”）；结算页第二行写“关卡编号 关名 · 结果”（如“1-2 突破盾墙 · 盾墙已破”，stage_label 与 stage_clear）。弓手占位为紫色圆身，朝向一侧画弓，背击即从无弓一侧打。弓手预警在红斜纹圆之外，再画一条从弓手到落点的红色虚线；蓄力齐射的虚线更粗，圆内另加一圈金色描边，与普通箭区分。首通奖励按关卡分别记录（会话内）。
 
+**K07b 正式酒馆画面。** 与下面的开发测试池同一套画面，去掉红底标记、试玩与重置；主屏是“常驻招募 · 第 1 期”一个标签、“招募券 N”、池内四人、概率与保底、单抽／十连、招募记录、返回。战役图底部中间“酒馆”，开发版左下另有“测试池”。结算页奖励区写“招募券 +N”（接在首通奖励后面）。
+
 **K07 酒馆画面（开发测试池）。** 全部为占位：英雄图标 + 品质色框（SR 蓝、SSR 紫、UR 金）。主屏依次为标题、红底“开发测试池”、蓝券池／金券池标签（含期数）、两种券余额、池内四人（UR 在前，各自下一抽概率、星级与碎片进度）、含保底的下一抽品质概率、最多几抽必出 UR／SSR 以上、拒绝原因行、单抽／十连（券不足时变灰）、招募记录、试玩、重置测试档、返回。新卡按品质播放 0.6／1.2／2.5 秒（只是一张大卡和底部进度条），十连只播最高品质的新卡，重复卡不播；“跳过”或返回键立即结束。十连之后是按原顺序的十格，每格写新卡、碎片 +20、升星 n★ 或通用碎片及该卡之后的星级进度，点格回看；新卡下方为“替换主将／放入援军／稍后”。招募记录最新在前，每行：池、期数、单抽或十连第几抽、英雄、品质、结果。
 
 **K06b 成长面板。** 结算页“换队”旁加“成长”（result_grow），打开整屏成长面板（布局 ui.json grow_*，所有可点区域至少 48 dp、互不重叠）。装备卡突出“打法改变”：卡上写名称、槽位和一句操作（点按装备 / 已装备 · 点按卸下 / 锻造 -24 锻材 / 1-2 突破盾墙 首通获得），点过的卡在下方说明行显示完整效果。操作成功显示绿色结果行，被拒显示红色原因行。结算页奖励行合并为“金币 +n · 经验 +n”，下一行写掉落；战斗中掉落时队伍上方飘出“+装备名”，救援回血飘出“+n 生命”。画面为几何占位，未在实体屏幕上看过。
@@ -52,3 +54,5 @@
 AI 分别生成营地、战斗、首领三段可循环音乐。M1 先用程序合成的提示音，M2 接入资产。至少覆盖 12 种事件：触摸确认、归队、盾击、爆炸、雷击、破甲、捡金币、装备掉落、Boss 预警、胜利、失败、招募揭晓。普通同类命中音 80 ms 内合并，同时发声先限 12 路，预警优先。旁白和英雄语音延后，使用有授权的合成声音。BGM、SFX、语音分总线，切后台静音。强震动只用于稀有掉落与重击，均允许关闭。
 
 **K03d 合成提示音。** src/ui/sfx.gd 在运行时按 game/data/sfx.json 合成 16 位单声道 PCM（AudioStreamWAV），不带任何音频文件。每个音由若干段组成：波形（sine、square、triangle、saw、noise）、起止频率（指数滑音）、起点、时长、增益，4 ms 起音后平方衰减；噪声用固定种子，每次构建字节一致。事件对应：damage→命中 hit，team_damage→受伤 hurt（含被护盾吸收），sunder（红盾兵被破盾）→破盾 shield_break，wave_start→波次开始；结算面板打开时按结果放 victory 或 defeat（主动退出按失败）。同一批事件里有破盾时不再放命中；命中音 hit_merge_sec（0.08 秒）内合并。视图持有 voices（8）个 AudioStreamPlayer 轮流发声，音量 volume_db。暂停面板新增“音效：开／关”按钮（在指尖模式之下，面板加高到 680），关闭后立即停掉正在播放的音并不再发声；开关写入 user://settings.cfg 的 [audio] sfx_on，重进游戏仍保持，默认值为 ui.json sfx_default。未做：其余 12 类事件、分总线、预警优先与切后台静音。tools/verify.py 的 test_sfx 校验 sfx.json。
+
+**KES-C-38 ElevenLabs 音效接入。** sfx.json 升到 schema 2：`clips_path` 指向 game/data/audio_clips.json（由 `tools/elevenlabs.py install` 写，列出每个已验收原件的 res:// 路径、SHA-256、字节数、时长、是否循环）。某个提示音在 audio_clips.json 里有原件时播放该 MP3（.import 为 keep，运行时读字节交给 AudioStreamMP3，先查帧同步与哈希），原件缺失、哈希不符或不是 MP3 时退回上面的合成音并记进 `problems`；既没有原件也没有合成参数的提示音不发声、不记日志。事件对应扩展为：`events`（damage→hit、team_damage→hurt、sunder／rivet_break→shield_break、wave_start、choice_offer／level_up→levelup_offer、evolve、boss_slam／boss_summon／boss_barrage／boss_phase／boss_death），`unit_events` 按单位覆盖（食人魔 warn→boss_windup、trial_start→boss_phase、stun→boss_stun、kill→boss_death），`ui`（click 普通按钮、choice 选二选一／三选一卡、gold 结算有金币、draw 酒馆单抽／十连，抽到 rare_tiers（SSR、UR）时改为 draw_rare→gacha_rare），`music.battle`→battle_bgm 循环背景乐，音量 `music_volume_db`。场上点按（集结、空白、被拦截）不发点击音。背景乐在战斗进行、暂停、确认和选卡面板时播放，结算和战役图停止。暂停面板的“音效”开关同时管提示音、界面音和背景乐。原件在 volume_db 之外再降 clip_volume_db（−8 dB），与合成音响度相近。Movie Maker 录制时也放声，`tools/record_tour.py --audio` 可录出带游戏声音的 mp4。尚未出现的事件（level_up、evolve、首领技能）先在表里占位，由对应玩法卡发出同名事件即可接上。

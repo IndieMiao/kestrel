@@ -8,9 +8,13 @@ extends SceneTree
 # matches the atlas_sha256 its metadata records and decodes to the recorded size.
 # K07: the formal pack leaves the dev tavern out (src/dev/, data/dev_*.json) while the
 # battle flow that would offer it is in the pack.
+# K07b (KES-C-35): the formal tavern is in the pack and works from it: the packed battle flow
+# (profile kept in memory) opens 酒馆 from the map, without the 测试池 entry or the dev label,
+# and a battle's recruitment tickets buy a ten pull.
 # K09a: the same probe runs on the pack of the "Android Debug" preset. An optional sixth
 # argument names a JSON file {res path: sha256} listing every game/data/*.json the build must
 # carry; each one must come out of the pack byte for byte and parse as JSON.
+# KES-C-38: recorded ElevenLabs clips named by data/audio_clips.json ship byte for byte.
 # C-27: an optional seventh argument is the release version; the pack's project.binary must
 # carry it as application/config/version (the map corner shows it, "版本 0.1.0").
 var failures := 0
@@ -60,8 +64,26 @@ func probe(pck: String, font: String, font_sha: String, license: String, license
                         missing += c
         check(missing == "", "packed font covers ui.json text, missing: " + missing)
     probe_sprites()
+    probe_audio()
     probe_no_dev()
     print("EXPORT_PACK font=", font, " bytes=", FileAccess.get_file_as_bytes(font).size(), " name=", ff.get_font_name())
+
+# KES-C-38: every recorded clip listed in the pack's data/audio_clips.json is in the pack with
+# the recorded hash and decodes as MP3.
+func probe_audio():
+    var doc = JSON.parse_string(FileAccess.get_file_as_string("res://data/audio_clips.json"))
+    check(doc is Dictionary and doc.get("clips") is Dictionary, "pack has data/audio_clips.json")
+    if not doc is Dictionary or not doc.get("clips") is Dictionary:
+        return
+    for id in doc.clips:
+        var c: Dictionary = doc.clips[id]
+        var f := str(c.file)
+        check(FileAccess.file_exists(f) and FileAccess.get_sha256(f) == str(c.sha256), "pack has clip %s with its hash" % f)
+        var m := AudioStreamMP3.new()
+        if FileAccess.file_exists(f):
+            m.data = FileAccess.get_file_as_bytes(f)
+        check(m.get_length() > 0.0, "clip %s decodes" % f)
+    print("EXPORT_PACK clips=", doc.clips.size())
 
 func probe_no_dev():
     check(ResourceLoader.exists("res://src/ui/battle_flow.gd"), "pack has the battle flow script")
@@ -70,6 +92,33 @@ func probe_no_dev():
     check(not DirAccess.dir_exists_absolute("res://src/dev") or DirAccess.get_files_at("res://src/dev").is_empty(),
         "formal pack has no src/dev files")
     check(FileAccess.file_exists("res://data/tavern.json"), "pack keeps data/tavern.json (rules, not the dev pool)")
+    for f in ["res://src/meta/tavern_flow.gd", "res://src/ui/tavern_view.gd", "res://data/recruit.json"]:
+        check(ResourceLoader.exists(f) or FileAccess.file_exists(f), "formal pack has " + f)
+    probe_tavern()
+
+# The packed game's own flow: win 1-1, map, 酒馆, a ten pull on the tickets it paid.
+func probe_tavern():
+    var flow_script = load("res://src/ui/battle_flow.gd")
+    if flow_script == null:
+        check(false, "battle flow loads from the pack")
+        return
+    var f = flow_script.new({}, {}, "user://probe_settings.cfg", "")
+    check(not f.dev_tavern_available(), "packed game offers no 测试池")
+    f.sim.tick_count = 3000
+    f.sim._finish("victory", "clear")
+    f.step()
+    var paid: int = f.result_model().get("tickets", 0)
+    check(f.overlay == "result" and paid >= 10, "packed 1-1 win pays recruitment tickets (%d)" % paid)
+    var L: Dictionary = f.ui.layout
+    f.press(f.result_buttons().map.get_center(), 1)
+    check(f.press(f.rect(L.map_tavern).get_center(), 1) == "tavern" and f.tavern != null, "packed map 酒馆 opens the tavern")
+    if f.tavern == null:
+        return
+    var m: Dictionary = f.tavern.main_model()
+    check(m.label == "" and not m.buttons.has("trial") and not m.buttons.has("reset"), "packed tavern: no dev label, trial or reset")
+    check(f.press(f.tavern.layout("multi").get_center(), 1) == "tavern:multi" and f.tavern.order.items.size() == 10
+        and f.tickets() == paid - 10 and f.profile.tavern.orders.size() == 1, "packed tavern: a ten pull is booked")
+    print("EXPORT_PACK tavern tickets=", paid, " after=", f.tickets())
 
 func probe_sprites():
     var cfg = JSON.parse_string(FileAccess.get_file_as_string("res://data/sprites.json"))

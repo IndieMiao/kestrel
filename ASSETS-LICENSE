@@ -1,0 +1,80 @@
+Project Kestrel · 红隼 素材授权说明（ASSETS-LICENSE）
+
+版权所有 © 2026 Project Kestrel 项目所有者（GitHub：IndieMiao）。保留所有权利。
+
+本仓库的代码（源码、脚本、工具、配置、测试）按根目录 LICENSE 中的 Apache License 2.0 授权。
+本文件列出的美术、音效、音乐等素材不在 Apache License 2.0 的授权范围内：保留所有权利，
+未经项目所有者书面许可，不得复制、修改、分发、再授权、出售，也不得用于其它作品、
+数据集或模型训练。仓库公开只是为了方便查看，不代表授予上述任何权利。
+本文件未列出的其它文件（包括 docs/ 文档、art/ 下的文字设定、JSON 配置与报告文字）按 Apache License 2.0。
+
+English summary: The code in this repository is licensed under the Apache License 2.0
+(see LICENSE). The art, sound effects, music and other assets listed below are NOT
+covered by the Apache License 2.0. All rights reserved; no use without prior written
+permission from the project owner. Third-party files listed in section 3 keep their
+own licenses.
+
+
+1. 保留所有权利的素材
+
+下列路径中 ** 表示该目录下任意层级的全部文件，包括本文件写成之后新增的子目录和文件
+（例如以后新出的像素图、音效、音乐、背景、特效、界面图）。
+
+1.1 参考图
+  reference/**
+      起步包附带的概念参考图（目前 01_follow_squad.png 至 04_rendered_look_only.png 共 4 张）。
+
+1.2 素材原件与生成记录
+  art/source/**
+      所有生成和手绘素材的原件、整理后的规范帧，以及与之配套的清单、哈希、提示词与账本。目前包括：
+      art/source/pixellab/**       PixelLab 生成的英雄图像与动画帧（raw/ 原始生成、frames/ 规范帧）
+      art/source/elevenlabs/**     ElevenLabs 生成的音效与音乐（KES-C-38；生成来源与
+                                   服务条款依据见该目录的 LICENSE.md）
+      art/source/pixelart/**       PixelLab 生成的老派像素英雄、怪、首领、背景、界面、飞行物与特效
+                                   （KES-C-36；art/source/pixelart/font/ 除外，见第 3 节）
+      以后新增的 art/source/<供应商或类别>/** 同样适用。
+  art/review/** 中的图片、动画、音频、视频文件
+      审图对照图等（目录中的 .md 文字报告按 Apache License 2.0）。
+
+1.3 游戏内素材
+  game/assets/**（第 3 节列出的第三方部分除外）
+      游戏实际使用的素材及其配套文件（.import 导入设置、.anim.json 动画帧表等随素材一起保留）。目前包括：
+      game/assets/sprites/**       英雄八向精灵图集
+      game/assets/audio/**         ElevenLabs 生成的音效与背景音乐（art/source/elevenlabs 原件的逐字节副本）
+      以后新增的 game/assets/<类别>/**（背景、特效、界面图、像素字体等）同样适用，
+      除非该目录自带第三方授权文件，并在第 3 节列出。
+  game/icon.svg
+      应用图标（目前是程序绘制的占位图标）。
+
+1.4 其它位置的素材文件
+  仓库中其它任何位置的图片、动画、音频、视频文件，例如 .png .gif .jpg .jpeg .webp .svg .bmp
+  .tga .psd .kra .aseprite .ase .wav .ogg .mp3 .flac .m4a .mp4 .webm .mov，同样保留所有权利。
+  例外：game/tests/** 下由程序生成、只用于自动测试的夹具（例如 game/tests/fixtures/tone.mp3，ffmpeg 生成的正弦音）
+  属于测试代码，按 Apache License 2.0。
+
+
+2. 生成素材的说明
+
+- PixelLab、ElevenLabs 等服务生成的素材，由项目所有者本人的付费账号生成。生成内容的使用权以生成时
+  该服务的条款为准；在此基础上，项目所有者对这些素材享有的全部权利均予保留，不按 Apache License 2.0 开放。
+- 各批素材的生成来源、提示词、模型、哈希与花费记在 art/source/ 对应目录的清单与账本中。
+- 素材不包含第三方游戏的原始资产。
+
+
+3. 第三方授权（保持原授权，不适用 Apache License 2.0，也不适用第 1 节）
+
+  game/assets/fonts/NotoSansSC-Medium.subset.ttf
+      Noto Sans SC（Google 发行的思源黑体）子集，按 SIL Open Font License 1.1 授权，
+      原授权文本：game/assets/fonts/OFL.txt；来源与子集方式见 game/assets/fonts/README.md。
+      同目录的 OFL.txt 与 .import 文件随字体一起按原样分发。
+
+  art/source/pixelart/font/fusion-pixel-12px-proportional-zh_hans.subset.ttf
+      Fusion Pixel Font（TakWolf）12 像素比例宽度简体中文版的子集，按 SIL Open Font License 1.1 授权，
+      原授权文本：art/source/pixelart/font/OFL.txt；来源、哈希与子集方式见同目录 font.json（KES-C-36）。
+
+以后加入的第三方素材，应连同其原授权文件放在同一目录，并补列在本节。
+
+
+4. 联系
+
+需要使用第 1 节的素材，请在 GitHub 仓库 IndieMiao/kestrel 联系项目所有者取得书面许可。
