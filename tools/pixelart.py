@@ -1545,6 +1545,34 @@ def launcher_preview(p, layers, mask, size=48):
     return area_resize((w, w, crop_px), size, size)
 
 
+def masked_layers(p, layers, mask, k=4):
+    """The visible 72 dp of background + foreground enlarged k x by nearest neighbour, outside the mask
+    transparent (hard edge): the mask preview without any smoothing."""
+    lay = p['icon']['layout']
+    A = lay['adaptive_cells']
+    full = (A, A, bytearray(layers['background'][2]))
+    paste(full, layers['foreground'], 0, 0)
+    vis = lay['masks']['circle']['radius_cells']
+    rs = lay['masks']['rounded_square']
+    big = enlarge(full, k)
+    x0, w = int((A / 2 - vis) * k), int(2 * vis * k)
+    px = bytearray(w * w * 4)
+    for y in range(w):
+        o = ((y + x0) * big[0] + x0) * 4
+        px[y * w * 4:(y + 1) * w * 4] = big[2][o:o + w * 4]
+        for x in range(w):
+            u, v = (x + 0.5) / k - vis, (y + 0.5) / k - vis
+            if mask == 'circle':
+                inside = u * u + v * v <= vis * vis
+            else:
+                inner = rs['half_cells'] - rs['corner_cells']
+                du, dv = max(abs(u) - inner, 0), max(abs(v) - inner, 0)
+                inside = du * du + dv * dv <= rs['corner_cells'] ** 2
+            if not inside:
+                px[(y * w + x) * 4 + 3] = 0
+    return (w, w, px)
+
+
 def edge_contrast(p, layers):
     """Mean CIE Lab distance between subject cells and the background cells next to them (foreground layer):
     how well the silhouette stands off the plate."""
@@ -1663,8 +1691,8 @@ def icon_sheet(p, out=ICON_ROOT, review=REVIEW_ROOT / 'icon'):
     candidates.png  per candidate: subject x4 | legacy plate at 48 px and x4 | launcher at 48 px under the circle
                     and rounded-square masks (box filtered like a launcher), each also x4
     masks.png       per candidate: adaptive background + foreground x4 with the safe zone (66 dp, green) and the
-                    two masks (72 dp, white); then the circle and rounded-square results x4. A PREVIEW, not a
-                    device screenshot."""
+                    two masks (72 dp, white); then the circle and rounded-square results x4 (hard mask edge,
+                    nearest neighbour). A PREVIEW, not a device screenshot."""
     review = Path(review)
     review.mkdir(parents=True, exist_ok=True)
     lay = p['icon']['layout']
@@ -1718,7 +1746,8 @@ def icon_sheet(p, out=ICON_ROOT, review=REVIEW_ROOT / 'icon'):
         mk.outline(pad, y, big, circle(lay['masks']['circle']['radius_cells']), (255, 255, 255))
         mk.outline(pad, y, big, rounded, (255, 255, 255))
         for j, mask in enumerate(('circle', 'rounded_square')):
-            mk.put(pad + (j + 1) * (big + pad), y + (big - 192) // 2, launcher_preview(p, fr, mask, 192))
+            m = masked_layers(p, fr, mask, k)
+            mk.put(pad + (j + 1) * (big + pad), y + (big - m[1]) // 2, m)
     mk.save(review / 'masks.png')
     return {'mode': 'offline', 'provider_requests': 0, 'ok': True, 'candidates': ids,
             'files': [str(review / 'candidates.png'), str(review / 'masks.png')]}
