@@ -32,6 +32,7 @@ const STEP_SEC := 1.0
 const RING_SEC := 0.4
 const SHOWCASE_SEC := 10.0
 const STRIP := Rect2(0, 1244, 720, 36)
+const CAPTION_W := 556   # caption box right of the "非实体屏幕" mark
 var failures := 0
 var view
 var flow
@@ -95,25 +96,32 @@ func run():
     # KES-C-48: home first, then 出战.
     caption = "主页：当前队伍、全队装备、金币和招募券"
     await hold(RESULT_SEC)
+    # KES-C-53: the version shows on the 设置 panel (the home corner sits under the strip).
+    check(await tap(rect(flow.ui.layout.home_settings)) == "settings" and flow.overlay == "settings", "home: 设置")
+    caption = "设置：%s，没有帧率数字" % flow.version_line()
+    await hold(RESULT_SEC)
+    check(await tap(rect(flow.ui.layout.settings_buttons.back)) == "back" and flow.overlay == "home", "设置: back home")
+    caption = "主页：出战开下一关 1-1"
+    await hold(STEP_SEC)
     check(await tap(rect(flow.ui.layout.home_go)) == "go" and flow.sim.stage.id == "pine_01" and flow.overlay == "", "出战: 1-1")
     # 1-1: a new profile fields Bruno alone (KES-C-47).
     check(flow.sim.heroes.size() == 1, "1-1 with Bruno alone")
-    caption = "1-1 新节奏（英雄、技能、怪都放慢）：新档只有布鲁诺一人，拖动引导带路"
+    caption = "1-1 节奏放慢，新档只有布鲁诺一人"
     var m1: Dictionary = await play()
     check(m1.stage == "pine_01" and m1.outcome == "victory", "1-1 won")
     caption = "1-1 结算：本局金币 +%d" % m1.gold
     await hold(RESULT_SEC)
     check(await tap(flow.result_buttons().next) == "next" and flow.sim.stage.id == "pine_02", "next: 1-2")
-    caption = "1-2 仍是一人：击杀 %d 即胜；打击停顿、震动、闪白、像素粒子" % int(flow.sim.goal_cfg.kills)
+    caption = "1-2 击杀 %d：打击停顿、震动、闪白、粒子" % int(flow.sim.goal_cfg.kills)
     var m2: Dictionary = await play()
     check(m2.stage == "pine_02" and m2.outcome == "victory", "1-2 won by Bruno alone")
     check(flow.result_model().slot_line != "", "the 1-2 result announces the second slot")
-    caption = "1-2 结算：解锁第二个英雄位，佩妮加入，“换队”亮起"
+    caption = "1-2 首通：开第二个英雄位，佩妮加入"
     await hold(RESULT_SEC + 1.0)
     var lead: String = flow.roster.team.lead
     check(await tap(rect(flow.ui.layout.result_team)) == "team" and flow.overlay == "prepare" and flow.pick_slot == 1,
         "team opens the prepare screen on the new slot")
-    caption = "编队：新开的左援位已选中，换上阿斯特拉；右援位通关 1-4 解锁"
+    caption = "编队：新开的左援位换上阿斯特拉"
     await hold(STEP_SEC)
     var left_slot = flow.roster.team.aids[0]
     var card: Array = flow.ui.layout.prepare_cards[flow.selectable().find("astra")]
@@ -133,10 +141,10 @@ func run():
     check(await tap(flow.result_buttons().map) == "map" and flow.overlay == "map", "map")
     check(await tap(flow.map_model()[2].rect) == "stage:pine_03" and flow.sim.stage.id == "pine_03", "map: 1-3")
     # KES-C-40: 1-3 first without dodging (the squad is wiped out), then "重试" and dodge.
-    caption = "1-3 首领站在场地中间，站在它脚下硬打、不躲技能"
+    caption = "1-3 首领站在场地中间；先硬打不躲技能"
     var m3: Dictionary = await play(BossFinger.tank)
     check(m3.stage == "pine_03" and m3.outcome == "defeat" and m3.reason == "hp", "1-3 lost by standing still (wiped out)")
-    caption = "1-3 不躲技能：全队倒下，倒地动画播完才出结算"
+    caption = "全队倒下：倒地动画播完才出结算"
     await hold(RESULT_SEC)
     check(await tap(flow.result_buttons().retry) == "retry" and flow.sim.stage.id == "pine_03" and flow.overlay == "", "retry 1-3")
     caption = "1-3 重试：走位躲开红区、进安全圈、踩碎铆钉"
@@ -158,7 +166,13 @@ func run():
 
 # ---- frames ----
 
+var _checked_caption := ""
 func frame():
+    # KES-C-53: every caption must fit the strip (a long one ran off its right end).
+    if caption != _checked_caption:
+        _checked_caption = caption
+        var w: float = view.font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+        check(w <= CAPTION_W, "caption fits the strip (%.0f > %d px): %s" % [w, CAPTION_W, caption])
     overlay.queue_redraw()
     await process_frame
     frames += 1
@@ -240,7 +254,7 @@ func play(policy: Callable = ScreenPolicy.pick) -> Dictionary:
         if walk_now and not walking:
             boss_moves += 1
             base_caption = caption
-            caption = "首领走位：先画路线和落点，走路时不出招、不追人"
+            caption = "首领走位：先画路线和落点，走时不出招"
         elif walking and not walk_now:
             caption = base_caption
         walking = walk_now
@@ -309,7 +323,7 @@ func showcase():
     s.up.xp = -1000000000
     for id in Upgrades.defs(s):
         Upgrades.grant(s, id, Upgrades.max_level(s))
-    caption = "满场特效演示：全部强化已进化（测试布置，非正常一局）"
+    caption = "满场特效演示：全部强化已进化（测试布置）"
     finger_down = false
     var most := 0
     for n in range(roundi(SHOWCASE_SEC * HZ)):
@@ -366,4 +380,4 @@ func _draw_overlay():
     overlay.draw_rect(STRIP, Color(0, 0, 0, 0.6))
     overlay.draw_string(font, STRIP.position + Vector2(14, 26), "非实体屏幕", HORIZONTAL_ALIGNMENT_LEFT, -1, 22,
         Color("ffd166"))
-    overlay.draw_string(font, STRIP.position + Vector2(150, 26), caption, HORIZONTAL_ALIGNMENT_RIGHT, 556, 22)
+    overlay.draw_string(font, STRIP.position + Vector2(150, 26), caption, HORIZONTAL_ALIGNMENT_RIGHT, CAPTION_W, 22)
