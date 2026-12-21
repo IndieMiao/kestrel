@@ -80,6 +80,7 @@ func test_hud_field():
     f.sim.mobs[0].hp = 0
     f.step()
     check(f.hud().wave_label == "击杀 1/45" and not f.hud().next_wave, "a kill counts, no next wave button")
+    check(f.choice_title() == "击杀 30 · 二选一", "field choice panel names the kill milestone")
     f.new_run("pine_03")
     f.step()
     check(f.hud().wave_label == "首领 100%", "1-3 HUD shows the boss HP")

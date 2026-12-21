@@ -835,6 +835,13 @@ func _build_result() -> Dictionary:
         "drops_line": text("drops") % "、".join(drop_parts) if not drop_parts.is_empty() else "",
     }
 
+# Wave choice panel title; field stages name the kill milestone that opened it (KES-C-30).
+func choice_title() -> String:
+    var n := int(sim.bcfg.wave_choice.after_wave)
+    if not sim.field.is_empty() and n >= 1 and n <= sim.waves.size():
+        return text("choice_title_field") % int(sim.waves[n - 1].kills)
+    return text("choice_title") % n
+
 func choice_model() -> Array:
     var o: Dictionary = sim.bcfg.wave_choice.options
     return [

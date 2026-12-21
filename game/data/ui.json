@@ -69,7 +69,7 @@
   "lift_on":"指尖：上移 96","lift_off":"指尖：直控","sfx_on":"音效：开","sfx_off":"音效：关",
   "confirm_retry":"重新开始本关？","confirm_quit":"退出本关？","confirm_keep":"按失败结算，保留金币 %d",
   "yes":"确认","no":"取消",
-  "choice_title":"第 %d 波清空 · 二选一",
+  "choice_title":"第 %d 波清空 · 二选一","choice_title_field":"击杀 %d · 二选一",
   "rush":"全队急速","rush_desc":"普攻间隔 ×%s",
   "regroup":"重整","regroup_desc":"回复 %d%% 生命\n+%d 临时护盾",
   "wave":"第 %d/%d 波","goal_kills":"击杀 %d/%d","goal_boss":"首领 %d%%","hp":"生命 %d/%d","shield":"+%d 盾",

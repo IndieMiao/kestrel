@@ -691,7 +691,7 @@ func _layer_overlay():
             draw_rect(r, C_PANEL)
             draw_rect(r, C_BTN_EDGE, false, 3)
             center_label(Rect2(r.position + Vector2(0, 30), Vector2(r.size.x, 80)),
-                flow.text("choice_title") % int(flow.sim.bcfg.wave_choice.after_wave), 32, Color("ffc865"))
+                flow.choice_title(), 32, Color("ffc865"))
             for o in flow.choice_model():
                 var cr: Rect2 = BattleFlow.rect(flow.ui.layout.choice_cards[o.id])
                 draw_rect(cr, C_BTN)
