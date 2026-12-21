@@ -1,0 +1,288 @@
+{
+ "schema": 2,
+ "provider": "pixellab",
+ "card": "KES-C-55",
+ "budget_usd": 2.0,
+ "owner_cap_usd": 2.0,
+ "stop_margin_usd": 0.25,
+ "entries": [
+  {
+   "phase": "icon",
+   "hero": "icon.shield",
+   "unit": "icon.shield",
+   "step": "image",
+   "take": 0,
+   "id": "icon.shield-0001",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "860d1f91c0a8a82321554bd56de0519715f1e511d2121fc6d4af3c402a371f67",
+   "request": {
+    "description": "Emblem: a round blue gold-rimmed knight's buckler with an orange-brown kestrel falcon spreading its wings across it, and the silver helmet of a stocky royal knight with small white wing ornaments peeking above the shield rim. Old-school 16-bit era chunky pixel art game app icon, bold readable silhouette, very few pixels, limited palette, flat shading, no blur, no gradient, no anti-aliasing, transparent background, one compact centred emblem that fits inside a circle with empty corners, nothing touching the edges, no ground, no shadow, no text, no letters.",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "view": "side",
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "seed": 55300
+   },
+   "request_sha256": "f2518d5f798cfa42bf8a3cf194c74792badb3598b9cf4ad35611979b70705b66",
+   "input_sha256": [],
+   "started_at": "2026-12-21T12:22:56Z",
+   "status": "ok",
+   "output_sha256": [
+    "4eddbb7d9f07eaa6933ababf988cf2ee05c91a19b4e0cb0d3da76794556a1ff4"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 15.18,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "phase": "icon",
+   "hero": "icon.flight",
+   "unit": "icon.flight",
+   "step": "image",
+   "take": 0,
+   "id": "icon.flight-0002",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "860d1f91c0a8a82321554bd56de0519715f1e511d2121fc6d4af3c402a371f67",
+   "request": {
+    "description": "A small orange-brown kestrel falcon with its wings spread wide flies right above the helmet of a stocky royal shield knight seen from the chest up, facing the viewer: silver helmet with small white wing ornaments, cobalt blue cloak. Old-school 16-bit era chunky pixel art game app icon, bold readable silhouette, very few pixels, limited palette, flat shading, no blur, no gradient, no anti-aliasing, transparent background, one compact centred emblem that fits inside a circle with empty corners, nothing touching the edges, no ground, no shadow, no text, no letters.",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "view": "side",
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "seed": 55200
+   },
+   "request_sha256": "66813fd1635bd8615a6143b812712b3c79be16b152481d972c2d1370a660e6b8",
+   "input_sha256": [],
+   "started_at": "2026-12-21T12:22:56Z",
+   "status": "ok",
+   "output_sha256": [
+    "7f553a92216b1ef3a2e3a1c6fe47603eea8c167e8eae1137549a01804f492986"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 15.68,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "phase": "icon",
+   "hero": "icon.perch",
+   "unit": "icon.perch",
+   "step": "image",
+   "take": 0,
+   "id": "icon.perch-0003",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "860d1f91c0a8a82321554bd56de0519715f1e511d2121fc6d4af3c402a371f67",
+   "request": {
+    "description": "Head-and-shoulders bust of a stocky royal shield knight facing the viewer: silver helmet with small white wing ornaments, cobalt blue cloak with a gold clasp. A small orange-brown kestrel falcon perches on his shoulder beside the helmet, wings folded, head turned sideways. Old-school 16-bit era chunky pixel art game app icon, bold readable silhouette, very few pixels, limited palette, flat shading, no blur, no gradient, no anti-aliasing, transparent background, one compact centred emblem that fits inside a circle with empty corners, nothing touching the edges, no ground, no shadow, no text, no letters.",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "view": "side",
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "seed": 55100
+   },
+   "request_sha256": "259ae0d450ae7d875fe4ca909188ec8e522507b0cf1fe4d548ed59e37cacfcc0",
+   "input_sha256": [],
+   "started_at": "2026-12-21T12:22:56Z",
+   "status": "ok",
+   "output_sha256": [
+    "7e052bbe54f7bb68e73ba245ddd47d451b47a5f20d2091f9042392932b42bc0c"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 16.91,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "phase": "icon",
+   "hero": "icon.shield",
+   "unit": "icon.shield",
+   "step": "image",
+   "take": 1,
+   "id": "icon.shield-0004",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "860d1f91c0a8a82321554bd56de0519715f1e511d2121fc6d4af3c402a371f67",
+   "request": {
+    "description": "Emblem: a round blue gold-rimmed knight's buckler with an orange-brown kestrel falcon spreading its wings across it, and the silver helmet of a stocky royal knight with small white wing ornaments peeking above the shield rim. Old-school 16-bit era chunky pixel art game app icon, bold readable silhouette, very few pixels, limited palette, flat shading, no blur, no gradient, no anti-aliasing, transparent background, one compact centred emblem that fits inside a circle with empty corners, nothing touching the edges, no ground, no shadow, no text, no letters.",
+    "image_size": {
+     "width": 28,
+     "height": 28
+    },
+    "no_background": true,
+    "view": "side",
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "seed": 56300
+   },
+   "request_sha256": "e1f45fd256188fb560ae2145d0cad436aa2f1ed49648ff3bd7052cc22e62a4ad",
+   "input_sha256": [],
+   "started_at": "2026-12-21T12:24:01Z",
+   "status": "ok",
+   "output_sha256": [
+    "47825e7e7bfe2402aaf3890522c1eb4bec696d3052dfc2e154d67ec29aad7eff"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 17.71,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "phase": "icon",
+   "hero": "icon.perch",
+   "unit": "icon.perch",
+   "step": "image",
+   "take": 1,
+   "id": "icon.perch-0005",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "860d1f91c0a8a82321554bd56de0519715f1e511d2121fc6d4af3c402a371f67",
+   "request": {
+    "description": "Head-and-shoulders bust of a stocky royal shield knight facing the viewer: silver helmet with small white wing ornaments, cobalt blue cloak with a gold clasp. A big orange-brown kestrel falcon, almost as large as his helmet, perches on his shoulder beside the helmet, wings half open, head turned sideways. Old-school 16-bit era chunky pixel art game app icon, bold readable silhouette, very few pixels, limited palette, flat shading, no blur, no gradient, no anti-aliasing, transparent background, one compact centred emblem that fits inside a circle with empty corners, nothing touching the edges, no ground, no shadow, no text, no letters.",
+    "image_size": {
+     "width": 28,
+     "height": 28
+    },
+    "no_background": true,
+    "view": "side",
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "seed": 56100
+   },
+   "request_sha256": "b90c3737899ba071b175c906a8d5ae8405e4554da7117a93118b3a74142eed03",
+   "input_sha256": [],
+   "started_at": "2026-12-21T12:24:01Z",
+   "status": "ok",
+   "output_sha256": [
+    "a060805bcb506aa46802061ce3c09e2c64284a009e1517a8bef7927025274cb8"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 17.77,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "phase": "icon",
+   "hero": "icon.flight",
+   "unit": "icon.flight",
+   "step": "image",
+   "take": 1,
+   "id": "icon.flight-0006",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "860d1f91c0a8a82321554bd56de0519715f1e511d2121fc6d4af3c402a371f67",
+   "request": {
+    "description": "A small orange-brown kestrel falcon with its wings spread wide flies right above the helmet of a stocky royal shield knight seen from the chest up, facing the viewer: silver helmet with small white wing ornaments, cobalt blue cloak. Old-school 16-bit era chunky pixel art game app icon, bold readable silhouette, very few pixels, limited palette, flat shading, no blur, no gradient, no anti-aliasing, transparent background, one compact centred emblem that fits inside a circle with empty corners, nothing touching the edges, no ground, no shadow, no text, no letters.",
+    "image_size": {
+     "width": 28,
+     "height": 28
+    },
+    "no_background": true,
+    "view": "side",
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "seed": 56200
+   },
+   "request_sha256": "2329639fdf4331d1bad0d646c089566ffedb8fb2bd542ce2f1777420d0ce3769",
+   "input_sha256": [],
+   "started_at": "2026-12-21T12:24:01Z",
+   "status": "ok",
+   "output_sha256": [
+    "5c7c81879d2733d1b6553c2fbc8a0cf1814fb78e01faa45269eb63e5bef382ee"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 21.53,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  }
+ ],
+ "cap_decision": "Q-60",
+ "spent_usd": 0.048
+}

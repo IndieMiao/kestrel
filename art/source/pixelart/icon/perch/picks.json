@@ -1,0 +1,16 @@
+{
+ "attempt": 1,
+ "redo_reason": "first take 32 px: emblem radius 19.9 cells passes the 16.5-cell safe zone; kestrel too small to read",
+ "history": [
+  {
+   "raw": "a0",
+   "ledger_ids": [
+    "icon.perch-0003"
+   ]
+  }
+ ],
+ "raw": "a1",
+ "ledger_ids": [
+  "icon.perch-0005"
+ ]
+}

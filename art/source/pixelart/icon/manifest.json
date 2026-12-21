@@ -1,0 +1,203 @@
+{
+ "schema": 1,
+ "kind": "kestrel.app_icon",
+ "card": "KES-C-55",
+ "cap_decision": "Q-60",
+ "palette": {
+  "name": "kestrel32",
+  "colors": [
+   "#140c1c",
+   "#3b2d3f",
+   "#6b5a6e",
+   "#a89aa6",
+   "#f2ece4",
+   "#5a2e1e",
+   "#8c4a2c",
+   "#c77b45",
+   "#eab486",
+   "#ffe0b8",
+   "#6e1a26",
+   "#b4283a",
+   "#e8503c",
+   "#ff9070",
+   "#e07a1c",
+   "#f5b331",
+   "#fff07a",
+   "#c8962e",
+   "#1e3a2a",
+   "#2f6b3a",
+   "#5aa83c",
+   "#a8dc54",
+   "#1a4a5a",
+   "#2a8a8a",
+   "#5ee0d0",
+   "#1c2a6e",
+   "#2e52b8",
+   "#5a8ae8",
+   "#a0c8ff",
+   "#4a2468",
+   "#8a4ab8",
+   "#d68ae0"
+  ]
+ },
+ "alpha_cut": 128,
+ "layout": {
+  "subject_cells": 32,
+  "legacy_cells": 48,
+  "adaptive_cells": 54,
+  "adaptive_note": "adaptive layers are 108 dp = 54 cells of 2 dp (8 px at 432); launchers show the centre 72 dp (36 cells) and keep the 66 dp circle (radius 16.5 cells) under every mask",
+  "safe_radius_cells": 16.5,
+  "masks": {
+   "circle": {
+    "radius_cells": 18
+   },
+   "rounded_square": {
+    "half_cells": 18,
+    "corner_cells": 8
+   }
+  },
+  "plate_corner_cells": 10,
+  "outline": "#140c1c",
+  "background": {
+   "base": "#1c2a6e",
+   "rings": [
+    [
+     0.8,
+     "#2e52b8"
+    ],
+    [
+     0.64,
+     "#5a8ae8"
+    ]
+   ],
+   "note": "concentric discs behind the subject, radius as a share of the visible half (18 cells adaptive, 24 cells on the legacy plate), largest first"
+  },
+  "monochrome": "#f2ece4"
+ },
+ "pick": "shield",
+ "pick_reason": "At 48 px (launcher size, box filtered) the kestrel's spread wings and Bruno's winged silver helmet both still read, the gold ring gives a bold round silhouette against the blue plate, and every pixel sits inside the 66 dp safe zone. perch: the kestrel turns into an orange smudge beside the helmet at 48 px and its wing tip and shoulders pass the safe zone by 5 cells; flight: the knight under the bird reads as a small skull at 48 px.",
+ "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+ "note": "App icon (KES-C-55; memory art/character-sprites). Three candidate emblems of the kestrel and the lead hero Bruno, each one create-image-pixen call (transparent, 32x32, kestrel32 palette, alpha 0/255); the icon layers (desktop / legacy plate, adaptive foreground, background, monochrome) are composed locally on whole pixel cells and only ever enlarged by nearest neighbour. Own ledger and cap (Q-60). Change docs/plans/C-55.md and tools/test_pixelart.py together.",
+ "candidates": {
+  "perch": {
+   "take": 1,
+   "redo_reason": "first take 32 px: emblem radius 19.9 cells passes the 16.5-cell safe zone; kestrel too small to read",
+   "raw": "perch/raw/a1/frame_01.png",
+   "raw_size": [
+    28,
+    28
+   ],
+   "ledger_ids": [
+    "icon.perch-0005"
+   ],
+   "rejected_ledger_ids": [
+    "icon.perch-0003"
+   ],
+   "cost_usd": 0.016,
+   "prompt": "Head-and-shoulders bust of a stocky royal shield knight facing the viewer: silver helmet with small white wing ornaments, cobalt blue cloak with a gold clasp. A big orange-brown kestrel falcon, almost as large as his helmet, perches on his shoulder beside the helmet, wings half open, head turned sideways. Old-school 16-bit era chunky pixel art game app icon, bold readable silhouette, very few pixels, limited palette, flat shading, no blur, no gradient, no anti-aliasing, transparent background, one compact centred emblem that fits inside a circle with empty corners, nothing touching the edges, no ground, no shadow, no text, no letters.",
+   "seed": 56100,
+   "output_sha256": [
+    "a060805bcb506aa46802061ce3c09e2c64284a009e1517a8bef7927025274cb8"
+   ],
+   "colors_used": 15,
+   "edge_contrast_lab": 61.11,
+   "files": {
+    "subject": "perch/subject.png",
+    "legacy": "perch/legacy.png",
+    "foreground": "perch/foreground.png",
+    "background": "perch/background.png",
+    "monochrome": "perch/monochrome.png"
+   },
+   "checks": {
+    "subject_pixels": 430,
+    "lost_on_canvas": 0,
+    "lost_on_plate": 0,
+    "outside_safe_zone": 5,
+    "outside_circle_mask": 0,
+    "outside_rounded_square_mask": 0,
+    "ok": false,
+    "clipped_from_raw": 0
+   }
+  },
+  "flight": {
+   "take": 1,
+   "redo_reason": "first take 32 px: emblem radius 19.8 cells passes the 16.5-cell safe zone",
+   "raw": "flight/raw/a1/frame_01.png",
+   "raw_size": [
+    28,
+    28
+   ],
+   "ledger_ids": [
+    "icon.flight-0006"
+   ],
+   "rejected_ledger_ids": [
+    "icon.flight-0002"
+   ],
+   "cost_usd": 0.016,
+   "prompt": "A small orange-brown kestrel falcon with its wings spread wide flies right above the helmet of a stocky royal shield knight seen from the chest up, facing the viewer: silver helmet with small white wing ornaments, cobalt blue cloak. Old-school 16-bit era chunky pixel art game app icon, bold readable silhouette, very few pixels, limited palette, flat shading, no blur, no gradient, no anti-aliasing, transparent background, one compact centred emblem that fits inside a circle with empty corners, nothing touching the edges, no ground, no shadow, no text, no letters.",
+   "seed": 56200,
+   "output_sha256": [
+    "5c7c81879d2733d1b6553c2fbc8a0cf1814fb78e01faa45269eb63e5bef382ee"
+   ],
+   "colors_used": 14,
+   "edge_contrast_lab": 61.39,
+   "files": {
+    "subject": "flight/subject.png",
+    "legacy": "flight/legacy.png",
+    "foreground": "flight/foreground.png",
+    "background": "flight/background.png",
+    "monochrome": "flight/monochrome.png"
+   },
+   "checks": {
+    "subject_pixels": 476,
+    "lost_on_canvas": 0,
+    "lost_on_plate": 0,
+    "outside_safe_zone": 0,
+    "outside_circle_mask": 0,
+    "outside_rounded_square_mask": 0,
+    "ok": true,
+    "clipped_from_raw": 0
+   }
+  },
+  "shield": {
+   "take": 1,
+   "redo_reason": "first take 32 px: emblem radius 18.4 cells passes the 16.5-cell safe zone",
+   "raw": "shield/raw/a1/frame_01.png",
+   "raw_size": [
+    28,
+    28
+   ],
+   "ledger_ids": [
+    "icon.shield-0004"
+   ],
+   "rejected_ledger_ids": [
+    "icon.shield-0001"
+   ],
+   "cost_usd": 0.016,
+   "prompt": "Emblem: a round blue gold-rimmed knight's buckler with an orange-brown kestrel falcon spreading its wings across it, and the silver helmet of a stocky royal knight with small white wing ornaments peeking above the shield rim. Old-school 16-bit era chunky pixel art game app icon, bold readable silhouette, very few pixels, limited palette, flat shading, no blur, no gradient, no anti-aliasing, transparent background, one compact centred emblem that fits inside a circle with empty corners, nothing touching the edges, no ground, no shadow, no text, no letters.",
+   "seed": 56300,
+   "output_sha256": [
+    "47825e7e7bfe2402aaf3890522c1eb4bec696d3052dfc2e154d67ec29aad7eff"
+   ],
+   "colors_used": 14,
+   "edge_contrast_lab": 59.16,
+   "files": {
+    "subject": "shield/subject.png",
+    "legacy": "shield/legacy.png",
+    "foreground": "shield/foreground.png",
+    "background": "shield/background.png",
+    "monochrome": "shield/monochrome.png"
+   },
+   "checks": {
+    "subject_pixels": 480,
+    "lost_on_canvas": 0,
+    "lost_on_plate": 0,
+    "outside_safe_zone": 0,
+    "outside_circle_mask": 0,
+    "outside_rounded_square_mask": 0,
+    "ok": true,
+    "clipped_from_raw": 0
+   }
+  }
+ }
+}

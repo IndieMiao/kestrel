@@ -18,6 +18,13 @@ Step 2, full set after the owner chose grain_32 (Q-35; art/pixelart.json full):
   full-sheet                offline: contact sheets, overview PNGs and a GIF in art/work/pixelart/full
   full-hash | full-verify   offline: hashes.json for art/source/pixelart/full; raw originals matched with the ledger
   font --source <ttf>       cut the OFL Fusion Pixel 12 px zh_hans font (needs fontTools)
+App icon (KES-C-55, cap Q-60; art/pixelart.json icon, own ledger art/source/pixelart/icon/ledger.json):
+  icon-plan | icon-run [--live] [--redo C=WHY]   three candidate emblems, one create-image-pixen call each
+  icon-process              offline: palette cut, layers on whole cells (legacy plate 48, adaptive 54: foreground,
+                            background, monochrome), safe-zone and mask checks -> manifest.json
+  icon-sheet                offline: candidates at 48 px and mask previews in art/work/pixelart/icon (not committed)
+  icon-install [--check]    offline: the picked candidate enlarged by nearest neighbour into game/ (icon.install)
+  icon-hash | icon-verify   offline: hashes.json; raw originals matched with the icon ledger
 --live reads the token the same way as tools/pixellab.py (key file only, never printed or stored). Every attempt is
 appended to the ledger (default art/source/pixelart/ledger.json). A call is refused when it could pass the phase cap
 or the card budget; the account credit (GET /balance, free) must cover the phase estimate before anything is spent.
@@ -1224,6 +1231,528 @@ def font(p, source, out=None):
 
 
 # ---------------------------------------------------------------- cli
+# ---------------------------------------------------------------- app icon (KES-C-55, cap Q-60)
+ICON_ROOT = SOURCE_ROOT / 'icon'
+ICON_LAYERS = ('legacy', 'foreground', 'background', 'monochrome')
+
+
+def icon_profile(p):
+    """Provider settings with the icon section's own card, cap and prices (a separate ledger)."""
+    ic = p['icon']
+    out = {k: p[k] for k in PROVIDER_KEYS}
+    out.update(card=ic['card'], budget_usd=ic['budget_usd'], owner_cap_usd=ic['owner_cap_usd'],
+               stop_margin_usd=ic['stop_margin_usd'], typical_usd=ic['typical_usd'],
+               ceiling_generations=ic['ceiling_generations'], expected_retry_share=ic['expected_retry_share'],
+               concurrency=ic['concurrency'], ledger_tags={'phase': 'icon'})
+    return out
+
+
+def icon_ledger(p, path):
+    led = pixellab.Ledger(path, icon_profile(p))
+    led.data['cap_decision'] = p['icon']['cap_decision']
+    return led
+
+
+def icon_ids(p, only=None):
+    return [c for c in p['icon']['candidates'] if not only or c in only]
+
+
+def icon_body(p, cid, attempt=0):
+    ic = p['icon']
+    c = ic['candidates'][cid]
+    n = ic['gen_px']
+    body = {'description': c['prompt'] + ' ' + ic['style'], 'image_size': {'width': n, 'height': n},
+            'no_background': True, 'view': ic['view'], 'outline': p['outline'], 'detail': ic['detail'],
+            'seed': c['seed'] + 1000 * attempt}
+    if c.get('direction'):
+        body['direction'] = c['direction']
+    return body
+
+
+def icon_plan(p, only=None, ledger=None):
+    ic = p['icon']
+    calls = [{'candidate': c, 'model': 'create-image-pixen', 'seed': icon_body(p, c)['seed'],
+              'typical_usd': ic['typical_usd']['create-image-pixen'],
+              'ceiling_usd': round(ic['ceiling_generations']['create-image-pixen'] * p['usd_per_generation'], 4),
+              'prompt': icon_body(p, c)['description']} for c in icon_ids(p, only)]
+    typical = sum(c['typical_usd'] for c in calls)
+    expected = round(typical * (1 + ic['expected_retry_share']), 4)
+    spent = ledger.spent() if ledger else 0
+    limit = round(ic['budget_usd'] - ic['stop_margin_usd'], 4)
+    return {'mode': 'dry_run', 'provider_requests': 0, 'phase': 'icon', 'card': ic['card'],
+            'candidates': icon_ids(p, only), 'first_pass_calls': len(calls), 'typical_usd_first_pass': round(typical, 4),
+            'expected_usd_with_retries': expected, 'ledger_spent_usd': spent, 'stop_at_usd': limit,
+            'owner_cap_usd': ic['owner_cap_usd'], 'cap_decision': ic['cap_decision'],
+            'fits_budget': spent + expected <= limit, 'calls': calls}
+
+
+def icon_one(s, p, cid, out, redo=None):
+    """One candidate: a pixen call unless its current take is already there. redo: a new take after looking;
+    earlier (paid) takes stay under raw/ and in picks.history."""
+    d = Path(out) / cid
+    picks_path = d / 'picks.json'
+    picks = json.loads(picks_path.read_text()) if picks_path.is_file() else {}
+    if redo and picks:
+        picks = {'attempt': picks.get('attempt', 0) + 1, 'redo_reason': redo,
+                 'history': picks.pop('history', []) + [{x: v for x, v in picks.items() if x != 'redo_reason'}]}
+        pixellab.write_json(picks_path, picks)
+    attempt = picks.get('attempt', 0)
+    tag = f'a{attempt}'
+    if picks.get('raw') == tag:
+        return cid
+    pngs, _, entry = s.api.call('create-image-pixen', icon_body(p, cid, attempt),
+                                {'hero': 'icon.' + cid, 'unit': 'icon.' + cid, 'step': 'image', 'take': attempt})
+    pixellab.save_raw(d, tag, pngs[:1])
+    picks.update(raw=tag, ledger_ids=[entry['id']])
+    pixellab.write_json(picks_path, picks)
+    return cid
+
+
+def icon_live(p, key, out=ICON_ROOT, ledger_path=None, only=None, redo=None, transport=pixellab.urllib_transport,
+              sleep=time.sleep, clock=time.monotonic, key_source=None):
+    """The candidates in parallel. Stops before spending when the API drifted, the account cannot cover the
+    estimate or the ledger would pass the cap."""
+    out = Path(out)
+    ledger_path = Path(ledger_path or out / 'ledger.json')
+    redo = redo or {}
+    ids = [c for c in icon_ids(p, only) if not redo or c in redo]
+    t0 = clock()
+    sess = pixellab.Session(icon_profile(p), out, key, transport, sleep, clock, ledger_path, key_source)
+    sess.ledger = icon_ledger(p, ledger_path)
+    sess.api.ledger = sess.ledger
+    summary = {'mode': 'live', 'phase': 'icon', 'card': p['icon']['card'], 'started_at': pixellab.now(),
+               'key_source': key_source, 'candidates': ids, 'redo': redo or None}
+    try:
+        status, spec = transport('GET', p['api_doc'], {'Accept': 'application/json'}, None, p['http']['timeout_s'])
+        check = apicheck(p, spec, {'/create-image-pixen': icon_body(p, ids[0])}) if status == 200 else \
+            {'ok': None, 'problems': [f'spec HTTP {status}']}
+    except (OSError, ValueError) as e:
+        check = {'ok': None, 'problems': [sess.api.redact(e)]}
+    summary['apicheck'] = check
+    sess.api.spec_sha256 = check.get('spec_sha256') or sess.api.spec_sha256
+    if check['ok'] is False:
+        summary['status'] = 'api_drift'
+        return icon_finish(sess, summary, t0, clock, out)
+    est = icon_plan(p, set(ids), sess.ledger)
+    summary['estimate_usd'] = est['expected_usd_with_retries']
+    summary['balance_before'] = bal = sess.api.balance()
+    have = available_usd(p, bal)
+    if have is None or have < est['expected_usd_with_retries'] + p['icon']['stop_margin_usd']:
+        summary.update(status='low_credit', error=f'account credit + subscription ${have} does not cover the estimate '
+                       f'${est["expected_usd_with_retries"]} + margin ${p["icon"]["stop_margin_usd"]}; nothing generated, '
+                       'report to PM (no top-up by the tool)')
+        return icon_finish(sess, summary, t0, clock, out)
+    if not est['fits_budget']:
+        summary.update(status='budget_stop', error=f'ledger ${est["ledger_spent_usd"]} + estimate '
+                       f'${est["expected_usd_with_retries"]} would pass ${est["stop_at_usd"]}; nothing generated')
+        return icon_finish(sess, summary, t0, clock, out)
+    done, errors, stop = pixellab.parallel(sess, [(c, (lambda c=c: icon_one(sess, p, c, out, redo.get(c)))) for c in ids])
+    summary.update(done=sorted(done), errors=errors or None, error=stop,
+                   status='budget_stop' if stop else ('incomplete' if errors else 'done'))
+    summary['balance_after'] = sess.api.balance()
+    return icon_finish(sess, summary, t0, clock, out)
+
+
+def icon_finish(sess, summary, t0, clock, out):
+    summary.update(finished_at=pixellab.now(), elapsed_s=round(clock() - t0, 2), provider_requests=sess.api.requests,
+                   spent_usd_total=sess.ledger.spent())
+    path = Path(out) / 'run.json'
+    runs = json.loads(path.read_text()).get('runs', []) if path.is_file() else []
+    pixellab.write_json(path, {'runs': runs + [summary]})
+    return summary
+
+
+# ---------------------------------------------------------------- app icon: layers on whole cells (offline)
+def blank(n):
+    return (n, n, bytearray(n * n * 4))
+
+
+def paste(dst, src, dx, dy):
+    """Opaque pixels of src onto dst at (dx, dy); returns how many fell outside."""
+    w, h, px = dst
+    sw, sh, spx = src
+    lost = 0
+    for y in range(sh):
+        for x in range(sw):
+            o = (y * sw + x) * 4
+            if spx[o + 3]:
+                tx, ty = x + dx, y + dy
+                if 0 <= tx < w and 0 <= ty < h:
+                    px[(ty * w + tx) * 4:(ty * w + tx) * 4 + 4] = spx[o:o + 4]
+                else:
+                    lost += 1
+    return lost
+
+
+def enlarge(frame, k):
+    """Nearest neighbour, k x k pixels per cell (the only way the icon is ever enlarged)."""
+    w, h, px = frame
+    out = bytearray(w * k * h * k * 4)
+    for y in range(h):
+        row = b''.join(bytes(px[(y * w + x) * 4:(y * w + x) * 4 + 4]) * k for x in range(w))
+        for r in range(k):
+            o = ((y * k + r) * w * k) * 4
+            out[o:o + len(row)] = row
+    return (w * k, h * k, out)
+
+
+def area_resize(frame, nw, nh):
+    """Box-filter resize (each output pixel averages the source area it covers, alpha weighted): what a launcher
+    does when it draws the icon at 48 px. Only for the review previews."""
+    w, h, px = frame
+    out = bytearray(nw * nh * 4)
+    sx, sy = w / nw, h / nh
+
+    def spans(i, s, lim):
+        a, b = i * s, (i + 1) * s
+        j = int(a)
+        while j < b and j < lim:
+            yield j, min(b, j + 1) - max(a, j)
+            j += 1
+    for oy in range(nh):
+        ys = list(spans(oy, sy, h))
+        for ox in range(nw):
+            acc = [0.0] * 4
+            for x, wx in spans(ox, sx, w):
+                for y, wy in ys:
+                    o = (y * w + x) * 4
+                    a = px[o + 3] / 255 * wx * wy
+                    acc[0] += px[o] * a
+                    acc[1] += px[o + 1] * a
+                    acc[2] += px[o + 2] * a
+                    acc[3] += a
+            o = (oy * nw + ox) * 4
+            area = sx * sy
+            if acc[3]:
+                out[o:o + 3] = bytes(min(255, round(c / acc[3])) for c in acc[:3])
+            out[o + 3] = min(255, round(acc[3] / area * 255))
+    return (nw, nh, out)
+
+
+def in_circle(x, y, c, r):
+    """Whole cell (x, y) inside the circle of radius r around (c, c): its farthest corner counts."""
+    dx = max(abs(x - c), abs(x + 1 - c))
+    dy = max(abs(y - c), abs(y + 1 - c))
+    return dx * dx + dy * dy <= r * r
+
+
+def in_rounded_square(x, y, c, half, corner):
+    """Whole cell inside the square of half size `half` around (c, c) with corners rounded at `corner`."""
+    inner = half - corner
+    for cx, cy in ((x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)):
+        dx, dy = max(abs(cx - c) - inner, 0), max(abs(cy - c) - inner, 0)
+        if abs(cx - c) > half or abs(cy - c) > half or dx * dx + dy * dy > corner * corner:
+            return False
+    return True
+
+
+def icon_background(p, n, half):
+    """Base colour plus concentric discs (radius = share of the visible half size `half`) around the centre."""
+    bg = p['icon']['layout']['background']
+    out = blank(n)
+    px = out[2]
+    rings = [(r * half, hex_rgb(col)) for r, col in bg['rings']]
+    base = hex_rgb(bg['base'])
+    c = n / 2
+    for y in range(n):
+        for x in range(n):
+            rgb = base
+            d2 = (x + 0.5 - c) ** 2 + (y + 0.5 - c) ** 2
+            for r, col in rings:
+                if d2 <= r * r:
+                    rgb = col
+            px[(y * n + x) * 4:(y * n + x) * 4 + 4] = bytes(rgb) + b'\xff'
+    return out
+
+
+def icon_layers(p, subject):
+    """subject (cells x cells, palette-cut) -> {layer: frame} on whole cells, plus the mask report."""
+    lay = p['icon']['layout']
+    s, L, A = lay['subject_cells'], lay['legacy_cells'], lay['adaptive_cells']
+    # legacy / desktop: a rounded plate (outline + background) filling the square, subject centred on it
+    plate = icon_background(p, L, L / 2)
+    ol = hex_rgb(lay['outline'])
+    k = lay['plate_corner_cells']
+    lost_plate = 0
+    for y in range(L):
+        for x in range(L):
+            o = (y * L + x) * 4
+            if not in_rounded_square(x, y, L / 2, L / 2, k):
+                plate[2][o:o + 4] = b'\0\0\0\0'
+            elif not in_rounded_square(x, y, L / 2, L / 2 - 1, k - 1):
+                plate[2][o:o + 4] = bytes(ol) + b'\xff'
+    off = (L - s) // 2
+    lost_plate += paste(plate, subject, off, off)
+    sw, sh, spx = subject
+    for y in range(sh):
+        for x in range(sw):
+            if spx[(y * sw + x) * 4 + 3] and not in_rounded_square(x + off, y + off, L / 2, L / 2 - 1, k - 1):
+                lost_plate += 1
+    fg = blank(A)
+    off_a = (A - s) // 2
+    lost_fg = paste(fg, subject, off_a, off_a)
+    mono = blank(A)
+    white = bytes(hex_rgb(lay['monochrome'])) + b'\xff'
+    for o in range(0, A * A * 4, 4):
+        if fg[2][o + 3]:
+            mono[2][o:o + 4] = white
+    m = lay['masks']
+    c = A / 2
+    cells = [(x, y) for y in range(A) for x in range(A) if fg[2][(y * A + x) * 4 + 3]]
+    report = {'subject_pixels': len(cells), 'lost_on_canvas': lost_fg, 'lost_on_plate': lost_plate,
+              'outside_safe_zone': sum(not in_circle(x, y, c, lay['safe_radius_cells']) for x, y in cells),
+              'outside_circle_mask': sum(not in_circle(x, y, c, m['circle']['radius_cells']) for x, y in cells),
+              'outside_rounded_square_mask': sum(not in_rounded_square(x, y, c, m['rounded_square']['half_cells'],
+                                                                       m['rounded_square']['corner_cells'])
+                                                 for x, y in cells)}
+    report['ok'] = not any(report[x] for x in ('lost_on_canvas', 'lost_on_plate', 'outside_safe_zone',
+                                               'outside_circle_mask', 'outside_rounded_square_mask'))
+    return {'legacy': plate, 'foreground': fg, 'background': icon_background(p, A, m['circle']['radius_cells']),
+            'monochrome': mono}, report
+
+
+def launcher_preview(p, layers, mask, size=48):
+    """What a launcher draws at `size` px: the visible 72 dp of background + foreground, box-filtered down,
+    outside the mask transparent. mask: circle | rounded_square | legacy (the plate as is)."""
+    if mask == 'legacy':
+        return area_resize(layers['legacy'], size, size)
+    lay = p['icon']['layout']
+    A = lay['adaptive_cells']
+    full = (A, A, bytearray(layers['background'][2]))
+    paste(full, layers['foreground'], 0, 0)
+    vis = lay['masks']['circle']['radius_cells']          # the visible 72 dp = 36 cells around the centre
+    k = 8
+    big = enlarge(full, k)
+    x0 = int((A / 2 - vis) * k)
+    w = int(2 * vis * k)
+    crop_px = bytearray(w * w * 4)
+    for y in range(w):
+        o = ((y + x0) * big[0] + x0) * 4
+        crop_px[y * w * 4:(y + 1) * w * 4] = big[2][o:o + w * 4]
+    c = w / 2
+    for y in range(w):
+        for x in range(w):
+            u, v = (x + 0.5 - c) / k, (y + 0.5 - c) / k
+            if mask == 'circle':
+                inside = u * u + v * v <= vis * vis
+            else:
+                rs = lay['masks']['rounded_square']
+                inner = rs['half_cells'] - rs['corner_cells']
+                du, dv = max(abs(u) - inner, 0), max(abs(v) - inner, 0)
+                inside = du * du + dv * dv <= rs['corner_cells'] ** 2
+            if not inside:
+                crop_px[(y * w + x) * 4 + 3] = 0
+    return area_resize((w, w, crop_px), size, size)
+
+
+def edge_contrast(p, layers):
+    """Mean CIE Lab distance between subject cells and the background cells next to them (foreground layer):
+    how well the silhouette stands off the plate."""
+    A = p['icon']['layout']['adaptive_cells']
+    fg, bg = layers['foreground'][2], layers['background'][2]
+    ds = []
+    for y in range(A):
+        for x in range(A):
+            o = (y * A + x) * 4
+            if not fg[o + 3]:
+                continue
+            for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if 0 <= nx < A and 0 <= ny < A and not fg[(ny * A + nx) * 4 + 3]:
+                    a, b = lab(tuple(fg[o:o + 3])), lab(tuple(bg[(ny * A + nx) * 4:(ny * A + nx) * 4 + 3]))
+                    ds.append(sum((i - j) ** 2 for i, j in zip(a, b)) ** 0.5)
+    return round(sum(ds) / len(ds), 2) if ds else 0
+
+
+def icon_process(p, out=ICON_ROOT, ledger_path=None):
+    """raw take -> palette / alpha cut subject -> layers (legacy plate, adaptive foreground, background,
+    monochrome) as native cell PNGs per candidate + manifest.json with the mask checks."""
+    out = Path(out)
+    ledger_path = Path(ledger_path or out / 'ledger.json')
+    entries = json.loads(ledger_path.read_text())['entries'] if ledger_path.is_file() else []
+    by_id = {e['id']: e for e in entries}
+    pal = Palette(p['palette']['colors'])
+    n = p['icon']['layout']['subject_cells']
+    items = {}
+    for cid in icon_ids(p):
+        d = out / cid
+        if not (d / 'picks.json').is_file():
+            continue
+        picks = json.loads((d / 'picks.json').read_text())
+        if 'raw' not in picks:
+            continue
+        raw = pngio.decode_any((d / 'raw' / picks['raw'] / 'frame_01.png').read_bytes())
+        c, used = clean(raw, pal, p['alpha_cut'])
+        subject, clipped = crop(c, (c[0] - n) // 2, (c[1] - n) // 2, n)
+        layers, rep = icon_layers(p, subject)
+        pngio.write_rgba(d / 'subject.png', *subject)
+        for name, fr in layers.items():
+            pngio.write_rgba(d / f'{name}.png', *fr)
+        es = [by_id.get(i, {}) for i in picks['ledger_ids']]
+        rejected = [i for h in picks.get('history', []) for i in h.get('ledger_ids', [])]
+        rep.update(clipped_from_raw=clipped)
+        rep['ok'] = rep['ok'] and not clipped
+        items[cid] = {'take': picks.get('attempt', 0), 'redo_reason': picks.get('redo_reason'),
+                      'raw': f'{cid}/raw/{picks["raw"]}/frame_01.png', 'raw_size': [raw[0], raw[1]],
+                      'ledger_ids': picks['ledger_ids'], 'rejected_ledger_ids': rejected,
+                      'cost_usd': round(sum(e.get('cost_usd') or 0 for e in es + [by_id.get(i, {}) for i in rejected]), 6),
+                      'prompt': (es[0].get('request') or {}).get('description') if es else None,
+                      'seed': (es[0].get('request') or {}).get('seed') if es else None,
+                      'output_sha256': [h for e in es for h in e.get('output_sha256', [])],
+                      'colors_used': len(used), 'edge_contrast_lab': edge_contrast(p, layers),
+                      'files': {x: f'{cid}/{x}.png' for x in ('subject',) + ICON_LAYERS}, 'checks': rep}
+    ic = p['icon']
+    manifest = {'schema': 1, 'kind': 'kestrel.app_icon', 'card': ic['card'], 'cap_decision': ic['cap_decision'],
+                'palette': {'name': p['palette']['name'], 'colors': p['palette']['colors']}, 'alpha_cut': p['alpha_cut'],
+                'layout': ic['layout'], 'pick': ic.get('pick'), 'pick_reason': ic.get('pick_reason'),
+                'rights_record': p['rights_record'], 'note': ic['note'], 'candidates': items}
+    pixellab.write_json(out / 'manifest.json', manifest)
+    pick = ic.get('pick')        # a candidate that fails the mask checks can be looked at, not picked
+    return {'mode': 'offline', 'provider_requests': 0, 'pick': pick,
+            'ok': bool(items) and (not pick or (pick in items and items[pick]['checks']['ok'])),
+            'candidates': {k: dict(v['checks'], edge_contrast_lab=v['edge_contrast_lab']) for k, v in items.items()}}
+
+
+def icon_frames(out, cid):
+    d = Path(out) / cid
+    return {x: pngio.decode_any((d / f'{x}.png').read_bytes()) for x in ('subject',) + ICON_LAYERS}
+
+
+class Sheet:
+    """RGBA review canvas (any number of colours) with the 3x5 label font."""
+
+    def __init__(self, w, h, rgb=(52, 48, 58)):
+        self.w, self.h = w, h
+        self.px = bytearray(bytes(rgb) + b'\xff') * (w * h)
+
+    def put(self, x, y, frame, k=1):
+        fw, fh, px = enlarge(frame, k) if k > 1 else frame
+        for yy in range(fh):
+            for xx in range(fw):
+                o = (yy * fw + xx) * 4
+                a = px[o + 3]
+                if a and 0 <= x + xx < self.w and 0 <= y + yy < self.h:
+                    t = ((y + yy) * self.w + x + xx) * 4
+                    for i in range(3):
+                        self.px[t + i] = (px[o + i] * a + self.px[t + i] * (255 - a)) // 255
+
+    def text(self, x, y, s, rgb=(242, 236, 228), scale=2):
+        for ch in s:
+            g = GLYPHS.get(ch) or GLYPHS.get(ch.upper(), GLYPHS[' '])
+            for r in range(5):
+                for c in range(3):
+                    if g[r * 3 + c] == '1':
+                        for yy in range(scale):
+                            o = ((y + r * scale + yy) * self.w + x + c * scale) * 4
+                            self.px[o:o + 4 * scale] = (bytes(rgb) + b'\xff') * scale
+            x += 4 * scale
+
+    def outline(self, x0, y0, size, inside, rgb):
+        """Pixels on the edge of the region inside(x, y) (local pixel coordinates) in the size x size box."""
+        for y in range(size):
+            for x in range(size):
+                if inside(x, y) and not all(inside(a, b) for a, b in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))):
+                    o = ((y0 + y) * self.w + x0 + x) * 4
+                    self.px[o:o + 4] = bytes(rgb) + b'\xff'
+
+    def save(self, path):
+        pngio.write_rgba(path, self.w, self.h, self.px)
+
+
+def icon_sheet(p, out=ICON_ROOT, review=REVIEW_ROOT / 'icon'):
+    """Review images in art/work/pixelart/icon (card attachments, not committed):
+    candidates.png  per candidate: subject x4 | legacy plate at 48 px and x4 | launcher at 48 px under the circle
+                    and rounded-square masks (box filtered like a launcher), each also x4
+    masks.png       per candidate: adaptive background + foreground x4 with the safe zone (66 dp, green) and the
+                    two masks (72 dp, white); then the circle and rounded-square results x4. A PREVIEW, not a
+                    device screenshot."""
+    review = Path(review)
+    review.mkdir(parents=True, exist_ok=True)
+    lay = p['icon']['layout']
+    A = lay['adaptive_cells']
+    ids = [c for c in icon_ids(p) if (Path(out) / c / 'legacy.png').is_file()]
+    if not ids:
+        return {'mode': 'offline', 'provider_requests': 0, 'ok': False, 'problems': ['no processed candidates']}
+    pad, row = 16, 230
+    sh = Sheet(pad + 6 * (192 + pad), 40 + row * len(ids))
+    sh.text(pad, 12, 'APP ICON CANDIDATES - 48 PX = LAUNCHER SIZE (BOX FILTER), X4 = NEAREST')
+    for i, cid in enumerate(ids):
+        fr = icon_frames(out, cid)
+        y = 40 + i * row
+        sh.text(pad, y, f'{i + 1} {cid.upper()}' + ('  (PICK)' if cid == p['icon'].get('pick') else ''))
+        y += 20
+        sh.put(pad, y, fr['subject'], 4)
+        x = pad + 128 + pad
+        for mask in ('legacy', 'circle', 'rounded_square'):
+            small = launcher_preview(p, fr, mask)
+            sh.put(x, y, small)
+            sh.put(x + 48 + 8, y, small, 4)
+            x += 48 + 8 + 192 + pad
+    sh.save(review / 'candidates.png')
+    k = 4
+    big = A * k
+    mk = Sheet(pad + 3 * (big + pad), 60 + (big + 40) * len(ids))
+    mk.text(pad, 12, 'ADAPTIVE ICON MASK PREVIEW - NOT A DEVICE SCREENSHOT')
+    mk.text(pad, 30, 'GREEN = 66 DP SAFE ZONE  WHITE = 72 DP CIRCLE AND ROUNDED SQUARE MASKS')
+    for i, cid in enumerate(ids):
+        fr = icon_frames(out, cid)
+        y = 60 + i * (big + 40)
+        mk.text(pad, y, f'{i + 1} {cid.upper()}')
+        y += 20
+        full = (A, A, bytearray(fr['background'][2]))
+        paste(full, fr['foreground'], 0, 0)
+        mk.put(pad, y, full, k)
+        c, rs = A / 2, lay['masks']['rounded_square']
+
+        def cell(x, y):
+            return (x + 0.5) / k - c, (y + 0.5) / k - c
+
+        def circle(r):
+            return lambda x, y: sum(t * t for t in cell(x, y)) <= r * r
+
+        def rounded(x, y):
+            u, v = cell(x, y)
+            inner = rs['half_cells'] - rs['corner_cells']
+            du, dv = max(abs(u) - inner, 0), max(abs(v) - inner, 0)
+            return abs(u) <= rs['half_cells'] and abs(v) <= rs['half_cells'] and du * du + dv * dv <= rs['corner_cells'] ** 2
+        mk.outline(pad, y, big, circle(lay['safe_radius_cells']), (90, 224, 120))
+        mk.outline(pad, y, big, circle(lay['masks']['circle']['radius_cells']), (255, 255, 255))
+        mk.outline(pad, y, big, rounded, (255, 255, 255))
+        for j, mask in enumerate(('circle', 'rounded_square')):
+            mk.put(pad + (j + 1) * (big + pad), y + (big - 192) // 2, launcher_preview(p, fr, mask, 192))
+    mk.save(review / 'masks.png')
+    return {'mode': 'offline', 'provider_requests': 0, 'ok': True, 'candidates': ids,
+            'files': [str(review / 'candidates.png'), str(review / 'masks.png')]}
+
+
+def icon_install(p, out=ICON_ROOT, check=False, root=ROOT):
+    """The picked candidate's layers, enlarged by nearest neighbour, into game/ (art/pixelart.json icon.install);
+    check: compare pixels with what is there instead of writing."""
+    ic = p['icon']
+    pick = ic.get('pick')
+    if not pick:
+        return {'mode': 'offline', 'provider_requests': 0, 'ok': False, 'problems': ['icon.pick not set']}
+    fr = icon_frames(out, pick)
+    problems, files = [], {}
+    for rel, spec in ic['install'].items():
+        want = enlarge(fr[spec['layer']], spec['scale'])
+        path = Path(root) / rel
+        files[rel] = {'layer': spec['layer'], 'size': [want[0], want[1]]}
+        if check:
+            have = pngio.decode_any(path.read_bytes()) if path.is_file() else None
+            if have is None or (have[0], have[1]) != want[:2] or bytes(have[2]) != bytes(want[2]):
+                problems.append(f'{rel} differs from {pick}/{spec["layer"]}.png x{spec["scale"]}')
+            imp = path.with_name(path.name + '.import')
+            if not imp.is_file() or f'importer="{spec["importer"]}"' not in imp.read_text():
+                problems.append(f'{rel}.import must use importer="{spec["importer"]}"')
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        pngio.write_rgba(path, *want)
+        if spec['importer'] == 'keep':       # a texture .import is Godot's own (godot --headless --import)
+            path.with_name(path.name + '.import').write_text('[remap]\n\nimporter="keep"\n', encoding='utf-8')
+    return {'mode': 'offline', 'provider_requests': 0, 'ok': not problems, 'problems': problems, 'pick': pick,
+            'files': files}
+
+
 def parse_full_redo(p, items):
     """'bruno=why' (new take of the whole character), 'bruno:attack.N=why' (rows), 'ui.panel=why' (prop)."""
     out = {}
@@ -1248,6 +1777,8 @@ def main(argv=None, transport=pixellab.urllib_transport, environ=os.environ, hom
     ap.add_argument('--full-out', default=str(FULL_ROOT), help='full set tree (default art/source/pixelart/full, committed)')
     ap.add_argument('--ledger', help='call ledger (default <out>/../ledger.json, shared by sample and full)')
     ap.add_argument('--review', default=str(REVIEW_ROOT))
+    ap.add_argument('--icon-out', default=str(ICON_ROOT), help='app icon tree (default art/source/pixelart/icon, committed; '
+                    'its own ledger.json unless --ledger)')
     sub = ap.add_subparsers(dest='command', required=True)
     sub.add_parser('plan')
     s = sub.add_parser('sample')
@@ -1266,8 +1797,21 @@ def main(argv=None, transport=pixellab.urllib_transport, environ=os.environ, hom
                            help='after looking: bruno=why (new take), bruno:attack.N=why (row), fx.burn=why; repeatable')
     s = sub.add_parser('font')
     s.add_argument('--source', required=True, help=' the zh_hans TTF from the Fusion Pixel 12px proportional zip')
+    for name in ('icon-plan', 'icon-run'):
+        s = sub.add_parser(name)
+        s.add_argument('--only', help='comma list of candidates, e.g. perch,shield')
+        if name == 'icon-run':
+            s.add_argument('--live', action='store_true', help='call PixelLab (needs the key file); default dry-run')
+            s.add_argument('--redo', action='append', metavar='CANDIDATE=REASON',
+                           help='new take of a candidate rejected by looking; repeatable')
+    for name in ('icon-process', 'icon-sheet', 'icon-hash', 'icon-verify'):
+        sub.add_parser(name)
+    s = sub.add_parser('icon-install')
+    s.add_argument('--check', action='store_true', help='compare game/ with the picked candidate, write nothing')
     a = ap.parse_args(argv)
     p = load_profile(a.profile)
+    if a.command.startswith('icon-'):
+        return icon_main(ap, a, p, transport, environ, home)
     only = set(a.only.split(',')) if getattr(a, 'only', None) else None
     full_cmd = a.command.startswith('full-')
     if full_cmd:
@@ -1324,6 +1868,37 @@ def main(argv=None, transport=pixellab.urllib_transport, environ=os.environ, hom
         return {'done': 0, 'budget_stop': 3, 'low_credit': 3}.get(result.get('status'), 1)
     if a.command == 'full-process':
         return 0 if all(v['ok'] for g in ('characters', 'props') for v in result[g].values()) else 1
+    return 0 if result.get('ok', True) else 1
+
+
+def icon_main(ap, a, p, transport, environ, home):
+    only = set(a.only.split(',')) if getattr(a, 'only', None) else None
+    redo = dict(x.split('=', 1) for x in a.redo) if getattr(a, 'redo', None) else None
+    for sel in (only, set(redo or ())):
+        if sel and not sel <= set(icon_ids(p)):
+            ap.error(f'unknown candidates {sorted(sel - set(icon_ids(p)))}; have {icon_ids(p)}')
+    out = Path(a.icon_out)
+    ledger_path = Path(a.ledger) if a.ledger else out / 'ledger.json'
+    if a.command == 'icon-plan' or (a.command == 'icon-run' and not a.live):
+        result = icon_plan(p, set(redo) if redo else only, icon_ledger(p, ledger_path) if ledger_path.is_file() else None)
+    elif a.command == 'icon-run':
+        key, source = pixellab.resolve_key(p, environ, home)
+        if not key:
+            ap.error(f'缺密钥 / missing API key: {source}; nothing was sent. Omit --live for the dry-run plan.')
+        result = icon_live(p, key, out, ledger_path, only, redo, transport, key_source=source)
+    elif a.command == 'icon-process':
+        result = icon_process(p, out, ledger_path)
+    elif a.command == 'icon-sheet':
+        result = icon_sheet(p, out, Path(a.review) / 'icon')
+    elif a.command == 'icon-install':
+        result = icon_install(p, out, a.check)
+    elif a.command == 'icon-hash':
+        result = write_hashes(out)
+    else:
+        result = verify(out, ledger_path)
+    print(json.dumps(result, indent=2, ensure_ascii=False, default=str))
+    if a.command == 'icon-run' and a.live:
+        return {'done': 0, 'budget_stop': 3, 'low_credit': 3}.get(result.get('status'), 1)
     return 0 if result.get('ok', True) else 1
 
 

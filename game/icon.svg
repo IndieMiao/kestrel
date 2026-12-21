@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <!-- K09a placeholder launcher icon (programmatic, not final art): kestrel wing chevron on the battle background colour. -->
-  <rect width="256" height="256" rx="48" fill="#0d1a29"/>
-  <circle cx="128" cy="140" r="84" fill="none" stroke="#7fe0c8" stroke-width="10" opacity="0.8"/>
-  <path d="M40 104 L128 168 L216 104 L184 104 L128 140 L72 104 Z" fill="#f29a3a"/>
-  <path d="M104 80 L128 60 L152 80 L128 96 Z" fill="#f2d16b"/>
-</svg>
