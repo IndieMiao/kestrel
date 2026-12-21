@@ -975,9 +975,21 @@ class Validation(unittest.TestCase):
         xb=L['xp_bar']; self.assertTrue(xb[1]+xb[3]<=L['top_bar'][1]+L['top_bar'][3],'XP bar inside the top bar')
         for k in ('level','levelup_title','levelup_evolve','levelup_new','levelup_lv','levelup_owned'):
             self.assertTrue(ui['text'][k],k)
+        # KES-C-57: card text rows in order, inside the card (the GDScript test c57_text_fit checks every description).
+        T=L['levelup_text']
+        self.assertTrue(0<T['icon_y']<T['tag_y']<T['tag_y']+T['tag_h']<=T['name_y']<T['name_y']+T['name_h']<T['desc_y']<min(c[3] for c in L['levelup_cards']),T)
+        self.assertTrue(all(0<T[k]*2<min(c[2] for c in L['levelup_cards'])-48 for k in ('name_inset','desc_inset')),'name and description at least two characters wide')
         text=json.dumps(u,ensure_ascii=False)
         for w in ('充值','购买','元','¥','$'):
             self.assertNotIn(w,text)
+
+    def test_text_server_data(self):
+        """KES-C-57: exports carry the ICU break data, or Chinese only wraps at spaces on Android and lines run out of their box."""
+        proj=(base/'game'/'project.godot').read_text(encoding='utf-8')
+        sec=proj.split('[internationalization]',1)
+        self.assertEqual(len(sec),2,'project.godot has an [internationalization] section')
+        body=sec[1].split('\n[',1)[0]
+        self.assertIn('locale/include_text_server_data=true',body.split(),'include_text_server_data must stay true (KES-C-57)')
 
     def test_sfx(self):
         s=read('sfx')

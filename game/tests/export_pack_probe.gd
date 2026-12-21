@@ -22,6 +22,7 @@ extends SceneTree
 # carry it as application/config/version (the map corner shows it, "版本 0.3.0").
 # KES-C-55: the project icon the pack names (application/config/icon) is in the pack as the raw
 # pixel PNG, so the engine can load it for the desktop window icon at start-up.
+# KES-C-57: the text server's ICU break data (icudt_godot.dat) is in the pack.
 var failures := 0
 
 func check(ok: bool, what: String):
@@ -56,6 +57,10 @@ func probe(pck: String, font: String, font_sha: String, license: String, license
         check(FileAccess.file_exists(f[0]), "pack has " + f[0])
         check(FileAccess.get_sha256(f[0]) == f[1], "pack copy of %s matches the repo file" % f[0])
     check(FileAccess.get_file_as_string(license).contains("SIL Open Font License"), "license text is the OFL")
+    # KES-C-57: the ICU line break data (project.godot include_text_server_data). Without it an
+    # exported build wraps Chinese only at spaces and descriptions run out of their cards.
+    var icu := "res://" + TextServerManager.get_primary_interface().get_support_data_filename()
+    check(icu != "res://" and FileAccess.file_exists(icu), "pack carries the text server break data " + icu)
     var ui = JSON.parse_string(FileAccess.get_file_as_string("res://data/ui.json"))
     var main: bool = ui is Dictionary and ui.get("font_file", "") == font
     check(main or (ui is Dictionary and ui.get("font_fallback_file", "") == font), "pack's ui.json names the bundled font")
