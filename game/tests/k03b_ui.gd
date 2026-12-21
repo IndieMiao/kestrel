@@ -82,7 +82,7 @@ func test_hud_field():
     check(f.hud().wave_label == "击杀 1/45" and not f.hud().next_wave, "a kill counts, no next wave button")
     f.new_run("pine_03")
     f.step()
-    check(f.hud().wave_label == "首领 100% · 击杀 0", "1-3 HUD shows the boss HP")
+    check(f.hud().wave_label == "首领 100%", "1-3 HUD shows the boss HP")
 
 func test_hud_initial():
     var f = BattleFlow.new(WaveContent.load_all())

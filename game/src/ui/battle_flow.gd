@@ -673,7 +673,7 @@ func hud() -> Dictionary:
     if not sim.field.is_empty():
         # KES-C-30 field stages: progress is kills toward the goal, or the boss's HP.
         if sim.goal_cfg.has("boss"):
-            wave_label = text("goal_boss") % [boss_percent(), sim.kills]
+            wave_label = text("goal_boss") % boss_percent()
         else:
             wave_label = text("goal_kills") % [sim.kills, int(sim.goal_cfg.kills)]
     return {

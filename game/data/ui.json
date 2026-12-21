@@ -71,7 +71,7 @@
   "choice_title":"第 %d 波清空 · 二选一",
   "rush":"全队急速","rush_desc":"普攻间隔 ×%s",
   "regroup":"重整","regroup_desc":"回复 %d%% 生命\n+%d 临时护盾",
-  "wave":"第 %d/%d 波","goal_kills":"击杀 %d/%d","goal_boss":"首领 %d%% · 击杀 %d","hp":"生命 %d/%d","shield":"+%d 盾",
+  "wave":"第 %d/%d 波","goal_kills":"击杀 %d/%d","goal_boss":"首领 %d%%","hp":"生命 %d/%d","shield":"+%d 盾",
   "victory":"胜利","defeat":"失败","reward":"本局获得",
   "gold":"金币 +%d","gold_total":"（共 %d）","xp":"经验 +%d","first_clear":"首通奖励：%s",
   "reason_hp":"全队倒下","reason_time":"时间耗尽","reason_quit":"主动退出","reason_clear":"攻破营道","next_stage":"下一关","stage_label":"1-%d %s",
