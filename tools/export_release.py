@@ -1,12 +1,12 @@
 """C-27: export one release (0.1.0, codename finger) for Linux x86_64, macOS (Apple silicon) and
-Android debug, all from the same commit. For the owner's own machines only: nothing is uploaded,
+Android debug, all from the same commit (KES-C-40: 0.2.0, Android only, `--only android`). For the owner's own machines only: nothing is uploaded,
 desktop builds carry no certificate signature and are not notarized (macOS gets Godot's built-in
 ad-hoc signature, without which Apple silicon refuses to start an arm64 app), the APK has only the
 debug signature of tools/export_android.py.
 
     python3 tools/export_release.py               # preflight, export, verify -> build/release/<version>/
     python3 tools/export_release.py --check       # preflight only, list what this machine is missing
-    python3 tools/export_release.py --verify build/release/0.1.0   # re-check packages built earlier
+    python3 tools/export_release.py --verify build/release/0.2.0   # re-check packages built earlier
     python3 tools/export_release.py --only linux,macos             # a subset (manifest says which)
 
 The game is taken from `git archive <ref>` (default HEAD), not from the working tree, so every
@@ -16,7 +16,7 @@ same Godot export_templates/<version>/ folder.
 
 Writes into build/release/<version>/: kestrel-<v>-linux-x86_64.tar.gz, kestrel-<v>-macos-arm64.zip,
 kestrel-<v>-android-debug.apk, manifest.json (commit, Godot, size and SHA-256 of each package) and
-SHA256SUMS. Each package is checked: version 0.1.0 in it, no tests/, src/dev/ or data/dev_* inside,
+SHA256SUMS. Each package is checked: the project's version in it, no tests/, src/dev/ or data/dev_* inside,
 the packed data and font byte for byte (game/tests/export_pack_probe.gd on the desktop .pck files),
 and the Linux binary boots headless for a few frames.
 """
@@ -27,13 +27,21 @@ import export_android as ea
 
 root=ea.root
 game=ea.game
-CODENAME='finger'
 PLATFORMS=('linux','macos','android')
 PRESETS={'linux':'Linux','macos':'macOS','android':ea.PRESET}
 TEMPLATES={'linux':('linux_debug.x86_64','linux_release.x86_64'),'macos':('macos.zip',),'android':ea.TEMPLATES}
 LINUX_EXE='Kestrel.x86_64'
 FALLBACK='falls back to the placeholder'   # K08a sprite warning, see tools/check.py
-NOTES=root/'docs'/'release'/'0.1.0-finger.md'
+RELEASE_DIR=root/'docs'/'release'
+
+def release_notes(version,folder=None):
+    """KES-C-40: the notes of a version are docs/release/<version>.md or <version>-<codename>.md (exactly one);
+    returns (path, codename or ''), path None when there is none or more than one."""
+    folder=Path(folder or RELEASE_DIR)
+    found=sorted(p for p in folder.glob(version+'*.md') if p.stem==version or p.stem.startswith(version+'-'))
+    if len(found)!=1:
+        return None,''
+    return found[0],found[0].stem[len(version)+1:]
 
 def project_version(text=None):
     text=text if text is not None else (game/'project.godot').read_text(encoding='utf-8')
@@ -229,7 +237,10 @@ def preflight(args):
                     st['missing'].append('导出模板 %s（%s，来自 Godot_v%s_export_templates.tpz）'%(tdir/t,PRESETS[p],st['godot_version'].split('.stable')[0]+'-stable'))
     version=project_version()
     st['version']=version
-    st['codename']=CODENAME
+    notes,st['codename']=release_notes(version)
+    st['notes']=notes and notes.relative_to(root).as_posix()
+    if notes is None:
+        st['missing'].append('版本说明：docs/release/ 下应有且只有一个 %s.md 或 %s-<代号>.md'%(version,version))
     st['missing']+=version_problems((game/'export_presets.cfg').read_text(encoding='utf-8'),version)
     return st
 
@@ -312,14 +323,15 @@ def main(argv=None):
             (out/(names['android']+'.idsig')).unlink(missing_ok=True)   # apksigner's v4 sidecar, not needed to install
         reps=verify_all(st['godot'],out,version,args.only,st['apksigner'],work)
     problems=[q for r in reps.values() for q in r['problems']]
-    man={'version':version,'codename':CODENAME,'commit':commit,'game_tree':tree,'ref':args.ref,'godot':st['godot_version'],
+    notes=root/st['notes']
+    man={'version':version,'codename':st['codename'],'commit':commit,'game_tree':tree,'ref':args.ref,'godot':st['godot_version'],
          'built_at':datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-         'notes':NOTES.relative_to(root).as_posix(),
+         'notes':st['notes'],
          'packages':[dict(platform=p,preset=PRESETS[p],**{k:v for k,v in reps[p].items() if k!='entries'}) for p in args.only],
          'problems':problems}
     (out/'manifest.json').write_text(json.dumps(man,ensure_ascii=False,indent=1)+'\n',encoding='utf-8')
     (out/'SHA256SUMS').write_text(''.join('%s  %s\n'%(reps[p]['sha256'],names[p]) for p in args.only),encoding='utf-8')
-    shutil.copy(NOTES,out/NOTES.name)
+    shutil.copy(notes,out/notes.name)
     print(json.dumps(man,ensure_ascii=False,indent=1))
     return 1 if problems else 0
 

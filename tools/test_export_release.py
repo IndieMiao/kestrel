@@ -10,7 +10,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 import export_android as ea
 import export_release as er
 
-V='0.1.0'
+V='0.2.0'   # KES-C-40 (0.1.0 was KES-C-27)
 ELF=b'\x7fELF\x02\x01\x01'+b'\0'*11+struct.pack('<H',0x3E)+b'\0'*44
 MACHO_ARM64=b'\xcf\xfa\xed\xfe'+struct.pack('<I',er.ARM64)+b'\0'*56
 MACHO_X86=b'\xcf\xfa\xed\xfe'+struct.pack('<I',0x01000007)+b'\0'*56
@@ -34,9 +34,8 @@ class ExportRelease(unittest.TestCase):
     def test_version_everywhere(self):
         self.assertEqual(er.project_version(),V)
         self.assertEqual(er.version_problems(self.presets,V),[])
-        self.assertTrue(er.version_problems(self.presets,'0.2.0'))
-        self.assertEqual(er.CODENAME,'finger')
-        # The game name stays Kestrel; only the version and codename are new.
+        self.assertTrue(er.version_problems(self.presets,'0.1.0'))
+        # The game name stays Kestrel; only the version is new.
         self.assertIn('config/name="Kestrel"',(ea.game/'project.godot').read_text(encoding='utf-8'))
         with self.assertRaises(KeyError):
             er.project_version('[application]\nconfig/name="Kestrel"\n')
@@ -64,18 +63,43 @@ class ExportRelease(unittest.TestCase):
         self.assertEqual(mac['export/distribution_type'],'1')
         _,apk=ea.preset_section(self.presets,ea.PRESET)
         self.assertEqual(apk['package/unique_name'],'dev.kestrel.debug')
+        # KES-C-40: 0.2.0 installs over 0.1.0 (versionCode 1) as an upgrade, same package and debug signature.
+        self.assertGreaterEqual(int(apk['version/code']),2)
 
     def test_ui_shows_version(self):
         import json
         ui=json.loads((ea.game/'data'/'ui.json').read_text(encoding='utf-8'))
-        self.assertEqual(ui['text']['map_version']%V,'版本 0.1.0')
+        self.assertEqual(ui['text']['map_version']%V,'版本 0.2.0')
 
     def test_notes(self):
-        text=er.NOTES.read_text(encoding='utf-8')
+        # 0.1.0 (KES-C-27) keeps its codename notes.
+        old,code=er.release_notes('0.1.0')
+        self.assertEqual((old.name,code),('0.1.0-finger.md','finger'))
+        text=old.read_text(encoding='utf-8')
         for s in ('finger','0.1.0','能玩什么','已知问题','没测的项目','右键','“打开”','允许安装未知来源应用','KES-C-27'):
             self.assertIn(s,text)
-        for n in er.package_names(V).values():
+        for n in er.package_names('0.1.0').values():
             self.assertIn(n,text)
+        # KES-C-40: 0.2.0 has no codename, Android only; the notes say what changed since 0.1.0, the known
+        # problems, what was not tested, and that there are no desktop packages this time.
+        notes,code=er.release_notes(V)
+        self.assertEqual((notes.name,code),('0.2.0.md',''))
+        text=notes.read_text(encoding='utf-8')
+        for s in ('0.2.0','和 0.1.0 比','已知问题','没测的项目','本轮不出桌面包','允许安装未知来源应用','dev.kestrel.debug','KES-C-40','KES-C-41'):
+            self.assertIn(s,text)
+        self.assertIn(er.package_names(V)['android'],text)
+
+    def test_release_notes_lookup(self):
+        d=self.tmp/'notes'
+        d.mkdir()
+        self.assertEqual(er.release_notes('0.3.0',d),(None,''))
+        (d/'0.3.0.md').write_text('x',encoding='utf-8')
+        (d/'0.3.01.md').write_text('x',encoding='utf-8')   # another version, not a codename
+        self.assertEqual(er.release_notes('0.3.0',d),(d/'0.3.0.md',''))
+        (d/'0.3.0-wing.md').write_text('x',encoding='utf-8')
+        self.assertEqual(er.release_notes('0.3.0',d),(None,''))   # two candidates: ambiguous
+        (d/'0.3.0.md').unlink()
+        self.assertEqual(er.release_notes('0.3.0',d),(d/'0.3.0-wing.md','wing'))
 
     def test_dev_entries(self):
         names=['k/Kestrel.pck','assets/data/ui.json','assets/tests/k07.gdc','x/src/dev/tavern_view.gdc','assets/data/dev_tavern.json',
@@ -90,7 +114,7 @@ class ExportRelease(unittest.TestCase):
         return er.verify_linux(p,V)
 
     def test_linux_good_and_bad(self):
-        top='kestrel-0.1.0-linux-x86_64/'
+        top='kestrel-%s-linux-x86_64/'%V
         good={top+'Kestrel.x86_64':(ELF,0o755),top+'Kestrel.pck':(PCK,0o644)}
         rep,problems,pck=self.linux(good)
         self.assertEqual(problems,[])
