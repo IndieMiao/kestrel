@@ -18,7 +18,7 @@ const RallyInput = preload("res://src/battle/rally_input.gd")
 const Ground = preload("res://src/battle/ground.gd")
 const Campaign = preload("res://src/meta/campaign.gd")
 const ScreenPolicy = preload("res://tests/lib/screen_policy.gd")
-const MAX_TICKS := 6000
+const MAX_TICKS := 8400   # KES-C-45: past the longest stage limit (125 s)
 var failures := 0
 var view
 var flow
@@ -61,8 +61,8 @@ func run():
     check(m1.gold == flow.sim.gold() and m1.gold > 0, "reward preview shows the ledger gold")
     if m1.outcome == "victory":
         var w1: int = flow.sim.result().waves_cleared
-        check(m1.total == 45 and m1.kills >= 45 and w1 == 3 and m1.gold == m1.kills * 2 + w1 * 15 + 50 and m1.xp == 20
-            and m1.first_clear_name == "双翼徽记", "1-1 victory: 45 kills, kill + milestone + win gold, 20 xp, first clear badge")
+        check(m1.total == 30 and m1.kills >= 30 and w1 == 3 and m1.gold == m1.kills * 3 + w1 * 15 + 50 and m1.xp == 20
+            and m1.first_clear_name == "双翼徽记", "1-1 victory: 30 kills, kill (3 each, KES-C-45) + milestone + win gold, 20 xp, first clear badge")
         check(m1.gold == flow.coins(), "1-1 gold booked into the wallet")
     print("K03B_RUN scripted outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d xp=%d first=%s presses=%d next_wave=%d draws=%d" % [
         m1.outcome, m1.reason, m1.time, m1.hp, m1.max_hp, m1.kills, m1.total, m1.gold, m1.xp,
@@ -97,8 +97,8 @@ func run():
     var r3: Dictionary = await play(true, stats3)
     var m3: Dictionary = flow.result_model()
     check(r3.outcome == "victory" and flow.overlay == "result", "scripted finger clears 1-2")
-    check(m3.stage_label == "1-2 突破盾墙" and m3.total == 50 and m3.kills >= 50, "1-2 result names the stage and the 50 kill goal")
-    check(m3.first_clear_name == "延时引信" and m3.gold == m3.kills * 2 + 3 * 15 + 50 and m3.xp == 20, "1-2 victory preview")
+    check(m3.stage_label == "1-2 突破盾墙" and m3.total == 45 and m3.kills >= 45, "1-2 result names the stage and the 45 kill goal")
+    check(m3.first_clear_name == "延时引信" and m3.gold == m3.kills * 2 + 3 * 15 + 60 and m3.xp == 20, "1-2 victory preview (win 60, KES-C-45)")
     check(m3.next == "pine_03" and flow.result_buttons().has("next"), "1-2 win offers 1-3")
     print("K05A_RUN scripted stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d xp=%d first=%s presses=%d next_wave=%d" % [
         m3.stage, m3.outcome, m3.reason, m3.time, m3.hp, m3.max_hp, m3.kills, m3.total, m3.gold, m3.xp,
@@ -189,7 +189,12 @@ func screen_for(goal: Vector2) -> Vector2:
     var lift: float = flow.input.lift()
     return Ground.to_screen(flow.sim.cfg, goal) + Vector2(0, lift)
 
+# KES-C-45: every run's seed (level-up offers, loot) is pinned before its first tick, so the
+# scripted runs repeat; a fresh run_id would otherwise draw a new seed each time.
+const RUN_SEED := 3
 func play(steer: bool, stats: Dictionary) -> Dictionary:
+    if flow.sim.tick_count == 0:
+        flow.sim.opts["seed"] = RUN_SEED
     var n := 0
     finger_down = false
     while flow.overlay != "result" and n < MAX_TICKS:

@@ -73,13 +73,13 @@ func test_hud_field():
     var f = BattleFlow.new()
     var h: Dictionary = f.hud()
     check(f.sim.stage.id == "pine_01" and not f.sim.field.is_empty(), "1-1 is a field stage")
-    check(h.wave_label == "击杀 0/45" and h.waves == ["pending", "pending", "pending"] and h.timer == "0:45", "field HUD at start")
+    check(h.wave_label == "击杀 0/30" and h.waves == ["pending", "pending", "pending"] and h.timer == "1:00", "field HUD at start")
     f.step()
     h = f.hud()
     check(h.waves[0] == "active" and f.sim.mobs.size() == int(f.sim.field.initial), "first milestone active, field filled")
     f.sim.mobs[0].hp = 0
     f.step()
-    check(f.hud().wave_label == "击杀 1/45" and not f.hud().next_wave, "a kill counts, no next wave button")
+    check(f.hud().wave_label == "击杀 1/30" and not f.hud().next_wave, "a kill counts, no next wave button")
     # KES-C-32: field stages show the run level and XP instead of a milestone choice.
     check(h.level_on and h.level == 1 and h.xp == 0 and h.xp_need == 2, "field HUD: Lv 1, XP 0/2")
     check(f.hud().xp == 1, "a goblin kill gives 1 XP")

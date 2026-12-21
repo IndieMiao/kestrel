@@ -287,7 +287,7 @@ func metric(id: String, lv: int) -> float:
         "pulse": return scene(id, lv).shield
         "leech": return scene(id, lv, {"hp": 30, "refill": true, "team_hp": 50}).heal
         "burn": return scene(id, lv, {"hp": 60, "refill": true}).dealt
-        "thorns": return scene(id, lv, {"hit": 5}).dealt
+        "thorns": return scene(id, lv, {"hit": 5, "ticks": 1800}).dealt   # KES-C-45: slower enemies, a longer window
         "horn": return scene(id, lv, {"ticks": 3600}).casts
         "pierce": return scene(id, lv, {"line": true}).dealt
     return scene(id, lv).dealt

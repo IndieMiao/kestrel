@@ -1117,6 +1117,8 @@ func _layer_numbers():
 func _layer_hud():
     var h: Dictionary = flow.hud()
     var L: Dictionary = flow.ui.layout
+    _drag_guide(h.guide)
+    _countdown(int(h.countdown))
     _bar_band(BattleFlow.rect(L.top_bar), false)
     _bar_band(BattleFlow.rect(L.bottom_bar), true)
     # Wave progress: one segment per wave.
@@ -1149,7 +1151,10 @@ func _layer_hud():
         dstr(bar.position + Vector2(0, 19), flow.text("shield") % h.shield, HORIZONTAL_ALIGNMENT_RIGHT,
             bar.size.x - 8, 18, Color("e8f6ff"))
     var tr: Rect2 = BattleFlow.rect(L.timer)
-    center_label(tr, h.timer, 40, Color("ffc865") if h.time_left <= 15 else Color.WHITE)
+    var tcol := Color("ffc865") if h.time_left <= 15 else Color.WHITE
+    if int(h.countdown) > 0:
+        tcol = Color("ff4d3d") if _pulse() > 0.5 else Color("ffd0c8")
+    center_label(tr, h.timer, 40, tcol)
     # Pause button: two bars.
     var pr: Rect2 = BattleFlow.rect(L.pause)
     if not (art.nine(self, "button", pr) and icon("icon_pause", pr.get_center())):
@@ -1174,6 +1179,51 @@ func _layer_hud():
     for it in fx.items:
         if it.kind == "flash" and not flow.low_fx:
             draw_rect(Rect2(0, 0, 720, 1280), Color(Color(it.color), 0.35 * (1.0 - BattleFx.age(it, now))))
+
+# KES-C-45: 0..1 once per second, for the countdown pulse and the guide hand.
+func _pulse() -> float:
+    var t: float = float(flow.sim.tick_count % flow.sim.hz) / flow.sim.hz
+    return 1.0 - t
+
+# KES-C-45 drag guide: a dashed arrow from the squad to the nearest enemy, a fingertip
+# sliding along it and one line of text in a dark box above the squad.
+func _drag_guide(g: Dictionary):
+    if g.is_empty():
+        return
+    var a: Vector2 = scr(g.from)
+    var b: Vector2 = scr(g.to)
+    var col := Color("ffe08a")
+    if a.distance_to(b) > 40:
+        var dir := (b - a).normalized()
+        var tip := b - dir * 40
+        draw_dashed_line(a, tip, Color(col, 0.85), 6, 18)
+        var n := Vector2(-dir.y, dir.x)
+        draw_colored_polygon(PackedVector2Array([tip + dir * 26, tip + n * 18, tip - n * 18]), Color(col, 0.9))
+        var t := 1.0 - _pulse()
+        var f := a.lerp(tip, t)
+        draw_circle(f, 26, Color(1, 1, 1, 0.25 + 0.35 * (1.0 - t)))
+        draw_circle(f, 14, Color(1, 1, 1, 0.9))
+    var tw := 520.0
+    var y := clampf(a.y - 190, 240, 900)
+    var r := Rect2(360 - tw * 0.5, y, tw, 64)
+    draw_rect(r, Color(C_INK, 0.82))
+    draw_rect(r, Color(col, 0.9), false, 3)
+    center_label(r, str(g.text), 30, col)
+
+# KES-C-45: the last seconds big in the middle of the field, pulsing red.
+func _countdown(n: int):
+    if n <= 0:
+        return
+    var k := _pulse()
+    var red := Color(1.0, 0.3, 0.24)
+    # Red frame round the field, strongest on each new second.
+    var fr: Rect2 = flow.layout("field")
+    draw_rect(fr.grow(-6), Color(red, 0.5 + 0.45 * k), false, 12)
+    # The number: outlined, no box, so the enemies under it stay visible.
+    var r := Rect2(0, 170, 720, 150)
+    for d in [Vector2(-5, 0), Vector2(5, 0), Vector2(0, -5), Vector2(0, 5)]:
+        center_label(Rect2(r.position + d, r.size), str(n), 144, Color(C_INK, 0.9))
+    center_label(r, str(n), 144, red.lerp(Color.WHITE, 0.45 * k))
 
 # KES-C-37 top / bottom bar: the darkest palette colour with a wood rim (three art pixels)
 # and a dark line on the field side.
@@ -1349,7 +1399,7 @@ func _layer_overlay():
             center_label(Rect2(r.position + Vector2(0, 180), Vector2(r.size.x, 100)),
                 flow.text("confirm_" + flow.confirm_action), 38, Color("ffc865"))
             center_label(Rect2(r.position + Vector2(0, 290), Vector2(r.size.x, 80)),
-                flow.text("confirm_keep") % flow.kept_gold(), 26)
+                flow.confirm_note(), 26)
             var b: Dictionary = flow.ui.layout.confirm_buttons
             button(BattleFlow.rect(b.yes), flow.text("yes"))
             button(BattleFlow.rect(b.no), flow.text("no"))
@@ -1436,8 +1486,10 @@ func _result_panel():
     var ix := inner.position.x
     var iw := inner.size.x
     art.nine(self, "banner", Rect2(x + 60, y + 18, r.size.x - 120, 96), Color.WHITE if win else Color(0.6, 0.6, 0.7))
-    center_label(Rect2(x, y + 20, r.size.x, 90), m.title, 64, Color("ffd166") if win else Color("ff6b5e"))
-    center_label(Rect2(ix, y + 110, iw, 40), "%s · %s" % [m.stage_label, m.reason_text], 26, Color("cfe3f5"))
+    # KES-C-45: a defeat's reason is the big headline ("时间到", "全队倒下"), "失败" moves to the line below.
+    center_label(Rect2(x, y + 20, r.size.x, 90), m.headline, 64, Color("ffd166") if win else Color("ff6b5e"))
+    var sub: String = "%s · %s" % [m.stage_label, m.reason_text] if win else flow.text("defeat_line") % m.stage_label
+    center_label(Rect2(ix, y + 110, iw, 40), sub, 26, Color("cfe3f5"))
     var mins := floori(m.time / 60.0)
     var t := "%d:%04.1f" % [mins, m.time - mins * 60]
     var stats: String = flow.text("stats") % [t, m.hp, m.kills, m.total] if m.total > 0 \

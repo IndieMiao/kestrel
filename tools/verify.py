@@ -104,9 +104,9 @@ class Validation(unittest.TestCase):
         p=read('progression')
         self.assertEqual((len(b['stages']),len(p['gear']),len(p['talents'])),(5,7,18))
         # KES-C-30 field stages: static enemies kept at a density, kill or boss goal; KES-C-39
-        # five stages, limits tuned to 45/50/90/65/100 s.
+        # five stages; KES-C-45 slower pace: limits 60/65/110/80/125 s (were 45/50/90/65/100).
         self.assertEqual([(x['id'],x['limit']) for x in b['stages']],
-            [('pine_01',45),('pine_02',50),('pine_03',90),('pine_04',65),('pine_05',100)])
+            [('pine_01',60),('pine_02',65),('pine_03',110),('pine_04',80),('pine_05',125)])
         for stage in b['stages']:
             # KES-C-39: 1-4 and 1-5 give no badge (reward ""), only gold, XP and tickets.
             self.assertIn(stage['reward'],[v[0] for v in p['gear']]+[''])
@@ -132,7 +132,7 @@ class Validation(unittest.TestCase):
                 self.assertTrue(fd['boss']['hp']>0 and len(fd['boss']['pos'])==2)
             self.assertTrue(0<stage['star_time']<stage['limit'])
         self.assertEqual([list(x['goal'].items())[0] for x in b['stages']],
-            [('kills',45),('kills',50),('boss','ogre'),('kills',60),('boss','ogre')])
+            [('kills',30),('kills',45),('boss','ogre'),('kills',55),('boss','ogre')])
         # KES-C-39: later stages pay at least as much for a win (win gold and XP).
         pay=lambda s,k,g:s.get('pay',{}).get(k,p[g])
         wins=[(pay(s,'win','win_gold'),pay(s,'xp','stage_xp')) for s in b['stages']]
@@ -142,6 +142,20 @@ class Validation(unittest.TestCase):
         self.assertEqual(len({x['kit'] for x in bs}),len(bs),'each boss stage has its own skill mix')
         self.assertEqual([x['hp'] for x in bs],sorted(x['hp'] for x in bs))
         fr=b['field_rules']
+        # KES-C-45 field pace: heroes and enemies only ever slowed (factor >= 1); team level
+        # takes part of the hero slowdown back, never below `floor` of it.
+        pc=fr['pace']
+        hero,enemy=['hero_cd','lead_cd','assist_cd'],['enemy_cd','enemy_tell','boss_rest','boss_tell']
+        self.assertEqual(set(pc),set(hero+enemy+['level']))
+        self.assertTrue(all(1<=pc[k]<=3 for k in hero+enemy),'pace factors slow down, within reason')
+        self.assertTrue(all(pc[k]>1 for k in hero+['enemy_cd']),'the opening is slower than before KES-C-45')
+        lv=pc['level']
+        self.assertEqual(set(lv),set(hero+['floor']))
+        self.assertTrue(0<lv['floor']<=1 and all(0<=lv[k]<=0.05 for k in hero))
+        top=read('progression')['max_level']
+        self.assertTrue(all(pc[k]*max(lv['floor'],1-lv[k]*(top-1))<pc[k] for k in hero),'levels speed the heroes up')
+        for stage in b['stages']:
+            self.assertTrue(set(stage['field'].get('pace',{}))<=set(hero+enemy),stage['id']+' pace override')
         g=fr['grid']
         self.assertTrue(g['rows']>0 and g['dy']>0 and g['cols'] and g['cols_odd'] and fr['slot_gap']>0 and fr['stride']>0)
         self.assertGreater(fr['clear_radius'],read('follow')['radius']+read('follow')['lock_extra'],
@@ -353,7 +367,8 @@ class Validation(unittest.TestCase):
         pay=lambda s,k,g:s.get('pay',{}).get(k,p[g])
         win=lambda s:s['goal']['kills']*pay(s,'kill','kill_gold')+len(s['field']['milestones'])*pay(s,'wave','wave_gold')+pay(s,'win','win_gold')
         self.assertEqual((win(st['pine_01']),win(st['pine_02']),p['stage_xp']),(185,195,20))
-        # KES-C-39: 1-4 pays 60 x 2 + 3 x 20 + 80 = 260 gold and 30 XP for a win.
+        # KES-C-39: 1-4 pays 260 gold and 30 XP for a win (KES-C-45: 55 x 2 + 3 x 20 + 90; 1-1
+        # 30 x 3 + 45 + 50, 1-2 45 x 2 + 45 + 60: the same win gold as before the pace change).
         self.assertEqual((win(st['pine_04']),pay(st['pine_04'],'xp','stage_xp')),(260,30))
         self.assertTrue(0<p['defeat_gold']<p['win_gold'])
         b={'stages':json.loads((base/'game'/'tests'/'fixtures'/'wave_stages.json').read_text(encoding='utf-8'))['stages']}
@@ -375,6 +390,23 @@ class Validation(unittest.TestCase):
         self.assertEqual(count(s3)*p['kill_gold']+len(s3['waves'])*p['wave_gold']+p['win_gold'],160)
         self.assertEqual((s3['waves'][-1]['pattern'],s3['waves'][-1]['units']),('boss',{'ogre':1,'goblin':4}))
         self.assertEqual((w2['pattern'],w2['units'],w2['extra']),('gate',{'guard':3},[{'pattern':'flanks','units':{'archer':2}}]))
+    def test_no_fps_counter(self):
+        # KES-C-45: the game never shows a frame rate. Nothing shipped reads or prints one
+        # (tests may: c32_perf measures frame times), and project.godot does not turn on
+        # Godot's FPS print. A number in a phone's corner comes from the phone (developer
+        # options), not from the game (docs/plans/C-45.md).
+        bad=('get_frames_per_second','TIME_FPS','print_fps','Performance.get_monitor')
+        files=sorted((base/'game'/'src').rglob('*.gd'))+sorted((base/'game'/'scenes').glob('*.tscn'))+[base/'game'/'project.godot']
+        for f in files:
+            t=f.read_text(encoding='utf-8')
+            for w in bad:
+                self.assertNotIn(w,t,'%s shows or reads the frame rate (%s)'%(f.relative_to(base),w))
+        ui=read('ui')
+        g=ui['drag_guide']
+        self.assertIn(g['stage'],ui['stage_order'])
+        self.assertTrue(g['drag_px']>0 and g['idle_sec']>0 and g['reach']>0 and 0<ui['countdown_sec']<=15)
+        for k in ('guide_drag','confirm_win','headline_time','headline_hp','headline_quit','defeat_line'):
+            self.assertTrue(ui['text'][k],k)
     def test_ui(self):
         u=read('ui')
         b=read('battle')

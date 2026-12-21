@@ -22,7 +22,7 @@ const BossFinger = preload("res://tests/lib/boss_finger.gd")
 const Upgrades = preload("res://src/battle/upgrades.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
 const HZ := 60
-const MAX_TICKS := 6000
+const MAX_TICKS := 8400   # KES-C-45: past the longest stage limit (125 s)
 const TITLE_SEC := 4.0
 const RESULT_SEC := 3.0
 const STEP_SEC := 1.0
@@ -111,7 +111,7 @@ func run():
     check(await tap(rect(flow.ui.layout.prepare_start)) == "start", "start")
     check(flow.roster.team.aids[0] == "astra" and flow.sim.stage.id == "pine_02" and flow.overlay == "", "1-2 with the new team")
     log_steps.append("team %s,%s->%s" % [lead, left_slot, ",".join(flow.roster.team.aids)])
-    caption = "1-2 战斗（新编队）：击杀 50 即胜"
+    caption = "1-2 战斗（新编队）：击杀 %d 即胜" % int(flow.sim.goal_cfg.kills)
     var m2: Dictionary = await play()
     check(m2.stage == "pine_02" and m2.outcome == "victory", "1-2 won with the new team")
     caption = "1-2 结算：本局金币 +%d" % m2.gold
@@ -185,7 +185,12 @@ func screen_for(goal: Vector2) -> Vector2:
 
 # Plays the current stage to its result at real speed (HZ / fps sim ticks per frame), steering
 # with policy (sim -> ground goal or null). Notes the deepest boss phase and the death show.
+# KES-C-45: each run's seed (level-up offers, loot) is pinned before its first tick, so the
+# tour plays the same every time (a fresh run_id draws a new seed).
+const RUN_SEED := 3
 func play(policy: Callable = ScreenPolicy.pick) -> Dictionary:
+    if flow.sim.tick_count == 0:
+        flow.sim.opts["seed"] = RUN_SEED
     var n := 0
     var phase := -1
     var death_show := false
