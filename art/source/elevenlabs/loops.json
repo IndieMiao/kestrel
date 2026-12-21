@@ -1,0 +1,123 @@
+{
+ "schema": 1,
+ "note": "Written by tools/elevenlabs.py loop (KES-C-49): each music loop is frames [start, end) of its accepted original, the last crossfade_sec crossfaded into the frames before start; see art/elevenlabs.json loop_note.",
+ "loops": {
+  "stage_bgm": {
+   "source": "stage_bgm.mp3",
+   "source_sha256": "65dadea9c2018d0c8864b44b3c3c6a6835918b345d5dda8388e6bac3e6d7a1f0",
+   "decoder": "afconvert",
+   "rate": 44100,
+   "channels": 2,
+   "start_frame": 246519,
+   "end_frame": 2061163,
+   "start_sec": 5.59,
+   "end_sec": 46.738,
+   "frames": 1814644,
+   "sec": 41.148,
+   "crossfade_frames": 11025,
+   "env_score": 0.8209,
+   "wave_corr": 0.6927,
+   "bpm": 139.98,
+   "beat_corr": 0.7735,
+   "body_beats": 95.998,
+   "seam": {
+    "before_dbfs": -18.43,
+    "after_dbfs": -9.95,
+    "step_ratio": 9.37,
+    "min_dbfs_near_wrap": -26.76,
+    "body_dbfs": -14.72
+   },
+   "seam_reference": {
+    "before_dbfs": -18.42,
+    "after_dbfs": -9.95,
+    "step_ratio": 11.65,
+    "min_dbfs_near_wrap": -28.0
+   },
+   "gain_db": -1.3,
+   "wav_sha256": "d4ef7b54317d7fe5928c4b4819f7d3c8bbfc42a947e451493d0759c6d701883d",
+   "file": "res://assets/audio/music/stage_bgm.res",
+   "sha256": "8f709dc05a7a4f374ebd76dd025021a811ef5237ab66d419f1e5b112e5e3a803",
+   "bytes": 1466343,
+   "format": "qoa",
+   "godot": "4.8-stable (official)"
+  },
+  "boss_bgm": {
+   "source": "boss_bgm.mp3",
+   "source_sha256": "a93aa537d2dbbfc178a6926cfa528abc38e3c7abbf828a022db154a31910a237",
+   "decoder": "afconvert",
+   "rate": 44100,
+   "channels": 2,
+   "start_frame": 175518,
+   "end_frame": 2159816,
+   "start_sec": 3.98,
+   "end_sec": 48.975,
+   "frames": 1984298,
+   "sec": 44.995,
+   "crossfade_frames": 11025,
+   "env_score": 0.5004,
+   "wave_corr": 0.1755,
+   "bpm": 106.76,
+   "beat_corr": 0.1565,
+   "body_beats": 80.059,
+   "seam": {
+    "before_dbfs": -21.07,
+    "after_dbfs": -21.06,
+    "step_ratio": 2.24,
+    "min_dbfs_near_wrap": -26.88,
+    "body_dbfs": -17.68
+   },
+   "seam_reference": {
+    "before_dbfs": -21.04,
+    "after_dbfs": -21.06,
+    "step_ratio": 2.53,
+    "min_dbfs_near_wrap": -26.88
+   },
+   "gain_db": 1.7,
+   "wav_sha256": "93634bfd086ba7497ffe3b23e23d44d13fddeeb9968050ccd6369675149530b2",
+   "file": "res://assets/audio/music/boss_bgm.res",
+   "sha256": "f050b98bddc132311ed4882393b9f8dc8750040a946b95c72719cbbb0f625265",
+   "bytes": 1603375,
+   "format": "qoa",
+   "godot": "4.8-stable (official)"
+  },
+  "home_bgm": {
+   "source": "home_bgm.mp3",
+   "source_sha256": "2a01d5c6904a6392570eb18712f2bec711796491fb80b1d51f40de6bbcc5079d",
+   "decoder": "afconvert",
+   "rate": 44100,
+   "channels": 2,
+   "start_frame": 441000,
+   "end_frame": 2646121,
+   "start_sec": 10.0,
+   "end_sec": 60.003,
+   "frames": 2205121,
+   "sec": 50.003,
+   "crossfade_frames": 11025,
+   "env_score": 1.0891,
+   "wave_corr": 0.8206,
+   "bpm": 192.0,
+   "beat_corr": 0.6173,
+   "body_beats": 160.008,
+   "seam": {
+    "before_dbfs": -24.01,
+    "after_dbfs": -18.44,
+    "step_ratio": 0.41,
+    "min_dbfs_near_wrap": -24.01,
+    "body_dbfs": -16.9
+   },
+   "seam_reference": {
+    "before_dbfs": -24.0,
+    "after_dbfs": -18.44,
+    "step_ratio": 0.38,
+    "min_dbfs_near_wrap": -24.0
+   },
+   "gain_db": 0.9,
+   "wav_sha256": "22252c48c0015800ec1045adc87206403b5752752860d38e27f10bba793b77ea",
+   "file": "res://assets/audio/music/home_bgm.res",
+   "sha256": "e6ab5208a9069e09428bd31691e0dbc1eb9130a010538fd44cadfced8b2f3f41",
+   "bytes": 1781767,
+   "format": "qoa",
+   "godot": "4.8-stable (official)"
+  }
+ }
+}

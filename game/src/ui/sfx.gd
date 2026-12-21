@@ -9,7 +9,10 @@ extends RefCounted
 # Cues come from sim events (events, and unit_events for one unit's events, e.g. the boss),
 # UI actions (ui: click, choice, gold, draw) and the result panel (results). A sunder in a
 # batch replaces that batch's hit; hits within hit_merge_sec of the last played hit merge into
-# it (docs/05: 80 ms). music.battle names the looping battle track.
+# it (docs/05: 80 ms). KES-C-49: music names one looping track per scene (stage, boss, home); a
+# track is a QOA AudioStreamWAV resource (.res) cut by tools/elevenlabs.py loop, looping
+# sample-accurately, and its clip gain_db evens the tracks out. music_scene() picks the scene
+# from the flow overlay (music_overlays) and whether the run has a boss.
 const WAVES := ["sine", "square", "triangle", "saw", "noise"]
 const LOG_MAX := 256
 
@@ -44,7 +47,9 @@ func _init(c: Dictionary = {}, tick_hz := 60):
 func source(id: String) -> String:
     if id == "":
         return ""
-    if clips.has(id) and stream(id) is AudioStreamMP3:
+    if clips.has(id):
+        stream(id)              # an unusable clip drops out of clips here
+    if clips.has(id):
         return "clip"
     return "synth" if cfg.sounds.has(id) else ""
 
@@ -76,17 +81,24 @@ func stream(id: String) -> AudioStream:
     return _streams[id]
 
 # The recorded clip of a cue, or null (logged in problems) when its file is missing, its
-# bytes differ from the recorded hash or they do not decode as MP3.
+# bytes differ from the recorded hash or they do not decode as MP3 (or, for a .res music loop,
+# do not load as a looping AudioStreamWAV).
 func _clip(id: String):
     var c: Dictionary = clips[id]
     var path := str(c.get("file", ""))
     if not FileAccess.file_exists(path):
         problems.append("%s: missing %s" % [id, path])
         return null
-    var bytes := FileAccess.get_file_as_bytes(path)
     if c.has("sha256") and FileAccess.get_sha256(path) != str(c.sha256):
         problems.append("%s: %s does not match its sha256" % [id, path])
         return null
+    if path.get_extension() == "res":
+        var w = ResourceLoader.load(path, "AudioStreamWAV")
+        if not (w is AudioStreamWAV) or w.get_length() <= 0.0 or (bool(c.get("loop", false)) and w.loop_mode == AudioStreamWAV.LOOP_DISABLED):
+            problems.append("%s: %s is not a usable AudioStreamWAV" % [id, path])
+            return null
+        return w
+    var bytes := FileAccess.get_file_as_bytes(path)
     # Check the MPEG frame sync / ID3 tag first: the decoder logs an engine error on junk.
     var looks_mp3 := bytes.size() > 4 and ((bytes[0] == 0xFF and (bytes[1] & 0xE0) == 0xE0)
         or bytes.slice(0, 3).get_string_from_ascii() == "ID3")
@@ -140,10 +152,30 @@ func ui_cue(action: String, tick: int) -> String:
     _log(tick, id)
     return id
 
-# The looping track for a scene ("battle"), or null when there is no recorded clip for it.
+# The looping track for a scene ("stage", "boss", "home"), or null when there is no recorded
+# clip for it.
 func music(scene: String) -> AudioStream:
     var id := str(cfg.get("music", {}).get(scene, ""))
-    return stream(id) if id != "" and clips.has(id) else null
+    if id == "" or not clips.has(id):
+        return null
+    var s := stream(id)
+    return s if clips.has(id) else null
+
+# Extra gain of a scene's track (clip gain_db from tools/elevenlabs.py loop), 0 without one.
+func music_gain_db(scene: String) -> float:
+    var id := str(cfg.get("music", {}).get(scene, ""))
+    return float(clips.get(id, {}).get("gain_db", 0.0))
+
+# KES-C-49: the music scene for a flow overlay: "home" on the map and menu overlays, "boss" in
+# a battle once its boss is on the field, "stage" in any other battle, "" (no music) elsewhere
+# (the result panel plays its jingle).
+func music_scene(overlay: String, has_boss: bool) -> String:
+    var by: Dictionary = cfg.get("music_overlays", {})
+    if overlay in by.get("battle", []):
+        return "boss" if has_boss else "stage"
+    if overlay in by.get("home", []):
+        return "home"
+    return ""
 
 func _log(tick: int, id: String):
     played.append([tick, id])

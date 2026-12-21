@@ -290,6 +290,7 @@ func test_missing():
 func new_view(cfg_path := ""):
     var view = load("res://scenes/battle.tscn").instantiate()
     view.manual = true
+    view.home_at_start = false   # KES-C-48: straight into 1-1
     view.save_dir = ""
     view.settings_path = "user://k08_pixel_settings.cfg"
     if cfg_path != "":
@@ -355,9 +356,11 @@ func test_view_fx():
             check(view.layer_log.has("warn_outline") and view.layer_log.has("danger_fill") and view.layer_log.has("warn_stripes"),
                 "low effects keeps every warning layer")
     check(drawn == 0, "low effects draws no decorative pixel effect (%d)" % drawn)
-    for k in ["blast", "up_blast", "up_meteor", "up_nova", "shield", "lash"]:
+    for k in ["blast", "up_blast", "up_meteor", "up_nova", "lash"]:
         check(not view.DECOR_STROKES.has(k), "low effects keeps the %s range / landing ring" % k)
-    check(view.DECOR_STROKES.has("slash") and view.DECOR_STROKES.has("puff"), "low effects drops decorative strokes")
+    # KES-C-50: the squad shield ring is decoration too (the amount shows as text and on the bar).
+    check(view.DECOR_STROKES.has("slash") and view.DECOR_STROKES.has("puff") and view.DECOR_STROKES.has("shield"),
+        "low effects drops decorative strokes")
     root.remove_child(view)
     view.free()
     # The switch survives a restart.

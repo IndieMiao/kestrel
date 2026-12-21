@@ -1,0 +1,4 @@
+# KES-C-56: rows that parallel cards append to the STATUS.md table are kept from both sides on merge
+# (git's built-in union driver). Only append your own row; never edit another card's row.
+# Notes and simulation: docs/plans/C-56.md, tools/test_status_union.py.
+/STATUS.md merge=union

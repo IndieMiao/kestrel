@@ -9,12 +9,15 @@ extends RefCounted
 # screen: barrage, phase change, boss death) and puff (an enemy scattering at the boss death).
 # KES-C-32 upgrades: up_<fx> items (bounce, pierce, blast, nova, chain, meteor, pulse,
 # thorns, spirit), frost marks, crit numbers and a banner for each pick and evolution.
+const Impact = preload("res://src/ui/impact.gd")
 var fx: Dictionary
 var hz := 60
 var items: Array = []
 var flash := {}          # enemy id -> tick of the last hit
 var last_pos := {}       # enemy id -> last ground position (kills arrive after removal)
 var team_hit_tick := -100000
+var number_seq := 0      # KES-C-50: numbers alternate their sideways drift by this
+var heavy_tags: Array = []   # KES-C-50 impact.json heavy_tags: these hits get the bigger number
 
 func _init(fx_cfg: Dictionary, tick_hz := 60):
     fx = fx_cfg
@@ -41,7 +44,7 @@ func consume(sim, events: Array):
         match str(e.type):
             "damage":
                 flash[e.target] = t
-                _number(t, e.target, e.impact, int(e.amount), float(e.coef) < 1.0, bool(e.get("crit", false)))
+                _number(t, e.target, e.impact, int(e.amount), float(e.coef) < 1.0, bool(e.get("crit", false)), _heavy(e))
                 var from = hero_pos(sim, str(e.source_id))
                 if e.tag == "normal" and from != null:
                     var melee := false
@@ -148,16 +151,23 @@ func consume(sim, events: Array):
         last_pos[m.id] = m.p
     prune(sim.tick_count)
 
+func _heavy(e: Dictionary) -> bool:
+    return Impact.is_heavy(e, heavy_tags)
+
 # Damage on the same target within number_merge_sec adds into one number.
-func _number(t: int, target, pos: Vector2, amount: int, reduced: bool, crit := false):
+# KES-C-50: a merge pops the number again (bump = tick of the last added hit).
+func _number(t: int, target, pos: Vector2, amount: int, reduced: bool, crit := false, heavy := false):
     for it in items:
         if it.kind == "number" and it.target == target and t - it.t0 <= ticks(fx.number_merge_sec):
             it.amount += amount
             it.reduced = it.reduced and reduced
             it.crit = it.crit or crit
+            it.heavy = it.heavy or heavy
+            it.bump = t
             return
+    number_seq += 1
     items.append({"kind": "number", "t0": t, "dur": ticks(fx.number_sec), "pos": pos, "target": target,
-        "amount": amount, "reduced": reduced, "crit": crit})
+        "amount": amount, "reduced": reduced, "crit": crit, "heavy": heavy, "bump": t, "seq": number_seq})
 
 func prune(now: int):
     items = items.filter(func(it): return now - it.t0 <= it.dur)

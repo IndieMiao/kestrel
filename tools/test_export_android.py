@@ -3,7 +3,7 @@ keystore placement, and the APK check on synthetic APKs. No Godot, SDK or templa
 
 Run: python3 tools/test_export_android.py
 """
-import hashlib,io,sys,tempfile,unittest,zipfile
+import hashlib,io,os,shutil,subprocess,sys,tempfile,unittest,zipfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import export_android as ea
@@ -57,10 +57,114 @@ class ExportAndroid(unittest.TestCase):
         self.assertIn('config/quit_on_go_back=false',project)
         # Godot refuses an Android export unless ETC2/ASTC import is on.
         self.assertIn('textures/vram_compression/import_etc2_astc=true',project)
-        # ...and a project icon (placeholder SVG) for the launcher.
-        self.assertIn('config/icon="res://icon.svg"',project)
-        self.assertTrue((ea.game/'icon.svg').read_text(encoding='utf-8').lstrip().startswith('<svg'))
-        self.assertTrue((ea.game/'icon.svg.import').is_file())
+        # ...and a project icon: KES-C-55 pixel icon, 48 cells enlarged x16 by nearest neighbour. Texture importer:
+        # Godot packs the raw project icon by itself, importer keep would pack it twice (apksigner refuses that).
+        self.assertIn('config/icon="res://icon.png"',project)
+        w,h,_=ea.pngio.decode_any((ea.game/'icon.png').read_bytes())
+        self.assertEqual((w,h),(768,768))
+        self.assertIn('importer="texture"',(ea.game/'icon.png.import').read_text(encoding='utf-8'))
+        self.assertFalse((ea.game/'icon.svg').exists())
+
+    def test_preset_icons(self):
+        # KES-C-55: launcher icon and adaptive layers set in the preset, at the sizes Godot asks for, kept as raw PNGs.
+        text=(ea.game/'export_presets.cfg').read_text(encoding='utf-8')
+        _,o=ea.preset_section(text)
+        for opt,size in {opt:(192 if px==48 else 432) for opt,px in ea.ICON_LAYERS.values()}.items():
+            path=o[opt]
+            self.assertTrue(path.startswith('res://assets/icon/'),opt)
+            f=ea.game/path[len('res://'):]
+            w,h,_=ea.pngio.decode_any(f.read_bytes())
+            self.assertEqual((w,h),(size,size),opt)
+            self.assertIn('importer="keep"',f.with_name(f.name+'.import').read_text(encoding='utf-8'))
+        # macOS builds its .icns from the project icon: nearest neighbour, not Lanczos.
+        _,mac=ea.preset_section(text,'macOS')
+        self.assertEqual(mac['application/icon_interpolation'],'0')
+
+    def test_icon_entries(self):
+        e=ea.icon_entries()
+        self.assertEqual(len(e),4*6+1)
+        self.assertEqual(e['res/mipmap-xxhdpi-v4/icon_foreground.webp'],('launcher_icons/adaptive_foreground_432x432',324))
+        self.assertEqual(e['res/mipmap-hdpi-v4/icon.webp'],('launcher_icons/main_192x192',72))
+        self.assertEqual(e['res/mipmap/icon_background.webp'][1],432)
+        self.assertEqual(e[ea.SPLASH_ICON],('launcher_icons/adaptive_foreground_432x432',432))
+
+    def test_icon_renders_keep_cells(self):
+        # Every density is a nearest-neighbour render: the 8 px cells of a 432 px layer become 6/4/3/2 px cells,
+        # each a single colour taken from the source, and the 192 px icon never gets a colour it does not have.
+        names=[n for n in ea.icon_entries()]
+        renders=ea.icon_renders(names)
+        _,o=ea.preset_section((ea.game/'export_presets.cfg').read_text(encoding='utf-8'))
+        fg=ea.pngio.decode_any((ea.game/o['launcher_icons/adaptive_foreground_432x432'][len('res://'):]).read_bytes())
+        main=ea.pngio.decode_any((ea.game/o['launcher_icons/main_192x192'][len('res://'):]).read_bytes())
+        px=lambda f,x,y:bytes(f[2][(y*f[0]+x)*4:(y*f[0]+x)*4+4])
+        for dens,cell in (('xxxhdpi',8),('xxhdpi',6),('xhdpi',4),('hdpi',3),('mdpi',2)):
+            r=renders['res/mipmap-%s-v4/icon_foreground.webp'%dens]
+            self.assertEqual(r[0],54*cell)
+            for cy in range(54):
+                for cx in range(54):
+                    want=px(fg,cx*8,cy*8)
+                    for y in range(cell):
+                        for x in range(cell):
+                            self.assertEqual(px(r,cx*cell+x,cy*cell+y),want,(dens,cx,cy))
+        colours={px(main,x,y) for y in range(192) for x in range(192)}
+        for dens,size in (('hdpi',72),('mdpi',48),('xxhdpi',144)):
+            r=renders['res/mipmap-%s-v4/icon.webp'%dens]
+            self.assertEqual(r[0],size)
+            self.assertLessEqual({px(r,x,y) for y in range(size) for x in range(size)},colours)
+        self.assertEqual(bytes(renders['res/mipmap/icon.webp'][2]),bytes(main[2]))
+        self.assertEqual(bytes(renders[ea.SPLASH_ICON][2]),bytes(fg[2]))
+
+    def test_crisp_icons_on_a_synthetic_apk(self):
+        # The real tools on a fake APK: Godot encodes the WebP files, zipalign, apksigner signs with a throwaway key;
+        # verify_icons then decodes them and compares with the renders; a Lanczos-blurred icon is caught.
+        engine=os.getenv('GODOT_BIN') or shutil.which('godot') or shutil.which('godot4')
+        sdk=ea.find_sdk(None)
+        signer=ea.find_apksigner(sdk)
+        jh=ea.find_java_home()
+        if not (engine and signer and (signer.parent/'zipalign').exists() and jh):
+            self.skipTest('needs Godot, Android build-tools (zipalign, apksigner) and a JDK')
+        ks=self.tmp/'test.keystore'
+        subprocess.run([str(jh/'bin'/'keytool'),'-genkeypair','-keystore',str(ks),'-storepass','testpass','-alias','t','-keypass','testpass',
+                        '-keyalg','RSA','-keysize','2048','-validity','2','-dname','CN=Test','-storetype','pkcs12'],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        env={'GODOT_ANDROID_KEYSTORE_DEBUG_PATH':str(ks),'GODOT_ANDROID_KEYSTORE_DEBUG_USER':'t','GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD':'testpass'}
+        files=dict(self.good)
+        files.update({n:b'RIFF-template-icon' for n in ea.icon_entries()})
+        files['META-INF/CERT.SF']=b'old v1 signature'
+        apk=self.tmp/'icons.apk'
+        fake_apk(apk,files)
+        st={'godot':engine,'apksigner':str(signer)}
+        sizes=ea.crisp_icons(apk,st,env,min_sdk=24)
+        self.assertEqual(set(sizes),set(ea.icon_entries()))
+        cp=subprocess.run([str(signer),'verify','--min-sdk-version','24',str(apk)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8')
+        self.assertEqual(cp.returncode,0,cp.stdout)
+        with zipfile.ZipFile(apk) as z:
+            self.assertNotIn('META-INF/CERT.SF',z.namelist())
+            self.assertEqual(z.read('assets/data/ui.json'),(ea.game/'data'/'ui.json').read_bytes())
+            self.assertTrue(all(z.read(n)[:4]==b'RIFF' and z.read(n)[8:12]==b'WEBP' for n in ea.icon_entries()))
+        rep,problems=ea.verify_icons(apk,engine)
+        self.assertEqual(problems,[])
+        self.assertEqual(rep['res/mipmap-xxhdpi-v4/icon.webp'],144)
+        # One density swapped for a blurred render (what Godot's Lanczos resize leaves): caught by name.
+        name='res/mipmap-xxhdpi-v4/icon_foreground.webp'
+        w,h,px=ea.icon_renders([name])[name]
+        blur=bytearray(px)
+        for o in range(0,len(blur)-4,4):
+            blur[o:o+3]=bytes((a+b)//2 for a,b in zip(px[o:o+3],px[o+4:o+7]))
+        pngio_path=self.tmp/'blur.png'
+        ea.pngio.write_rgba(pngio_path,w,h,blur)
+        self.assertEqual(ea.icon_webp(engine,'encode',[(pngio_path,self.tmp/'blur.webp')]),[])
+        with zipfile.ZipFile(apk) as z:
+            files={n:z.read(n) for n in z.namelist()}
+        files[name]=(self.tmp/'blur.webp').read_bytes()
+        fake_apk(apk,files)
+        _,problems=ea.verify_icons(apk,engine)
+        self.assertEqual(len(problems),1,problems)
+        self.assertIn(name,problems[0])
+        # A missing density is reported too.
+        del files['res/mipmap-mdpi-v4/icon.webp']
+        fake_apk(apk,files)
+        _,problems=ea.verify_icons(apk,engine)
+        self.assertTrue(any('缺启动图标 res/mipmap-mdpi-v4/icon.webp' in p for p in problems),problems)
 
     def test_template_version(self):
         self.assertEqual(ea.template_version('4.8.stable.official.6b1d9928d'),'4.8.stable')

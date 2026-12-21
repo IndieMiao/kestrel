@@ -20,6 +20,8 @@ extends SceneTree
 # in the pack with its recorded hashes and sizes.
 # C-27: an optional seventh argument is the release version; the pack's project.binary must
 # carry it as application/config/version (the map corner shows it, "版本 0.2.0").
+# KES-C-55: the project icon the pack names (application/config/icon) is in the pack as the raw
+# pixel PNG, so the engine can load it for the desktop window icon at start-up.
 var failures := 0
 
 func check(ok: bool, what: String):
@@ -68,6 +70,7 @@ func probe(pck: String, font: String, font_sha: String, license: String, license
                     if c.strip_edges() != "" and not ff.has_char(c.unicode_at(0)) and not missing.contains(c):
                         missing += c
         check(missing == "", "packed font covers ui.json text, missing: " + missing)
+    probe_icon()
     probe_sprites()
     probe_pixel_art()
     probe_audio()
@@ -108,7 +111,7 @@ func probe_pixel_art():
     print("EXPORT_PACK pixel_art files=", n)
 
 # KES-C-38: every recorded clip listed in the pack's data/audio_clips.json is in the pack with
-# the recorded hash and decodes as MP3.
+# the recorded hash and decodes as MP3; KES-C-49 music loops (.res) load as looping AudioStreamWAV.
 func probe_audio():
     var doc = JSON.parse_string(FileAccess.get_file_as_string("res://data/audio_clips.json"))
     check(doc is Dictionary and doc.get("clips") is Dictionary, "pack has data/audio_clips.json")
@@ -118,6 +121,10 @@ func probe_audio():
         var c: Dictionary = doc.clips[id]
         var f := str(c.file)
         check(FileAccess.file_exists(f) and FileAccess.get_sha256(f) == str(c.sha256), "pack has clip %s with its hash" % f)
+        if f.get_extension() == "res":
+            var w = ResourceLoader.load(f, "AudioStreamWAV") if FileAccess.file_exists(f) else null
+            check(w is AudioStreamWAV and w.get_length() > 0.0 and w.loop_mode == AudioStreamWAV.LOOP_FORWARD, "loop %s loads" % f)
+            continue
         var m := AudioStreamMP3.new()
         if FileAccess.file_exists(f):
             m.data = FileAccess.get_file_as_bytes(f)
@@ -199,16 +206,29 @@ func probe_data(expect: Dictionary):
 
 # project.binary: "ECFG", u32 count, then per setting u32 key length, key, u32 value length and
 # the value as var_to_bytes. Read from the mounted pack, not this scratch project's settings.
-func probe_version(want: String):
+func packed_setting(name: String):
     var f := FileAccess.open("res://project.binary", FileAccess.READ)
     check(f != null and f.get_buffer(4).get_string_from_ascii() == "ECFG", "pack has project.binary")
     if f == null:
-        return
+        return null
     var got = null
     for i in range(f.get_32()):
         var key := f.get_buffer(f.get_32()).get_string_from_utf8()
         var v = bytes_to_var(f.get_buffer(f.get_32()))
-        if key == "application/config/version":
+        if key == name:
             got = v
+    return got
+
+func probe_version(want: String):
+    var got = packed_setting("application/config/version")
     check(got == want, "pack's application/config/version is %s, got %s" % [want, got])
     print("EXPORT_PACK version=", got)
+
+# The engine loads the window icon with the image loader straight from the named file.
+func probe_icon():
+    var path = packed_setting("application/config/icon")
+    var img := Image.new()
+    var ok: bool = path is String and path.ends_with(".png") and FileAccess.file_exists(path) \
+        and img.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) == OK
+    check(ok and img.get_width() == img.get_height() and img.get_width() >= 256, "pack has the project icon %s as a PNG" % path)
+    print("EXPORT_PACK icon=", path, " size=", img.get_size())

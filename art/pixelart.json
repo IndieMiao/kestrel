@@ -728,5 +728,111 @@
    "license": "SIL Open Font License 1.1",
    "member_sha256": "7e93fedda2c55bb37badb2262aaf43b08e3cb5976a0e3de2d90986ce59fe902e"
   }
+ },
+ "icon": {
+  "note": "App icon (KES-C-55; memory art/character-sprites). Three candidate emblems of the kestrel and the lead hero Bruno, each one create-image-pixen call (transparent, 32x32, kestrel32 palette, alpha 0/255); the icon layers (desktop / legacy plate, adaptive foreground, background, monochrome) are composed locally on whole pixel cells and only ever enlarged by nearest neighbour. Own ledger and cap (Q-60). Change docs/plans/C-55.md and tools/test_pixelart.py together.",
+  "card": "KES-C-55",
+  "cap_decision": "Q-60",
+  "owner_cap_usd": 2.0,
+  "budget_usd": 2.0,
+  "budget_note": "Q-60: PixelLab cap for the app icon is 2 USD (the Q-59 effects money is not used). A call is refused when spent + in flight + its ceiling would pass budget_usd - stop_margin_usd; before anything is spent the account credit + subscription (GET /balance, free) must cover the estimate, otherwise stop and report to PM. No top-ups, no subscription.",
+  "stop_margin_usd": 0.25,
+  "typical_usd": {
+   "create-image-pixen": 0.008
+  },
+  "ceiling_generations": {
+   "create-image-pixen": 2
+  },
+  "ceiling_note": "32x32 pixen measured 1 generation (0.008 USD) in KES-C-36; ceiling 2 generations",
+  "expected_retry_share": 1.0,
+  "retry_note": "plan one redo per candidate (rejected by looking)",
+  "concurrency": 3,
+  "gen_px": 28,
+  "view": "side",
+  "detail": "low detail",
+  "style": "Old-school 16-bit era chunky pixel art game app icon, bold readable silhouette, very few pixels, limited palette, flat shading, no blur, no gradient, no anti-aliasing, transparent background, one compact centred emblem that fits inside a circle with empty corners, nothing touching the edges, no ground, no shadow, no text, no letters.",
+  "candidates": {
+   "perch": {
+    "seed": 55100,
+    "prompt": "Head-and-shoulders bust of a stocky royal shield knight facing the viewer: silver helmet with small white wing ornaments, cobalt blue cloak with a gold clasp. A big orange-brown kestrel falcon, almost as large as his helmet, perches on his shoulder beside the helmet, wings half open, head turned sideways."
+   },
+   "flight": {
+    "seed": 55200,
+    "prompt": "A small orange-brown kestrel falcon with its wings spread wide flies right above the helmet of a stocky royal shield knight seen from the chest up, facing the viewer: silver helmet with small white wing ornaments, cobalt blue cloak."
+   },
+   "shield": {
+    "seed": 55300,
+    "prompt": "Emblem: a round blue gold-rimmed knight's buckler with an orange-brown kestrel falcon spreading its wings across it, and the silver helmet of a stocky royal knight with small white wing ornaments peeking above the shield rim."
+   }
+  },
+  "pick": "shield",
+  "pick_reason": "At 48 px (launcher size, box filtered) the kestrel's spread wings and Bruno's winged silver helmet both still read, the gold ring gives a bold round silhouette against the blue plate, and every pixel sits inside the 66 dp safe zone. perch: the kestrel turns into an orange smudge beside the helmet at 48 px and its wing tip and shoulders pass the safe zone by 5 cells; flight: the knight under the bird reads as a small skull at 48 px.",
+  "layout": {
+   "subject_cells": 32,
+   "legacy_cells": 48,
+   "adaptive_cells": 54,
+   "adaptive_note": "adaptive layers are 108 dp = 54 cells of 2 dp (8 px at 432); launchers show the centre 72 dp (36 cells) and keep the 66 dp circle (radius 16.5 cells) under every mask",
+   "safe_radius_cells": 16.5,
+   "masks": {
+    "circle": {
+     "radius_cells": 18
+    },
+    "rounded_square": {
+     "half_cells": 18,
+     "corner_cells": 8
+    }
+   },
+   "plate_corner_cells": 10,
+   "outline": "#140c1c",
+   "background": {
+    "base": "#1c2a6e",
+    "rings": [
+     [
+      0.8,
+      "#2e52b8"
+     ],
+     [
+      0.64,
+      "#5a8ae8"
+     ]
+    ],
+    "note": "concentric discs behind the subject, radius as a share of the visible half (18 cells adaptive, 24 cells on the legacy plate), largest first"
+   },
+   "monochrome": "#f2ece4"
+  },
+  "install": {
+   "game/icon.png": {
+    "layer": "legacy",
+    "scale": 16,
+    "use": "project icon (application/config/icon): desktop window, macOS export",
+    "importer": "texture",
+    "importer_note": "Godot's exporter packs the raw project icon itself; with importer keep the PNG went in twice and apksigner refused the APK (duplicate assets/icon.png). The .import is Godot's own (godot --import)."
+   },
+   "game/assets/icon/android_main.png": {
+    "layer": "legacy",
+    "scale": 4,
+    "use": "Android launcher_icons/main_192x192 (legacy icon)",
+    "importer": "keep"
+   },
+   "game/assets/icon/android_foreground.png": {
+    "layer": "foreground",
+    "scale": 8,
+    "use": "Android launcher_icons/adaptive_foreground_432x432",
+    "importer": "keep"
+   },
+   "game/assets/icon/android_background.png": {
+    "layer": "background",
+    "scale": 8,
+    "use": "Android launcher_icons/adaptive_background_432x432",
+    "importer": "keep"
+   },
+   "game/assets/icon/android_monochrome.png": {
+    "layer": "monochrome",
+    "scale": 8,
+    "use": "Android launcher_icons/adaptive_monochrome_432x432 (themed icons)",
+    "importer": "keep"
+   }
+  },
+  "gen_note": "first takes at 32x32 filled the canvas (emblem radius 18.4-19.9 cells, past the 16.5-cell safe zone); 28x28 centred on the 32-cell subject canvas leaves room for the masks"
  }
 }

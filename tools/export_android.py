@@ -13,13 +13,20 @@ Needs on the machine (none of it lives in the repo):
     otherwise one is made once with keytool under <XDG data dir>/kestrel/android/ (the usual
     androiddebugkey / android debug values). It is never written inside the repository.
 
+KES-C-55: Godot scales the launcher icons to each screen density with Lanczos, which blurs the
+pixel art. After the export every launcher icon in the APK is replaced by a nearest-neighbour
+render of the preset's PNG at that density (lossless WebP via tools/icon_webp.gd), then the APK
+is zipaligned and signed again with the same debug key.
+
 The APK is checked after export: every non-dev game/data/*.json and the bundled font and its
 license sit in assets/ byte for byte, the dev tavern and tests are left out, no key or
-certificate file is packed, and apksigner accepts the debug signature. Prints one JSON report
-with the path, size and SHA-256.
+certificate file is packed, apksigner accepts the debug signature, and every launcher icon is
+the nearest-neighbour render pixel for pixel. Prints one JSON report with the path, size and SHA-256.
 """
 import argparse,hashlib,json,os,platform,shutil,subprocess,sys,tempfile,zipfile
 from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import pngio
 
 root=Path(__file__).resolve().parents[1]
 game=root/'game'
@@ -27,6 +34,14 @@ PRESET='Android Debug'
 TEMPLATES=('android_debug.apk','android_release.apk')
 KEY_EXT=('.keystore','.jks','.p12','.pfx','.pk8','.pem','.key','.x509','.der','.cer','.crt','.mobileprovision')
 DEFAULT_SDK=Path('/opt/android-sdk')
+# KES-C-55: launcher icon files Godot 4.8 writes into a non-Gradle APK (platform/android/export/export_plugin.cpp):
+# layer -> (preset option, size in px at mdpi); densities x1 .. x4, res/mipmap/ gets the x4 size.
+ICON_LAYERS={'icon':('launcher_icons/main_192x192',48),'icon_foreground':('launcher_icons/adaptive_foreground_432x432',108),
+             'icon_background':('launcher_icons/adaptive_background_432x432',108),
+             'icon_monochrome':('launcher_icons/adaptive_monochrome_432x432',108)}
+ICON_DENSITIES=(('mdpi',2),('hdpi',3),('xhdpi',4),('xxhdpi',6),('xxxhdpi',8))   # scale in half steps
+SPLASH_ICON='res/drawable/splash_icon.webp'   # Android 12+ splash: the adaptive foreground as is
+V1_SIGNATURE=('META-INF/MANIFEST.MF','.SF','.RSA','.DSA','.EC')
 
 def preset_section(text,name=PRESET):
     """Return (header fields, options) of the named preset in export_presets.cfg."""
@@ -73,6 +88,12 @@ def find_java_home():
     jh=os.environ.get('JAVA_HOME')
     if jh and (Path(jh)/'bin'/'keytool').exists():
         return Path(jh)
+    # macOS: /usr/bin/java and /usr/bin/keytool are launcher stubs; JAVA_HOME=/usr makes Godot's keytool call
+    # run the stub, which follows JAVA_HOME back to itself and never returns. Ask for the real JDK instead.
+    if platform.system()=='Darwin' and Path('/usr/libexec/java_home').exists():
+        cp=subprocess.run(['/usr/libexec/java_home'],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,encoding='utf-8')
+        if cp.returncode==0 and (Path(cp.stdout.strip())/'bin'/'keytool').exists():
+            return Path(cp.stdout.strip())
     java=shutil.which('java')
     if java:
         home=Path(java).resolve().parents[1]
@@ -191,6 +212,114 @@ def verify_apk(apk,apksigner=None,expected=None):
         rep['apksigner']='not run'
     return rep,problems
 
+def icon_entries():
+    """APK entry -> (preset option, size px) for every launcher icon file and the splash icon."""
+    out={}
+    for layer,(opt,px) in ICON_LAYERS.items():
+        for dens,half in ICON_DENSITIES:
+            out['res/mipmap-%s-v4/%s.webp'%(dens,layer)]=(opt,px*half//2)
+        out['res/mipmap/%s.webp'%layer]=(opt,px*4)
+    out[SPLASH_ICON]=(ICON_LAYERS['icon_foreground'][0],432)
+    return out
+
+def nearest(frame,n):
+    """Nearest-neighbour resize to n x n: each output pixel takes the source pixel under its centre, so the
+    8 px cells of a 432 px layer become 6, 4, 3 and 2 px cells and no colour is mixed."""
+    w,h,px=frame
+    xs=[min(w-1,(2*i+1)*w//(2*n)) for i in range(n)]
+    ys=[min(h-1,(2*i+1)*h//(2*n)) for i in range(n)]
+    out=bytearray(n*n*4)
+    for y in range(n):
+        row=px[ys[y]*w*4:(ys[y]+1)*w*4]
+        out[y*n*4:(y+1)*n*4]=b''.join(bytes(row[x*4:x*4+4]) for x in xs)
+    return n,n,out
+
+def icon_renders(names,proj=None):
+    """{entry: (w, h, rgba)} nearest-neighbour renders of the Android preset's icon PNGs for these entries."""
+    proj=Path(proj or game)
+    _,opts=preset_section((proj/'export_presets.cfg').read_text(encoding='utf-8'))
+    src,out={},{}
+    for n in names:
+        opt,size=icon_entries()[n]
+        path=opts.get(opt,'')
+        if not path.startswith('res://'):
+            raise KeyError('Android 预设没有设置 %s'%opt)
+        if path not in src:
+            src[path]=pngio.decode_any((proj/path[len('res://'):]).read_bytes())
+        out[n]=nearest(src[path],size)
+    return out
+
+def icon_webp(engine,mode,pairs):
+    """Run tools/icon_webp.gd (encode | compare) on [(a, b), ...]; returns the failure lines."""
+    with tempfile.TemporaryDirectory(prefix='kestrel-webp-') as w:
+        (Path(w)/'project.godot').write_text('config_version=5\n',encoding='utf-8')
+        shutil.copy(root/'tools'/'icon_webp.gd',w)
+        cmd=[engine,'--headless','--path',w,'--script','res://icon_webp.gd','--',mode]+[str(x) for p in pairs for x in p]
+        cp=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8',errors='replace',timeout=300)
+    bad=[l for l in cp.stdout.splitlines() if l.startswith('ICON_WEBP ') and 'failures=' not in l]
+    if 'ICON_WEBP failures=0' not in cp.stdout or cp.returncode:
+        bad=bad or ['icon_webp.gd 失败（exit %d）：%s'%(cp.returncode,cp.stdout.strip()[-400:])]
+    return bad
+
+def crisp_icons(apk,st,env,proj=None,min_sdk=None):
+    """Replace every launcher icon in the exported APK with its nearest-neighbour render, drop the old v1
+    signature files, zipalign (.so on 16 KB pages, as Godot does) and sign again with the debug key in env.
+    Returns {entry: size}."""
+    apk=Path(apk)
+    with zipfile.ZipFile(apk) as z:
+        names=[n for n in z.namelist() if n in icon_entries()]
+    renders=icon_renders(names,proj)
+    tools=Path(st['apksigner']).parent
+    with tempfile.TemporaryDirectory(prefix='kestrel-icons-') as w:
+        w=Path(w)
+        pairs=[]
+        for i,n in enumerate(names):
+            pngio.write_rgba(w/('%02d.png'%i),*renders[n])
+            pairs.append((w/('%02d.png'%i),w/('%02d.webp'%i)))
+        bad=icon_webp(st['godot'],'encode',pairs)
+        if bad:
+            sys.exit('launcher icon WebP encode failed: '+'; '.join(bad))
+        new={n:pairs[i][1].read_bytes() for i,n in enumerate(names)}
+        unaligned=w/'unaligned.apk'
+        with zipfile.ZipFile(apk) as src,zipfile.ZipFile(unaligned,'w') as dst:
+            for info in src.infolist():
+                if info.filename.startswith('META-INF/') and info.filename.upper().endswith(V1_SIGNATURE):
+                    continue
+                zi=zipfile.ZipInfo(info.filename,date_time=info.date_time)
+                zi.compress_type,zi.external_attr=info.compress_type,info.external_attr
+                dst.writestr(zi,new.get(info.filename) or src.read(info))
+        page=['-P','16'] if '-P' in subprocess.run([str(tools/'zipalign')],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8',errors='replace').stdout else ['-p']
+        subprocess.run([str(tools/'zipalign'),'-f',*page,'4',str(unaligned),str(apk)],check=True,stdout=subprocess.DEVNULL)
+    sign=[str(st['apksigner']),'sign','--ks',env['GODOT_ANDROID_KEYSTORE_DEBUG_PATH'],'--ks-key-alias',env['GODOT_ANDROID_KEYSTORE_DEBUG_USER'],
+          '--ks-pass','env:GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD']+(['--min-sdk-version',str(min_sdk)] if min_sdk else [])+[str(apk)]
+    cp=subprocess.run(sign,env=dict(os.environ,**env),stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8',errors='replace')
+    if cp.returncode:
+        sys.exit('apksigner sign failed after replacing the icons: '+cp.stdout.strip()[-400:])
+    apk.with_name(apk.name+'.idsig').unlink(missing_ok=True)   # v4 sidecar, not needed to install
+    return {n:renders[n][0] for n in names}
+
+def verify_icons(apk,engine,proj=None):
+    """Every launcher icon and the splash icon in the APK equals the nearest-neighbour render of the preset PNG
+    pixel for pixel (decoded by Godot). Returns (report, problems)."""
+    with zipfile.ZipFile(apk) as z:
+        have=set(z.namelist())
+        names=[n for n in icon_entries() if n in have]
+        problems=['APK 缺启动图标 '+n for n in icon_entries() if n not in have]
+        renders=icon_renders(names,proj)
+        with tempfile.TemporaryDirectory(prefix='kestrel-icons-') as w:
+            w=Path(w)
+            pairs=[]
+            for i,n in enumerate(names):
+                (w/('%02d.webp'%i)).write_bytes(z.read(n))
+                pngio.write_rgba(w/('%02d.png'%i),*renders[n])
+                pairs.append((w/('%02d.webp'%i),w/('%02d.png'%i)))
+            bad=icon_webp(engine,'compare',pairs)
+    for line in bad:
+        for i,n in enumerate(names):
+            line=line.replace(str(pairs[i][0]),n).replace(str(pairs[i][1]),'最近邻渲染')
+        problems.append('启动图标不是最近邻放大的像素图：'+line)
+    return {n:renders[n][0] for n in names},problems
+
 def badging_field(text,key):
     """package: name='dev.kestrel.debug' versionCode='1' versionName='0.1.0' ... -> the value of key."""
     for line in text.splitlines():
@@ -217,13 +346,15 @@ def export_apk(st,out,proj=None):
         cmd=[st['godot'],'--headless','--path',str(proj),'--export-debug',PRESET,str(out.resolve())]
         print('>',*cmd,file=sys.stderr,flush=True)
         cp=subprocess.run(cmd,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8',errors='replace',timeout=600)
-    errors=[l for l in cp.stdout.splitlines() if 'ERROR:' in l]
-    if cp.returncode or errors or not out.is_file():
-        sys.stderr.write('\n'.join(errors)+'\n'+cp.stdout[-2000:])
-        sys.exit('Godot export failed (exit %d)'%cp.returncode)
-    rep,problems=verify_apk(out,st['apksigner'])
-    rep.update(godot=st['godot_version'],preset=PRESET,keystore=env['GODOT_ANDROID_KEYSTORE_DEBUG_PATH'],problems=problems)
-    return rep,problems
+        errors=[l for l in cp.stdout.splitlines() if 'ERROR:' in l]
+        if cp.returncode or errors or not out.is_file():
+            sys.stderr.write('\n'.join(errors)+'\n'+cp.stdout[-2000:])
+            sys.exit('Godot export failed (exit %d)'%cp.returncode)
+        crisp_icons(out,st,env,proj)
+        rep,problems=verify_apk(out,st['apksigner'])
+        rep['icons'],bad=verify_icons(out,st['godot'],proj)
+    rep.update(godot=st['godot_version'],preset=PRESET,keystore=env['GODOT_ANDROID_KEYSTORE_DEBUG_PATH'],problems=problems+bad)
+    return rep,problems+bad
 
 def main(argv=None):
     ap=argparse.ArgumentParser(description=__doc__.split('\n')[0])
@@ -236,6 +367,9 @@ def main(argv=None):
     st=preflight(args)
     if args.verify:
         rep,problems=verify_apk(args.verify,st['apksigner'])
+        if st['godot']:
+            rep['icons'],bad=verify_icons(args.verify,st['godot'])
+            problems+=bad
         rep['problems']=problems
         print(json.dumps(rep,ensure_ascii=False,indent=1))
         return 1 if problems else 0

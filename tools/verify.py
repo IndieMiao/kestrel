@@ -601,6 +601,40 @@ class Validation(unittest.TestCase):
             self.assertTrue(t[k],k)
         # KES-C-52: a team wipe holds the result panel back briefly (real seconds, at most 3).
         self.assertTrue(isinstance(u['wipe_result_delay_sec'],(int,float)) and 0<=u['wipe_result_delay_sec']<=3)
+        # KES-C-48 home: one card per team slot, one box per shared gear slot, 出战 and six menu
+        # buttons, every target at least 48 dp and none overlapping; 回主页 on the result panel
+        # beside 换队 and 成长; 返回 on the map; 设置 switches inside the pause-sized panel.
+        self.assertEqual(set(L['home_heroes']),{s['id'] for s in f['slots']})
+        self.assertEqual(set(L['home_gear']),set(p['slots']))
+        htaps=list(L['home_heroes'].values())+list(L['home_gear'].values())+[L['home_'+k] for k in ('go','map','team','grow','talent','tavern','settings')]
+        for r in htaps:
+            self.assertTrue(inside(r) and r[2]>=96 and r[3]>=96,'home targets at least 48 dp: %s'%r)
+        for i in range(len(htaps)):
+            for j in range(i+1,len(htaps)):
+                self.assertFalse(overlap(htaps[i],htaps[j]),'home targets overlap: %s %s'%(htaps[i],htaps[j]))
+        for k in ('home_title','home_wallet','home_team_title','home_gear_title','home_version'):
+            self.assertTrue(inside(L[k]),k)
+            for r in htaps:
+                self.assertFalse(overlap(L[k],r),'%s over a home target'%k)
+        rh=L['result_home']
+        self.assertTrue(rp[0]<=rh[0] and rh[0]+rh[2]<=rp[0]+rp[2] and rp[1]<=rh[1] and rh[1]+rh[3]<=rp[1]+rp[3] and rh[2]>=96 and rh[3]>=96,'回主页 inside the result panel')
+        for k in ('result_retry','result_retry_pair','result_next','result_map','result_map_pair','result_team','result_grow'):
+            self.assertFalse(overlap(L[k],rh),k)
+        mb=L['map_back']
+        self.assertTrue(inside(mb) and mb[2]>=96 and mb[3]>=96)
+        for r in list(L['map_nodes'].values())+[L['map_wallet'],L['map_tavern'],L['map_dev_tavern'],L['map_version']]:
+            self.assertFalse(overlap(r,mb),'map 返回 overlaps %s'%r)
+        self.assertEqual(set(L['settings_buttons']),{'lift','sfx','fx','back'})
+        sb=list(L['settings_buttons'].values())
+        for i,r in enumerate(sb):
+            self.assertTrue(pn[0]<=r[0] and r[0]+r[2]<=pn[0]+pn[2] and pn[1]<=r[1] and r[1]+r[3]<=pn[1]+pn[3] and r[3]>=96,'设置 button inside the panel: %s'%r)
+            for r2 in sb[i+1:]:
+                self.assertFalse(overlap(r,r2))
+        for k in ('home_title','home_go','home_map','home_team','home_grow','home_talent','home_tavern','home_settings','home_team_title',
+                  'home_gear_title','to_home','settings_title'):
+            self.assertTrue(t[k],k)
+        for k in ('home_level','home_coins','home_tickets'):
+            self.assertEqual(t[k].count('%d'),1,k)
         # KES-C-34 talent tree screen: one node per talent, branch by branch in columns (six rows
         # each, top to bottom), heads above, every target at least 48 dp, none overlapping,
         # each column's nodes stacked with a gap for the link.
@@ -810,6 +844,65 @@ class Validation(unittest.TestCase):
         self.assertEqual(set(icons)-{'_default'},ups,'one icon per upgrade')
         for v in icons.values():
             self.assertIn('ui.'+v,packs)
+    def test_impact(self):
+        # KES-C-50 hit feel: data/impact.json (view only). Palette colours, whole art pixels,
+        # bounded hitstop and shake, number sizes on the pixel font grid.
+        m=read('impact'); a=read('pixel_art'); ui=read('ui'); b=read('battle')
+        self.assertEqual(m['schema'],1)
+        pal={c.lstrip('#').lower() for c in json.loads((base/'art'/'pixelart.json').read_text(encoding='utf-8'))['palette']['colors']}
+        h=m['hitstop']
+        self.assertTrue(isinstance(h['on'],bool) and isinstance(h['low_fx'],bool))
+        self.assertTrue(0<h['budget_sec']<=0.25*h['window_sec'],'hitstop is a small share of real time')
+        self.assertTrue(set(h['unbudgeted'])<=set(h['sec']))
+        for k,v in h['sec'].items():
+            self.assertTrue(0<v<=0.25,'%s hitstop is a few frames'%k)
+            if k not in h['unbudgeted']:
+                self.assertLessEqual(v,h['budget_sec'])
+        self.assertTrue(h['sec']['boss_death']>=h['sec']['boss_land']>h['sec']['heavy'])
+        s=m['shake']
+        self.assertTrue(s['max_px']%a['scale']==0 and 0<s['max_px']<=24,'shake in whole art pixels, small')
+        self.assertTrue(0<s['hz']<=60 and s['decay_per_sec']>0 and 0<s['proc_cap']<=0.5)
+        self.assertTrue(all(0<v<=1 for v in s['trauma'].values()))
+        self.assertNotIn('hit',s['trauma'],'normal hits do not shake')
+        self.assertTrue(s['trauma']['boss_death']>=s['trauma']['boss_land']>s['trauma']['heavy'])
+        self.assertTrue(set(s['cooldown_sec'])<=set(s['trauma']))
+        f=m['flash']
+        self.assertTrue(f['white_mod']>f['bright_mod']>1 and 0<f['white_sec']<=ui['fx']['hit_flash_sec'] and len(f['team_mod'])==3)
+        self.assertTrue(set(m['kill']['big'])<=set(b['units']))
+        p=m['particles']
+        self.assertTrue(0<p['busy']<=p['max'] and 0<m['numbers']['busy']<=64)
+        self.assertTrue(0<p['max']<=400 and 0<p['max_rings']<=64 and 0<p['max_stars']<=64 and 0<p['in_danger_alpha']<1)
+        for k,v in p['kinds'].items():
+            self.assertTrue(isinstance(v['size'],int) and 1<=v['size']<=3,'%s: whole art pixels'%k)
+            self.assertTrue(0<v['life'][0]<=v['life'][1]<=1.0 and 0<v['speed'][0]<=v['speed'][1])
+            for c in v['colors']:
+                self.assertIn(c.lower(),pal,'%s colour %s is in kestrel32'%(k,c))
+        self.assertTrue(set(b['units'])<=set(p['unit_colors']))
+        for u,cols in p['unit_colors'].items():
+            for c in cols:
+                self.assertIn(c.lower(),pal,u)
+        rings=dict(p['rings'])
+        for name,burst in p['burst'].items():
+            for k,v in burst.items():
+                if k=='ring':
+                    rings[name+'.ring']=v
+                elif k=='star':
+                    self.assertTrue(isinstance(v['r'],int) and 1<=v['r']<=16 and 0<v['sec']<=0.3)
+                    self.assertIn(v['color'].lower(),pal)
+                else:
+                    self.assertIn(k,p['kinds'],'%s burst uses a known particle kind'%name)
+                    self.assertTrue(isinstance(v,int) and 0<v<=40)
+        for name,r in rings.items():
+            self.assertTrue(0<=r['from']<r['to'] and 0<r['sec']<=1 and isinstance(r['rel'],bool),name)
+            self.assertIn(r['color'].lower(),pal,name)
+        n=m['numbers']
+        grid=ui['font_pixel']
+        for k in ['size','pop_size','heavy_size','crit_size','crit_pop_size','reduced_size']:
+            self.assertEqual(n[k]%grid,0,'number %s on the %d px font grid'%(k,grid))
+        self.assertTrue(n['pop_size']>n['size'] and n['crit_pop_size']>n['crit_size']>=n['size'])
+        self.assertTrue(n['outline_px']%a['scale']==0 and 0<n['fade_from']<1 and n['hop_sec']+n['rebound_sec']<ui['fx']['number_sec'])
+        for c in n['colors'].values():
+            self.assertIn(c.lower(),pal)
     def test_upgrades(self):
         # KES-C-32 in-run upgrades: pool size, levels, evolved forms, texts, offer and panel layout.
         import re
@@ -878,6 +971,14 @@ class Validation(unittest.TestCase):
         for per in s['unit_events'].values(): cues|=set(per.values())
         self.assertTrue(cues<=set(prof['cues']),cues-set(prof['cues']))
         self.assertTrue(set(s['music'].values())<=set(prof['music']))
+        # KES-C-49: separate stage, boss and home tracks; overlays pick the scene, a change crossfades.
+        self.assertEqual(set(s['music']),{'stage','boss','home'})
+        self.assertEqual(len(set(s['music'].values())),3)
+        self.assertEqual(set(s['music_overlays']),{'battle','home'})
+        self.assertTrue(set(s['music_overlays']['battle']).isdisjoint(s['music_overlays']['home']))
+        self.assertIn('',s['music_overlays']['battle']); self.assertIn('map',s['music_overlays']['home'])
+        self.assertNotIn('result',s['music_overlays']['battle']+s['music_overlays']['home'])
+        self.assertTrue(0<=s['music_fade_sec']<=3)
         self.assertEqual(set(s['ui']),{'click','choice','gold','draw','draw_rare'})
         self.assertEqual(s['rare_tiers'],['SSR','UR'])
         self.assertTrue(s['music_volume_db']<=0)
@@ -889,7 +990,10 @@ class Validation(unittest.TestCase):
             self.assertIn(cue,set(prof['cues'])|set(prof['music']))
             f=base/'game'/c['file'].removeprefix('res://')
             self.assertEqual(hashlib.sha256(f.read_bytes()).hexdigest(),c['sha256'],cue)
-            self.assertIn('importer="keep"',(f.parent/(f.name+'.import')).read_text(encoding='utf-8'))
+            if f.suffix=='.res':    # KES-C-49 music loop: a native Godot resource, no import step
+                self.assertIn(cue,set(prof['music'])); self.assertTrue(c['loop'] and -12<=c['gain_db']<=6,cue)
+            else:
+                self.assertIn('importer="keep"',(f.parent/(f.name+'.import')).read_text(encoding='utf-8'))
         for k,segs in s['sounds'].items():
             self.assertTrue(segs,k)
             for g in segs:
