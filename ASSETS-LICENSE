@@ -28,8 +28,8 @@ own licenses.
   art/source/**
       所有生成和手绘素材的原件、整理后的规范帧，以及与之配套的清单、哈希、提示词与账本。目前包括：
       art/source/pixellab/**       PixelLab 生成的英雄图像与动画帧（raw/ 原始生成、frames/ 规范帧）
-      art/source/elevenlabs/**     ElevenLabs 生成的音效与音乐（KES-C-38 合入后出现；
-                                   生成来源与服务条款依据见该目录的 LICENSE.md）
+      art/source/elevenlabs/**     ElevenLabs 生成的音效与音乐（KES-C-38；生成来源与
+                                   服务条款依据见该目录的 LICENSE.md）
       以后新增的 art/source/<供应商或类别>/** 同样适用。
   art/review/** 中的图片、动画、音频、视频文件
       审图对照图等（目录中的 .md 文字报告按 Apache License 2.0）。
@@ -38,7 +38,7 @@ own licenses.
   game/assets/**（第 3 节列出的第三方部分除外）
       游戏实际使用的素材及其配套文件（.import 导入设置、.anim.json 动画帧表等随素材一起保留）。目前包括：
       game/assets/sprites/**       英雄八向精灵图集
-      game/assets/audio/**         音效与背景音乐（KES-C-38 合入后出现）
+      game/assets/audio/**         ElevenLabs 生成的音效与背景音乐（art/source/elevenlabs 原件的逐字节副本）
       以后新增的 game/assets/<类别>/**（背景、特效、界面图、像素字体等）同样适用，
       除非该目录自带第三方授权文件，并在第 3 节列出。
   game/icon.svg
@@ -47,7 +47,7 @@ own licenses.
 1.4 其它位置的素材文件
   仓库中其它任何位置的图片、动画、音频、视频文件，例如 .png .gif .jpg .jpeg .webp .svg .bmp
   .tga .psd .kra .aseprite .ase .wav .ogg .mp3 .flac .m4a .mp4 .webm .mov，同样保留所有权利。
-  例外：game/tests/** 下由程序生成、只用于自动测试的夹具（例如 KES-C-38 的 game/tests/fixtures/tone.mp3）
+  例外：game/tests/** 下由程序生成、只用于自动测试的夹具（例如 game/tests/fixtures/tone.mp3，ffmpeg 生成的正弦音）
   属于测试代码，按 Apache License 2.0。
 
 
