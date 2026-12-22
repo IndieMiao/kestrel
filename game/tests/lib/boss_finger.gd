@@ -4,7 +4,8 @@ extends RefCounted
 #   tank   原地不动打首领: walk to the stand spot under the boss and stay; never dodge,
 #          never go for the rivets.
 #   dodge  走位躲技能: leave every red area for the nearest spot where all three hero slots
-#          are clear (a barrage's safe circle counts as clear), break the rivets during a
+#          are clear (a barrage's safe circle or, KES-C-67, a rock's shelter counts as clear;
+#          spots down each shelter are tried too), break the rivets during a
 #          trial (then only the boss's own warnings are dodged), otherwise revive a downed
 #          hero (KES-C-59) or go back under the boss. Only living heroes are kept clear.
 # The stand spot is boss + STAND: close enough for every hero to reach the boss.
@@ -14,6 +15,7 @@ const STAND := Vector2(0, 150)
 const MARGIN := 28.0
 const RINGS := [0.0, 70.0, 140.0, 210.0, 280.0, 350.0, 420.0, 520.0, 640.0, 780.0]
 const DIRS := 24
+const SHELTER := [60.0, 100.0, 140.0, 180.0, 220.0]   # KES-C-67: depths behind a rock's edge
 
 static func boss(s):
     return s.find_mob(s.boss_id)
@@ -77,19 +79,32 @@ static func escape(s, ws: Array):
         return memo.goal
     var home = stand(s)
     var left: int = ws.map(func(w): return int(w.end_tick)).min() - s.tick_count
-    for r in RINGS:
-        for k in range(DIRS if r > 0.0 else 1):
-            var c := clamp_center(s, s.center + Vector2.RIGHT.rotated(TAU * k / DIRS) * r)
-            var score := float(exposure(s, ws, c)) * 10000.0 + c.distance_to(s.center)
-            if late(s, c, left):
-                score += 10000.0 * s.living().size()    # KES-C-51: a spot no hero reaches in time is no escape
-            if home != null:
-                score += 0.15 * c.distance_to(home)
-            if score < best_score:
-                best = c
-                best_score = score
+    for c0 in candidates(s, ws):
+        var c := clamp_center(s, c0)
+        var score := float(exposure(s, ws, c)) * 10000.0 + c.distance_to(s.center)
+        if late(s, c, left):
+            score += 10000.0 * s.living().size()    # KES-C-51: a spot no hero reaches in time is no escape
+        if home != null:
+            score += 0.15 * c.distance_to(home)
+        if score < best_score:
+            best = c
+            best_score = score
     s.set_meta("boss_finger", {"key": key, "goal": best})
     return best
+
+# Rally spots to try: rings around the rally point and (KES-C-67) spots down the middle of
+# each shelter behind a rock that a whole-field warning keeps.
+static func candidates(s, ws: Array) -> Array:
+    var out: Array = []
+    for r in RINGS:
+        for k in range(DIRS if r > 0.0 else 1):
+            out.append(s.center + Vector2.RIGHT.rotated(TAU * k / DIRS) * r)
+    for w in ws:
+        for c in w.get("covers", []):
+            var u: Vector2 = (c.center - w.cover_from).normalized()
+            for k in SHELTER:
+                out.append(c.center + u * (float(c.radius) + k))
+    return out
 
 # True when some hero cannot walk to where it would stand for rally point c within `left` ticks.
 static func late(s, c: Vector2, left: int) -> bool:

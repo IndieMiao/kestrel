@@ -14,6 +14,9 @@ extends SceneTree
 # joins it: the result says so and lights 换队; that opens the prepare screen with the left
 # slot picked, Nick is tapped in instead and 出战 starts 1-2 again with the two of them (the
 # standing-still run), so 1-3 is fought as a pair.
+# KES-C-64: steering is the floating stick (the default control): finger 0 goes down on a
+# blank spot of the field far from the squad (tests/lib/stick_hand.gd) and slides the knob
+# toward the policy's goal; the stick is drawn while it is held and gone once it lifts.
 # The view draws on real frames in between, so draw code runs too.
 #   godot --headless --path game --script res://tests/k03b_autoplay.gd
 # Screenshots (needs a display, not --headless; e.g. xvfb-run):
@@ -22,6 +25,8 @@ const RallyInput = preload("res://src/battle/rally_input.gd")
 const Ground = preload("res://src/battle/ground.gd")
 const Campaign = preload("res://src/meta/campaign.gd")
 const ScreenPolicy = preload("res://tests/lib/screen_policy.gd")
+const StickHand = preload("res://tests/lib/stick_hand.gd")
+const SETTINGS := "user://k03b_autoplay_settings.cfg"
 const MAX_TICKS := 8400   # KES-C-45: past the longest stage limit (125 s)
 var failures := 0
 var view
@@ -48,11 +53,14 @@ func run():
     check(main == "res://scenes/battle.tscn", "main scene is the 1-1 battle")
     view = load(main).instantiate()
     view.save_dir = ""   # K06a: in-memory profile, never the player's save
+    DirAccess.remove_absolute(SETTINGS)
+    view.settings_path = SETTINGS   # KES-C-64: default switches (stick control), not the player's
     view.manual = true
     root.add_child(view)
     flow = view.flow
     # KES-C-48: the game opens on home; "出战" starts 1-1.
     check(flow != null and flow.overlay == "home" and flow.home_model().go == "pine_01", "opens on home, 出战 offers 1-1")
+    check(flow.control == RallyInput.STICK and flow.input.control == RallyInput.STICK, "the floating stick is the default control (KES-C-64)")
     await process_frame
     check(view.press(flow.layout("home_go").get_center(), 1) == "go" and flow.sim.stage.id == "pine_01" and flow.overlay == "", "出战 starts 1-1")
     view.flow.release(1)
@@ -63,6 +71,8 @@ func run():
     var stats := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0}
     var r1: Dictionary = await play(true, stats)
     check(r1.outcome != "", "run 1 reaches a result")
+    check(int(stats.get("far", 0)) > 600, "the stick steered with the thumb far from the squad (%d ticks)" % int(stats.get("far", 0)))
+    check(flow.input.stick_model().is_empty(), "the stick is gone with the result")
     check(flow.overlay == "result" and flow.input.pointer == RallyInput.NONE, "result overlay open, finger dropped")
     check(int(stats.get("picks", 0)) > 0 and flow.sim.up.picks.size() == int(stats.picks), "level-up cards picked on the panel (%d)" % int(stats.get("picks", 0)))
     check(stats.blocked_in_choice == 1 and flow.sim.choice == "", "level-up panel swallowed a field press, no wave choice")
@@ -178,6 +188,7 @@ func run():
     check(pick(0) == "stage:pine_01" and flow.sim.stage.id == "pine_01" and flow.overlay == ""
         and flow.sim.team_hp == flow.sim.max_hp and flow.runs == 9, "map can replay 1-1")
     check(view.draw_count > 0, "view drew frames (%d)" % view.draw_count)
+    check(view.stick_drawn > 0, "the floating stick was drawn while held (%d frames)" % view.stick_drawn)
     check(view.layer_log.size() == view.LAYERS.size(), "all layers drawn")
     view.free()
     print("K03B_AUTOPLAY failures=", failures)
@@ -267,14 +278,19 @@ func play(steer: bool, stats: Dictionary) -> Dictionary:
                     touch(0, false, screen_for(flow.sim.center))
                     finger_down = false
             elif not finger_down:
-                # Put the finger down on the rally point, then drag toward the goal.
-                if view.press(screen_for(flow.sim.center), 0) == "rally":
+                # KES-C-64: thumb down on a blank spot far from the squad, then the knob toward the goal.
+                if view.press(StickHand.BASE, 0) == "rally":
                     finger_down = true
                     stats.presses += 1
-                    drag(0, screen_for(goal))
+                    check(flow.input.stick_model().origin == StickHand.BASE and flow.sim.goal == flow.sim.center, "the stick opens where the thumb lands, the squad does not jump")
+                    drag(0, StickHand.knob_for(flow, goal))
             else:
-                drag(0, screen_for(goal))
+                drag(0, StickHand.knob_for(flow, goal))
+                if StickHand.BASE.distance_to(Ground.to_screen(flow.sim.cfg, flow.sim.center)) > 200:
+                    stats["far"] = int(stats.get("far", 0)) + 1
         view.tick(1.0 / 60)
+        if finger_down and flow.overlay == "":
+            stats["stick_frames"] = int(stats.get("stick_frames", 0)) + 1
         if stats.has("trials"):
             # Trials seen, and stuns that just started (a stun only follows broken rivets).
             for m in flow.sim.mobs:

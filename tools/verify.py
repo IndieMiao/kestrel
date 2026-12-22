@@ -284,6 +284,24 @@ class Validation(unittest.TestCase):
                 self.assertLess((sw['width']/2+90)/hero_speed,sw['tell'],'sweep: step aside in time')
                 br=ks['barrage']
                 slot_r=max((o['offset'][0]**2+o['offset'][1]**2)**.5 for o in f['slots'])
+                if 'cover' in kit:
+                    # KES-C-67: rocks instead of safe circles. Every phase keeps at least two rocks,
+                    # spaced apart, near the boss (inside its reach) but off its body; the shelter
+                    # behind a rock holds the whole squad halfway down; a new set is announced and
+                    # rises soon (the boss holds its barrage until it stands).
+                    cv=dict(kit['cover'],**x.get('cover',{}))
+                    self.assertGreaterEqual(cv['count'],2,'phase %d: two or more rocks'%i)
+                    self.assertTrue(cv['radius']>0 and cv['shadow']>0 and cv['clear']>0 and cv['tries']>=cv['count']*10)
+                    self.assertTrue(cv['radius']+60<=cv['ring'][0]<cv['ring'][1]<=kit['reach'],'rocks near the boss, off its body')
+                    self.assertGreaterEqual(cv['gap'],2*cv['radius']+60,'rocks spaced apart')
+                    ax0,ay0,ax1,ay1=cv['area']
+                    self.assertTrue(0<ax0<ax1<f['world_size'][0] and 0<ay0<ay1<f['world_size'][1])
+                    self.assertTrue(0<=cv['widen']<1 and 0<cv['spread_deg']<=180 and cv['hide_depth']>0 and isinstance(cv['on_arrive'],bool))
+                    half=cv['radius']+cv['widen']*cv['shadow']/2
+                    self.assertGreater(half,slot_r+f['slot_settle'],'halfway down, a shelter holds the whole squad')
+                    self.assertTrue(0.6<=cv['hint_sec']<=2 and 0<cv['respawn_sec']<=3,'rocks are announced, then rise soon')
+                    self.assertNotIn('safe_sets',br,'one kind of shelter per kit')
+                    continue
                 self.assertGreater(br['safe_radius'],slot_r+f['slot_settle'],'a safe circle holds the whole squad')
                 for spots in br['safe_sets']:
                     self.assertTrue(spots)
@@ -537,7 +555,15 @@ class Validation(unittest.TestCase):
         self.assertEqual(L['top_bar'][1]+L['top_bar'][3],field[1])
         self.assertEqual(L['bottom_bar'][1],field[1]+field[3])
         self.assertTrue(L['pause'][2]>=96 and L['pause'][3]>=96,'pause button at least 48 dp')
-        self.assertEqual(set(L['panel_buttons']),{'resume','lift','sfx','fx','retry','quit'})
+        self.assertEqual(set(L['panel_buttons']),{'resume','control','lift','sfx','fx','retry','quit'})
+        for r in L['panel_buttons'].values():
+            self.assertGreaterEqual(r[3],96,'pause buttons at least 48 dp: %s'%r)
+        # KES-C-64: floating stick as the default control, finger follow kept as a setting.
+        self.assertIn(u['control_default'],('stick','finger'))
+        st=u['stick']
+        self.assertTrue(0<=st['dead_px']<st['radius_px']<=200 and isinstance(st['follow'],bool) and 0<st['knob_px']<st['radius_px'],st)
+        for k in ('control_stick','control_finger','guide_stick'):
+            self.assertTrue(u['text'][k],k)
         # KES-C-37: the low effects switch sits on the pause panel, all buttons inside it.
         pn=L['panel']
         for r in L['panel_buttons'].values():
@@ -680,7 +706,7 @@ class Validation(unittest.TestCase):
             self.assertTrue(t['tab_'+k],k)
         # L3 popups inside the pause-sized panel: 设置 (switches, dev pool, 关闭), the level popup.
         pn=L['panel']
-        self.assertEqual(set(L['settings_buttons']),{'lift','sfx','fx','dev','back'})
+        self.assertEqual(set(L['settings_buttons']),{'control','lift','sfx','fx','dev','back'})
         sb=list(L['settings_buttons'].values())
         for i,r in enumerate(sb):
             self.assertTrue(pn[0]<=r[0] and r[0]+r[2]<=pn[0]+pn[2] and pn[1]<=r[1] and r[1]+r[3]<=pn[1]+pn[3] and r[3]>=96,'设置 button inside the panel: %s'%r)

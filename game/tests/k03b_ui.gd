@@ -126,10 +126,10 @@ func test_layout():
         check(screen.encloses(rects[k]), "%s inside the 720x1280 screen" % k)
     check(rects.top_bar.encloses(rects.pause) and rects.pause.size.x >= 96 and rects.pause.size.y >= 96, "pause button 96 px (48 dp) in the top bar")
     check(rects.next_wave.size.y >= 96, "next wave button 96 px tall")
-    for k in ["pb_resume", "pb_lift", "pb_sfx", "pb_retry", "pb_quit", "cb_yes", "cb_no"]:
+    for k in ["pb_resume", "pb_control", "pb_lift", "pb_sfx", "pb_retry", "pb_quit", "cb_yes", "cb_no"]:
         check(rects.panel.encloses(rects[k]) and rects[k].size.y >= 96, "%s inside the panel, 96 px tall" % k)
     check(rects.result_panel.encloses(rects.result_main), "the main button inside the result panel")
-    var pb := ["pb_resume", "pb_lift", "pb_sfx", "pb_retry", "pb_quit"]
+    var pb := ["pb_resume", "pb_control", "pb_lift", "pb_sfx", "pb_retry", "pb_quit"]
     for i in range(pb.size()):
         for j in range(i + 1, pb.size()):
             check(not rects[pb[i]].intersects(rects[pb[j]]), "%s and %s do not overlap" % [pb[i], pb[j]])
@@ -174,6 +174,9 @@ func test_back_and_focus():
 
 func test_lift_toggle():
     var f = BattleFlow.new(WaveContent.load_all())
+    # KES-C-64: the lift only applies to finger follow (the stick is the default control).
+    f.control = RallyInput.FINGER
+    f.input.set_control(f.control)
     check(f.lift_mode and f.input.lift_mode, "lift 96 by default")
     f.press(center(f.ui.layout.pause), 0)
     check(f.press(center(f.ui.layout.panel_buttons.lift), 0) == "lift" and not f.lift_mode and not f.input.lift_mode, "toggle to direct")
