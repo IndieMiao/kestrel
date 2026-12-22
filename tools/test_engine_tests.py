@@ -7,6 +7,10 @@
     errors (not SceneTree, no token, two tokens, a token shared by two tests, a header that says
     "evidence tool", a missing SEPARATE file); sub-folders are not scanned;
   - tools/check.py and the remote check name no single engine test and both call engine_tests;
+  - failures still fail: with a fake Godot, a test printing failures=1, no token, ERROR: or SCRIPT
+    ERROR:, or exiting non-zero stops both tools/check.py's own run() and `engine_tests.py run`
+    (the remote test step) at that test with a non-zero exit; with every test passing both reach
+    tour_record and its recorder log check;
   - the merge host: two cards each add one test file onto the same base, merged with `git merge`
     and `git merge-tree --write-tree`: no conflict, and the merged tree finds both tests while
     check.py and the workflow stay byte for byte the base. The old way (each card appends a line
@@ -147,6 +151,80 @@ class Rules(unittest.TestCase):
         self.assertIn('engine-tests: skip',found['error']['c902_clip'])
         with self.assertRaises(SystemExit) as cm: engine_tests.tests(self.dir)
         for stem in found['error']: self.assertIn(stem+'.gd',str(cm.exception.code))
+
+FAKE_GODOT='''#!%s
+# Fake Godot for KES-C-81: prints "<TOKEN> failures=0" for the test it is given (token read from the
+# file), except for FAKE_TARGET, where FAKE_MODE picks the failure. tour_record gets no tour log.
+import os,re,sys
+script=sys.argv[sys.argv.index('--script')+1].removeprefix('res://')
+text=open(os.path.join('game',script),encoding='utf-8').read()
+token=re.search(r'"([A-Z][A-Z0-9_]*) failures=',text).group(1)
+mode=os.environ['FAKE_MODE'] if script=='tests/%%s.gd'%%os.environ['FAKE_TARGET'] else 'ok'
+if mode!='no_token': print(token+' failures='+('1' if mode=='failures' else '0'))
+if mode=='error': print('ERROR: 1 resources still in use at exit')
+if mode=='script_error': print('SCRIPT ERROR: Parse Error: x')
+sys.exit(3 if mode=='exit' else 0)
+'''
+
+def check_py_run():
+    """tools/check.py's own run(), lifted out of the script (running check.py would run every check)."""
+    import ast
+    src=(root/'tools'/'check.py').read_text(encoding='utf-8')
+    fn=next(n for n in ast.parse(src).body if isinstance(n,ast.FunctionDef) and n.name=='run')
+    ns={'subprocess':subprocess,'root':root}
+    exec(compile(ast.Module(body=[fn],type_ignores=[]),'tools/check.py','exec'),ns)
+    return ns['run']
+
+class FailuresStillFail(unittest.TestCase):
+    """A test that fails, prints no token, prints ERROR: or exits non-zero stops both runners at that test."""
+    TARGET='k03_battle'   # in the middle of the sorted list: the tests before it pass with the fake
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp=Path(tempfile.mkdtemp(prefix='kestrel-c81-fake-'))
+        cls.fake=cls.tmp/'godot'
+        cls.fake.write_text(FAKE_GODOT%sys.executable,encoding='utf-8'); cls.fake.chmod(0o755)
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp,ignore_errors=True)
+    def runners(self):
+        yield 'tools/check.py run()',check_py_run()
+        yield 'tools/engine_tests.py run (remote test step)',None
+    def outcome(self,mode,runner):
+        """(exit code or message, last script run) of run_all with the fake engine."""
+        env=dict(os.environ,FAKE_MODE=mode,FAKE_TARGET=self.TARGET)
+        if runner is None:   # the remote test step: python3 tools/engine_tests.py run with GODOT_BIN set
+            cp=subprocess.run([sys.executable,'tools/engine_tests.py','run'],cwd=root,env=dict(env,GODOT_BIN=str(self.fake)),
+                              stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8')
+            out,code=cp.stdout,cp.returncode
+        else:
+            import contextlib,io
+            buf=io.StringIO(); old=dict(os.environ); os.environ.update(env)
+            try:
+                with contextlib.redirect_stdout(buf): engine_tests.run_all(str(self.fake),runner)
+                code=0
+            except SystemExit as e: code=e.code
+            finally: os.environ.clear(); os.environ.update(old)
+            out=buf.getvalue()
+        last=re.findall(r'^> .* --script res://tests/(\w+)\.gd',out,re.M)[-1]
+        return code,last,out
+
+    def test_each_failure_fails(self):
+        for mode in ('failures','no_token','error','script_error','exit'):
+            for name,runner in self.runners():
+                with self.subTest(mode=mode,runner=name):
+                    code,last,_=self.outcome(mode,runner)
+                    print('FAKE %-12s %-45s exit=%r stopped at %s'%(mode,name,code,last))
+                    self.assertNotIn(code,(0,None)); self.assertEqual(last,self.TARGET)
+
+    def test_control_reaches_the_tour_log_check(self):
+        # With every test passing, both runners get to tour_record, whose fake output fails the recorder log check.
+        for name,runner in self.runners():
+            with self.subTest(runner=name):
+                code,last,out=self.outcome('ok',runner)
+                print('FAKE %-12s %-45s exit=%r stopped at %s'%('ok',name,code,last))
+                self.assertEqual(last,'tour_record'); self.assertNotIn(code,(0,None))
+                self.assertEqual(len(re.findall(r'^\w+ failures=0$',out,re.M)),len(engine_tests.tests())+1)
+                self.assertIn('unexpected stage runs',str(code)+out)
 
 class ParallelMerge(unittest.TestCase):
     """Two cards add a test each onto the same main; the merge host merges A, then B onto it."""
