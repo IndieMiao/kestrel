@@ -1465,7 +1465,7 @@ func grow_model() -> Dictionary:
     return {
         "info": text("grow_info") % [lv, xp_total(), int(p.xp_per_level), coins(), scrap()],
         "stats": text("grow_stats") % [team_max_hp(m), roundi(float(m.normal_add) * 100),
-            roundi(float(m.skill_add) * 100), roundi(float(m.speed_add) * 100), roundi(float(data.follow.radius) + float(m.radius_add)), level_coef],
+            roundi(float(m.skill_add) * 100), roundi(float(m.speed_add) * 100), roundi(float(data.follow.radius) + float(m.radius_add) + float(m.heroes.get(str(roster.team.lead), {}).get("radius_add", 0.0))), level_coef],
         "mods": m, "level": lv, "level_text": text("grow_level_max") if maxed else text("grow_level_up") % int(p.xp_per_level),
         # KES-C-39: the level's coin price on a second line ("" when free or maxed).
         "level_coins_text": "" if maxed or Progression.level_coins(profile, data) <= 0 else text("grow_level_coins") % Progression.level_coins(profile, data),

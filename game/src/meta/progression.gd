@@ -628,12 +628,20 @@ static func unequip(b: Dictionary, hero: String, slot: String, data: Dictionary)
         _tidy(n, hero)
     return _ok(n, e)
 
-# True when the badge's own effect works for this hero's skills (twin on the boomerang, fuse on
-# a bomb, coil on a chain), so one-tap gear gives each badge to whom it suits at equal quality.
-static func suits(hero: String, id: String, data: Dictionary) -> bool:
+# True when the badge's own effect works for the skill this hero brings (twin on the boomerang,
+# fuse on a bomb, coil on a chain): its lead skill as the team's lead, its assist as an aid,
+# either when it is not in the team (b's team), so one-tap gear gives each badge to whom it
+# suits at equal quality.
+static func suits(hero: String, id: String, data: Dictionary, b: Dictionary = {}) -> bool:
     var fx: Dictionary = data.progression.gear_fx.get(id, {})
+    var team := team_ids(b)
+    var roles := ["lead", "assist"]
+    if team.find(hero) == 0:
+        roles = ["lead"]
+    elif team.has(hero):
+        roles = ["assist"]
     var own: Array = []
-    for role in ["lead", "assist"]:
+    for role in roles:
         var sid = data.skills.heroes.get(hero, {}).get(role)
         if sid != null:
             own.append(str(sid))
@@ -677,7 +685,7 @@ static func auto_equip(b: Dictionary, hero: String, data: Dictionary) -> Diction
                 var takers := wearers(n, id, q).filter(func(h): return h != hero and not team.has(h))
                 if free_count(n, id, q) < 1 and takers.is_empty():
                     continue
-                var c := {"id": id, "q": q, "fits": suits(hero, id, data), "from": "" if free_count(n, id, q) > 0 else str(takers[0])}
+                var c := {"id": id, "q": q, "fits": suits(hero, id, data, b), "from": "" if free_count(n, id, q) > 0 else str(takers[0])}
                 if best.is_empty() or _better(c, best):
                     best = c
                 break

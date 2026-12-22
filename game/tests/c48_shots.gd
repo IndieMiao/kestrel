@@ -76,7 +76,9 @@ func run():
     await shot("result_victory")
     check(tap("result_home") == "home", "回主页 on a victory")
     # Put the first clear badge on, back home.
-    check(tap("home_grow") == "grow" and f.grow_gear("twin") == "equip", "equip the first clear badge")
+    # KES-C-60: the badge goes on the lead from its hero page.
+    check(tap("home_grow") == "grow" and f.open_hero("bruno") == "hero" and f.hero_gear_tap("twin") == "equip", "equip the first clear badge")
+    f.back()
     tap("grow_back")
     check(f.overlay == "home" and f.home_model().go == "pine_02", "home: 出战 offers 1-2")
     await shot("home_after")

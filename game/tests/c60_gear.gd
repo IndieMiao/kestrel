@@ -249,6 +249,10 @@ func test_rules():
         and x.body.gear.worn.penny == {"weapon": w("edge", 0)} and x.receipt.changes.map(func(c): return c.from) == ["", "penny", "penny"],
         "Astra in for Penny: the free 发条, Penny's 疾行靴 and 引信 (no free ones); Penny keeps 锋刃 (%s)" % [x.receipt.changes])
     check(Profile.check(x.body) == "", "valid after one-tap gear")
+    # A badge suits the skill the hero brings: Bruno's boomerang only as the lead.
+    check(Progression.suits("bruno", "twin", data, b) and not Progression.suits("bruno", "twin", data, Profile.with_team(b, team("penny", "bruno")))
+        and Progression.suits("bruno", "twin", data, Profile.with_team(b, team("penny"))) and Progression.suits("penny", "fuse", data, b)
+        and not Progression.suits("nick", "coil", data, b), "suits: lead skill as the lead, assist as an aid, either on the bench")
     # Forging: another copy of an owned template; a badge once its stage is won.
     var c := rules_body()
     c.wallet.scrap = 200
