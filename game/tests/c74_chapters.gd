@@ -109,8 +109,8 @@ func test_map():
             check(not nodes[i].rect.intersects(nodes[j].rect), "nodes %d and %d apart" % [i, j])
         check(not nodes[i].rect.intersects(tabs[0].rect) and not nodes[i].rect.intersects(tabs[1].rect), "node %d clear of the tabs" % i)
     check(nodes[0].rect.position.y > nodes[4].rect.position.y, "1-1 at the bottom, 1-5 at the top")
-    # The old fixed rects (main 6f5ebd1 ui.json map_nodes) come out the same.
-    check(nodes[0].rect == Rect2(110, 900, 500, 140) and nodes[4].rect == Rect2(110, 252, 500, 140), "same places as before")
+    # The fixed rects KES-C-79 had (main dac3318 ui.json map_nodes) come out the same.
+    check(nodes[0].rect == Rect2(48, 800, 624, 132) and nodes[4].rect == Rect2(48, 224, 624, 132), "same places as before (%s, %s)" % [nodes[0].rect, nodes[4].rect])
     var run0: int = f.runs
     check(f.press(tabs[1].rect.get_center(), 0) == "soon" and f.overlay == "map" and f.map_chapter == 0 and f.runs == run0,
         "tap on chapter 2: nothing opens")
@@ -119,7 +119,7 @@ func test_map():
     for id in CH1:
         win(f, id)
     check(f.stage_id == "pine_05" and f.next_stage_id() == "" and not f.result_buttons().has("next"), "after 1-5: no 下一关")
-    check(f.open_map() and f.map_chapter == 0, "map from the 1-5 result shows chapter 1")
+    check(f.open_home() and f.open_map() and f.map_chapter == 0, "map opens on 出战's chapter (1-5)")
     tabs = f.chapter_model()
     check(tabs[1].soon and not tabs[1].open and tabs[0].stars >= 5 and tabs[0].max_stars == 15, "chapter 2 still 下一轮开放; chapter 1 stars %d/15" % tabs[0].stars)
     run0 = f.runs
@@ -156,7 +156,8 @@ func test_new_chapter():
     for id in CH1:
         win(f, id)
     check(f.next_stage_id() == "c2_01" and f.result_buttons().has("next"), "1-5 victory offers 2-1")
-    f.open_map()
+    check(f.open_home() and f.open_map() and f.map_chapter == 1 and f.map_sel == "c2_01", "map opens on 出战's chapter, now chapter 2")
+    check(f.press(f.chapter_model()[0].rect.get_center(), 0) == "chapter:0" and f.map_chapter == 0, "back to chapter 1")
     tabs = f.chapter_model()
     check(tabs[1].open and not tabs[1].locked, "chapter 2 opens once 1-5 is won")
     check(f.press(tabs[1].rect.get_center(), 0) == "chapter:1" and f.map_chapter == 1 and f.map_title() == "试作章", "tap shows chapter 2")
@@ -169,12 +170,13 @@ func test_new_chapter():
         for j in range(i + 1, nodes.size()):
             check(not nodes[i].rect.intersects(nodes[j].rect), "chapter 2 nodes apart")
     check(f.press(nodes[1].rect.get_center(), 0) == "locked", "2-2 locked")
-    check(f.press(nodes[0].rect.get_center(), 0) == "stage:c2_01" and f.sim.stage.id == "c2_01" and f.overlay == "", "2-1 starts")
+    check(f.press(nodes[0].rect.get_center(), 0) == "select:c2_01" and f.map_sel == "c2_01", "2-1 picked")
+    check(f.press(f.layout("map_go").get_center(), 0) == "stage:c2_01" and f.sim.stage.id == "c2_01" and f.overlay == "", "出战 starts 2-1")
     check(f.stage_label() == "2-1 试作一" and f.stage_code("c2_03") == "2-3", "labels in chapter 2")
     f.sim._finish("victory", "clear")
     f.step()
     check(f.result_model().stage_label == "2-1 试作一" and f.next_stage_id() == "c2_02", "2-1 result, 下一关 2-2")
-    check(f.open_map() and f.map_chapter == 1, "map from a chapter 2 result shows chapter 2")
+    check(f.open_home() and f.open_map() and f.map_chapter == 1, "map from home after 2-1 shows chapter 2")
     # A third chapter, still empty: one more tab, the same layout.
     var g = BattleFlow.new(chapter2_data(true), ui, settings, "")
     g.open_home()
@@ -230,9 +232,9 @@ func test_old_saves():
         and c.gear == b8.gear and c.talents == b8.talents and c.team == b8.team, "schema 8: everything kept")
     old_progress(g, "schema 8", 9)
     # The level already reached stays; the next one asks the new price (XP 100 + 60 x 8, coins 300 + 200 x 8).
-    var m: Dictionary = g.grow_model()
-    check(Progression.level_xp(c, data) == 580 and Progression.level_coins(c, data) == 1900 and m.level == 9 and not m.can_level
-        and m.level_text == "升级 -580 经验", "level 9 kept, the next costs 580 XP and 1900 coins (%s)" % m.level_text)
+    var m: Dictionary = g.level_model()
+    check(Progression.level_xp(c, data) == 580 and Progression.level_coins(c, data) == 1900 and m.price_xp == 580
+        and m.price_coins == 1900 and not m.can and m.xp_text == "经验 350/580", "level 9 kept, the next costs 580 XP and 1900 coins (%s)" % m.xp_text)
 
 func old_progress(f, what: String, level: int):
     check(Progression.level(f.profile) == level, "%s: level %d" % [what, level])

@@ -1,6 +1,6 @@
 extends SceneTree
 # KES-C-77 evidence tool (not in check.py): talent tree screenshots on a (virtual) display, not
-# a physical screen. Three profiles, each opened from the growth screen:
+# a physical screen. Three profiles, each opened from 据点 (KES-C-79):
 #   tree_new    新档: team level 1, nothing lit, 已投 0 / 1 点, 锋利 selected (点亮 -1)
 #   tree_full   满点数: level 20, the 铁卫反震 build of KES-C-73 (20 / 20), 行军 1/3 selected
 #               (lit, too few points for the next rank: 差 1 点)
@@ -84,7 +84,7 @@ func run():
         f.profile = Profile.normalize(b)
         f.overlay = ""
         f.quit()
-        f.open_grow()
+        f.open_home()                 # KES-C-79: the tree opens from 据点's 天赋 tab
         check(f.open_tree() == "tree", "%s: tree open" % s[0])
         f.tree_tap(s[3])
         await shot(s[0])

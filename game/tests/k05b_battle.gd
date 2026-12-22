@@ -438,6 +438,12 @@ func win(f, down := false, ticks := 3000):
     f.sim._finish("victory", "clear")
     f.step()
 
+# KES-C-79: 选关 opens from home's chapter card (a result goes home first).
+func to_map(f) -> bool:
+    if f.overlay == "result":
+        f.press(center(f.result_buttons().home), 0)
+    return f.press(f.layout("home_chapter").get_center(), 0) == "map"
+
 func test_flow_stars_and_map():
     var f = BattleFlow.new()
     check(f.stage_order() == ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"], "five stages in order (KES-C-39; KES-C-74: from battle.json chapters)")
@@ -446,23 +452,24 @@ func test_flow_stars_and_map():
     var m: Dictionary = f.result_model()
     check(Campaign.count(m.stars) == 0 and m.best_count == 0, "1-1 defeat: 0 stars")
     check(m.star_labels == {"clear": "通关", "hp": "无人倒下", "time": "35 秒内"}, "star labels (KES-C-45: 1-1 star_time 35; KES-C-37 wording without ≥ ≤; KES-C-59: 无人倒下)")
-    check(f.result_buttons().has("map") and not f.result_buttons().has("next"), "defeat: retry + map")
-    check(f.press(center(f.result_buttons().map), 0) == "map" and f.overlay == "map", "map opens")
+    check(f.result_buttons().has("home") and not f.result_buttons().has("next"), "defeat: retry + 回据点")
+    check(to_map(f) and f.overlay == "map", "map opens from home (KES-C-79)")
     var nodes: Array = f.map_model()
     check(nodes.size() == 5 and nodes[0].label == "1-1 冲出营道" and nodes[2].label == "1-3 攻陷松林要塞"
         and nodes[3].label == "1-4 夜袭伐木场" and nodes[4].label == "1-5 食人魔王座", "map labels")
     check(nodes.slice(1).all(func(n): return not n.unlocked), "1-2 to 1-5 locked at the start")
     check(nodes[0].unlocked and not nodes[1].unlocked and not nodes[2].unlocked, "1-2, 1-3 locked before any win")
     check(f.press(center(nodes[1].rect), 0) == "locked" and f.overlay == "map", "locked stage cannot start")
-    check(f.press(Vector2(20, 20), 0) == "blocked" and f.step().is_empty(), "map swallows other presses and holds time")
-    check(f.back() == "back" and f.overlay == "result", "back from the map returns to the result")
-    check(f.press(center(f.result_buttons().map), 0) == "map", "map again")
-    check(f.press(center(nodes[0].rect), 0) == "stage:pine_01" and f.overlay == "" and f.sim.tick_count == 0, "map starts 1-1")
+    check(f.press(Vector2(360, 1060), 0) == "blocked" and f.step().is_empty(), "map swallows other presses and holds time")
+    check(f.back() == "back" and f.overlay == "home", "back from the map returns home (KES-C-79: one layer up)")
+    check(to_map(f), "map again")
+    check(f.press(center(nodes[0].rect), 0) == "select:pine_01" and f.press(f.layout("map_go").get_center(), 0) == "stage:pine_01"
+        and f.overlay == "" and f.sim.tick_count == 0, "map picks and starts 1-1")
     # 1-1 win with a hero down and over time: HP and time stars missing.
     win(f, true, 4800)
     m = f.result_model()
     check(m.stars == {"clear": true, "hp": false, "time": false} and m.best_count == 1, "1-1 win: clear only")
-    check(f.result_buttons().has("next") and f.result_buttons().has("map"), "win: retry + map + next")
+    check(f.result_buttons().main_kind == "next" and f.result_buttons().has("retry") and f.result_buttons().has("home"), "win: next + retry + 回据点")
     f.retry()
     win(f, false, 4800)
     m = f.result_model()
@@ -476,13 +483,13 @@ func test_flow_stars_and_map():
     win(f, true, 1700)
     check(f.result_model().best_count == 3, "time star added by a third run")
     # 1-2 now open; 1-3 still locked.
-    f.press(center(f.result_buttons().map), 0)
+    to_map(f)
     nodes = f.map_model()
     check(nodes[0].count == 3 and nodes[0].cleared and nodes[1].unlocked and not nodes[1].cleared and not nodes[2].unlocked,
         "map: 1-1 three stars, 1-2 open, 1-3 locked")
-    check(nodes[0].current and not nodes[1].current, "map marks the last played stage")
+    check(nodes[1].current and not nodes[0].current, "the map starts on 出战's stage (1-2)")
     check(f.press(center(nodes[2].rect), 0) == "locked", "1-3 locked until 1-2 is won")
-    f.press(center(nodes[1].rect), 0)
+    f.press(f.layout("map_go").get_center(), 0)
     f.quit()
     check(not f.campaign.unlocked("pine_03"), "1-2 defeat keeps 1-3 locked")
     f.retry()
@@ -513,7 +520,7 @@ func test_flow_stars_and_map():
     m = f.result_model()
     check(m.stage_label == "1-5 食人魔王座" and m.reason_text == "食人魔王倒下" and m.next == "" and not f.result_buttons().has("next"),
         "no stage after 1-5")
-    f.press(center(f.result_buttons().map), 0)
+    to_map(f)
     check(f.map_model().all(func(n): return n.unlocked and n.cleared), "map: all five cleared")
 
 func test_layout():
@@ -521,12 +528,13 @@ func test_layout():
     var L: Dictionary = ui.layout
     var screen := Rect2(0, 0, 720, 1280)
     var panel := BattleFlow.rect(L.result_panel)
-    for set in [["result_retry", "result_map"], ["result_retry_pair", "result_map_pair", "result_next"]]:
+    # KES-C-79: the main button with 重试 / 回据点 under it, or 回据点 alone.
+    for set in [[L.result_main, L.result_sub.left, L.result_sub.right], [L.result_main, L.result_sub.mid]]:
         for i in range(set.size()):
-            var a := BattleFlow.rect(L[set[i]])
-            check(panel.encloses(a) and a.size.y >= 96 and a.size.x >= 96, "%s in the panel, 48 dp" % set[i])
+            var a := BattleFlow.rect(set[i])
+            check(panel.encloses(a) and a.size.y >= 96 and a.size.x >= 96, "%s in the panel, 48 dp" % a)
             for j in range(i + 1, set.size()):
-                check(not a.intersects(BattleFlow.rect(L[set[j]])), "%s apart from %s" % [set[i], set[j]])
+                check(not a.intersects(BattleFlow.rect(set[j])), "%s apart from %s" % [a, set[j]])
     var f = BattleFlow.new()
     var nodes: Array = f.map_model()
     for i in range(nodes.size()):
@@ -573,7 +581,7 @@ func test_view():
     view.tick(1.0 / 60)
     await process_frame
     check(f.overlay == "result" and f.result_model().stars.clear, "result with stars drawn")
-    check(view.press(center(f.result_buttons().map), 0) == "map", "map from the view")
+    check(view.press(center(f.result_buttons().home), 0) == "home" and view.press(f.layout("home_chapter").get_center(), 0) == "map", "map from the view (回据点, chapter card)")
     await process_frame
     await process_frame
     check(f.overlay == "map" and view.layer_log.size() == view.LAYERS.size(), "map drawn")

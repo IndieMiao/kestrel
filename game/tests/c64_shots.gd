@@ -96,7 +96,7 @@ func run():
     await shot("pause_panel")
     tap(f.ui.layout.panel_buttons.quit)
     tap(f.ui.layout.confirm_buttons.yes)
-    check(f.overlay == "result" and tap(f.ui.layout.result_home) == "home", "quit, then 回主页")
+    check(f.overlay == "result" and view.press(f.result_buttons().home.get_center(), 1) == "home", "quit, then 回主页")
     check(tap(f.ui.layout.home_settings) == "settings", "设置")
     check(tap(f.ui.layout.settings_buttons.control) == "control" and f.control == "finger", "操控 to 手指跟随")
     await shot("settings")

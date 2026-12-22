@@ -169,14 +169,15 @@ func test_layout():
         taps.append(BattleFlow.rect(a))
     for k in L.hero_slots:
         taps.append(BattleFlow.rect(L.hero_slots[k]))
-    for a in L.hero_gear:
+    for a in L.hero_bag:
         taps.append(BattleFlow.rect(a))
-    taps.append(BattleFlow.rect(L.hero_back))
+    taps.append(BattleFlow.rect(L.hero_ws))
     taps.append(BattleFlow.rect(L.hero_auto))
-    var row := BattleFlow.rect(L.hero_star_row)
-    check(SCREEN.encloses(row) and taps.all(func(r): return not r.intersects(row)), "star row inside, clear of the targets")
-    for k in ["hero_title", "hero_stats", "hero_detail", "hero_notice"]:
-        check(not row.intersects(BattleFlow.rect(L[k])), "star row clear of " + k)
+    # KES-C-79: the star row is a line of the overview block, clear of every target.
+    var row := BattleFlow.rect(L.hero_overview)
+    check(SCREEN.encloses(row) and taps.all(func(r): return not r.intersects(row)), "overview (star row) inside, clear of the targets")
+    for k in ["hero_detail", "hero_notice"]:
+        check(not row.intersects(BattleFlow.rect(L[k])), "overview clear of " + k)
 
 # ---- 4. probe ----
 
@@ -238,14 +239,25 @@ func test_probe():
         await frame(view)
         var items: Array = check_inside(view, "hero page %s" % id)
         var texts: Array = items.filter(func(b): return b.kind == "text").map(func(b): return b.s)
-        check(texts.has("5★ · 星级加成 伤害+12% · 生命+12%"), "%s: the star row is drawn" % id)
-        check(texts.count("5★") == f.hero_ids().size(), "%s: every tab shows its star (%d)" % [id, texts.count("5★")])
+        # KES-C-79: the star row is the star icon and "5 · 星级加成 伤害+12% · 生命+12%"; every tab
+        # shows its stars as icons; the five numbers are icon chips; spare copies per quality are
+        # quality-coloured squares with their counts.
         var hm: Dictionary = f.hero_model()
-        for line in [hm.star_line] + hm.stats_lines:
-            var at: Array = items.filter(func(b): return b.kind == "text" and b.s == line)
-            check(at.size() == 1 and int(at[0].k) >= 24, "%s: '%s' drawn at 24 px or more (%s)" % [id, line, at.map(func(b): return b.k)])
-        for q in ["白", "绿", "蓝", "紫", "金"]:
-            check(texts.has(q + "4") or texts.has(q + "3"), "%s: the %s count is drawn" % [id, q])
+        check(texts.has(hm.star_text) and hm.star_text == "5 · 星级加成 伤害+12% · 生命+12%", "%s: the star row is drawn" % id)
+        var stars: int = items.filter(func(b): return b.kind == "icon" and b.name == "icon_star").size()
+        check(stars >= 5 * f.hero_ids().size() + 1, "%s: every tab shows its five stars (%d star icons)" % [id, stars])
+        for c in hm.chips:
+            var at: Array = items.filter(func(b): return b.kind == "text" and b.s == c.text)
+            check(not at.is_empty() and at.all(func(b): return int(b.k) >= 24), "%s: '%s' drawn at 24 px or more" % [id, c.text])
+            check(items.any(func(b): return b.kind == "icon" and b.name == c.icon), "%s: the %s chip has its icon" % [id, c.icon])
+        var want := 0
+        for cd in hm.cards:
+            want += (cd.counts as Array).size()
+        var bag := BattleFlow.rect(f.ui.layout.hero_bag[0])
+        for cell in f.ui.layout.hero_bag:
+            bag = bag.merge(BattleFlow.rect(cell))
+        var drawn: int = items.filter(func(b): return b.kind == "text" and str(b.s).is_valid_int() and bag.has_point(b.rect.get_center())).size()
+        check(want > 0 and drawn == want, "%s: one count per quality with spare copies (%d / %d)" % [id, drawn, want])
         probed += 1
         f.back()
     root.remove_child(view)

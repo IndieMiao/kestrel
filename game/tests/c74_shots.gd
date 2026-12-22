@@ -4,7 +4,7 @@ extends SceneTree
 #   xvfb-run -a -s "-screen 0 720x1280x24" godot --path game --resolution 720x1280 \
 #     --script res://tests/c74_shots.gd -- <out dir>
 # Writes map_new (a new profile: chapter 1 with 1-1 open, chapter 2 下一轮开放), map_won
-# (1-1 .. 1-5 won with stars; chapter 2 tapped, nothing opens), grow (the growth screen at
+# (1-1 .. 1-5 won with stars; chapter 2 tapped, nothing opens), level (the level popup at
 # level 1: the new level price) and map_data_ch2 (the same ui.json with a test chapter 2 of
 # three stages added in the data only, 1-5 won: chapter 2 open and shown). PNG, 720x1280.
 # The profile lives in memory only.
@@ -58,16 +58,17 @@ func run():
     root.add_child(view)
     f = view.flow
     f.set_low_fx(false)
-    check(tap("home_map") == "map", "选关 from home")
+    check(tap("home_chapter") == "map", "选关 from home (the chapter card)")
     await shot("map_new")
-    tap("map_back")
+    tap("page_back")
     win_all()
-    check(tap("result_map") == "map" or view.press(f.layout("result_map_pair").get_center(), 1) == "map", "选关 from the 1-5 result")
+    f.open_home()
+    check(tap("home_chapter") == "map", "选关 after 1-1 .. 1-5")
     check(view.press(f.chapter_model()[1].rect.get_center(), 1) == "soon" and f.overlay == "map", "chapter 2 tab: nothing opens")
     await shot("map_won")
-    tap("map_back")
-    check(tap("result_grow") == "grow", "成长")
-    await shot("grow")
+    tap("page_back")
+    check(tap("home_level") == "level", "the level popup")
+    await shot("level")
     # A chapter 2 in the data only (same ui.json): the view gets a flow on that content.
     var d: Dictionary = Content.load_all()
     var names := {"c2_01": "试作一", "c2_02": "试作二", "c2_03": "试作三"}
@@ -82,8 +83,9 @@ func run():
     view.flow = BattleFlow.new(d, {}, "user://c74_shots_settings.cfg", "")
     f = view.flow
     win_all()
+    f.open_home()
     f.open_map()
-    check(view.press(f.chapter_model()[1].rect.get_center(), 1) == "chapter:1", "data chapter 2 opens")
+    check(f.map_chapter == 1 and f.chapter_model()[1].open, "data chapter 2 opens (出战 is 2-1)")
     await shot("map_data_ch2")
     check(view.art.warnings.is_empty(), "every piece of art loaded")
     print("C74_SHOTS failures=", failures)

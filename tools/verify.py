@@ -1,5 +1,5 @@
 """Offline design checks. Do not use this test oracle as a live reward service."""
-import hashlib, json, sys, unittest
+import hashlib, json, re, sys, unittest
 from pathlib import Path
 from math import isclose
 base=Path(__file__).resolve().parents[1]
@@ -10,9 +10,21 @@ roster=read('roster')
 # KES-C-74: stage play order from battle.json chapters (chapter after chapter).
 def stage_order(b):
     return [i for c in b.get('chapters',[{'stages':[x['id'] for x in b['stages']]}]) for i in c['stages']]
-# KES-C-74: the stage select's laid-out areas (stage nodes, chapter tabs).
+# KES-C-74: the stage select's laid-out areas (stage rows, chapter tabs).
 def map_rects(L):
     return [L['map_stages'],L['map_chapters']]
+# KES-C-74: rows of a chapter of n stages as battle_flow.map_node_rect lays them out (1st lowest).
+def stage_rects(L,n):
+    x,y,w,hh=L['map_stages']
+    gap=L['map_stage_gap']
+    h=min(L['map_stage_h'],(hh-gap*(n-1))/max(1,n))
+    return [[x,y+hh-(k+1)*h-k*gap,w,h] for k in range(n)]
+# KES-C-74: one tab per chapter across map_chapters (battle_flow.chapter_model).
+def chapter_rects(L,n):
+    x,y,w,h=L['map_chapters']
+    gap=L['map_chapter_gap']
+    tw=(w-gap*(n-1))/max(1,n)
+    return [[x+i*(tw+gap),y,tw,h] for i in range(n)]
 def pick(counts,roll):
     """Input is integer in [0,9999]. counts = (consecutive SR, consecutive non-UR)."""
     a,b=counts
@@ -525,33 +537,58 @@ class Validation(unittest.TestCase):
         L=u['layout']
         def inside(r):
             return r[0]>=0 and r[1]>=0 and r[2]>0 and r[3]>0 and r[0]+r[2]<=720 and r[1]+r[3]<=1280
-        rects=[L[k] for k in ('field','top_bar','bottom_bar','pause','next_wave','waves','hp','timer','panel','result_panel','result_retry','result_retry_pair','result_next',
-                              'result_map','result_map_pair','map_title','boss_bar',
-                              'result_team','prepare_faction','prepare_notice','prepare_back','prepare_start')]
-        rects+=map_rects(L)
-        # KES-C-74: stage nodes are laid out from the data: the tallest chapter fits at full
-        # height, chapter tabs sit between the title and the nodes, each tab at least 48 dp.
+        def overlap(a,b):
+            return a[0]<b[0]+b[2] and b[0]<a[0]+a[2] and a[1]<b[1]+b[3] and b[1]<a[1]+a[3]
+        def targets(name,taps,clear=()):
+            # Every target at least 48 dp (96 px), inside the screen, none overlapping; lines clear of them.
+            for r in taps:
+                self.assertTrue(inside(r) and r[2]>=96 and r[3]>=96,'%s targets at least 48 dp: %s'%(name,r))
+            for i in range(len(taps)):
+                for j in range(i+1,len(taps)):
+                    self.assertFalse(overlap(taps[i],taps[j]),'%s targets overlap: %s %s'%(name,taps[i],taps[j]))
+            for k in clear:
+                self.assertTrue(inside(L[k]),k)
+                for r in taps:
+                    self.assertFalse(overlap(L[k],r),'%s over a %s target'%(k,name))
+        rects=[L[k] for k in ('field','top_bar','bottom_bar','pause','next_wave','waves','hp','timer','panel','result_panel','result_main',
+                              'boss_bar','prepare_faction','prepare_notice','prepare_start','page_bar','page_back','page_title','page_side')]
+        rects+=map_rects(L)+list(L['result_sub'].values())
+        # KES-C-74: stage rows are laid out from the data (the tallest chapter fits at full
+        # height), the chapter tabs sit between the page header and the rows, each tab at least
+        # 48 dp wide and the C-79 chip height high.
         ms,mc=L['map_stages'],L['map_chapters']
         most=max(len(c['stages']) for c in ch)
         self.assertTrue(L['map_stage_h']>=96 and most*L['map_stage_h']+(most-1)*L['map_stage_gap']<=ms[3])
-        self.assertTrue(L['map_title'][1]+L['map_title'][3]<=mc[1] and mc[1]+mc[3]<=ms[1])
+        self.assertTrue(L['page_bar'][1]+L['page_bar'][3]<=mc[1] and mc[1]+mc[3]<=ms[1])
         self.assertGreaterEqual((mc[2]-L['map_chapter_gap']*(len(ch)-1))/len(ch),96); self.assertGreaterEqual(mc[3],96)
         rects+=list(L['panel_buttons'].values())+list(L['confirm_buttons'].values())+list(L['choice_cards'].values())
         rects+=list(L['prepare_slots'].values())+L['prepare_cards']
         self.assertEqual(set(L['prepare_slots']),{s['id'] for s in f['slots']})
         self.assertGreaterEqual(len(L['prepare_cards']),len(read('team')['selectable']))
-        for r in L['prepare_cards']+list(L['prepare_slots'].values())+[L['prepare_back'],L['prepare_start'],L['result_team']]:
-            self.assertTrue(r[2]>=96 and r[3]>=96,'prepare targets at least 48 dp: %s'%r)
-        def overlap(a,b):
-            return a[0]<b[0]+b[2] and b[0]<a[0]+a[2] and a[1]<b[1]+b[3] and b[1]<a[1]+a[3]
-        taps=L['prepare_cards']+list(L['prepare_slots'].values())+[L['prepare_back'],L['prepare_start']]
-        for i in range(len(taps)):
-            for j in range(i+1,len(taps)):
-                self.assertFalse(overlap(taps[i],taps[j]),'prepare targets overlap: %s %s'%(taps[i],taps[j]))
-        for k in ('result_retry','result_retry_pair','result_next','result_map','result_map_pair'):
-            self.assertFalse(overlap(L[k],L['result_team']),k)
+        # KES-C-79: every L1 / L2 page has the same header band: 返回 at the left, the title in the
+        # middle, the side button (记录, 重置) at the right end.
+        bar=L['page_bar']
+        self.assertEqual(bar[:3],[0,0,720])
+        for k in ('page_back','page_title','page_side'):
+            r=L[k]
+            self.assertTrue(r[1]>=bar[1] and r[1]+r[3]<=bar[1]+bar[3],'%s inside the header'%k)
+        head=[L['page_back'],L['page_side']]
+        targets('header',head)
+        self.assertFalse(overlap(L['page_title'],L['page_back']) or overlap(L['page_title'],L['page_side']))
+        below=lambda r:r[1]>=bar[1]+bar[3]
+        targets('prepare',L['prepare_cards']+list(L['prepare_slots'].values())+[L['prepare_start']]+head,('prepare_faction','prepare_notice'))
+        self.assertTrue(all(below(r) for r in L['prepare_cards']+list(L['prepare_slots'].values())),'prepare below the header')
+        # Result: one main button, then 重试 / 回据点 (left, right) or 回据点 alone (mid), inside the panel;
+        # the reward cells fit the panel above them.
         rp=L['result_panel']
-        self.assertTrue(rp[0]<=L['result_team'][0] and L['result_team'][0]+L['result_team'][2]<=rp[0]+rp[2] and rp[1]<=L['result_team'][1] and L['result_team'][1]+L['result_team'][3]<=rp[1]+rp[3],'换队 inside the result panel')
+        for r in [L['result_main']]+list(L['result_sub'].values()):
+            self.assertTrue(rp[0]<=r[0] and r[0]+r[2]<=rp[0]+rp[2] and rp[1]<=r[1] and r[1]+r[3]<=rp[1]+rp[3],'result button inside the panel: %s'%r)
+        self.assertEqual(set(L['result_sub']),{'left','right','mid'})
+        targets('result',[L['result_main'],L['result_sub']['left'],L['result_sub']['right']])
+        targets('result',[L['result_main'],L['result_sub']['mid']])
+        rc=L['result_cells']
+        self.assertTrue(rc['per_row']*rc['w']+(rc['per_row']-1)*rc['gap']<=rp[2]-66,'reward cells fit the panel')
+        self.assertLessEqual(rc['y']+rc['rows']*(rc['h']+rc['gap']),L['result_main'][1],'reward cells above the buttons')
         for r in rects:
             self.assertTrue(inside(r),r)
         field=L['field']
@@ -596,7 +633,7 @@ class Validation(unittest.TestCase):
         self.assertEqual(len(L['result_star_x']),3)
         self.assertEqual(t['star_hp'],'无人倒下'); self.assertIn('%d',t['star_time']); self.assertIn('%d',t['best'])
         for k in ('pause','resume','retry','quit','next_wave','victory','defeat','reward','gold','xp','first_clear','yes','no','next_stage','stage_label',
-                  'map','chapter_tab','chapter_soon','chapter_stars','star_clear','sfx_on','sfx_off'):
+                  'map','chapter_tab','chapter_soon','star_clear','sfx_on','sfx_off'):
             self.assertTrue(t[k],k)
         for k in b['wave_choice']['options']:
             self.assertTrue(t[k] and t[k+'_desc'],k)
@@ -631,75 +668,46 @@ class Validation(unittest.TestCase):
         for k in ('recovered','reset','newer','team','failed'):
             self.assertTrue(t['save_'+k],k)
         self.assertTrue(t['notice_ok'])
-        self.assertEqual(t['map_wallet'].count('%d'),4)
         np,ok=L['notice_panel'],L['notice_ok']
         self.assertTrue(inside(np) and ok[2]>=96 and ok[3]>=96,'notice button at least 48 dp')
         self.assertTrue(np[0]<=ok[0] and ok[0]+ok[2]<=np[0]+np[2] and np[1]<=ok[1] and ok[1]+ok[3]<=np[1]+np[3],'知道了 inside the notice panel')
-        self.assertTrue(inside(L['map_wallet']))
-        for r in map_rects(L):
-            self.assertTrue(r[1]+r[3]<=L['map_wallet'][1],'map wallet line below the stage nodes')
-        # K06b growth screen: one card per gear and (KES-C-34) per talent branch, (KES-C-60) one
-        # card per team slot, every target at least 48 dp and none overlapping; 成长 on the
-        # result panel beside 换队.
+        # KES-C-79 选关 (L1): the header, the chapter tab, one row per stage, 出战.
+        # KES-C-74: the rows of the tallest chapter and one tab per chapter instead of fixed rects.
+        nodes=stage_rects(L,max(len(c['stages']) for c in ch))
+        tabs=chapter_rects(L,len(ch))
+        targets('map',nodes+tabs+[L['map_go']]+head)
+        self.assertTrue(all(below(r) for r in nodes+tabs),'map below the header')
+        for k in ('go_stage','boss_tag','stage_need'):
+            self.assertTrue(t[k],k)
         p=read('progression')
-        self.assertEqual(len(L['grow_gear']),len(p['gear']))
-        self.assertEqual(len(L['grow_branches']),len(p['talent_tree']['wings']))
-        self.assertEqual(set(L['grow_heroes']),{s['id'] for s in f['slots']})
-        gtaps=L['grow_gear']+L['grow_branches']+list(L['grow_heroes'].values())+[L['grow_back'],L['grow_level'],L['grow_tree'],L['grow_ws']]
-        for r in gtaps+[L['result_grow']]:
-            self.assertTrue(inside(r) and r[2]>=96 and r[3]>=96,'growth targets at least 48 dp: %s'%r)
-        for i in range(len(gtaps)):
-            for j in range(i+1,len(gtaps)):
-                self.assertFalse(overlap(gtaps[i],gtaps[j]),'growth targets overlap: %s %s'%(gtaps[i],gtaps[j]))
-        for k in ('grow_title','grow_info','grow_stats','grow_detail','grow_notice'):
-            self.assertTrue(inside(L[k]),k)
-            for r in gtaps:
-                self.assertFalse(overlap(L[k],r),'%s over a growth target'%k)
-        for k in ('result_retry','result_retry_pair','result_next','result_map','result_map_pair','result_team'):
-            self.assertFalse(overlap(L[k],L['result_grow']),k)
-        self.assertTrue(rp[0]<=L['result_grow'][0] and L['result_grow'][0]+L['result_grow'][2]<=rp[0]+rp[2] and L['result_grow'][1]+L['result_grow'][3]<=rp[1]+rp[3],'成长 inside the result panel')
         for k in ('coins','scrap','xp','max_level','points','prereq','maxed','pair','badge','locked','not_owned','unknown','nothing',
                   'count','max_quality','merge_badge','keep_badge','none','equipped','worn','nothing_better'):
             self.assertTrue(t['grow_err_'+k],k)
-        # KES-C-60 hero page: a tab per selectable hero, the three slots, a card per gear, back and
-        # 一键换装, every target at least 48 dp and none overlapping, the lines clear of them.
         tm=read('team')
+        # KES-C-79 英雄 (L1, replaces the growth screen; KES-C-60 slots): a tab per selectable hero,
+        # the overview, the three slots, a bag cell per gear, the detail area with its one action,
+        # 工坊 and 一键换装.
         self.assertGreaterEqual(len(L['hero_tabs']),len(tm['selectable']))
         self.assertEqual(set(L['hero_slots']),set(p['slots']))
-        self.assertEqual(len(L['hero_gear']),len(p['gear']))
-        htaps=L['hero_tabs']+list(L['hero_slots'].values())+L['hero_gear']+[L['hero_back'],L['hero_auto']]
-        for r in htaps:
-            self.assertTrue(inside(r) and r[2]>=96 and r[3]>=96,'hero page targets at least 48 dp: %s'%r)
-        for i in range(len(htaps)):
-            for j in range(i+1,len(htaps)):
-                self.assertFalse(overlap(htaps[i],htaps[j]),'hero page targets overlap: %s %s'%(htaps[i],htaps[j]))
-        for k in ('hero_title','hero_star_row','hero_stats','hero_detail','hero_notice'):
-            self.assertTrue(inside(L[k]),k)
-            for r in htaps:
-                self.assertFalse(overlap(L[k],r),'%s over a hero page target'%k)
-        # KES-C-62: the star row (star, damage and max HP bonus) has its own line above the stats;
-        # free gear is counted per quality ("空闲 白2 蓝1").
-        self.assertFalse(overlap(L['hero_star_row'],L['hero_stats']),'star row clear of the stats line')
+        self.assertEqual(len(L['hero_bag']),len(p['gear']))
+        ha=L['hero_act']
+        self.assertTrue(L['hero_detail'][0]<=ha[0] and ha[0]+ha[2]<=L['hero_detail'][0]+L['hero_detail'][2]
+                        and L['hero_detail'][1]<=ha[1] and ha[1]+ha[3]<=L['hero_detail'][1]+L['hero_detail'][3],'the action sits in the detail area')
+        htaps=L['hero_tabs']+list(L['hero_slots'].values())+L['hero_bag']+[ha,L['hero_ws'],L['hero_auto']]+head
+        targets('hero page',htaps,('hero_overview','hero_bag_title','hero_notice'))
+        self.assertTrue(all(below(r) for r in L['hero_tabs']),'hero tabs below the header')
+        self.assertEqual(set(u['slot_icons']),set(p['slots']))
         self.assertEqual((t['hero_star_line'].count('%s'),t['hero_free_q'].count('%s'),t['hero_free_q'].count('%d')),(3,1,1))
-        self.assertTrue(t['hero_free_head'])
-        for k in ('hero_title','hero_free','hero_worn_by','hero_none','hero_auto','grow_hero_gear','hero_ok_equip','hero_ok_take',
-                  'hero_ok_unequip','hero_ok_auto','ws_ok_onto'):
+        for k in ('hero_free_head','hero_free','hero_worn_by','hero_none','hero_auto','hero_ok_equip','hero_ok_take',
+                  'hero_ok_unequip','hero_ok_auto','ws_ok_onto','bag','equip','unequip','craft','shard_full'):
             self.assertTrue(t[k],k)
-        self.assertEqual((t['hero_stats'].count('%d'),t['hero_stats_2'].count('%d'),t['hero_ok_take'].count('%s'),t['grow_hero_gear'].count('%d')),(3,1,3,2))
-        # C-33 workshop: one cell per normal template and quality (row-major), every target at
-        # least 48 dp and none overlapping; 工坊 on the growth screen.
+        self.assertEqual(t['hero_ok_take'].count('%s'),3)
+        # C-33 workshop (KES-C-79: the hero page's L2): one cell per normal template and quality
+        # (row-major), 拆解 and 合成 at the bottom, the header's 返回.
         normal=[g[0] for g in p['gear'] if g[2] in p['normal_slots']]
         self.assertEqual(len(L['ws_cells']),len(normal)*len(p['qualities']))
-        wtaps=L['ws_cells']+[L['ws_back'],L['ws_merge'],L['ws_dismantle']]
-        for r in wtaps:
-            self.assertTrue(inside(r) and r[2]>=96 and r[3]>=96,'workshop targets at least 48 dp: %s'%r)
-        for i in range(len(wtaps)):
-            for j in range(i+1,len(wtaps)):
-                self.assertFalse(overlap(wtaps[i],wtaps[j]),'workshop targets overlap: %s %s'%(wtaps[i],wtaps[j]))
-        for k in ('ws_title','ws_info','ws_detail','ws_notice'):
-            self.assertTrue(inside(L[k]),k)
-            for r in wtaps:
-                self.assertFalse(overlap(L[k],r),'%s over a workshop target'%k)
+        targets('workshop',L['ws_cells']+[L['ws_merge'],L['ws_dismantle']]+head,('ws_detail','ws_notice'))
+        self.assertTrue(all(below(r) for r in L['ws_cells']),'workshop below the header')
         for k in ('workshop','ws_info','ws_count','ws_merge','ws_merge_cost','ws_dismantle','ws_dismantle_gain','ws_next','ws_top','ws_pick',
                   'ws_ok_merge','ws_ok_dismantle','fx_extra'):
             self.assertTrue(t[k],k)
@@ -713,47 +721,56 @@ class Validation(unittest.TestCase):
             self.assertTrue(t['grow_ok_'+k],k)
         for s in p['slots']:
             self.assertTrue(t['slot_'+s],s)
-        for k in ('grow','grow_title','grow_info','grow_stats','grow_level_up','grow_level_max','grow_tree','grow_branch',
-                  'grow_branch_cap','grow_branch_nocap','drops','drop_new','drop_scrap','grow_tree_title','grow_tree_points'):
+        for k in ('drops','drop_new','drop_scrap'):
             self.assertTrue(t[k],k)
         # KES-C-52: a team wipe holds the result panel back briefly (real seconds, at most 3).
         self.assertTrue(isinstance(u['wipe_result_delay_sec'],(int,float)) and 0<=u['wipe_result_delay_sec']<=3)
-        # KES-C-48 home: one card per team slot, (KES-C-60) one gear box under each, 出战 and six
-        # menu buttons, every target at least 48 dp and none overlapping; 回主页 on the result
-        # panel beside 换队 and 成长; 返回 on the map; 设置 switches inside the pause-sized panel.
+        # KES-C-79 据点 (L0): the level badge, 设置, the chapter card, 编队, one card per team slot,
+        # 出战 and the five tabs (英雄, 天赋, 据点, 酒馆, 图鉴) along the bottom, in that order.
         self.assertEqual(set(L['home_heroes']),{s['id'] for s in f['slots']})
-        self.assertEqual(set(L['home_gear']),set(L['home_heroes']))
-        for k in L['home_gear']:
-            self.assertEqual((L['home_gear'][k][0],L['home_gear'][k][2]),(L['home_heroes'][k][0],L['home_heroes'][k][2]),'gear box under its hero '+k)
-        htaps=list(L['home_heroes'].values())+list(L['home_gear'].values())+[L['home_'+k] for k in ('go','map','team','grow','talent','tavern','settings')]
-        for r in htaps:
-            self.assertTrue(inside(r) and r[2]>=96 and r[3]>=96,'home targets at least 48 dp: %s'%r)
-        for i in range(len(htaps)):
-            for j in range(i+1,len(htaps)):
-                self.assertFalse(overlap(htaps[i],htaps[j]),'home targets overlap: %s %s'%(htaps[i],htaps[j]))
-        for k in ('home_title','home_wallet','home_team_title','home_gear_title','home_version'):
-            self.assertTrue(inside(L[k]),k)
-            for r in htaps:
-                self.assertFalse(overlap(L[k],r),'%s over a home target'%k)
-        rh=L['result_home']
-        self.assertTrue(rp[0]<=rh[0] and rh[0]+rh[2]<=rp[0]+rp[2] and rp[1]<=rh[1] and rh[1]+rh[3]<=rp[1]+rp[3] and rh[2]>=96 and rh[3]>=96,'回主页 inside the result panel')
-        for k in ('result_retry','result_retry_pair','result_next','result_map','result_map_pair','result_team','result_grow'):
-            self.assertFalse(overlap(L[k],rh),k)
-        mb=L['map_back']
-        self.assertTrue(inside(mb) and mb[2]>=96 and mb[3]>=96)
-        for r in map_rects(L)+[L['map_wallet'],L['map_tavern'],L['map_dev_tavern'],L['map_version']]:
-            self.assertFalse(overlap(r,mb),'map 返回 overlaps %s'%r)
-        self.assertEqual(set(L['settings_buttons']),{'control','lift','sfx','fx','back'})
+        self.assertEqual(u['tabs'],['hero','talent','home','tavern','codex'])
+        self.assertEqual(set(L['home_tabs']),set(u['tabs']))
+        self.assertEqual(set(u['tab_icons']),set(u['tabs']))
+        tabs=[L['home_tabs'][k] for k in u['tabs']]
+        self.assertTrue(all(a[0]+a[2]<=b2[0] and a[1]==b2[1] for a,b2 in zip(tabs,tabs[1:])),'tabs left to right in one row')
+        tb=L['home_tab_bar']
+        self.assertTrue(all(r[1]>=tb[1] and r[1]+r[3]<=tb[1]+tb[3] for r in tabs),'tabs inside the tab bar')
+        hm=list(L['home_heroes'].values())+[L['home_'+k] for k in ('level','settings','chapter','team','go')]
+        targets('home',hm+tabs,('home_team_title',))
+        for r in hm:
+            self.assertLessEqual(r[1]+r[3],tb[1],'home targets above the tab bar: %s'%r)
+        for r in L['home_chips']:
+            self.assertTrue(inside(r))
+            for r2 in hm:
+                self.assertFalse(overlap(r,r2),'resource chip over a home target')
+        for k in ('home_title','home_go','home_team','home_team_title','home_level','home_chapter','to_home','settings_title','close',
+                  'level_title','level_xp','level_effect','level_up','level_max','codex_empty'):
+            self.assertTrue(t[k],k)
+        for k in u['tabs']:
+            self.assertTrue(t['tab_'+k],k)
+        # L3 popups inside the pause-sized panel: 设置 (switches, dev pool, 关闭), the level popup.
+        pn=L['panel']
+        self.assertEqual(set(L['settings_buttons']),{'control','lift','sfx','fx','dev','back'})
         sb=list(L['settings_buttons'].values())
         for i,r in enumerate(sb):
             self.assertTrue(pn[0]<=r[0] and r[0]+r[2]<=pn[0]+pn[2] and pn[1]<=r[1] and r[1]+r[3]<=pn[1]+pn[3] and r[3]>=96,'设置 button inside the panel: %s'%r)
             for r2 in sb[i+1:]:
                 self.assertFalse(overlap(r,r2))
-        for k in ('home_title','home_go','home_map','home_team','home_grow','home_talent','home_tavern','home_settings','home_team_title',
-                  'home_gear_title','to_home','settings_title'):
-            self.assertTrue(t[k],k)
-        for k in ('home_level','home_coins','home_tickets'):
-            self.assertEqual(t[k].count('%d'),1,k)
+        lp=L['level_panel']
+        for k in ('level_up','level_close'):
+            r=L[k]
+            self.assertTrue(lp[0]<=r[0] and r[0]+r[2]<=lp[0]+lp[2] and lp[1]<=r[1] and r[1]+r[3]<=lp[1]+lp[3] and r[3]>=96,k)
+        self.assertFalse(overlap(L['level_up'],L['level_close']))
+        # Colour groups (docs/05): every colour a hex, one meaning per colour inside each group.
+        cg=u['colors']
+        self.assertEqual(set(cg)-{'note'},{'button','edge','bar','remind'})
+        for g in ('button','edge','bar','remind'):
+            vals=list(cg[g].values())
+            self.assertTrue(all(re.fullmatch('[0-9a-f]{6}',v) for v in vals),g)
+            self.assertEqual(len(set(vals)),len(vals),'%s: one colour per meaning'%g)
+        self.assertEqual(set(cg['button']),{'primary','secondary','normal','danger','off'})
+        self.assertEqual(set(cg['bar']),{'ally','enemy','xp','pity'})
+        self.assertEqual(set(cg['remind']),{'dot','new','trial'})
         # KES-C-77 talent tree screen (KES-C-73 plan A): one tap rect per cell (root and nodes), at
         # least 48 dp, none overlapping and none under the top lines, the 二选一 tags, the wing
         # labels, the description panel (its button inside) or the bottom buttons; every link
@@ -761,34 +778,36 @@ class Validation(unittest.TestCase):
         tree=p['talent_tree']
         nodes=L['tree_nodes']
         self.assertEqual(set(nodes),{t[0] for t in p['talents']}|{tree['root'][0]})
-        ttaps=list(nodes.values())+[L['tree_act'],L['tree_back'],L['tree_reset']]
+        # KES-C-79: 返回 and 重置 are the shared header's (page_back, page_side); the tree sits below it.
+        ttaps=list(nodes.values())+[L['tree_act']]+head
         for r in ttaps:
             self.assertTrue(inside(r) and r[2]>=88 and r[3]>=88,'tree targets at least 44 dp (KES-C-73: 88 px): %s'%r)
-        for r in [L['tree_act'],L['tree_back'],L['tree_reset']]:
+        for r in [L['tree_act']]+head:
             self.assertTrue(r[2]>=96 and r[3]>=96,'tree buttons at least 48 dp: %s'%r)
         for i in range(len(ttaps)):
             for j in range(i+1,len(ttaps)):
                 self.assertFalse(overlap(ttaps[i],ttaps[j]),'tree targets overlap: %s %s'%(ttaps[i],ttaps[j]))
         dp,act=L['tree_detail'],L['tree_act']
         self.assertTrue(dp[0]<=act[0] and act[0]+act[2]<=dp[0]+dp[2] and dp[1]<=act[1] and act[1]+act[3]<=dp[1]+dp[3],'the button inside the description panel')
-        labels=L['tree_pairs']+list(L['tree_wings'].values())+[L['tree_title'],L['tree_notice'],L['tree_points'],L['tree_free'],L['tree_bar']]
+        labels=L['tree_pairs']+list(L['tree_wings'].values())+[L['tree_notice'],L['tree_points'],L['tree_bar']]
+        self.assertTrue(all(below(r) for r in labels+list(nodes.values())),'the tree below the header')
         self.assertEqual(len(L['tree_pairs']),len(tree['pairs']))
         self.assertEqual(set(L['tree_wings']),{w[0] for w in tree['wings']})
         for k in labels+[dp]:
             self.assertTrue(inside(k),k)
-            for r in list(nodes.values())+[L['tree_back'],L['tree_reset']]:
+            for r in list(nodes.values())+head:
                 self.assertFalse(overlap(k,r),'%s over a tree target %s'%(k,r))
         for a,c in tree['links']:
             self.assertTrue(a in nodes and c in nodes,'link %s-%s drawn between two cells'%(a,c))
         for k in ('tree_title','tree_points','tree_free','tree_wing','tree_pair','tree_meta_root','tree_meta_ranks','tree_meta_one','tree_pair_with',
                   'tree_pair_locked','tree_btn_light','tree_btn_rank','tree_btn_full','tree_btn_short','tree_btn_dark','tree_btn_locked','tree_btn_root',
                   'tree_reset','tree_reset_free','tree_confirm','tree_confirm_note','tree_confirm_free','tree_redone','tree_redone_points',
-                  'tree_ok_unlock','tree_ok_rank','tree_ok_reset','tree_ok_reset_free','grow_err_maxed','grow_err_pair','grow_branch_cap','grow_branch_nocap')+tuple('tree_kind_'+k for k in ('root','stat','mech','cap','link')):
+                  'tree_ok_unlock','tree_ok_rank','tree_ok_reset','tree_ok_reset_free','grow_err_maxed','grow_err_pair')+tuple('tree_kind_'+k for k in ('root','stat','mech','cap','link')):
             self.assertTrue(t[k],k)
         self.assertEqual((t['tree_points'].count('%d'),t['tree_ok_unlock'].count('%'),t['tree_ok_rank'].count('%'),t['tree_ok_reset'].count('%d'),
             t['tree_confirm_note'].count('%d'),t['tree_pair_locked'].count('%s'),t['grow_err_pair'].count('%s'),t['grow_err_points'].count('%d')),(2,2,4,2,2,2,2,2))
         icons=u['talent_icons']
-        self.assertTrue(set(nodes)<=set(icons) and '_default' in icons and all(v.startswith('icon_') for v in icons.values()),'one icon per cell')
+        self.assertTrue(set(nodes)<=set(icons) and '_default' in icons and all(v in u['icon_concepts'].values() for k,v in icons.items() if k!='note'),'one icon per cell, from the icon table (KES-C-79)')
     def test_progression(self):
         # K06b: gear and talent effects are structured data dispatched by ID (docs/07), one
         # entry per gear / talent, with the numbers docs/03 gives.
@@ -1023,7 +1042,22 @@ class Validation(unittest.TestCase):
         icons=a['upgrade_icons']
         self.assertEqual(set(icons)-{'_default'},ups,'one icon per upgrade')
         for v in icons.values():
-            self.assertIn('ui.'+v,packs)
+            self.assertTrue('ui.'+v in packs or 'icons.'+v in packs,v)
+        # KES-C-79: one icon per concept: a battle upgrade's icon names what it improves, never the
+        # weapon slot (sword) or the star rating.
+        self.assertFalse({'icon_sword','icon_star'}&set(icons.values()))
+        u=read('ui')
+        for v in list(u['tab_icons'].values())+list(u['slot_icons'].values()):
+            self.assertTrue('ui.'+v in packs or 'icons.'+v in packs,v)
+        self.assertEqual(len(set(u['tab_icons'].values())),len(u['tab_icons']),'one icon per tab')
+        # The C-72 icon table: one icon per concept, every icon in a pack; tabs, slots and battle
+        # upgrades only use icons from it.
+        ic={k:v for k,v in u['icon_concepts'].items() if k!='note'}
+        self.assertGreaterEqual(len(ic),34)
+        self.assertEqual(len(set(ic.values())),len(ic),'one icon per concept')
+        for v in ic.values():
+            self.assertTrue('ui.'+v in packs or 'icons.'+v in packs,v)
+        self.assertTrue(set(u['tab_icons'].values())|set(u['slot_icons'].values())|set(icons.values())<=set(ic.values()))
     def test_impact(self):
         # KES-C-50 hit feel: data/impact.json (view only). Palette colours, whole art pixels,
         # bounded hitstop and shake, number sizes on the pixel font grid.
@@ -1330,37 +1364,37 @@ class Validation(unittest.TestCase):
         self.assertEqual(len(L['slots']),d['multi'])
         self.assertEqual(set(L['place']),{'lead','aid','later'})
         main=L['pool_tabs']+[L[k] for k in ('single','multi','records','trial','reset','back')]
-        screens=[main,[L['skip']],L['slots']+[L['ok']],list(L['place'].values()),[L['back']],list(L['confirm'].values())]
+        # KES-C-79: 返回 sits in the header on every tavern screen.
+        screens=[main,[L['skip'],L['back']],L['slots']+[L['ok'],L['back']],list(L['place'].values())+[L['back']],[L['back']],list(L['confirm'].values())]
         for taps in screens:
             for r in taps:
                 self.assertTrue(inside(r) and r[2]>=96 and r[3]>=96,'tavern target at least 48 dp: %s'%r)
             for i in range(len(taps)):
                 for j in range(i+1,len(taps)):
                     self.assertFalse(overlap(taps[i],taps[j]),'tavern targets overlap: %s %s'%(taps[i],taps[j]))
-        for k in ('title','badge','tickets','odds','worst','notice','card','detail','record_first','confirm_panel'):
+        for k in ('badge','notice','card','detail','record_first','confirm_panel'):
             self.assertTrue(inside(L[k]),k)
+        self.assertEqual(len(L['pity']),2)
+        shown=main+[L['badge'],L['notice']]+L['hero_rows']+L['pity']
+        for i in range(len(shown)):
+            self.assertTrue(inside(shown[i]))
+            for j in range(i+1,len(shown)):
+                self.assertFalse(overlap(shown[i],shown[j]),'dev tavern main screen overlaps: %s %s'%(shown[i],shown[j]))
         rows=L['record_first'][1]+L['record_first'][3]+(d['record_rows']-1)*L['record_step']
-        self.assertLessEqual(rows,L['back'][1],'record rows end above the back button')
+        self.assertTrue(L['record_first'][1]>=L['back'][1]+L['back'][3] and rows<=1280,'record rows between the header and the bottom')
         for k in ('title','tickets','version','single','multi','odds','worst','no_tickets','ticket_blue','ticket_gold','records',
+                  'single_btn','multi_btn','records_short','pity_ur','pity_ssr','stars_full',
                   'records_empty','records_count','record_line','kind_single','kind_multi','trial','reset','reset_confirm','yes','no','back','skip','ok',
                   'kind_new','kind_shards','kind_star_up','kind_universal','stars','stars_max','lead','aid','later',
                   'placed_lead','placed_aid','placed_same','placed_bad','save_failed','save_reset'):
             self.assertTrue(d['text'][k],k)
         u=read('ui')
         self.assertTrue(u['text']['tavern'] and u['text']['dev_tavern'] and u['text']['trial_result'])
-        mt=u['layout']['map_tavern']
-        md=u['layout']['map_dev_tavern']
-        for b in (mt,md):
-            self.assertTrue(inside(b) and b[2]>=96 and b[3]>=96)
-            for r in map_rects(u['layout'])+[u['layout']['map_wallet']]:
-                self.assertFalse(overlap(b,r),'map tavern button overlaps %s'%r)
-        self.assertFalse(overlap(mt,md),'formal tavern and dev pool buttons overlap')
-        # C-27: the map corner shows the build version from project.godot; it stays on screen
-        # and clear of the tavern button, the stage nodes and the wallet line.
-        mv=u['layout']['map_version']
-        self.assertTrue(inside(mv) and '%s' in u['text']['map_version'])
-        for r in map_rects(u['layout'])+[u['layout']['map_wallet'],mt,md]:
-            self.assertFalse(overlap(mv,r),'map version overlaps %s'%r)
+        # KES-C-79: the formal tavern is home's 酒馆 tab; the dev pool a button in 设置 (development
+        # builds), which also shows the build version (C-27, project.godot).
+        self.assertIn('tavern',u['layout']['home_tabs'])
+        self.assertTrue(inside(u['layout']['settings_buttons']['dev']) and u['text']['dev_pool'])
+        self.assertIn('%s',u['text']['map_version'])
         # No real money anywhere in the game text (docs/04: virtual test tickets only).
         money=('¥','￥','元','充值','购买','付费','支付','价格','人民币')
         for name in ('ui','dev_tavern','recruit'):
@@ -1409,20 +1443,24 @@ class Validation(unittest.TestCase):
         self.assertEqual(len(L['slots']),r['multi'])
         self.assertEqual(set(L['place']),{'lead','aid','later'})
         main=L['pool_tabs']+[L[k] for k in ('single','multi','records','back')]
-        screens=[main,[L['skip']],L['slots']+[L['ok']],list(L['place'].values()),[L['back']]]
+        screens=[main,[L['skip'],L['back']],L['slots']+[L['ok'],L['back']],list(L['place'].values())+[L['back']],[L['back']]]
         for taps in screens:
             for x in taps:
                 self.assertTrue(inside(x) and x[2]>=96 and x[3]>=96,'tavern target at least 48 dp: %s'%x)
             for i in range(len(taps)):
                 for j in range(i+1,len(taps)):
                     self.assertFalse(overlap(taps[i],taps[j]),'tavern targets overlap: %s %s'%(taps[i],taps[j]))
-        shown=main+[L[k] for k in ('title','tickets','odds','worst','notice')]+L['hero_rows']
+        # KES-C-79: the pool banner, a row per hero, the two pity bars, the notice line, 单抽 / 十连.
+        self.assertEqual(len(L['pity']),2)
+        shown=main+[L['notice']]+L['hero_rows']+L['pity']
         for i in range(len(shown)):
             self.assertTrue(inside(shown[i]))
             for j in range(i+1,len(shown)):
                 self.assertFalse(overlap(shown[i],shown[j]),'tavern main screen overlaps: %s %s'%(shown[i],shown[j]))
         rows=L['record_first'][1]+L['record_first'][3]+(r['record_rows']-1)*L['record_step']
-        self.assertLessEqual(rows,L['back'][1],'record rows end above the back button')
+        self.assertTrue(L['record_first'][1]>=L['back'][1]+L['back'][3] and rows<=1280,'record rows between the header and the bottom')
+        for k in ('single_btn','multi_btn','records_short','pity_ur','pity_ssr','stars_full'):
+            self.assertTrue(r['text'][k],k)
         self.assertEqual(r['text']['tickets'].count('%d'),len({x['ticket'] for x in pools}))
         for k in ('title','tickets','version','single','multi','odds','worst','no_tickets','ticket_'+p['ticket'],'records',
                   'records_empty','records_count','record_line','kind_single','kind_multi','back','skip','ok',

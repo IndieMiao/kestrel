@@ -78,7 +78,5 @@ func run():
     f.back()
     check(f.overlay == "home", "home")
     await shot("home")
-    f.open_grow()
-    await shot("grow")
     print("C60_SHOTS failures=", failures)
     quit(1 if failures else 0)

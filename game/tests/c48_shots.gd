@@ -68,30 +68,31 @@ func run():
     f.pause()
     f.quit()
     await shot("result_defeat")
-    check(tap("result_home") == "home", "回主页 on a defeat")
+    check(view.press(f.result_buttons().home.get_center(), 1) == "home", "回主页 on a defeat")
     tap("home_go")
     f.sim.goal_cfg.kills = 3
     play(7200)
     check(f.result_model().outcome == "victory", "1-1 won")
     await shot("result_victory")
-    check(tap("result_home") == "home", "回主页 on a victory")
+    check(view.press(f.result_buttons().home.get_center(), 1) == "home", "回主页 on a victory")
     # Put the first clear badge on, back home.
     # KES-C-60: the badge goes on the lead from its hero page.
-    check(tap("home_grow") == "grow" and f.open_hero("bruno") == "hero" and f.hero_gear_tap("twin") == "equip", "equip the first clear badge")
+    # KES-C-79: from 据点 (the growth screen is gone).
+    check(f.open_hero("bruno") == "hero" and f.hero_gear_tap("twin") == "equip", "equip the first clear badge")
     f.back()
-    tap("grow_back")
     check(f.overlay == "home" and f.home_model().go == "pine_02", "home: 出战 offers 1-2")
     await shot("home_after")
     tap("home_settings")
     await shot("settings")
     view.press(f.rect(f.ui.layout.settings_buttons.back).get_center(), 1)
-    for k in [["home_map", "map", "map_back"], ["home_team", "prepare", "prepare_back"], ["home_grow", "grow", "grow_back"],
-            ["home_talent", "tree", "tree_back"]]:
-        tap(k[0])
+    # KES-C-79: the entries are the chapter card, 编队 and the tabs; every page's 返回 is in its header.
+    for k in [[f.layout("home_chapter"), "map"], [f.layout("home_team"), "prepare"], [f.rect(f.ui.layout.home_tabs.hero), "grow"],
+            [f.rect(f.ui.layout.home_tabs.talent), "tree"]]:
+        view.press(k[0].get_center(), 1)
         await shot(k[1])
-        tap(k[2])
+        tap("page_back")
         check(f.overlay == "home", k[1] + " back home")
-    tap("home_tavern")
+    view.press(f.rect(f.ui.layout.home_tabs.tavern).get_center(), 1)
     await shot("tavern")
     check(view.art.warnings.is_empty() and view.sprites.warnings.is_empty(), "every piece of art loaded")
     print("C48_SHOTS failures=", failures)

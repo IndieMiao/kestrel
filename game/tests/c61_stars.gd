@@ -232,10 +232,12 @@ func test_profile():
     var hp := BattleSim.hero_max_hp(data, team_ids(f), {}, {"level": 5, "stars": {"bruno": 4}})
     for id in hp:
         want += int(hp[id])
-    f.open_grow()
-    var gm: Dictionary = f.grow_model()
-    check(str(gm.stats).begins_with("生命 %d " % want), "growth 生命 counts stars and level: %s (want %d)" % [gm.stats, want])
-    check(str(gm.stats).contains("生命×1.12"), "growth stats name the level HP factor: " + str(gm.stats))
+    # KES-C-79: the growth screen is gone; the team total is still the flow's, the level popup
+    # names the level's HP factor.
+    var lo2: Dictionary = Progression.loadout(f.profile, data)
+    var mods: Dictionary = Progression.battle_mods(lo2.gear, lo2.talents, f.roster.team, data)
+    check(f.team_max_hp(mods) == want, "team 生命 counts stars and level: %d (want %d)" % [f.team_max_hp(mods), want])
+    check(str(f.level_model().effect).contains("生命 ×1.12"), "the level popup names the level HP factor: " + str(f.level_model().effect))
 
 func team_ids(f) -> Array:
     var out: Array = []
@@ -265,6 +267,7 @@ func test_screens():
     f.profile.heroes.owned["bruno"] = {"stars": 3, "shards": 0}
     Slots.open_all(f)
     f.quit()
+    f.open_home()
     f.open_prepare()
     check(f.overlay == "prepare", "formation screen open")
     var cards: Array = f.prepare_model().cards
@@ -290,9 +293,14 @@ func test_screens():
     var rows: Array = f.result_model().get("star_row", [])
     check(rows.size() == 3 and rows[0].hero == "bruno" and rows[0].star == 3 and rows[0].damage == 6 and rows[0].hp == 6
         and rows[1].star == 1 and rows[1].damage == 0, "result carries each fielded hero's star bonus %s" % [rows])
+    # KES-C-79: the result no longer draws the star row (it is on the hero page).
     texts = await texts_on(view)
-    check(texts.has("星级加成") and texts.has("3★+6%") and texts.has("1★+0%"),
-        "result shows 星级加成 3★+6%% %s" % [texts.filter(func(t): return t.contains("★"))])
+    check(not texts.has("星级加成") and not texts.has("3★+6%"), "the result leaves the star bonus to the hero page")
+    f.open_home()
+    f.open_hero("bruno")
+    texts = await texts_on(view)
+    check(texts.has("3 · 星级加成 伤害+6% · 生命+6%"), "the hero page shows Bruno's 3 stars and his bonus %s" % [texts.filter(func(t): return t.contains("星级"))])
+    f.back()
     # Every hero at 5 stars (the longest texts): still 24 px and inside the card / the panel.
     for id in ["bruno", "penny", "nick", "astra"]:
         f.profile.heroes.owned[id] = {"stars": 5, "shards": 0}
@@ -300,6 +308,7 @@ func test_screens():
     f._apply_profile()
     f.new_run("pine_01")
     f.quit()
+    f.open_home()
     f.open_prepare()
     await texts_on(view)
     var bonus: Array = view.ui_boxes.slice(view.ui_overlay_from).filter(func(b): return str(b.get("s", "")) == "伤害+12% 生命+12%")
@@ -317,10 +326,14 @@ func test_screens():
             f.sim.set_goal(f.sim.mobs[0].p)
         f.advance(1.0 / 60.0)
         guard += 1
-    await texts_on(view)
-    var row: Array = view.ui_boxes.slice(view.ui_overlay_from).filter(func(b): return str(b.get("s", "")) in ["星级加成", "5★+12%"])
-    check(row.size() == 4 and row.all(func(b): return b.rect.size.y >= 24.0 and b.rect.position.x >= 88.0 and b.rect.end.x <= 632.0),
-        "5★ result row at 24 px inside the panel %s" % [row.map(func(b): return b.rect)])
+    f.open_home()
+    for id in f.hero_ids():
+        f.open_hero(id)
+        await texts_on(view)
+        var row: Array = view.ui_boxes.slice(view.ui_overlay_from).filter(func(b): return str(b.get("s", "")) == "5 · 星级加成 伤害+12% · 生命+12%")
+        check(row.size() == 1 and row[0].rect.size.y >= 24.0 and row[0].rect.position.x >= 44.0 and row[0].rect.end.x <= 676.0,
+            "5★ star row of %s at 24 px inside the overview %s" % [id, row.map(func(b): return b.rect)])
+        f.back()
     view.queue_free()
 
 # ---- 6. five stages ----

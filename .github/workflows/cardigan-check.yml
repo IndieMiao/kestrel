@@ -99,6 +99,8 @@ jobs:
           python3 tools/test_elevenlabs.py
           python3 tools/test_sfx_mix.py
           python3 tools/test_status_union.py
+          python3 tools/test_ui_icons.py
+          python3 tools/ui_icons.py check
           python3 tools/test_engine_tests.py
           python3 tools/elevenlabs.py install --check
           # KES-C-81: every engine test in game/tests, the same list as tools/check.py (tools/engine_tests.py).

@@ -1,0 +1,190 @@
+{
+ "schema": 1,
+ "kind": "kestrel.pixel_pack",
+ "group": "icons",
+ "card": "KES-C-79",
+ "source": "tools/ui_icons.py (procedural placeholder, no provider)",
+ "display_scale": 3,
+ "items": {
+  "icon_armor": {
+   "file": "icon_armor.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "a1e3eb14cd9dbce7da7d7d3860c6c4c0af51a2495ae573f5b1683befcd5b1721"
+  },
+  "icon_attack": {
+   "file": "icon_attack.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "771e02bfc62773a0710fa9b953613ed054635550fafecaa6981cd101d85a5b3a"
+  },
+  "icon_back": {
+   "file": "icon_back.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "26138f1ea00bec78a82c1c72086dffbf3d67c311a093f7a2379d8ce31ebcc717"
+  },
+  "icon_badge": {
+   "file": "icon_badge.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "e57410b76a32242295e3aaa15f036cd728f912c4f077bc91ddec052e7848d99a"
+  },
+  "icon_check": {
+   "file": "icon_check.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "bb1cdad2e16baa44f1c0b12afa4562e57b81e74ad4377868aaa9340a8fb566a1"
+  },
+  "icon_codex": {
+   "file": "icon_codex.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "9763b3c36e8b643f137c108566a584259ca01d7f455b79fd19ce40d9b66ec1e2"
+  },
+  "icon_cooldown": {
+   "file": "icon_cooldown.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "4db6665672421267eaa375279125ae917f57477048778b36002d4e6f554bc9ec"
+  },
+  "icon_crown": {
+   "file": "icon_crown.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "ca2b3daa55e261e364f38ee3815d65577c4eda847ad8b26aef781be6f53ee21c"
+  },
+  "icon_fort": {
+   "file": "icon_fort.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "a87fc6a37632fe38d650e310ae25bb34502f6767c0f535d447b7c00ae5a3e473"
+  },
+  "icon_hero": {
+   "file": "icon_hero.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "98294ea37dbcafcee46cf1958bddeaedb3553188272b634b7ba022792f811e31"
+  },
+  "icon_radius": {
+   "file": "icon_radius.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "ceecf309e75c6751d090000912ef3da10dda6e59197c20fa2e87adef12e22df6"
+  },
+  "icon_retry": {
+   "file": "icon_retry.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "a3903a210c9cb29229684b05e3237824430c3f9de2b56e978765dac1dcc2cbec"
+  },
+  "icon_scrap": {
+   "file": "icon_scrap.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "e072ccab0f50f8a73453bac1e361173ce029c875a0077ae6bcfa11afac120ad9"
+  },
+  "icon_settings": {
+   "file": "icon_settings.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "02b22578894ddcecbf013cdaf8cc58389afd531aa70b9a96dc61425249464a3a"
+  },
+  "icon_shard": {
+   "file": "icon_shard.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "d17b831e67b038fdf05332f16b12b0a4e806d8ae17ef7774817462fe8b807d09"
+  },
+  "icon_speed": {
+   "file": "icon_speed.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "adaf76a28c486286b2560554a02f3f3dc852b117ef21f04a5bd0c4d81bdb8cff"
+  },
+  "icon_stage": {
+   "file": "icon_stage.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "e18b6c83e0f7f033a37d82e23b69f4512ca943b02fbc0061c0b5185868afa56b"
+  },
+  "icon_talent_point": {
+   "file": "icon_talent_point.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "fb5d24471b62b7173f092034bfd60cc0e7f239fc389ae250f69d1a570576edf7"
+  },
+  "icon_team": {
+   "file": "icon_team.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "5a769426c8ebe4ec7c00d32d0c7ffc1369e906540b67c18f434dc789c47fefdb"
+  },
+  "icon_wave": {
+   "file": "icon_wave.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "68bd9d6839e23f15642e446455826a250d117db2c4c5d3265a9c4bb529b5d6fe"
+  }
+ }
+}
