@@ -189,8 +189,9 @@ func test_migration():
         var b: Dictionary = m.body
         check(m.ok and m.from == 5 and b.schema == Profile.SCHEMA and b.team_slots == c[1] and b.team == c[2],
             "5 -> 6 with %s won: %d slots, team %s (got %s %s)" % [c[0], c[1], c[2], b.get("team_slots"), b.get("team")])
-        # KES-C-60 (schema 7): the old slots go onto the lead, the stock stays as it was.
-        check(b.heroes == v5.heroes and b.gear.stock == v5.gear.stock and b.gear.worn.bruno.weapon == {"id": "edge", "q": 1} and b.wallet == v5.wallet and b.talents == v5.talents
+        # KES-C-60 (schema 7): the old slots go onto the lead, the stock stays as it was; KES-C-77
+        # (schema 8): the old tree is kept aside (talents_v7), its refund points stay.
+        check(b.heroes == v5.heroes and b.gear.stock == v5.gear.stock and b.gear.worn.bruno.weapon == {"id": "edge", "q": 1} and b.wallet == v5.wallet and b.talents_v7 == v5.talents
             and b.talent_refund == v5.talent_refund and b.tavern == v5.tavern and b.level == 4 and b.xp == 55 and b.stages == v5.stages,
             "5 -> 6 keeps heroes, gear, coins, tickets, talents, the tavern and the stages")
         check(Profile.check(b) == "", "migrated body passes the check")
@@ -219,7 +220,7 @@ func test_migration():
     check(f.save_notice == "" and f.profile.schema == Profile.SCHEMA and f.profile.rev == 22 and f.profile.team_slots == 2, "the game opens the old file (rev 22, 2 slots)")
     check(f.roster.team == team("bruno", "penny") and f.sim.heroes.size() == 2, "first battle fields the fitted team")
     check(f.coins() == 777 and f.tickets() == 21 and f.profile.heroes.owned.has("astra") and f.profile.gear.stock.edge == [0, 2, 0, 0, 0]
-        and f.profile.talents == v5.talents, "coins, tickets, heroes, gear and talents kept")
+        and f.profile.talents_v7 == v5.talents, "coins, tickets, heroes, gear and the old talents kept")
     check(FileAccess.get_file_as_string(dir.path_join("profile.schema5")) == raw, "original schema 5 file kept once")
     check(f.campaign.cleared("pine_03") and f.campaign.unlocked("pine_04"), "the map keeps the won stages")
     # Winning 1-4 in that game opens the third slot.

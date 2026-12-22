@@ -102,7 +102,7 @@ class Validation(unittest.TestCase):
     def test_stages(self):
         b=read('battle')
         p=read('progression')
-        self.assertEqual((len(b['stages']),len(p['gear']),len(p['talents'])),(5,7,18))
+        self.assertEqual((len(b['stages']),len(p['gear']),len(p['talents'])),(5,7,24))
         # KES-C-30 field stages: static enemies kept at a density, kill or boss goal; KES-C-39
         # five stages; KES-C-45 slower pace: limits 60/65/110/80/125 s (were 45/50/90/65/100);
         # KES-C-47: 1-2 is played by Bruno alone, 70 s for 40 kills.
@@ -597,7 +597,7 @@ class Validation(unittest.TestCase):
         # result panel beside 换队.
         p=read('progression')
         self.assertEqual(len(L['grow_gear']),len(p['gear']))
-        self.assertEqual(len(L['grow_branches']),len(p['talent_tree']['branches']))
+        self.assertEqual(len(L['grow_branches']),len(p['talent_tree']['wings']))
         self.assertEqual(set(L['grow_heroes']),{s['id'] for s in f['slots']})
         gtaps=L['grow_gear']+L['grow_branches']+list(L['grow_heroes'].values())+[L['grow_back'],L['grow_level'],L['grow_tree'],L['grow_ws']]
         for r in gtaps+[L['result_grow']]:
@@ -612,7 +612,7 @@ class Validation(unittest.TestCase):
         for k in ('result_retry','result_retry_pair','result_next','result_map','result_map_pair','result_team'):
             self.assertFalse(overlap(L[k],L['result_grow']),k)
         self.assertTrue(rp[0]<=L['result_grow'][0] and L['result_grow'][0]+L['result_grow'][2]<=rp[0]+rp[2] and L['result_grow'][1]+L['result_grow'][3]<=rp[1]+rp[3],'成长 inside the result panel')
-        for k in ('coins','scrap','xp','max_level','points','prereq','lit','badge','locked','not_owned','unknown','nothing',
+        for k in ('coins','scrap','xp','max_level','points','prereq','maxed','pair','badge','locked','not_owned','unknown','nothing',
                   'count','max_quality','merge_badge','keep_badge','none','equipped','worn','nothing_better'):
             self.assertTrue(t['grow_err_'+k],k)
         # KES-C-60 hero page: a tab per selectable hero, the three slots, a card per gear, back and
@@ -668,7 +668,7 @@ class Validation(unittest.TestCase):
         for s in p['slots']:
             self.assertTrue(t['slot_'+s],s)
         for k in ('grow','grow_title','grow_info','grow_stats','grow_level_up','grow_level_max','grow_tree','grow_branch',
-                  'grow_branch_next','grow_branch_full','drops','drop_new','drop_scrap','grow_tree_title','grow_tree_points'):
+                  'grow_branch_cap','grow_branch_nocap','drops','drop_new','drop_scrap','grow_tree_title','grow_tree_points'):
             self.assertTrue(t[k],k)
         # KES-C-52: a team wipe holds the result panel back briefly (real seconds, at most 3).
         self.assertTrue(isinstance(u['wipe_result_delay_sec'],(int,float)) and 0<=u['wipe_result_delay_sec']<=3)
@@ -708,32 +708,41 @@ class Validation(unittest.TestCase):
             self.assertTrue(t[k],k)
         for k in ('home_level','home_coins','home_tickets'):
             self.assertEqual(t[k].count('%d'),1,k)
-        # KES-C-34 talent tree screen: one node per talent, branch by branch in columns (six rows
-        # each, top to bottom), heads above, every target at least 48 dp, none overlapping,
-        # each column's nodes stacked with a gap for the link.
+        # KES-C-77 talent tree screen (KES-C-73 plan A): one tap rect per cell (root and nodes), at
+        # least 48 dp, none overlapping and none under the top lines, the 二选一 tags, the wing
+        # labels, the description panel (its button inside) or the bottom buttons; every link
+        # drawn between two cells that have a rect.
         tree=p['talent_tree']
         nodes=L['tree_nodes']
-        self.assertEqual(len(nodes),len(p['talents']))
-        self.assertEqual(len(L['tree_heads']),len(tree['branches']))
-        ttaps=nodes+[L['tree_back'],L['tree_reset']]
+        self.assertEqual(set(nodes),{t[0] for t in p['talents']}|{tree['root'][0]})
+        ttaps=list(nodes.values())+[L['tree_act'],L['tree_back'],L['tree_reset']]
         for r in ttaps:
-            self.assertTrue(inside(r) and r[2]>=96 and r[3]>=96,'tree targets at least 48 dp: %s'%r)
+            self.assertTrue(inside(r) and r[2]>=88 and r[3]>=88,'tree targets at least 44 dp (KES-C-73: 88 px): %s'%r)
+        for r in [L['tree_act'],L['tree_back'],L['tree_reset']]:
+            self.assertTrue(r[2]>=96 and r[3]>=96,'tree buttons at least 48 dp: %s'%r)
         for i in range(len(ttaps)):
             for j in range(i+1,len(ttaps)):
                 self.assertFalse(overlap(ttaps[i],ttaps[j]),'tree targets overlap: %s %s'%(ttaps[i],ttaps[j]))
-        for b,(bid,name,ids) in enumerate(tree['branches']):
-            col=nodes[b*len(ids):(b+1)*len(ids)]
-            self.assertTrue(all(r[0]==col[0][0] for r in col),'%s nodes in one column'%bid)
-            self.assertTrue(all(col[k][1]+col[k][3]<col[k+1][1] for k in range(len(col)-1)),'%s nodes top to bottom with a gap'%bid)
-            self.assertEqual(L['tree_heads'][b][0],col[0][0])
-            self.assertLessEqual(L['tree_heads'][b][1]+L['tree_heads'][b][3],col[0][1])
-        for k in ('tree_title','tree_info','tree_detail','tree_notice'):
-            self.assertTrue(inside(L[k]),k)
-            for r in ttaps+L['tree_heads']:
-                self.assertFalse(overlap(L[k],r),'%s over a tree target'%k)
-        for k in ('tree_title','tree_info','tree_cost','tree_lit','tree_need','tree_cap','tree_reset','tree_ok_unlock','tree_ok_reset'):
+        dp,act=L['tree_detail'],L['tree_act']
+        self.assertTrue(dp[0]<=act[0] and act[0]+act[2]<=dp[0]+dp[2] and dp[1]<=act[1] and act[1]+act[3]<=dp[1]+dp[3],'the button inside the description panel')
+        labels=L['tree_pairs']+list(L['tree_wings'].values())+[L['tree_title'],L['tree_notice'],L['tree_points'],L['tree_free'],L['tree_bar']]
+        self.assertEqual(len(L['tree_pairs']),len(tree['pairs']))
+        self.assertEqual(set(L['tree_wings']),{w[0] for w in tree['wings']})
+        for k in labels+[dp]:
+            self.assertTrue(inside(k),k)
+            for r in list(nodes.values())+[L['tree_back'],L['tree_reset']]:
+                self.assertFalse(overlap(k,r),'%s over a tree target %s'%(k,r))
+        for a,c in tree['links']:
+            self.assertTrue(a in nodes and c in nodes,'link %s-%s drawn between two cells'%(a,c))
+        for k in ('tree_title','tree_points','tree_free','tree_wing','tree_pair','tree_meta_root','tree_meta_ranks','tree_meta_one','tree_pair_with',
+                  'tree_pair_locked','tree_btn_light','tree_btn_rank','tree_btn_full','tree_btn_short','tree_btn_dark','tree_btn_locked','tree_btn_root',
+                  'tree_reset','tree_reset_free','tree_confirm','tree_confirm_note','tree_confirm_free','tree_redone','tree_redone_points',
+                  'tree_ok_unlock','tree_ok_rank','tree_ok_reset','tree_ok_reset_free','grow_err_maxed','grow_err_pair','grow_branch_cap','grow_branch_nocap')+tuple('tree_kind_'+k for k in ('root','stat','mech','cap','link')):
             self.assertTrue(t[k],k)
-        self.assertEqual((t['tree_info'].count('%d'),t['tree_ok_unlock'].count('%'),t['tree_ok_reset'].count('%d'),t['grow_err_points'].count('%d')),(4,2,2,2))
+        self.assertEqual((t['tree_points'].count('%d'),t['tree_ok_unlock'].count('%'),t['tree_ok_rank'].count('%'),t['tree_ok_reset'].count('%d'),
+            t['tree_confirm_note'].count('%d'),t['tree_pair_locked'].count('%s'),t['grow_err_pair'].count('%s'),t['grow_err_points'].count('%d')),(2,2,4,2,2,2,2,2))
+        icons=u['talent_icons']
+        self.assertTrue(set(nodes)<=set(icons) and '_default' in icons and all(v.startswith('icon_') for v in icons.values()),'one icon per cell')
     def test_progression(self):
         # K06b: gear and talent effects are structured data dispatched by ID (docs/07), one
         # entry per gear / talent, with the numbers docs/03 gives.
@@ -746,7 +755,7 @@ class Validation(unittest.TestCase):
         self.assertEqual(p['slots'],['weapon','armor','badge'])
         self.assertEqual(set(gear),set(p['gear_fx']))
         self.assertEqual([t[0] for t in p['talents']],list(p['talent_fx']))
-        self.assertEqual(len(p['talents']),18)
+        self.assertEqual(len(p['talents']),24)
         normal=[g[0] for g in p['gear'] if g[2] in p['normal_slots']]
         self.assertEqual(normal,['edge','spring','plate','boots'])
         badges=[g[0] for g in p['gear'] if g[2]=='badge']
@@ -799,39 +808,78 @@ class Validation(unittest.TestCase):
         s1=next(x for x in b['stages'] if x['id']=='pine_01')
         self.assertAlmostEqual(len(s1['field']['milestones'])*p['gear_drop_per_wave']+p['win_random_gear'],3.35)
     def test_talent_tree(self):
-        # KES-C-34: three branches of six nodes, every talent in exactly one, the nine K06b
-        # talents all kept; each node's effect is structured data with the numbers docs/03
-        # gives; the sixth node of a branch is its capstone; costs per tier, points from the
-        # team level, migration and reset rules.
+        # KES-C-77 (KES-C-73 plan A 三翼星盘): the root and 24 nodes, three wings of seven (entry
+        # stat with three ranks, two side stats with two, two mechanics, a pair of capstones)
+        # and three link nodes between two wings; stats 1 point a rank, mechanics and links 2,
+        # capstones 3: 57 in all, 48 at most (one capstone of each pair). Each node's effect is
+        # structured data with the design's numbers; points from the team level, migration
+        # refund, reset price and one free reset after the schema 8 migration.
         p=read('progression')
         tree=p['talent_tree']
         ids=[t[0] for t in p['talents']]
-        self.assertTrue(all(len(t)==3 and t[1] and t[2] for t in p['talents']))
-        self.assertEqual([b[0] for b in tree['branches']],['offense','defense','craft'])
-        self.assertEqual([b[1] for b in tree['branches']],['进攻','守备','技艺'])
-        nodes=[n for b in tree['branches'] for n in b[2]]
-        self.assertTrue(all(len(b[2])==6 for b in tree['branches']))
-        self.assertEqual(sorted(nodes),sorted(ids),'every talent is one tree node')
-        self.assertEqual(len(set(nodes)),18)
-        self.assertEqual(nodes,ids,'talents listed branch by branch, as the screen lays them out')
-        self.assertTrue({'strike','cast','sunder','vigor','march','rescue','purse','forge','scout'}<=set(nodes),'the nine K06b talents are in the tree')
-        self.assertEqual([b[2][-1] for b in tree['branches']],['overkill','thorns','skirmish'])
-        self.assertTrue(all(t[2].startswith('大天赋') for t in p['talents'] if t[0] in ('overkill','thorns','skirmish')))
-        self.assertEqual(tree['costs'],[1,1,1,2,2,3])
-        self.assertEqual((tree['points_start'],tree['points_per_level'],tree['migrate_points_per_rank'],tree['reset_coins']),(1,1,1,60))
-        # Level 20 gives 20 points, the whole tree costs 30: two branches at most.
-        self.assertLess(tree['points_start']+tree['points_per_level']*(p['max_level']-1),sum(tree['costs'])*len(tree['branches']))
+        self.assertTrue(all(len(t)==4 and t[1] and t[2] for t in p['talents']))
+        self.assertEqual(len(ids),24); self.assertEqual(len(set(ids)),24)
+        self.assertEqual(sorted(tree['nodes']),sorted(ids),'every talent is one tree node')
+        root=tree['root'][0]
+        self.assertEqual(tree['root'][:2],['banner','远征旗'])
+        self.assertEqual([w[0] for w in tree['wings']],['offense','defense','mobility'])
+        self.assertEqual([w[1] for w in tree['wings']],['进攻','守备','机动'])
+        kinds={'stat':(1,(2,3)),'mech':(2,(1,)),'cap':(3,(1,)),'link':(2,(1,))}
+        for id,(wing,kind,ranks,cost) in tree['nodes'].items():
+            self.assertIn(kind,kinds,id)
+            self.assertEqual(cost,kinds[kind][0],id); self.assertIn(ranks,kinds[kind][1],id)
+            self.assertEqual(wing=='',kind=='link',id)
+            self.assertEqual(bool(p['talents'][ids.index(id)][3]),ranks>1,'%s: a full-rank line exactly for ranked nodes'%id)
+        for w,_ in tree['wings']:
+            ks=sorted(tree['nodes'][i][1] for i in ids if tree['nodes'][i][0]==w)
+            self.assertEqual(ks,['cap','cap','mech','mech','stat','stat','stat'],w)
+            self.assertEqual(sorted(tree['nodes'][i][2] for i in ids if tree['nodes'][i][0]==w and tree['nodes'][i][1]=='stat'),[2,2,3],w)
+        total=sum(n[2]*n[3] for n in tree['nodes'].values())
+        self.assertEqual(total,57)
+        self.assertEqual(len(tree['pairs']),3)
+        for a,c in tree['pairs']:
+            self.assertTrue(tree['nodes'][a][1]=='cap' and tree['nodes'][c][1]=='cap' and tree['nodes'][a][0]==tree['nodes'][c][0],'pair %s %s'%(a,c))
+        self.assertEqual(total-sum(tree['nodes'][a][3] for a,_ in tree['pairs']),48)
+        cells=set(ids)|{root}
+        nb={c:set() for c in cells}
+        for a,c in tree['links']:
+            self.assertTrue(a in cells and c in cells and a!=c,(a,c))
+            nb[a].add(c); nb[c].add(a)
+        self.assertEqual(len(tree['links']),27); self.assertEqual(len({frozenset(l) for l in tree['links']}),27,'no link twice')
+        self.assertEqual(nb[root],{'strike','vigor','march'})
+        for id in ids:
+            if tree['nodes'][id][1]=='link':
+                self.assertEqual(len({tree['nodes'][x][0] for x in nb[id]}),2,'%s joins two wings'%id)
+            if tree['nodes'][id][1]=='cap':
+                self.assertEqual([tree['nodes'][x][1] for x in nb[id]],['mech'],'%s sits behind one mechanic'%id)
+        # Every cell reachable from the root; level 20 gives fewer points than half the tree.
+        seen,todo={root},[root]
+        while todo:
+            for x in nb[todo.pop()]:
+                if x not in seen:
+                    seen.add(x); todo.append(x)
+        self.assertEqual(seen,cells)
+        self.assertEqual((tree['points_start'],tree['points_per_level'],tree['migrate_points_per_rank'],tree['reset_coins'],tree['free_resets']),(1,1,1,60,1))
+        self.assertLess(tree['points_start']+tree['points_per_level']*(p['max_level']-1),total/2)
         self.assertEqual(p['talent_fx'],{
-            'strike':{'normal_add':0.10},'cast':{'skill_add':0.10},'sunder':{'break_sec':0.8},'haste':{'interval_mult':0.9},
-            'focus':{'lead_cd_mult':0.88},'overkill':{'kill_blast':{'radius':150,'damage':24}},
+            'strike':{'normal_add':0.04},'haste':{'interval_mult':0.95},'cast':{'skill_add':0.05},
+            'sunder':{'break_sec':1.0,'front_break':True},'relay':{'relay':{'per_hit':0.3,'max':1.2}},
+            'execute':{'execute':{'below':0.15,'boss_add':0.15}},'overkill':{'kill_blast':{'radius':150,'damage':24}},
             # KES-C-59: HP nodes are a share of each hero's own bar, the shield is per hero.
-            'vigor':{'hp_pct':0.10},'rescue':{'wave_heal_pct':0.06},'bulwark':{'start_shield':12},'tough':{'taken_mult':0.9},
-            'hardy':{'hp_pct':0.15},'thorns':{'thorns':{'ratio':3.0}},
-            'march':{'speed_add':0.08},'scout':{'radius_add':12},'purse':{'wave_gold':6},'forge':{'salvage_add':2},
-            'swift':{'anchor_add':0.12},'skirmish':{'moving':{'interval_mult':0.7,'still_mult':1.2,'min_gap':1.0}}})
-        known={'normal_add','skill_add','break_sec','interval_mult','lead_cd_mult','kill_blast','hp_pct','wave_heal_pct','start_shield',
-            'taken_mult','thorns','speed_add','radius_add','wave_gold','salvage_add','anchor_add','moving'}
+            'vigor':{'hp_pct':0.05},'bulwark':{'start_shield':8},'tough':{'taken_mult':0.95},
+            'medic':{'revive':{'sec':1.0,'ratio':0.5,'per_hero':2}},'ward':{'ward':{'below':0.35,'share':0.5}},
+            'laststand':{'last_stand':{'taken_mult':0.5,'damage_mult':1.5,'regen_pct':0.02}},'thorns':{'thorns':{'ratio':3.0}},
+            'march':{'speed_add':0.04,'anchor_add':0.04},'scout':{'radius_add':6},'purse':{'wave_gold':5},
+            'powder':{'powder':{'radius_mult':1.3,'damage_mult':1.5,'instant':True}},'scholar':{'offer_add':1},
+            'ambush':{'ambush':{'still_sec':1.5,'mult':2.0}},'skirmish':{'moving':{'interval_mult':0.7,'still_mult':1.2,'min_gap':1.0}},
+            'bash':{'bash':{'normal_add':0.2}},'chase':{'chase':{'sec':2.0,'anchor_mult':1.2,'interval_mult':0.9}},
+            'rescue':{'wave_heal_pct':0.08,'revive_radius':100}})
+        known={'normal_add','skill_add','break_sec','front_break','interval_mult','lead_cd_mult','hp_pct','wave_heal_pct','start_shield',
+            'taken_mult','speed_add','radius_add','wave_gold','anchor_add','offer_add','revive_radius',
+            'kill_blast','thorns','moving','relay','execute','revive','ward','last_stand','powder','ambush','bash','chase'}
         self.assertTrue(all(set(fx)<=known for fx in p['talent_fx'].values()),'every talent effect is one BattleSim reads')
+        # 急救术 changes battle.json revive keys only; 博闻's extra card fits the four-card layout.
+        self.assertTrue(set(p['talent_fx']['medic']['revive'])<=set(read('battle')['revive']))
     def test_save(self):
         # K06a save.json: where and how the profile file is written (docs/07 持久化).
         c=read('save')
@@ -1066,6 +1114,16 @@ class Validation(unittest.TestCase):
             for c in L['levelup_cards'][i+1:]:
                 self.assertFalse(overlap(r,c))
         self.assertTrue(0<=panel[0] and panel[0]+panel[2]<=720 and 0<=panel[1] and panel[1]+panel[3]<=1280)
+        # KES-C-77 博闻: one card more (talent_fx offer_add) on the taller panel, two rows of two.
+        extra=max(int(fx.get('offer_add',0)) for fx in read('progression')['talent_fx'].values())
+        c4,p4=L['levelup_cards4'],L['levelup_panel4']
+        self.assertEqual(len(c4),oc['count']+extra)
+        self.assertTrue(0<=p4[0] and p4[0]+p4[2]<=720 and 0<=p4[1] and p4[1]+p4[3]<=1280)
+        for i,r in enumerate(c4):
+            self.assertTrue(r[2]>=200 and r[3]==L['levelup_cards'][0][3],'four cards as tall as three, no narrower: %s'%r)
+            self.assertTrue(p4[0]<=r[0] and r[0]+r[2]<=p4[0]+p4[2] and p4[1]+100<=r[1] and r[1]+r[3]<=p4[1]+p4[3]-100,'card inside the panel, title and owned line clear')
+            for c in c4[i+1:]:
+                self.assertFalse(overlap(r,c))
         xb=L['xp_bar']; self.assertTrue(xb[1]+xb[3]<=L['top_bar'][1]+L['top_bar'][3],'XP bar inside the top bar')
         for k in ('level','levelup_title','levelup_evolve','levelup_new','levelup_lv','levelup_owned'):
             self.assertTrue(ui['text'][k],k)

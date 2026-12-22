@@ -109,9 +109,11 @@ func set_drive(v: Vector2):
     if drive == Vector2.ZERO:
         goal = center
 
-func _steer():
+# speed: this tick's rally speed (BattleSim passes anchor_speed with its temporary boosts).
+func _steer(speed := -1.0):
     if drive != Vector2.ZERO:
-        goal = Ground.clamp_goal(cfg, center + drive * float(cfg.anchor_speed) * dt)
+        var v: float = float(cfg.anchor_speed) if speed < 0.0 else speed
+        goal = Ground.clamp_goal(cfg, center + drive * v * dt)
 
 # ---- time ----
 
