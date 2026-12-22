@@ -4,7 +4,9 @@ sample under art/source/pixelart when present.
 Run: python tools/test_pixelart.py   (stdlib only; no network, no credentials, no provider calls)
 """
 import base64
+import contextlib
 import copy
+import io
 import json
 import shutil
 import subprocess
@@ -28,6 +30,7 @@ def profile(**over):
     p = copy.deepcopy(pixelart.load_profile())
     p['http']['retry_wait_s'] = 0
     p['poll']['interval_s'] = 0
+    p['run_card'] = 'KES-C-76'                  # main sets it from --card
     p.update(over)
     return p
 
@@ -170,14 +173,15 @@ def gif_decode(data):
 
 
 class Plan(unittest.TestCase):
-    def test_dry_run_counts_and_cap(self):
+    def test_dry_run_counts(self):
         p = profile()
         r = pixelart.plan(p)
         self.assertEqual(r['provider_requests'], 0)
         self.assertEqual(len(r['samples']), 10)               # 5 subjects x 2 grains
         self.assertEqual(r['first_pass_calls'], 24)           # 10 bases + heroes 2x2x2 + mobs 3x2x1 animations
-        self.assertTrue(r['fits_phase_cap'])
-        self.assertEqual(r['owner_cap_usd'], 30)
+        for gone in ('fits_phase_cap', 'phase_cap_usd', 'owner_cap_usd'):    # KES-C-76: the account is the limit
+            self.assertNotIn(gone, r)
+        self.assertEqual(r['spend_limit'], pixelart.pixellab.SPEND_LIMIT)
         sizes = {c['sample'].split('.')[1] for c in r['calls']}
         self.assertEqual(sizes, {'32', '24'})
 
@@ -233,7 +237,9 @@ class Live(unittest.TestCase):
         self.assertEqual(len(refused), 7)                     # every 24 px animation refused once, then padded
         self.assertTrue(all(e['cost_usd'] == 0 for e in refused))
         self.assertTrue(all(e['phase'] == 'sample' and e['request'] for e in ok))
-        self.assertEqual(ledger['cap_decision'], 'Q-34')
+        self.assertNotIn('cap_decision', ledger)
+        self.assertEqual({e['card'] for e in ledger['entries']}, {'KES-C-76'})
+        self.assertEqual(ledger['spent_by_card'], {'KES-C-76': ledger['spent_usd']})
         picks = json.loads((self.out / 'bruno_24/picks.json').read_text())
         self.assertEqual(picks['run.S']['padded_to'], 32)
         self.assertIsNone(json.loads((self.out / 'bruno_32/picks.json').read_text())['run.S']['padded_to'])
@@ -314,19 +320,27 @@ class Live(unittest.TestCase):
         self.assertEqual(sorted(m['rejected_ledger_ids']), sorted(first['base']['ledger_ids'] + first['idle.W']['ledger_ids']))
         self.assertAlmostEqual(m['cost_usd'], 0.04)            # both takes are paid for: 4 calls x 0.01
 
-    def test_phase_cap_stops_before_the_call(self):
-        p = profile(phases={'sample': {'cap_usd': 0.1}})
-        fake = Fake(spec_bytes())
+    def test_account_runs_out_mid_run(self):
+        # The balance covers the estimate + margin, but the calls cost more than estimated: each call's ceiling
+        # is checked against what is left and the run stops before the account would go under the margin.
+        p = profile()
+        credit = round(pixelart.plan(p)['expected_usd_with_retries'] + p['stop_margin_usd'] + 0.001, 4)
+        fake = Fake(spec_bytes(), credit=credit, usd=0.04)
         r = self.run_live(fake, p)
         self.assertEqual(r['status'], 'budget_stop', r)
+        self.assertIn('额度不足', r['error'])
+        self.assertIn('PixelLab 剩余', r['error'])
         ledger = json.loads((self.tmp / 'source/ledger.json').read_text())
-        self.assertLessEqual(sum(e['cost_usd'] for e in ledger['entries']), 0.1)
+        self.assertLessEqual(sum(e['cost_usd'] for e in ledger['entries']), credit - p['stop_margin_usd'])
+        self.assertTrue(any(e['status'] == 'ok' for e in ledger['entries']))
         self.assertTrue(any(e['status'] == 'budget_stop' for e in ledger['entries']))
 
     def test_low_credit_spends_nothing(self):
         fake = Fake(spec_bytes(), credit=0.05)
         r = self.run_live(fake)
         self.assertEqual(r['status'], 'low_credit')
+        self.assertIn('额度不足 / low credit: PixelLab 剩余 $0.0500', r['error'])
+        self.assertIn('不充值、不改订阅', r['error'])
         self.assertFalse([x for x in fake.log if x[1].endswith(('pixen', 'text-v3'))])
 
     def test_api_drift_spends_nothing(self):
@@ -337,10 +351,14 @@ class Live(unittest.TestCase):
         self.assertEqual(r['status'], 'api_drift')
         self.assertFalse([x for x in fake.log if x[1].endswith(('pixen', 'text-v3', 'balance'))])
 
-    def test_cli_live_needs_key_file(self):
-        with self.assertRaises(SystemExit):
-            pixelart.main(['--out', str(self.out), 'sample', '--live'], transport=Fake(spec_bytes()),
-                          environ={'PIXELLAB_API_KEY_FILE': str(self.tmp / 'absent')})
+    def test_cli_live_needs_key_file_and_card(self):
+        fake = Fake(spec_bytes())
+        for card, why in ((['--card', 'KES-C-76'], '缺密钥'), ([], '--card KES-C-<n>')):
+            with contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
+                pixelart.main(['--out', str(self.out)] + card + ['sample', '--live'], transport=fake,
+                              environ={'PIXELLAB_API_KEY_FILE': str(self.tmp / 'absent')})
+            self.assertIn(why, err.getvalue())
+        self.assertEqual(fake.log, [])
 
 
 PAL = [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in pixelart.load_profile()['palette']['colors']]
@@ -478,8 +496,7 @@ class Full(unittest.TestCase):
         self.assertEqual(r['provider_requests'], 0)
         self.assertEqual(r['by_model']['generate-8-rotations-v3'], 4)          # heroes only
         self.assertEqual(r['by_model']['animate-with-text-v3'], 4 * 40 + 6 * 4 + 5)
-        self.assertTrue(r['fits_budget'])
-        self.assertLess(r['expected_usd_with_retries'], profile()['phases']['full']['cap_usd'])
+        self.assertNotIn('fits_budget', r)
 
     def test_char_profile_routes(self):
         p = profile()
@@ -600,10 +617,9 @@ class AppIcon(unittest.TestCase):
     def test_plan_and_cap(self):
         p = profile()
         r = pixelart.icon_plan(p)
-        self.assertEqual((r['provider_requests'], r['first_pass_calls'], r['card'], r['cap_decision']),
-                         (0, 3, 'KES-C-55', 'Q-60'))
-        self.assertEqual((r['owner_cap_usd'], r['stop_at_usd']), (2.0, 1.75))
-        self.assertTrue(r['fits_budget'])
+        self.assertEqual((r['provider_requests'], r['first_pass_calls'], r['card']), (0, 3, 'KES-C-55'))
+        for gone in ('owner_cap_usd', 'stop_at_usd', 'fits_budget'):
+            self.assertNotIn(gone, r)
         b = pixelart.icon_body(p, 'shield', attempt=1)
         self.assertEqual((b['image_size'], b['no_background'], b['seed']),
                          ({'width': 28, 'height': 28}, True, p['icon']['candidates']['shield']['seed'] + 1000))
@@ -615,7 +631,9 @@ class AppIcon(unittest.TestCase):
         self.assertEqual(r['status'], 'done', r)
         self.assertEqual(sorted(r['done']), ['flight', 'perch', 'shield'])
         led = json.loads((self.out / 'ledger.json').read_text())
-        self.assertEqual((led['card'], led['cap_decision'], led['owner_cap_usd']), ('KES-C-55', 'Q-60', 2.0))
+        for gone in ('card', 'cap_decision', 'owner_cap_usd'):
+            self.assertNotIn(gone, led)
+        self.assertEqual({e['card'] for e in led['entries']}, {'KES-C-76'})
         self.assertTrue(all(e['phase'] == 'icon' and e['status'] == 'ok' for e in led['entries']))
         self.assertEqual(len(led['entries']), 3)
         self.assertEqual(files_contain(self.tmp, KEY), [])
@@ -662,14 +680,6 @@ class AppIcon(unittest.TestCase):
         raw = self.out / 'shield/raw/a0/frame_01.png'
         raw.write_bytes(raw.read_bytes() + b'x')
         self.assertFalse(pixelart.verify(self.out, self.out / 'ledger.json')['ok'])
-
-    def test_cap_stops_before_the_call(self):
-        p = profile()
-        p['icon']['budget_usd'] = 0.26                   # stop at 0.01: the 0.016 ceiling does not fit
-        fake = Fake(spec_bytes())
-        r = self.live(fake, p)
-        self.assertEqual(r['status'], 'budget_stop')
-        self.assertFalse([x for x in fake.log if x[0] == 'POST'])
 
     def test_low_credit_spends_nothing(self):
         fake = Fake(spec_bytes(), credit=0.05)
@@ -737,8 +747,10 @@ class Committed(unittest.TestCase):
             v = json.loads((root / pixelart.PROP_DIRS[g] / 'validate.json').read_text())
             self.assertTrue(v['ok'], (g, v['errors']))
             self.assertEqual(v['items_checked'], len(p['full'][g]['items']))
-        ledger = json.loads((root.parent / 'ledger.json').read_text())['entries']
-        self.assertLessEqual(sum(e['cost_usd'] for e in ledger), p['phases']['full']['cap_usd'])
+        ledger = json.loads((root.parent / 'ledger.json').read_text())
+        full = sum(e['cost_usd'] for e in ledger['entries'] if e.get('phase') == 'full')
+        self.assertLessEqual(full, 10.0, 'the KES-C-36 full phase kept to its 10 USD work limit')
+        self.assertLessEqual(ledger['spent_usd'], ledger['owner_cap_usd'], 'old round header (Q-34) kept')
 
     def test_icon_cache(self):
         """KES-C-55: three candidates, raw originals in the icon ledger, the pick passes every mask check, the
@@ -755,7 +767,7 @@ class Committed(unittest.TestCase):
         self.assertTrue(m['candidates'][m['pick']]['checks']['ok'], m['candidates'][m['pick']]['checks'])
         ledger = json.loads((root / 'ledger.json').read_text())
         self.assertEqual((ledger['card'], ledger['cap_decision']), ('KES-C-55', 'Q-60'))
-        self.assertLessEqual(sum(e['cost_usd'] for e in ledger['entries']), p['icon']['owner_cap_usd'])
+        self.assertLessEqual(sum(e['cost_usd'] for e in ledger['entries']), ledger['owner_cap_usd'])
         self.assertTrue(pixelart.icon_install(p, root, check=True)['ok'])
         self.assertEqual(files_contain(root, 'Bearer '), [])
 
