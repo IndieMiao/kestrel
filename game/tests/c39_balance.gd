@@ -4,29 +4,31 @@ extends SceneTree
 #      played through BattleFlow with the scripted finger to the result; the gold is booked
 #      and the profile on disk holds it after a restart.
 #   2. Win rates per stage of 原地不动 (still), 站桩 (park), 乱划 (random) and 走位 (active,
-#      reaction 0 / 0.15 / 0.3 s) on a fresh profile: the first three clearly below 走位.
-#   3. The same stage with other upgrade builds and other gear: time and HP left differ.
-#   4. 1-3 and 1-5: the growth reference clears them (KES-C-66: the boss pressure on a fresh
-#      profile is checked in tests/c66_no_limit.gd).
-# Scripted fingers do not stand for a real hand (docs/plans/C-39.md). Prints C39_* lines
-# for that file.
+#      reaction 0 / 0.15 / 0.3 s) on a fresh profile, 1-1 to 1-4: the first three clearly
+#      below 走位.
+#   4. 1-3: the growth reference clears it (KES-C-66: the boss pressure on a fresh profile is
+#      checked in tests/c66_no_limit.gd).
+# KES-C-84: 1-5 styles and growth are tests/c39_boss.gd, builds and gear (3.) are
+# tests/c39_builds.gd, so each engine test stays well inside the 90 s limit; the runs, C39_*
+# lines and judgements are shared in tests/lib/c39_rows.gd. Scripted fingers do not stand for
+# a real hand (docs/plans/C-39.md). Prints C39_* lines for that file.
 #   godot --headless --path game --script res://tests/c39_balance.gd
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
-const Progression = preload("res://src/meta/progression.gd")
 const Campaign = preload("res://src/meta/campaign.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
-const Play = preload("res://tests/lib/c39_play.gd")
+const Rows = preload("res://tests/lib/c39_rows.gd")
 const STAGES := ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"]
-const SEEDS := [1, 2]
-const RANDOM_SEEDS := [1, 2, 3, 4, 5, 6]
-const DELAYS := [0, 9, 18]          # ticks: 0, 0.15, 0.3 s
 const ROOT := "user://c39_test"
 const FLOW_SEED := 3                 # pinned run seed for the flow playthrough (level-up offers, loot)
 var failures := 0
 var data: Dictionary
 var active_fresh := {}               # stage -> 走位 rows on a fresh profile (test_styles, reused by test_growth)
+
+func check_all(results: Array):
+    for r in results:
+        check(r[0], r[1])
 
 func check(ok: bool, what: String):
     if not ok:
@@ -38,26 +40,9 @@ func _initialize():
     test_data()
     test_flow()
     test_styles()
-    test_builds()
-    test_gear()
     test_growth()
     print("C39_BALANCE failures=", failures)
     quit(1 if failures else 0)
-
-# ---- growth reference ----
-
-# 成长后 reference profile (docs/plans/C-39.md): team level 8, blue 锋刃 and 重甲, 感应线圈,
-# 锋利 3/3, 急袭 2/2, 强攻 1/2 and 强健 1/3 (7 of 8 talent points; KES-C-77 tree). KES-C-60: the
-# three pieces are worn by Bruno, the lead (where the schema 7 migration puts a team's set).
-func grown_body() -> Dictionary:
-    var b := {"level": 8, "xp": 0, "wallet": {"coins": 0, "scrap": 0}, "talent_refund": 0,
-        "gear": {"stock": {"edge": [0, 0, 1, 0, 0], "plate": [0, 0, 1, 0, 0], "coil": [1, 0, 0, 0, 0]},
-            "worn": {"bruno": {"weapon": {"id": "edge", "q": 2}, "armor": {"id": "plate", "q": 2}, "badge": {"id": "coil", "q": 0}}}},
-        "talents": {"strike": 3, "haste": 2, "cast": 1, "vigor": 1}}
-    return b
-
-func grown_opts() -> Dictionary:
-    return Progression.loadout(grown_body(), data)
 
 # ---- 1. stages and flow ----
 
@@ -101,9 +86,13 @@ func shortcut_win(f):
     f.step()
 
 # Plays the open run with the scripted finger (level-up cards pressed on the panel) to its
-# result; the run seed is pinned before the first tick so the test repeats.
+# result; the run seed is pinned before the first tick so the test repeats. KES-C-84: the
+# rock stream of a boss stage (BattleSim._cover_rng, KES-C-67) is seeded from the run seed when
+# the sim is built, so it is pinned the same way here (before, the 1-5 C39_FLOW line changed
+# from run to run).
 func play_flow(f) -> Dictionary:
     f.sim.opts["seed"] = FLOW_SEED
+    f.sim._cover_rng.seed = hash("%d/%s/cover" % [FLOW_SEED, str(f.sim.stage.get("id", ""))])
     var guard := 0
     while f.overlay != "result" and guard < 12000:
         guard += 1
@@ -138,7 +127,7 @@ func test_flow():
     print("C39_FLOW stage=pine_04 outcome=%s time=%.2fs hp=%d/%d kills=%d gold=%d xp=%d" % [m4.outcome, m4.time, m4.hp,
         m4.max_hp, m4.kills, m4.gold, m4.xp])
     # 1-5 with the growth reference (written into the profile like the growth screen would).
-    var g := grown_body()
+    var g := Rows.grown_body()
     for k in ["level", "talents", "talent_refund"]:
         f.profile[k] = g[k]
     f.profile.gear = g.gear
@@ -162,98 +151,13 @@ func test_flow():
 
 # ---- 2. styles ----
 
-func rate(rows: Array) -> float:
-    return float(rows.filter(func(r): return r.outcome == "victory").size()) / maxf(1.0, rows.size())
-
-func mean(rows: Array, key: String, wins_only := true) -> float:
-    var xs := rows.filter(func(r): return not wins_only or r.outcome == "victory")
-    if xs.is_empty():
-        return 0.0
-    var t := 0.0
-    for r in xs:
-        t += float(r[key]) if key != "hp_ratio" else float(r.hp) / float(r.max_hp)
-    return t / xs.size()
-
-func runs(stage: String, style: String, opts: Dictionary, seeds: Array, delays: Array = [0], build: Array = []) -> Array:
-    var out: Array = []
-    for sd in seeds:
-        for d in delays:
-            out.append(Play.play(stage, {"style": style, "seed": sd, "seen": d, "opts": opts, "build": build}))
-    return out
-
-func line(tag: String, stage: String, what: String, rows: Array):
-    print("C39_%s %s %s wins=%d/%d avg_win_time=%.1fs avg_win_hp=%.0f%% avg_kills=%.1f boss_left=%.0f%%" % [tag, stage, what,
-        rows.filter(func(r): return r.outcome == "victory").size(), rows.size(), mean(rows, "time"), mean(rows, "hp_ratio") * 100,
-        mean(rows, "kills", false), mean(rows, "boss_left", false) * 100])
-
 func test_styles():
-    for id in STAGES:
-        var still := runs(id, "still", {}, [1])
-        var park := runs(id, "park", {}, [1])
-        var rnd := runs(id, "random", {}, RANDOM_SEEDS)
-        var act := runs(id, "active", {}, SEEDS, DELAYS)
-        active_fresh[id] = act
-        line("STYLE", id, "still", still)
-        line("STYLE", id, "park", park)
-        line("STYLE", id, "random", rnd)
-        line("STYLE", id, "active", act)
-        check(rate(still) == 0.0 and rate(park) == 0.0, "%s: standing still and parking never clear" % id)
-        check(rate(rnd) <= 0.34, "%s: random swiping rarely clears (%.2f)" % [id, rate(rnd)])
-        check(rate(act) >= (0.5 if id == "pine_05" else 0.8), "%s: walking the squad clears (%.2f)" % [id, rate(act)])
-        check(rate(act) >= rate(rnd) + 0.4, "%s: walking clearly beats random swiping (%.2f vs %.2f)" % [id, rate(act), rate(rnd)])
-
-# ---- 3. builds and gear ----
-
-# Spread of a comparison: max - min of the average win time and of the average HP ratio left.
-func spread(table: Dictionary) -> Dictionary:
-    var ts: Array = []
-    var hs: Array = []
-    for k in table:
-        ts.append(mean(table[k], "time"))
-        hs.append(mean(table[k], "hp_ratio"))
-    return {"time": ts.max() - ts.min(), "hp": hs.max() - hs.min()}
-
-func test_builds():
-    for id in ["pine_02", "pine_04"]:
-        var table := {}
-        for name in ["first", "offense", "defense", "summon", "control"]:
-            table[name] = runs(id, "active", {}, SEEDS, [9], LevelUp.BUILDS[name])
-            line("BUILD", id, name, table[name])
-        table["none"] = runs(id, "active", {"upgrades": false}, SEEDS, [9])
-        line("BUILD", id, "none", table["none"])
-        var sp := spread(table)
-        check(sp.time >= 4.0 or sp.hp >= 0.15, "%s: builds change time or HP (%.1f s, %.0f%%)" % [id, sp.time, sp.hp * 100])
-        check(rate(table["none"]) <= rate(table["first"]), "%s: no upgrades never beats taking them" % id)
-
-const GEAR_SETS := {
-    "none": {},
-    "edge+plate": {"gear": ["edge", "plate"], "gear_q": {"edge": 2, "plate": 2}},
-    "spring+boots": {"gear": ["spring", "boots"], "gear_q": {"spring": 2, "boots": 2}},
-    "edge+boots+coil": {"gear": ["edge", "boots", "coil"], "gear_q": {"edge": 2, "boots": 2, "coil": 0}},
-}
-
-func test_gear():
-    for id in ["pine_04", "pine_03"]:
-        var table := {}
-        for name in GEAR_SETS:
-            table[name] = runs(id, "active", GEAR_SETS[name], SEEDS, [9])
-            line("GEAR", id, name, table[name])
-        var sp := spread(table)
-        check(sp.time >= 4.0 or sp.hp >= 0.15, "%s: gear changes time or HP (%.1f s, %.0f%%)" % [id, sp.time, sp.hp * 100])
+    for id in ["pine_01", "pine_02", "pine_03", "pine_04"]:
+        var st: Dictionary = Rows.styles(id)
+        active_fresh[id] = st.active
+        check_all(st.checks)
 
 # ---- 4. boss pressure and growth ----
 
 func test_growth():
-    for id in ["pine_03", "pine_05"]:
-        var fresh: Array = active_fresh[id]
-        var grown := runs(id, "active", grown_opts(), SEEDS, DELAYS)
-        line("GROWTH", id, "fresh", fresh)
-        line("GROWTH", id, "grown", grown)
-        var hp_f := mean(fresh, "hp_ratio")
-        # KES-C-67: rocks near the fight replace the far safe circles, so the zero-delay finger no
-        # longer bleeds on its way across the field during barrages: 1-3 ends at about 75% HP
-        # (was 59%). Pressure is now "loses a fifth of its HP or more" (was 40%).
-        # KES-C-66: a fresh profile reacting in 0.5 s is checked in tests/c66_no_limit.gd as well.
-        check(rate(fresh) < 1.0 or hp_f <= 0.8, "%s: the boss presses a fresh profile (wins %.2f, HP %.0f%%)" % [id, rate(fresh), hp_f * 100])
-        check(rate(grown) >= 0.83, "%s: the grown profile clears it (%.2f)" % [id, rate(grown)])
-        check(rate(grown) >= rate(fresh) and mean(grown, "time") < mean(fresh, "time"), "%s: growth clears more and faster" % id)
+    check_all(Rows.growth(data, "pine_03", active_fresh["pine_03"]))
