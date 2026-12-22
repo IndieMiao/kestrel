@@ -45,6 +45,12 @@ extends Node2D
 # turn it off), drawn with the same background, cards, slots and buttons; 设置 is a panel over
 # it. Music follows the screen (KES-C-49, sfx.music_scene): the stage or boss track in a
 # battle, the home theme on home and the menus, nothing on a result.
+# KES-C-70 pixel transitions (src/ui/pixel_transition.gd, data/transitions.json): home or a
+# menu into a battle, a result or the pause panel into the next battle, a battle into its
+# result and a result into home each get their own pattern of growing pixel blocks, drawn by a
+# child node on top. While the blocks cover the old screen this node is not redrawn, so its
+# last frame stays under them; presses are dropped and the battle clock holds until the new
+# screen shows. On in the game, off for manual (headless) views unless a test turns it on.
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const BattleFx = preload("res://src/ui/battle_fx.gd")
 const Shapes = preload("res://src/ui/shapes.gd")
@@ -59,6 +65,7 @@ const PixelFx = preload("res://src/ui/pixel_fx.gd")
 const Impact = preload("res://src/ui/impact.gd")
 const BattleSimRef = preload("res://src/battle/battle_sim.gd")   # in_danger for any warning shape
 const Upgrades = preload("res://src/battle/upgrades.gd")
+const PixelTransition = preload("res://src/ui/pixel_transition.gd")
 
 const LAYERS := ["ground", "decals", "rally_circle", "danger_fill", "units", "skills",
     "warn_outline", "numbers", "hud", "overlay"]
@@ -145,6 +152,19 @@ var _voice := 0
 var _result_cued := 0          # flow.runs whose result cue has played
 const TavernView = preload("res://src/ui/tavern_view.gd")
 var _tavern_view = TavernView.new()   # K07 / K07b tavern drawer (formal and dev test pool)
+var trans                      # KES-C-70 PixelTransition
+var transitions_path: String = PixelTransition.CONFIG_PATH
+var transitions_on := false    # set in _ready: on in the game, off for manual (headless) tests unless they ask
+var trans_layer: Node2D        # draws the blocks over this node
+var trans_held := 0            # ticks the transition held the battle (tests)
+var _scene_seen := {}          # {scene, runs} last seen by _watch_scene
+
+# KES-C-70: a child drawn after (over) the view; only the transition blocks.
+class TransitionLayer extends Node2D:
+    var view
+    func _draw():
+        if view != null:
+            view._draw_transition(self)
 
 func _ready():
     flow = BattleFlow.new({}, {}, settings_path, save_dir)
@@ -160,6 +180,12 @@ func _ready():
     fx.heavy_tags = impact.cfg.heavy_tags
     _num = _number_style()
     hitstop_on = bool(impact.cfg.hitstop.on) and not manual
+    trans = PixelTransition.new(PixelTransition.load_config(transitions_path), art.scale)
+    transitions_on = not manual
+    trans_layer = TransitionLayer.new()
+    trans_layer.view = self
+    trans_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    add_child(trans_layer)
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     for i in range(int(sfx.cfg.voices)):
         var v := AudioStreamPlayer.new()
@@ -182,6 +208,7 @@ func _ready():
     get_tree().quit_on_go_back = false
     if home_at_start:
         flow.open_home()
+    _scene_seen = _scene_now()
 
 # ---- time ----
 
@@ -190,12 +217,21 @@ func _physics_process(delta):
         tick(delta)
 
 func _process(_delta):
-    queue_redraw()
+    _watch_scene()
+    # KES-C-70: while the blocks cover the old screen its last frame stays (no redraw).
+    if not trans.frozen():
+        queue_redraw()
+    trans_layer.queue_redraw()
 
 func tick(delta: float):
     # KES-C-50: real-time clock for the shake; a hitstop holds the battle (not the finger).
     impact.update(delta, _feel_live())
     last_events = []
+    # KES-C-70: the transition's own clock; the battle waits until the new screen shows.
+    trans.update(delta)
+    if trans.blocking() and flow.overlay == "":
+        trans_held += 1
+        return
     if hitstop_on and flow.overlay == "" and impact.take_hold(delta):
         held_frames += 1
         return
@@ -207,6 +243,7 @@ func tick(delta: float):
     sprites.observe(flow.sim, ev, delta)
     mob_sprites.observe(flow.sim, ev)
     _cue(ev, [], delta)
+    _watch_scene()
     var c: Vector2 = flow.sim.center
     if c.is_equal_approx(_last_center):
         _still_ticks += 1 if flow.overlay == "" else 0
@@ -232,11 +269,22 @@ func _input(e):
     elif e is InputEventMouseMotion:
         flow.move(-1, e.position)
     elif e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE:
-        flow.back()
+        back()
+
+# Device back (Esc on desktop); dropped while a transition covers the screen (KES-C-70).
+func back() -> String:
+    if trans.blocking():
+        return "blocked"
+    var what: String = flow.back()
+    _watch_scene()
+    return what
 
 func press(p: Vector2, id: int) -> String:
+    if trans.blocking():
+        return "blocked"
     var runs: int = flow.runs
     var what: String = flow.press(p, id)
+    _watch_scene()
     if flow.runs != runs:
         fx.clear()
         pfx.clear()
@@ -351,7 +399,26 @@ func _notification(what):
     if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
         flow.focus_lost()
     elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
-        flow.back()
+        back()
+
+# ---- screen transitions (KES-C-70) ----
+
+func _scene_now() -> Dictionary:
+    return {"scene": PixelTransition.scene_of(flow.overlay), "runs": flow.runs}
+
+# Called after every press, tick and frame: a change of screen that has a transition starts it.
+func _watch_scene() -> String:
+    var now := _scene_now()
+    var k := PixelTransition.pick(_scene_seen, now)
+    _scene_seen = now
+    if k != "" and transitions_on and trans.start(k, flow.low_fx):
+        trans_layer.queue_redraw()
+        return k
+    return ""
+
+func _draw_transition(ci: CanvasItem):
+    for c in trans.cells(Vector2(720, 1280)):
+        ci.draw_rect(c.rect, c.color)
 
 # ---- drawing helpers ----
 
