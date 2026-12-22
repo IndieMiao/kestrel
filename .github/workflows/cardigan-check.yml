@@ -104,6 +104,7 @@ jobs:
           python3 tools/test_export_release.py
           python3 tools/test_record_tour.py
           python3 tools/test_elevenlabs.py
+          python3 tools/test_sfx_mix.py
           python3 tools/test_status_union.py
           python3 tools/elevenlabs.py install --check
           godot_run 'SQUAD_LAB failures=0' --headless --path game --script res://tests/smoke.gd
@@ -117,6 +118,7 @@ jobs:
           godot_run 'K05_BATTLE failures=0' --headless --path game --script res://tests/k05_battle.gd
           godot_run 'K05_RUNS failures=0' --headless --path game --script res://tests/k05_runs.gd
           godot_run 'K03D_AV failures=0' --headless --path game --script res://tests/k03d_av.gd
+          godot_run 'C69_SFX failures=0' --headless --path game --script res://tests/c69_sfx.gd
           godot_run 'K05B_BATTLE failures=0' --headless --path game --script res://tests/k05b_battle.gd
           godot_run 'K05B_RUNS failures=0' --headless --path game --script res://tests/k05b_runs.gd
           godot_run 'K08_SPRITES failures=0' --headless --path game --script res://tests/k08_sprites.gd

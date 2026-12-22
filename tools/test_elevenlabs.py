@@ -112,7 +112,11 @@ class Offline(Base):
         out = el.plan(p)
         self.assertEqual(out['provider_requests'], 0)
         self.assertEqual(out['cues'], len(p['cues']) + len(p['music']))
-        self.assertTrue(out['budget_ok'])
+        # KES-C-69 (Q-92, 3 USD) covers its ten impact layers, not regenerating every cue and track.
+        layers = [c for c, v in p['cues'].items() if v.get('layer')]
+        self.assertEqual(len(layers), 10)
+        need = sum(el.ceiling_credits(p, j) for j in el.jobs(p) if j['cue'] in layers) * p['takes'] * el.usd_per_credit(p)
+        self.assertLessEqual(need, p['budget_usd'] - p['stop_margin_usd'])
         out = el.plan(profile())
         self.assertAlmostEqual(out['usd_per_credit'], 5 / 30000)
         self.assertTrue(out['budget_ok'])
@@ -160,7 +164,7 @@ class Offline(Base):
         for j in el.jobs(p):
             if j['kind'] == 'sfx':
                 self.assertTrue(0.5 <= j['body']['duration_seconds'] <= 30, j['cue'])
-                self.assertIn(p['style'], j['body']['text'])
+                self.assertIn(p['layer_style'] if p['cues'][j['cue']].get('layer') else p['style'], j['body']['text'])
                 self.assertEqual(j['body']['model_id'], p['sfx_model'])
             else:
                 self.assertTrue(3000 <= j['body']['music_length_ms'] <= 600000)
@@ -376,11 +380,12 @@ class Committed(unittest.TestCase):
 
     def test_profile(self):
         p = el.load_profile()
-        self.assertEqual(p['card'], 'KES-C-49')
+        self.assertEqual(p['card'], 'KES-C-69')
         self.assertEqual(p['rounds']['KES-C-38'], {'budget_usd': 15, 'approval': 'Q-34'})
         self.assertEqual(p['rounds']['KES-C-49'], {'budget_usd': 10, 'approval': 'Q-59'})
-        self.assertLessEqual(p['budget_usd'], p['rounds'][p['card']]['budget_usd'], 'Q-59 caps this round at 10 USD')
-        self.assertLessEqual(p['max_credits'], 15000, 'leave the shared account room for sensen-godot')
+        self.assertEqual(p['rounds']['KES-C-69'], {'budget_usd': 3, 'approval': 'Q-92'})
+        self.assertLessEqual(p['budget_usd'], p['rounds'][p['card']]['budget_usd'], 'Q-92 caps this round at 3 USD')
+        self.assertLessEqual(p['max_credits'], 8000, 'Q-92: leave the shared account room for sensen-godot')
         self.assertEqual(p['api_hosts'], ['api.elevenlabs.io'])
         self.assertEqual(p['key_file_default'], '~/.config/kestrel/elevenlabs-api-key')
         self.assertTrue(set(p['cues']).isdisjoint(p['music']))

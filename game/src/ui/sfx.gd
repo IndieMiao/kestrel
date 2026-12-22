@@ -1,18 +1,27 @@
 extends RefCounted
-# K03d synthesized cue sounds, KES-C-38 recorded clips. A cue plays the ElevenLabs original
-# listed in data/audio_clips.json (MP3 shipped as an importer="keep" file, decoded from its
-# bytes) when there is one, else the tone built at runtime from data/sfx.json segments (sine /
-# square / triangle / saw / noise with a pitch sweep and a short attack then squared fade); a
-# cue with neither stays silent. View-only: picks cues from sim events and never feeds back
-# into the simulation. The view owns the AudioStreamPlayers.
+# K03d synthesized cue sounds, KES-C-38 recorded clips, KES-C-69 layered clips and mixing. A cue
+# plays the clip listed in data/audio_clips.json when there is one, else the tone built at
+# runtime from data/sfx.json segments (sine / square / triangle / saw / noise with a pitch sweep
+# and a short attack then squared fade); a cue with neither stays silent. Clips: KES-C-69 WAVs
+# built by tools/sfx_mix.py (every sound effect), ElevenLabs MP3s (importer="keep", decoded
+# from their bytes; the fallback when a cue has no WAV) and the KES-C-49 music loops (.res).
+# View-only: picks cues from sim events and never feeds back into the simulation. The view
+# owns the AudioStreamPlayers and the buses (setup_buses).
 #
 # Cues come from sim events (events, and unit_events for one unit's events, e.g. the boss),
-# UI actions (ui: click, choice, gold, draw) and the result panel (results). A sunder in a
-# batch replaces that batch's hit; hits within hit_merge_sec of the last played hit merge into
-# it (docs/05: 80 ms). KES-C-49: music names one looping track per scene (stage, boss, home); a
-# track is a QOA AudioStreamWAV resource (.res) cut by tools/elevenlabs.py loop, looping
-# sample-accurately, and its clip gain_db evens the tracks out. music_scene() picks the scene
-# from the flow overlay (music_overlays) and whether the run has a boss.
+# UI actions (ui: click, choice, gold, draw) and the result panel (results). KES-C-69: an
+# events entry is a cue name or {by, map, else, flag}: the event field `by` picks the cue from
+# `map` (else when unlisted), a true field named in `flag` wins first (a crit hit). replaces
+# drops cues from a batch that has the replacing cue (a shield break eats that batch's hit).
+# A batch plays at most max_per_batch cues, highest priority first; a cue waits gap_sec after
+# it played and holds at most max_live voices at once (limits, default_limit): hits within
+# 80 ms merge (docs/05), several heroes hit at once give one or two hurt sounds, not a pile.
+# variants rotates a cue over several clips and pitch over a few small pitch steps (voice()),
+# so repeated hits do not sound like one sample machine-gunned. KES-C-49: music names one
+# looping track per scene (stage, boss, home); a track is a QOA AudioStreamWAV resource (.res)
+# cut by tools/elevenlabs.py loop, looping sample-accurately, and its clip gain_db evens the
+# tracks out. music_scene() picks the scene from the flow overlay (music_overlays) and whether
+# the run has a boss.
 const WAVES := ["sine", "square", "triangle", "saw", "noise"]
 const LOG_MAX := 256
 
@@ -23,7 +32,9 @@ var played: Array = []          # [tick, cue] of cues handed to the view, oldest
 var clips := {}                 # cue -> {file, sha256, bytes, sec, loop} from audio_clips.json
 var problems: Array = []        # clips that are listed but cannot be used (missing, wrong hash, bad MP3)
 var _streams := {}
-var _last_hit := -100000
+var _gap_until := {}            # cue -> first tick it may play again (limits gap_sec)
+var _live := {}                 # cue -> end ticks of its voices still sounding
+var _turn := {}                 # cue -> voices handed out (variant and pitch rotation)
 
 static func load_cfg(path := "res://data/sfx.json") -> Dictionary:
     var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -47,6 +58,7 @@ func _init(c: Dictionary = {}, tick_hz := 60):
 func source(id: String) -> String:
     if id == "":
         return ""
+    id = pick(id)
     if clips.has(id):
         stream(id)              # an unusable clip drops out of clips here
     if clips.has(id):
@@ -58,12 +70,15 @@ func has_sound(id: String) -> bool:
 
 func clear():
     played.clear()
-    _last_hit = -100000
+    _gap_until.clear()
+    _live.clear()
+    _turn.clear()
 
 func ids() -> Array:
     return cfg.sounds.keys()
 
 func stream(id: String) -> AudioStream:
+    id = pick(id)
     if not _streams.has(id):
         var clip = _clip(id) if clips.has(id) else null
         if clip != null:
@@ -92,6 +107,15 @@ func _clip(id: String):
     if c.has("sha256") and FileAccess.get_sha256(path) != str(c.sha256):
         problems.append("%s: %s does not match its sha256" % [id, path])
         return null
+    if path.get_extension() == "wav":
+        var raw := FileAccess.get_file_as_bytes(path)
+        var w: AudioStreamWAV = null
+        if raw.size() > 44 and raw.slice(0, 4).get_string_from_ascii() == "RIFF" and raw.slice(8, 12).get_string_from_ascii() == "WAVE":
+            w = AudioStreamWAV.load_from_buffer(raw)
+        if w == null or w.get_length() <= 0.0:
+            problems.append("%s: %s is not a usable WAV" % [id, path])
+            return null
+        return w
     if path.get_extension() == "res":
         var w = ResourceLoader.load(path, "AudioStreamWAV")
         if not (w is AudioStreamWAV) or w.get_length() <= 0.0 or (bool(c.get("loop", false)) and w.loop_mode == AudioStreamWAV.LOOP_DISABLED):
@@ -117,25 +141,152 @@ func event_cue(e: Dictionary) -> String:
     var per: Dictionary = cfg.get("unit_events", {}).get(str(e.get("unit", "")), {})
     if per.has(t):
         return str(per[t])
-    return str(cfg.events.get(t, ""))
+    return resolve(cfg.events.get(t, ""), e)
 
-# Cues to play for one batch of sim events (empty while disabled).
+# KES-C-69: an events entry is a cue name or {by, map, else, flag}.
+static func resolve(v, e: Dictionary) -> String:
+    if v is Dictionary:
+        for k in v.get("flag", {}):
+            if bool(e.get(k, false)):
+                return str(v.flag[k])
+        var key := str(e.get(str(v.get("by", "")), ""))
+        var m: Dictionary = v.get("map", {})
+        return str(m[key]) if m.has(key) else str(v.get("else", ""))
+    return str(v)
+
+# Every cue name a config can raise: event entries (strings, or map / else / flag values),
+# unit_events, results and ui; variant clips are listed under their cue.
+static func named(c: Dictionary) -> Array:
+    var out: Array = []
+    var add := func(id):
+        if str(id) != "" and not out.has(str(id)):
+            out.append(str(id))
+    for v in c.get("events", {}).values():
+        if v is Dictionary:
+            for id in v.get("map", {}).values() + v.get("flag", {}).values() + [v.get("else", "")]:
+                add.call(id)
+        else:
+            add.call(v)
+    for per in c.get("unit_events", {}).values():
+        for id in per.values():
+            add.call(id)
+    for id in c.get("results", {}).values() + c.get("ui", {}).values():
+        add.call(id)
+    return out
+
+func limits(id: String) -> Dictionary:
+    var d: Dictionary = cfg.get("default_limit", {"gap_sec": 0.0, "max_live": 99})
+    return cfg.get("limits", {}).get(id, d)
+
+func _rank(id: String) -> int:
+    var order: Array = cfg.get("priority", [])
+    var i := order.find(id)
+    return i if i >= 0 else order.size()
+
+# Cues to play for one batch of sim events (empty while disabled): one per cue, replaced cues
+# dropped, highest priority first, at most max_per_batch, each held back by its limits.
 func cues(events: Array) -> Array:
     var out: Array = []
-    if not enabled:
+    if not enabled or events.is_empty():
         return out
-    var broke := events.any(func(e): return str(e.type) == "sunder")
+    var cand: Array = []
+    var tick := int(events[0].get("tick", 0))
     for e in events:
         var id: String = event_cue(e)
-        if id == "" or out.has(id) or not has_sound(id):
+        if id == "" or cand.has(id) or not has_sound(id):
             continue
-        if id == "hit":
-            if broke or int(e.tick) - _last_hit < roundi(float(cfg.hit_merge_sec) * hz):
-                continue
-            _last_hit = int(e.tick)
-        out.append(id)
-        _log(int(e.tick), id)
+        cand.append(id)
+    var rep: Dictionary = cfg.get("replaces", {})
+    for id in cand.duplicate():
+        for r in rep.get(id, []):
+            cand.erase(r)
+    var order: Array = []
+    for i in range(cand.size()):
+        order.append([_rank(cand[i]), i, cand[i]])
+    order.sort()
+    var cap := int(cfg.get("max_per_batch", 99))
+    for row in order:
+        if out.size() >= cap:
+            break
+        var id: String = row[2]
+        if admit(id, tick):
+            out.append(id)
     return out
+
+# KES-C-69: whether a cue may start at tick under its limits; records it when it may.
+func admit(id: String, tick: int) -> bool:
+    var lim := limits(id)
+    if tick < int(_gap_until.get(id, -100000)):
+        return false
+    var live: Array = _live.get(id, []).filter(func(t): return t > tick)
+    if live.size() >= int(lim.get("max_live", 99)):
+        _live[id] = live
+        return false
+    _gap_until[id] = tick + roundi(float(lim.get("gap_sec", 0.0)) * hz)
+    var s := stream(id)
+    live.append(tick + maxi(1, ceili((s.get_length() if s != null else 0.0) * hz)))
+    _live[id] = live
+    _log(tick, id)
+    return true
+
+# The clip a cue plays next: its current variant (sfx.json variants) when it has any that
+# sounds, else the cue itself. Does not advance the rotation (voice() does).
+func pick(id: String) -> String:
+    var vs: Array = cfg.get("variants", {}).get(id, [])
+    if vs.is_empty():
+        return id
+    var n := int(_turn.get(id, 0))
+    for k in range(vs.size()):
+        var v := str(vs[(n + k) % vs.size()])
+        if clips.has(v) or cfg.sounds.has(v):
+            return v
+    return id
+
+# What the view needs to start a cue: {stream, volume_db, pitch, clip}; advances the cue's
+# variant and pitch rotation. volume_db: the sfx volume plus the clip's own gain_db (KES-C-69
+# WAVs are levelled already: 0), or clip_volume_db for an old recorded MP3 without one.
+func voice(id: String) -> Dictionary:
+    var clip := pick(id)
+    var s := stream(clip)
+    var n := int(_turn.get(id, 0))
+    _turn[id] = n + 1
+    var steps: Array = cfg.get("pitch", {}).get(id, [])
+    var gain := 0.0
+    if clips.has(clip):
+        if clips[clip].has("gain_db"):
+            gain = float(clips[clip].gain_db)
+        elif s is AudioStreamMP3:
+            gain = float(cfg.get("clip_volume_db", 0))
+    return {"stream": s, "volume_db": float(cfg.volume_db) + gain,
+        "pitch": float(steps[n % steps.size()]) if not steps.is_empty() else 1.0, "clip": clip}
+
+# KES-C-69: the Sfx and Music buses (sfx.json buses), each feeding Master, with a hard limiter
+# on Sfx and on Master so overlapping voices never pass the ceiling. Idempotent.
+static func setup_buses(c: Dictionary) -> Dictionary:
+    var b: Dictionary = c.get("buses", {})
+    var names := {"sfx": str(b.get("sfx", "Master")), "music": str(b.get("music", "Master"))}
+    for key in ["sfx", "music"]:
+        var nm: String = names[key]
+        if AudioServer.get_bus_index(nm) < 0:
+            AudioServer.add_bus()
+            var i := AudioServer.bus_count - 1
+            AudioServer.set_bus_name(i, nm)
+            AudioServer.set_bus_send(i, "Master")
+    _limit(AudioServer.get_bus_index(names.sfx), b.get("sfx_limit_db", null))
+    _limit(AudioServer.get_bus_index("Master"), b.get("master_limit_db", null))
+    return names
+
+static func _limit(bus: int, ceiling):
+    if bus < 0 or ceiling == null:
+        return
+    for k in range(AudioServer.get_bus_effect_count(bus)):
+        var fx := AudioServer.get_bus_effect(bus, k)
+        if fx is AudioEffectHardLimiter:
+            fx.ceiling_db = float(ceiling)
+            return
+    var lim := AudioEffectHardLimiter.new()
+    lim.ceiling_db = float(ceiling)
+    AudioServer.add_bus_effect(bus, lim)
 
 func result_cue(outcome: String, tick: int) -> String:
     var id: String = cfg.results.get(outcome, "")

@@ -1046,16 +1046,41 @@ class Validation(unittest.TestCase):
     def test_sfx(self):
         s=read('sfx')
         self.assertTrue(8000<=s['mix_rate']<=48000 and 1<=s['voices']<=12,'docs/05: at most 12 voices')
-        self.assertTrue(0<s['attack_sec']<0.05 and 0<s['hit_merge_sec']<=0.08 and s['volume_db']<=0)
+        self.assertTrue(0<s['attack_sec']<0.05 and s['volume_db']<=0)
+        # KES-C-69: hits within 80 ms merge (docs/05), every limit is a gap and a voice count, a batch keeps a few cues.
+        self.assertTrue(0<s['limits']['hit']['gap_sec']<=0.08)
+        for k,lim in list(s['limits'].items())+[('default',s['default_limit'])]:
+            self.assertEqual(set(lim),{'gap_sec','max_live'},k)
+            self.assertTrue(0<=lim['gap_sec']<=1 and 1<=lim['max_live']<=s['voices'],k)
+        self.assertTrue(1<=s['max_per_batch']<=s['voices'])
+        b=s['buses']
+        self.assertEqual((b['sfx'],b['music']),('Sfx','Music'))
+        self.assertTrue(b['sfx_limit_db']<=b['master_limit_db']<=-0.5)
         self.assertEqual(set(s['results']),{'victory','defeat'})
         # K03d tones stay as the fallback of the six original cues.
         self.assertEqual(set(s['sounds']),{'hit','hurt','shield_break','wave_start','victory','defeat'})
         self.assertTrue(set(s['results'].values())<=set(s['sounds']))
-        # KES-C-38: every cue the game names is one tools/elevenlabs.py generates (art/elevenlabs.json).
+        # KES-C-38 / KES-C-69: every cue the game names is a layered WAV of tools/sfx_mix.py (art/sfx_mix.json);
+        # an events entry is a cue or {by, map, else, flag}; a cue with variants plays those clips.
         prof=json.loads((base/'art/elevenlabs.json').read_text(encoding='utf-8'))
-        cues=set(s['events'].values())|set(s['results'].values())|set(s['ui'].values())
+        mix=json.loads((base/'art/sfx_mix.json').read_text(encoding='utf-8'))
+        cues=set(s['results'].values())|set(s['ui'].values())
+        for v in s['events'].values():
+            if isinstance(v,dict):
+                self.assertTrue(set(v)<={'by','map','else','flag'} and v['by'],v)
+                cues|=set(v['map'].values())|set(v.get('flag',{}).values())|{v.get('else','')}
+            else:
+                cues.add(v)
         for per in s['unit_events'].values(): cues|=set(per.values())
-        self.assertTrue(cues<=set(prof['cues']),cues-set(prof['cues']))
+        cues.discard('')
+        for cue,vs in s['variants'].items():
+            self.assertIn(cue,cues); self.assertTrue(vs and set(vs)<=set(mix['cues']),cue)
+        cues-=set(s['variants'])
+        self.assertTrue(cues<=set(mix['cues']),cues-set(mix['cues']))
+        for k,steps in s['pitch'].items():
+            self.assertTrue(steps and all(0.8<=x<=1.25 for x in steps),k)
+        for k,rep in s['replaces'].items():
+            self.assertIn(k,cues); self.assertTrue(set(rep)<=cues|set(s['variants']),k)
         self.assertTrue(set(s['music'].values())<=set(prof['music']))
         # KES-C-49: separate stage, boss and home tracks; overlays pick the scene, a change crossfades.
         self.assertEqual(set(s['music']),{'stage','boss','home'})
@@ -1073,7 +1098,7 @@ class Validation(unittest.TestCase):
         clips=read('audio_clips')
         self.assertEqual((clips['schema'],clips['provider']),(1,'elevenlabs'))
         for cue,c in clips['clips'].items():
-            self.assertIn(cue,set(prof['cues'])|set(prof['music']))
+            self.assertIn(cue,set(mix['cues'])|set(prof['music']))
             f=base/'game'/c['file'].removeprefix('res://')
             self.assertEqual(hashlib.sha256(f.read_bytes()).hexdigest(),c['sha256'],cue)
             if f.suffix=='.res':    # KES-C-49 music loop: a native Godot resource, no import step
