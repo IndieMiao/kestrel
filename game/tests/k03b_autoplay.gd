@@ -197,7 +197,7 @@ func to_map() -> bool:
 # On the map: tap stage i (picks it), then 出战.
 func pick(i: int) -> String:
     var r: String = tap_rect(flow.map_model()[i].rect)
-    if not r.begins_with("pick:"):
+    if not r.begins_with("select:"):
         return r
     return tap(flow.ui.layout.map_go)
 

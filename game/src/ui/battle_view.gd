@@ -580,8 +580,8 @@ func red_dot(c: Vector2):
 func page_header(title: String, ic: String, chips: Array = [], side := "", side_kind := "normal"):
     var bar: Rect2 = flow.layout("page_bar")
     _bar_band(bar, false)
-    button(flow.layout("page_back"), flow.text("back"), 24, "normal", "", Color.WHITE, "icon_back")
-    parts_row(flow.layout("page_title"), [{"icon": ic}, title], 36, Color("ffc865"), true, 2)
+    var back: Rect2 = flow.layout("page_back")
+    button(back, flow.text("back"), 24, "normal", "", Color.WHITE, "icon_back")
     var C: Dictionary = flow.ui.layout.page_chip
     var x := bar.end.x - 16.0
     if side != "":
@@ -592,6 +592,13 @@ func page_header(title: String, ic: String, chips: Array = [], side := "", side_
         var cr := Rect2(x - float(C.w), float(C.y), float(C.w), float(C.h))
         chip(cr, str(chips[i][0]), str(chips[i][1]))
         x = cr.position.x - float(C.gap)
+    # The title centred in page_title, kept between 返回 and the chips when they reach into it.
+    var tr: Rect2 = flow.layout("page_title")
+    var left := maxf(tr.position.x, back.end.x + 8.0)
+    var right := minf(tr.end.x, x - 2.0)
+    if right - left < tr.size.x:
+        tr = Rect2(left, tr.position.y, maxf(0.0, right - left), tr.size.y)
+    parts_row(tr, [{"icon": ic}, title], 36, Color("ffc865"), true, 2)
 
 # Stars as a row of n icons (1x), the first `lit` bright, centred on c.
 func star_icons(c: Vector2, lit: int, n: int, k := 1, pitch := 22.0):

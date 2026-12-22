@@ -462,7 +462,7 @@ func test_flow_stars_and_map():
     check(f.press(Vector2(360, 1060), 0) == "blocked" and f.step().is_empty(), "map swallows other presses and holds time")
     check(f.back() == "back" and f.overlay == "home", "back from the map returns home (KES-C-79: one layer up)")
     check(to_map(f), "map again")
-    check(f.press(center(nodes[0].rect), 0) == "pick:pine_01" and f.press(f.layout("map_go").get_center(), 0) == "stage:pine_01"
+    check(f.press(center(nodes[0].rect), 0) == "select:pine_01" and f.press(f.layout("map_go").get_center(), 0) == "stage:pine_01"
         and f.overlay == "" and f.sim.tick_count == 0, "map picks and starts 1-1")
     # 1-1 win with a hero down and over time: HP and time stars missing.
     win(f, true, 4800)

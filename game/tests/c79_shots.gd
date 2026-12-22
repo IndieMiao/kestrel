@@ -158,7 +158,7 @@ func run():
         "twin": [1, 0, 0, 0, 0]}
     f.profile.gear.worn = {"bruno": {"weapon": {"id": "edge", "q": 4}, "armor": {"id": "plate", "q": 1}, "badge": {"id": "twin", "q": 0}},
         "penny": {"weapon": {"id": "spring", "q": 3}}}
-    f.team_hint = true
+    f.team_hint = 2
     f.open_home()
     await shot("home_full")
     f.open_hero("bruno")

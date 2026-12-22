@@ -127,7 +127,7 @@ func test_flow():
     check(nodes.map(func(n): return n.id) == STAGES, "map lists five stages")
     check(nodes[3].unlocked and not nodes[3].cleared and not nodes[4].unlocked, "after 1-3: 1-4 open, 1-5 locked")
     check(f.press(nodes[4].rect.get_center(), 1) == "locked", "1-5 locked until 1-4 is won")
-    check(f.press(nodes[3].rect.get_center(), 1) == "pick:pine_04" and f.press(f.layout("map_go").get_center(), 1) == "stage:pine_04"
+    check(f.press(nodes[3].rect.get_center(), 1) == "select:pine_04" and f.press(f.layout("map_go").get_center(), 1) == "stage:pine_04"
         and f.sim.stage.id == "pine_04", "map starts 1-4")
     var coins0: int = f.coins()
     var m4: Dictionary = play_flow(f)

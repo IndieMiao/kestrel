@@ -145,7 +145,7 @@ var trial_team := {}
 var hero_sel := ""                # KES-C-60 hero page: the hero whose gear is shown
 var hero_focus := ""              # ... the template whose effect the page describes
 var map_sel := ""                 # KES-C-79 stage the map has picked for 出战
-var team_hint := false            # KES-C-79 a result opened a slot: red dot on 编队 until the prepare screen opens
+var team_hint := -1               # KES-C-79 the slot a result opened (red dot on 编队 until the prepare screen opens), -1 none
 var after_notice := ""            # overlay under the start notice once it is closed ("" | "home")
 var _result := {}
 var guide_moved := 0.0            # KES-C-45: rally point travel this run (drag guide)
@@ -345,7 +345,8 @@ func _settle() -> Dictionary:
         profile = s.body
         roster.open_slots = int(profile.team_slots)
         roster.set_team(profile.team)      # KES-C-47: a hero may have joined the new slot
-        team_hint = team_hint or new_slot() >= 0
+        if new_slot() >= 0:
+            team_hint = new_slot()
         save()
     return receipt
 
@@ -456,7 +457,7 @@ func press(p: Vector2, id: int) -> String:
                     if not n.unlocked:
                         return "locked"
                     map_sel = n.id
-                    return "pick:" + n.id
+                    return "select:" + n.id
             return "blocked"
         "prepare":
             return _press_prepare(p)
@@ -842,7 +843,7 @@ func _press_home(p: Vector2) -> String:
             if not roster.slot_open(i):
                 return "locked"
             if ids[i] == null:
-                open_prepare()
+                open_prepare(i)
                 return "team"
             return open_hero(str(ids[i]))
     for key in L.home_tabs:
@@ -894,7 +895,7 @@ func _press_settings(p: Vector2) -> String:
 # Red dots (docs/05 "红点只表示现在有事可做"): 天赋 while talent points are free; 编队 after a
 # result opened a slot, until the prepare screen is opened.
 func dots() -> Dictionary:
-    return {"talent": Progression.points_free(profile, data) > 0, "team": team_hint}
+    return {"talent": Progression.points_free(profile, data) > 0, "team": team_hint >= 0}
 
 # Home: the level badge (level, XP toward the next), coins / tickets / scrap, the chapter card
 # with 出战's stage and its best stars, the team in battle order (left aid, lead, right aid)
@@ -962,16 +963,18 @@ func level_model() -> Dictionary:
 
 # ---- prepare screen (K04): pick lead and two aids from the selectable heroes ----
 
-func open_prepare():
+# slot: the slot to pick at once (an empty hero card on home), -1 none.
+func open_prepare(slot := -1):
     if overlay != "home":
         return
     overlay = "prepare"
     draft = roster.team.duplicate(true)
     notice = ""
     # KES-C-47: right after a slot opened, that slot is picked so the next hero tap fills it
-    # (KES-C-79: the first visit after the result; the red dot on 编队 goes with it).
-    pick_slot = new_slot() if team_hint else -1
-    team_hint = false
+    # (KES-C-79: the first visit after that result, whatever ran since; the red dot on 编队
+    # goes with it).
+    pick_slot = team_hint if team_hint >= 0 else slot
+    team_hint = -1
 
 func selectable() -> Array:
     return data.team.selectable

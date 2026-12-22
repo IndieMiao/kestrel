@@ -30,6 +30,7 @@ func run():
         if k != "note":
             concept_icons.append(str(ui.icon_concepts[k]))
     test_tabs_and_layers()
+    test_team_hint()
     test_result_buttons()
     await test_screens(false)
     await test_screens(true)
@@ -108,6 +109,29 @@ func test_tabs_and_layers():
     check(not f.home_model().tabs.any(func(t): return t.dot), "no free point: no dot")
     f.profile.level = 3
     check(f.home_model().tabs.filter(func(t): return t.dot).map(func(t): return t.key) == ["talent"], "free talent points: 天赋 dot")
+
+# The slot a result opened stays picked for 编队 (and its red dot stays) whatever runs since;
+# an empty open hero card opens 编队 on that slot; a stage tap on the map is a plain click.
+func test_team_hint():
+    var g = BattleFlow.new({}, {}, SETTINGS, "")
+    g.new_run("pine_02")
+    g.sim.tick_count = 3000
+    g.sim._finish("victory", "clear")
+    g.step()
+    check(g.new_slot() == 1 and g.team_hint == 1, "1-2 first clear opens the left slot")
+    g.retry()
+    g.quit()
+    g.open_home()
+    check(g.home_model().team_dot, "the 编队 dot outlives a later run")
+    g.open_prepare()
+    check(g.pick_slot == 1 and not g.home_model().team_dot, "编队 opens on the slot the earlier result opened")
+    g.back()
+    g.roster.set_team({"lead": "bruno", "aids": [null, null]})
+    check(g.press(center(g.ui.layout.home_heroes.left), 0) == "team" and g.overlay == "prepare" and g.pick_slot == 1,
+        "an empty open hero card opens 编队 on that slot")
+    var BattleView = load("res://src/ui/battle_view.gd")
+    check(BattleView.ui_action("select:pine_01") == "click" and BattleView.ui_action("pick:edge") == "choice",
+        "a stage tap on the map clicks; a level-up card pick keeps its cue")
 
 func test_result_buttons():
     var f = BattleFlow.new({}, {}, SETTINGS, "")
@@ -190,7 +214,7 @@ func test_screens(rich: bool):
         for id in f.ui.stage_order:
             f.profile.stages[id] = {"first": true, "stars": {"clear": true, "hp": true, "time": true}}
         f._apply_profile()
-        f.team_hint = true
+        f.team_hint = 2
     f.quit()
     f.open_home()
     await screen(view, "home (%s)" % tag)

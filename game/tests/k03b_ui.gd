@@ -656,7 +656,7 @@ func test_home_from_result():
     check(f.overlay == "map" and f.map_sel == "pine_02", "the map opens on 出战's stage")
     var nodes: Array = f.map_model()
     check(f.press(nodes[nodes.size() - 1].rect.get_center(), 0) == "locked" and f.map_sel == "pine_02", "a locked stage cannot be picked")
-    check(f.press(nodes[0].rect.get_center(), 0) == "pick:pine_01" and f.overlay == "map" and f.map_sel == "pine_01", "a tap picks a stage")
+    check(f.press(nodes[0].rect.get_center(), 0) == "select:pine_01" and f.overlay == "map" and f.map_sel == "pine_01", "a tap picks a stage")
     check(f.map_page().go.ends_with("1-1"), "出战 names the picked stage")
     check(f.press(center(L.map_go), 0) == "stage:pine_01" and f.overlay == "" and f.sim.stage.id == "pine_01", "出战 starts the picked stage")
     f.sim.team_hp = 0
