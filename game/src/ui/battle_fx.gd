@@ -6,7 +6,8 @@ extends RefCounted
 # Item: {kind, t0, dur, pos (ground), ...}. kinds: number, ray, slash, spark, chain,
 # shield, blast, coin, text, team_hit. K05b adds texts for a broken
 # rivet and the boss stun (KES-C-66: and each boss haste step). KES-C-31 adds lash (a boss sweep line landing), flash (whole
-# screen: barrage, phase change, boss death) and puff (an enemy scattering at the boss death).
+# screen: barrage, phase change, boss death) and puff (an enemy scattering at the boss death;
+# KES-C-67 also a rock rising or crumbling).
 # KES-C-32 upgrades: up_<fx> items (bounce, pierce, blast, nova, chain, meteor, pulse,
 # thorns, spirit), frost marks, crit numbers and a banner for each pick and evolution.
 const Impact = preload("res://src/ui/impact.gd")
@@ -133,7 +134,8 @@ func consume(sim, events: Array):
             "boss_death":
                 items.append({"kind": "flash", "t0": t, "dur": ticks(fx.boss_flash_sec) * 2, "pos": Vector2.ZERO,
                     "color": "ffffff"})
-            "scatter":
+            "scatter", "cover_up", "cover_break":
+                # KES-C-67: dust where a rock rises or crumbles, like an enemy scattering.
                 items.append({"kind": "puff", "t0": t, "dur": ticks(fx.coin_sec), "pos": e.pos})
             "up_fx":
                 # KES-C-32 upgrade effects; meteor marks live in sim.up.meteors (drawn from state).

@@ -246,9 +246,11 @@ func test_growth():
         var grown := runs(id, "active", grown_opts(), SEEDS, DELAYS)
         line("GROWTH", id, "fresh", fresh)
         line("GROWTH", id, "grown", grown)
-        # KES-C-66: the boss pressure on a fresh profile is checked in tests/c66_no_limit.gd
-        # (a 0.5 s reaction). The 0-0.3 s dodger here barely notices the boss haste (18 runs
-        # on 1-3: HP left 63% without it, 67% with it); the old line (HP <= 60% on these 6
-        # runs) only held by luck of the seeds. Kept out of here for check.py's 90 s per script.
+        var hp_f := mean(fresh, "hp_ratio")
+        # KES-C-67: rocks near the fight replace the far safe circles, so the zero-delay finger no
+        # longer bleeds on its way across the field during barrages: 1-3 ends at about 75% HP
+        # (was 59%). Pressure is now "loses a fifth of its HP or more" (was 40%).
+        # KES-C-66: a fresh profile reacting in 0.5 s is checked in tests/c66_no_limit.gd as well.
+        check(rate(fresh) < 1.0 or hp_f <= 0.8, "%s: the boss presses a fresh profile (wins %.2f, HP %.0f%%)" % [id, rate(fresh), hp_f * 100])
         check(rate(grown) >= 0.83, "%s: the grown profile clears it (%.2f)" % [id, rate(grown)])
         check(rate(grown) >= rate(fresh) and mean(grown, "time") < mean(fresh, "time"), "%s: growth clears more and faster" % id)

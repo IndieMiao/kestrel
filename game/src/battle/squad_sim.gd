@@ -5,6 +5,9 @@ extends RefCounted
 # (or advance(seconds) to accumulate real time into whole ticks). Each step appends
 # plain dictionaries to `events`; consumers call drain_events(). Same config and same
 # command sequence on the same build produce the same event sequence.
+# KES-C-64: set_drive() steers like a joystick instead: a direction and a fraction of
+# anchor_speed that puts the goal one tick ahead of the rally point every step, until
+# set_goal() or release().
 #
 # Step order (docs/02): input -> spawn -> rally & mob movement -> hero state/target/move
 # -> separation & edge clamp -> attacks (batched hits) -> cleanup -> outcome.
@@ -17,6 +20,7 @@ var dt: float
 var size: Vector2
 var center: Vector2
 var goal: Vector2
+var drive := Vector2.ZERO      # KES-C-64 joystick: ground direction x speed fraction (length <= 1)
 var heroes: Array = []
 var mobs: Array = []
 var kills := 0
@@ -89,11 +93,27 @@ func hero_stats(id: String, slot_index: int) -> Dictionary:
 # ---- commands (applied immediately, take effect on the next step) ----
 
 func set_goal(p: Vector2):
+    drive = Vector2.ZERO
     goal = Ground.clamp_goal(cfg, p)
 
 # Release or touch cancel: rally point stops where it is; fighting continues.
 func release():
+    drive = Vector2.ZERO
     goal = center
+
+# KES-C-64 joystick: v is a ground direction scaled by the fraction of anchor_speed (clamped
+# to 1). Each step the goal is put one tick of that speed ahead of the rally point, so the
+# circle moves while the stick is held and stops on release(). Zero stops it now.
+func set_drive(v: Vector2):
+    drive = v.limit_length(1.0)
+    if drive == Vector2.ZERO:
+        goal = center
+
+# speed: this tick's rally speed (BattleSim passes anchor_speed with its temporary boosts).
+func _steer(speed := -1.0):
+    if drive != Vector2.ZERO:
+        var v: float = float(cfg.anchor_speed) if speed < 0.0 else speed
+        goal = Ground.clamp_goal(cfg, center + drive * v * dt)
 
 # ---- time ----
 
@@ -108,6 +128,7 @@ func advance(seconds: float) -> int:
 func step():
     tick_count += 1
     _spawn()
+    _steer()
     center = center.move_toward(goal, cfg.anchor_speed * dt)
     _move_mobs()
     for h in heroes:

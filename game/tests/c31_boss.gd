@@ -1,7 +1,7 @@
 extends SceneTree
 # KES-C-31 1-3 boss kit on the shipped data (game/data/battle.json boss_kits.pine_ogre):
-# at least three different red-warned skills (slam, summon, barrage with safe circles,
-# sweep) plus the rivet trial weak point, each dodged by walking out; phases by HP ratio
+# at least three different red-warned skills (slam, summon, barrage with rocks to hide behind
+# (KES-C-67, was safe circles), sweep) plus the rivet trial weak point, each dodged by walking out; phases by HP ratio
 # change the rotation, call off the open warning, roar and raise a banner; the boss's death
 # plays its show (others scatter, nothing hurts, nothing spawns) before the victory, whose
 # time stops at the killing blow. Scripted 1-3 runs compare standing under the boss (tank)
@@ -146,7 +146,9 @@ func test_skill(sid: String):
         var parts := {"slam": 1, "summon": s.heroes.size(), "barrage": 1, "sweep": int(s.kit.skills.sweep.lines)}
         check(ws.size() == parts[sid], "%s: %d red areas drawn (%d)" % [sid, parts[sid], ws.size()])
         if sid == "barrage":
-            check(ws[0].shape == "field" and ws[0].safe.size() >= 1, "barrage: whole field with safe circles")
+            # KES-C-67: rocks to hide behind instead of safe circles (tests/c67_cover.gd).
+            check(ws[0].shape == "field" and (ws[0].get("safe", []).size() >= 1 or ws[0].get("covers", []).size() >= 1),
+                "barrage: whole field with safe circles or rocks")
         var at: Vector2 = boss_of(s).p
         var got := resolve(s, w.attack_id, dodge)
         var hp_left: int = s.team_hp
@@ -154,7 +156,7 @@ func test_skill(sid: String):
             check(got == "enemy_miss" and hp_left == s.max_hp, "%s: walking out dodges it (%s)" % [sid, got])
         else:
             # KES-C-59: every hero inside takes it once (a summon circle sits under each hero;
-            # a barrage spares whoever happens to stand in a safe circle).
+            # a barrage spares whoever happens to stand behind a rock).
             var want := {"slam": -1, "summon": s.heroes.size(), "barrage": -1, "sweep": -1}
             check(got == "team_damage" and hp_left == s.max_hp - int(w.damage) * resolved_hits
                 and (want[sid] < 0 or resolved_hits == want[sid]),

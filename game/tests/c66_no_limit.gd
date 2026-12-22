@@ -8,7 +8,7 @@ extends SceneTree
 #   4. In a long fight (heroes and boss kept alive) the boss casts more often late than early.
 #   5. 1-1 to 1-5 played by the scripted finger with no time cap: every run is won.
 #   6. 1-3 and 1-5 bosses press a fresh profile reacting in 0.5 s (moved here from
-#      tests/c39_balance.gd): it does not clear every time, or keeps at most 60% HP.
+#      tests/c39_balance.gd): it does not clear every time, or keeps at most 80% HP (KES-C-67).
 # Prints C66_* lines for docs/plans/C-66.md. Scripted fingers do not stand for a real hand.
 #   godot --headless --path game --script res://tests/c66_no_limit.gd
 const BattleSim = preload("res://src/battle/battle_sim.gd")
@@ -170,4 +170,6 @@ func test_pressure():
             hp += float(r.hp) / float(r.max_hp)
         hp = hp / maxf(1, wins.size())
         print("C66_PRESSURE %s fresh 0.5s wins=%d/%d avg_win_hp=%.0f%%" % [id, wins.size(), rows.size(), hp * 100])
-        check(wins.size() < rows.size() or hp <= 0.6, "%s: the boss presses a fresh profile (0.5 s reaction: wins %d/%d, HP %.0f%%)" % [id, wins.size(), rows.size(), hp * 100])
+        # KES-C-67 rocks replace the far safe circles, so a fresh squad bleeds less on its way
+        # across the field during barrages; the line follows c39_balance: a fifth of its HP or more.
+        check(wins.size() < rows.size() or hp <= 0.8, "%s: the boss presses a fresh profile (0.5 s reaction: wins %d/%d, HP %.0f%%)" % [id, wins.size(), rows.size(), hp * 100])

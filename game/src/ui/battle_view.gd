@@ -43,6 +43,9 @@ extends Node2D
 # Low effects mode draws no shake, particles, rings, flashes or other geometric decoration
 # (roar rings, the boss death rings, the shield ring, blast fills, fire flicker); warnings,
 # ranges, landing outlines and numbers stay.
+# KES-C-67 cover: the boss stage's rocks stand among the units (sorted by foot y), rise out
+# of a gold hint ring, and while a whole-field warning is up the shelter behind each rock it
+# keeps is cut out of the red like a safe circle (plain ground, mint wash, pulsing mint edge).
 # KES-C-48: the game opens on the home screen (home_at_start; tests that want a battle at once
 # turn it off), drawn with the same background, cards, slots and buttons; 设置 is a panel over
 # it. Music follows the screen (KES-C-49, sfx.music_scene): the stage or boss track in a
@@ -139,6 +142,7 @@ var fx_drawn := 0              # decorative pixel effects drawn in the last fram
 var fx_dimmed := 0             # ... of which over a live enemy warning, dimmed
 var warn_fronts := 0           # KES-C-65 countdown fronts drawn in the last frame (tests)
 var draw_count := 0
+var stick_drawn := 0           # KES-C-64: frames the floating stick was drawn (tests)
 var layer_log: Array = []      # layers drawn in the last frame, in order
 # KES-C-52 layout probe (tests): with ui_probe on, each frame records every text, icon and frame
 # it draws as {"kind": "text"|"icon"|"frame", "rect", "inner" (frames: where text may go),
@@ -231,6 +235,7 @@ func tick(delta: float):
     last_events = []
     # KES-C-70: the transition's own clock; the battle waits until the new screen shows.
     trans.update(delta)
+    flow.key_dir(key_vector())   # KES-C-64: held keys steer again once a panel closes
     if trans.blocking() and flow.overlay == "":
         trans_held += 1
         return
@@ -270,6 +275,13 @@ func _input(e):
             flow.release(-1)
     elif e is InputEventMouseMotion:
         flow.move(-1, e.position)
+    elif e is InputEventKey and not e.echo and _key_axis(e) != Vector2.ZERO:
+        var k: int = e.physical_keycode if e.physical_keycode != KEY_NONE else e.keycode
+        if e.pressed:
+            _held_keys[k] = _key_axis(e)
+        else:
+            _held_keys.erase(k)
+        flow.key_dir(key_vector())
     elif e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE:
         back()
 
@@ -280,6 +292,24 @@ func back() -> String:
     var what: String = flow.back()
     _watch_scene()
     return what
+
+# KES-C-64: arrow keys and WASD (by physical key, so other keyboard layouts work too).
+const KEY_AXES := {KEY_UP: Vector2.UP, KEY_W: Vector2.UP, KEY_DOWN: Vector2.DOWN, KEY_S: Vector2.DOWN,
+    KEY_LEFT: Vector2.LEFT, KEY_A: Vector2.LEFT, KEY_RIGHT: Vector2.RIGHT, KEY_D: Vector2.RIGHT}
+var _held_keys := {}              # held key (physical code) -> its direction
+
+static func _key_axis(e: InputEventKey) -> Vector2:
+    var k: int = e.physical_keycode if e.physical_keycode != KEY_NONE else e.keycode
+    if KEY_AXES.has(k):
+        return KEY_AXES[k]
+    return KEY_AXES.get(e.keycode, Vector2.ZERO)
+
+# Sum of the held directions (opposite keys cancel), x right and y down.
+func key_vector() -> Vector2:
+    var v := Vector2.ZERO
+    for k in _held_keys:
+        v += _held_keys[k]
+    return v
 
 func press(p: Vector2, id: int) -> String:
     if trans.blocking():
@@ -399,6 +429,7 @@ func _notification(what):
     if flow == null:
         return
     if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+        _held_keys.clear()      # KES-C-64: key-up events are lost while away
         flow.focus_lost()
     elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
         back()
@@ -663,6 +694,20 @@ func warn_front(w: Dictionary, fill: PackedVector2Array) -> PackedVector2Array:
         return PackedVector2Array([fill[1], fill[2]])
     return closed(fill)
 
+# Screen polygons a warning leaves unhurt: KES-C-31 safe circles and (KES-C-67) the shelter
+# behind each rock it keeps, cut to the field.
+func holes(w: Dictionary) -> Array:
+    var out: Array = []
+    for z in w.get("safe", []):
+        out.append(Shapes.ellipse(_cfg, z.center, z.radius, 48))
+    if w.has("covers"):
+        var field := Shapes.field(_cfg, flow.sim.size)
+        for c in w.covers:
+            var cut := Geometry2D.intersect_polygons(Shapes.shelter(_cfg, w.cover_from, c), field)
+            if not cut.is_empty():
+                out.append(cut[0])
+    return out
+
 # ---- frame ----
 
 func _draw():
@@ -719,6 +764,7 @@ func _layer_decals():
         _placeholder_decals()
     _draw_rivet_zones()
     _draw_boss_move()
+    _draw_cover_hints()
     _upgrade_ground()
 
 func _placeholder_decals():
@@ -759,7 +805,7 @@ func _layer_rally_circle():
         draw_circle(Vector2.ZERO, r, Color(1.0, 0.8, 0.2, 0.12 * dim))
         draw_arc(Vector2.ZERO, r, 0, TAU, 96, Color("ffd166"), 5, true)
     _xf0()
-    if flow.input.pointer != RallyInput.NONE:
+    if flow.input.pointer != RallyInput.NONE and flow.input.control == RallyInput.FINGER:   # KES-C-64: the stick has no goal mark
         if sim.goal.distance_to(sim.center) > sim.cfg.goal_line_min:
             draw_dashed_line(c, scr(sim.goal), Color(C_MINT, 0.9), 3, 10)
         draw_circle(scr(sim.goal), 9, Color.WHITE, false, 2)
@@ -777,10 +823,10 @@ func _layer_danger_fill():
         var t := warn_progress(w)
         if t > 0.02:
             draw_colored_polygon(warn_fill(w, poly, t), Color(C_DANGER, float(wc.fill_alpha)))
-        for z in w.get("safe", []):
-            # KES-C-31 barrage: the safe circles are plain ground with a mint wash.
+        for hole in holes(w):
+            # KES-C-31 barrage: the safe circles (KES-C-67: the shelters behind rocks) are
+            # plain ground with a mint wash.
             # KES-C-37: plain ground is the background texture itself, re-drawn inside the hole.
-            var hole := Shapes.ellipse(_cfg, z.center, z.radius, 48)
             _ground_patch(hole)
             draw_colored_polygon(hole, Color(C_MINT, 0.22))
 
@@ -808,6 +854,9 @@ func _layer_units():
         list.append([m.p.y, "mob", m])
     for p in sim.pending:
         list.append([p.enemy.p.y, "ghost", p.enemy])
+    for c in sim.covers:
+        if c.state == "up":
+            list.append([c.p.y, "cover", c])
     if not sim.boss_death.is_empty():
         list.append([sim.boss_death.p.y, "corpse", sim.boss_death])
     list.sort_custom(func(a, b): return a[0] < b[0])
@@ -815,6 +864,7 @@ func _layer_units():
         match it[1]:
             "corpse": _draw_boss_death(it[2])
             "barrel": _draw_barrel(it[2])
+            "cover": _draw_cover(it[2])
             "hero": _draw_hero(it[2])
             "mob": _draw_mob(it[2], 1.0)
             "ghost": _draw_mob(it[2], 0.5 if mob_sprites.has(str(it[2].unit)) else 0.35)
@@ -837,6 +887,52 @@ func _draw_barrel(b: Dictionary):
     draw_rect(Rect2(f + Vector2(-15, -30), Vector2(30, 4)), Color("3b2414"))
     draw_rect(Rect2(f + Vector2(-15, -14), Vector2(30, 4)), Color("3b2414"))
     draw_colored_polygon(Shapes.regular(f + Vector2(0, -20), 7, 4, PI * 0.25), Color("e23b2e"))
+
+# KES-C-67: a rock about to rise: a gold ring on the spot that fills up through the hint and
+# a chevron bobbing over it (drawn in low effects mode too: it is a warning).
+func _draw_cover_hints():
+    var sim = flow.sim
+    var col := Color(str(flow.ui.boss.cover_hint_color))
+    for c in sim.covers:
+        if c.state != "hint":
+            continue
+        var k := clampf(float(sim.tick_count - int(c.start_tick)) / maxf(1.0, float(int(c.up_tick) - int(c.start_tick))), 0.0, 1.0)
+        var f := scr(c.p)
+        var ring := Shapes.ellipse(_cfg, c.p, float(c.radius), 40)
+        draw_colored_polygon(Shapes.scaled(ring, k), Color(col, 0.3))
+        draw_polyline(closed(ring), Color(C_INK, 0.6), 7, true)
+        draw_polyline(closed(ring), col, 3, true)
+        var top := f + Vector2(0, -float(c.radius) * sim.cfg.y_scale - 26 - 8 * sin(sim.tick_count * 0.25))
+        var arrow := PackedVector2Array([top + Vector2(-15, -12), top + Vector2(15, -12), top + Vector2(0, 6)])
+        draw_colored_polygon(arrow, C_INK)
+        draw_colored_polygon(Shapes.scaled(arrow, 0.62), col)
+
+# KES-C-67: a rock (program-drawn boulder on the art grid): shadow, dark outline, grey body
+# with a lit facet and a crack, rising out of the ground (from 30% height) for cover_rise_sec.
+func _draw_cover(c: Dictionary):
+    var sim = flow.sim
+    var f := scr(c.p)
+    var r := float(c.radius)
+    var h := r * 1.3
+    var rise := lerpf(0.3, 1.0, clampf(float(sim.tick_count - int(c.up_tick)) / maxf(1.0, sim.ticks(float(flow.ui.boss.cover_rise_sec))), 0.0, 1.0))
+    shadow(f, r * 0.95, Color(0, 0, 0, 0.35))
+    var g := float(art.scale)
+    var shape := func(pts: Array) -> PackedVector2Array:
+        var out := PackedVector2Array()
+        for q in pts:
+            out.append((f + Vector2(q.x * r, q.y * h * rise)).snapped(Vector2(g, g)))
+        return out
+    var body: PackedVector2Array = shape.call([Vector2(-0.95, 0.12), Vector2(-0.9, -0.5), Vector2(-0.5, -0.92), Vector2(0.05, -1.0),
+        Vector2(0.62, -0.82), Vector2(0.95, -0.38), Vector2(0.92, 0.1), Vector2(0.4, 0.26), Vector2(-0.5, 0.24)])
+    var lit: PackedVector2Array = shape.call([Vector2(-0.82, -0.48), Vector2(-0.46, -0.86), Vector2(0.04, -0.93), Vector2(0.4, -0.72),
+        Vector2(0.05, -0.5), Vector2(-0.45, -0.32)])
+    var dark: PackedVector2Array = shape.call([Vector2(0.4, -0.72), Vector2(0.88, -0.36), Vector2(0.86, 0.08), Vector2(0.38, 0.2),
+        Vector2(0.3, -0.25)])
+    draw_polyline(closed(body), C_INK, 6)
+    draw_colored_polygon(body, Color(str(flow.ui.boss.cover_color)))
+    draw_colored_polygon(dark, Color(str(flow.ui.boss.cover_dark)))
+    draw_colored_polygon(lit, Color(str(flow.ui.boss.cover_lit)))
+    draw_polyline(shape.call([Vector2(-0.2, -0.62), Vector2(-0.05, -0.38), Vector2(-0.18, -0.12)]), C_INK, 3)
 
 # KES-C-51: where the boss is about to walk (under the red warnings, never red): a dashed
 # route with chevrons to a ring at the spot; through the hint the ring fills up, then it
@@ -1482,15 +1578,16 @@ func _layer_warn_outline():
         if t > 0.02 and t < 1.0:
             var front := warn_front(w, warn_fill(w, poly, t))
             var parts: Array = [front]
-            if w.has("safe"):
-                parts = Shapes.cut(parts, w.safe.map(func(z): return Shapes.ellipse(_cfg, z.center, z.radius, 48)))
+            var hs := holes(w)
+            if not hs.is_empty():
+                parts = Shapes.cut(parts, hs)
             for part in parts:
                 draw_polyline(part, Color(C_INK, 0.7), float(wc.front_width) + 4.0, true)
                 draw_polyline(part, front_col, float(wc.front_width), true)
             warn_fronts += 1
-        for z in w.get("safe", []):
+        for hole in holes(w):
             var pulse := 0.6 + 0.4 * sin(flow.sim.tick_count * 0.3)
-            draw_polyline(closed(Shapes.ellipse(_cfg, z.center, z.radius, 48)), Color(C_MINT, pulse), 5, true)
+            draw_polyline(closed(hole), Color(C_MINT, pulse), 5, true)
         if w.get("volley", false):
             # Charged volley: second, inner outline so it reads apart from a normal shot.
             draw_polyline(closed(Shapes.scaled(warn_poly(w), 0.86)), Color(1, 0.85, 0.3, 0.95), 3, true)
@@ -1652,6 +1749,23 @@ func _layer_hud():
     for it in fx.items:
         if it.kind == "flash" and not flow.low_fx:
             draw_rect(Rect2(0, 0, 720, 1280), Color(Color(it.color), 0.35 * (1.0 - BattleFx.age(it, now))))
+    _stick()
+
+# KES-C-64 floating stick while a stick finger is down: a thin ring at the press point and
+# a knob where the finger is (kept inside the ring). Mostly transparent so the fight under
+# it stays visible; nothing is drawn once the finger lifts.
+func _stick():
+    var m: Dictionary = flow.input.stick_model() if flow.overlay == "" else {}
+    if m.is_empty():
+        return
+    stick_drawn += 1
+    var o: Vector2 = m.origin
+    var r: float = m.radius
+    var kr := float(flow.ui.get("stick", {}).get("knob_px", 38))
+    draw_circle(o, r, Color(C_INK, 0.18))
+    draw_arc(o, r, 0, TAU, 64, Color(1, 1, 1, 0.45), 3, true)
+    draw_circle(m.knob, kr, Color(1, 1, 1, 0.28))
+    draw_arc(m.knob, kr, 0, TAU, 40, Color(1, 1, 1, 0.75), 3, true)
 
 # KES-C-45: 0..1 once per second, for the guide hand.
 # 0..1 blink from real time, for panels shown while the battle clock stands still.
@@ -1860,6 +1974,8 @@ func _layer_overlay():
             center_label(Rect2(r.position, Vector2(r.size.x, 100)), flow.text("pause"), 40, Color("ffc865"))
             var b: Dictionary = flow.ui.layout.panel_buttons
             button(BattleFlow.rect(b.resume), flow.text("resume"))
+            if b.has("control"):
+                button(BattleFlow.rect(b.control), _control_text())
             button(BattleFlow.rect(b.lift), flow.text("lift_on") if flow.lift_mode else flow.text("lift_off"))
             button(BattleFlow.rect(b.sfx), flow.text("sfx_on") if flow.sfx_on else flow.text("sfx_off"))
             if b.has("fx"):
@@ -2294,11 +2410,16 @@ func _settings_panel():
     panel(r)
     center_label(Rect2(r.position, Vector2(r.size.x, 110)), flow.text("settings_title"), 40, Color("ffc865"))
     var b: Dictionary = flow.ui.layout.settings_buttons
+    if b.has("control"):
+        button(BattleFlow.rect(b.control), _control_text())
     button(BattleFlow.rect(b.lift), flow.text("lift_on") if flow.lift_mode else flow.text("lift_off"))
     button(BattleFlow.rect(b.sfx), flow.text("sfx_on") if flow.sfx_on else flow.text("sfx_off"))
     button(BattleFlow.rect(b.fx), flow.text("fx_low") if flow.low_fx else flow.text("fx_full"))
     center_label(Rect2(r.position.x, BattleFlow.rect(b.fx).end.y + 40, r.size.x, 40), flow.version_line(), 22, Color("8aa2b8"))
     button(BattleFlow.rect(b.back), flow.text("back"))
+
+func _control_text() -> String:
+    return flow.text("control_stick") if flow.control == RallyInput.STICK else flow.text("control_finger")
 
 # K07 / K07b tavern (src/ui/tavern_view.gd): the formal tavern or the dev test pool.
 func _tavern_panel():

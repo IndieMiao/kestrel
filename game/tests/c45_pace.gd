@@ -202,7 +202,7 @@ func test_guide():
     f.sim.up.on = false
     f.step()
     var g: Dictionary = f.hud().guide
-    check(not g.is_empty() and g.text == f.text("guide_drag") and not g.again, "1-1 on a new profile shows the drag guide")
+    check(not g.is_empty() and g.text == f.text("guide_stick") and not g.again, "1-1 on a new profile shows the drag guide")
     var near: Vector2 = Vector2.INF
     for m in f.sim.mobs:
         if m.p.distance_to(f.sim.center) < near.distance_to(f.sim.center):

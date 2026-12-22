@@ -82,6 +82,11 @@ extends RefCounted
 # outside the team). Changes are saved at once and apply from the next run. Home shows each
 # fielded hero's three slots under its card; the growth screen's gear cards only forge (tap
 # once to read, again to forge another copy).
+# KES-C-64 control: "stick" (floating joystick anywhere on the field, the default from ui.json
+# control_default) or "finger" (K02 finger follow). The pause panel and 设置 both have the
+# 操控 switch, saved in settings.cfg [input] control. key_dir(): arrow keys / WASD from the
+# view move the rally point in either mode while no finger steers. Buttons and panels are
+# tested before the field, so a press on them never opens the stick.
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const Upgrades = preload("res://src/battle/upgrades.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
@@ -105,6 +110,7 @@ var input
 var overlay := ""
 var confirm_action := ""          # "retry" or "quit" while overlay == "confirm"
 var lift_mode := true
+var control := "stick"            # KES-C-64: "stick" | "finger", settings.cfg [input] control
 var sfx_on := true
 var low_fx := false               # KES-C-37 low effects mode (pause panel), settings.cfg [video] low_fx
 var settings_path := SETTINGS_PATH
@@ -166,6 +172,9 @@ func _init(content: Dictionary = {}, ui_cfg: Dictionary = {}, settings := SETTIN
     settings_path = settings
     sfx_on = bool(_settings().get_value("audio", "sfx_on", bool(ui.sfx_default)))
     low_fx = bool(_settings().get_value("video", "low_fx", bool(ui.get("low_fx_default", false))))
+    control = str(_settings().get_value("input", "control", str(ui.get("control_default", RallyInput.STICK))))
+    if not control in RallyInput.MODES:
+        control = str(ui.get("control_default", RallyInput.STICK))
     stage_id = str(ui.stage)
     for h in data.roster:
         hero_names[h.id] = h.name
@@ -250,6 +259,8 @@ func new_run(id := "", t: Dictionary = {}):
     sim = BattleSim.new(data, stage_id, opts)
     input = RallyInput.new(sim, layout("field"))
     input.set_lift_mode(lift_mode)
+    input.set_stick(ui.get("stick", {}))
+    input.set_control(control)
     overlay = ""
     confirm_action = ""
     falling_left = 0.0
@@ -369,7 +380,8 @@ func guide_model() -> Dictionary:
         if m.hp > 0 and m.p.distance_to(sim.center) < bd:
             bd = m.p.distance_to(sim.center)
             to = m.p
-    return {"from": sim.center, "to": to, "text": text("guide_drag"), "again": guide_moved >= float(g.drag_px)}
+    return {"from": sim.center, "to": to, "text": text("guide_stick" if control == RallyInput.STICK and ui.text.has("guide_stick") else "guide_drag"),
+        "again": guide_moved >= float(g.drag_px)}
 
 # The confirm panel's second line: what ending the run now books.
 func confirm_note() -> String:
@@ -491,6 +503,9 @@ func press(p: Vector2, id: int) -> String:
             if rect(b.resume).has_point(p) or layout("pause").has_point(p):
                 resume()
                 return "resume"
+            if b.has("control") and rect(b.control).has_point(p):
+                toggle_control()
+                return "control"
             if rect(b.lift).has_point(p):
                 set_lift_mode(not lift_mode)
                 return "lift"
@@ -525,6 +540,13 @@ func move(id: int, p: Vector2):
 
 func release(id: int, canceled := false):
     input.up(id, canceled)
+
+# KES-C-64: held arrow keys / WASD as a screen direction (the view calls this every tick).
+# Ignored while a panel is open; the panel's input.clear() forgets the keys, so the next
+# call after it closes moves the squad again if they are still held.
+func key_dir(v: Vector2):
+    if overlay == "":
+        input.keys(v)
 
 # Focus loss, phone call or app switch: drop the finger and pause.
 func focus_lost():
@@ -590,6 +612,19 @@ func resume():
 func set_lift_mode(on: bool):
     lift_mode = on
     input.set_lift_mode(on)
+
+# KES-C-64: stick <-> finger follow, saved like the sound switch.
+func set_control(mode: String):
+    if not mode in RallyInput.MODES:
+        return
+    control = mode
+    input.set_control(mode)
+    var c := _settings()
+    c.set_value("input", "control", mode)
+    c.save(settings_path)
+
+func toggle_control():
+    set_control(RallyInput.FINGER if control == RallyInput.STICK else RallyInput.STICK)
 
 # Missing or unreadable settings file -> defaults; a failed save keeps the in-memory value.
 func _settings() -> ConfigFile:
@@ -826,6 +861,9 @@ func _press_home(p: Vector2) -> String:
 # 设置: the pause panel's switches (finger lift, sound, effects), saved the same way.
 func _press_settings(p: Vector2) -> String:
     var b: Dictionary = ui.layout.settings_buttons
+    if b.has("control") and rect(b.control).has_point(p):
+        toggle_control()
+        return "control"
     if rect(b.lift).has_point(p):
         set_lift_mode(not lift_mode)
         return "lift"

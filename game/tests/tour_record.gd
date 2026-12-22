@@ -14,13 +14,14 @@ extends SceneTree
 # upgrade already highest, then the summon build, so the field fills with effects. Nothing in
 # the game is changed; the in-memory profile never touches the player's save. A title card and
 # a bottom strip mark the picture as a virtual screen, not a physical display; taps show as
-# rings, the steering finger as a dot.
+# rings, the steering thumb (KES-C-64: on the floating stick, away from the squad) as a dot.
 #   godot --headless --path game --script res://tests/tour_record.gd      (flow check only)
 # Recorded by tools/record_tour.py (Movie Maker under xvfb-run), which passes:
 #   -- --fps 30 --commit <sha> --machine <host> --screen "<virtual screen>" --version <v> [--sound]
 const RallyInput = preload("res://src/battle/rally_input.gd")
-const Ground = preload("res://src/battle/ground.gd")
 const ScreenPolicy = preload("res://tests/lib/screen_policy.gd")
+const StickHand = preload("res://tests/lib/stick_hand.gd")   # KES-C-64: steering is the floating stick
+const SETTINGS := "user://tour_record_settings.cfg"
 const BossFinger = preload("res://tests/lib/boss_finger.gd")
 const Upgrades = preload("res://src/battle/upgrades.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
@@ -77,6 +78,8 @@ func _initialize():
 func run():
     view = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
     view.save_dir = ""   # in-memory profile, never the player's save
+    DirAccess.remove_absolute(SETTINGS)
+    view.settings_path = SETTINGS   # KES-C-64: default switches (stick control), not the player's
     view.manual = true
     root.add_child(view)
     # KES-C-53 (KES-C-50 note): the game's hitstop, off for manual views, is on as in the game.
@@ -213,9 +216,6 @@ func tap(r: Rect2, settle := STEP_SEC) -> String:
     await hold(settle)
     return what
 
-func screen_for(goal: Vector2) -> Vector2:
-    return Ground.to_screen(flow.sim.cfg, goal) + Vector2(0, flow.input.lift())
-
 # Plays the current stage to its result at real speed (HZ / fps sim ticks per frame), steering
 # with policy (sim -> ground goal or null). Notes the deepest boss phase and the death show.
 # KES-C-45: each run's seed (level-up offers, loot) is pinned before its first tick, so the
@@ -262,12 +262,12 @@ func play(policy: Callable = ScreenPolicy.pick) -> Dictionary:
         if goal == null:
             lift_finger()
         elif not finger_down:
-            # Put the finger down on the rally point, then drag toward the goal.
-            if view.press(screen_for(flow.sim.center), 0) == "rally":
+            # KES-C-64: thumb down on a blank spot, then the stick's knob toward the goal.
+            if view.press(StickHand.BASE, 0) == "rally":
                 finger_down = true
-                drag(0, screen_for(goal))
+                drag(0, StickHand.knob_for(flow, goal))
         else:
-            drag(0, screen_for(goal))
+            drag(0, StickHand.knob_for(flow, goal))
         view.tick(1.0 / HZ)
         n += 1
         if n % (HZ / fps) == 0:
@@ -331,11 +331,11 @@ func showcase():
         if goal == null:
             lift_finger()
         elif not finger_down:
-            if view.press(screen_for(s.center), 0) == "rally":
+            if view.press(StickHand.BASE, 0) == "rally":
                 finger_down = true
-                drag(0, screen_for(goal))
+                drag(0, StickHand.knob_for(flow, goal))
         else:
-            drag(0, screen_for(goal))
+            drag(0, StickHand.knob_for(flow, goal))
         view.tick(1.0 / HZ)
         if (n + 1) % (HZ / fps) == 0:
             await frame()
