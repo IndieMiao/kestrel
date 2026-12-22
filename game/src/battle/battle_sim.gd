@@ -586,6 +586,7 @@ func step():
         return
     tick_count += 1
     _spawn()
+    _steer()
     center = center.move_toward(goal, cfg.anchor_speed * dt)
     _move_mobs()
     for h in heroes:

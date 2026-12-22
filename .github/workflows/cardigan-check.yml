@@ -138,6 +138,7 @@ jobs:
           godot_run 'C62_HERO_PAGE failures=0' --headless --path game --script res://tests/c62_hero_page.gd
           godot_run 'C52_UI failures=0' --headless --path game --script res://tests/c52_ui.gd
           godot_run 'C57_TEXT_FIT failures=0' --headless --path game --script res://tests/c57_text_fit.gd
+          godot_run 'C64_STICK failures=0' --headless --path game --script res://tests/c64_stick.gd
           godot_run 'TOUR_RECORD failures=0' --headless --path game --script res://tests/tour_record.gd
       - name: lint
         run: |

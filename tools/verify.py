@@ -513,7 +513,15 @@ class Validation(unittest.TestCase):
         self.assertEqual(L['top_bar'][1]+L['top_bar'][3],field[1])
         self.assertEqual(L['bottom_bar'][1],field[1]+field[3])
         self.assertTrue(L['pause'][2]>=96 and L['pause'][3]>=96,'pause button at least 48 dp')
-        self.assertEqual(set(L['panel_buttons']),{'resume','lift','sfx','fx','retry','quit'})
+        self.assertEqual(set(L['panel_buttons']),{'resume','control','lift','sfx','fx','retry','quit'})
+        for r in L['panel_buttons'].values():
+            self.assertGreaterEqual(r[3],96,'pause buttons at least 48 dp: %s'%r)
+        # KES-C-64: floating stick as the default control, finger follow kept as a setting.
+        self.assertIn(u['control_default'],('stick','finger'))
+        st=u['stick']
+        self.assertTrue(0<=st['dead_px']<st['radius_px']<=200 and isinstance(st['follow'],bool) and 0<st['knob_px']<st['radius_px'],st)
+        for k in ('control_stick','control_finger','guide_stick'):
+            self.assertTrue(u['text'][k],k)
         # KES-C-37: the low effects switch sits on the pause panel, all buttons inside it.
         pn=L['panel']
         for r in L['panel_buttons'].values():
@@ -689,7 +697,7 @@ class Validation(unittest.TestCase):
         self.assertTrue(inside(mb) and mb[2]>=96 and mb[3]>=96)
         for r in list(L['map_nodes'].values())+[L['map_wallet'],L['map_tavern'],L['map_dev_tavern'],L['map_version']]:
             self.assertFalse(overlap(r,mb),'map 返回 overlaps %s'%r)
-        self.assertEqual(set(L['settings_buttons']),{'lift','sfx','fx','back'})
+        self.assertEqual(set(L['settings_buttons']),{'control','lift','sfx','fx','back'})
         sb=list(L['settings_buttons'].values())
         for i,r in enumerate(sb):
             self.assertTrue(pn[0]<=r[0] and r[0]+r[2]<=pn[0]+pn[2] and pn[1]<=r[1] and r[1]+r[3]<=pn[1]+pn[3] and r[3]>=96,'设置 button inside the panel: %s'%r)
