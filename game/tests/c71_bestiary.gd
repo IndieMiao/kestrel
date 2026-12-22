@@ -11,12 +11,12 @@ extends SceneTree
 #   4. migration: schema 8 -> 9 fills the bestiary from the stages already won (first clear or
 #      the clear star), nothing else changes; schema 7 and 6 saves go through KES-C-77's 7 -> 8
 #      first; a schema 8 file on disk opens migrated, keeps profile.schema8 and reopens the same;
-#   5. flow: home's 图鉴 opens the page, five tiles, met entries with name, kind, stages,
+#   5. flow: the 图鉴 tab opens the codex page (KES-C-79 L1), five tiles, met entries with name, kind, stages,
 #      description and tip, the others "？？？"; a tile tap selects it; 返回 and device back go
 #      home; a run left from the pause panel and its settlement add what it met;
 #   6. probe (view): the page drawn with nothing met and with everything met: every text inside
 #      its frame, nothing overlapping or cut, a sprite per tile (silhouettes when not met), the
-#      home 图鉴 button drawn.
+#      图鉴 tab drawn on 据点.
 #   godot --headless --path game --script res://tests/c71_bestiary.gd
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
@@ -24,6 +24,7 @@ const Content = preload("res://src/battle/battle_content.gd")
 const Profile = preload("res://src/meta/profile.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
 const Bestiary = preload("res://src/meta/bestiary.gd")
+const UiProbe = preload("res://tests/lib/ui_probe.gd")
 const SCREEN := Rect2(0, 0, 720, 1280)
 const ALL := ["goblin", "guard", "archer", "runner", "ogre"]
 var failures := 0
@@ -211,33 +212,34 @@ func _clear(dir: String):
 
 func test_flow():
     var L: Dictionary = ui.layout
-    var hb := BattleFlow.rect(L.home_bestiary)
-    var taps: Array = []
-    for k in ["home_go", "home_map", "home_team", "home_grow", "home_talent", "home_tavern", "home_settings"]:
-        taps.append(BattleFlow.rect(L[k]))
-    check(SCREEN.encloses(hb) and hb.size.x >= 96 and hb.size.y >= 96, "图鉴 inside the screen, 48 dp")
-    check(taps.all(func(r): return not r.intersects(hb)) and not hb.intersects(BattleFlow.rect(L.home_version)), "图鉴 clear of the other home targets")
-    var bt: Array = L.bestiary_tiles.map(func(a): return BattleFlow.rect(a)) + [BattleFlow.rect(L.bestiary_back)]
+    var hb := BattleFlow.rect(L.home_tabs.codex)
+    var bar := BattleFlow.rect(L.page_bar)
+    var tiles: Array = L.bestiary_tiles.map(func(a): return BattleFlow.rect(a))
+    var bt: Array = tiles + [BattleFlow.rect(L.page_back)]
     for i in range(bt.size()):
-        check(SCREEN.encloses(bt[i]) and bt[i].size.x >= 96 and bt[i].size.y >= 96, "bestiary target %s inside, 48 dp" % bt[i])
-        check(not bt[i].intersects(BattleFlow.rect(L.bestiary_detail)), "bestiary target %s below the detail" % bt[i])
+        check(SCREEN.encloses(bt[i]) and bt[i].size.x >= 96 and bt[i].size.y >= 96, "codex target %s inside, 48 dp" % bt[i])
+        check(not bt[i].intersects(BattleFlow.rect(L.bestiary_detail)) and not bt[i].intersects(BattleFlow.rect(L.bestiary_count)),
+            "codex target %s clear of the detail and the count" % bt[i])
         for j in range(i + 1, bt.size()):
-            check(not bt[i].intersects(bt[j]), "bestiary targets apart: %s %s" % [bt[i], bt[j]])
+            check(not bt[i].intersects(bt[j]), "codex targets apart: %s %s" % [bt[i], bt[j]])
+    check(tiles.all(func(r): return not r.intersects(bar)), "tiles under the page header")
+    check(BattleFlow.rect(L.bestiary_count).position.y >= bar.end.y and BattleFlow.rect(L.bestiary_detail).position.y >= bar.end.y,
+        "count and detail under the page header")
 
     var f = BattleFlow.new(data, {}, "user://c71_settings.cfg", "")
     check(f.open_home() and f.overlay == "home", "home")
-    check(f.press(hb.get_center(), 0) == "bestiary" and f.overlay == "bestiary", "图鉴 opens the bestiary")
+    check(f.press(hb.get_center(), 0) == "codex" and f.overlay == "codex", "the 图鉴 tab opens the codex")
     var m: Dictionary = f.bestiary_model()
     check(m.tiles.size() == 5 and m.met == 0 and m.total == 5 and m.count == "已遇到 0 / 5", "a new profile: five unknown tiles (%s)" % m.count)
     check(m.tiles.all(func(t): return not t.met and t.name == "？？？" and t.desc == "未遇到" and t.tip == "" and t.where == "" and t.kind == ""), "unknown: ？？？ and nothing else")
     check(m.detail.id == "goblin" and m.tiles[0].selected, "nothing met: the first tile shown")
     check(f.press(center(L.bestiary_tiles[4]), 0) == "beast:ogre" and f.bestiary_model().detail.id == "ogre", "a tile tap shows it")
-    check(f.press(Vector2(360, 1080), 0) == "blocked" and f.overlay == "bestiary", "a press between targets does nothing")
-    check(f.press(center(L.bestiary_back), 0) == "back" and f.overlay == "home", "返回 goes home")
+    check(f.press(Vector2(360, 1100), 0) == "blocked" and f.overlay == "codex", "a press between targets does nothing")
+    check(f.press(center(L.page_back), 0) == "back" and f.overlay == "home", "返回 goes home (据点)")
     f.press(hb.get_center(), 0)
     check(f.back() == "back" and f.overlay == "home", "device back goes home")
     f.overlay = "map"
-    check(f.open_bestiary() == "blocked" and f.overlay == "map", "the bestiary opens from home only")
+    check(f.open_codex() == "blocked" and f.overlay == "map", "the codex opens from home only")
     f.overlay = "home"
     # Play 1-1 a moment, leave from the pause panel: the settlement books what it met.
     check(f.home_go() == "go" and f.overlay == "", "出战")
@@ -248,8 +250,8 @@ func test_flow():
     check(f.overlay == "result" and f.receipt.outcome == "defeat", "left from the pause panel")
     check(met_now.size() > 0 and met_now.all(func(u): return f.profile.bestiary.has(u)), "the settlement booked %s" % [met_now])
     check(f.receipt.met_new == met_now, "met_new on the receipt: %s" % [f.receipt.met_new])
-    check(f.press(f.layout("result_home").get_center(), 0) == "home", "回主页")
-    check(f.open_bestiary() == "bestiary", "图鉴 again")
+    check(f.press(f.result_buttons().home.get_center(), 0) == "home", "回据点")
+    check(f.open_codex() == "codex", "图鉴 again")
     m = f.bestiary_model()
     var g: Dictionary = m.tiles[0]
     check(g.met and g.name == "持刀哥布林" and g.kind == "小怪" and g.desc == str(Bestiary.entries(data)[0].desc), "the goblin shows its name, kind, description")
@@ -270,7 +272,7 @@ func test_flow():
     var f2 = BattleFlow.new(data, {}, "user://c71_settings.cfg", "")
     f2.profile.bestiary = {"archer": 1}
     f2.open_home()
-    f2.open_bestiary()
+    f2.open_codex()
     check(f2.bestiary_model().detail.id == "archer", "opens on the first one met")
     var t: Dictionary = f2.bestiary_model().tiles[2]
     check(t.where == "出没 1-2、1-3、1-4、1-5", "archer stages: %s" % t.where)
@@ -311,6 +313,12 @@ func check_inside(view, what: String) -> Array:
         var nm: Array = texts.filter(func(b): return b.s == t.name and t.rect.encloses(b.rect))
         check(sp.size() == 1 and sp[0].met == t.met, "%s: %s tile sprite (%s)" % [what, t.id, "met" if t.met else "silhouette"])
         check(nm.size() >= 1 and not sp.is_empty() and not sp[0].rect.intersects(nm[0].rect), "%s: %s name under its sprite" % [what, t.id])
+    # KES-C-79 rules (tests/lib/ui_probe.gd): text and icons inside their frames, text in a box or
+    # button at least 24 px; the shared header with its blue-grey 返回 (icon and text).
+    for bad in UiProbe.inside(view, 24):
+        check(false, "%s: %s" % [what, bad])
+    check(UiProbe.icons(view).has("icon_back") and UiProbe.icons(view).has("icon_codex") and UiProbe.texts(view).has("图鉴"),
+        "%s: the page header (返回, 图鉴 icon and name)" % what)
     return items
 
 func test_probe():
@@ -325,7 +333,7 @@ func test_probe():
     await frame(view)
     var home_texts: Array = view.ui_boxes.slice(view.ui_overlay_from).filter(func(b): return b.kind == "text").map(func(b): return b.s)
     check(home_texts.has("图鉴"), "home draws 图鉴")
-    f.open_bestiary()
+    f.open_codex()
     await frame(view)
     check_inside(view, "nothing met")
     for u in ALL:

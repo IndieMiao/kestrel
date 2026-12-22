@@ -3,7 +3,7 @@ extends SceneTree
 # On Linux: Xvfb + Mesa llvmpipe software GL, not a physical screen.
 #   xvfb-run -a -s "-screen 0 720x1280x24" godot --path game --resolution 720x1280 \
 #     --script res://tests/c71_shots.gd -- <out dir>
-# Writes home (with 图鉴), bestiary_new (a new profile: every tile a silhouette), bestiary_1-1
+# Writes home (据点, the 图鉴 tab), bestiary_new (a new profile: every tile a silhouette), bestiary_1-1
 # (after a short 1-1 left from the pause panel: what it met), bestiary_all_goblin,
 # bestiary_all_archer and bestiary_all_ogre (everything met, one entry shown each) as
 # 720x1280 PNG. The profile lives in memory only.
@@ -49,16 +49,16 @@ func run():
     f = view.flow
     check(f.overlay == "home", "the game opens on home")
     await shot("home")
-    check(tap("home_bestiary") == "bestiary", "图鉴")
+    check(view.press(BattleFlow_rect(f.ui.layout.home_tabs.codex).get_center(), 1) == "codex", "图鉴")
     await shot("bestiary_new")
-    check(tap("bestiary_back") == "back", "返回")
+    check(tap("page_back") == "back", "返回")
     check(tap("home_go") == "go", "出战")
     for i in range(30):
         view.tick(1.0 / HZ)
     f.pause()
     f.quit()
-    check(tap("result_home") == "home", "回主页")
-    tap("home_bestiary")
+    check(view.press(f.result_buttons().home.get_center(), 1) == "home", "回据点")
+    view.press(BattleFlow_rect(f.ui.layout.home_tabs.codex).get_center(), 1)
     await shot("bestiary_1-1")
     for u in f.Bestiary.ids(f.data):
         f.profile.bestiary[u] = 1

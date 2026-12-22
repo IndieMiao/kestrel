@@ -82,8 +82,8 @@ func run():
     check(m1.gold == flow.sim.gold() and m1.gold > 0, "reward preview shows the ledger gold")
     if m1.outcome == "victory":
         var w1: int = flow.sim.result().waves_cleared
-        check(m1.total == 30 and m1.kills >= 30 and w1 == 3 and m1.gold == m1.kills * 3 + w1 * 15 + 50 and m1.xp == 20
-            and m1.first_clear_name == "双翼徽记", "1-1 victory: 30 kills, kill (3 each, KES-C-45) + milestone + win gold, 20 xp, first clear badge")
+        check(m1.total == 30 and m1.kills >= 30 and w1 == 3 and m1.gold == m1.kills * 2 + w1 * 10 + 40 and m1.xp == 20
+            and m1.first_clear_name == "双翼徽记", "1-1 victory: 30 kills, kill (2 each) + milestone (10) + win gold (40, KES-C-74), 20 xp, first clear badge")
         check(m1.gold == flow.coins(), "1-1 gold booked into the wallet")
     print("K03B_RUN scripted outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d xp=%d first=%s presses=%d next_wave=%d draws=%d" % [
         m1.outcome, m1.reason, m1.time, m1.hp, m1.max_hp, m1.kills, m1.total, m1.gold, m1.xp,
@@ -91,8 +91,8 @@ func run():
     await shot("result_1")
     # Field press on the result is swallowed; "重试" starts a fresh run.
     check(view.press(Vector2(360, 860), 0) == "blocked", "result panel blocks field presses")
-    check(flow.result_buttons().has("next") == (m1.outcome == "victory"), "next stage offered after the 1-1 win")
-    check(tap_rect(flow.result_buttons().retry) == "retry", "retry button")
+    check(flow.result_buttons().main_kind == "next" == (m1.outcome == "victory"), "next stage offered after the 1-1 win")
+    check(tap_rect(retry_rect()) == "retry", "retry button")
     check(flow.runs == 3 and flow.overlay == "" and flow.sim.tick_count == 0 and flow.sim.team_hp == flow.sim.max_hp,
         "retry restarts 1-1 cleanly")
     check(view.fx.items.is_empty(), "retry clears effects")
@@ -111,7 +111,7 @@ func run():
     check(flow.coins() == m1.gold + m2.gold, "defeat gold booked too")
     await shot("result_2")
     # 1-1 was won in run 1: the map opens 1-2.
-    check(tap_rect(flow.result_buttons().map) == "map" and tap_rect(flow.map_model()[1].rect) == "stage:pine_02", "map starts 1-2")
+    check(to_map() and pick(1) == "stage:pine_02", "map starts 1-2")
     check(flow.sim.stage.id == "pine_02" and flow.overlay == "" and flow.sim.tick_count == 0 and flow.runs == 4,
         "1-2 starts cleanly")
     var stats3 := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0}
@@ -119,21 +119,28 @@ func run():
     var m3: Dictionary = flow.result_model()
     check(r3.outcome == "victory" and flow.overlay == "result", "scripted finger clears 1-2")
     check(m3.stage_label == "1-2 突破盾墙" and m3.total == 40 and m3.kills >= 40, "1-2 result names the stage and the 40 kill goal (KES-C-47)")
-    check(m3.first_clear_name == "延时引信" and m3.gold == m3.kills * 2 + 3 * 15 + 70 and m3.xp == 20, "1-2 victory preview (win 70, KES-C-47)")
-    check(m3.slot_line == "解锁第 2 个英雄位：佩妮 加入左援！点「换队」调整" and flow.profile.team_slots == 2
+    check(m3.first_clear_name == "延时引信" and m3.gold == m3.kills * 1 + 3 * 10 + 65 and m3.xp == 20, "1-2 victory preview (KES-C-74: 1 a kill, 10 a milestone, win 65)")
+    check(m3.slot_line == "解锁第 2 个英雄位：佩妮 加入左援！回据点点「编队」调整" and flow.profile.team_slots == 2
         and flow.roster.team.aids == ["penny", null], "1-2 first clear opens the second slot, Penny joins")
-    check(m3.next == "pine_03" and flow.result_buttons().has("next"), "1-2 win offers 1-3")
+    check(m3.next == "pine_03" and flow.result_buttons().main_kind == "next", "1-2 win offers 1-3")
     print("K05A_RUN scripted stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d xp=%d first=%s presses=%d next_wave=%d" % [
         m3.stage, m3.outcome, m3.reason, m3.time, m3.hp, m3.max_hp, m3.kills, m3.total, m3.gold, m3.xp,
         m3.first_clear_name, stats3.presses, stats3.next_wave])
     await shot("result_3")
-    # KES-C-47: 换队 opens the prepare screen on the new slot; Nick replaces Penny, 出战 replays 1-2.
-    check(tap(flow.ui.layout.result_team) == "team" and flow.overlay == "prepare" and flow.pick_slot == 1, "换队 opens with the new slot picked")
+    # KES-C-47: 编队 opens the prepare screen on the new slot (KES-C-79: from home, where it has
+    # a red dot); Nick replaces Penny and 出战 starts home's stage (1-3, left at once), then 1-2 is
+    # replayed from the map.
+    check(tap_rect(flow.result_buttons().home) == "home" and flow.home_model().team_dot, "回据点: 编队 has the red dot")
+    check(tap(flow.ui.layout.home_team) == "team" and flow.overlay == "prepare" and flow.pick_slot == 1, "编队 opens with the new slot picked")
+    check(not flow.home_model().team_dot, "the dot goes once the prepare screen is open")
     await shot("prepare_1")
     check(tap(flow.ui.layout.prepare_cards[2]) == "hero:nick" and flow.prepare_model().slots[1].hero == "nick", "Nick into the left slot")
     check(flow.prepare_model().slots[2].locked and flow.prepare_model().slots[2].lock_text == "通关 1-4 解锁", "right slot still locked until 1-4")
-    check(tap(flow.ui.layout.prepare_start) == "start" and flow.sim.stage.id == "pine_02" and flow.runs == 5
-        and flow.sim.heroes.size() == 2, "出战 replays 1-2 with Bruno and Nick")
+    check(tap(flow.ui.layout.prepare_start) == "start" and flow.sim.stage.id == "pine_03" and flow.runs == 5
+        and flow.sim.heroes.size() == 2, "出战 starts 1-3 (出战's stage) with Bruno and Nick")
+    flow.pause()
+    flow.quit()
+    check(tap_rect(flow.result_buttons().home) == "home" and to_map() and pick(1) == "stage:pine_02" and flow.runs == 6, "1-2 again from the map")
     var stats4 := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0}
     var r4: Dictionary = await play(false, stats4)
     # KES-C-39: the sparser 1-2 field leaves no archer in reach of the start; KES-C-66: nothing
@@ -142,35 +149,35 @@ func run():
     check(give_up() == "quit", "quit 1-2")
     var m4: Dictionary = flow.result_model()
     check(m4.outcome == "defeat" and m4.reason == "quit", "standing still loses 1-2")
-    check(not flow.result_buttons().has("next") and m4.first_clear_name == "", "defeat: retry only, no first clear")
+    check(flow.result_buttons().main_kind != "next" and m4.first_clear_name == "", "defeat: retry only, no first clear")
     print("K05A_RUN still stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d worst=%s %d hint=%s" % [
         m4.stage, m4.outcome, m4.reason, m4.time, m4.hp, m4.max_hp, m4.kills, m4.total, m4.gold, m4.worst_unit,
         m4.worst_damage, m4.hint])
     await shot("result_4")
     check(m4.stars == {"clear": false, "hp": false, "time": false} and m4.best.clear, "1-2 defeat: 0 stars, best kept")
     # K05b: "选关" -> campaign map -> 1-3.
-    check(tap_rect(flow.result_buttons().map) == "map" and flow.overlay == "map", "map button opens the stage select")
+    check(to_map() and flow.overlay == "map", "回据点, then the chapter card opens the stage select")
     await shot("map_1")
     var nodes: Array = flow.map_model()
     check(nodes.map(func(n): return n.id) == ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"], "map lists 1-1 to 1-5 (KES-C-39)")
     check(nodes[0].cleared and nodes[1].cleared and nodes[2].unlocked and not nodes[2].cleared, "1-1 and 1-2 won, 1-3 open")
-    check(tap_rect(nodes[2].rect) == "stage:pine_03" and flow.sim.stage.id == "pine_03" and flow.overlay == ""
-        and flow.runs == 6, "map starts 1-3")
+    check(pick(2) == "stage:pine_03" and flow.sim.stage.id == "pine_03" and flow.overlay == ""
+        and flow.runs == 7, "map starts 1-3")
     var stats5 := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0, "trials": 0, "broken": 0}
     var r5: Dictionary = await play(true, stats5)
     var m5: Dictionary = flow.result_model()
     check(r5.outcome == "victory" and m5.stage_label == "1-3 攻陷松林要塞" and m5.reason_text == "要塞攻陷", "scripted finger clears 1-3")
     var w5: int = flow.sim.result().waves_cleared
-    check(m5.total == 0 and flow.sim.boss_dead and m5.gold == m5.kills * 2 + w5 * 15 + 80 and m5.xp == 30   # KES-C-39 1-3 pay
+    check(m5.total == 0 and flow.sim.boss_dead and m5.gold == m5.kills * 1 + w5 * 10 + 65 and m5.xp == 30   # KES-C-74 1-3 pay
         and m5.first_clear_name == "感应线圈", "1-3 victory: boss down, kill + milestone + win gold")
     check(stats5.trials >= 1 and stats5.broken == stats5.trials, "rivet trial met and broken")
     check(m5.stars.clear and m5.best_count == Campaign.count(m5.stars), "1-3 stars judged on the result")
-    check(m5.next == "pine_04" and flow.result_buttons().has("next"), "1-3 win offers 1-4 (KES-C-39)")
+    check(m5.next == "pine_04" and flow.result_buttons().main_kind == "next", "1-3 win offers 1-4 (KES-C-39)")
     print("K05B_RUN scripted stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d xp=%d first=%s stars=%d%d%d trials=%d broken=%d" % [
         m5.stage, m5.outcome, m5.reason, m5.time, m5.hp, m5.max_hp, m5.kills, m5.total, m5.gold, m5.xp,
         m5.first_clear_name, int(m5.stars.clear), int(m5.stars.hp), int(m5.stars.time), stats5.trials, stats5.broken])
     await shot("result_5")
-    check(tap_rect(flow.result_buttons().retry) == "retry" and flow.sim.stage.id == "pine_03" and flow.runs == 7, "retry replays 1-3")
+    check(tap_rect(retry_rect()) == "retry" and flow.sim.stage.id == "pine_03" and flow.runs == 8, "retry replays 1-3")
     var stats6 := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0, "trials": 0, "broken": 0}
     var r6: Dictionary = await play(false, stats6)
     check(r6.outcome != "" or give_up() == "quit", "standing still on 1-3: down or quit, never a time-out")
@@ -180,17 +187,35 @@ func run():
     print("K05B_RUN still stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d stars=%d best=%d" % [
         m6.stage, m6.outcome, m6.reason, m6.time, m6.hp, m6.max_hp, m6.kills, m6.total, Campaign.count(m6.stars), m6.best_count])
     await shot("result_6")
-    check(tap_rect(flow.result_buttons().map) == "map", "map from the 1-3 defeat")
+    check(to_map(), "map from the 1-3 defeat")
     check(flow.map_model()[2].cleared and flow.map_model()[2].count == m5.best_count, "map shows the 1-3 best stars")
     await shot("map_2")
-    check(tap_rect(flow.map_model()[0].rect) == "stage:pine_01" and flow.sim.stage.id == "pine_01" and flow.overlay == ""
-        and flow.sim.team_hp == flow.sim.max_hp and flow.runs == 8, "map can replay 1-1")
+    check(pick(0) == "stage:pine_01" and flow.sim.stage.id == "pine_01" and flow.overlay == ""
+        and flow.sim.team_hp == flow.sim.max_hp and flow.runs == 9, "map can replay 1-1")
     check(view.draw_count > 0, "view drew frames (%d)" % view.draw_count)
     check(view.stick_drawn > 0, "the floating stick was drawn while held (%d frames)" % view.stick_drawn)
     check(view.layer_log.size() == view.LAYERS.size(), "all layers drawn")
     view.free()
     print("K03B_AUTOPLAY failures=", failures)
     quit(1 if failures else 0)
+
+# KES-C-79: 重试 is the main button after a defeat, a small one after a victory.
+func retry_rect() -> Rect2:
+    var b: Dictionary = flow.result_buttons()
+    return b.retry if b.has("retry") else b.main
+
+# From a result (or home): 回据点, then the chapter card opens 选关.
+func to_map() -> bool:
+    if flow.overlay == "result":
+        tap_rect(flow.result_buttons().home)
+    return tap(flow.ui.layout.home_chapter) == "map" and flow.overlay == "map"
+
+# On the map: tap stage i (picks it), then 出战.
+func pick(i: int) -> String:
+    var r: String = tap_rect(flow.map_model()[i].rect)
+    if not r.begins_with("select:"):
+        return r
+    return tap(flow.ui.layout.map_go)
 
 # ---- synthetic input through the view ----
 

@@ -293,10 +293,11 @@ func test_workshop_screen():
     var hit_before := roundi(float(f.sim.hmod("bruno", "normal_add", 0.0)) * 100)
     f.quit()
     var L: Dictionary = f.ui.layout
-    check(f.press(f.layout("result_grow").get_center(), 0) == "grow", "result: 成长")
-    var gm: Dictionary = f.grow_model()
-    check(gm.gear[0].name == "锋刃·白" and f.hero_slots("bruno")[0].name == "锋刃·白", "growth screen: white 锋刃, on Bruno")
-    check(f.press(f.layout("grow_ws").get_center(), 0) == "workshop" and f.overlay == "workshop", "成长: 工坊 opens the workshop")
+    # KES-C-79: 回据点, Bruno's card (his hero page), 工坊 (its L2).
+    check(f.press(f.result_buttons().home.get_center(), 0) == "home" and f.press(BattleFlow.rect(L.home_heroes.lead).get_center(), 0) == "hero",
+        "result: 回据点, the lead's card")
+    check(f.hero_model().cards[0].name == "锋刃·白" and f.hero_slots("bruno")[0].name == "锋刃·白", "hero page: white 锋刃, on Bruno")
+    check(f.press(f.layout("hero_ws").get_center(), 0) == "workshop" and f.overlay == "workshop", "英雄: 工坊 opens the workshop")
     var m: Dictionary = f.workshop_model()
     check(m.cells.size() == 20 and m.cells[0].name == "锋刃·白" and m.cells[0].count == 3 and m.cells[0].mergeable and m.cells[0].equipped, "grid: 3 white 锋刃, mergeable, equipped")
     check(m.info == "锻材 10" and m.qualities == ["白", "绿", "蓝", "紫", "金"], "workshop info %s" % m.info)
@@ -323,10 +324,9 @@ func test_workshop_screen():
     check(f.press(BattleFlow.rect(L.ws_cells[1]).get_center(), 0) == "select" and f.press(BattleFlow.rect(L.ws_dismantle).get_center(), 0) == "rejected"
         and f.grow_notice == "锋刃·绿 都穿在英雄身上，先卸下再拆解", "the worn copy kept: %s" % f.grow_notice)
     check(f.press(Vector2(700, 1270), 0) == "blocked", "a miss is swallowed")
-    check(f.back() == "back" and f.overlay == "grow" and f.grow_notice == "", "back returns to the growth screen, the workshop line cleared")
-    gm = f.grow_model()
-    check(f.hero_slots("bruno")[0].name == "锋刃·绿" and gm.gear[0].name == "锋刃·绿" and roundi(float(f.hero_stats("bruno").mods.normal_add) * 100) == 21,
-        "growth screen: green 锋刃 on Bruno, +21%%")
+    check(f.press(f.layout("page_back").get_center(), 0) == "back" and f.overlay == "hero" and f.grow_notice == "", "返回 goes to the hero page, the workshop line cleared")
+    check(f.hero_slots("bruno")[0].name == "锋刃·绿" and f.hero_model().cards[0].name == "锋刃·绿" and roundi(float(f.hero_stats("bruno").mods.normal_add) * 100) == 21,
+        "hero page: green 锋刃 on Bruno, +21%%")
     f.back()
     f.retry()
     check(f.sim.opts.gear == {"bruno": {"edge": 1}} and roundi(float(f.sim.hmod("bruno", "normal_add", 0.0)) * 100) == 21 and hit_before == 15, "next battle uses the green copy")
@@ -339,7 +339,8 @@ func test_refusals_on_disk():
     f.profile = body({"spring": [2, 3, 0, 0, 0]}, 5)
     f.save()
     f.quit()
-    f.open_grow()
+    f.open_home()
+    f.open_hero("bruno")
     f.open_workshop()
     var before: Dictionary = f.profile.duplicate(true)
     var L: Dictionary = f.ui.layout
@@ -497,9 +498,8 @@ func test_migration_v3():
     check(f.sim.opts.gear == {lead: {"edge": 0, "plate": 0, "twin": 0}} and f.sim.opts.level == 3 and f.sim.max_hp == 427,
         "first battle: the old set on the lead (%d HP)" % f.sim.max_hp)
     f.quit()
-    f.open_grow()
-    var gm: Dictionary = f.grow_model()
-    check(f.hero_slots(lead)[0].name == "锋刃·白" and gm.gear[0].name == "锋刃·白", "growth screen shows the migrated gear")
+    f.open_home()
+    check(f.hero_slots(lead)[0].name == "锋刃·白" and f.home_model().team[1].slots[0].name == "锋刃·白", "home shows the migrated gear")
     # A retired template still worn (content rollback): the hero page and putting on another do not crash.
     var r: Dictionary = f.profile.duplicate(true)
     r.gear.stock.retired_gear = [1, 0, 0, 0, 0]
@@ -507,7 +507,6 @@ func test_migration_v3():
     f.profile = r
     check(f.hero_slots(lead)[0].gear == "" and f.open_hero(lead) == "hero" and f.hero_gear_tap("edge") == "equip"
         and f.profile.gear.worn[lead].weapon == {"id": "edge", "q": 0}, "unknown worn template: shown empty, replaced")
-    f.back()
     f.open_workshop()
     check(f.workshop_model().cells[0].count == 1, "workshop shows the migrated copy")
     var g = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
@@ -532,11 +531,12 @@ func test_view():
     var f = view.flow
     f.profile = worn(body({"edge": [3, 1, 1, 1, 1], "boots": [0, 0, 0, 0, 2]}, 50), "bruno", "weapon", "edge", 4)
     f.quit()
-    f.open_grow()
+    f.open_home()
+    f.open_hero("bruno")
     view.tick(1.0 / 60)
     await process_frame
-    check(view.layer_log.size() == view.LAYERS.size(), "growth screen with qualities drawn")
-    await shot(view, "grow")
+    check(view.layer_log.size() == view.LAYERS.size(), "hero page with qualities drawn")
+    await shot(view, "hero")
     f.open_workshop()
     f.ws_select("edge", 0)
     view.tick(1.0 / 60)
@@ -555,7 +555,7 @@ func test_view():
     f.back()
     view.tick(1.0 / 60)
     await process_frame
-    await shot(view, "grow_after")
+    await shot(view, "hero_after")
     root.remove_child(view)
     view.free()
 

@@ -25,6 +25,7 @@ const Tavern = preload("res://src/meta/tavern.gd")
 const Profile = preload("res://src/meta/profile.gd")
 const RosterState = preload("res://src/meta/roster_state.gd")
 const TeamRules = preload("res://src/meta/team_rules.gd")
+const Campaign = preload("res://src/meta/campaign.gd")
 const CONFIG_PATH := "res://data/recruit.json"
 
 var cfg: Dictionary               # recruit.json (or dev_tavern.json for the dev pool)
@@ -204,13 +205,10 @@ func place(where: String) -> String:
     state = detail_from
     return "placed_" + where
 
-# "1-2" for a stage ID (its place in battle.json, chapter 1 as everywhere in the UI).
+# "1-2" for a stage ID: its chapter and place in it (KES-C-74 battle.json chapters).
 func stage_code(id: String) -> String:
-    var stages: Array = data.battle.stages
-    for k in range(stages.size()):
-        if stages[k].id == id:
-            return "1-%d" % (k + 1)
-    return id
+    var at: Array = Campaign.locate(data.battle, id)
+    return "%d-%d" % [at[0] + 1, at[1] + 1] if at[0] >= 0 else id
 
 # ---- input ----
 
@@ -218,6 +216,9 @@ func stage_code(id: String) -> String:
 # "back" (one screen up), "close" (leave the tavern), "skip", "slot:<i>", "ok", "lead",
 # "aid", "later", "same", "rejected", "save_failed", "blocked", or what a subclass adds.
 func press(p: Vector2) -> String:
+    # KES-C-79: the header's 返回 on every screen is the device back (main: leave the tavern).
+    if state != "confirm" and layout("back").has_point(p):
+        return back()
     if state == "main":
         return _press_main(p)
     var L: Dictionary = cfg.layout
@@ -251,9 +252,6 @@ func press(p: Vector2) -> String:
                 return "ok"
             return "blocked"
         "records":
-            if layout("back").has_point(p):
-                state = "main"
-                return "back"
             return "blocked"
     return _press_other(p)
 
@@ -276,8 +274,6 @@ func _press_main(p: Vector2) -> String:
     var extra := _press_main_extra(p)
     if extra != "":
         return extra
-    if layout("back").has_point(p):
-        return "close"
     return "blocked"
 
 # Subclass hooks: main screen buttons beyond the common ones ("" when none was hit), and
@@ -350,8 +346,13 @@ func main_model() -> Dictionary:
     var heroes: Array = []
     for tier in ["UR", "SSR", "SR"]:
         for id in p.heroes[tier]:
+            var h: Dictionary = body.heroes.owned.get(id, {})
+            var star := int(h.get("stars", 0))
+            var shard_text := text("stars_full") if star >= Tavern.max_star(tcfg) else "%d/%d" % [int(h.get("shards", 0)),
+                int(tcfg.rank_up_cost[maxi(0, star - 1)])]
             heroes.append({"hero": id, "name": hero_names.get(id, id), "tier": tier, "chance": pct(per[id]),
-                "line": hero_line(id), "owned": body.heroes.owned.has(id), "in_team": TeamRules.slots(body.team).has(id)})
+                "line": hero_line(id), "owned": body.heroes.owned.has(id), "in_team": TeamRules.slots(body.team).has(id),
+                "stars": star, "shard_text": shard_text})
     var tabs: Array = []
     for i in range(cfg.pools.size()):
         tabs.append({"id": cfg.pools[i].id, "name": "%s · %s" % [cfg.pools[i].name, text("version") % int(cfg.pools[i].get("version", 1))],
@@ -363,7 +364,10 @@ func main_model() -> Dictionary:
         "worst": text("worst") % [worst.UR, worst.SSR_plus], "counts": c,
         "single": text("single") % 1, "multi": text("multi") % multi(),
         "can_single": have >= 1, "can_multi": have >= multi(), "notice": notice,
-        "buttons": buttons()}
+        "buttons": buttons(),
+        # KES-C-79: the two pity counters as progress (draws since the last UR / SSR or better).
+        "pity": [{"label": text("pity_ur"), "n": int(c.miss_ur), "max": int(tcfg.max_gap.UR)},
+            {"label": text("pity_ssr"), "n": int(c.miss_high), "max": int(tcfg.max_gap.SSR_plus)}]}
 
 func item_model(it: Dictionary) -> Dictionary:
     return {"hero": str(it.hero), "name": hero_names.get(it.hero, it.hero), "tier": str(it.tier), "kind": str(it.kind),

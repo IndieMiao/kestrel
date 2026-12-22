@@ -311,7 +311,7 @@ func flow_at(b: Dictionary):
     var f = BattleFlow.new()
     f.profile = Profile.normalize(b)
     f.quit()
-    f.open_grow()
+    f.open_home()
     f.open_tree()
     return f
 
@@ -359,13 +359,13 @@ func test_screen():
     var f = BattleFlow.new()
     f.profile = Profile.normalize(body(3, 70))
     f.quit()
-    check(f.overlay == "result" and f.press(f.layout("result_grow").get_center(), 0) == "grow", "result: 成长")
     var L: Dictionary = f.ui.layout
-    var gm: Dictionary = f.grow_model()
-    check(gm.branches.size() == 3 and gm.branches[0].name == "进攻" and gm.branches[0].line == "已投 0 点" and gm.branches[0].next_line == "大天赋：未选"
-        and gm.tree_text == "天赋树 · 3 点", "grow panel: three wing cards and the free points")
-    check(f.press(BattleFlow.rect(L.grow_branches[1]).get_center(), 0) == "tree" and f.overlay == "tree" and f.tree_focus == "vigor",
-        "tap 守备: the tree opens on 强健")
+    # KES-C-79: 回据点, the 天赋 tab (its red dot: 3 free points).
+    f.open_home()
+    check(f.home_model().tabs[1].dot, "据点: the 天赋 tab has the red dot")
+    check(f.press(BattleFlow.rect(L.home_tabs.talent).get_center(), 0) == "tree" and f.overlay == "tree" and f.tree_focus == "strike",
+        "the 天赋 tab opens the tree on 锋利")
+    check(f.tree_model().wings.map(func(w): return w.points) == [0, 0, 0] and f.tree_model().free == 3, "three wings, nothing spent, 3 free")
     var rev: int = f.profile.rev
     var before: Dictionary = f.profile.duplicate(true)
     # A tap only selects; nothing is spent.
@@ -388,35 +388,30 @@ func test_screen():
     var m: Dictionary = f.tree_model()
     check(m.reset_text == "重置 -60 金币" and m.can_reset, "reset 60 coins")
     # Reset asks first; 取消 and back close the box without a change.
-    check(f.press(f.layout("tree_reset").get_center(), 0) == "confirm" and f.tree_model().confirm
+    check(f.press(f.layout("page_side").get_center(), 0) == "confirm" and f.tree_model().confirm
         and f.tree_model().confirm_note == "返还 3 点，扣 60 金币", "reset asks: %s" % f.tree_model().confirm_note)
     check(f.press(BattleFlow.rect(L.tree_nodes.strike).get_center(), 0) == "blocked", "the box swallows taps on the tree")
     check(f.press(BattleFlow.rect(L.confirm_buttons.no).get_center(), 0) == "cancel" and not f.tree_confirm and f.coins() == 70, "取消")
-    f.press(f.layout("tree_reset").get_center(), 0)
+    f.press(f.layout("page_side").get_center(), 0)
     check(f.back() == "cancel" and f.overlay == "tree", "device back closes the box first")
-    f.press(f.layout("tree_reset").get_center(), 0)
+    f.press(f.layout("page_side").get_center(), 0)
     check(f.press(BattleFlow.rect(L.confirm_buttons.yes).get_center(), 0) == "reset" and f.profile.talents.is_empty() and f.coins() == 10
         and f.grow_notice == "已重置，返还 3 点，金币 -60", "reset: %s" % f.grow_notice)
-    check(f.press(f.layout("tree_reset").get_center(), 0) == "rejected" and f.grow_notice == "还没有点过天赋", "nothing to reset")
+    check(f.press(f.layout("page_side").get_center(), 0) == "rejected" and f.grow_notice == "还没有点过天赋", "nothing to reset")
     f.tree_light("strike")
-    check(f.press(f.layout("tree_reset").get_center(), 0) == "rejected" and f.grow_notice == "金币不足：需要 60，现有 10", "reset refused: %s" % f.grow_notice)
+    check(f.press(f.layout("page_side").get_center(), 0) == "rejected" and f.grow_notice == "金币不足：需要 60，现有 10", "reset refused: %s" % f.grow_notice)
     check(f.press(Vector2(700, 1276), 0) == "blocked", "a miss on the tree is swallowed")
-    check(f.press(f.layout("tree_back").get_center(), 0) == "back" and f.overlay == "grow", "返回: the grow panel")
-    check(f.grow_model().branches[0].line == "已投 1 点", "the wing card follows: %s" % f.grow_model().branches[0].line)
-    check(f.press(f.layout("grow_tree").get_center(), 0) == "tree" and f.back() == "back" and f.overlay == "grow" and f.back() == "back"
-        and f.overlay == "result", "天赋树 button; device back goes up one layer each")
-    f.open_grow()
+    check(f.tree_model().wings[0].points == 1, "the wing's points follow: %d" % f.tree_model().wings[0].points)
+    check(f.press(f.layout("page_back").get_center(), 0) == "back" and f.overlay == "home", "返回: 据点 (KES-C-79: one layer up)")
+    f.open_tree()
+    check(f.back() == "back" and f.overlay == "home", "device back goes up one layer")
     f.open_tree()
     f.tree_light("vigor")
-    f.back()
     f.back()
     f.retry()
     # KES-C-61: level 3 adds 2 x 3% max HP first: 160 x 1.06 x 1.05 = 178.1.
     check(f.sim.opts.level == 3 and f.sim.max_hp == 178 and f.sim.mods.talents == {"strike": 1, "vigor": 1},
         "the next battle has 锋利 and 强健 lit (Bruno alone, level 3: 160 x 1.06 +5%%) %d" % f.sim.max_hp)
-    # Home's 天赋 opens the tree too, on the first node that can be lit.
-    f.open_home()
-    check(f.press(f.layout("home_talent").get_center(), 0) == "tree" and f.tree_back == "home" and f.tree_focus == "strike", "home: 天赋")
 
 # ---- AC3: each node in a real battle ----
 
@@ -446,7 +441,7 @@ func test_stats():
     check(float(s.cfg.radius) == 172 and float(data.follow.radius) == 160, "探路 2/2: radius 172, shared content untouched")
     s = BattleSim.new(content(), "pine_01", t.call("purse", 2))
     kill_waves(s)
-    check(s.ledger.get("wave:0", 0) == 25, "赏金 2/2: 15 + 10 a milestone (%s)" % s.ledger.get("wave:0", 0))
+    check(s.ledger.get("wave:0", 0) == s.pay("wave", "wave_gold") + 10, "赏金 2/2: the stage milestone gold + 10 (%s)" % s.ledger.get("wave:0", 0))
     s = BattleSim.new(content(), "pine_01", t.call("rescue"))
     for h in s.heroes:
         h.hp = 50
@@ -782,7 +777,7 @@ func test_migration_file():
     check(g.profile == f.profile and g.profile.talent_free_reset == 1, "reopened: migrated once, not twice")
     # The first time the tree opens: the banner once, then never again.
     g.quit()
-    g.open_grow()
+    g.open_home()
     g.open_tree()
     check(g.grow_notice == "天赋树已重做，已返还 8 点" and not g.profile.has("talent_notice") and not open(dir, false).body.has("talent_notice"),
         "banner once: %s" % g.grow_notice)
@@ -799,7 +794,6 @@ func test_migration_file():
     for id in ["strike", "cast", "relay", "overkill"]:
         g.tree_light(id)
     check(open(dir, false).body == g.profile, "saved")
-    g.back()
     g.back()
     g.retry()
     # KES-C-66: no time limit; a cap for the test only.
@@ -868,10 +862,10 @@ func test_view():
     var f = view.flow
     f.profile = Profile.normalize(light(body(20, 300), BUILDS.overkill))
     f.quit()
-    f.open_grow()
+    f.open_home()
     view.tick(1.0 / 60)
     await process_frame
-    check(view.layer_log.size() == view.LAYERS.size() and f.overlay == "grow", "grow panel with wing cards drawn")
+    check(view.layer_log.size() == view.LAYERS.size() and f.overlay == "home", "据点 drawn (the 天赋 tab's dot)")
     f.open_tree("defense")
     for id in ["execute", "march", "purse", "vigor", "banner"]:
         f.tree_tap(id)
@@ -883,7 +877,7 @@ func test_view():
     await process_frame
     check(view.layer_log.size() == view.LAYERS.size() and f.tree_confirm, "tree drawn with the reset box")
     f.back()
-    f.back()
+    # Skirmish in battle: the outer ring follows the rally point state.
     f.back()
     # 博闻 in battle: a level-up opens four cards on the tall panel; 伏击 charged: the gold circle.
     f.profile = Profile.normalize(light(body(20, 0), ["march", "purse", "scholar", "scout", "powder", "ambush"]))
@@ -952,7 +946,7 @@ func test_probe():
             f.profile.talent_free_reset = 1
         f.overlay = ""
         f.quit()
-        f.open_grow()
+        f.open_home()
         f.open_tree()
         if c[0] != "migrated":      # a tap clears the notice line; the redo banner stays until then
             f.tree_tap(c[3])
@@ -961,17 +955,16 @@ func test_probe():
         var items := check_inside(view, "tree %s" % c[0])
         var texts: Array = items.filter(func(b): return b.kind == "text").map(func(b): return b.s)
         var m: Dictionary = f.tree_model()
-        for s in [m.points_line, m.free_line, m.detail.name, m.detail.button, m.reset_text] + m.wings.map(func(w): return w.text):
+        # KES-C-79: free points in the header chip, 重置 the header's side button.
+        # KES-C-79: an acting button reads "点亮" + the talent point icon + the price.
+        var btn: String = str(m.detail.button).split(" ")[0] if m.detail.look == "go" else str(m.detail.button)
+        for s in [m.points_line, str(m.free), m.detail.name, btn, f.text("reset")] + m.wings.map(func(w): return w.text):
             check(texts.has(s), "tree %s: '%s' drawn" % [c[0], s])
         check(m.nodes.all(func(n): return texts.has(n.name)), "tree %s: every cell named" % c[0])
         check(texts.count("二选一") == 3, "tree %s: three pair tags" % c[0])
         if c[0] == "migrated":
             check(f.grow_notice == "天赋树已重做，已返还 18 点" and texts.has(f.grow_notice), "tree migrated: the banner (%s)" % f.grow_notice)
-        # The grow screen's wing cards too.
         f.back()
-        view.tick(1.0 / 60)
-        await process_frame
-        check_inside(view, "grow %s" % c[0])
         probed += 1
     # The reset box.
     f.profile = Profile.normalize(light(body(20, 300), BUILDS.ambush))

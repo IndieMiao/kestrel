@@ -77,13 +77,13 @@ func test_hud_field():
     var f = BattleFlow.new()
     var h: Dictionary = f.hud()
     check(f.sim.stage.id == "pine_01" and not f.sim.field.is_empty(), "1-1 is a field stage")
-    check(h.wave_label == "击杀 0/30" and h.waves == ["pending", "pending", "pending"] and h.timer == "0:00", "field HUD at start (KES-C-66: timer counts up)")
+    check(h.wave_label == "0/30" and h.wave_icon == "icon_skull" and h.waves == ["pending", "pending", "pending"] and h.timer == "0:00", "field HUD at start (KES-C-66: timer counts up)")
     f.step()
     h = f.hud()
     check(h.waves[0] == "active" and f.sim.mobs.size() == int(f.sim.field.initial), "first milestone active, field filled")
     f.sim.mobs[0].hp = 0
     f.step()
-    check(f.hud().wave_label == "击杀 1/30" and not f.hud().next_wave, "a kill counts, no next wave button")
+    check(f.hud().wave_label == "1/30" and not f.hud().next_wave, "a kill counts, no next wave button")
     # KES-C-32: field stages show the run level and XP instead of a milestone choice.
     check(h.level_on and h.level == 1 and h.xp == 0 and h.xp_need == 2, "field HUD: Lv 1, XP 0/2")
     check(f.hud().xp == 1, "a goblin kill gives 1 XP")
@@ -95,7 +95,7 @@ func test_hud_initial():
     var f = BattleFlow.new(WaveContent.load_all())
     var h: Dictionary = f.hud()
     check(f.overlay == "" and f.sim.stage.id == "pine_01", "flow opens 1-1 without a menu")
-    check(h.wave_label == "第 1/4 波" and h.waves == ["pending", "pending", "pending", "pending"], "wave progress at start")
+    check(h.wave_label == "1/4" and h.wave_icon == "icon_wave" and h.waves == ["pending", "pending", "pending", "pending"], "wave progress at start")
     check(h.timer == "0:00" and h.hp == 355 and h.max_hp == 355 and h.shield == 0, "timer and team HP (KES-C-59: 160 + 100 + 95) at start")
     var av: Array = h.avatars
     check(av.map(func(a): return [a.hero, a.hp, a.max_hp, a.down]) == [["penny", 100, 100, false], ["bruno", 160, 160, false],
@@ -105,7 +105,7 @@ func test_hud_initial():
     check(not h.next_wave, "no next wave button at start")
     f.step()
     h = f.hud()
-    check(h.wave_label == "第 1/4 波" and h.waves[0] == "active", "first wave active after spawn")
+    check(h.wave_label == "1/4" and h.waves[0] == "active", "first wave active after spawn")
     steps(f, 59)
     check(f.hud().timer == "0:01", "timer counts battle seconds up (KES-C-66)")
 
@@ -114,7 +114,7 @@ func test_layout():
     var screen := Rect2(0, 0, 720, 1280)
     var L: Dictionary = ui.layout
     var rects := {}
-    for k in ["field", "top_bar", "bottom_bar", "pause", "next_wave", "waves", "hp", "timer", "panel", "result_panel", "result_retry"]:
+    for k in ["field", "top_bar", "bottom_bar", "pause", "next_wave", "waves", "hp", "timer", "panel", "result_panel", "result_main"]:
         rects[k] = BattleFlow.rect(L[k])
     for k in L.panel_buttons:
         rects["pb_" + k] = BattleFlow.rect(L.panel_buttons[k])
@@ -128,7 +128,7 @@ func test_layout():
     check(rects.next_wave.size.y >= 96, "next wave button 96 px tall")
     for k in ["pb_resume", "pb_control", "pb_lift", "pb_sfx", "pb_retry", "pb_quit", "cb_yes", "cb_no"]:
         check(rects.panel.encloses(rects[k]) and rects[k].size.y >= 96, "%s inside the panel, 96 px tall" % k)
-    check(rects.result_panel.encloses(rects.result_retry), "retry inside the result panel")
+    check(rects.result_panel.encloses(rects.result_main), "the main button inside the result panel")
     var pb := ["pb_resume", "pb_control", "pb_lift", "pb_sfx", "pb_retry", "pb_quit"]
     for i in range(pb.size()):
         for j in range(i + 1, pb.size()):
@@ -226,7 +226,7 @@ func test_confirm_quit():
     check(r.kill_gold == 12 and r.wave_gold == 15, "gold split")
     check(f.first_clear_open("pine_01"), "a defeat does not use up the first clear")
     check(f.press(Vector2(360, 860), 0) == "blocked" and f.step().is_empty(), "result blocks input and time")
-    check(f.press(center(f.ui.layout.result_retry), 0) == "retry" and f.overlay == "" and f.sim.tick_count == 0 and f.runs == 2, "retry from result")
+    check(f.result_buttons().main_kind == "retry" and f.press(center(f.ui.layout.result_main), 0) == "retry" and f.overlay == "" and f.sim.tick_count == 0 and f.runs == 2, "retry from result")
 
 func test_confirm_retry():
     var f = BattleFlow.new(WaveContent.load_all())
@@ -519,24 +519,22 @@ func test_view_layers():
     view.free()
     DirAccess.remove_absolute("user://k03b_settings.cfg")
 
-# ---- KES-C-48 home ----
+# ---- KES-C-48 home; KES-C-79 据点 with the tab bar ----
 
 func test_home_layout():
     var L: Dictionary = BattleFlow.load_ui().layout
     var screen := Rect2(0, 0, 720, 1280)
     var taps: Array = []
-    for k in ["home_go", "home_map", "home_team", "home_grow", "home_talent", "home_tavern", "home_settings", "home_bestiary"]:
+    for k in ["home_go", "home_level", "home_settings", "home_chapter", "home_team"]:
         taps.append(BattleFlow.rect(L[k]))
     for k in L.home_heroes:
         taps.append(BattleFlow.rect(L.home_heroes[k]))
-    for k in L.home_gear:
-        taps.append(BattleFlow.rect(L.home_gear[k]))
+    for k in L.home_tabs:
+        taps.append(BattleFlow.rect(L.home_tabs[k]))
     for i in range(taps.size()):
         check(screen.encloses(taps[i]) and taps[i].size.x >= 96 and taps[i].size.y >= 96, "home target %s inside, 48 dp" % taps[i])
         for j in range(i + 1, taps.size()):
             check(not taps[i].intersects(taps[j]), "home targets apart: %s %s" % [taps[i], taps[j]])
-    for k in ["home_title", "home_wallet", "home_team_title", "home_gear_title", "home_version"]:
-        check(screen.encloses(BattleFlow.rect(L[k])) and taps.all(func(r): return not r.intersects(BattleFlow.rect(L[k]))), k + " clear of the targets")
     var panel := BattleFlow.rect(L.panel)
     var sb: Array = L.settings_buttons.values().map(func(a): return BattleFlow.rect(a))
     for i in range(sb.size()):
@@ -544,60 +542,60 @@ func test_home_layout():
         for j in range(i + 1, sb.size()):
             check(not sb[i].intersects(sb[j]), "settings buttons apart")
     var rp := BattleFlow.rect(L.result_panel)
-    var rh := BattleFlow.rect(L.result_home)
-    check(rp.encloses(rh) and rh.size.x >= 96 and rh.size.y >= 96, "回主页 inside the result panel")
-    for k in ["result_retry", "result_map", "result_retry_pair", "result_map_pair", "result_next", "result_team", "result_grow"]:
-        check(not rh.intersects(BattleFlow.rect(L[k])), "回主页 clear of " + k)
-    var mb := BattleFlow.rect(L.map_back)
-    for k in ["map_tavern", "map_dev_tavern", "map_version", "map_wallet"]:
-        check(not mb.intersects(BattleFlow.rect(L[k])), "map 返回 clear of " + k)
-    check(screen.encloses(mb) and mb.size.y >= 96, "map 返回 48 dp")
+    for r in [BattleFlow.rect(L.result_main)] + L.result_sub.values().map(func(a): return BattleFlow.rect(a)):
+        check(rp.encloses(r) and r.size.x >= 96 and r.size.y >= 96, "result button inside the result panel: %s" % r)
 
-# Home on a new profile: what it shows, nothing moves under it, every entry opens its screen
-# and comes back home, 出战 starts the first stage.
+# Home on a new profile: what it shows, nothing moves under it, every entry opens its page and
+# 返回 / device back come home (one layer up), 出战 starts the first stage.
 func test_home():
     var cfg := "user://k03b_home.cfg"
     DirAccess.remove_absolute(cfg)
     var f = BattleFlow.new({}, {}, cfg)
     var L: Dictionary = f.ui.layout
-    check(f.open_home() and f.overlay == "home" and f.hub == "home", "home opens before the first battle")
+    check(f.open_home() and f.overlay == "home", "home opens before the first battle")
     var m: Dictionary = f.home_model()
     check(m.team.map(func(h): return h.key) == ["left", "lead", "right"], "team in battle order")
     var lead: Dictionary = m.team[1]
-    check(lead.hero == f.roster.team.lead and lead.name == f.hero_names[lead.hero] and lead.tier != "" and lead.skill != "",
+    check(lead.hero == f.roster.team.lead and lead.name == f.hero_names[lead.hero] and lead.tier != "" and lead.skill != "" and lead.lead,
         "lead with name, tier and skill")
     check(m.team.all(func(h): return h.hero == "" or f.hero_names.has(h.hero)), "aids from the saved team")
-    # KES-C-60: each fielded hero's own three slots under its card, empty on a new profile.
-    check(m.gear.map(func(g): return g.key) == ["left", "lead", "right"] and m.gear[1].hero == f.roster.team.lead
-        and m.gear[1].slots.map(func(x): return x.slot) == f.data.progression.slots and m.gear.all(func(g): return g.slots.all(func(x): return x.name == "空")),
+    # KES-C-60 / 79: each fielded hero's own three slots on its card, empty on a new profile.
+    check(lead.slots.map(func(x): return x.slot) == f.data.progression.slots and lead.slots.all(func(x): return x.gear == ""),
         "each hero's three gear slots, empty on a new profile")
-    check(m.level == 1 and m.coins == f.coins() and m.tickets == f.tickets(), "level, coins and tickets")
+    check(m.level == 1 and m.coins == f.coins() and m.tickets == f.tickets() and m.scrap == f.scrap(), "level, coins, tickets and scrap")
     check(m.go == "pine_01" and m.go_label.begins_with("1-1"), "出战 offers 1-1 on a new profile")
+    check(m.tabs.map(func(t): return t.key) == ["hero", "talent", "home", "tavern", "codex"]
+        and m.tabs.map(func(t): return t.label) == ["英雄", "天赋", "据点", "酒馆", "图鉴"], "the five tabs, icon and name each")
+    check(m.tabs.filter(func(t): return t.current).map(func(t): return t.key) == ["home"], "据点 is the current tab")
     check(f.advance(1.0).is_empty() and f.sim.tick_count == 0, "no battle time passes at home")
-    check(f.press(Vector2(360, 892), 0) == "blocked" and f.input.pointer == RallyInput.NONE, "home swallows presses between buttons")
-    # Every entry and its way back home.
-    var walks := [["home_map", "map", "map_back"], ["home_team", "prepare", "prepare_back"], ["home_grow", "grow", "grow_back"],
-        ["home_talent", "tree", "tree_back"]]
+    check(f.press(Vector2(360, 1000), 0) == "blocked" and f.input.pointer == RallyInput.NONE, "home swallows presses between buttons")
+    # Every L1 page and its way back home: the header's 返回 and device back.
+    var walks := [[center(L.home_chapter), "map"], [center(L.home_team), "prepare"], [center(L.home_tabs.hero), "hero"],
+        [center(L.home_tabs.talent), "tree"], [center(L.home_tabs.codex), "codex"], [center(L.home_heroes.lead), "hero"]]
     for w in walks:
-        check(f.press(center(L[w[0]]), 0) != "blocked" and f.overlay == w[1], "%s opens %s" % [w[0], w[1]])
-        check(f.press(center(L[w[2]]), 0) == "back" and f.overlay == "home", "%s returns home" % w[1])
-        f.press(center(L[w[0]]), 0)
+        check(f.press(w[0], 0) != "blocked" and f.overlay == w[1], "%s opens %s" % [w[0], w[1]])
+        check(f.press(center(L.page_back), 0) == "back" and f.overlay == "home", "返回 on %s returns home" % w[1])
+        f.press(w[0], 0)
         check(f.back() == "back" and f.overlay == "home", "device back from %s returns home" % w[1])
-    check(f.press(center(L.home_tavern), 0) == "tavern" and f.overlay == "tavern" and f.tavern == f.formal_tavern, "酒馆 opens the formal tavern")
-    check(f.press(f.tavern.layout("back").get_center(), 0) == "tavern:close" and f.overlay == "home", "tavern closes to home")
-    f.press(center(L.home_tavern), 0)
+    check(f.press(center(L.home_tabs.home), 0) == "home" and f.overlay == "home", "据点 tab stays home")
+    check(f.press(center(L.home_tabs.tavern), 0) == "tavern" and f.overlay == "tavern" and f.tavern == f.formal_tavern, "酒馆 opens the formal tavern")
+    check(f.press(f.tavern.layout("back").get_center(), 0) == "tavern:close" and f.overlay == "home", "tavern 返回 closes to home")
+    f.press(center(L.home_tabs.tavern), 0)
     check(f.back() == "back" and f.overlay == "home", "device back from the tavern returns home")
-    check(f.press(center(L.home_heroes.lead), 0) == "team" and f.overlay == "prepare", "a hero card opens 编队")
-    f.back()
-    check(f.press(center(L.home_gear.lead), 0) == "hero" and f.overlay == "hero" and f.hero_sel == f.roster.team.lead,
-        "the lead's gear opens its hero page (KES-C-60)")
-    check(f.back() == "back" and f.overlay == "home", "device back from the hero page returns home")
-    # 天赋 from the growth screen still returns to it.
-    f.press(center(L.home_grow), 0)
-    f.press(center(L.grow_tree), 0)
-    check(f.overlay == "tree" and f.press(center(L.tree_back), 0) == "back" and f.overlay == "grow", "tree from 成长 returns to 成长")
-    f.press(center(L.grow_back), 0)
-    # 设置: the three switches, saved, and back.
+    check(f.press(center(L.home_heroes.lead), 0) == "hero" and f.overlay == "hero" and f.hero_sel == f.roster.team.lead,
+        "the lead's card opens its hero page")
+    # The workshop is the hero page's L2: back returns to the hero page, then home.
+    check(f.press(center(L.hero_ws), 0) == "workshop" and f.overlay == "workshop", "工坊 from the hero page")
+    check(f.press(center(L.page_back), 0) == "back" and f.overlay == "hero", "workshop 返回 returns to the hero page")
+    f.open_workshop()
+    check(f.back() == "back" and f.overlay == "hero" and f.back() == "back" and f.overlay == "home", "device back: workshop, hero page, home")
+    # The level badge opens the level popup (L3).
+    check(f.press(center(L.home_level), 0) == "level" and f.overlay == "level", "the level badge opens the level popup")
+    check(f.press(Vector2(40, 1200), 0) == "blocked", "the popup swallows other presses")
+    check(f.press(center(L.level_close), 0) == "back" and f.overlay == "home", "关闭 returns home")
+    f.press(center(L.home_level), 0)
+    check(f.back() == "back" and f.overlay == "home", "device back closes the level popup")
+    # 设置: the three switches, saved, and 关闭.
     check(f.press(center(L.home_settings), 0) == "settings" and f.overlay == "settings", "设置 opens")
     var sb: Dictionary = L.settings_buttons
     check(f.press(center(sb.sfx), 0) == "sfx" and not f.sfx_on, "sound switch")
@@ -606,7 +604,7 @@ func test_home():
     check(f.press(Vector2(40, 40), 0) == "blocked", "settings swallows other presses")
     var g = BattleFlow.new({}, {}, cfg)
     check(not g.sfx_on and g.low_fx, "settings switches saved")
-    check(f.press(center(sb.back), 0) == "back" and f.overlay == "home", "settings back to home")
+    check(f.press(center(sb.back), 0) == "back" and f.overlay == "home", "settings 关闭 to home")
     f.press(center(L.home_settings), 0)
     check(f.back() == "back" and f.overlay == "home", "device back from settings")
     check(f.back() == "none" and f.overlay == "home", "device back on home stays")
@@ -621,34 +619,40 @@ func win(f):
     f.sim._finish("victory", "clear")
     f.step()
 
-# Every result offers 回主页; device back on a result goes home too. After a win 出战 moves on;
-# screens opened from a result still return to it.
+# KES-C-79 result buttons: a victory with a later stage has 下一关 as its main button with 重试
+# and 回据点 under it; a defeat has 重试 as its main button and 回据点. Device back on a result
+# goes home. After a win 出战 moves on; the map picks a stage and 出战 starts it.
 func test_home_from_result():
     var f = BattleFlow.new()
     var L: Dictionary = f.ui.layout
     win(f)
     check(f.overlay == "result" and f.result_model().outcome == "victory", "1-1 won")
-    check(f.press(center(L.result_map_pair), 0) == "map" and f.press(center(L.map_back), 0) == "back" and f.overlay == "result",
-        "选关 from a result returns to the result")
-    check(f.press(center(L.result_team), 0) == "team" and f.press(center(L.prepare_back), 0) == "back" and f.overlay == "result",
-        "换队 from a result returns to the result")
-    check(f.press(center(L.result_home), 0) == "home" and f.overlay == "home", "回主页 on a victory")
+    var b: Dictionary = f.result_buttons()
+    check(b.main_kind == "next" and b.has("retry") and b.home == BattleFlow.rect(L.result_sub.right), "victory: 下一关, 重试, 回据点")
+    check(f.press(b.home.get_center(), 0) == "home" and f.overlay == "home", "回据点 on a victory")
     check(f.home_model().go == "pine_02", "after a 1-1 win 出战 offers 1-2")
     f.press(center(L.home_team), 0)
     check(f.press(center(L.prepare_start), 0) == "start" and f.sim.stage.id == "pine_02" and f.overlay == "", "编队 from home starts 出战's stage")
     f.pause()
     f.quit()
     check(f.overlay == "result" and f.result_model().outcome == "defeat", "1-2 left: defeat result")
+    b = f.result_buttons()
+    check(b.main_kind == "retry" and b.retry == b.main and not b.has("next") and b.home == BattleFlow.rect(L.result_sub.mid), "defeat: 重试 is the main button, 回据点")
     check(f.back() == "home" and f.overlay == "home", "device back on a result goes home")
     check(f.home_model().go == "pine_02", "1-2 still offered after the defeat")
-    f.press(center(L.home_map), 0)
-    check(f.press(f.map_model()[0].rect.get_center(), 0) == "stage:pine_01" and f.overlay == "", "a stage from the map")
+    f.press(center(L.home_chapter), 0)
+    check(f.overlay == "map" and f.map_sel == "pine_02", "the map opens on 出战's stage")
+    var nodes: Array = f.map_model()
+    check(f.press(nodes[nodes.size() - 1].rect.get_center(), 0) == "locked" and f.map_sel == "pine_02", "a locked stage cannot be picked")
+    check(f.press(nodes[0].rect.get_center(), 0) == "select:pine_01" and f.overlay == "map" and f.map_sel == "pine_01", "a tap picks a stage")
+    check(f.map_page().go.ends_with("1-1"), "出战 names the picked stage")
+    check(f.press(center(L.map_go), 0) == "stage:pine_01" and f.overlay == "" and f.sim.stage.id == "pine_01", "出战 starts the picked stage")
     f.sim.team_hp = 0
     check(until(f, func(x): return x.overlay == "result", 600), "wiped out: result after the fall (KES-C-52)")
-    check(f.result_model().outcome == "defeat" and f.press(center(L.result_home), 0) == "home", "回主页 on a defeat")
+    check(f.result_model().outcome == "defeat" and f.press(f.result_buttons().home.get_center(), 0) == "home", "回据点 on a defeat")
 
 # The game opens on home: drawn with every layer, 设置 drawn over it, 出战 starts the battle;
-# no battle track at home (no home track recorded yet) and the battle track in the battle.
+# the home theme at home and the battle track in the battle.
 func test_view_home():
     DirAccess.remove_absolute("user://k03b_home_view.cfg")
     var view = load("res://scenes/battle.tscn").instantiate()
@@ -662,12 +666,15 @@ func test_view_home():
     check(f.sim.tick_count == 0 and view.music_scene == "home" and view.music_wanted, "home: no battle time, home theme (KES-C-49)")
     await process_frame
     check(view.layer_log.size() == view.LAYERS.size(), "home drawn")
-    for k in ["home_settings", "settings_back", "home_map", "map_back", "home_grow", "grow_back", "home_talent", "tree_back"]:
-        var r: Array = f.ui.layout.settings_buttons.back if k == "settings_back" else f.ui.layout[k]
-        view.press(center(r), 1)
+    var L: Dictionary = f.ui.layout
+    var walk := [center(L.home_settings), center(L.settings_buttons.back), center(L.home_chapter), center(L.page_back),
+        center(L.home_tabs.hero), center(L.page_back), center(L.home_tabs.talent), center(L.page_back),
+        center(L.home_level), center(L.level_close), center(L.home_tabs.codex), center(L.page_back)]
+    for p in walk:
+        view.press(p, 1)
         var n: int = view.draw_count
         await process_frame
-        check(view.draw_count > n, "frame drawn after " + k)
+        check(view.draw_count > n, "frame drawn after a press at %s (%s)" % [p, f.overlay])
     check(f.overlay == "home", "back on home")
     check(view.press(center(f.ui.layout.home_go), 1) == "go" and f.overlay == "", "出战")
     view.tick(1.0 / 60)
@@ -677,7 +684,7 @@ func test_view_home():
     view.tick(1.0 / 60)
     var n: int = view.draw_count
     await process_frame
-    check(f.overlay == "result" and view.draw_count > n, "result drawn with 回主页")
-    check(view.press(center(f.ui.layout.result_home), 1) == "home" and f.overlay == "home", "回主页")
+    check(f.overlay == "result" and view.draw_count > n, "result drawn with 回据点")
+    check(view.press(f.result_buttons().home.get_center(), 1) == "home" and f.overlay == "home", "回据点")
     view.free()
     DirAccess.remove_absolute("user://k03b_home_view.cfg")

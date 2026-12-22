@@ -6,7 +6,8 @@
   "bg": "res://assets/pixel/bg/bg.pixel.json",
   "ui": "res://assets/pixel/ui/ui.pixel.json",
   "proj": "res://assets/pixel/proj/proj.pixel.json",
-  "fx": "res://assets/pixel/fx/fx.pixel.json"
+  "fx": "res://assets/pixel/fx/fx.pixel.json",
+  "icons": "res://assets/pixel/icons/icons.pixel.json"
  },
  "required": [
   "bg.pine_01", "bg.pine_02", "bg.pine_03",
@@ -17,7 +18,11 @@
   "proj.bomb", "proj.keg", "proj.rivet",
   "fx.hit_slash", "fx.hit_impact", "fx.hit_crit", "fx.shield_spin", "fx.guard_bubble", "fx.bomb_blast", "fx.fuse_spark",
   "fx.arc_bolt", "fx.arc_spark", "fx.hammer_strike", "fx.aftershock_ring", "fx.freeze_burst", "fx.burn", "fx.poison_cloud",
-  "fx.heal_up", "fx.level_up", "fx.death_poof", "fx.spawn_portal", "fx.coin_burst", "fx.boss_slam"
+  "fx.heal_up", "fx.level_up", "fx.death_poof", "fx.spawn_portal", "fx.coin_burst", "fx.boss_slam",
+  "icons.icon_scrap", "icons.icon_talent_point", "icons.icon_shard", "icons.icon_attack", "icons.icon_cooldown",
+  "icons.icon_speed", "icons.icon_radius", "icons.icon_wave", "icons.icon_stage", "icons.icon_retry", "icons.icon_armor",
+  "icons.icon_badge", "icons.icon_hero", "icons.icon_team", "icons.icon_codex", "icons.icon_settings", "icons.icon_back",
+  "icons.icon_crown", "icons.icon_fort", "icons.icon_check"
  ],
  "nine": {
   "panel": [11, 11, 11, 11],
@@ -41,11 +46,11 @@
   "bomber": "res://assets/sprites/bomber/bomber.pixel32.anim.json",
   "ogre": "res://assets/sprites/ogre/ogre.pixel64.anim.json"
  },
- "upgrade_icons": {"wide": "icon_star", "haste": "icon_bolt", "edge": "icon_sword", "ricochet": "icon_sword",
-  "pierce": "icon_sword", "blast": "icon_bomb", "frost": "icon_shield", "chain": "icon_bolt", "orbit": "icon_sword",
-  "spirit": "icon_star", "crit": "icon_sword", "vigor": "icon_heart", "regen": "icon_heart", "pulse": "icon_shield",
-  "swift": "icon_bolt", "leech": "icon_heart", "burn": "icon_bomb", "meteor": "icon_bomb", "thorns": "icon_shield",
-  "nova": "icon_bolt", "horn": "icon_star", "_default": "icon_star"},
+ "upgrade_icons": {"wide": "icon_radius", "haste": "icon_attack", "edge": "icon_attack", "ricochet": "icon_attack",
+  "pierce": "icon_attack", "blast": "icon_bomb", "frost": "icon_attack", "chain": "icon_bolt", "orbit": "icon_bolt",
+  "spirit": "icon_bolt", "crit": "icon_attack", "vigor": "icon_heart", "regen": "icon_heart", "pulse": "icon_shield",
+  "swift": "icon_speed", "leech": "icon_heart", "burn": "icon_bomb", "meteor": "icon_bomb", "thorns": "icon_shield",
+  "nova": "icon_bolt", "horn": "icon_cooldown", "_default": "icon_attack"},
  "mob_animations": ["idle", "attack", "hit", "down"],
  "mob_face_deadzone_px": 12,
  "mob_outline_alpha": 0.85,
