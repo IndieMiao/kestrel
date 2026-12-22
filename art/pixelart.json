@@ -2,19 +2,8 @@
  "schema": 1,
  "note": "Old-school pixel art (KES-C-36; memory art/character-sprites). Read by tools/pixelart.py on top of the provider settings in art/pixellab.json (api hosts, http, poll, prices). Step 1 = grain sample: 2 heroes + 3 mobs at 32x32 and 24x24, one comparison sheet for the owner. Step 2 (full, after Q-35 = grain_32): heroes 8 directions, mobs and boss facing left, backgrounds, UI, projectiles, effects, pixel font. Change docs/06, docs/plans/C-36.md and tools/test_pixelart.py together.",
  "card": "KES-C-36",
- "owner_cap_usd": 30,
- "cap_decision": "Q-34",
- "budget_usd": 30,
- "budget_note": "Q-34: PixelLab cap for this card is 30 USD. A phase may not spend more than its cap_usd; before any call the account credit (GET /balance, free) must cover the phase estimate, otherwise stop and report to PM. No top-ups, no subscription.",
+ "spend_note": "KES-C-76 (owner, KES-C-75): no per-card or per-phase cap. --live books every call to --card; before spending the account (GET /balance, free: credit + subscription generations x usd_per_generation) must cover the run's estimate + stop_margin_usd, and each call's ceiling must fit what the account has left minus stop_margin_usd, otherwise the run stops with 额度不足 / low credit and goes to PM for the owner. No top-ups, no subscription changes. card is the card that made this asset set (KES-C-36); the KES-C-36 Q-34 caps and the KES-C-55 Q-60 cap stay in the old ledger headers.",
  "stop_margin_usd": 0.25,
- "phases": {
-  "sample": {
-   "cap_usd": 1.0
-  },
-  "full": {
-   "cap_usd": 10.0
-  }
- },
  "palette": {
   "name": "kestrel32",
   "note": "Original 32-colour palette made for this project (not copied from a published palette). Every output pixel is snapped to it in CIE Lab; alpha is cut to 0 or 255.",
@@ -149,9 +138,7 @@
  "full": {
   "note": "Q-35 chose grain_32: heroes and mobs on a 32x32 canvas shown x3, boss 64x64, backgrounds 240x427 shown x3, one fixed palette (kestrel32). Characters are generated gen_px square (smaller than the canvas because pixen fills its canvas: 28 on 32; the boss 56 on 64 after the 60 px take clipped the hammer) and centred on the canvas with the feet on the route anchor before rotations / animation, so motion has room. Mobs and boss face left (W) only; facing right is the engine's mirror (C-29#16).",
   "version": "v001",
-  "work_budget_usd": 10.0,
-  "work_budget_note": "Ledger total (sample included) may not pass work_budget_usd - stop_margin_usd; phases.full.cap_usd is the same 10 USD. Q-34 caps the card at 30 USD; going past 10 needs a stop and a PM report first.",
-  "credit_note": "Before spending: account credit + subscription generations x usd_per_generation must cover the estimate + stop margin (GET /balance, free).",
+  "credit_note": "Before spending: account credit + subscription generations x usd_per_generation must cover the estimate + stop margin (GET /balance, free); each call's ceiling must then fit what is left (spend_note).",
   "typical_usd": {
    "create-image-pixen": 0.008,
    "generate-8-rotations-v3": 0.024,
@@ -730,12 +717,9 @@
   }
  },
  "icon": {
-  "note": "App icon (KES-C-55; memory art/character-sprites). Three candidate emblems of the kestrel and the lead hero Bruno, each one create-image-pixen call (transparent, 32x32, kestrel32 palette, alpha 0/255); the icon layers (desktop / legacy plate, adaptive foreground, background, monochrome) are composed locally on whole pixel cells and only ever enlarged by nearest neighbour. Own ledger and cap (Q-60). Change docs/plans/C-55.md and tools/test_pixelart.py together.",
+  "note": "App icon (KES-C-55; memory art/character-sprites). Three candidate emblems of the kestrel and the lead hero Bruno, each one create-image-pixen call (transparent, 32x32, kestrel32 palette, alpha 0/255); the icon layers (desktop / legacy plate, adaptive foreground, background, monochrome) are composed locally on whole pixel cells and only ever enlarged by nearest neighbour. Own ledger (art/source/pixelart/icon/ledger.json); the account limit of spend_note applies, cap_decision is the KES-C-55 round's record (Q-60) kept for its manifest. Change docs/plans/C-55.md and tools/test_pixelart.py together.",
   "card": "KES-C-55",
   "cap_decision": "Q-60",
-  "owner_cap_usd": 2.0,
-  "budget_usd": 2.0,
-  "budget_note": "Q-60: PixelLab cap for the app icon is 2 USD (the Q-59 effects money is not used). A call is refused when spent + in flight + its ceiling would pass budget_usd - stop_margin_usd; before anything is spent the account credit + subscription (GET /balance, free) must cover the estimate, otherwise stop and report to PM. No top-ups, no subscription.",
   "stop_margin_usd": 0.25,
   "typical_usd": {
    "create-image-pixen": 0.008
