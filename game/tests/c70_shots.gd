@@ -95,7 +95,7 @@ func run():
         view.tick(1.0 / HZ)
     await process_frame       # the game draws every frame: the result panel is the last frame
     await process_frame
-    tap("result_home")
+    view.press(f.result_buttons().home.get_center(), 1)       # KES-C-79: 回据点
     await shots("home_in")
     print("C70_SHOTS failures=", failures)
     view.free()

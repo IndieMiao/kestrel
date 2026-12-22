@@ -3,7 +3,7 @@ extends SceneTree
 #  - tickets: Profile.settle books recruit_tickets (victory, first clear once per stage,
 #    each stage star item held for the first time) into wallet.blue and the receipt;
 #    defeats without a new star, replays of a run_id and trial runs book none;
-#  - the map's 酒馆 opens the formal tavern (no dev label, no trial, no reset) on the live
+#  - home's 酒馆 tab (KES-C-79; the map's 酒馆 before) opens the formal tavern (no dev label, no trial, no reset) on the live
 #    profile; single and ten pulls spend the profile's tickets, too few refuse the whole
 #    pull; pity (ten SR -> SSR, fifty without UR -> UR) and shards run on the formal
 #    family; records; a failed write draws nothing;
@@ -97,12 +97,12 @@ func win(f, hp := 300, ticks := 1500):   # 25 s: inside the 1-1 time star (30 s 
     f.sim._finish("victory", "clear")
     f.step()
 
-# From any finished run to the formal tavern through the screens.
+# From any finished run to the formal tavern through the screens (KES-C-79: 回据点, the 酒馆 tab).
 func to_tavern(f) -> String:
     if f.overlay != "result":
         f.quit()
-    f.press(f.result_buttons().map.get_center(), 1)
-    return f.press(center(f.ui.layout.map_tavern), 1)
+    f.press(f.result_buttons().home.get_center(), 1)
+    return f.press(center(f.ui.layout.home_tabs.tavern), 1)
 
 func run_dict(stage: String, outcome: String, stars: Dictionary) -> Dictionary:
     return {"stage": stage, "outcome": outcome, "gold": 0, "xp": 0, "stars": stars, "drops": []}
@@ -153,9 +153,10 @@ func test_earn_flow():
     check(g.tickets() == want and g.save_notice == "", "tickets survive a restart")
     # A dev trial run books nothing, tickets included.
     g.quit()
-    g.press(g.result_buttons().map.get_center(), 1)
+    g.press(g.result_buttons().home.get_center(), 1)
     if g.dev_tavern_available():
-        g.press(center(g.ui.layout.map_dev_tavern), 1)
+        g.press(center(g.ui.layout.home_settings), 1)
+        g.press(center(g.ui.layout.settings_buttons.dev), 1)
         g.press(center(g.dev_tavern.cfg.layout.trial), 1)
         check(g.trial, "dev trial started")
         win(g)
@@ -165,7 +166,7 @@ func test_earn_flow():
 
 func test_entry():
     var f = flow(fresh_dir("entry"))
-    check(to_tavern(f) == "tavern" and f.overlay == "tavern" and f.tavern == f.formal_tavern, "map 酒馆 opens the formal tavern")
+    check(to_tavern(f) == "tavern" and f.overlay == "tavern" and f.tavern == f.formal_tavern, "酒馆 opens the formal tavern")
     var t = f.tavern
     var m: Dictionary = t.main_model()
     check(m.label == "" and m.buttons == ["single", "multi", "records", "back"], "no dev label, no trial or reset")
@@ -175,10 +176,12 @@ func test_entry():
     check(m.odds == "下一抽　SR 80% · SSR 18% · UR 2%" and m.worst == "最多 50 抽必出 UR · 10 抽必出 SSR 以上", "rates and worst case")
     check(not m.can_single and t.press(center(rc.layout.single)) == "tickets" and t.notice == "招募券不足 1 张，未扣券",
         "no tickets: refused, nothing deducted")
+    check(m.pity.map(func(p): return [p.n, p.max]) == [[0, 50], [0, 10]] and m.heroes[3].stars == 1 and m.heroes[3].shard_text == "0/20",
+        "pity counters as progress, stars and shards per hero (KES-C-79)")
     f.press(center(rc.layout.back), 1)
-    check(f.overlay == "map", "返回 goes back to the map")
-    f.press(center(f.ui.layout.map_tavern), 1)
-    check(f.back() == "back" and f.overlay == "map", "device back leaves the tavern")
+    check(f.overlay == "home", "返回 goes back home")
+    f.press(center(f.ui.layout.home_tabs.tavern), 1)
+    check(f.back() == "back" and f.overlay == "home", "device back leaves the tavern")
     check(not FileAccess.file_exists(ROOT.path_join("entry/dev_tavern.sav")), "the formal tavern writes no test profile")
 
 # ---- pulls ----
@@ -276,7 +279,9 @@ func test_field_drawn_hero():
         and f.profile.team.lead == "astra", "替换主将: astra leads the formal team")
     check(flow(dir).profile.team.lead == "astra", "the new team is saved")
     f.press(center(rc.layout.back), 1)
-    check(f.press(center(f.ui.layout.map_nodes.pine_01), 1) == "stage:pine_01" and f.sim.team.lead == "astra" and not f.trial,
+    f.press(center(f.ui.layout.home_chapter), 1)
+    f.press(center(f.ui.layout.map_nodes.pine_01), 1)
+    check(f.press(center(f.ui.layout.map_go), 1) == "stage:pine_01" and f.sim.team.lead == "astra" and not f.trial,
         "the next battle fields astra")
     var lead: Dictionary = f.avatars().filter(func(a): return a.hero == "astra")[0]
     check(not lead.loan, "astra shows no 试用 tag: owned")
@@ -294,15 +299,14 @@ func test_field_drawn_hero():
     check(g.press(center(rc.layout.place.later), 1) == "tavern:later" and g.roster.team.lead == "bruno"
         and not TeamRules.slots(g.roster.team).has("astra"), "astra drawn, 稍后: team unchanged")
     g.press(center(rc.layout.back), 1)
-    g.back()                                 # map -> result
-    check(g.overlay == "result" and g.press(center(g.ui.layout.result_team), 1) == "team", "换队 opens")
+    check(g.overlay == "home" and g.press(center(g.ui.layout.home_team), 1) == "team", "编队 opens")
     var card: Dictionary = g.prepare_model().cards.filter(func(c): return c.hero == "astra")[0]
     check(not card.loan, "astra's card shows no 试用 tag")
     g.tap_slot(0)
     check(g.tap_hero("astra") == "hero:astra", "astra into the lead slot")
     check(g.start_team() == "start" and g.sim.team.lead == "astra" and g.profile.team.lead == "astra", "the team screen fields the drawn hero")
     win(g)
-    check(g.result_model().outcome == "victory" and g.receipt.stage == "pine_01", "the run with astra is booked")
+    check(g.result_model().outcome == "victory" and g.receipt.stage == "pine_02", "the run with astra is booked (编队's 出战: home's next stage, 1-2)")
 
 # ---- checks ----
 
@@ -348,8 +352,8 @@ func test_view():
     var n: int = view.draw_count
     await process_frame
     check(view.draw_count > n, "result with tickets drawn")
-    view.press(f.result_buttons().map.get_center(), 1)
-    view.press(center(f.ui.layout.map_tavern), 1)
+    view.press(f.result_buttons().home.get_center(), 1)
+    view.press(center(f.ui.layout.home_tabs.tavern), 1)
     check(f.overlay == "tavern" and f.tavern == f.formal_tavern, "view opens the formal tavern")
     var t = f.tavern
     t.source = scripted([0, 9999, 9999, 9999, 9999, 9999, 9999, 9999, 9999, 9999, 200])
@@ -377,6 +381,6 @@ func test_view():
         "every formal tavern screen drawn: %s" % [states])
     view.press(center(rc.layout.back), 1)
     view.press(center(rc.layout.back), 1)
-    check(f.overlay == "map", "tavern back returns to the map")
+    check(f.overlay == "home", "tavern back returns home")
     await process_frame
     view.free()

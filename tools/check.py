@@ -24,6 +24,10 @@ run(sys.executable,'tools/test_record_tour.py')  # KES-C-28 tour recorder (no Go
 run(sys.executable,'tools/test_elevenlabs.py')  # KES-C-38 ElevenLabs generator (fake transport) + committed audio cache
 run(sys.executable,'tools/test_sfx_mix.py')  # KES-C-69 layered sound effects, loudness and install hand-off + committed WAVs
 run(sys.executable,'tools/test_status_union.py')  # KES-C-56 STATUS.md union merge (.gitattributes), git merge and merge-tree
+run(sys.executable,'tools/test_ui_icons.py')  # KES-C-79 procedural UI icons (tools/ui_icons.py)
+report=json.loads(run(sys.executable,'tools/ui_icons.py','check'))
+assert report['ok'] and report['provider_requests']==0 and report['icons']==20,report
+print('UI_ICONS game/assets/pixel/icons matches tools/ui_icons.py OK')
 run(sys.executable,'tools/test_engine_tests.py')  # KES-C-81 engine tests found in game/tests: rules, old list kept, parallel merge
 report=json.loads(run(sys.executable,'tools/elevenlabs.py','install','--check'))
 assert report['ok'] and report['provider_requests']==0,report

@@ -52,6 +52,14 @@ extends Node2D
 # turn it off), drawn with the same background, cards, slots and buttons; 设置 is a panel over
 # it. Music follows the screen (KES-C-49, sfx.music_scene): the stage or boss track in a
 # battle, the home theme on home and the menus, nothing on a result.
+# KES-C-79 UI framework (C-72 plan A, docs/05): 据点 with its top bar, chapter card, hero cards
+# and the fixed tab bar (tab_bar); every L1 / L2 page under the same header (page_header: 返回,
+# icon and name, the resources it spends as chips, an optional small button); L3 popups over a
+# dimmed page (settings, the level popup, the talent reset). Buttons come in the colour group
+# "button" (button(kind): primary green, secondary wood, normal blue-grey, danger red, off
+# grey); rims, status bars and reminders likewise (ui.json colors, ui_color). Icons go through
+# icon(name, c, mod, k) at 1x / 2x / 3x of their 24 px source; parts_row lays icons and text in
+# one row (prices inside buttons). The probe records each button's kind for the tests.
 # KES-C-70 pixel transitions (src/ui/pixel_transition.gd, data/transitions.json): home or a
 # menu into a battle, a result or the pause panel into the next battle, a battle into its
 # result and a result into home each get their own pattern of growing pixel blocks, drawn by a
@@ -153,6 +161,7 @@ var layer_log: Array = []      # layers drawn in the last frame, in order
 var ui_probe := false
 var ui_boxes: Array = []
 var ui_overlay_from := 0       # index of the first box the overlay layer drew
+var ui_popup_from := 0         # KES-C-79: ... the first box of an L3 popup over a page (settings, level, reset)
 var _icon_used := {}           # icon id -> opaque Rect2i in source pixels (probe only)
 var _cfg: Dictionary
 var _still_ticks := 0
@@ -547,7 +556,8 @@ func box_inner(r: Rect2) -> Rect2:
 
 # Width of a pixel icon on screen (the whole source square, transparent margin included).
 func icon_width(name: String) -> float:
-    return float(art.size("ui." + name).x * art.scale) if art.has("ui." + name) else 0.0
+    var id := "ui." + name if art.has("ui." + name) else "icons." + name
+    return float(art.size(id).x * art.scale) if art.has(id) else 0.0
 
 func label(p: Vector2, s: String, size: int, col := Color.WHITE, width := -1.0,
         align := HORIZONTAL_ALIGNMENT_LEFT):
@@ -564,36 +574,156 @@ func center_label(r: Rect2, s: String, size: int, col := Color.WHITE, dy := 0.0)
     var k := fit(s, size, r.size.x)
     dstr(Vector2(r.position.x, r.position.y + r.size.y * 0.5 + k * 0.36 + dy), s, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, k, col)
 
-# Wood nine-slice button; green tint for the primary / affordable action, grey when it cannot
-# be afforded. Text gets a dark outline so it reads on the wood.
-# KES-C-52: the label fits inside the rim (frame_inner); `sub` adds a second line (sub_col)
-# below it, both lines centred in the inner height.
-func button(r: Rect2, s: String, size := 30, fill := C_BTN, sub := "", sub_col := Color("ffd166"), col := Color.WHITE):
-    var mod := Color.WHITE
-    if fill == C_GO:
-        mod = Color(0.6, 1.0, 0.5)
-    elif fill == C_OFF:
-        mod = Color(0.55, 0.55, 0.6)
-    var inner := frame_inner("button", r)
-    _probe_frame("button", r, inner)
-    if art.nine(self, "button", r, mod):
-        var k := fit(s, size, inner.size.x)
-        if sub == "":
-            var p := Vector2(r.position.x, r.position.y + r.size.y * 0.5 + k * 0.36).round()
-            _outlined(p, s, r.size.x, k, col)
-            return
-        var k2 := fit(sub, size, inner.size.x)
-        var gap := (inner.size.y - k - k2) / 3.0
-        _outlined(Vector2(r.position.x, inner.position.y + gap + k * 0.86).round(), s, r.size.x, k, Color.WHITE)
-        _outlined(Vector2(r.position.x, inner.end.y - gap - k2 * 0.14).round(), sub, r.size.x, k2, sub_col)
-        return
-    draw_rect(r, fill)
-    draw_rect(r, C_BTN_EDGE, false, 3)
+# Button by kind (KES-C-79 colour group "button", ui.json colors): "primary" green (one per
+# screen), "secondary" wood (at most two), "normal" blue-grey (返回, records, switches),
+# "danger" red (always asks first), "off" grey (cannot be afforded or done now). The wood
+# kinds are the nine-slice button tinted; the others a flat box. A Color is still taken for the
+# older callers (C_GO primary, C_OFF off, anything else secondary). `ic` puts an icon left of
+# the text (2x); `sub` adds a second line (sub_col) below it, both centred in the inner height.
+# KES-C-52: the label fits inside the rim (frame_inner).
+func button(r: Rect2, s: String, size := 30, kind = "secondary", sub := "", sub_col := Color("ffd166"), ic := ""):
+    var k := _btn_kind(kind)
+    var inner := _btn_bg(r, k)
+    var wood: bool = k in ["primary", "secondary"] and art.has("ui.button")
     if sub == "":
-        center_label(inner, s, size, col)
+        var parts: Array = ([{"icon": ic}] if ic != "" else []) + ([s] if s != "" else [])
+        parts_row(Rect2(r.position.x, inner.position.y, r.size.x, inner.size.y), parts, size, Color.WHITE, wood, 2, inner.size.x)
+        return
+    var k1 := fit(s, size, inner.size.x)
+    var k2 := fit(sub, size, inner.size.x)
+    var gap := (inner.size.y - k1 - k2) / 3.0
+    if wood:
+        _outlined(Vector2(r.position.x, inner.position.y + gap + k1 * 0.86).round(), s, r.size.x, k1, Color.WHITE)
+        _outlined(Vector2(r.position.x, inner.end.y - gap - k2 * 0.14).round(), sub, r.size.x, k2, sub_col)
         return
     center_label(Rect2(inner.position, Vector2(inner.size.x, inner.size.y * 0.5)), s, size)
     center_label(Rect2(inner.position + Vector2(0, inner.size.y * 0.5), Vector2(inner.size.x, inner.size.y * 0.5)), sub, size, sub_col)
+
+static func _btn_kind(kind) -> String:
+    if kind is String:
+        return kind
+    if kind == C_GO:
+        return "primary"
+    if kind == C_OFF:
+        return "off"
+    return "secondary"
+
+# The button's background; returns where its content may go.
+func _btn_bg(r: Rect2, k: String) -> Rect2:
+    if k in ["primary", "secondary"]:
+        var mod := Color.WHITE
+        if k == "primary":
+            mod = Color(0.6, 1.0, 0.5)
+        var inner := frame_inner("button", r)
+        _probe_frame("button", r, inner)
+        _probe_kind(k)
+        if art.nine(self, "button", r, mod):
+            return inner
+        draw_rect(r, ui_color("button", k))
+        draw_rect(r, C_BTN_EDGE, false, 3)
+        return inner
+    var fill := ui_color("button", k)
+    box(r, fill, fill.lightened(0.35), 3.0)
+    _probe_kind(k)
+    return box_inner(r)
+
+# Probe (tests): the frame just recorded is a button of kind k (colour group "button").
+func _probe_kind(k: String):
+    if ui_probe and not ui_boxes.is_empty():
+        ui_boxes[ui_boxes.size() - 1]["button"] = k
+
+# KES-C-79 ui.json colors[group][key].
+func ui_color(group: String, key: String) -> Color:
+    return Color(str(flow.ui.get("colors", {}).get(group, {}).get(key, "ffffff")))
+
+# A row of text and icons ({"icon": name}) centred in r at one size (shrunk a grid step at a time
+# until it fits max_w), icons at icon_k x their 24 px source and 8 px apart from the text.
+# Wood buttons get the dark text outline. Returns the row's width.
+const PART_GAP := 8.0
+func parts_row(r: Rect2, parts: Array, size: int, col: Color, outlined := false, icon_k := 2, max_w := -1.0, gap := PART_GAP) -> float:
+    var room := r.size.x if max_w < 0.0 else max_w
+    var k := fs(size)
+    var w := _parts_width(parts, k, icon_k, gap)
+    while font_grid > 0 and k > font_grid * 2 and w > room:
+        k -= font_grid
+        w = _parts_width(parts, k, icon_k, gap)
+    var x := r.position.x + maxf(0.0, (r.size.x - w) * 0.5)
+    var cy := r.position.y + r.size.y * 0.5
+    for p in parts:
+        if p is Dictionary:
+            var iw := 24.0 * icon_k
+            icon(str(p.icon), Vector2(x + iw * 0.5, cy), p.get("mod", Color.WHITE), icon_k)
+            x += iw + gap
+        else:
+            var tw := font.get_string_size(str(p), HORIZONTAL_ALIGNMENT_LEFT, -1, k).x
+            var base := Vector2(x, cy + k * 0.36).round()
+            if outlined:
+                draw_string_outline(font, base, str(p), HORIZONTAL_ALIGNMENT_LEFT, -1, k, maxi(4, k / 6), C_INK)
+            dstr(base, str(p), HORIZONTAL_ALIGNMENT_LEFT, -1, k, col)
+            x += tw + gap
+    return w
+
+func _parts_width(parts: Array, k: int, icon_k: int, gap := PART_GAP) -> float:
+    var w := 0.0
+    for p in parts:
+        w += (24.0 * icon_k if p is Dictionary else font.get_string_size(str(p), HORIZONTAL_ALIGNMENT_LEFT, -1, k).x) + gap
+    return maxf(0.0, w - gap)
+
+# "1,240": thousands with commas (resources); from 100,000 on in 万 ("123万") so a chip
+# keeps its width.
+static func num(n: int) -> String:
+    if absi(n) >= 100000:
+        return ("-" if n < 0 else "") + "%d万" % (absi(n) / 10000)
+    var s := str(absi(n))
+    var out := ""
+    while s.length() > 3:
+        out = "," + s.right(3) + out
+        s = s.left(s.length() - 3)
+    return ("-" if n < 0 else "") + s + out
+
+# KES-C-79 resource chip: icon (1x, inline with the number) and number in a small dark box.
+func chip(r: Rect2, ic: String, s: String, col := Color("ffd166")):
+    box(r, Color("1c3652"))
+    parts_row(box_inner(r), [{"icon": ic}, s], 24, col, false, 1)
+
+# Red dot (colour group "remind"): something can be done there now.
+func red_dot(c: Vector2):
+    draw_circle(c, 11, C_INK)
+    draw_circle(c, 8, ui_color("remind", "dot"))
+
+# KES-C-79 page header (L1 / L2): 返回 on the left, icon and page name in the middle, the
+# resources the page spends on the right ([[icon, text], ...], right to left from side or the
+# edge), and an optional small button (side, its kind) at the right end.
+func page_header(title: String, ic: String, chips: Array = [], side := "", side_kind := "normal"):
+    var bar: Rect2 = flow.layout("page_bar")
+    _bar_band(bar, false)
+    var back: Rect2 = flow.layout("page_back")
+    button(back, flow.text("back"), 24, "normal", "", Color.WHITE, "icon_back")
+    var C: Dictionary = flow.ui.layout.page_chip
+    var x := bar.end.x - 16.0
+    if side != "":
+        var sr: Rect2 = flow.layout("page_side")
+        button(sr, side, 24, side_kind)
+        x = sr.position.x - float(C.gap)
+    for i in range(chips.size() - 1, -1, -1):
+        var cr := Rect2(x - float(C.w), float(C.y), float(C.w), float(C.h))
+        chip(cr, str(chips[i][0]), str(chips[i][1]))
+        x = cr.position.x - float(C.gap)
+    # The title centred in page_title, kept between 返回 and the chips when they reach into it.
+    var tr: Rect2 = flow.layout("page_title")
+    var left := maxf(tr.position.x, back.end.x + 8.0)
+    var right := minf(tr.end.x, x - 2.0)
+    if right - left < tr.size.x:
+        tr = Rect2(left, tr.position.y, maxf(0.0, right - left), tr.size.y)
+    parts_row(tr, [{"icon": ic}, title], 36, Color("ffc865"), true, 2)
+
+# Stars as a row of n icons (1x), the first `lit` bright, centred on c.
+func star_icons(c: Vector2, lit: int, n: int, k := 1, pitch := 22.0):
+    var x0 := c.x - pitch * (n - 1) * 0.5
+    for i in range(n):
+        var at := Vector2(x0 + i * pitch, c.y)
+        if not icon("icon_star", at, Color.WHITE if i < lit else Color(0.25, 0.25, 0.32), k):
+            draw_colored_polygon(Shapes.star(at, 9.0 * k), C_STAR if i < lit else Color("243a52"))
 
 # Centred button text with a dark outline so it reads on the wood.
 func _outlined(p: Vector2, s: String, width: float, k: int, col: Color):
@@ -638,20 +768,20 @@ func screen_bg(fallback: Color = C_PANEL):
     else:
         draw_rect(Rect2(0, 0, 720, 1280), fallback)
 
-# Pixel icon (ui.<name>) centred on c at the art scale (or the whole-number scale s); false when
-# missing.
-func icon(name: String, c: Vector2, mod := Color.WHITE, s := -1) -> bool:
-    var ok: bool = art.draw_center(self, "ui." + name, c, 0, s, mod)
+# Pixel icon (ui.<name>, else KES-C-79 icons.<name>) centred on c at the art scale, or at k x
+# its 24 px source (1x inline, 2x buttons and resources, 3x tabs); false when missing.
+func icon(name: String, c: Vector2, mod := Color.WHITE, k := -1) -> bool:
+    var id := "ui." + name if art.has("ui." + name) else "icons." + name
+    var ok: bool = art.draw_center(self, id, c, 0, k, mod)
     if ok and ui_probe:
-        var id := "ui." + name
         if not _icon_used.has(id):
             var tex = art.items[id].tex
             var img: Image = tex.get_image() if tex is Texture2D else null
             _icon_used[id] = img.get_used_rect() if img != null else Rect2i(Vector2i.ZERO, art.size(id))
-        var k := float(art.scale if s < 1 else s)
+        var ks := float(art.scale if k < 1 else k)
         var u: Rect2i = _icon_used[id]
-        var o: Vector2 = (c - Vector2(art.size(id)) * k * 0.5).round()
-        ui_boxes.append({"kind": "icon", "name": name, "rect": Rect2(o + Vector2(u.position) * k, Vector2(u.size) * k)})
+        var o: Vector2 = (c - Vector2(art.size(id)) * ks * 0.5).round()
+        ui_boxes.append({"kind": "icon", "name": name, "rect": Rect2(o + Vector2(u.position) * ks, Vector2(u.size) * ks)})
     return ok
 
 # KES-C-37 hero portrait: the hero's south-facing idle frame at scale k (the art scale unless
@@ -1715,7 +1845,10 @@ func _layer_hud():
         elif h.waves[i] == "active":
             col = Color("7bead3")
         box(r, col)
-    label(wr.position + Vector2(0, 30), h.wave_label, 26, Color("7bead3"))
+    # KES-C-79: progress as icon + number (波次 / 击杀; a boss stage keeps "首领 n%").
+    if h.wave_icon != "":
+        icon(h.wave_icon, wr.position + Vector2(18, 20), Color.WHITE, 1)
+    label(wr.position + Vector2(36 if h.wave_icon != "" else 0, 30), h.wave_label, 26, Color("7bead3"))
     # Shared HP with the temporary shield on top.
     var hr: Rect2 = BattleFlow.rect(L.hp)
     var bar := Rect2(hr.position + Vector2(150, 8), Vector2(hr.size.x - 150, hr.size.y - 16))
@@ -1723,17 +1856,22 @@ func _layer_hud():
     art.nine(self, "bar_frame", bar.grow(9))
     draw_rect(bar, Color("3a1e24"))
     var flash: bool = flow.sim.tick_count - fx.team_hit_tick < fx.ticks(flow.ui.fx.team_hit_sec)
+    # KES-C-79 status bars: green is our HP (red is the enemy's).
+    var ally := ui_color("bar", "ally")
     draw_rect(Rect2(bar.position, Vector2(bar.size.x * float(h.hp) / h.max_hp, bar.size.y)),
-        Color("ff8a7a") if flash else Color("e2483d"))
+        ally.lightened(0.45) if flash else ally)
     if h.shield > 0:
         draw_rect(Rect2(bar.position, Vector2(bar.size.x * minf(1.0, float(h.shield) / h.max_hp), 6)), Color("bfe6ff"))
-    label(hr.position + Vector2(0, 30), flow.text("hp") % [h.hp, h.max_hp], 22)
+    icon("icon_heart", hr.position + Vector2(18, 20), Color.WHITE, 1)
+    label(hr.position + Vector2(36, 30), flow.text("hp") % [h.hp, h.max_hp], 22)
     if h.shield > 0:
         dstr(bar.position + Vector2(0, 19), flow.text("shield") % h.shield, HORIZONTAL_ALIGNMENT_RIGHT,
             bar.size.x - 8, 18, Color("e8f6ff"))
     var tr: Rect2 = BattleFlow.rect(L.timer)
     # KES-C-66: battle time counting up; white while the time star is in reach, dim after.
-    center_label(tr, h.timer, 40, Color.WHITE if h.star_ok else Color("8a93a3"))
+    var tcol := Color.WHITE if h.star_ok else Color("8a93a3")
+    icon("icon_clock", tr.position + Vector2(14, tr.size.y * 0.5), tcol, 1)
+    center_label(Rect2(tr.position + Vector2(24, 0), tr.size - Vector2(24, 0)), h.timer, 40, tcol)
     # Pause button: two bars.
     var pr: Rect2 = BattleFlow.rect(L.pause)
     if not (art.nine(self, "button", pr) and icon("icon_pause", pr.get_center())):
@@ -1742,13 +1880,13 @@ func _layer_hud():
         draw_rect(Rect2(pr.position + Vector2(30, 26), Vector2(12, 44)), Color.WHITE)
         draw_rect(Rect2(pr.position + Vector2(54, 26), Vector2(12, 44)), Color.WHITE)
     if h.next_wave:
-        button(BattleFlow.rect(L.next_wave), flow.text("next_wave"), 30, C_GO)
+        button(BattleFlow.rect(L.next_wave), flow.text("next_wave"), 30, "primary")
     if h.level_on:
         # KES-C-32 run level and XP toward the next one.
         var xr: Rect2 = BattleFlow.rect(L.xp_bar)
         draw_rect(xr.grow(3), C_INK)
         draw_rect(xr, Color("2d3f52"))
-        draw_rect(Rect2(xr.position, Vector2(xr.size.x * clampf(float(h.xp) / maxf(1, h.xp_need), 0, 1), xr.size.y)), Color("9fe8ff"))
+        draw_rect(Rect2(xr.position, Vector2(xr.size.x * clampf(float(h.xp) / maxf(1, h.xp_need), 0, 1), xr.size.y)), ui_color("bar", "xp"))
         dstr(Vector2(24, xr.end.y + 1), flow.text("level") % h.level, HORIZONTAL_ALIGNMENT_LEFT, 70, 18, Color("9fe8ff"))
     _boss_bar()
     for i in range(h.avatars.size()):
@@ -1831,8 +1969,8 @@ func _boss_bar():
             continue
         var r: Rect2 = BattleFlow.rect(flow.ui.layout.boss_bar)
         draw_rect(r.grow(3), Color(0, 0, 0, 0.6))
-        if art.nine(self, "bar_frame", r.grow(12)):
-            icon("icon_skull", Vector2(r.position.x - 42, r.get_center().y))
+        # KES-C-79: no skull here (the skull only means kills).
+        art.nine(self, "bar_frame", r.grow(12))
         draw_rect(r, Color("3a1e24"))
         var col := Color("e2483d")
         if m.trial != null:
@@ -1957,11 +2095,11 @@ func _avatar(c: Vector2, r: float, a: Dictionary):
         draw_arc(c, r + 4, 0, TAU, 48, Color(C_DANGER, 0.95), 6)
     if a.down:
         draw_circle(c, r + 2, Color(C_INK, 0.62))
-        _tag(c + Vector2(-r * 0.55, -14), flow.text("hero_down"))
+        _tag(c + Vector2(-r * 0.55, -14), flow.text("hero_down"), "plain")
         if a.revivable:
             draw_arc(c, r + 4, 0, TAU, 48, Color(str(flow.ui.hero_bar.revive)), 3)
     if a.get("loan", false):
-        _tag(c + Vector2(-r - 6, -r - 10), flow.text("loan"))
+        _tag(c + Vector2(-r - 6, -r - 10), flow.text("loan"), "trial")
     var name: String = flow.hero_names.get(a.hero, a.hero)
     dstr(c + Vector2(-r - 20, r + 34), name + (" ·主" if a.role == "lead" else ""),
         HORIZONTAL_ALIGNMENT_CENTER, r * 2 + 40, 20, Color("cfe3f5"))
@@ -1982,15 +2120,16 @@ func _layer_overlay():
             panel(r)
             center_label(Rect2(r.position, Vector2(r.size.x, 100)), flow.text("pause"), 40, Color("ffc865"))
             var b: Dictionary = flow.ui.layout.panel_buttons
-            button(BattleFlow.rect(b.resume), flow.text("resume"))
+            # KES-C-79: 继续 is the main action; 重试 secondary; 退出 red (it asks first).
+            button(BattleFlow.rect(b.resume), flow.text("resume"), 30, "primary")
             if b.has("control"):
-                button(BattleFlow.rect(b.control), _control_text())
-            button(BattleFlow.rect(b.lift), flow.text("lift_on") if flow.lift_mode else flow.text("lift_off"))
-            button(BattleFlow.rect(b.sfx), flow.text("sfx_on") if flow.sfx_on else flow.text("sfx_off"))
+                button(BattleFlow.rect(b.control), _control_text(), 30, "normal")
+            button(BattleFlow.rect(b.lift), flow.text("lift_on") if flow.lift_mode else flow.text("lift_off"), 30, "normal")
+            button(BattleFlow.rect(b.sfx), flow.text("sfx_on") if flow.sfx_on else flow.text("sfx_off"), 30, "normal")
             if b.has("fx"):
-                button(BattleFlow.rect(b.fx), flow.text("fx_low") if flow.low_fx else flow.text("fx_full"))
-            button(BattleFlow.rect(b.retry), flow.text("retry"))
-            button(BattleFlow.rect(b.quit), flow.text("quit"))
+                button(BattleFlow.rect(b.fx), flow.text("fx_low") if flow.low_fx else flow.text("fx_full"), 30, "normal")
+            button(BattleFlow.rect(b.retry), flow.text("retry"), 30, "secondary", "", Color.WHITE, "icon_retry")
+            button(BattleFlow.rect(b.quit), flow.text("quit"), 30, "danger")
         "confirm":
             _dim()
             var r: Rect2 = flow.layout("panel")
@@ -2000,8 +2139,8 @@ func _layer_overlay():
             center_label(Rect2(r.position + Vector2(0, 290), Vector2(r.size.x, 80)),
                 flow.confirm_note(), 26)
             var b: Dictionary = flow.ui.layout.confirm_buttons
-            button(BattleFlow.rect(b.yes), flow.text("yes"))
-            button(BattleFlow.rect(b.no), flow.text("no"))
+            button(BattleFlow.rect(b.yes), flow.text("yes"), 30, "danger")
+            button(BattleFlow.rect(b.no), flow.text("no"), 30, "normal")
         "choice":
             _dim()
             var r := Rect2(40, 360, 640, 520)
@@ -2024,8 +2163,6 @@ func _layer_overlay():
             _map()
         "prepare":
             _prepare_panel()
-        "grow":
-            _grow_panel()
         "hero":
             _hero_panel()
         "workshop":
@@ -2034,12 +2171,20 @@ func _layer_overlay():
             _tree_panel()
         "tavern":
             _tavern_panel()
+        "codex":
+            _codex_panel()
         "home":
             _home()
         "settings":
             _home()
             _dim()
+            ui_popup_from = ui_boxes.size()
             _settings_panel()
+        "level":
+            _home()
+            _dim()
+            ui_popup_from = ui_boxes.size()
+            _level_panel()
         "notice":
             if flow.after_notice == "home":
                 _home()
@@ -2048,7 +2193,7 @@ func _layer_overlay():
             panel(r)
             dmstr(r.position + Vector2(40, 110), flow.notice_text(), HORIZONTAL_ALIGNMENT_CENTER,
                 r.size.x - 80, 32, -1, Color("ffc865"))
-            button(flow.layout("notice_ok"), flow.text("notice_ok"), 34)
+            button(flow.layout("notice_ok"), flow.text("notice_ok"), 34, "primary")
 
 func _levelup_panel():
     var m: Dictionary = flow.levelup_model()
@@ -2087,7 +2232,7 @@ func _levelup_panel():
 # KES-C-37: the icon for a level-up card (pixel_art.json upgrade_icons by upgrade id).
 func _upgrade_icon(c: Dictionary) -> String:
     var icons: Dictionary = art.cfg.get("upgrade_icons", {})
-    return str(icons.get(str(c.get("id", "")), icons.get("_default", "icon_star")))
+    return str(icons.get(str(c.get("id", "")), icons.get("_default", "icon_attack")))
 
 func _dim():
     draw_rect(Rect2(0, 0, 720, 1280), Color(0, 0, 0, 0.5))
@@ -2107,13 +2252,18 @@ func _result_panel():
     # KES-C-45: a defeat's reason is the big headline ("全队倒下", "主动退出"), "失败" moves to the line below.
     center_label(Rect2(x, y + 20, r.size.x, 90), m.headline, 64, Color("ffd166") if win else Color("ff6b5e"))
     var sub: String = "%s · %s" % [m.stage_label, m.reason_text] if win else flow.text("defeat_line") % m.stage_label
-    center_label(Rect2(ix, y + 110, iw, 40), sub, 26, Color("cfe3f5"))
+    center_label(Rect2(ix, y + 110, iw, 40), sub, 24, Color("cfe3f5"))
+    # KES-C-79: time, HP left and kills as icon chips (a boss stage: the skull and 首领).
     var mins := floori(m.time / 60.0)
     var t := "%d:%04.1f" % [mins, m.time - mins * 60]
-    var stats: String = flow.text("stats") % [t, m.hp, m.kills, m.total] if m.total > 0 \
-        else flow.text("stats_boss") % [t, m.hp, m.kills]
-    center_label(Rect2(ix, y + 155, iw, 40), stats, 24)
-    draw_rect(Rect2(x + 42, y + 207, r.size.x - 84, 3), Color("5a2e1e"))
+    var chips: Array = [["icon_clock", t], ["icon_heart", str(m.hp)],
+        ["icon_skull", flow.text("boss_tag") if m.boss and win else ("%d/%d" % [m.kills, m.total] if m.total > 0 else str(m.kills))]]
+    var widths: Array = chips.map(func(c): return maxf(150.0, _parts_width([{"icon": c[0]}, c[1]], fs(24), 1) + 34.0))
+    var cx: float = x + (r.size.x - (float(widths[0]) + float(widths[1]) + float(widths[2]) + 16.0)) * 0.5
+    for i in range(3):
+        chip(Rect2(cx, y + 150, float(widths[i]), 48), chips[i][0], chips[i][1], Color.WHITE)
+        cx += float(widths[i]) + 8.0
+    draw_rect(Rect2(x + 42, y + 206, r.size.x - 84, 3), Color("5a2e1e"))
     # K05b: this run's three stars; an item only held from an earlier run stays dim gold.
     var L: Dictionary = flow.ui.layout
     var sy: float = L.result_stars_y
@@ -2122,96 +2272,53 @@ func _result_panel():
         var k: String = keys[i]
         var c := Vector2(L.result_star_x[i], sy)
         _star(c, 30, m.stars[k], m.best[k])
-        center_label(Rect2(c.x - 90, sy + 34, 180, 36), m.star_labels[k], 22,
+        center_label(Rect2(c.x - 90, sy + 34, 180, 36), m.star_labels[k], 24,
             Color("ffe9a8") if m.stars[k] else Color("8aa2b8"))
-    center_label(Rect2(x, sy + 80, r.size.x, 36), flow.text("best") % m.best_count, 22, Color("cfe3f5"))
-    draw_rect(Rect2(x + 42, y + 372, r.size.x - 84, 3), Color("5a2e1e"))
-    center_label(Rect2(x, y + 385, r.size.x, 40), flow.text("reward"), 28, Color("7bead3"))
-    var lines: Array = [flow.text("gold") % m.gold + flow.text("gold_total") % m.coins_total]
-    if m.xp > 0:
-        lines[0] += " · " + flow.text("xp") % m.xp
-    if m.first_clear_name != "":
-        lines.append(flow.text("first_clear") % m.first_clear_name)
-    # K07b: recruitment tickets join the first clear line, or get their own.
-    if m.tickets > 0:
-        var tk: String = flow.text("tickets_gain") % m.tickets
-        if lines.size() > 1:
-            lines[1] += " · " + tk
-        else:
-            lines.append(tk)
-    # Gold (coin icon), first clear and tickets, drops (chest icon), then the defeat lines:
-    # icon and text centred together inside the frame; a line too long for 24 px wraps onto a
-    # second line and the rows below move down (KES-C-52). Same spacing as before otherwise.
-    var cy := y + 435
-    for i in range(lines.size()):
-        cy += icon_row(Rect2(ix, cy, iw, 40), "icon_gold" if i == 0 else "", lines[i], 30, Color("ffd166")) + 4.0
-    if m.drops_line != "":
-        cy += icon_row(Rect2(ix, cy, iw, 40), "icon_chest", m.drops_line, 24, Color("ffe9a8")) + 4.0
+    center_label(Rect2(x, sy + 72, r.size.x, 36), flow.text("best") % m.best_count, 24, Color("cfe3f5"))
+    draw_rect(Rect2(x + 42, y + 354, r.size.x - 84, 3), Color("5a2e1e"))
+    # Reward cells: icon and number (or item name), the item's quality rim, 首通 / 新 tags.
+    var C: Dictionary = L.result_cells
+    var cells: Array = m.cells
+    var per := int(C.per_row)
+    var cy := float(C.y)
+    for row in range(ceili(cells.size() / float(per))):
+        var n := mini(per, cells.size() - row * per)
+        var x0 := x + (r.size.x - n * float(C.w) - (n - 1) * float(C.gap)) * 0.5
+        for j in range(n):
+            var cell: Dictionary = cells[row * per + j]
+            _reward_cell(Rect2(x0 + j * (float(C.w) + float(C.gap)), cy, float(C.w), float(C.h)), cell)
+        cy += float(C.h) + float(C.gap)
+    cy = maxf(cy + 4.0, float(C.y) + float(C.h) + 12.0)
     if m.slot_line != "":
-        cy += icon_row(Rect2(ix, cy, iw, 40), "", m.slot_line, 26, Color("7bead3")) + 4.0   # KES-C-47
-    if not m.get("star_row", []).is_empty():
-        cy += _star_row(Rect2(ix, cy, iw, 30), m.star_row) + 2.0      # KES-C-61
-    cy = maxf(cy + 13.0, y + 580)
+        cy += icon_row(Rect2(ix, cy, iw, 32), "", m.slot_line, 24, Color("7bead3")) + 4.0   # KES-C-47
     if m.worst_unit != "":
-        cy += icon_row(Rect2(ix, cy, iw, 36), "", flow.text("worst") % [m.worst_name, m.worst_damage], 22, Color("cfe3f5")) + 4.0
+        cy += icon_row(Rect2(ix, cy, iw, 32), "", flow.text("worst") % [m.worst_name, m.worst_damage], 24, Color("cfe3f5")) + 4.0
     if m.hint != "":
-        cy += icon_row(Rect2(ix, cy, iw, 36), "", m.hint, 24, Color("ffc865")) + 9.0
+        cy += icon_row(Rect2(ix, cy, iw, 32), "", m.hint, 24, Color("ffc865")) + 4.0
     if m.save_failed:
-        icon_row(Rect2(ix, cy, iw, 36), "", flow.text("save_failed"), 24, Color("ff9c8a"))
+        icon_row(Rect2(ix, cy, iw, 32), "", flow.text("save_failed"), 24, Color("ff9c8a"))
     if m.trial:
-        icon_row(Rect2(ix, cy, iw, 36), "", flow.text("trial_result"), 24, Color("ffc865"))
-    var buttons: Dictionary = flow.result_buttons()
-    button(buttons.retry, flow.text("retry"), 34)
-    button(buttons.map, flow.text("map"), 34)
-    if buttons.has("next"):
-        button(buttons.next, flow.text("next_stage"), 34, C_GO)
-    # KES-C-47: a slot just opened lights 换队 and rings it, pointing to the prepare screen.
-    var team_r := BattleFlow.rect(flow.ui.layout.result_team)
-    button(team_r, flow.text("team"), 34, C_GO if m.slot_line != "" else C_BTN)
-    if m.slot_line != "":
-        draw_rect(team_r.grow(6), Color(1.0, 0.82, 0.4, 0.4 + 0.6 * _ring()), false, 4.0)
-    button(flow.layout("result_grow"), flow.text("grow"), 34)
-    button(flow.layout("result_home"), flow.text("to_home"), 34)
+        icon_row(Rect2(ix, cy, iw, 32), "", flow.text("trial_result"), 24, Color("ffc865"))
+    # KES-C-79: one main button (下一关, else 重试), then 重试 and 回据点.
+    var b: Dictionary = flow.result_buttons()
+    if b.main_kind == "next":
+        button(b.main, flow.text("next_stage"), 36, "primary", "", Color.WHITE, "icon_stage")
+        button(b.retry, flow.text("retry"), 30, "normal", "", Color.WHITE, "icon_retry")
+    else:
+        button(b.main, flow.text("retry"), 36, "primary", "", Color.WHITE, "icon_retry")
+    button(b.home, flow.text("to_home"), 30, "normal", "", Color.WHITE, "icon_fort")
 
-# KES-C-61 result: "星级加成" then each fielded hero's portrait and its star bonus
-# ("3★ +6%"; "+6%/+3%" when the damage and HP bonuses differ), centred in r. Returns r's height.
-func _star_row(r: Rect2, rows: Array) -> float:
-    var head: String = flow.text("star_head")
-    var parts: Array = []
-    for row in rows:
-        parts.append(flow.text("star_part") % [row.star, row.damage] if row.damage == row.hp
-            else flow.text("star_part_split") % [row.star, row.damage, row.hp])
-    # Whole row at 24 px; one grid step smaller only if it would leave r.
-    var k := fs(22)
-    var w := _star_row_width(head, parts, k)
-    while font_grid > 0 and k > font_grid and w > r.size.x:
-        k -= font_grid
-        w = _star_row_width(head, parts, k)
-    var x := r.position.x + maxf(0.0, (r.size.x - w) * 0.5)
-    var base := r.position.y + r.size.y * 0.5 + k * 0.36
-    dstr(Vector2(x, base), head, HORIZONTAL_ALIGNMENT_LEFT, -1, k, Color("7bead3"))
-    x += font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, k).x + STAR_GAP
-    for i in range(rows.size()):
-        _hero_dot(Vector2(x + STAR_ICON * 0.5, r.position.y + r.size.y * 0.5), str(rows[i].hero), str(rows[i].name).left(1))
-        x += STAR_ICON
-        dstr(Vector2(x, base), parts[i], HORIZONTAL_ALIGNMENT_LEFT, -1, k, Color("cfe3f5"))
-        x += font.get_string_size(parts[i], HORIZONTAL_ALIGNMENT_LEFT, -1, k).x + STAR_GAP
-    return r.size.y
-const STAR_ICON := 38.0
-const STAR_GAP := 10.0
-
-func _star_row_width(head: String, parts: Array, k: int) -> float:
-    var w := font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, k).x
-    for s in parts:
-        w += STAR_GAP + STAR_ICON + font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, k).x
-    return w
-
-# A small round hero marker for one line of text: the hero's colour and the first character
-# of its name.
-func _hero_dot(c: Vector2, id: String, ch: String):
-    draw_circle(c, 18, C_INK)
-    draw_circle(c, 16, HERO_COLORS.get(id, Color.WHITE))
-    center_label(Rect2(c - Vector2(16, 16), Vector2(32, 32)), ch, 22, Color.WHITE)
+# One reward: icon (2x) over its number or name; gear in its quality's rim, n copies as ×n.
+func _reward_cell(r: Rect2, c: Dictionary):
+    var rim := quality_color(int(c.q)) if int(c.q) >= 0 else (Color("ffd166") if c.gear else C_BTN_EDGE)
+    box(r, Color("1c3652"), rim, 4.0 if c.gear else 3.0)
+    icon(str(c.icon), r.position + Vector2(r.size.x * 0.5, 46), Color.WHITE, 2)
+    var s: String = c.text
+    dstr(Vector2(r.position.x, r.position.y + 96), s, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fit(s, 24, r.size.x - 20), Color.WHITE)
+    if int(c.get("n", 1)) > 1:
+        dstr(r.position + Vector2(0, 40), flow.text("times") % int(c.n), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 14, 24, Color("ffe9a8"))
+    if c.tag != "":
+        _tag(r.position + Vector2(6, -10), c.tag, "new")
 
 # KES-C-52: an optional pixel icon and a line of text centred together in r; the text gets the
 # width the icon leaves, so the two never overlap. Too long for 24 px on one line, it wraps onto
@@ -2283,149 +2390,210 @@ func _star(c: Vector2, r: float, now: bool, held: bool):
         draw_colored_polygon(poly, Color("243a52"))
     draw_polyline(closed(poly), Color("ffe9a8") if now else Color("6f8aa4"), 2, true)
 
-# K05b campaign map: the fortress wall at the top, 1-1 at the bottom, a path between the
-# stage nodes. Each unlocked node shows its best stars; a won stage flies a blue flag
-# (red before); a locked one is dimmed with a padlock.
+# K05b campaign map; KES-C-79 选关 (L1): the header, the chapter tab, one row per stage from
+# the last at the top (flag, name, best stars, 首领 tag; the picked one in the select glow;
+# a locked one dashed with its lock and "通关 1-4") and 出战 with the picked stage.
 func _map():
-    var L: Dictionary = flow.ui.layout
-    # KES-C-37: the fortress background, the title on the red banner, wood panels per stage.
-    if art.has(str(art.cfg.menu_bg)):
-        screen_bg()
-        art.nine(self, "banner", Rect2(60, 26, 600, 96))
-    else:
-        draw_rect(Rect2(0, 0, 720, 1280), Color("16324a"))
-        draw_rect(Rect2(0, 150, 720, 90), Color("8d8477"))
-        for i in range(12):
-            draw_rect(Rect2(8 + i * 60, 140, 34, 16), Color("a59c8f"))
-        draw_rect(Rect2(318, 170, 84, 70), Color("4a2f1f"))
-    center_label(BattleFlow.rect(L.map_title), flow.text("map_title"), 44, Color("ffc865"))
-    var wr: Rect2 = BattleFlow.rect(L.map_wallet)
-    center_label(wr, flow.wallet_line(), 28, Color("ffd166"))
-    label(BattleFlow.rect(L.map_version).position + Vector2(0, 26), flow.version_line(), 22, Color("8aa2b8"),
-        L.map_version[2], HORIZONTAL_ALIGNMENT_RIGHT)
-    button(flow.layout("map_tavern"), flow.text("tavern"), 32)
-    icon("icon_tavern", flow.layout("map_tavern").position + Vector2(54, 48))
-    if flow.dev_tavern_available():
-        button(flow.layout("map_dev_tavern"), flow.text("dev_tavern"), 28)
-    button(flow.layout("map_back"), flow.text("back"), 28)
-    var nodes: Array = flow.map_model()
-    for i in range(nodes.size() - 1):
-        draw_dashed_line(nodes[i].rect.get_center(), nodes[i + 1].rect.get_center(), Color("eab486"), 6, 18)
-    for n in nodes:
+    var m: Dictionary = flow.map_page()
+    screen_bg()
+    page_header(flow.text("map"), "icon_stage")
+    var ch: Rect2 = flow.layout("map_chapter")
+    _btn_bg(ch, "secondary")
+    parts_row(frame_inner("button", ch), [m.chapter], 24, Color.WHITE, true)
+    for n in m.nodes:
         var r: Rect2 = n.rect
-        if art.nine(self, "panel", r, Color.WHITE if n.unlocked else Color(0.5, 0.5, 0.55)):
-            if n.current:
-                draw_rect(r.grow(-9), Color("f2c84b"), false, 6)
+        if not n.unlocked:
+            _dashed(r, ui_color("edge", "locked"))
+            _lock(r.position + Vector2(56, r.size.y * 0.5))
+            dstr(r.position + Vector2(108, 56), n.label, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color("8aa2b8"))
+            dstr(r.position + Vector2(108, 104), n.lock_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("8aa2b8"))
         else:
-            draw_rect(r, C_BTN if n.unlocked else Color("1c3045"))
-            draw_rect(r, Color("f2c84b") if n.current else C_BTN_EDGE, false, 4 if n.current else 3)
-        label(r.position + Vector2(96, 64), n.label, 32, Color.WHITE if n.unlocked else Color("8aa2b8"))
-        var pole := r.position + Vector2(42, 30)
-        draw_rect(Rect2(pole, Vector2(6, r.size.y - 60)), Color("cfc6b8") if n.unlocked else Color("55606b"))
-        var flag := Color("55606b")
-        if n.cleared:
-            flag = Color("2e52b8")
-        elif n.unlocked:
-            flag = Color("b4283a")
-        draw_colored_polygon(PackedVector2Array([pole + Vector2(6, 0), pole + Vector2(51, 15), pole + Vector2(6, 30)]), flag)
-        if n.unlocked:
+            box(r, Color("1c3652"), ui_color("edge", "select") if n.current else C_BTN_EDGE, 6.0 if n.current else 3.0)
+            icon("icon_stage", r.position + Vector2(56, r.size.y * 0.5), Color.WHITE, 2)
+            dstr(r.position + Vector2(108, 56), n.label, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color.WHITE)
             var keys := ["clear", "hp", "time"]
             for k in range(3):
-                _star(r.position + Vector2(140 + k * 78, r.size.y - 44), 22, false, n.stars[keys[k]])
-        elif not icon("icon_lock", r.position + Vector2(r.size.x - 80, r.size.y * 0.5)):
-            var c := r.position + Vector2(r.size.x - 70, r.size.y * 0.5)
-            draw_arc(c + Vector2(0, -14), 16, PI, TAU, 16, Color("8aa2b8"), 5)
-            draw_rect(Rect2(c + Vector2(-22, -14), Vector2(44, 36)), Color("8aa2b8"))
-            draw_circle(c + Vector2(0, 2), 5, Color("1c3045"))
+                var at := r.position + Vector2(126 + k * 44, 100)
+                if not icon("icon_star", at, Color.WHITE if n.stars[keys[k]] else Color(0.25, 0.25, 0.32), 2):
+                    _star(at, 16, false, n.stars[keys[k]])
+        if n.boss:
+            _tag(r.position + Vector2(r.size.x - 96, 16), flow.text("boss_tag"), "boss")
+    button(flow.layout("map_go"), m.go, 36, "primary" if m.can_go else "off")
 
 # KES-C-47: the padlock icon centred on c (drawn shapes when the icon is missing).
-func _lock(c: Vector2):
-    if icon("icon_lock", c):
+func _lock(c: Vector2, k := 2):
+    if icon("icon_lock", c, Color.WHITE, k):
         return
     draw_arc(c + Vector2(0, -14), 16, PI, TAU, 16, Color("8aa2b8"), 5)
     draw_rect(Rect2(c + Vector2(-22, -14), Vector2(44, 36)), Color("8aa2b8"))
     draw_circle(c + Vector2(0, 2), 5, Color("1c3045"))
 
-# KES-C-48 home: the fortress background, the title on the red banner, level / coins / tickets
-# with their icons, the team in battle order (slot, portrait, name and tier, skill; the lead
-# outlined gold), each fielded hero's three gear slots under its card (KES-C-60: tap opens its
-# hero page), 出战 with the stage it starts, six menu buttons and the version in the corner.
+
+# KES-C-79 据点 (L0, C-72 plan A): the top bar (level badge: the level popup; coins, tickets,
+# scrap; 设置), the chapter card (选关, 出战's stage and its best stars), 队伍 with 编队, three
+# hero cards (portrait, name, stars, its three slots with quality rims; the lead's card gold
+# with a crown, a trial hero tagged, a locked slot dashed with the stage that opens it), 出战
+# and the fixed tab bar.
 func _home():
     var m: Dictionary = flow.home_model()
     screen_bg()
-    var tr: Rect2 = flow.layout("home_title")
-    art.nine(self, "banner", tr)
-    center_label(tr, flow.text("home_title"), 48, Color("ffc865"))
-    var wr: Rect2 = flow.layout("home_wallet")
-    box(wr, Color("1c3652"))
-    var parts := [["icon_xp", flow.text("home_level") % m.level], ["icon_gold", flow.text("home_coins") % m.coins],
-        ["icon_ticket", flow.text("home_tickets") % m.tickets]]
-    var w := wr.size.x / parts.size()
-    for i in range(parts.size()):
-        var cell := Rect2(wr.position.x + i * w, wr.position.y, w, wr.size.y)
-        icon(parts[i][0], cell.position + Vector2(36, cell.size.y * 0.5))
-        center_label(Rect2(cell.position + Vector2(60, 0), Vector2(cell.size.x - 68, cell.size.y)), parts[i][1], 26, Color("ffd166"))
-    label(flow.layout("home_team_title").position + Vector2(0, 30), flow.text("home_team_title"), 26, Color("7bead3"))
+    _bar_band(flow.layout("home_bar"), false)
+    # Level badge: XP icon, "Lv n" and the XP bar toward the next level.
+    var lr: Rect2 = flow.layout("home_level")
+    var lb := Rect2(lr.position + Vector2(0, 12), Vector2(lr.size.x, lr.size.y - 24))
+    box(lb, Color("1c3652"))
+    icon("icon_xp", lb.position + Vector2(36, lb.size.y * 0.5), Color.WHITE, 2)
+    dstr(lb.position + Vector2(66, 34), m.level_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("cfe3f5"))
+    var xb := Rect2(lb.position + Vector2(66, 44), Vector2(lb.size.x - 84, 10))
+    draw_rect(xb.grow(3), C_INK)
+    draw_rect(xb, Color("2d3f52"))
+    draw_rect(Rect2(xb.position, Vector2(xb.size.x * clampf(float(m.xp) / maxf(1.0, m.xp_need), 0.0, 1.0), xb.size.y)), ui_color("bar", "xp"))
+    var chips := [["icon_gold", num(m.coins)], ["icon_ticket", num(m.tickets)], ["icon_scrap", num(m.scrap)]]
+    for i in range(mini(chips.size(), flow.ui.layout.home_chips.size())):
+        chip(BattleFlow.rect(flow.ui.layout.home_chips[i]), chips[i][0], chips[i][1])
+    button(flow.layout("home_settings"), "", 24, "normal", "", Color.WHITE, "icon_settings")
+    # Chapter card: the stage 出战 starts, its stars; tap: 选关.
+    var cr: Rect2 = flow.layout("home_chapter")
+    box(cr, Color("3a1e24"), Color("8c4a2c"), 4.0)
+    var chw := _parts_width([{"icon": "icon_stage"}, m.chapter], fs(24), 1)
+    parts_row(Rect2(cr.position.x + 20, cr.position.y + 10, chw, 44), [{"icon": "icon_stage"}, m.chapter], 24, Color("ffc865"), false, 1)
+    var mw := _parts_width([m.map], fs(24), 1)
+    dstr(Vector2(cr.end.x - 44 - mw, cr.position.y + 40), m.map, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("cfe3f5"))
+    _chevron(Vector2(cr.end.x - 28, cr.position.y + 32))
+    dstr(cr.position + Vector2(24, 106), m.go_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color.WHITE)
+    var gs: Dictionary = m.go_stars
+    var lit := int(gs.get("clear", false)) + int(gs.get("hp", false)) + int(gs.get("time", false))
+    star_icons(Vector2(cr.end.x - 72, cr.position.y + 94), lit, 3, 2, 40.0)
+    # Team.
+    label(flow.layout("home_team_title").position + Vector2(0, 30), flow.text("home_team_title"), 24, Color("7bead3"))
+    var tb: Rect2 = flow.layout("home_team")
+    button(tb, flow.text("home_team"), 24, "normal", "", Color.WHITE, "icon_team")
+    if m.team_dot:
+        red_dot(tb.position + Vector2(tb.size.x - 10, 10))
     for h in m.team:
-        var r: Rect2 = h.rect
-        var lead: bool = h.key == "lead"
-        card(r, Color("f2c84b") if lead else Color(0, 0, 0, 0), 6.0)
-        center_label(Rect2(r.position + Vector2(0, 12), Vector2(r.size.x, 36)), h.label, 24, Color("ffd166") if lead else Color("7bead3"))
-        if h.locked:
-            # KES-C-47: padlock and the stage that opens the slot.
-            _lock(r.position + Vector2(r.size.x * 0.5, 124))
-            dmstr(r.position + Vector2(8, 190), h.lock_text, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16, 24, 2, Color("8aa2b8"))
-            continue
-        if h.hero == "":
-            center_label(Rect2(r.position + Vector2(0, 120), Vector2(r.size.x, 60)), h.name, 30, Color("6f8aa5"))
-            continue
-        _hero_icon(r.position + Vector2(r.size.x * 0.5, 124), h.hero, 48)
-        center_label(Rect2(r.position + Vector2(8, 190), Vector2(r.size.x - 16, 36)), "%s %s" % [h.name, h.tier], 26)
-        center_label(Rect2(r.position + Vector2(12, 236), Vector2(r.size.x - 24, 32)), h.skill, 22, Color("cfe3f5"))
-        if h.loan:
-            _tag(r.position + Vector2(12, 52), flow.text("loan"))
-    label(flow.layout("home_gear_title").position + Vector2(0, 30), flow.text("home_gear_title"), 26, Color("7bead3"))
-    for g in m.gear:
-        var r: Rect2 = g.rect
-        if g.locked or g.hero == "":
-            box(r, Color("172a3f"))
-            continue
-        box(r, C_BTN, Color("f2c84b") if g.slots.any(func(x): return x.gear != "") else C_BTN_EDGE)
-        _slot_lines(box_inner(r), g.slots, 22)
+        _home_card(h, int(m.star_max))
     var go: Rect2 = flow.layout("home_go")
-    button(go, "", 40, C_GO)
-    center_label(go, flow.text("home_go"), 48, Color.WHITE, -20)
-    center_label(go, m.go_label, 26, Color("ffe9a8"), 32)
-    for k in ["map", "team", "grow", "talent", "tavern", "settings"]:
-        button(flow.layout("home_" + k), flow.text("home_" + k), 30)
-    var vr: Rect2 = flow.layout("home_version")
-    label(vr.position + Vector2(0, 26), m.version, 22, Color("8aa2b8"), vr.size.x, HORIZONTAL_ALIGNMENT_RIGHT)
+    button(go, "", 40, "primary")
+    center_label(go, flow.text("home_go"), 48, Color.WHITE, -18)
+    center_label(go, m.go_label, 24, Color("ffe9a8"), 34)
+    tab_bar(m.tabs)
 
-# KES-C-48 设置: the pause panel's three switches and 返回, with the version under them.
-# KES-C-60: a hero's three slots as three lines inside r, the worn copy in its quality colour,
-# an empty slot as "武器：空" in grey.
-func _slot_lines(r: Rect2, slots: Array, size: int):
-    var h := r.size.y / maxf(1.0, slots.size())
-    for i in range(slots.size()):
-        var sl: Dictionary = slots[i]
-        var row := Rect2(r.position.x, r.position.y + i * h, r.size.x, h)
-        if sl.gear == "":
-            center_label(row, "%s：%s" % [sl.label, sl.name], size, Color("6f8aa5"))
-        else:
-            center_label(row, sl.name, size, quality_color(sl.q) if sl.q >= 0 else Color("ffd166"))
+# One hero card on home.
+func _home_card(h: Dictionary, star_max: int):
+    var r: Rect2 = h.rect
+    if h.locked:
+        _dashed(r, ui_color("edge", "locked"))
+        _lock(r.position + Vector2(r.size.x * 0.5, r.size.y * 0.42))
+        center_label(Rect2(r.position + Vector2(0, r.size.y * 0.42 + 44), Vector2(r.size.x, 36)), h.lock_code, 24, Color("8aa2b8"))
+        return
+    box(r, Color("1c3652"), ui_color("edge", "lead") if h.lead else C_BTN_EDGE, 6.0 if h.lead else 3.0)
+    if h.hero == "":
+        center_label(Rect2(r.position + Vector2(0, 120), Vector2(r.size.x, 60)), h.name, 36, Color("6f8aa5"))
+        return
+    if h.lead:
+        icon("icon_crown", r.position + Vector2(34, 30), Color.WHITE, 2)
+    if h.loan:
+        _tag(r.position + Vector2(r.size.x - 12 - tag_width(flow.text("loan")), 12), flow.text("loan"), "trial")
+    _hero_icon(r.position + Vector2(r.size.x * 0.5, 120), h.hero, 48)
+    center_label(Rect2(r.position + Vector2(8, 186), Vector2(r.size.x - 16, 40)), h.name, 24,
+        ui_color("edge", "lead") if h.lead else Color.WHITE)
+    star_icons(r.position + Vector2(r.size.x * 0.5, 240), int(h.star), star_max, 1, 22.0)
+    _slot_cells(Rect2(r.position.x + 12, r.position.y + 276, r.size.x - 24, 72), h.slots)
 
+# A hero's three slots as icon cells in a row inside r: rim in the worn copy's quality colour,
+# an empty slot's icon dimmed.
+func _slot_cells(r: Rect2, slots: Array):
+    var n := slots.size()
+    var w := minf(r.size.y, (r.size.x - 8.0 * (n - 1)) / maxf(1.0, n))
+    var x := r.position.x + (r.size.x - (w * n + 8.0 * (n - 1))) * 0.5
+    for sl in slots:
+        var c := Rect2(Vector2(x, r.position.y + (r.size.y - w) * 0.5).round(), Vector2(w, w).round())
+        var on: bool = sl.gear != ""
+        # A slim rim (2 px ink, 3 px colour) so the 2x icon keeps its whole size inside.
+        draw_rect(c, Color("172a3f"))
+        draw_rect(c.grow(-1), C_INK, false, 2)
+        draw_rect(c.grow(-3.5), quality_color(sl.q) if on and sl.q >= 0 else C_BEVEL, false, 3)
+        _probe_frame("box", c, c.grow(-5))
+        icon(str(flow.ui.slot_icons.get(sl.slot, "icon_chest")), c.get_center(), Color.WHITE if on else Color(0.3, 0.32, 0.4), 2)
+        x += w + 8.0
+
+# The fixed tab bar: icon (3x) over its name, the current tab lit, red dots.
+func tab_bar(tabs: Array):
+    var band: Rect2 = flow.layout("home_tab_bar")
+    _bar_band(band, true)
+    for t in tabs:
+        var r: Rect2 = t.rect
+        if t.current:
+            draw_rect(r.grow(-4), Color("1c3652"))
+            draw_rect(Rect2(r.position.x + 4, r.position.y + 4, r.size.x - 8, 4), ui_color("edge", "select"))
+        var c := r.position + Vector2(r.size.x * 0.5, 54)
+        icon(str(t.icon), c, Color.WHITE, 3)
+        center_label(Rect2(r.position.x, r.position.y + 94, r.size.x, 36), t.label, 24,
+            ui_color("edge", "select") if t.current else Color.WHITE)
+        if t.dot:
+            red_dot(c + Vector2(30, -26))
+
+# A small ">" after 选关 (the pixel font has no chevron glyph).
+func _chevron(c: Vector2):
+    draw_line(c + Vector2(-5, -9), c + Vector2(4, 0), Color("cfe3f5"), 4)
+    draw_line(c + Vector2(4, 0), c + Vector2(-5, 9), Color("cfe3f5"), 4)
+
+# Grey dashed rim: something not open yet (colour group "edge").
+func _dashed(r: Rect2, col: Color):
+    draw_rect(r, Color(C_INK, 0.55))
+    var pts := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+    for i in range(4):
+        draw_dashed_line(pts[i], pts[(i + 1) % 4], col, 4, 14)
+
+# KES-C-48 设置 (KES-C-79: an L3 popup): the pause panel's three switches, the version, the dev
+# test pool in development builds, 关闭.
 func _settings_panel():
     var r: Rect2 = flow.layout("panel")
     panel(r)
-    center_label(Rect2(r.position, Vector2(r.size.x, 110)), flow.text("settings_title"), 40, Color("ffc865"))
+    parts_row(Rect2(r.position, Vector2(r.size.x, 110)), [{"icon": "icon_settings"}, flow.text("settings_title")], 36, Color("ffc865"), false, 2)
     var b: Dictionary = flow.ui.layout.settings_buttons
     if b.has("control"):
-        button(BattleFlow.rect(b.control), _control_text())
-    button(BattleFlow.rect(b.lift), flow.text("lift_on") if flow.lift_mode else flow.text("lift_off"))
-    button(BattleFlow.rect(b.sfx), flow.text("sfx_on") if flow.sfx_on else flow.text("sfx_off"))
-    button(BattleFlow.rect(b.fx), flow.text("fx_low") if flow.low_fx else flow.text("fx_full"))
-    center_label(Rect2(r.position.x, BattleFlow.rect(b.fx).end.y + 40, r.size.x, 40), flow.version_line(), 22, Color("8aa2b8"))
-    button(BattleFlow.rect(b.back), flow.text("back"))
+        button(BattleFlow.rect(b.control), _control_text(), 30, "normal")
+    button(BattleFlow.rect(b.lift), flow.text("lift_on") if flow.lift_mode else flow.text("lift_off"), 30, "normal")
+    button(BattleFlow.rect(b.sfx), flow.text("sfx_on") if flow.sfx_on else flow.text("sfx_off"), 30, "normal")
+    button(BattleFlow.rect(b.fx), flow.text("fx_low") if flow.low_fx else flow.text("fx_full"), 30, "normal")
+    center_label(Rect2(r.position.x, BattleFlow.rect(b.fx).end.y + 16, r.size.x, 40), flow.version_line(), 24, Color("8aa2b8"))
+    if flow.dev_tavern_available():
+        button(BattleFlow.rect(b.dev), flow.text("dev_pool"), 24, "normal")
+    button(BattleFlow.rect(b.back), flow.text("close"), 30, "normal")
+
+# KES-C-79 expedition level popup (L3, from the level badge): level, XP bar, what the level
+# gives, 升级 with its XP and coin price inside the button, the last result, 关闭.
+func _level_panel():
+    var m: Dictionary = flow.level_model()
+    var r: Rect2 = flow.layout("level_panel")
+    panel(r)
+    parts_row(Rect2(r.position + Vector2(0, 24), Vector2(r.size.x, 72)), [{"icon": "icon_xp"}, m.title], 36, Color("ffc865"), false, 2)
+    var xb := Rect2(r.position + Vector2(60, 124), Vector2(r.size.x - 120, 16))
+    draw_rect(xb.grow(3), C_INK)
+    draw_rect(xb, Color("2d3f52"))
+    draw_rect(Rect2(xb.position, Vector2(xb.size.x * clampf(float(m.xp) / maxf(1.0, m.xp_need), 0.0, 1.0), xb.size.y)), ui_color("bar", "xp"))
+    center_label(Rect2(r.position.x, xb.end.y + 8, r.size.x, 40), m.xp_text, 24, Color("cfe3f5"))
+    center_label(Rect2(r.position.x, xb.end.y + 56, r.size.x, 40), m.effect, 24, Color("7bead3"))
+    var ur: Rect2 = flow.layout("level_up")
+    if m.maxed:
+        button(ur, flow.text("level_max"), 30, "off")
+    else:
+        var uin := _btn_bg(ur, "primary" if m.can else "off")
+        var parts: Array = [flow.text("level_up"), {"icon": "icon_xp"}, str(m.price_xp)]
+        if int(m.price_coins) > 0:
+            parts += [{"icon": "icon_gold"}, str(m.price_coins)]
+        parts_row(uin, parts, 30, Color.WHITE, m.can, 1)
+    if m.notice != "":
+        dmstr(Vector2(r.position.x + 40, ur.position.y - 48), m.notice, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 80, 24, 2,
+            Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
+    button(flow.layout("level_close"), flow.text("close"), 30, "normal")
+
+# KES-C-79 图鉴 (L1; KES-C-71 fills it).
+func _codex_panel():
+    screen_bg()
+    page_header(flow.text("tab_codex"), "icon_codex")
+    center_label(flow.layout("codex_empty"), flow.text("codex_empty"), 36, Color("8aa2b8"))
 
 func _control_text() -> String:
     return flow.text("control_stick") if flow.control == RallyInput.STICK else flow.text("control_finger")
@@ -2434,12 +2602,28 @@ func _control_text() -> String:
 func _tavern_panel():
     _tavern_view.draw(self, flow.tavern)
 
-# Small "试用" style badge.
-func _tag(p: Vector2, s: String):
-    var r := Rect2(p.round(), Vector2(57, 27))
-    draw_rect(r, Color("f2c84b"))
+func tag_width(s: String) -> float:
+    return maxf(57.0, font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs(18)).x + 16.0)
+
+# Small corner tag. KES-C-79 colour group "remind": "trial" cyan (试用), "new" yellow (新,
+# 首通); "boss" red (首领) and "plain" dark (a state such as 倒下) are not reminders.
+func _tag(p: Vector2, s: String, kind := "plain"):
+    var r := Rect2(p.round(), Vector2(tag_width(s), 30))
+    var fill := Color(C_INK, 0.9)
+    var ink := Color.WHITE
+    match kind:
+        "trial":
+            fill = ui_color("remind", "trial")
+            ink = Color("10233a")
+        "new":
+            fill = ui_color("remind", "new")
+            ink = Color("10233a")
+        "boss":
+            fill = Color("b4283a")
+    draw_rect(r, fill)
     draw_rect(r.grow(-1.5), C_INK, false, 3)
-    center_label(r, s, 18, Color("10233a"))
+    _probe_frame("tag", r, r.grow(-1))
+    center_label(r, s, 18, ink)
 
 func _hero_icon(c: Vector2, id: String, r: float):
     # KES-C-37: the hero's own sprite in a dark disc; big cards (tavern reveal) show it at
@@ -2467,16 +2651,18 @@ func _prepare_panel():
     var m: Dictionary = flow.prepare_model()
     var L: Dictionary = flow.ui.layout
     screen_bg()
-    center_label(Rect2(0, 40, 720, 80), flow.text("prepare_title"), 44, Color("ffc865"))
+    page_header(flow.text("prepare_title"), "icon_team")
     for sl in m.slots:
         var r: Rect2 = BattleFlow.rect(L.prepare_slots[sl.key])
-        card(r, Color("f2c84b") if sl.selected else Color(0, 0, 0, 0), 6.0)
+        # KES-C-79 rims: the picked slot glows, the lead's slot is gold.
+        card(r, ui_color("edge", "select") if sl.selected else (ui_color("edge", "lead") if sl.index == 0 and sl.hero != "" else Color(0, 0, 0, 0)), 6.0)
         center_label(Rect2(r.position + Vector2(0, 8), Vector2(r.size.x, 36)), sl.label, 26,
             Color("ffd166") if sl.index == 0 else Color("7bead3"))
         if sl.locked:
             # KES-C-47: padlock and the stage that opens the slot.
             _lock(r.position + Vector2(r.size.x * 0.5, 104))
-            dmstr(r.position + Vector2(8, 150), sl.lock_text, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16, 24, 2, Color("8aa2b8"))
+            # KES-C-79 (规范 1 第 8 条): the lock and the stage code only.
+            center_label(Rect2(r.position + Vector2(8, 140), Vector2(r.size.x - 16, 36)), sl.lock_code, 24, Color("8aa2b8"))
             continue
         if sl.hero == "":
             center_label(Rect2(r.position + Vector2(0, 80), Vector2(r.size.x, 60)), sl.name, 30, Color("6f8aa5"))
@@ -2488,14 +2674,14 @@ func _prepare_panel():
         if not sl.triggers:
             center_label(Rect2(r.position + Vector2(0, 220), Vector2(r.size.x, 30)), flow.text("no_trigger"), 20, Color("ff9c8a"))
         if sl.loan:
-            _tag(r.position + Vector2(8, 46), flow.text("loan"))
+            _tag(r.position + Vector2(8, 46), flow.text("loan"), "trial")
     center_label(BattleFlow.rect(L.prepare_faction), "  ".join(m.factions), 24, Color("7bead3"))
     if m.notice != "":
         center_label(BattleFlow.rect(L.prepare_notice), m.notice, 24, Color("ff9c8a"))
     for i in range(m.cards.size()):
         var cd: Dictionary = m.cards[i]
         var r: Rect2 = BattleFlow.rect(L.prepare_cards[i])
-        box(r, Color("1c3652"), Color("f2c84b") if cd.slot >= 0 else C_BTN_EDGE)
+        box(r, Color("1c3652"), ui_color("edge", "lead") if cd.slot == 0 else C_BTN_EDGE, 4.0 if cd.slot == 0 else 3.0)
         # KES-C-61: the hero's star after the name and its own damage / HP bonus on the right of
         # the name row; the 借用 / 已上阵 tags moved under the icon to make room.
         _hero_icon(r.position + Vector2(62, 60), cd.hero, 40)
@@ -2504,184 +2690,201 @@ func _prepare_panel():
         var bonus: String = "%s %s" % [cd.star_damage, cd.star_hp]
         var room: float = r.size.x - 138.0 - font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs(26)).x - 16.0
         dstr(r.position + Vector2(124, 34), bonus, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 138.0, fit(bonus, 22, room), Color("ffe9a8"))
+        # KES-C-79: 试用 on the portrait's corner; the slot it fights in under the portrait.
         if cd.loan:
-            _tag(r.position + Vector2(6, 112), flow.text("loan"))
+            _tag(r.position + Vector2(6, 6), flow.text("loan"), "trial")
         if cd.slot >= 0:
-            _tag(r.position + Vector2(66, 112), flow.text("in_team"))
+            # The lead gets the crown (主将); an aid the slot it fills.
+            if cd.slot == 0:
+                icon("icon_crown", r.position + Vector2(34, 128), Color.WHITE, 2)
+            else:
+                _tag(r.position + Vector2(6, 112), flow.text("slot_" + BattleFlow.SLOT_KEYS[cd.slot]), "plain")
         # KES-C-57: three lines (阿斯特拉's 雷锤, 尼克's 破甲补雷 need them) inside the 150 high card.
         dmstr(r.position + Vector2(124, 64), cd.desc, HORIZONTAL_ALIGNMENT_LEFT,
             r.size.x - 140, 20, 3, Color("cfe3f5"))
-    button(BattleFlow.rect(L.prepare_back), flow.text("back"), 32)
-    button(BattleFlow.rect(L.prepare_start), flow.text("start"), 34, C_GO if m.can_start else C_BTN)
+    button(BattleFlow.rect(L.prepare_start), flow.text("start"), 36, "primary" if m.can_start else "off")
 
-# K06b growth screen: level / XP / coins / scrap, the battle stats the loadout gives, one card
-# per fielded hero with its gear count (KES-C-60: tap opens its hero page), seven gear cards
-# (copies owned; tap to read, again to forge), the description of the last tapped item, three
-# talent branch cards (tap to open the tree), the last result or rejection, back / level up /
-# talent tree.
-func _grow_panel():
-    var m: Dictionary = flow.grow_model()
-    var L: Dictionary = flow.ui.layout
-    screen_bg()
-    center_label(BattleFlow.rect(L.grow_title), flow.text("grow_title"), 40, Color("ffc865"))
-    center_label(BattleFlow.rect(L.grow_info), m.info, 26, Color("ffd166"))
-    center_label(BattleFlow.rect(L.grow_stats), m.stats, 18, Color("7bead3"))
-    for h in m.heroes:
-        var r: Rect2 = BattleFlow.rect(L.grow_heroes[h.key])
-        box(r, C_BTN if h.hero != "" else Color("172a3f"))
-        var inner := box_inner(r)
-        center_label(Rect2(inner.position.x, r.position.y + 6, inner.size.x, 40), "%s %s" % [h.label, h.name], 24,
-            Color.WHITE if h.hero != "" else Color("6f8aa5"))
-        if h.hero != "":
-            center_label(Rect2(inner.position.x, r.position.y + 48, inner.size.x, 36), h.line, 22, Color("ffd166"))
-    for i in range(m.gear.size()):
-        var g: Dictionary = m.gear[i]
-        var r: Rect2 = BattleFlow.rect(L.grow_gear[i])
-        var fill := Color("1c3652") if g.owned else Color("172a3f")
-        box(r, fill, Color("9ff5ff") if g.focus else C_BTN_EDGE, 4 if g.focus else 2)
-        # KES-C-52: name, slot and action stay inside the cell (12 px from its edge).
-        var room := r.size.x - 24.0
-        label(r.position + Vector2(12, 38), g.name, fit(g.name, 26, room - 60.0), quality_color(g.q) if g.owned else Color("8aa2b8"))
-        dstr(r.position + Vector2(0, 38), g.slot_label, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 12, 20,
-            Color("7bead3"))
-        var col := Color("ffd166") if g.state == "craft" else Color("8aa2b8")
-        label(r.position + Vector2(12, 78), g.action, fit(g.action, 20, room), col)
-    if m.detail != "":
-        dmstr(BattleFlow.rect(L.grow_detail).position + Vector2(0, 22), m.detail,
-            HORIZONTAL_ALIGNMENT_LEFT, BattleFlow.rect(L.grow_detail).size.x, 20, 3, Color("cfe3f5"))
-    for i in range(m.branches.size()):
-        var b: Dictionary = m.branches[i]
-        var r: Rect2 = BattleFlow.rect(L.grow_branches[i])
-        box(r, Color("1c3652") if b.lit > 0 else Color("172a3f"))
-        # KES-C-52: icon, nodes and both lines inside the card (274 high, under a 3-line detail).
-        icon("icon_talent", r.position + Vector2(40, 38))
-        center_label(Rect2(r.position + Vector2(0, 14), Vector2(r.size.x, 40)), b.name, 30, Color("ffc865"))
-        # KES-C-77: one dot per node of the wing (seven), lit ones gold.
-        for k in range(b.size):
-            var c := r.position + Vector2(r.size.x * 0.5, 72 + k * 20)
-            if k > 0:
-                draw_line(c - Vector2(0, 12), c - Vector2(0, 7), Color("ffd166") if k < b.lit else Color("2d3f52"), 3)
-            draw_circle(c, 9 if k >= b.size - 2 else 7, Color("ffd166") if k < b.lit else Color("2d3f52"))
-        var inner := box_inner(r)
-        center_label(Rect2(inner.position.x, r.position.y + 206, inner.size.x, 28), b.line, 20)
-        center_label(Rect2(inner.position.x, r.position.y + 234, inner.size.x, 28), b.next_line, 18, Color("7bead3"))
-    if m.notice != "":
-        center_label(BattleFlow.rect(L.grow_notice), m.notice, 24, Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
-    button(BattleFlow.rect(L.grow_back), flow.text("back"), 30)
-    # KES-C-39: XP and coin price on two lines; KES-C-52: both inside the button's rim.
-    # The coin price reads gold on wood, white on the green (affordable) button.
-    button(BattleFlow.rect(L.grow_level), m.level_text, 24, C_GO if m.can_level else C_BTN, m.level_coins_text,
-        Color.WHITE if m.can_level else Color("ffd166"))
-    button(BattleFlow.rect(L.grow_ws), flow.text("workshop"), 28)
-    button(BattleFlow.rect(L.grow_tree), m.tree_lines[0], 24, C_GO if m.points > 0 else C_BTN, m.tree_lines[1], Color.WHITE)
+# Hero rarity in the quality colours (colour group "edge": 品质五色 = gear quality and hero
+# rarity): SR blue, SSR purple, UR gold.
+const TIER_Q := {"R": 1, "SR": 2, "SSR": 3, "UR": 4}
+func tier_color(tier: String) -> Color:
+    return quality_color(int(TIER_Q.get(tier, 0)))
 
-# KES-C-60 hero page: tabs for the heroes the profile can field (portrait, name, the slot it
-# fights in), the shown hero's battle numbers, its three slots (tap to take off), seven gear
-# cards (best copy it would get, free / worn by whom / not owned; tap to put on or take off),
-# the tapped item's effect, the last result or rejection, back / 一键换装.
+# KES-C-60 hero page; KES-C-79 英雄 (L1, replaces the growth screen): the header with coins
+# and scrap, a tab per hero the profile can field (portrait, stars, crown on the lead), the
+# overview (name and rarity, skill, star bonus and shards, five numbers as icon chips), its
+# three slots (tap: pick what it wears), the bag (one cell per template: slot icon, name, free
+# copies per quality, a tick when this hero wears it, a badge not won yet locked), the detail
+# area with the picked item and its one action (穿上 / 卸下 / 锻造 with the scrap price), the
+# last result, 工坊 (L2) and 一键换装.
 func _hero_panel():
     var m: Dictionary = flow.hero_model()
     var L: Dictionary = flow.ui.layout
     screen_bg()
-    center_label(BattleFlow.rect(L.hero_title), flow.text("hero_title"), 40, Color("ffc865"))
+    page_header(flow.text("tab_hero"), "icon_hero", [["icon_gold", num(m.coins)], ["icon_scrap", num(m.scrap)]])
     for i in range(mini(m.tabs.size(), L.hero_tabs.size())):
         var t: Dictionary = m.tabs[i]
         var r: Rect2 = BattleFlow.rect(L.hero_tabs[i])
-        card(r, Color("f2c84b") if t.selected else Color(0, 0, 0, 0), 6.0)
-        _hero_icon(r.position + Vector2(r.size.x * 0.5, 80), t.hero, 32)
-        center_label(Rect2(r.position + Vector2(16, 116), Vector2(r.size.x - 32, 30)), t.name, 24,
-            Color("ffd166") if t.selected else Color.WHITE)
-        if t.role != "":
-            _tag(r.position + Vector2(12, 12), t.role)
-        # KES-C-62: each hero's star at the top right, left of the frame's corner ornament and
-        # above the portrait.
-        dstr(r.position + Vector2(0, 38), t.star_text, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 34, 20, Color("ffe9a8"))
-    center_label(BattleFlow.rect(L.hero_star_row), m.star_line, 24, Color("ffe9a8"))
-    # KES-C-62: the stats on two lines so they keep 24 px (one line only fit at 12 px).
-    var sr: Rect2 = BattleFlow.rect(L.hero_stats)
-    var sh: float = sr.size.y / maxi(1, m.stats_lines.size())
-    for i in range(m.stats_lines.size()):
-        var h := sh
-        center_label(Rect2(sr.position.x, sr.position.y + h * i, sr.size.x, h), m.stats_lines[i], 22, Color("7bead3"))
-    for sl in m.slots:
-        var r: Rect2 = BattleFlow.rect(L.hero_slots[sl.slot])
-        box(r, C_BTN, Color("f2c84b") if sl.gear != "" else C_BTN_EDGE)
-        var inner := box_inner(r)
-        center_label(Rect2(inner.position.x, r.position.y + 6, inner.size.x, 34), sl.label, 22, Color("7bead3"))
-        center_label(Rect2(inner.position.x, r.position.y + 44, inner.size.x, 44), sl.name, 28,
-            (quality_color(sl.q) if sl.q >= 0 else Color("ffd166")) if sl.gear != "" else Color("6f8aa5"))
-    for i in range(mini(m.cards.size(), L.hero_gear.size())):
-        var c: Dictionary = m.cards[i]
-        var r: Rect2 = BattleFlow.rect(L.hero_gear[i])
-        var edge := C_BTN_EDGE
-        if c.state == "mine":
-            edge = Color("f2c84b")
-        elif c.focus:
-            edge = Color("9ff5ff")
-        box(r, Color("1c3652") if c.state != "none" else Color("172a3f"), edge, 4 if c.state == "mine" or c.focus else 2)
-        var room := r.size.x - 24.0
-        var name_col := Color("8aa2b8")
-        if c.state != "none":
-            name_col = quality_color(c.q) if c.q >= 0 else Color("ffd166")
-        label(r.position + Vector2(12, 38), c.name, fit(c.name, 26, room - 60.0), name_col)
-        dstr(r.position + Vector2(0, 38), c.slot_label, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 12, 20, Color("7bead3"))
-        # KES-C-62: free copies per quality after the head ("空闲 白2 蓝1"), each in its quality's
-        # colour; one size for the whole line so it shrinks together when it runs long.
-        var k := fit(c.line, 20, room)
-        var x := r.position.x + 12.0
-        var col := Color("ffd166") if c.state in ["mine", "free"] else Color("8aa2b8")
-        var gap := font.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, k).x
-        dstr(Vector2(x, r.position.y + 78), c.head, HORIZONTAL_ALIGNMENT_LEFT, -1, k, col)
-        x += font.get_string_size(c.head, HORIZONTAL_ALIGNMENT_LEFT, -1, k).x
-        for cn in c.counts:
-            x += gap
-            dstr(Vector2(x, r.position.y + 78), cn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, k, quality_color(int(cn.q)))
-            x += font.get_string_size(cn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, k).x
+        box(r, Color("1c3652"), ui_color("edge", "select") if t.selected else (ui_color("edge", "lead") if t.lead else C_BTN_EDGE),
+            6.0 if t.selected or t.lead else 3.0)
+        _hero_icon(r.position + Vector2(r.size.x * 0.5, 58), t.hero, 32)
+        star_icons(r.position + Vector2(r.size.x * 0.5, 114), int(t.star), int(flow.data.progression.get("star_damage", []).size()), 1, 20.0)
+        if t.lead:
+            icon("icon_crown", r.position + Vector2(26, 22), Color.WHITE, 1)
+        if t.loan:
+            _tag(r.position + Vector2(r.size.x - 12 - tag_width(flow.text("loan")), 12), flow.text("loan"), "trial")
+    # Overview.
+    var o: Rect2 = BattleFlow.rect(L.hero_overview)
+    box(o, Color("1c3652"))
+    var ix := o.position.x + 20
+    dstr(Vector2(ix, o.position.y + 44), m.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color("ffd166") if m.lead else Color.WHITE)
+    var nw: float = font.get_string_size(m.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs(36)).x
+    dstr(Vector2(ix + nw + 12, o.position.y + 44), m.tier, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, tier_color(m.tier))
+    dstr(Vector2(o.position.x, o.position.y + 40), m.skill, HORIZONTAL_ALIGNMENT_RIGHT, o.size.x - 20, 24, Color("cfe3f5"))
+    var sl: String = m.star_text
+    var row2 := Rect2(ix, o.position.y + 62, o.size.x - 40, 40)
+    var w2 := _parts_width([{"icon": "icon_star"}, sl, {"icon": "icon_shard"}, m.shard], fs(24), 1)
+    parts_row(Rect2(row2.position, Vector2(w2, row2.size.y)), [{"icon": "icon_star"}, sl, {"icon": "icon_shard"}, m.shard], 24, Color("ffe9a8"), false, 1, row2.size.x)
+    var cw := (o.size.x - 40 - 4 * 8) / 5.0
+    for i in range(m.chips.size()):
+        var c: Dictionary = m.chips[i]
+        var cr := Rect2(ix + i * (cw + 8), o.position.y + 100, cw, 48)
+        box(cr, Color("13283f"))
+        parts_row(box_inner(cr), [{"icon": c.icon}, c.text], 24, Color.WHITE, false, 1)
+    # Worn slots.
+    for s in m.slots:
+        var r: Rect2 = BattleFlow.rect(L.hero_slots[s.slot])
+        var on: bool = s.gear != ""
+        var foc: bool = on and m.cards.any(func(c): return c.focus and c.id == s.gear)
+        var rim := quality_color(s.q) if on and s.q >= 0 else C_BTN_EDGE
+        box(r, Color("1c3652"), ui_color("edge", "select") if foc else rim, 6.0 if foc else (4.0 if on and s.q >= 0 else 3.0))
+        icon(str(flow.ui.slot_icons.get(s.slot, "icon_chest")), r.position + Vector2(44, r.size.y * 0.5), Color.WHITE if on else Color(0.3, 0.32, 0.4), 2)
+        if on:
+            var nm: String = s.base if s.base != "" else s.name     # KES-C-79: quality by colour only
+            dstr(r.position + Vector2(80, r.size.y * 0.5 + 9), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fit(nm, 24, r.size.x - 96),
+                quality_color(s.q) if s.q >= 0 else Color("ffd166"))
+            icon("icon_check", r.position + Vector2(r.size.x - 22, 22), Color.WHITE, 1)
+    label(BattleFlow.rect(L.hero_bag_title).position + Vector2(0, 30), flow.text("bag"), 24, Color("7bead3"))
+    for i in range(mini(m.cards.size(), L.hero_bag.size())):
+        _bag_cell(BattleFlow.rect(L.hero_bag[i]), m.cards[i])
+    # Detail area and its one action.
+    var dr: Rect2 = BattleFlow.rect(L.hero_detail)
+    _dashed(dr, C_BTN_EDGE)
     if m.detail != "":
-        dmstr(BattleFlow.rect(L.hero_detail).position + Vector2(0, 22), m.detail,
-            HORIZONTAL_ALIGNMENT_LEFT, BattleFlow.rect(L.hero_detail).size.x, 20, 3, Color("cfe3f5"))
+        var ar: Rect2 = flow.layout("hero_act")
+        dmstr(dr.position + Vector2(16, 30), m.detail, HORIZONTAL_ALIGNMENT_LEFT, ar.position.x - dr.position.x - 28, 24, 5,
+            quality_color(int(m.detail_q)) if int(m.detail_q) >= 0 else Color("cfe3f5"))
+        var a: Dictionary = m.act
+        if a.kind == "craft":
+            var ain := _btn_bg(ar, "secondary" if a.can else "off")
+            parts_row(ain, [a.text, {"icon": "icon_scrap"}, str(a.price)], 24, Color.WHITE, a.can, 1)
+        elif a.kind != "":
+            button(ar, a.text, 24, "normal")
     if m.notice != "":
         center_label(BattleFlow.rect(L.hero_notice), m.notice, 24, Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
-    button(BattleFlow.rect(L.hero_back), flow.text("back"), 30)
-    button(BattleFlow.rect(L.hero_auto), flow.text("hero_auto"), 30, C_GO)
+    button(flow.layout("hero_ws"), flow.text("workshop"), 30, "secondary", "", Color.WHITE, "icon_anvil")
+    button(flow.layout("hero_auto"), flow.text("hero_auto"), 36, "primary")
+
+# One bag cell: rim in the best spare copy's quality (picked: the select glow), slot icon, name,
+# free copies per quality as coloured squares and counts, a tick when the shown hero wears it;
+# a badge not won yet is dashed with its lock and stage.
+func _bag_cell(r: Rect2, c: Dictionary):
+    if c.locked:
+        _dashed(r, ui_color("edge", "select") if c.focus else ui_color("edge", "locked"))
+        _lock(r.position + Vector2(r.size.x * 0.5, 52))
+        center_label(Rect2(r.position + Vector2(0, 88), Vector2(r.size.x, 32)), c.base, 24, Color("8aa2b8"))
+        center_label(Rect2(r.position + Vector2(0, 118), Vector2(r.size.x, 28)), c.lock_code, 24, Color("8aa2b8"))
+        return
+    var has: bool = c.state != "none"
+    var rim := quality_color(c.q) if has and c.q >= 0 else (Color("ffd166") if has else C_BTN_EDGE)
+    box(r, Color("1c3652") if has else Color("172a3f"), ui_color("edge", "select") if c.focus else rim, 6.0 if c.focus else 4.0 if has else 3.0)
+    var inner := box_inner(r)
+    icon(str(c.icon), r.position + Vector2(r.size.x * 0.5, 38), Color.WHITE if has else Color(0.4, 0.42, 0.5), 2)
+    center_label(Rect2(inner.position.x, r.position.y + 58, inner.size.x, 30), c.base, 24, Color.WHITE if has else Color("8aa2b8"))
+    if c.mine:
+        icon("icon_check", r.position + Vector2(r.size.x - 22, 22), Color.WHITE, 1)
+    # Spare copies per quality: a quality-coloured square and the count, wrapped onto a
+    # second row when one does not hold them.
+    var k := fs(24)
+    var rows: Array = [[]]
+    var widths: Array = [0.0]
+    for cn in c.counts:
+        var w := 10.0 + 3.0 + font.get_string_size(str(cn.n), HORIZONTAL_ALIGNMENT_LEFT, -1, k).x
+        var row: int = rows.size() - 1
+        var add: float = w + (8.0 if not rows[row].is_empty() else 0.0)
+        if not rows[row].is_empty() and widths[row] + add > inner.size.x:
+            rows.append([])
+            widths.append(0.0)
+            row += 1
+            add = w
+        rows[row].append({"q": int(cn.q), "n": int(cn.n), "w": w})
+        widths[row] += add
+    for i in range(rows.size()):
+        var x := inner.position.x + maxf(0.0, (inner.size.x - widths[i]) * 0.5)
+        var base := r.position.y + 108.0 + i * 26.0
+        for e in rows[i]:
+            draw_rect(Rect2(x, base - 16, 10, 10).grow(1.5), C_INK)
+            draw_rect(Rect2(x, base - 16, 10, 10), quality_color(e.q))
+            dstr(Vector2(x + 13, base), str(e.n), HORIZONTAL_ALIGNMENT_LEFT, -1, k, Color.WHITE)
+            x += e.w + 8.0
 
 # C-33 quality colours (ui.json quality_colors, white .. gold).
 func quality_color(q: int) -> Color:
     var qc: Array = flow.ui.get("quality_colors", [])
     return Color(str(qc[q])) if q >= 0 and q < qc.size() else Color.WHITE
 
-# C-33 workshop: scrap, a grid of the four normal templates by five qualities (count per
-# cell, the equipped copy and the selection outlined), the selected copy's effect and the
-# one it merges into, the last result or rejection, back / merge / dismantle.
+# C-33 workshop; KES-C-79 工坊 (L2 of the hero page): the header with scrap, a grid of the four
+# normal templates by five qualities (count per cell, the equipped copy and the selection
+# outlined), the selected copy's effect and the one it merges into, the last result or
+# rejection, 拆解 / 合成 (the scrap price in the button).
 func _workshop_panel():
     var m: Dictionary = flow.workshop_model()
     var L: Dictionary = flow.ui.layout
     screen_bg()
-    icon("icon_anvil", BattleFlow.rect(L.ws_title).get_center() + Vector2(-100, 0))
-    center_label(BattleFlow.rect(L.ws_title), flow.text("workshop"), 40, Color("ffc865"))
-    center_label(BattleFlow.rect(L.ws_info), m.info, 26, Color("ffd166"))
+    page_header(flow.text("workshop"), "icon_anvil", [["icon_scrap", num(flow.scrap())]])
     for c in m.cells:
         var r: Rect2 = c.rect
         var edge := C_BTN_EDGE
         if c.selected:
-            edge = Color("9ff5ff")
-        elif c.equipped:
-            edge = Color("f2c84b")
-        box(r, Color("1c3652") if c.count > 0 else Color("172a3f"), edge, 4 if c.selected or c.equipped else 2)
-        var col := quality_color(c.q) if c.count > 0 else Color("6f8aa5")
-        # KES-C-52: template name on top, "<quality> ×n" below, both inside the cell frame.
+            edge = ui_color("edge", "select")
+        elif c.count > 0:
+            edge = quality_color(c.q)
+        box(r, Color("1c3652") if c.count > 0 else Color("172a3f"), edge, 6.0 if c.selected else (4.0 if c.count > 0 else 2.0))
+        var col := Color.WHITE if c.count > 0 else Color("6f8aa5")
+        # KES-C-79: slot icon and name on top; below the quality as a coloured square (never as
+        # "白／绿") and the count, a tick (已装备) when a hero wears one; rim in the quality colour.
         var inner := box_inner(r)
-        center_label(Rect2(inner.position.x, r.position.y + 10, inner.size.x, 40), c.base, 24, col)
-        center_label(Rect2(inner.position.x, r.position.y + 56, inner.size.x, 40), "%s %s" % [c.q_name, c.count_text], 26,
-            Color("9ff5a8") if c.mergeable else col)
-    if m.detail != "":
-        dmstr(BattleFlow.rect(L.ws_detail).position + Vector2(0, 26), m.detail,
-            HORIZONTAL_ALIGNMENT_LEFT, BattleFlow.rect(L.ws_detail).size.x, 22, 6, Color("cfe3f5"))
+        parts_row(Rect2(inner.position.x, r.position.y + 12, inner.size.x, 40), [{"icon": c.icon, "mod": Color.WHITE if c.count > 0 else Color(0.45, 0.47, 0.55)}, c.base],
+            24, col, false, 1, -1.0, 2.0)
+        var cy := r.position.y + 78.0
+        var cnt: String = c.count_text
+        var k := fs(24)
+        var w := 14.0 + 6.0 + font.get_string_size(cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, k).x + (32.0 if c.equipped else 0.0)
+        var x := r.position.x + (r.size.x - w) * 0.5
+        draw_rect(Rect2(x, cy - 7, 14, 14).grow(1.5), C_INK)
+        draw_rect(Rect2(x, cy - 7, 14, 14), quality_color(c.q))
+        dstr(Vector2(x + 20, cy + 9), cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, k, Color("9ff5a8") if c.mergeable else col)
+        if c.equipped:
+            icon("icon_check", Vector2(x + w - 12, cy), Color.WHITE, 1)
+    var dy := BattleFlow.rect(L.ws_detail).position.y + 26
+    for ln in m.detail_lines:
+        dmstr(Vector2(BattleFlow.rect(L.ws_detail).position.x, dy), ln.s, HORIZONTAL_ALIGNMENT_LEFT, BattleFlow.rect(L.ws_detail).size.x, 24, 3,
+            quality_color(int(ln.q)))
+        dy += font.get_multiline_string_size(ln.s, HORIZONTAL_ALIGNMENT_LEFT, BattleFlow.rect(L.ws_detail).size.x, fs(24), 3, BRK).y + 8
     if m.notice != "":
         center_label(BattleFlow.rect(L.ws_notice), m.notice, 24, Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
-    button(BattleFlow.rect(L.ws_back), flow.text("back"), 30)
-    button(BattleFlow.rect(L.ws_merge), m.merge_text, 26, C_GO if m.can_merge else C_BTN)
-    button(BattleFlow.rect(L.ws_dismantle), m.dismantle_text, 24)
+    var dr: Rect2 = BattleFlow.rect(L.ws_dismantle)
+    var din := _btn_bg(dr, "secondary" if m.can_dismantle else "off")
+    var dp: Array = [flow.text("ws_dismantle")]
+    if int(m.dismantle_gain) > 0:
+        dp += [{"icon": "icon_scrap"}, "+%d" % int(m.dismantle_gain)]
+    parts_row(din, dp, 30, Color.WHITE, m.can_dismantle, 1)
+    var mr: Rect2 = BattleFlow.rect(L.ws_merge)
+    var min_ := _btn_bg(mr, "primary" if m.can_merge else "off")
+    var mp: Array = [flow.text("ws_merge")]
+    if int(m.merge_fee) > 0:
+        mp += [{"icon": "icon_scrap"}, str(m.merge_fee)]
+    parts_row(min_, mp, 30, Color.WHITE, m.can_merge, 1)
 
 # KES-C-77 talent tree (KES-C-73 plan A 三翼星盘, section 7 state table): title and the
 # notice line on the left, "已投 n / m 点" and the m-cell bar on the right; the links under the
@@ -2743,17 +2946,15 @@ func _tree_panel():
     var m: Dictionary = flow.tree_model()
     var L: Dictionary = flow.ui.layout
     screen_bg()
-    # Top: title, notice; points spent / total and the bar.
-    label(BattleFlow.rect(L.tree_title).position + Vector2(0, 46), flow.text("tree_title"), 40, Color("ffc865"))
+    # KES-C-79: the shared header (返回, 天赋, the free points, the red 重置 that asks first);
+    # under it the notice line and "已投 n / m 点" with the m-cell bar.
+    page_header(flow.text("tab_talent"), "icon_talent", [["icon_talent_point", str(m.free)]], flow.text("reset"),
+        "danger" if m.can_reset else "off")
     if m.notice != "":
         var nr: Rect2 = BattleFlow.rect(L.tree_notice)
         label(nr.position + Vector2(0, 26), m.notice, fit(m.notice, 24, nr.size.x), Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
     var pr: Rect2 = BattleFlow.rect(L.tree_points)
-    box(pr, Color("2a2310"), Color("f2c84b"), 6.0)
-    icon("icon_star", pr.position + Vector2(36, pr.size.y * 0.5), Color.WHITE, TREE_ICON)
-    center_label(Rect2(pr.position + Vector2(60, 0), pr.size - Vector2(72, 0)), m.points_line, 24, Color("ffd166"))
-    var fr: Rect2 = BattleFlow.rect(L.tree_free)
-    label(fr.position + Vector2(0, 24), m.free_line, fit(m.free_line, 24, fr.size.x), C_MINT)
+    dstr(pr.position + Vector2(0, 26), m.points_line, HORIZONTAL_ALIGNMENT_RIGHT, pr.size.x, fit(m.points_line, 24, pr.size.x), Color("ffd166"))
     var bar: Rect2 = BattleFlow.rect(L.tree_bar)
     var n: int = maxi(1, int(m.total))
     var gap := 2.0 if n <= 40 else 0.0
@@ -2817,19 +3018,24 @@ func _tree_panel():
             var used := font.get_multiline_string_size(d.desc, HORIZONTAL_ALIGNMENT_LEFT, room, fs(24), lines, BRK).y
             dstr(Vector2(x, dy + used + 24), d.extra, HORIZONTAL_ALIGNMENT_LEFT, room, fit(d.extra, 24, room),
                 Color("ff7a6e") if d.extra_bad else Color("9fb4c8"))
-        var fill := C_GO if d.look == "go" else C_OFF
-        button(act, d.button, 30, fill, "", Color("ffd166"), Color("ffb066") if d.look == "short" else Color.WHITE)
-    button(BattleFlow.rect(L.tree_back), flow.text("back"), 30)
-    button(BattleFlow.rect(L.tree_reset), m.reset_text, 26, C_BTN if m.can_reset else C_OFF)
+        # KES-C-79: the one primary button of the page (grey when it cannot act now); its price
+        # is the talent point icon and the number ("点亮 ◆1").
+        if d.look == "go":
+            var ain := _btn_bg(act, "primary")
+            parts_row(ain, [str(d.button).split(" ")[0], {"icon": "icon_talent_point"}, str(d.cost)], 30, Color.WHITE, true, 1)
+        else:
+            button(act, d.button, 30, "off")
     if m.confirm:
+        # 重置 asks first (L3 popup): what it gives back and costs, 确认 (red) / 取消.
         _dim()
+        ui_popup_from = ui_boxes.size()
         var r: Rect2 = flow.layout("panel")
         panel(r)
         center_label(Rect2(r.position + Vector2(0, 180), Vector2(r.size.x, 100)), m.confirm_title, 38, Color("ffc865"))
         center_label(Rect2(r.position + Vector2(0, 290), Vector2(r.size.x, 80)), m.confirm_note, 26)
         var b: Dictionary = flow.ui.layout.confirm_buttons
-        button(BattleFlow.rect(b.yes), flow.text("yes"))
-        button(BattleFlow.rect(b.no), flow.text("no"))
+        button(BattleFlow.rect(b.yes), flow.text("yes"), 30, "danger")
+        button(BattleFlow.rect(b.no), flow.text("no"), 30, "normal")
 
 # One tree cell centred on c (see _tree_panel): its shape (half width s; the diamond and the
 # octagon reach a little further, ext), the rank tag over the top right corner, the lock inside

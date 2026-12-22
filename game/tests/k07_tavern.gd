@@ -474,9 +474,10 @@ func test_isolated_and_trial():
     var coins: int = f.coins()
     var formal := profile_files(dir)
     var team: Dictionary = f.roster.team.duplicate(true)
-    check(f.press(center(f.ui.layout.result_map), 1) == "map" and f.dev_tavern_available(), "map, dev pool offered in this build")
-    check(f.press(center(f.ui.layout.map_dev_tavern), 1) == "dev_tavern" and f.overlay == "tavern" and f.tavern == f.dev_tavern,
-        "map 测试池 opens the dev pool")
+    check(f.press(f.result_buttons().home.get_center(), 1) == "home" and f.press(center(f.ui.layout.home_settings), 1) == "settings"
+        and f.dev_tavern_available(), "设置, dev pool offered in this build (KES-C-79)")
+    check(f.press(center(f.ui.layout.settings_buttons.dev), 1) == "dev_tavern" and f.overlay == "tavern" and f.tavern == f.dev_tavern,
+        "设置 测试池 opens the dev pool")
     var d = f.tavern
     check(d.store.main_path() == dir.path_join("dev_tavern.sav") and FileAccess.file_exists(d.store.main_path()),
         "test profile is its own file in the save folder")
@@ -506,8 +507,10 @@ func test_isolated_and_trial():
     f.retry()
     check(f.trial and f.sim.team.lead == "astra", "retry keeps the trial")
     f.quit()
-    f.press(center(f.ui.layout.result_map), 1)
-    check(f.press(center(f.ui.layout.map_nodes.pine_01), 1) == "stage:pine_01" and not f.trial
+    f.press(f.result_buttons().home.get_center(), 1)
+    f.press(center(f.ui.layout.home_chapter), 1)
+    f.press(center(f.ui.layout.map_nodes.pine_01), 1)
+    check(f.press(center(f.ui.layout.map_go), 1) == "stage:pine_01" and not f.trial
         and f.sim.team == f.roster.team, "a stage from the map is a normal run again")
     check(f.campaign.stars_of("pine_01") == Profile.stars(f.profile, "pine_01"), "trial runs record no stars")
     var files := Array(DirAccess.get_files_at(dir)).filter(func(x): return not x.ends_with(".cfg"))
@@ -538,11 +541,13 @@ func test_stripped():
     var f = BattleFlow.new()
     f.dev_tavern_path = ""
     f.quit()
-    f.open_map()
+    f.open_home()
+    f.press(center(f.ui.layout.home_settings), 1)
     check(not f.dev_tavern_available(), "without the dev script there is no dev pool")
-    check(f.press(center(f.ui.layout.map_dev_tavern), 1) == "blocked" and f.overlay == "map" and f.dev_tavern == null,
-        "the map has no 测试池 entry")
-    check(f.press(center(f.ui.layout.map_tavern), 1) == "tavern" and f.tavern == f.formal_tavern and f.tavern.label() == "",
+    check(f.press(center(f.ui.layout.settings_buttons.dev), 1) == "blocked" and f.overlay == "settings" and f.dev_tavern == null,
+        "设置 has no 测试池 entry")
+    f.press(center(f.ui.layout.settings_buttons.back), 1)
+    check(f.press(center(f.ui.layout.home_tabs.tavern), 1) == "tavern" and f.tavern == f.formal_tavern and f.tavern.label() == "",
         "the formal 酒馆 is still there, without the dev label")
     check(f.tavern.press(center(dev.layout.trial)) != "trial" and f.tavern.press(center(dev.layout.reset)) != "reset",
         "the formal tavern has no trial or reset")
@@ -560,8 +565,9 @@ func test_view():
     root.add_child(view)
     var f = view.flow
     f.quit()
-    view.press(center(f.ui.layout.result_map), 1)
-    view.press(center(f.ui.layout.map_dev_tavern), 1)
+    view.press(f.result_buttons().home.get_center(), 1)
+    view.press(center(f.ui.layout.home_settings), 1)
+    view.press(center(f.ui.layout.settings_buttons.dev), 1)
     check(f.overlay == "tavern" and f.tavern == f.dev_tavern, "view opens the dev pool")
     var d = f.tavern
     d.source = scripted([0, 0, 9999, 9999, 9999, 9999, 9999, 9999, 9999, 9999, 200])
@@ -591,6 +597,6 @@ func test_view():
         and states.has("confirm"), "every tavern screen drawn: %s" % [states])
     view.press(center(dev.layout.back), 1)
     view.press(center(dev.layout.back), 1)
-    check(f.overlay == "map", "tavern back returns to the map")
+    check(f.overlay == "home", "tavern back returns home")
     await process_frame
     view.free()
