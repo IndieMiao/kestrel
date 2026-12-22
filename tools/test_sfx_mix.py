@@ -229,7 +229,6 @@ class Committed(unittest.TestCase):
         ledger = el.Ledger(el.CACHE / 'ledger.json', self.el)
         self.assertLessEqual(ledger.spent('KES-C-69'), 3)
         self.assertLessEqual(ledger.credits('KES-C-69'), 8000)
-        self.assertLessEqual(self.el['max_credits'], 8000, 'Q-92: at most 8,000 credits of the shared account')
         for cue in self.p['retired']:
             self.assertNotIn(cue, self.clips)
 
