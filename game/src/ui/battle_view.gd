@@ -39,6 +39,9 @@ extends Node2D
 # Low effects mode draws no shake, particles, rings, flashes or other geometric decoration
 # (roar rings, the boss death rings, the shield ring, blast fills, fire flicker); warnings,
 # ranges, landing outlines and numbers stay.
+# KES-C-67 cover: the boss stage's rocks stand among the units (sorted by foot y), rise out
+# of a gold hint ring, and while a whole-field warning is up the shelter behind each rock it
+# keeps is cut out of the red like a safe circle (plain ground, mint wash, pulsing mint edge).
 # KES-C-48: the game opens on the home screen (home_at_start; tests that want a battle at once
 # turn it off), drawn with the same background, cards, slots and buttons; 设置 is a panel over
 # it. Music follows the screen (KES-C-49, sfx.music_scene): the stage or boss track in a
@@ -567,6 +570,20 @@ func warn_progress(w: Dictionary) -> float:
     var start := float(w.get("start_tick", int(w.end_tick) - flow.sim.ticks(flow.sim.bcfg.spawn_safe_sec)))
     return clampf((flow.sim.tick_count - start) / maxf(1.0, float(w.end_tick) - start), 0.0, 1.0)
 
+# Screen polygons a warning leaves unhurt: KES-C-31 safe circles and (KES-C-67) the shelter
+# behind each rock it keeps, cut to the field.
+func holes(w: Dictionary) -> Array:
+    var out: Array = []
+    for z in w.get("safe", []):
+        out.append(Shapes.ellipse(_cfg, z.center, z.radius, 48))
+    if w.has("covers"):
+        var field := Shapes.field(_cfg, flow.sim.size)
+        for c in w.covers:
+            var cut := Geometry2D.intersect_polygons(Shapes.shelter(_cfg, w.cover_from, c), field)
+            if not cut.is_empty():
+                out.append(cut[0])
+    return out
+
 # ---- frame ----
 
 func _draw():
@@ -623,6 +640,7 @@ func _layer_decals():
         _placeholder_decals()
     _draw_rivet_zones()
     _draw_boss_move()
+    _draw_cover_hints()
     _upgrade_ground()
 
 func _placeholder_decals():
@@ -679,10 +697,10 @@ func _layer_danger_fill():
             else:
                 grow = Shapes.scaled(poly, t)
             draw_colored_polygon(grow, Color(C_DANGER, 0.2))
-        for z in w.get("safe", []):
-            # KES-C-31 barrage: the safe circles are plain ground with a mint wash.
+        for hole in holes(w):
+            # KES-C-31 barrage: the safe circles (KES-C-67: the shelters behind rocks) are
+            # plain ground with a mint wash.
             # KES-C-37: plain ground is the background texture itself, re-drawn inside the hole.
-            var hole := Shapes.ellipse(_cfg, z.center, z.radius, 48)
             _ground_patch(hole)
             draw_colored_polygon(hole, Color(C_MINT, 0.22))
 
@@ -705,8 +723,9 @@ func _layer_warn_stripes():
         if w.shape == "spawn":
             continue
         var segs := Shapes.stripes(warn_poly(w), spacing)
-        if w.has("safe"):
-            segs = Shapes.cut(segs, w.safe.map(func(z): return Shapes.ellipse(_cfg, z.center, z.radius, 48)))
+        var hs := holes(w)
+        if not hs.is_empty():
+            segs = Shapes.cut(segs, hs)
         for seg in segs:
             draw_line(seg[0], seg[seg.size() - 1], Color(1, 0.18, 0.12, 0.8), width)
 
@@ -722,6 +741,9 @@ func _layer_units():
         list.append([m.p.y, "mob", m])
     for p in sim.pending:
         list.append([p.enemy.p.y, "ghost", p.enemy])
+    for c in sim.covers:
+        if c.state == "up":
+            list.append([c.p.y, "cover", c])
     if not sim.boss_death.is_empty():
         list.append([sim.boss_death.p.y, "corpse", sim.boss_death])
     list.sort_custom(func(a, b): return a[0] < b[0])
@@ -729,6 +751,7 @@ func _layer_units():
         match it[1]:
             "corpse": _draw_boss_death(it[2])
             "barrel": _draw_barrel(it[2])
+            "cover": _draw_cover(it[2])
             "hero": _draw_hero(it[2])
             "mob": _draw_mob(it[2], 1.0)
             "ghost": _draw_mob(it[2], 0.5 if mob_sprites.has(str(it[2].unit)) else 0.35)
@@ -751,6 +774,52 @@ func _draw_barrel(b: Dictionary):
     draw_rect(Rect2(f + Vector2(-15, -30), Vector2(30, 4)), Color("3b2414"))
     draw_rect(Rect2(f + Vector2(-15, -14), Vector2(30, 4)), Color("3b2414"))
     draw_colored_polygon(Shapes.regular(f + Vector2(0, -20), 7, 4, PI * 0.25), Color("e23b2e"))
+
+# KES-C-67: a rock about to rise: a gold ring on the spot that fills up through the hint and
+# a chevron bobbing over it (drawn in low effects mode too: it is a warning).
+func _draw_cover_hints():
+    var sim = flow.sim
+    var col := Color(str(flow.ui.boss.cover_hint_color))
+    for c in sim.covers:
+        if c.state != "hint":
+            continue
+        var k := clampf(float(sim.tick_count - int(c.start_tick)) / maxf(1.0, float(int(c.up_tick) - int(c.start_tick))), 0.0, 1.0)
+        var f := scr(c.p)
+        var ring := Shapes.ellipse(_cfg, c.p, float(c.radius), 40)
+        draw_colored_polygon(Shapes.scaled(ring, k), Color(col, 0.3))
+        draw_polyline(closed(ring), Color(C_INK, 0.6), 7, true)
+        draw_polyline(closed(ring), col, 3, true)
+        var top := f + Vector2(0, -float(c.radius) * sim.cfg.y_scale - 26 - 8 * sin(sim.tick_count * 0.25))
+        var arrow := PackedVector2Array([top + Vector2(-15, -12), top + Vector2(15, -12), top + Vector2(0, 6)])
+        draw_colored_polygon(arrow, C_INK)
+        draw_colored_polygon(Shapes.scaled(arrow, 0.62), col)
+
+# KES-C-67: a rock (program-drawn boulder on the art grid): shadow, dark outline, grey body
+# with a lit facet and a crack, rising out of the ground (from 30% height) for cover_rise_sec.
+func _draw_cover(c: Dictionary):
+    var sim = flow.sim
+    var f := scr(c.p)
+    var r := float(c.radius)
+    var h := r * 1.3
+    var rise := lerpf(0.3, 1.0, clampf(float(sim.tick_count - int(c.up_tick)) / maxf(1.0, sim.ticks(float(flow.ui.boss.cover_rise_sec))), 0.0, 1.0))
+    shadow(f, r * 0.95, Color(0, 0, 0, 0.35))
+    var g := float(art.scale)
+    var shape := func(pts: Array) -> PackedVector2Array:
+        var out := PackedVector2Array()
+        for q in pts:
+            out.append((f + Vector2(q.x * r, q.y * h * rise)).snapped(Vector2(g, g)))
+        return out
+    var body: PackedVector2Array = shape.call([Vector2(-0.95, 0.12), Vector2(-0.9, -0.5), Vector2(-0.5, -0.92), Vector2(0.05, -1.0),
+        Vector2(0.62, -0.82), Vector2(0.95, -0.38), Vector2(0.92, 0.1), Vector2(0.4, 0.26), Vector2(-0.5, 0.24)])
+    var lit: PackedVector2Array = shape.call([Vector2(-0.82, -0.48), Vector2(-0.46, -0.86), Vector2(0.04, -0.93), Vector2(0.4, -0.72),
+        Vector2(0.05, -0.5), Vector2(-0.45, -0.32)])
+    var dark: PackedVector2Array = shape.call([Vector2(0.4, -0.72), Vector2(0.88, -0.36), Vector2(0.86, 0.08), Vector2(0.38, 0.2),
+        Vector2(0.3, -0.25)])
+    draw_polyline(closed(body), C_INK, 6)
+    draw_colored_polygon(body, Color(str(flow.ui.boss.cover_color)))
+    draw_colored_polygon(dark, Color(str(flow.ui.boss.cover_dark)))
+    draw_colored_polygon(lit, Color(str(flow.ui.boss.cover_lit)))
+    draw_polyline(shape.call([Vector2(-0.2, -0.62), Vector2(-0.05, -0.38), Vector2(-0.18, -0.12)]), C_INK, 3)
 
 # KES-C-51: where the boss is about to walk (under the red warnings, never red): a dashed
 # route with chevrons to a ring at the spot; through the hint the ring fills up, then it
@@ -1377,8 +1446,9 @@ func _layer_warn_outline():
                 continue
             fx_restriped += 1
             var segs := Shapes.stripes(poly, float(flow.ui.fx.stripe_spacing))
-            if w.has("safe"):
-                segs = Shapes.cut(segs, w.safe.map(func(z): return Shapes.ellipse(_cfg, z.center, z.radius, 48)))
+            var hs := holes(w)
+            if not hs.is_empty():
+                segs = Shapes.cut(segs, hs)
             for seg in segs:
                 draw_line(seg[0], seg[seg.size() - 1], Color(1, 0.18, 0.12, 0.6), float(flow.ui.fx.stripe_width))
     for w in flow.sim.warnings():
@@ -1396,9 +1466,9 @@ func _layer_warn_outline():
         # KES-C-37: a dark under-stroke keeps the red edge readable over bright effects.
         draw_polyline(closed(warn_poly(w)), Color(C_INK, 0.75), 7, true)
         draw_polyline(closed(warn_poly(w)), Color(1, 0.2, 0.15, 0.95), 3, true)
-        for z in w.get("safe", []):
+        for hole in holes(w):
             var pulse := 0.6 + 0.4 * sin(flow.sim.tick_count * 0.3)
-            draw_polyline(closed(Shapes.ellipse(_cfg, z.center, z.radius, 48)), Color(C_MINT, pulse), 5, true)
+            draw_polyline(closed(hole), Color(C_MINT, pulse), 5, true)
         if w.get("volley", false):
             # Charged volley: second, inner outline so it reads apart from a normal shot.
             draw_polyline(closed(Shapes.scaled(warn_poly(w), 0.86)), Color(1, 0.85, 0.3, 0.95), 3, true)

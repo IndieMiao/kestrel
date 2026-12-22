@@ -61,6 +61,19 @@ extends "res://src/battle/squad_sim.gd"
 # A roar or frost pauses the walk. Field spawn spots within move.clear of the route are left
 # out so the boss never walks through the rank and file.
 #
+# KES-C-67 cover (kit.cover): the field boss's whole-field warnings (barrage, the rivet trial's
+# time-out) can be hidden from behind rocks. count rocks rise at random spots (their own random
+# stream, seeded per run like the loot) ring[0]..ring[1] from the boss on the squad's side of
+# it, inside area, never on a hero, the rally point, the boss's route, an enemy, a barrel or a
+# rivet: hint_sec of "cover_warn" hint, then "cover_up". A whole-field warning locks the boss's
+# spot and the rocks standing when it starts; a hero whose foot is in a rock or behind it (past
+# the rock's centre on the line from the boss, at most shadow, in a strip widening by widen)
+# is spared. When a whole-field attack lands the rocks crumble ("cover_break") and a new set
+# is placed respawn_sec later; with on_arrive a new set also replaces the old one each time the
+# walking boss reaches its next spot (KES-C-51), so the rocks stay around it. The boss holds a
+# barrage until a set is standing. A phase may override cover settings (phases[i].cover, e.g.
+# fewer rocks). Rocks do not block walking or any other hit.
+#
 # KES-C-39 per-stage tuning: field.scale {hp, hit} multiplies the HP and the hits of the
 # stage's field enemies (boss summons included, the boss itself not: its HP is field.boss.hp
 # and its skills come from its kit); stage "pay" {kill, wave, win, xp} overrides the
@@ -166,6 +179,10 @@ var boss_dead := false
 var kit := {}                # KES-C-31 boss kit of the field boss (empty: plain unit rules)
 var boss_death := {}         # death show {p, unit, start_tick, end_tick} once the kit boss falls
 var boss_path: Array = []    # KES-C-51 Vector2 points the kit boss walks between (empty: it stands)
+var covers: Array = []       # KES-C-67 rocks: {id, p, radius, state ("hint" / "up"), start_tick, up_tick}
+var cover_next := -1         # tick to place the next set of rocks (-1: none due)
+var _cover_rng := RandomNumberGenerator.new()
+var _cover_id := 0
 var goal_tick := -1          # tick the stage goal was met (the fight time; the show runs after)
 var up := {}                 # KES-C-32 run upgrades state (Upgrades.reset)
 var _cfg_base := {}          # follow config before upgrades changed radius or speed
@@ -250,6 +267,10 @@ func reset():
             field_slots = field_slots.filter(func(q): return path_dist(q) >= float(kit.move.clear))
         else:
             boss_path = []
+    covers = []
+    cover_next = -1
+    _cover_id = 0
+    _cover_rng.seed = hash("%d/%s/cover" % [int(opts.get("seed", 0)), str(stage.get("id", ""))])
     _setup_pace()
     for i in range(field.get("milestones", []).size()):
         # Field mode: wave i is the i-th kill milestone (no timed spawn of its own).
@@ -603,6 +624,7 @@ func step():
 func _spawn():
     if not field.is_empty():
         _spawn_field()
+        _cover_tick()
     for p in pending.duplicate():
         if tick_count >= p.activate_tick:
             pending.erase(p)
@@ -643,6 +665,8 @@ func _spawn_field():
                     "move": null, "leg": 0, "since_move": 0}, true)
             mobs.append(m)
             emit("spawn", {"target": m.id, "unit": m.unit, "wave": -1, "pos": m.p, "boss": true})
+            if cover_on():
+                _cover_place()      # KES-C-67: before the rank and file, which keep off the rocks
         for k in range(int(field.initial)):
             if not _field_one():
                 break
@@ -671,6 +695,8 @@ func _field_one() -> bool:
         var p: Vector2 = field_slots[i]
         if p.distance_to(center) < float(rules.clear_radius) or _near_hero(p, float(bcfg.spawn_safe_dist)):
             continue
+        if covers.any(func(c): return p.distance_to(c.p) < float(c.radius) + float(kit.cover.clear)):
+            continue    # KES-C-67: not on a rock
         var taken := false
         for m in mobs:
             if m.p.distance_to(p) < float(rules.slot_gap):
@@ -842,7 +868,9 @@ func _advance_trial(m: Dictionary, u: Dictionary):
     var tr: Dictionary = m.trial
     if tr.fail != null:
         if tick_count >= tr.fail.end_tick:
-            _resolve(m, tr.fail, living())     # the whole field: every living hero
+            # The whole field: every living hero (KES-C-67: but those behind cover).
+            _resolve(m, tr.fail, living().filter(func(h): return in_danger(tr.fail, h.p)))
+            _cover_crumble(tr.fail)
             m.tell = null
             m.trial = null
             m.cd = _rest_ticks(m)
@@ -865,6 +893,7 @@ func _advance_trial(m: Dictionary, u: Dictionary):
     elif tick_count >= tr.end_tick:
         tr.fail = {"attack_id": tr.id + ":fail", "shape": "field", "start_tick": tick_count,
             "end_tick": tick_count + ticks(t.fail_tell), "damage": _scaled(m, t.fail_hit), "trial": true}
+        tr.fail.merge(_cover_lock(m))
         _set_tell(m, tr.fail)
 
 # ---- KES-C-31 boss kit: skill rotation, phases, death show ----
@@ -907,6 +936,11 @@ func _boss_think(m: Dictionary):
         return
     var rot: Array = _phase(m).rotation
     var sid := str(rot[int(m.rot) % rot.size()])
+    if sid == "barrage" and cover_on() and not covers_ready():
+        # KES-C-67: a barrage waits for a standing set of rocks (placed now if none is due).
+        if cover_next < 0 and covers.is_empty():
+            _cover_place()
+        return
     m.rot += 1
     m.since_move += 1
     if sid == "trial":
@@ -926,11 +960,12 @@ func _boss_think(m: Dictionary):
                 parts.append({"shape": "circle", "center": x.p, "radius": float(sk.radius)})
             tell.merge({"shape": "multi", "parts": parts})
         "barrage":
-            var sets: Array = sk.safe_sets
+            var sets: Array = sk.get("safe_sets", [])
             var safe: Array = []
-            for q in sets[n % sets.size()]:
+            for q in (sets[n % sets.size()] if not sets.is_empty() else []):
                 safe.append({"center": pair(q), "radius": float(sk.safe_radius)})
             tell.merge({"shape": "field", "safe": safe})
+            tell.merge(_cover_lock(m))
         "sweep":
             var dir: Vector2 = m.facing
             var count := int(sk.lines)
@@ -963,6 +998,8 @@ func _boss_walk(m: Dictionary):
         m.p = to
         m.move = null
         emit("boss_arrive", {"target": m.id, "unit": m.unit, "pos": to})
+        if cover_on() and bool(kit.cover.get("on_arrive", false)):
+            _cover_refresh()
 
 # Distance from p to the boss route (closed loop through boss_path).
 func path_dist(p: Vector2) -> float:
@@ -970,6 +1007,141 @@ func path_dist(p: Vector2) -> float:
     for i in range(boss_path.size()):
         best = minf(best, _seg_dist(p, boss_path[i], boss_path[(i + 1) % boss_path.size()]))
     return best
+
+# ---- KES-C-67 cover against whole-field attacks ----
+
+func cover_on() -> bool:
+    return not kit.is_empty() and kit.has("cover")
+
+# Cover settings: the kit's, with the current phase's overrides on top.
+func cover_cfg() -> Dictionary:
+    var c: Dictionary = kit.cover.duplicate(true)
+    var m = find_mob(boss_id)
+    if m != null and m.has("phase"):
+        c.merge(_phase(m).get("cover", {}), true)
+    return c
+
+# A set is standing: at least one rock, none still rising.
+func covers_ready() -> bool:
+    return not covers.is_empty() and covers.all(func(c): return c.state == "up")
+
+func covers_up() -> Array:
+    return covers.filter(func(c): return c.state == "up")
+
+# True when foot p is in rock c or in its shelter seen from the boss spot b: behind the rock's
+# centre (along the line from b through it) by at most c.far - |b - rock|, and off that line by
+# at most the rock's radius plus c.widen per unit behind the centre (a widening strip).
+static func covered(b: Vector2, c: Dictionary, p: Vector2) -> bool:
+    var o: Vector2 = c.center
+    var r := float(c.radius)
+    if p.distance_to(o) <= r + 0.001:
+        return true
+    var d := b.distance_to(o)
+    if d < 0.001:
+        return false
+    var u := (o - b) / d
+    var along := (p - b).dot(u)
+    if along < d or along > float(c.far) + 0.001:
+        return false
+    return absf((p - b).cross(u)) <= r + float(c.widen) * (along - d) + 0.001
+
+# What a whole-field warning keeps: the boss spot and the standing rocks (fixed for the warning).
+func _cover_lock(m: Dictionary) -> Dictionary:
+    if not cover_on() or m.id != boss_id:
+        return {}
+    var shadow := float(cover_cfg().shadow)
+    var widen := float(cover_cfg().widen)
+    return {"cover_from": m.p, "covers": covers_up().map(func(c): return {"id": c.id, "center": c.p,
+        "radius": float(c.radius), "far": m.p.distance_to(c.p) + shadow, "widen": widen})}
+
+func _cover_tick():
+    if not cover_on():
+        return
+    for c in covers:
+        if c.state == "hint" and tick_count >= int(c.up_tick):
+            c.state = "up"
+            emit("cover_up", {"cover": c.id, "pos": c.p, "radius": float(c.radius)})
+    if cover_next >= 0 and tick_count >= cover_next and boss_death.is_empty():
+        cover_next = -1
+        _cover_place()
+
+# A whole-field attack with rocks locked in has landed: every rock crumbles, the next set
+# comes respawn_sec later.
+func _cover_crumble(tell: Dictionary):
+    if tell.get("covers", []).is_empty():
+        return
+    for c in covers:
+        emit("cover_break", {"cover": c.id, "pos": c.p, "radius": float(c.radius), "state": c.state})
+    covers.clear()
+    cover_next = tick_count + ticks(float(cover_cfg().respawn_sec))
+
+# The boss has walked to a new spot: the rocks (standing or rising) crumble and a new set is
+# placed around it at once, behind its hint.
+func _cover_refresh():
+    for c in covers:
+        emit("cover_break", {"cover": c.id, "pos": c.p, "radius": float(c.radius), "state": c.state})
+    covers.clear()
+    cover_next = -1
+    _cover_place()
+
+# A new set of count rocks at random spots (fewer when the field is too crowded), each behind
+# hint_sec of warning. Spots: ring[0]..ring[1] from the boss, within spread_deg of the line from
+# the boss to the rally point (between the boss and the squad; when tries spots there are not
+# enough, any side for tries more), inside area, at least gap apart,
+# with the rally point able to stand hide_depth behind the rock (inside center_margin),
+# clear (plus the rock's radius) of every hero foot, the rally point, enemies (the boss's
+# body and route included), barrels and rivets.
+func _cover_place():
+    var b = find_mob(boss_id)
+    if b == null:
+        return
+    var cc := cover_cfg()
+    var r := float(cc.radius)
+    var clear := float(cc.clear)
+    var area: Array = cc.area
+    var keep: Array = []      # [point, radius] to stay clear of
+    for h in heroes:
+        keep.append([h.p, clear])
+    keep.append([center, clear])
+    for m in mobs:
+        keep.append([m.p, clear])
+    for p in pending:
+        keep.append([p.enemy.p, clear])
+    for x in barrels:
+        if not x.done:
+            keep.append([x.p, clear])
+    var t: Dictionary = unit(b).get("trial", {})
+    for q in t.get("rivets", []):
+        keep.append([pair(q), clear + float(t.rivet_radius)])
+    var face: float = (center - b.p).angle() if center != b.p else PI * 0.5   # toward the squad
+    var placed: Array = []
+    for k in range(int(cc.tries) * 2):
+        if placed.size() >= int(cc.count):
+            break
+        # The squad's side first; when that is too crowded, any side for the rest of the tries.
+        var spread := float(cc.spread_deg) if k < int(cc.tries) else 180.0
+        var d := _cover_rng.randf_range(float(cc.ring[0]), float(cc.ring[1]))
+        var a: float = face + deg_to_rad(_cover_rng.randf_range(-spread, spread))
+        var p: Vector2 = b.p + Vector2.RIGHT.rotated(a) * d
+        if p.x < float(area[0]) or p.y < float(area[1]) or p.x > float(area[2]) or p.y > float(area[3]):
+            continue
+        if not boss_path.is_empty() and path_dist(p) < r + clear:
+            continue
+        if keep.any(func(e): return p.distance_to(e[0]) < r + float(e[1])):
+            continue
+        if placed.any(func(q): return p.distance_to(q) < float(cc.gap)):
+            continue
+        var hide: Vector2 = p + (p - b.p).normalized() * (r + float(cc.hide_depth))
+        if Ground.clamp_goal(cfg, hide) != hide:
+            continue        # the rally point could not stand in the shelter
+        placed.append(p)
+    var hint := ticks(float(cc.hint_sec))
+    for p in placed:
+        _cover_id += 1
+        var c := {"id": _cover_id, "p": p, "radius": r, "state": "hint", "start_tick": tick_count,
+            "up_tick": tick_count + hint}
+        covers.append(c)
+        emit("cover_warn", {"cover": c.id, "pos": p, "radius": r, "end_tick": c.up_tick})
 
 # True when ground point p is inside the warned area.
 static func in_danger(w: Dictionary, p: Vector2) -> bool:
@@ -981,6 +1153,9 @@ static func in_danger(w: Dictionary, p: Vector2) -> bool:
         "field":
             for z in w.get("safe", []):
                 if p.distance_to(z.center) <= float(z.radius):
+                    return false
+            for c in w.get("covers", []):
+                if covered(w.cover_from, c, p):
                     return false
             return true
         "multi":
@@ -1009,6 +1184,7 @@ func _boss_resolve(m: Dictionary):
             var x := _make_enemy(str(sk.unit), c, -1)
             mobs.append(x)
             emit("spawn", {"target": x.id, "unit": x.unit, "wave": -1, "pos": x.p, "summoned": true})
+    _cover_crumble(tell)
     if sid == "aftershock":
         return      # the rest already runs from the slam it follows
     m.cd = _rest_ticks(m)

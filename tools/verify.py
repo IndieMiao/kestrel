@@ -284,6 +284,24 @@ class Validation(unittest.TestCase):
                 self.assertLess((sw['width']/2+90)/hero_speed,sw['tell'],'sweep: step aside in time')
                 br=ks['barrage']
                 slot_r=max((o['offset'][0]**2+o['offset'][1]**2)**.5 for o in f['slots'])
+                if 'cover' in kit:
+                    # KES-C-67: rocks instead of safe circles. Every phase keeps at least two rocks,
+                    # spaced apart, near the boss (inside its reach) but off its body; the shelter
+                    # behind a rock holds the whole squad halfway down; a new set is announced and
+                    # rises soon (the boss holds its barrage until it stands).
+                    cv=dict(kit['cover'],**x.get('cover',{}))
+                    self.assertGreaterEqual(cv['count'],2,'phase %d: two or more rocks'%i)
+                    self.assertTrue(cv['radius']>0 and cv['shadow']>0 and cv['clear']>0 and cv['tries']>=cv['count']*10)
+                    self.assertTrue(cv['radius']+60<=cv['ring'][0]<cv['ring'][1]<=kit['reach'],'rocks near the boss, off its body')
+                    self.assertGreaterEqual(cv['gap'],2*cv['radius']+60,'rocks spaced apart')
+                    ax0,ay0,ax1,ay1=cv['area']
+                    self.assertTrue(0<ax0<ax1<f['world_size'][0] and 0<ay0<ay1<f['world_size'][1])
+                    self.assertTrue(0<=cv['widen']<1 and 0<cv['spread_deg']<=180 and cv['hide_depth']>0 and isinstance(cv['on_arrive'],bool))
+                    half=cv['radius']+cv['widen']*cv['shadow']/2
+                    self.assertGreater(half,slot_r+f['slot_settle'],'halfway down, a shelter holds the whole squad')
+                    self.assertTrue(0.6<=cv['hint_sec']<=2 and 0<cv['respawn_sec']<=3,'rocks are announced, then rise soon')
+                    self.assertNotIn('safe_sets',br,'one kind of shelter per kit')
+                    continue
                 self.assertGreater(br['safe_radius'],slot_r+f['slot_settle'],'a safe circle holds the whole squad')
                 for spots in br['safe_sets']:
                     self.assertTrue(spots)

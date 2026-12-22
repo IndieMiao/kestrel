@@ -10,7 +10,7 @@
  "hit_merge_sec":0.08,
  "events":{"damage":"hit","team_damage":"hurt","sunder":"shield_break","rivet_break":"shield_break","wave_start":"wave_start",
   "choice_offer":"levelup_offer","level_up":"levelup_offer","evolve":"evolve",
-  "boss_slam":"boss_slam","boss_aftershock":"boss_slam","boss_sweep":"boss_slam","boss_summon":"boss_summon","boss_barrage":"boss_barrage","boss_phase":"boss_phase","boss_death":"boss_death"},
+  "boss_slam":"boss_slam","boss_aftershock":"boss_slam","boss_sweep":"boss_slam","boss_summon":"boss_summon","boss_barrage":"boss_barrage","boss_phase":"boss_phase","boss_death":"boss_death","cover_warn":"levelup_pick"},
  "unit_events":{"ogre":{"warn":"boss_windup","trial_start":"boss_phase","stun":"boss_stun","kill":"boss_death"}},
  "ui":{"click":"ui_click","choice":"levelup_pick","gold":"coin","draw":"gacha_draw","draw_rare":"gacha_rare"},
  "rare_tiers":["SSR","UR"],
