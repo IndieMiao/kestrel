@@ -1034,6 +1034,30 @@ class Validation(unittest.TestCase):
         self.assertTrue(n['outline_px']%a['scale']==0 and 0<n['fade_from']<1 and n['hop_sec']+n['rebound_sec']<ui['fx']['number_sec'])
         for c in n['colors'].values():
             self.assertIn(c.lower(),pal)
+    def test_transitions(self):
+        # KES-C-70 pixel screen transitions: data/transitions.json (view only). One kind per
+        # change of screen, each its own pattern; short (no phase drags, presses are dropped
+        # only during cover + hold); low effects mode shortens or turns them off; whole art
+        # pixels; kestrel32 colours.
+        m=read('transitions'); a=read('pixel_art')
+        self.assertEqual(m['schema'],1)
+        pal={c.lstrip('#').lower() for c in json.loads((base/'art'/'pixelart.json').read_text(encoding='utf-8'))['palette']['colors']}
+        self.assertIsInstance(m['on'],bool)
+        self.assertTrue(0<=m['low_fx_scale']<1,'low effects mode shortens (or with 0 turns off) every transition')
+        self.assertTrue(isinstance(m['cell'],int) and m['cell']%a['scale']==0 and 24<=m['cell']<=96,'blocks are whole art pixels')
+        self.assertTrue(0<m['spread']<=1)
+        self.assertIn(m['ink'].lower(),pal)
+        k=m['kinds']
+        self.assertEqual(set(k),{'battle_in','stage_start','result_in','home_in'})
+        self.assertEqual(len({v['pattern'] for v in k.values()}),len(k),'each transition has its own pattern')
+        for name,v in k.items():
+            self.assertIn(v['pattern'],['diamond','dither','stairs','rain'],name)
+            self.assertIn(v['edge'].lower(),pal,name)
+            self.assertTrue(0<v.get('spread',m['spread'])<=1,name)
+            for ph in ['cover_sec','hold_sec','reveal_sec']:
+                self.assertTrue(0<v[ph]<=0.3,'%s %s is short'%(name,ph))
+            self.assertLessEqual(v['cover_sec']+v['hold_sec'],0.3,'%s drops presses at most 0.3 s'%name)
+            self.assertLessEqual(v['cover_sec']+v['hold_sec']+v['reveal_sec'],0.5,'%s is over within half a second'%name)
     def test_upgrades(self):
         # KES-C-32 in-run upgrades: pool size, levels, evolved forms, texts, offer and panel layout.
         import re

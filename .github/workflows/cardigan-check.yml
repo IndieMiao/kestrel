@@ -136,6 +136,7 @@ jobs:
           godot_run 'C60_GEAR failures=0' --headless --path game --script res://tests/c60_gear.gd
           godot_run 'C61_STARS failures=0' --headless --path game --script res://tests/c61_stars.gd
           godot_run 'C62_HERO_PAGE failures=0' --headless --path game --script res://tests/c62_hero_page.gd
+          godot_run 'C70_TRANSITION failures=0' --headless --path game --script res://tests/c70_transition.gd
           godot_run 'C71_BESTIARY failures=0' --headless --path game --script res://tests/c71_bestiary.gd
           godot_run 'C52_UI failures=0' --headless --path game --script res://tests/c52_ui.gd
           godot_run 'C57_TEXT_FIT failures=0' --headless --path game --script res://tests/c57_text_fit.gd

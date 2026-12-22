@@ -39,6 +39,7 @@ def profile(**over):
     p['animator'] = {'default': 'text'}         # text path by default; skeleton tests opt in
     p['http']['retry_wait_s'] = 0
     p['poll']['interval_s'] = 0
+    p['run_card'] = 'KES-C-76'                  # main sets it from --card
     p.update(over)
     return p
 
@@ -71,8 +72,10 @@ class FakePixelLab:
     Skeleton written motion drifts the whole body by k px per frame; sent keypoints move the body by their
     ankle offset from the first frame, so pinned keypoints come back without drift."""
 
-    def __init__(self, p, offset=(5, -3), fail=None, job_fail_once=(), blank_once=(), jitter=(), usage_gen=3, spec=None):
+    def __init__(self, p, offset=(5, -3), fail=None, job_fail_once=(), blank_once=(), jitter=(), usage_gen=3, spec=None,
+                 credit=4.76):
         self.spec = spec
+        self.credit = credit                  # GET /balance credits.usd (constant: the session counts its own spending)
         self.log = []
         self.lock = threading.RLock()
         self.jobs = {}
@@ -104,7 +107,7 @@ class FakePixelLab:
                 return 503, ('upstream busy; echo Bearer ' + KEY).encode()
         req = json.loads(body) if body else {}
         if path == '/balance':
-            return 200, json.dumps({'credits': {'usd': 4.76}, 'subscription': {'status': 'none', 'generations': 0}}).encode()
+            return 200, json.dumps({'credits': {'usd': self.credit}, 'subscription': {'status': 'none', 'generations': 0}}).encode()
         if path == '/create-image-pixen':
             png = frame_png('idle', 'S', 0)
             self.by_hash[pixellab.sha(png)] = 'S'
@@ -223,8 +226,9 @@ class Profile(unittest.TestCase):
         self.assertEqual(set(p['direction_words']), set(p['directions']))
         self.assertEqual(sorted(p['heroes']), sorted(assets.HEROES))
         self.assertEqual(p['image_size'], [80, 80])                 # memory rule 2: 80 generated, padded to 96
-        self.assertLessEqual(p['budget_usd'], p['owner_cap_usd'])
-        self.assertLessEqual(p['owner_cap_usd'], 10)                 # C-15#3
+        for gone in ('budget_usd', 'owner_cap_usd'):                 # KES-C-76: the account is the limit
+            self.assertNotIn(gone, p)
+        self.assertTrue(0 < p['stop_margin_usd'] < 1)
         self.assertNotIn('key_env', p)                               # memory rule 5: no plain env var
         self.assertEqual(set(p['typical_usd']), set(p['ceiling_generations']))
         self.assertTrue(set(p['frame_align']['actions']) <= set(assets.CONTRACT['checks']['foot']['actions']))
@@ -255,8 +259,9 @@ class Profile(unittest.TestCase):
             code = pixellab.main(['--out', str(out / 'w'), '--cache', str(out / 'c'), 'plan'], transport=boom, environ={})
         self.assertEqual(code, 0)
         plan = json.loads(buf.getvalue())
-        self.assertEqual((plan['provider_requests'], plan['first_pass_calls'], plan['fits_budget']), (0, 4 * (42 + 8), True))   # idle: estimate + skeleton per direction
-        self.assertLess(plan['expected_usd_with_retries'], plan['stop_at_usd'])
+        self.assertEqual((plan['provider_requests'], plan['first_pass_calls']), (0, 4 * (42 + 8)))   # idle: estimate + skeleton per direction
+        self.assertNotIn('fits_budget', plan)                       # no card cap; the balance is read at --live
+        self.assertEqual(plan['spend_limit'], pixellab.SPEND_LIMIT)
         self.assertEqual([c['step'] for c in plan['calls'][:4]], ['base', 'rotations', 'skeleton_estimate', 'animate'])
         self.assertEqual((plan['calls'][3]['action'], plan['calls'][3]['dir'], plan['calls'][3]['seed'],
                           plan['calls'][3]['model']), ('idle', 'S', 1103, 'animate-with-skeleton-v3'))
@@ -431,11 +436,14 @@ class Live(unittest.TestCase):
         fake = FakePixelLab(p, jitter={('run', 'N'), ('attack', 'S')})
         res = self.live(fake, p, only=None)
         self.assertEqual((res['status'], res['validate_ok'], res['errors'], res['content_retries']), ('done', True, 0, {}))
-        self.assertEqual(res['balance_before']['credits_usd'], 4.76)
+        self.assertEqual((res['balance_before']['credits_usd'], res['account_usd']), (4.76, 4.76))
         ok = [e for e in self.ledger()['entries'] if e['status'] == 'ok']
         self.assertEqual(len(ok), 42)
         self.assertEqual([e['model'] for e in ok[:2]], ['create-image-pixen', 'generate-8-rotations-v3'])
-        self.assertEqual(self.ledger()['card'], 'KES-C-22')
+        self.assertNotIn('card', self.ledger())                         # a new ledger: every entry names its card
+        self.assertEqual({e['card'] for e in self.ledger()['entries']}, {'KES-C-76'})
+        self.assertEqual(self.ledger()['spent_by_card'], {'KES-C-76': self.ledger()['spent_usd']})
+        self.assertAlmostEqual(res['spent_usd_run'], self.ledger()['spent_usd'], places=6)
         for e in ok:
             self.assertIsInstance(e['seed'], int)
             self.assertEqual(len(e['request_sha256']), 64)
@@ -574,25 +582,53 @@ class Live(unittest.TestCase):
         self.assertTrue(v['warnings'] and {w['code'] for w in v['warnings']} == {'shield_side'})
         self.assertFalse(v['ok'])                     # a partial run is not the full contract
 
-    def test_budget_stop(self):
-        p = profile(budget_usd=0.1, stop_margin_usd=0.03, concurrency=1)   # stops when spent+ceiling > 0.07
-        fake = FakePixelLab(p)
+    def test_low_credit_stops_before_the_call(self):
+        p = profile(stop_margin_usd=0.03, concurrency=1)     # 0.1 on the account: stops when spent+ceiling > 0.07
+        fake = FakePixelLab(p, credit=0.1)
         res = self.live(fake, p)
         self.assertEqual(res['status'], 'budget_stop')
         e = self.ledger()['entries']
         self.assertEqual([x['status'] for x in e], ['ok', 'ok', 'budget_stop'])
-        self.assertIn('stopped before the call', e[-1]['error'])
+        self.assertEqual((e[-1]['card'], e[-1]['cost_usd']), ('KES-C-76', 0))
+        for text in (e[-1]['error'], res['error']):         # pixen 0.01 + rotations 0.024 spent; text-v3 ceiling 0.048
+            self.assertIn('额度不足', text)
+            self.assertIn('PixelLab 剩余 $0.0360', text)
+            self.assertIn('本次所需 $0.0480（animate-with-text-v3 上限）', text)
+            self.assertIn('不充值、不改订阅', text)
         self.assertEqual(len(self.posts(fake)), 2)
         self.assertEqual(pixellab.report(p, self.out, self.led)['heroes']['bruno']['budget_stops'], 1)
 
-    def test_parallel_reservations_hold_the_budget(self):
+    def test_parallel_reservations_hold_the_account(self):
         p = profile(stop_margin_usd=0)
-        p['budget_usd'] = 0.01 + 0.024 + 2 * p['ceiling_generations']['animate-with-text-v3'] * p['usd_per_generation']
-        res = self.live(FakePixelLab(p), p)
+        credit = 0.01 + 0.024 + 2 * p['ceiling_generations']['animate-with-text-v3'] * p['usd_per_generation']
+        res = self.live(FakePixelLab(p, credit=credit), p)
         self.assertEqual(res['status'], 'budget_stop')
         ok = [x for x in self.ledger()['entries'] if x['status'] == 'ok' and x['step'] == 'animate']
         self.assertLessEqual(len(ok), 2)
-        self.assertLessEqual(self.ledger()['spent_usd'], p['budget_usd'])
+        self.assertLessEqual(self.ledger()['spent_usd'], credit)
+
+    def test_unreadable_balance_spends_nothing(self):
+        fake = FakePixelLab(profile(), fail={'/balance': 99})
+        res = self.live(fake)
+        self.assertEqual((res['status'], res['account_usd'], self.posts(fake)), ('budget_stop', None, []))
+        self.assertIn('额度不足', res['error'])
+        self.assertIn('读不到', res['error'])
+
+    def test_old_ledger_kept_and_reported_by_card(self):
+        p = profile()
+        self.led.parent.mkdir(parents=True)
+        old = {'schema': 2, 'provider': 'pixellab', 'card': 'KES-C-22', 'budget_usd': 4.76, 'owner_cap_usd': 10,
+               'stop_margin_usd': 0.25, 'entries': [{'id': 'bruno-0001', 'hero': 'bruno', 'status': 'ok', 'model': 'x',
+                                                     'cost_usd': 1.25}]}
+        self.led.write_text(json.dumps(old))
+        self.live(FakePixelLab(p), p, only={'idle.S'})
+        led = self.ledger()
+        self.assertEqual(led['entries'][0], old['entries'][0])
+        self.assertEqual((led['card'], led['owner_cap_usd']), ('KES-C-22', 10), 'the old round header stays')
+        new = round(led['spent_usd'] - 1.25, 6)
+        self.assertGreater(new, 0)
+        self.assertEqual(led['spent_by_card'], {'KES-C-22': 1.25, 'KES-C-76': new})
+        self.assertEqual(pixellab.report(p, self.out, self.led)['spent_by_card'], led['spent_by_card'])
 
     def test_api_drift_stops_before_spending(self):
         spec = {'info': {}, 'components': {'schemas': {}}, 'paths': {}}
@@ -616,10 +652,21 @@ class Live(unittest.TestCase):
     def test_cli_live_refused_without_key_file(self):
         fake = FakePixelLab(profile())
         with contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit) as e:
-            pixellab.main(['--out', str(self.out), '--cache', str(self.led.parent), 'run', '--hero', 'bruno', '--live'],
-                          transport=fake, environ={'PIXELLAB_API_KEY': KEY}, home=Path(self.tmp.name) / 'empty')
+            pixellab.main(['--out', str(self.out), '--cache', str(self.led.parent), '--card', 'KES-C-76', 'run', '--hero',
+                           'bruno', '--live'], transport=fake, environ={'PIXELLAB_API_KEY': KEY},
+                          home=Path(self.tmp.name) / 'empty')
         self.assertEqual(e.exception.code, 2)
         self.assertIn('缺密钥', err.getvalue())
+        self.assertEqual(fake.log, [])
+
+    def test_cli_live_needs_a_card(self):
+        fake = FakePixelLab(profile())
+        for extra in ([], ['--card', 'C-76']):
+            with contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit) as e:
+                pixellab.main(['--out', str(self.out), '--cache', str(self.led.parent)] + extra +
+                              ['run', '--hero', 'bruno', '--live'], transport=fake, environ={})
+            self.assertEqual(e.exception.code, 2)
+            self.assertIn('--card KES-C-<n>', err.getvalue())
         self.assertEqual(fake.log, [])
 
     def test_skeleton_animator_rows(self):
@@ -726,7 +773,7 @@ class Committed(unittest.TestCase):
         res = pixellab.verify(heroes)
         self.assertEqual(res['problems'], [])
         led = json.loads((self.ROOT / 'ledger.json').read_text())
-        self.assertLessEqual(led['spent_usd'], pixellab.load_profile()['owner_cap_usd'])
+        self.assertLessEqual(led['spent_usd'], led['owner_cap_usd'])     # the KES-C-22 round's C-15#3 cap, kept
         self.assertAlmostEqual(led['spent_usd'], sum(e.get('cost_usd') or 0 for e in led['entries']), places=6)
         for e in led['entries']:
             self.assertNotIn('Authorization', json.dumps(e))

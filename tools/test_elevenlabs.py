@@ -1,5 +1,5 @@
-"""Offline tests for tools/elevenlabs.py (KES-C-38; music loops and per-card rounds KES-C-49). Fake transport, decoder
-and Godot saver: no network, no key, no cost.
+"""Offline tests for tools/elevenlabs.py (KES-C-38; music loops KES-C-49; account limit instead of per-card caps
+KES-C-76). Fake transport, decoder and Godot saver: no network, no key, no cost.
   python3 tools/test_elevenlabs.py
 """
 import copy
@@ -76,6 +76,7 @@ def profile(**over):
     p['music'] = {'battle_bgm': {'sec': 10, 'loop': True, 'text': 'test loop'}}
     p['retired'] = {}
     p['takes'] = 2
+    p['run_card'] = 'KES-C-76'
     p.update(over)
     return p
 
@@ -112,10 +113,10 @@ class Offline(Base):
         out = el.plan(p)
         self.assertEqual(out['provider_requests'], 0)
         self.assertEqual(out['cues'], len(p['cues']) + len(p['music']))
-        self.assertTrue(out['budget_ok'])
+        self.assertNotIn('budget_ok', out)            # KES-C-76: no card cap; the limit is the account at --live
+        self.assertIn('account_reserve_credits', out['spend_limit'])
         out = el.plan(profile())
         self.assertAlmostEqual(out['usd_per_credit'], 5 / 30000)
-        self.assertTrue(out['budget_ok'])
         self.assertEqual(out['ceiling_credits_min'], 50 + 120 + 500)   # hit (min 50), victory (3 s x 40), 10 s music (3000/min)
 
     def test_live_refuses_without_a_price(self):
@@ -124,6 +125,20 @@ class Offline(Base):
         with self.assertRaises(SystemExit):
             self.run_live(p, fake)
         self.assertEqual(fake.calls, [])
+
+    def test_live_and_ledger_writes_need_a_card(self):
+        fake = Fake()
+        for card in (None, 'C-76', 'KES-Q-1'):
+            with self.assertRaises(SystemExit) as cm:
+                self.run_live(profile(run_card=card), fake)
+            self.assertIn('--card', str(cm.exception))
+        self.assertEqual(fake.calls, [])
+        for write in (lambda: el.adjust(profile(run_card=None), 'hit', 5, 'x', self.cache),
+                      lambda: el.switch(profile(run_card=None), 'hit', 1, self.cache, self.work)):
+            with self.assertRaises(SystemExit) as cm:
+                write()
+            self.assertIn('--card', str(cm.exception))
+        self.assertFalse((self.cache / 'ledger.json').exists())
 
     def test_key_only_from_the_file(self):
         p = profile()
@@ -193,6 +208,8 @@ class Live(Base):
         self.assertEqual(out['cues'], {'hit': 'accepted', 'victory': 'accepted', 'battle_bgm': 'accepted'})
         led = self.ledger()
         self.assertEqual(len(led['entries']), 3)
+        self.assertEqual({e['card'] for e in led['entries']}, {'KES-C-76'})
+        self.assertEqual((out['card'], out['credits_run']), ('KES-C-76', 24 + 24 + 900))
         sfx, music = led['entries'][0], led['entries'][2]
         for e in led['entries']:
             for k in ('prompt', 'model', 'request_sha256', 'output_sha256', 'credits', 'cost_usd'):
@@ -234,20 +251,46 @@ class Live(Base):
         out = self.run_live(profile(cues={'hit': p['cues']['hit']}, music={}, takes=1), Fake(), quiet)
         self.assertEqual(out['cues'], {'hit': 'already accepted'})
 
-    def test_budget_stop_before_the_call(self):
-        p = profile(budget_usd=0.505)    # limit 0.005 USD = 30 credits < 50 ceiling
-        fake = Fake()
+    def test_low_credit_stop_before_the_call(self):
+        # 40 credits left above the shared-account reserve: the hit's 50-credit ceiling does not fit.
+        p = profile(account_reserve_credits=10000)
+        fake = Fake(count=1000, limit=1000 + 10000 + 40)
         out = self.run_live(p, fake)
-        self.assertIn('stopped before the call', out['stopped'])
         self.assertEqual([c for c in fake.calls if c[0] == 'POST'], [])
-        self.assertEqual(self.ledger()['entries'][0]['status'], 'budget_stop')
+        e = self.ledger()['entries'][0]
+        self.assertEqual((e['status'], e['card'], e['cost_usd']), ('budget_stop', 'KES-C-76', 0))
+        for text in (out['stopped'], e['error']):
+            self.assertIn('额度不足', text)
+            self.assertIn('ElevenLabs 剩余 40 额度', text)
+            self.assertIn('给共用账户留 10000', text)
+            self.assertIn('本次所需 50 额度', text)
+            self.assertIn('不充值、不改订阅', text)
+        self.assertEqual(out['cues'], {'hit': 'budget_stop'})
+        self.assertEqual(el.report(p, self.cache)['spent_by_card'], {'KES-C-76': 0})
 
-    def test_card_credit_cap(self):
-        fake = Fake()
-        out = self.run_live(profile(max_credits=70), fake)    # first call (ceiling 50) fits; 24 used + 120 does not
-        self.assertIn('max_credits', out['stopped'])
-        self.assertEqual(len([c for c in fake.calls if c[0] == 'POST']), 1)
+    def test_lagging_counter_counts_what_this_run_booked(self):
+        # 130 credits left: the hit (ceiling 50, header 24) fits; the account counter does not move, so the run adds
+        # its own 24 and stops before the victory sound (ceiling 120 > 106) rather than trusting the stale 130.
+        p = profile(account_reserve_credits=10000)
+        fake = Fake(count=1000, limit=1000 + 10000 + 130)
+
+        def frozen(*a, **k):
+            try:
+                return fake(*a, **k)
+            finally:
+                fake.count = 1000
+        out = self.run_live(p, frozen)
         self.assertEqual([e['status'] for e in self.ledger()['entries']], ['ok', 'budget_stop'])
+        self.assertIn('剩余 106 额度', out['stopped'])
+        self.assertIn('本次所需 120 额度', out['stopped'])
+        self.assertEqual(len([c for c in fake.calls if c[0] == 'POST']), 1)
+
+    def test_unreadable_subscription_stops_before_the_call(self):
+        fake = Fake(sub_down_after=0)
+        out = self.run_live(profile(), fake)
+        self.assertIn('额度不足', out['stopped'])
+        self.assertIn('读不到', out['stopped'])
+        self.assertEqual([c for c in fake.calls if c[0] == 'POST'], [])
 
     def test_music_with_lagging_counter_booked_at_ceiling(self):
         p = profile(cues={})
@@ -258,8 +301,8 @@ class Live(Base):
 
     def test_plan_limit_stop_no_overage(self):
         fake = Fake(count=29980, limit=30000)
-        out = self.run_live(profile(), fake)
-        self.assertIn('no overage', out['stopped'])
+        out = self.run_live(profile(account_reserve_credits=0), fake)
+        self.assertIn('额度不足', out['stopped'])
         self.assertEqual([c for c in fake.calls if c[0] == 'POST'], [])
 
     def test_http_error_redacted_and_retried_take(self):
@@ -370,21 +413,24 @@ class Committed(unittest.TestCase):
         p = el.load_profile()
         out = el.verify(p)
         self.assertTrue(out['ok'], out)
-        self.assertLessEqual(out['spent_usd'], p['budget_usd'])
+        for card, r in p['rounds'].items():
+            self.assertLessEqual(out['spent_by_card'].get(card, 0), r['budget_usd'], card)
         out = el.install(p, check=True)
         self.assertTrue(out['ok'], out)
 
     def test_profile(self):
         p = el.load_profile()
-        self.assertEqual(p['card'], 'KES-C-49')
+        # KES-C-76: no current round, card cap or per-card credit cap; the old rounds stay as the record.
+        for gone in ('card', 'budget_usd', 'stop_margin_usd', 'max_credits'):
+            self.assertNotIn(gone, p)
         self.assertEqual(p['rounds']['KES-C-38'], {'budget_usd': 15, 'approval': 'Q-34'})
         self.assertEqual(p['rounds']['KES-C-49'], {'budget_usd': 10, 'approval': 'Q-59'})
-        self.assertLessEqual(p['budget_usd'], p['rounds'][p['card']]['budget_usd'], 'Q-59 caps this round at 10 USD')
-        self.assertLessEqual(p['max_credits'], 15000, 'leave the shared account room for sensen-godot')
+        self.assertIsInstance(p['account_reserve_credits'], int)
+        self.assertTrue(0 < p['account_reserve_credits'] < p['plan']['credits_per_month'],
+                        'leave the shared account room for sensen-godot')
         self.assertEqual(p['api_hosts'], ['api.elevenlabs.io'])
         self.assertEqual(p['key_file_default'], '~/.config/kestrel/elevenlabs-api-key')
         self.assertTrue(set(p['cues']).isdisjoint(p['music']))
-        self.assertTrue(math.isfinite(p['stop_margin_usd']) and 0 < p['stop_margin_usd'] < p['budget_usd'])
 
 
 def click_track(rate=4000, sec=66.0, bpm=120.0, phrase=16):
@@ -509,35 +555,35 @@ class Loops(Base):
 
 
 class Rounds(Base):
-    def test_budget_counts_only_this_card(self):
-        p = profile(cues={'hit': profile()['cues']['hit']}, music={}, card='KES-C-49', legacy_card='KES-C-38',
-                    budget_usd=0.51, rounds={'KES-C-38': {'budget_usd': 15}, 'KES-C-49': {'budget_usd': 0.51}})
+    def test_spending_by_card_and_old_rounds_kept(self):
+        p = profile(cues={'hit': profile()['cues']['hit']}, music={}, legacy_card='KES-C-38',
+                    rounds={'KES-C-38': {'budget_usd': 15}, 'KES-C-49': {'budget_usd': 10}})
         self.cache.mkdir(parents=True)
-        # An old round spent far more than this round's whole budget; its entries carry no card.
-        (self.cache / 'ledger.json').write_text(json.dumps({'schema': 1, 'entries': [
-            {'cue': 'old', 'status': 'ok', 'credits': 9000, 'cost_usd': 1.5}]}))
+        # Old rounds: KES-C-38 entries carry no card, KES-C-49 ones do; the header still names the last round's cap.
+        (self.cache / 'ledger.json').write_text(json.dumps({'schema': 1, 'card': 'KES-C-49', 'budget_usd': 10,
+                                                            'stop_margin_usd': 0.5, 'entries': [
+            {'cue': 'old', 'status': 'ok', 'credits': 9000, 'cost_usd': 1.5},
+            {'cue': 'old', 'card': 'KES-C-49', 'status': 'ok', 'credits': 600, 'cost_usd': 0.1}]}))
         out = self.run_live(p, Fake())
         self.assertEqual(out['cues'], {'hit': 'accepted'})
         led = self.ledger()
-        self.assertEqual(led['entries'][-1]['card'], 'KES-C-49')
-        self.assertEqual((led['card'], led['budget_usd'], led['rounds']), ('KES-C-49', 0.51, p['rounds']))
-        self.assertEqual(set(led['spent_by_card']), {'KES-C-38', 'KES-C-49'})
-        self.assertAlmostEqual(led['spent_by_card']['KES-C-38'], 1.5)
-        self.assertAlmostEqual(led['spent_usd'], 1.5 + 24 * 5 / 30000, places=6)
-        self.assertEqual(el.plan(p, ledger=el.Ledger(self.cache / 'ledger.json', p))['spent_usd'], round(24 * 5 / 30000, 6))
-        self.assertEqual(el.report(p, self.cache)['cues']['old']['card'], 'KES-C-38')
-        # verify holds each round to its own budget.
-        tight = dict(p, rounds={'KES-C-38': {'budget_usd': 1}, 'KES-C-49': {'budget_usd': 0.51}})
+        self.assertEqual(len(led['entries']), 3, 'old entries kept')
+        self.assertEqual(led['entries'][-1]['card'], 'KES-C-76')
+        self.assertEqual(led['rounds'], p['rounds'])
+        for gone in ('card', 'budget_usd', 'stop_margin_usd'):
+            self.assertNotIn(gone, led, 'no current round in the header any more')
+        self.assertEqual(led['spend_limit'], el.SPEND_LIMIT)
+        self.assertEqual(set(led['spent_by_card']), {'KES-C-38', 'KES-C-49', 'KES-C-76'})
+        self.assertAlmostEqual(led['spent_by_card']['KES-C-76'], 24 * 5 / 30000, places=6)
+        self.assertAlmostEqual(led['spent_usd'], 1.6 + 24 * 5 / 30000, places=6)
+        rep = el.report(p, self.cache)
+        self.assertEqual(rep['spent_by_card'], led['spent_by_card'])
+        self.assertEqual(rep['credits_by_card'], {'KES-C-38': 9000, 'KES-C-49': 600, 'KES-C-76': 24})
+        self.assertEqual(rep['cues']['old']['card'], 'KES-C-38')
+        # verify holds the old rounds to their caps; a card without a round (KES-C-76) is fine.
+        self.assertTrue(el.verify(p, self.cache)['ok'], el.verify(p, self.cache))
+        tight = dict(p, rounds={'KES-C-38': {'budget_usd': 1}, 'KES-C-49': {'budget_usd': 10}})
         self.assertTrue(any('KES-C-38 spent' in x for x in el.verify(tight, self.cache)['problems']))
-        self.assertTrue(any('no round' in x for x in el.verify(dict(p, rounds={'KES-C-49': {'budget_usd': 1}}), self.cache)['problems']))
-
-    def test_card_cap_counts_only_this_card(self):
-        p = profile(cues={'hit': profile()['cues']['hit']}, music={}, card='KES-C-49', legacy_card='KES-C-38',
-                    max_credits=70)
-        self.cache.mkdir(parents=True)
-        (self.cache / 'ledger.json').write_text(json.dumps({'schema': 1, 'entries': [
-            {'cue': 'old', 'status': 'ok', 'credits': 9000, 'cost_usd': 0.01}]}))
-        self.assertEqual(self.run_live(p, Fake())['cues'], {'hit': 'accepted'})
 
     def test_music_counter_read_again_until_it_moves(self):
         p = profile(cues={}, music_counter_wait_s=[5, 15, 30])
@@ -583,9 +629,8 @@ class CommittedMusic(unittest.TestCase):
         for e in calls:
             self.assertEqual(e['prompt'], p['music'][e['cue']]['text'], 'the ledger records the prompt sent')
         self.assertLessEqual(led.spent('KES-C-49'), p['rounds']['KES-C-49']['budget_usd'])
-        self.assertLessEqual(led.credits('KES-C-49'), p['max_credits'])
-        self.assertEqual((led.data['card'], led.data['budget_usd'], led.data['rounds']), (p['card'], p['budget_usd'], p['rounds']),
-                         'the committed ledger header names the current round')
+        self.assertLessEqual(led.credits('KES-C-49'), 15000, 'the KES-C-49 round kept to its credit share')
+        self.assertEqual(led.data['rounds'], p['rounds'], 'the committed ledger keeps the old rounds')
 
     def test_loops_line_up(self):
         p = el.load_profile()
