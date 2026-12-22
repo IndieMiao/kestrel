@@ -1568,12 +1568,13 @@ func _hurt(h: Dictionary, m: Dictionary, tell: Dictionary):
         thorn_hits.append(back)
         emit("thorns", {"target": m.id, "unit": m.unit, "from": h.p, "pos": m.p, "base": float(dmg) * float(th.ratio)})
     # KES-C-77 ward (护主): the lead under below of its max HP keeps only part of the hit; the
-    # living aids share the rest equally (the first ones take the odd points).
+    # living aids share the rest equally (the first ones take the odd points). The share rounds
+    # down, so the lead never keeps less than its part (a 1-point hit stays on the lead).
     var wd: Dictionary = mods.get("ward", {})
     var shares: Array = []
     if not wd.is_empty() and h.stats.id == lead.stats.id and float(h.hp) < float(h.max_hp) * float(wd.below):
         var aids := living().filter(func(x): return x.stats.id != h.stats.id)
-        var part := roundi(dmg * float(wd.share)) if not aids.is_empty() else 0
+        var part := floori(dmg * float(wd.share)) if not aids.is_empty() else 0
         if part > 0:
             dmg -= part
             for i in range(aids.size()):

@@ -555,6 +555,11 @@ func test_mechanics():
         br.hp = 100
         s._strike(g, {"attack_id": "w2", "damage": 20}, [br])
         check(br.hp == 80, "护主 %s: above 35%% Bruno keeps the whole hit" % on)
+        br.hp = 50
+        s._strike(g, {"attack_id": "w3", "damage": 3}, [br])
+        s._strike(g, {"attack_id": "w4", "damage": 1}, [br])
+        check(br.hp == (47 if on else 46) and hero(s, "penny").hp == (94 if on else 100) and hero(s, "nick").hp == (90 if on else 95),
+            "护主 %s: the share rounds down (3: Bruno 2, Penny 1; 1: Bruno 1): %d" % [on, br.hp])
     # 不屈: the last hero standing of the squad takes x0.5, hits x1.5, regenerates 2% a second.
     for on in [false, true]:
         s = bare({"talents": {"laststand": 1}} if on else {})
