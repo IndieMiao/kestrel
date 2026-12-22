@@ -1,7 +1,8 @@
 extends SceneTree
 # C-33 helper for the merge kill test (k06c_merge.gd test_kill): in the given folder, over
-# and over, makes a new sub-folder, commits a profile holding three white 锋刃 and 4 scrap
-# (rev 1), then merges them into one green 锋刃 for the 4 scrap and commits it (rev 2),
+# and over, makes a new sub-folder, commits a profile holding three white 锋刃 (one worn by
+# Bruno, KES-C-60) and 3 scrap (rev 1), then merges them into one green 锋刃 for the 3 scrap
+# (Bruno then wears it) and commits it (rev 2),
 # with no pause, so a kill often lands inside a commit. Stops by itself after max_sec.
 #   godot --headless --path game --script res://tests/k06c_writer.gd -- <dir> [max_sec]
 const Content = preload("res://src/battle/battle_content.gd")
@@ -22,8 +23,8 @@ func _initialize():
         var store = SaveStore.new(sub)
         var body: Dictionary = store.open_profile(data, func(): return "p-writer").body
         body.gear.stock = {"edge": [3, 0, 0, 0, 0]}
-        body.gear.equipped.weapon = "edge"
-        body.wallet.scrap = 4
+        body.gear.worn = {"bruno": {"weapon": {"id": "edge", "q": 0}}}
+        body.wallet.scrap = 3
         var w: Dictionary = store.commit(body)
         if not w.ok:
             continue

@@ -306,7 +306,8 @@ func test_node_effects():
     s = BattleSim.new(data, "pine_01", t.call("haste"))
     check(is_equal_approx(float(s.mods.interval_mult), 0.9), "急袭: interval x0.9")
     s = BattleSim.new(data, "pine_01", {"talents": {"haste": 1}, "gear": ["coil"]})
-    check(is_equal_approx(float(s.mods.interval_mult), 0.9 * 0.92), "急袭 and 线圈 multiply")
+    check(is_equal_approx(float(s.mods.interval_mult) * float(s.hmod("bruno", "interval_mult", 1.0)), 0.9 * 0.92),
+        "急袭 and 线圈 multiply (KES-C-60: 线圈 on the lead Bruno, who casts no chain)")
     var hs = bare(t.call("haste"))
     add(hs, "goblin", hs.center + Vector2(0, -150))
     var cd := -1
@@ -511,9 +512,9 @@ func v3_body(talents) -> Dictionary:
 func test_migration():
     var m := Profile.migrate(v3_body({"strike": 3, "purse": 2, "forge": 1}), data, "p-new")
     var b: Dictionary = m.body
-    check(m.ok and m.from == 3 and b.schema == Profile.SCHEMA and b.schema == 6, "3 -> 4 -> 5 -> 6 (KES-C-33 gear stock after the tree, KES-C-47 slots)")
+    check(m.ok and m.from == 3 and b.schema == Profile.SCHEMA and b.schema == 7, "3 -> 4 -> 5 -> 6 -> 7 (KES-C-33 gear stock after the tree, KES-C-47 slots, KES-C-60 worn gear)")
     check(b.talents.is_empty() and b.talent_refund == 6 and b.talents_v3 == {"strike": 3, "purse": 2, "forge": 1}, "six ranks back as six points, no node lit")
-    check(b.wallet == {"coins": 123, "scrap": 6} and b.level == 4 and b.xp == 40 and b.gear.equipped.badge == "twin" and b.ops.size() == 1
+    check(b.wallet == {"coins": 123, "scrap": 6} and b.level == 4 and b.xp == 40 and b.gear.worn.bruno.badge == {"id": "twin", "q": 0} and b.ops.size() == 1
         and b.rev == 7, "coins, level, gear and receipts as they were")
     check(Profile.check(b) == "" and Progression.points_total(b, data) == 4 + 6, "valid; level 4 gives 4 points, plus 6")
     var odd: Dictionary = Profile.migrate(v3_body({"strike": 2, "ghost": 3, "cast": 7, "march": "x", "scout": 1.5}), data, "p").body
@@ -545,7 +546,7 @@ func test_migration_file():
     var dir := fresh_dir("v3")
     write_v3(dir, {"strike": 3, "cast": 3, "vigor": 3, "purse": 3})
     var f = BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
-    check(f.save_notice == "" and f.profile.schema == 6 and f.profile.talent_refund == 12 and f.profile.talents.is_empty() and f.coins() == 123,
+    check(f.save_notice == "" and f.profile.schema == Profile.SCHEMA and f.profile.talent_refund == 12 and f.profile.talents.is_empty() and f.coins() == 123,
         "a schema 3 file opens migrated: 12 points back, coins kept")
     check(FileAccess.file_exists(dir.path_join("profile.schema3")), "the old file is kept once")
     check(Progression.points_free(f.profile, data) == 16, "level 4 + 12 = 16 free points")
@@ -576,7 +577,7 @@ func test_migration_file():
         st.fault = fault
         st.open_profile(data, BattleFlow.new_id.bind("p"))
         var o := open(d2)
-        check(o.notice == "" and o.body.schema == 6 and o.body.talent_refund == 2 and o.body.talents.is_empty(),
+        check(o.notice == "" and o.body.schema == Profile.SCHEMA and o.body.talent_refund == 2 and o.body.talents.is_empty(),
             "%s during the migration: opens migrated once (%s, refund %s)" % [fault, o.notice, o.body.get("talent_refund")])
         check(open(d2).body.talent_refund == 2, fault + ": and again")
 

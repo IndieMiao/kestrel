@@ -579,8 +579,10 @@ func test_home():
     check(lead.hero == f.roster.team.lead and lead.name == f.hero_names[lead.hero] and lead.tier != "" and lead.skill != "",
         "lead with name, tier and skill")
     check(m.team.all(func(h): return h.hero == "" or f.hero_names.has(h.hero)), "aids from the saved team")
-    check(m.gear.map(func(g): return g.slot) == f.data.progression.slots and m.gear.all(func(g): return g.name == "空"),
-        "three shared gear slots, empty on a new profile")
+    # KES-C-60: each fielded hero's own three slots under its card, empty on a new profile.
+    check(m.gear.map(func(g): return g.key) == ["left", "lead", "right"] and m.gear[1].hero == f.roster.team.lead
+        and m.gear[1].slots.map(func(x): return x.slot) == f.data.progression.slots and m.gear.all(func(g): return g.slots.all(func(x): return x.name == "空")),
+        "each hero's three gear slots, empty on a new profile")
     check(m.level == 1 and m.coins == f.coins() and m.tickets == f.tickets(), "level, coins and tickets")
     check(m.go == "pine_01" and m.go_label.begins_with("1-1"), "出战 offers 1-1 on a new profile")
     check(f.advance(1.0).is_empty() and f.sim.tick_count == 0, "no battle time passes at home")
@@ -599,8 +601,9 @@ func test_home():
     check(f.back() == "back" and f.overlay == "home", "device back from the tavern returns home")
     check(f.press(center(L.home_heroes.lead), 0) == "team" and f.overlay == "prepare", "a hero card opens 编队")
     f.back()
-    check(f.press(center(L.home_gear.weapon), 0) == "grow" and f.overlay == "grow", "a gear slot opens 成长和装备")
-    f.back()
+    check(f.press(center(L.home_gear.lead), 0) == "hero" and f.overlay == "hero" and f.hero_sel == f.roster.team.lead,
+        "the lead's gear opens its hero page (KES-C-60)")
+    check(f.back() == "back" and f.overlay == "home", "device back from the hero page returns home")
     # 天赋 from the growth screen still returns to it.
     f.press(center(L.home_grow), 0)
     f.press(center(L.grow_tree), 0)

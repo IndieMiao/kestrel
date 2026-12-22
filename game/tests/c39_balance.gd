@@ -45,11 +45,12 @@ func _initialize():
 # ---- growth reference ----
 
 # 成长后 reference profile (docs/plans/C-39.md): team level 8, blue 锋刃 and 重甲, 感应线圈,
-# offence branch to 急袭 and the first two defence nodes (7 of 8 talent points).
+# offence branch to 急袭 and the first two defence nodes (7 of 8 talent points). KES-C-60: the
+# three pieces are worn by Bruno, the lead (where the schema 7 migration puts a team's set).
 func grown_body() -> Dictionary:
     var b := {"level": 8, "xp": 0, "wallet": {"coins": 0, "scrap": 0}, "talent_refund": 0,
         "gear": {"stock": {"edge": [0, 0, 1, 0, 0], "plate": [0, 0, 1, 0, 0], "coil": [1, 0, 0, 0, 0]},
-            "equipped": {"weapon": "edge", "armor": "plate", "badge": "coil"}},
+            "worn": {"bruno": {"weapon": {"id": "edge", "q": 2}, "armor": {"id": "plate", "q": 2}, "badge": {"id": "coil", "q": 0}}}},
         "talents": {"strike": 1, "cast": 1, "sunder": 1, "haste": 1, "vigor": 1, "rescue": 1}}
     return b
 
@@ -139,7 +140,7 @@ func test_flow():
     f.profile.gear = g.gear
     f.save()
     check(f.press(f.result_buttons().next.get_center(), 1) == "next" and f.sim.stage.id == "pine_05", "next goes to 1-5")
-    check(f.sim.opts.level == 8 and f.sim.opts.gear.size() == 3, "1-5 run uses the grown loadout")
+    check(f.sim.opts.level == 8 and f.sim.opts.gear.bruno.size() == 3, "1-5 run uses the grown loadout")
     var coins1: int = f.coins()
     var m5: Dictionary = play_flow(f)
     check(m5.outcome == "victory" and m5.reason_text == "食人魔王倒下" and f.sim.boss_dead and m5.total == 0, "1-5 played to a boss victory")

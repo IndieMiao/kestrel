@@ -1,13 +1,13 @@
 {
  "schema":3,
  "gear":[
-  ["edge","锋刃","weapon","普攻基础伤害 +15%"],
-  ["spring","发条","weapon","主将技能冷却乘 0.85"],
-  ["plate","重甲","armor","生命上限 +60，出战回满"],
-  ["boots","疾行靴","armor","集结点速度和英雄速度 +10%"],
-  ["twin","双翼徽记","badge","布鲁诺回程改为两道横向偏移 ±36 的窄盾，各造成 75% 回程伤害，同一目标至多吃一道。其他主将技能范围或跳距 +15%"],
-  ["fuse","延时引信","badge","友方炸弹 0.6 秒后在原地补爆一次，伤害 50%，无炸弹则主将技能伤害 +10%"],
-  ["coil","感应线圈","badge","雷电技能第一段弧光额外跳一次，末段再衰减 25%，无雷电则普攻间隔乘 0.92"]
+  ["edge","锋刃","weapon","穿戴者普攻伤害 +15%"],
+  ["spring","发条","weapon","穿戴者自己的技能冷却乘 0.85（主将缩主将技，援军缩援技）"],
+  ["plate","重甲","armor","穿戴者生命上限 +30%"],
+  ["boots","疾行靴","armor","穿戴者移速 +10%；穿在主将身上时集结点速度也 +10%"],
+  ["twin","双翼徽记","badge","布鲁诺当主将时回程改为两道横向偏移 ±36 的窄盾，各造成 75% 回程伤害，同一目标至多吃一道。别人穿：他自己的技能范围或跳距 +15%"],
+  ["fuse","延时引信","badge","穿戴者自己的炸弹 0.6 秒后在原地补爆一次，伤害 50%；没有炸弹的人穿，他自己的技能伤害 +10%"],
+  ["coil","感应线圈","badge","穿戴者当主将放跳雷时第一段弧光额外跳一次，末段再衰减 25%；不放跳雷的人穿，他自己普攻间隔乘 0.92"]
  ],
  "talents":[
   ["strike","锋利","普攻伤害 +10%"],["cast","强攻","技能伤害 +10%"],["sunder","破盾","破甲持续 +0.8 秒"],
@@ -29,30 +29,30 @@
   "migrate_points_per_rank":1,
   "reset_coins":60
  },
- "craft_cost":24,"salvage":6,
+ "craft_cost":24,"badge_craft_cost":60,"salvage":6,
  "kill_gold":2,"wave_gold":15,"win_gold":50,"defeat_gold":10,"stage_xp":20,"damage_per_level":0.02,"star_damage":[1.0],
  "stage_stars":{"time_sec":75},"xp_per_level":100,"level_coins":{"base":150,"step":100},"max_level":20,
- "gear_drop_per_wave":0.30,"win_random_gear":1,"drop_quality":0,
+ "gear_drop_per_wave":0.45,"win_random_gear":2,"drop_quality":0,
  "qualities":[["white","白"],["green","绿"],["blue","蓝"],["purple","紫"],["gold","金"]],
  "quality_mult":[1.0,1.4,1.8,2.3,3.0],
- "merge_count":3,"merge_scrap":[4,8,16,32],"extra_from":3,
+ "merge_count":3,"merge_scrap":[3,6,12,24],"extra_from":3,
  "recruit_tickets":{"ticket":"blue","victory":1,"first_clear":10,"star":2},
  "slots":["weapon","armor","badge"],
  "normal_slots":["weapon","armor"],
  "craft_unlock_stage":"pine_01",
  "gear_fx":{
   "edge":{"normal_add":0.15},
-  "spring":{"lead_cd_mult":0.85},
-  "plate":{"hp_add":60},
+  "spring":{"cd_mult":0.85},
+  "plate":{"hp_pct":0.30},
   "boots":{"speed_add":0.10,"anchor_add":0.10},
   "twin":{"twin_skill":"bruno_boomerang","range_add":0.15},
-  "fuse":{"bomb_skills":["penny_bounce_bomb","penny_stick_bomb"],"delay":0.6,"ratio":0.5,"lead_add":0.10},
+  "fuse":{"bomb_skills":["penny_bounce_bomb","penny_stick_bomb"],"delay":0.6,"ratio":0.5,"skill_add":0.10},
   "coil":{"chain_kinds":["chain"],"extra_jumps":1,"last_decay":0.25,"interval_mult":0.92}
  },
  "gear_extra":{
   "edge":{"interval_mult":0.92},
   "spring":{"skill_add":0.10},
-  "plate":{"wave_heal":8},
+  "plate":{"wave_heal_pct":0.05},
   "boots":{"radius_add":6}
  },
  "talent_fx":{

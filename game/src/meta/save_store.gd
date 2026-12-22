@@ -169,9 +169,12 @@ func open_profile(data: Dictionary, new_id: Callable, repair := true) -> Diction
                 DirAccess.remove_absolute(d.path)     # a half written .tmp is expected after a kill
         if best.from < Profile.SCHEMA:
             # Keep the old file once, then write the migrated body in the current format.
+            # KES-C-60: copied beside it first and renamed, so a kill during the copy never
+            # leaves a half copy that would count as kept.
             var orig := path("schema%d" % best.from)
             if not FileAccess.file_exists(orig):
-                DirAccess.copy_absolute(best.path, orig)
+                if DirAccess.copy_absolute(best.path, orig + ".part") == OK:
+                    DirAccess.rename_absolute(orig + ".part", orig)
             var r := commit(body)
             if r.ok:
                 body = r.body

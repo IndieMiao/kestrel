@@ -133,6 +133,7 @@ jobs:
           godot_run 'C45_PACE failures=0' --headless --path game --script res://tests/c45_pace.gd
           godot_run 'C47_SLOTS failures=0' --headless --path game --script res://tests/c47_slots.gd
           godot_run 'C59_HEROES failures=0' --headless --path game --script res://tests/c59_heroes.gd
+          godot_run 'C60_GEAR failures=0' --headless --path game --script res://tests/c60_gear.gd
           godot_run 'C52_UI failures=0' --headless --path game --script res://tests/c52_ui.gd
           godot_run 'C57_TEXT_FIT failures=0' --headless --path game --script res://tests/c57_text_fit.gd
           godot_run 'TOUR_RECORD failures=0' --headless --path game --script res://tests/tour_record.gd
