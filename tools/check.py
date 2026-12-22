@@ -24,6 +24,7 @@ run(sys.executable,'tools/test_record_tour.py')  # KES-C-28 tour recorder (no Go
 run(sys.executable,'tools/test_elevenlabs.py')  # KES-C-38 ElevenLabs generator (fake transport) + committed audio cache
 run(sys.executable,'tools/test_sfx_mix.py')  # KES-C-69 layered sound effects, loudness and install hand-off + committed WAVs
 run(sys.executable,'tools/test_status_union.py')  # KES-C-56 STATUS.md union merge (.gitattributes), git merge and merge-tree
+run(sys.executable,'tools/test_engine_tests.py')  # KES-C-81 engine tests found in game/tests: rules, old list kept, parallel merge
 report=json.loads(run(sys.executable,'tools/elevenlabs.py','install','--check'))
 assert report['ok'] and report['provider_requests']==0,report
 print('AUDIO_INSTALL game/assets/audio matches art/source/elevenlabs OK')
@@ -54,17 +55,10 @@ try:
     if not engine:
         sys.exit('Godot missing, set GODOT_BIN to its executable. Engine checks not run.')
     run(engine,'--version')
-    for s,token in [('smoke','SQUAD_LAB'),('input_smoke','INPUT_LAB'),('k02_follow','K02_FOLLOW'),('k02_replay','K02_REPLAY'),('k03_battle','K03_BATTLE'),('k03_runs','K03_RUNS'),('k03b_ui','K03B_UI'),('k03b_autoplay','K03B_AUTOPLAY'),('k05_battle','K05_BATTLE'),('k05_runs','K05_RUNS'),
-                     ('k04_default','K04_DEFAULT'),('k04_skills','K04_SKILLS'),('k04_hits','K04_HITS'),('k04_team','K04_TEAM'),('k03d_av','K03D_AV'),
-                     ('k05b_battle','K05B_BATTLE'),('k05b_runs','K05B_RUNS'),('k08_sprites','K08_SPRITES'),('k08_pixel','K08_PIXEL'),
-                     ('k06a_save','K06A_SAVE'),('k07_tavern','K07_TAVERN'),('k07b_recruit','K07B_RECRUIT'),('k06b_growth','K06B_GROWTH'),('k06c_merge','K06C_MERGE'),('c30_field','C30_FIELD'),('c31_boss','C31_BOSS'),
-                     ('talent_tree','TALENT_TREE'),('c32_upgrades','C32_UPGRADES'),('c32_perf','C32_PERF'),('c39_balance','C39_BALANCE'),('c45_pace','C45_PACE'),('c47_slots','C47_SLOTS'),('c59_heroes','C59_HEROES'),('c60_gear','C60_GEAR'),('c61_stars','C61_STARS'),('c62_hero_page','C62_HERO_PAGE'),('c70_transition','C70_TRANSITION'),('c52_ui','C52_UI'),('c57_text_fit','C57_TEXT_FIT'),('c50_impact','C50_IMPACT'),('c65_feedback','C65_FEEDBACK'),('c69_sfx','C69_SFX')]:
-        run(engine,'--headless','--path','game','--script','res://tests/'+s+'.gd',expected=token+' failures=0')
-    # KES-C-28: the recorded tour, headless (flow only); its output must satisfy the recorder's log check.
+    # KES-C-81: the engine tests are found in game/tests (tools/engine_tests.py); the remote test step runs the same list.
     sys.path.insert(0,str(root/'tools'))
-    import record_tour
-    tour=record_tour.parse_log(run(engine,'--headless','--path','game','--script','res://tests/tour_record.gd',expected='TOUR_RECORD failures=0'))
-    print('TOUR_LOG recorder check OK runs=%d'%len(tour['runs']))
+    import engine_tests
+    engine_tests.run_all(engine,run)
     for meta in metas+installed:
         run(engine,'--headless','--path','game','--script','res://tests/asset_pack_smoke.gd','--',meta,expected='ASSET_PACK failures=0')
     fallback='falls back to the placeholder'   # K08a / KES-C-37 sprite and pixel art warnings: the shipped game must load every piece

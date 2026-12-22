@@ -424,15 +424,16 @@ func test_migration():
     v.schema = 6
     v.gear = {"stock": {}, "equipped": Progression.empty_slots(data)}
     var m := Profile.migrate(v, data, "p")
-    check(m.ok and m.from == 6 and m.body.schema == 7 and m.body.gear == {"stock": {}, "worn": {}} and m.body.team == v.team
-        and Profile.check(m.body) == "", "6 -> 7 new save: nothing worn, Bruno alone")
+    check(m.ok and m.from == 6 and m.body.schema == Profile.SCHEMA and m.body.gear == {"stock": {}, "worn": {}} and m.body.team == v.team
+        and Profile.check(m.body) == "", "6 -> 8 new save: nothing worn, Bruno alone")
     # Four heroes, the whole set, one copy each: the set on the lead.
     var stock := {"edge": [1, 0, 0, 0, 0], "plate": [1, 0, 0, 0, 0], "twin": [1, 0, 0, 0, 0], "fuse": [1, 0, 0, 0, 0], "coil": [1, 0, 0, 0, 0]}
     var full := V6.body(data, cfg, stock, V6.full_set(), V6.team3())
     var b: Dictionary = Profile.migrate(full, data, "p").body
     check(b.gear.worn == {"bruno": {"weapon": w("edge", 0), "armor": w("plate", 0), "badge": w("twin", 0)}} and b.gear.stock == stock
         and b.gear.equipped_v6 == V6.full_set(), "full save: the set on Bruno, the stock as it was")
-    check(b.heroes == full.heroes and b.wallet == full.wallet and b.talents == full.talents and b.talent_refund == full.talent_refund
+    # KES-C-77 (schema 8): the KES-C-34 tree is kept aside (talents_v7), its refund points stay.
+    check(b.heroes == full.heroes and b.wallet == full.wallet and b.talents_v7 == full.talents and b.talent_refund == full.talent_refund
         and b.level == 6 and b.xp == 55 and b.stages == full.stages and b.team == full.team and b.team_slots == 3 and b.rev == 9,
         "heroes (stars too), coins, scrap, tickets, talents, level, stages and team kept")
     check(Profile.check(b) == "", "valid")
@@ -473,8 +474,8 @@ func write_raw(dir: String, raw: String):
 
 func migrated_ok(b: Dictionary, what: String):
     var v6 := V6.body(data, cfg, V6.copies(), V6.full_set(), V6.team3())
-    check(b.schema == 7 and b.gear.worn == V6.copies_worn() and b.gear.stock == v6.gear.stock and b.heroes == v6.heroes
-        and b.wallet == v6.wallet and b.talents == v6.talents and b.level == v6.level and b.stages == v6.stages and b.team == v6.team,
+    check(b.schema == Profile.SCHEMA and b.gear.worn == V6.copies_worn() and b.gear.stock == v6.gear.stock and b.heroes == v6.heroes
+        and b.wallet == v6.wallet and b.talents_v7 == v6.talents and b.level == v6.level and b.stages == v6.stages and b.team == v6.team,
         "%s: migrated, nothing lost (schema %s, rev %s)" % [what, b.get("schema"), b.get("rev")])
 
 func test_on_disk():
@@ -487,7 +488,7 @@ func test_on_disk():
     check(FileAccess.get_file_as_string(dir.path_join("profile.schema6")) == raw and not FileAccess.file_exists(dir.path_join("profile.schema6.part")),
         "the old file kept once as profile.schema6")
     check(f.sim.gear == {"bruno": {"edge": 2, "plate": 1, "twin": 0}, "penny": {"edge": 0, "plate": 1}, "nick": {"edge": 0, "plate": 1}}
-        and hero(f.sim, "bruno").max_hp == roundi(160 * Progression.level_hp(data, 6) * (1 + 0.1 + 0.42)), "the first battle: each hero's gear (Bruno %d HP: level 6 +15%% KES-C-61, 强健 +10%%, 重甲·绿 +42%%)" % hero(f.sim, "bruno").max_hp)
+        and hero(f.sim, "bruno").max_hp == roundi(160 * Progression.level_hp(data, 6) * (1 + 0.42)), "the first battle: each hero's gear (Bruno %d HP: level 6 +15%% KES-C-61, 重甲·绿 +42%%; KES-C-77: the old 强健 is dark)" % hero(f.sim, "bruno").max_hp)
     var g = BattleFlow.new(data, {}, ROOT.path_join("settings.cfg"), dir)
     check(g.profile == f.profile and g.save_notice == "", "second open: no migration, the same profile")
 

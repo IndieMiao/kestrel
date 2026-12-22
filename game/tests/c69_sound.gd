@@ -2,6 +2,7 @@ extends SceneTree
 # KES-C-69 evidence tool (not in check.py): scripted battles heard through the game's cue
 # policy, with the cue timeline and the pre-limiter peak of the Sfx bus.
 #   godot --headless --path game --script res://tests/c69_sound.gd -- [--out <dir>] [--sfx <sfx.json>]
+# engine-tests: skip evidence tool (cue timelines for tools/sfx_mix.py compare), not a test
 # For each run in RUNS prints C69_RUN {stage, team, outcome, sec, cues, per cue counts, peak_db,
 # peak_sec, max_voices} and the event types seen; --out writes <dir>/<run>.json
 # ({cues: [[sec, cue, clip, pitch, volume_db]]}, the input of tools/sfx_mix.py burst). --sfx

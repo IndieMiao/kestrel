@@ -26,6 +26,8 @@ extends Node2D
 # pivot on the sim foot point; a hero without a loadable set keeps its placeholder.
 # KES-C-34: the talent tree overlay; with the skirmish capstone the rally circle gets an
 # outer gold ring while the rally point travels (the faster attacks are on).
+# KES-C-77: the tree is drawn as the KES-C-73 net (三翼星盘); with 伏击 charged the rally circle
+# turns gold.
 # KES-C-37: the KES-C-36 old-school pixel art (src/ui/pixel_art.gd): the stage background,
 # mob and boss sprites facing the hero side (mob_sprites.gd), kegs, bombs, rivets and the
 # thrown shield as sprites, pixel effects from sim events (pixel_fx.gd), nine-slice wood
@@ -535,7 +537,7 @@ func center_label(r: Rect2, s: String, size: int, col := Color.WHITE, dy := 0.0)
 # be afforded. Text gets a dark outline so it reads on the wood.
 # KES-C-52: the label fits inside the rim (frame_inner); `sub` adds a second line (sub_col)
 # below it, both lines centred in the inner height.
-func button(r: Rect2, s: String, size := 30, fill := C_BTN, sub := "", sub_col := Color("ffd166")):
+func button(r: Rect2, s: String, size := 30, fill := C_BTN, sub := "", sub_col := Color("ffd166"), col := Color.WHITE):
     var mod := Color.WHITE
     if fill == C_GO:
         mod = Color(0.6, 1.0, 0.5)
@@ -547,7 +549,7 @@ func button(r: Rect2, s: String, size := 30, fill := C_BTN, sub := "", sub_col :
         var k := fit(s, size, inner.size.x)
         if sub == "":
             var p := Vector2(r.position.x, r.position.y + r.size.y * 0.5 + k * 0.36).round()
-            _outlined(p, s, r.size.x, k, Color.WHITE)
+            _outlined(p, s, r.size.x, k, col)
             return
         var k2 := fit(sub, size, inner.size.x)
         var gap := (inner.size.y - k - k2) / 3.0
@@ -557,7 +559,7 @@ func button(r: Rect2, s: String, size := 30, fill := C_BTN, sub := "", sub_col :
     draw_rect(r, fill)
     draw_rect(r, C_BTN_EDGE, false, 3)
     if sub == "":
-        center_label(inner, s, size)
+        center_label(inner, s, size, col)
         return
     center_label(Rect2(inner.position, Vector2(inner.size.x, inner.size.y * 0.5)), s, size)
     center_label(Rect2(inner.position + Vector2(0, inner.size.y * 0.5), Vector2(inner.size.x, inner.size.y * 0.5)), sub, size, sub_col)
@@ -605,16 +607,17 @@ func screen_bg(fallback: Color = C_PANEL):
     else:
         draw_rect(Rect2(0, 0, 720, 1280), fallback)
 
-# Pixel icon (ui.<name>) centred on c at the art scale; false when missing.
-func icon(name: String, c: Vector2, mod := Color.WHITE) -> bool:
-    var ok: bool = art.draw_center(self, "ui." + name, c, 0, -1, mod)
+# Pixel icon (ui.<name>) centred on c at the art scale (or the whole-number scale s); false when
+# missing.
+func icon(name: String, c: Vector2, mod := Color.WHITE, s := -1) -> bool:
+    var ok: bool = art.draw_center(self, "ui." + name, c, 0, s, mod)
     if ok and ui_probe:
         var id := "ui." + name
         if not _icon_used.has(id):
             var tex = art.items[id].tex
             var img: Image = tex.get_image() if tex is Texture2D else null
             _icon_used[id] = img.get_used_rect() if img != null else Rect2i(Vector2i.ZERO, art.size(id))
-        var k := float(art.scale)
+        var k := float(art.scale if s < 1 else s)
         var u: Rect2i = _icon_used[id]
         var o: Vector2 = (c - Vector2(art.size(id)) * k * 0.5).round()
         ui_boxes.append({"kind": "icon", "name": name, "rect": Rect2(o + Vector2(u.position) * k, Vector2(u.size) * k)})
@@ -760,6 +763,10 @@ func _layer_rally_circle():
         draw_line(d * (r - 12), d * (r + 12), Color(C_MINT, dim), 4)
     if not sim.mods.get("moving", {}).is_empty() and sim.rally_moving():
         draw_arc(Vector2.ZERO, r + 10, 0, TAU, 96, Color("f2c84b"), 3, true)
+    if sim.ambush_ready:
+        # KES-C-77 伏击: charged, the circle turns gold until the next lead skill cast.
+        draw_circle(Vector2.ZERO, r, Color(1.0, 0.8, 0.2, 0.12 * dim))
+        draw_arc(Vector2.ZERO, r, 0, TAU, 96, Color("ffd166"), 5, true)
     _xf0()
     if flow.input.pointer != RallyInput.NONE:
         if sim.goal.distance_to(sim.center) > sim.cfg.goal_line_min:
@@ -1947,7 +1954,7 @@ func _layer_overlay():
 
 func _levelup_panel():
     var m: Dictionary = flow.levelup_model()
-    var r: Rect2 = flow.layout("levelup_panel")
+    var r: Rect2 = flow.levelup_panel()
     panel(r)
     center_label(Rect2(r.position + Vector2(0, 20), Vector2(r.size.x, 80)), m.title, 34, Color("ffc865"))
     # KES-C-57: every line stays clear of the card's frame art: the name between the top corners
@@ -2446,11 +2453,12 @@ func _grow_panel():
         # KES-C-52: icon, nodes and both lines inside the card (274 high, under a 3-line detail).
         icon("icon_talent", r.position + Vector2(40, 38))
         center_label(Rect2(r.position + Vector2(0, 14), Vector2(r.size.x, 40)), b.name, 30, Color("ffc865"))
+        # KES-C-77: one dot per node of the wing (seven), lit ones gold.
         for k in range(b.size):
-            var c := r.position + Vector2(r.size.x * 0.5, 72 + k * 24)
+            var c := r.position + Vector2(r.size.x * 0.5, 72 + k * 20)
             if k > 0:
-                draw_line(c - Vector2(0, 16), c - Vector2(0, 8), Color("ffd166") if k < b.lit else Color("2d3f52"), 3)
-            draw_circle(c, 11 if k == b.size - 1 else 8, Color("ffd166") if k < b.lit else Color("2d3f52"))
+                draw_line(c - Vector2(0, 12), c - Vector2(0, 7), Color("ffd166") if k < b.lit else Color("2d3f52"), 3)
+            draw_circle(c, 9 if k >= b.size - 2 else 7, Color("ffd166") if k < b.lit else Color("2d3f52"))
         var inner := box_inner(r)
         center_label(Rect2(inner.position.x, r.position.y + 206, inner.size.x, 28), b.line, 20)
         center_label(Rect2(inner.position.x, r.position.y + 234, inner.size.x, 28), b.next_line, 18, Color("7bead3"))
@@ -2572,48 +2580,200 @@ func _workshop_panel():
     button(BattleFlow.rect(L.ws_merge), m.merge_text, 26, C_GO if m.can_merge else C_BTN)
     button(BattleFlow.rect(L.ws_dismantle), m.dismantle_text, 24)
 
-# KES-C-34 talent tree: free / total points, three branch columns of six nodes linked top
-# to bottom (gold link once both ends are lit), each node lit (gold), open (mint edge),
-# short of points (orange cost) or behind a dark node (grey); capstones have a double edge.
-# Below: the tapped node's description, the last result or rejection, back / reset.
+# KES-C-77 talent tree (KES-C-73 plan A 三翼星盘, section 7 state table): title and the
+# notice line on the left, "已投 n / m 点" and the m-cell bar on the right; the links under the
+# cells (gold: both ends lit, mint: from a lit cell to one that can be lit now, grey dashes:
+# not linked yet); the cells by kind (root circle, stat square, mechanic double square,
+# capstone double octagon, link diamond) and state, with "rank / ranks" at the top right, a
+# lock on a capstone its pair locked and a white dashed frame on the selection; the 二选一 tags
+# and each wing's points. Below: the selected cell's description with its button, back /
+# reset, and the reset confirm box over everything while it is open.
+const TREE_COLORS := {
+    "lit": [Color("5a4510"), Color("f2c84b")], "open": [Color("10463f"), Color("62feda")],
+    "short": [Color("2a3340"), Color("ff9a3c")], "dark": [Color("1e2733"), Color("4a5666")],
+    "locked": [Color("3a1418"), Color("e0453a")]}
+const WING_COLORS := {"offense": Color("ff8a5c"), "defense": Color("6fb5ff"), "mobility": Color("7be07b")}
+# The tree's cells sit about 96 px apart with a rank tag above and a name below, so their icons
+# use a smaller whole-number scale than the menus (placeholders until the talent icons exist).
+const TREE_ICON := 2
+const TREE_CELL := 28.0      # half width of a stat / mechanic square
+
+func _tree_look(st: String) -> String:
+    match st:
+        "root", "full", "more", "lit_short":
+            return "lit"
+        "open", "short", "locked":
+            return st
+    return "dark"
+
+# The outline of a cell of this kind around c (closed polygon), size s (half width).
+func _tree_shape(kind: String, c: Vector2, s: float) -> PackedVector2Array:
+    var pts := PackedVector2Array()
+    match kind:
+        "root":
+            for k in range(24):
+                pts.append(c + Vector2.RIGHT.rotated(TAU * k / 24.0) * s)
+        "cap":
+            for k in range(8):
+                pts.append(c + Vector2.RIGHT.rotated(TAU * (k + 0.5) / 8.0) * s / cos(PI / 8.0))
+        "link":
+            for k in range(4):
+                pts.append(c + Vector2.RIGHT.rotated(PI * 0.5 * k) * s * 1.3)
+        _:
+            pts.append_array([c + Vector2(-s, -s), c + Vector2(s, -s), c + Vector2(s, s), c + Vector2(-s, s)])
+    return pts
+
+func _outline(pts: PackedVector2Array, col: Color, w: float):
+    var loop := pts.duplicate()
+    loop.append(pts[0])
+    draw_polyline(loop, col, w)
+
+func _dashed_box(r: Rect2, col: Color):
+    var a := r.position
+    var b := r.position + Vector2(r.size.x, 0)
+    var c := r.end
+    var d := r.position + Vector2(0, r.size.y)
+    for e in [[a, b], [b, c], [c, d], [d, a]]:
+        draw_dashed_line(e[0], e[1], col, 3, 8)
+
 func _tree_panel():
     var m: Dictionary = flow.tree_model()
     var L: Dictionary = flow.ui.layout
     screen_bg()
-    icon("icon_talent", BattleFlow.rect(L.tree_title).get_center() + Vector2(-110, 0))
-    center_label(BattleFlow.rect(L.tree_title), flow.text("tree_title"), 40, Color("ffc865"))
-    center_label(BattleFlow.rect(L.tree_info), m.info, 26, Color("ffd166"))
-    for i in range(m.heads.size()):
-        var h: Dictionary = m.heads[i]
-        center_label(BattleFlow.rect(L.tree_heads[i]), "%s %d/%d" % [h.name, h.lit, h.size], 26, Color("7bead3"))
-    for i in range(m.nodes.size()):
-        var n: Dictionary = m.nodes[i]
-        var r: Rect2 = BattleFlow.rect(L.tree_nodes[i])
-        if n.tier > 0:
-            var top := r.position + Vector2(r.size.x * 0.5, 0)
-            var gap: float = r.position.y - BattleFlow.rect(L.tree_nodes[i - 1]).end.y
-            draw_line(top - Vector2(0, gap), top, Color("ffd166") if n.lit else (C_MINT if n.prev_lit else Color("2d3f52")), 4)
-        var fill := Color("4a3a12") if n.lit else (Color("1c3652") if n.state != "locked" else Color("172a3f"))
-        var edge := Color("f2c84b") if n.lit else (C_MINT if n.state == "open" else C_BTN_EDGE)
-        if n.focus:
-            edge = Color("9ff5ff")
-        box(r, fill, edge, 4 if n.focus or n.state == "open" else 2)
-        if n.capstone:
-            draw_rect(r.grow(-10.5), edge, false, 3)
-            center_label(Rect2(r.position + Vector2(0, 8), Vector2(r.size.x, 24)), flow.text("tree_cap"), 18, Color("ffc865"))
-        center_label(Rect2(r.position + Vector2(0, 30), Vector2(r.size.x, 40)), n.name, 28,
-            Color.WHITE if n.state != "locked" else Color("8aa2b8"))
-        var col := Color("ffd166")
-        match n.state:
-            "short":
-                col = Color("ff9c8a")
-            "locked":
-                col = Color("8aa2b8")
-        center_label(Rect2(r.position + Vector2(0, 68), Vector2(r.size.x, 30)), n.status, 20, col)
-    if m.detail != "":
-        dmstr(BattleFlow.rect(L.tree_detail).position + Vector2(0, 24), m.detail,
-            HORIZONTAL_ALIGNMENT_LEFT, BattleFlow.rect(L.tree_detail).size.x, 22, 3, Color("cfe3f5"))
+    # Top: title, notice; points spent / total and the bar.
+    label(BattleFlow.rect(L.tree_title).position + Vector2(0, 46), flow.text("tree_title"), 40, Color("ffc865"))
     if m.notice != "":
-        center_label(BattleFlow.rect(L.tree_notice), m.notice, 24, Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
+        var nr: Rect2 = BattleFlow.rect(L.tree_notice)
+        label(nr.position + Vector2(0, 26), m.notice, fit(m.notice, 24, nr.size.x), Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
+    var pr: Rect2 = BattleFlow.rect(L.tree_points)
+    box(pr, Color("2a2310"), Color("f2c84b"), 6.0)
+    icon("icon_star", pr.position + Vector2(36, pr.size.y * 0.5), Color.WHITE, TREE_ICON)
+    center_label(Rect2(pr.position + Vector2(60, 0), pr.size - Vector2(72, 0)), m.points_line, 24, Color("ffd166"))
+    var fr: Rect2 = BattleFlow.rect(L.tree_free)
+    label(fr.position + Vector2(0, 24), m.free_line, fit(m.free_line, 24, fr.size.x), C_MINT)
+    var bar: Rect2 = BattleFlow.rect(L.tree_bar)
+    var n: int = maxi(1, int(m.total))
+    var gap := 2.0 if n <= 40 else 0.0
+    var w: float = (bar.size.x - gap * (n - 1)) / n
+    for i in range(n):
+        draw_rect(Rect2(bar.position.x + i * (w + gap), bar.position.y, maxf(1.0, w), bar.size.y),
+            Color("f2c84b") if i < int(m.spent) else Color("3a4656"))
+    # Links under the cells.
+    var at := {}
+    for nd in m.nodes:
+        at[nd.id] = (nd.rect as Rect2).get_center()
+    for l in m.links:
+        match l.state:
+            "lit":
+                draw_line(at[l.a], at[l.b], Color("f2c84b"), 6)
+            "open":
+                draw_line(at[l.a], at[l.b], C_MINT, 3)
+            _:
+                draw_dashed_line(at[l.a], at[l.b], Color("4a5666"), 2, 8)
+    # The 二选一 tags, dotted to both capstones.
+    for p in m.pairs:
+        var col := Color("e0453a") if p.locked else Color("8a4a44")
+        var r: Rect2 = p.rect
+        draw_dashed_line(at[p.a], r.get_center(), col, 2, 5)
+        draw_dashed_line(r.get_center(), at[p.b], col, 2, 5)
+        draw_rect(r, Color("1e1416"))
+        draw_rect(r, col, false, 2)
+        center_label(r, p.text, 24, col)
+    for wg in m.wings:
+        var r: Rect2 = wg.rect
+        label(r.position + Vector2(0, 24), wg.text, fit(wg.text, 24, r.size.x), WING_COLORS.get(wg.id, Color.WHITE))
+    for nd in m.nodes:
+        _tree_cell(nd, at[nd.id])
+    # The selected cell.
+    var d: Dictionary = m.detail
+    var dr: Rect2 = BattleFlow.rect(L.tree_detail)
+    box(dr, Color("16212e"))
+    var act: Rect2 = BattleFlow.rect(L.tree_act)
+    if not d.is_empty():
+        var look: Array = TREE_COLORS[_tree_look(d.state)]
+        var ib := Rect2(dr.position + Vector2(16, 18), Vector2(72, 72))
+        box(ib, look[0], look[1], 6.0)
+        icon(d.icon, ib.get_center(), Color.WHITE if d.state != "dark" else Color(0.55, 0.55, 0.6), TREE_ICON)
+        var x := dr.position.x + 104
+        var room := act.position.x - 12 - x
+        var y := dr.position.y + 12
+        var nk := fit(d.name, 36, room * 0.45)
+        dstr(Vector2(x, y + 34), d.name, HORIZONTAL_ALIGNMENT_LEFT, -1, nk, Color.WHITE)
+        var tx := x + font.get_string_size(d.name, HORIZONTAL_ALIGNMENT_LEFT, -1, nk).x + 12
+        var tw := font.get_string_size(d.tag, HORIZONTAL_ALIGNMENT_LEFT, -1, fs(24)).x + 12
+        var tag := Rect2(tx, y + 8, tw, 32)
+        draw_rect(tag, Color("2a2310"))
+        draw_rect(tag, Color("f2c84b"), false, 2)
+        center_label(tag, d.tag, 24, Color("ffd166"))
+        var mx := tag.end.x + 10
+        dstr(Vector2(mx, y + 32), d.meta, HORIZONTAL_ALIGNMENT_LEFT, -1, fit(d.meta, 24, x + room - mx), Color("8aa2b8"))
+        var lines := 2 if d.extra != "" else 3
+        var dy := y + 48
+        dmstr(Vector2(x, dy + 22), d.desc, HORIZONTAL_ALIGNMENT_LEFT, room, 24, lines, Color("e8f6ff"))
+        if d.extra != "":
+            var used := font.get_multiline_string_size(d.desc, HORIZONTAL_ALIGNMENT_LEFT, room, fs(24), lines, BRK).y
+            dstr(Vector2(x, dy + used + 24), d.extra, HORIZONTAL_ALIGNMENT_LEFT, room, fit(d.extra, 24, room),
+                Color("ff7a6e") if d.extra_bad else Color("9fb4c8"))
+        var fill := C_GO if d.look == "go" else C_OFF
+        button(act, d.button, 30, fill, "", Color("ffd166"), Color("ffb066") if d.look == "short" else Color.WHITE)
     button(BattleFlow.rect(L.tree_back), flow.text("back"), 30)
-    button(BattleFlow.rect(L.tree_reset), m.reset_text, 26, C_BTN)
+    button(BattleFlow.rect(L.tree_reset), m.reset_text, 26, C_BTN if m.can_reset else C_OFF)
+    if m.confirm:
+        _dim()
+        var r: Rect2 = flow.layout("panel")
+        panel(r)
+        center_label(Rect2(r.position + Vector2(0, 180), Vector2(r.size.x, 100)), m.confirm_title, 38, Color("ffc865"))
+        center_label(Rect2(r.position + Vector2(0, 290), Vector2(r.size.x, 80)), m.confirm_note, 26)
+        var b: Dictionary = flow.ui.layout.confirm_buttons
+        button(BattleFlow.rect(b.yes), flow.text("yes"))
+        button(BattleFlow.rect(b.no), flow.text("no"))
+
+# One tree cell centred on c (see _tree_panel): its shape (half width s; the diamond and the
+# octagon reach a little further, ext), the rank tag over the top right corner, the lock inside
+# the top left corner, the name under the shape.
+func _tree_cell(nd: Dictionary, c: Vector2):
+    var look: Array = TREE_COLORS[_tree_look(nd.state)]
+    var s := 36.0 if nd.kind == "root" else TREE_CELL
+    var ext := s * 1.3 if nd.kind == "link" else (s / cos(PI / 8.0) if nd.kind == "cap" else s)
+    var shape := _tree_shape(nd.kind, c, s)
+    if nd.state == "full" or nd.kind == "root":
+        draw_colored_polygon(_tree_shape(nd.kind, c, s + 6), Color(0.95, 0.78, 0.3, 0.18))   # faint gold glow
+    draw_colored_polygon(shape, look[0])
+    _outline(shape, C_INK, 7)
+    _outline(shape, look[1], 4)
+    if nd.kind in ["mech", "cap"]:
+        _outline(_tree_shape(nd.kind, c, s - 7), look[1], 2)
+    if nd.state == "more":
+        _dashed_box(Rect2(c - Vector2(ext + 6, ext + 6), Vector2(2 * ext + 12, 2 * ext + 12)), C_MINT)
+    var dim := Color.WHITE
+    match nd.state:
+        "dark":
+            dim = Color(0.5, 0.52, 0.58)
+        "locked":
+            dim = Color(0.75, 0.45, 0.45)
+        "short":
+            dim = Color(0.75, 0.75, 0.78)
+    if not icon(nd.icon, c, dim, TREE_ICON):
+        center_label(Rect2(c - Vector2(s, s), Vector2(2 * s, 2 * s)), str(nd.name).left(1), 24, dim)
+    if nd.badge != "":
+        var bcol := Color("f2c84b")
+        match nd.state:
+            "lit_short", "short":
+                bcol = Color("ff9a3c")
+            "open":
+                bcol = C_MINT
+            "dark", "locked":
+                bcol = Color("6a7686")
+        var br := Rect2(c + Vector2(22, -s - 8), Vector2(42, 26))
+        draw_rect(br, Color("10161e"))
+        draw_rect(br, bcol, false, 2)
+        center_label(br, nd.badge, 24, bcol)
+    if nd.state == "locked":
+        var lc := c + Vector2(-s + 4, -s + 4)
+        draw_circle(lc, 12, Color("e0453a"))
+        if not icon("icon_lock", lc, Color.WHITE, 1):
+            draw_rect(Rect2(lc - Vector2(5, 2), Vector2(10, 8)), Color.WHITE)
+    var name_col := Color.WHITE if nd.lit else (Color("8aa2b8") if nd.state in ["dark", "short", "locked"] else Color("cfe3f5"))
+    center_label(Rect2(c.x - 64, c.y + ext + 2, 128, 26), nd.name, 24, name_col)
+    if nd.focus:
+        _dashed_box(Rect2(c - Vector2(ext + 10, ext + 10), Vector2(2 * ext + 20, 2 * ext + 42)), Color.WHITE)
