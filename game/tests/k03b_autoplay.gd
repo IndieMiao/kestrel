@@ -165,22 +165,24 @@ func run():
     check(nodes[0].cleared and nodes[1].cleared and nodes[2].unlocked and not nodes[2].cleared, "1-1 and 1-2 won, 1-3 open")
     check(pick(2) == "stage:pine_03" and flow.sim.stage.id == "pine_03" and flow.overlay == ""
         and flow.runs == 7, "map starts 1-3")
-    var stats5 := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0, "trials": 0, "broken": 0}
+    check_trial_rule()
+    var stats5 := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0, "trials": [], "stuns": 0, "boss_tick": -1}
     var r5: Dictionary = await play(true, stats5)
     var m5: Dictionary = flow.result_model()
     check(r5.outcome == "victory" and m5.stage_label == "1-3 攻陷松林要塞" and m5.reason_text == "要塞攻陷", "scripted finger clears 1-3")
     var w5: int = flow.sim.result().waves_cleared
     check(m5.total == 0 and flow.sim.boss_dead and m5.gold == m5.kills * 1 + w5 * 10 + 65 and m5.xp == 30   # KES-C-74 1-3 pay
         and m5.first_clear_name == "感应线圈", "1-3 victory: boss down, kill + milestone + win gold")
-    check(stats5.trials >= 1 and stats5.broken == stats5.trials, "rivet trial met and broken")
+    var trial_fail := trials_broken(stats5)
+    check(trial_fail == "", "rivet trial met and broken: " + trial_fail)
     check(m5.stars.clear and m5.best_count == Campaign.count(m5.stars), "1-3 stars judged on the result")
     check(m5.next == "pine_04" and flow.result_buttons().main_kind == "next", "1-3 win offers 1-4 (KES-C-39)")
-    print("K05B_RUN scripted stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d xp=%d first=%s stars=%d%d%d trials=%d broken=%d" % [
+    print("K05B_RUN scripted stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d xp=%d first=%s stars=%d%d%d trials=%s" % [
         m5.stage, m5.outcome, m5.reason, m5.time, m5.hp, m5.max_hp, m5.kills, m5.total, m5.gold, m5.xp,
-        m5.first_clear_name, int(m5.stars.clear), int(m5.stars.hp), int(m5.stars.time), stats5.trials, stats5.broken])
+        m5.first_clear_name, int(m5.stars.clear), int(m5.stars.hp), int(m5.stars.time), trials_text(stats5)])
     await shot("result_5")
     check(tap_rect(retry_rect()) == "retry" and flow.sim.stage.id == "pine_03" and flow.runs == 8, "retry replays 1-3")
-    var stats6 := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0, "trials": 0, "broken": 0}
+    var stats6 := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0, "trials": [], "stuns": 0, "boss_tick": -1}
     var r6: Dictionary = await play(false, stats6)
     check(r6.outcome != "" or give_up() == "quit", "standing still on 1-3: down or quit, never a time-out")
     var m6: Dictionary = flow.result_model()
@@ -251,10 +253,15 @@ func screen_for(goal: Vector2) -> Vector2:
 
 # KES-C-45: every run's seed (level-up offers, loot) is pinned before its first tick, so the
 # scripted runs repeat; a fresh run_id would otherwise draw a new seed each time.
+# KES-C-82: the KES-C-67 cover rocks draw from a stream the sim seeds once at reset, from
+# the run_id seed, before the pin; it is seeded again here the same way, else the rocks (and
+# with them the 1-3 boss fight: 72 to 99 s, 2 to 4 rivet trials) change from run to run.
 const RUN_SEED := 3
 func play(steer: bool, stats: Dictionary) -> Dictionary:
     if flow.sim.tick_count == 0:
         flow.sim.opts["seed"] = RUN_SEED
+        check(flow.sim.covers.is_empty(), "no cover rocks before the first tick")
+        flow.sim._cover_rng.seed = hash("%d/%s/cover" % [RUN_SEED, str(flow.sim.stage.get("id", ""))])
     var n := 0
     finger_down = false
     while flow.overlay != "result" and n < MAX_TICKS:
@@ -299,18 +306,28 @@ func play(steer: bool, stats: Dictionary) -> Dictionary:
         if finger_down and flow.overlay == "":
             stats["stick_frames"] = int(stats.get("stick_frames", 0)) + 1
         if stats.has("trials"):
-            # Trials seen, and stuns that just started (a stun only follows broken rivets).
-            for m in flow.sim.mobs:
-                if m.trial != null and not stats.has("seen_" + m.trial.id):
-                    stats["seen_" + m.trial.id] = true
-                    stats.trials += 1
-                if m.trial != null and m.trial.rivets[0].broken != m.trial.rivets[1].broken and not stats.has("shot_" + m.trial.id):
-                    stats["shot_" + m.trial.id] = true
-                    await shot("boss_trial")
-                var u: Dictionary = flow.sim.bcfg.units[m.unit]
-                if u.has("trial") and m.stun == flow.sim.ticks(u.trial.stun_sec):
-                    stats.broken += 1
+            # KES-C-82: the rivet trials from this tick's sim events, one entry per trial.
+            for e in view.last_events:
+                if e.type == "trial_start":
+                    stats.trials.append({"tick": int(e.tick), "rivets": 0, "end": ""})
+                elif e.type == "rivet_break" and not stats.trials.is_empty():
+                    stats.trials[-1].rivets += 1
+                    if stats.trials[-1].rivets == 1:
+                        await shot("boss_trial")
+                elif e.type == "trial_end" and not stats.trials.is_empty():
+                    stats.trials[-1].end = str(e.result)
+                elif e.type == "stun":
+                    # The boss really stands stunned for stun_sec from that tick on.
+                    var b = null
+                    for m in flow.sim.mobs:
+                        if m.id == e.target:
+                            b = m
+                    var full: int = flow.sim.ticks(float(flow.sim.bcfg.units[e.unit].trial.stun_sec))
+                    if (b == null and flow.sim.boss_dead) or (b != null and b.stun == full - (flow.sim.tick_count - int(e.tick))):
+                        stats.stuns += 1
                     await shot("boss_stun")
+                elif e.type == "boss_death":
+                    stats.boss_tick = int(e.tick)
         n += 1
         if n % 20 == 0:
             await process_frame
@@ -326,6 +343,53 @@ func play(steer: bool, stats: Dictionary) -> Dictionary:
         touch(0, false, Vector2.ZERO)
         finger_down = false
     return flow.sim.result()
+
+# KES-C-82: every rivet trial that ended before the boss fell was won (both rivets, then
+# the boss stunned for stun_sec), and at least one did. How many trials a run sees depends
+# on how long the boss lives (2 to 4), and the boss may fall while the last one is still
+# open: that one has no end and is left out (only the last trial can be open, and only
+# with the boss down). Counted from the sim's events, so a level-up panel opening on the
+# stun's tick no longer counts that stun twice.
+# Returns "" when the trials are fine, else what is wrong.
+func trials_broken(stats: Dictionary) -> String:
+    var ended: Array = stats.trials.filter(func(t): return t.end != "")
+    if ended.is_empty():
+        return "no trial ended before the boss fell (%s)" % trials_text(stats)
+    for t in ended:
+        if t.end != "broken" or t.rivets != 2:
+            return "a trial ended %s with %d rivets broken (%s)" % [t.end, t.rivets, trials_text(stats)]
+    if stats.stuns != ended.size():
+        return "%d real stuns after %d broken trials (%s)" % [stats.stuns, ended.size(), trials_text(stats)]
+    for i in range(stats.trials.size()):
+        var t: Dictionary = stats.trials[i]
+        if t.end == "" and (i != stats.trials.size() - 1 or stats.boss_tick < t.tick):
+            return "a trial never ended though the boss stood (%s)" % trials_text(stats)
+    return ""
+
+# KES-C-82: the rule on made-up trial lists, both run lengths and the ways it must fail.
+func check_trial_rule():
+    var won := {"tick": 100, "rivets": 2, "end": "broken"}
+    var cut := {"tick": 900, "rivets": 1, "end": ""}
+    var cases := [
+        [[won], 1, 600, true, "one trial won"],
+        [[won, won, won, won], 4, 6000, true, "four trials won"],
+        [[won, won, cut], 2, 950, true, "the boss fell during the last trial"],
+        [[], 0, 600, false, "no trial"],
+        [[cut], 0, 950, false, "the only trial cut short"],
+        [[won, {"tick": 500, "rivets": 0, "end": "timeout"}], 1, 900, false, "a trial timed out"],
+        [[{"tick": 100, "rivets": 1, "end": "broken"}], 1, 600, false, "broken with one rivet"],
+        [[won, won], 1, 900, false, "a stun missing"],
+        [[won, cut, won], 2, 950, false, "an earlier trial never ended"],
+        [[won, cut], 1, 800, false, "open though the boss fell before it"],
+        [[won, cut], 1, -1, false, "open with the boss standing"]]
+    for c in cases:
+        var got := trials_broken({"trials": c[0], "stuns": c[1], "boss_tick": c[2]})
+        check((got == "") == c[3], "trial rule: %s (%s)" % [c[4], got])
+
+# "tick:end:rivets" per trial ("open" when the boss fell during it), then the boss death tick.
+func trials_text(stats: Dictionary) -> String:
+    var parts: Array = stats.trials.map(func(t): return "%d:%s:%d" % [t.tick, t.end if t.end != "" else "open", t.rivets])
+    return "[%s] boss_down=%d" % [",".join(parts), stats.boss_tick]
 
 # KES-C-66: quit the running battle from the pause panel (pause, 退出, 确定).
 func give_up() -> String:
