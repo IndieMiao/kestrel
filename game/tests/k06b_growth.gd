@@ -221,18 +221,19 @@ func ledger_consistent(b: Dictionary, what: String, start := {"coins": 0, "scrap
 func test_data():
     var p: Dictionary = data.progression
     var gt := Progression.gear_table(data)
-    check(gt.size() == 7 and Progression.talent_table(data).size() == 18, "7 gear, 18 talent nodes")
+    check(gt.size() == 7 and Progression.talent_ids(data).size() == 24, "7 gear, 24 talent nodes (KES-C-77)")
     check(Progression.gear_ids(data) == ["edge", "spring", "plate", "boots", "twin", "fuse", "coil"], "gear order as docs/03")
     check(Progression.normal_pool(data) == ["edge", "spring", "plate", "boots"], "the four normal templates drop and forge")
     check(Progression.badge_stage(data, "twin") == "pine_01" and Progression.badge_stage(data, "fuse") == "pine_02"
         and Progression.badge_stage(data, "coil") == "pine_03", "badges from the three first clears")
     check(p.gear_fx.keys().size() == 7 and gt.keys().all(func(id): return p.gear_fx.has(id)), "one gear_fx per gear")
-    check(Progression.talent_ids(data).all(func(id): return p.talent_fx.has(id)) and p.talent_fx.size() == 18, "one talent_fx per talent")
+    check(Progression.talent_ids(data).all(func(id): return p.talent_fx.has(id)) and p.talent_fx.size() == 24, "one talent_fx per talent")
     check(int(p.craft_cost) == 24 and int(p.badge_craft_cost) == 60 and int(p.salvage) == 6 and int(p.xp_per_level) == 100
         and int(p.max_level) == 20, "costs as docs/03 (KES-C-60 badge forge 60)")
     var f := fresh()
     check(f.level == 1 and f.wallet.scrap == 0 and f.gear == {"stock": {}, "worn": {}}
-        and f.talents.is_empty() and f.talent_refund == 0 and f.ops.is_empty() and Profile.check(f) == "", "fresh schema 7 profile")
+        and f.talents.is_empty() and f.talent_refund == 0 and f.talent_free_reset == 0 and f.ops.is_empty() and Profile.check(f) == "",
+        "fresh schema 8 profile")
 
 # ---- AC1: loot ----
 
@@ -301,10 +302,9 @@ func test_loot_booking():
     check(again.duplicate and again.body == s.body, "same run_id: drops not booked twice")
     # Defeat keeps the drops of cleared waves (like their gold); nothing is dismantled.
     var c: Dictionary = s.body.duplicate(true)
-    c.talents = {"forge": 1}
     var d := Profile.settle(c, "run-b", {"stage": "pine_01", "outcome": "defeat", "gold": 30, "xp": 0, "stars": {}, "drops": ["edge"]}, "twin", cfg, data)
     check(d.receipt.scrap == 0 and d.body.wallet.scrap == 0 and Progression.count(d.body, "edge", 0) == 3, "defeat: a third white 锋刃, no scrap")
-    check(Progression.salvage_value(d.body, data, 0) == 8, "精炼 node: dismantling a white copy gives 6 + 2")
+    check(Progression.salvage_value(d.body, data, 0) == 6, "dismantling a white copy gives 6 (KES-C-77: no 精炼 node)")
     # The flow books what the run dropped and shows it.
     var f = BattleFlow.new(WaveContent.load_all())
     var m := play(f)
@@ -547,23 +547,28 @@ func test_obtain_all():
     for id in Progression.gear_ids(data):
         var r := Progression.equip(b, "bruno", id, 0, data)
         check(r.ok and r.body.gear.worn.bruno[Progression.gear_table(data)[id].slot] == {"id": id, "q": 0}, "equip " + id)
-    # Every talent node lit (KES-C-34): level 20 gives 20 points, the tree costs 30.
+    # Every talent node at its top rank (KES-C-77): one capstone of each pair, 48 points.
     b.level = 20
-    b.talent_refund = 10
+    b.talent_refund = 28
+    var table := Progression.talent_table(data)
     for id in Progression.talent_ids(data):
-        var r := Progression.unlock(b, "u-" + id, id, data)
-        check(r.ok, "light " + id)
-        b = r.body
-    check(Progression.talent_ranks(b, data).size() == 18 and Progression.points_free(b, data) == 0, "all 18 nodes lit, no points left")
+        if id in ["overkill", "thorns", "skirmish"]:
+            continue    # the other capstone of each pair
+        for j in range(int(table[id].ranks)):
+            var r := Progression.unlock(b, "u-%s-%d" % [id, j], id, data)
+            check(r.ok, "light %s (%s)" % [id, r.code])
+            b = r.body
+    check(Progression.talent_ranks(b, data).size() == 21 and Progression.points_free(b, data) == 0, "21 nodes lit at their top rank, 48 points, none left")
     var m := Progression.battle_mods(["edge", "plate", "twin"], Progression.talent_ranks(b, data), team("bruno", "penny", "nick"), data)
     var hb: Dictionary = m.heroes.bruno
-    check(is_equal_approx(m.normal_add, 0.10) and is_equal_approx(hb.normal_add, 0.15) and is_equal_approx(m.skill_add, 0.10)
-        and is_equal_approx(hb.hp_pct, 0.30) and is_equal_approx(m.speed_add, 0.08) and hb.twin and m.heroes.penny.gear_q.is_empty()
-        and is_equal_approx(m.hp_pct, 0.25) and is_equal_approx(m.wave_heal_pct, 0.06)
-        and m.wave_gold == 6 and is_equal_approx(m.radius_add, 12) and is_equal_approx(m.break_sec, 0.8)
-        and m.start_shield == 12 and is_equal_approx(m.taken_mult, 0.9) and is_equal_approx(m.interval_mult, 0.9)
-        and is_equal_approx(m.lead_cd_mult, 0.88) and is_equal_approx(m.anchor_add, 0.12)
-        and not m.kill_blast.is_empty() and not m.thorns.is_empty() and not m.moving.is_empty(),
+    check(is_equal_approx(m.normal_add, 0.12) and is_equal_approx(hb.normal_add, 0.15) and is_equal_approx(m.skill_add, 0.10)
+        and is_equal_approx(hb.hp_pct, 0.30) and is_equal_approx(m.speed_add, 0.12) and hb.twin and m.heroes.penny.gear_q.is_empty()
+        and is_equal_approx(m.hp_pct, 0.15) and is_equal_approx(m.wave_heal_pct, 0.08) and m.revive_radius == 100
+        and m.wave_gold == 10 and is_equal_approx(m.radius_add, 12) and is_equal_approx(m.break_sec, 1.0) and m.front_break
+        and m.start_shield == 16 and is_equal_approx(m.taken_mult, 0.9025) and is_equal_approx(m.interval_mult, 0.9025)
+        and is_equal_approx(m.lead_cd_mult, 1.0) and is_equal_approx(m.anchor_add, 0.12) and m.offer_add == 1
+        and m.kill_blast.is_empty() and m.thorns.is_empty() and m.moving.is_empty()
+        and Progression.MECHANICS.filter(func(key): return not m[key].is_empty()).size() == 9,
         "full snapshot adds up: %s" % [m])
 
 func boots13() -> Array:
@@ -620,9 +625,10 @@ func test_migration_v2():
         "stages": {"pine_01": {"stars": {"clear": true, "hp": true, "time": false}, "first": true}}, "settled": ["run-1"], "ledger": [], "extra": 1}
     var m := Profile.migrate(v2, data, "p-new")
     var b: Dictionary = m.body
-    check(m.ok and m.from == 2 and b.schema == 7 and b.level == 1 and b.xp == 140 and b.wallet == {"coins": 328, "scrap": 0}, "2 -> 7: level 1, XP and coins as they were, no scrap")
+    check(m.ok and m.from == 2 and b.schema == Profile.SCHEMA and b.level == 1 and b.xp == 140 and b.wallet == {"coins": 328, "scrap": 0},
+        "2 -> 8: level 1, XP and coins as they were, no scrap")
     check(b.gear == {"stock": {"twin": [1, 0, 0, 0, 0]}, "worn": {}} and b.talents.is_empty() and b.ops.is_empty() and b.extra == 1
-        and b.talent_refund == 0, "2 -> 7: nothing worn, no talents, unknown fields kept")
+        and b.talent_refund == 0, "2 -> 8: nothing worn, no talents, unknown fields kept")
     check(Profile.check(b) == "", "migrated body passes the check")
     # A schema 1 level and talents table carry over when valid; the tree (schema 4) gives
     # the ranks back as talent points.
@@ -731,13 +737,12 @@ func test_twenty_retries():
         if f.xp_total() >= 100:
             check(f.grow_level_up() == "level", "retry %d: level up" % i)
             rev += 1
-        # The next dark node of 技艺 (行军, 探路, 赏金...) whenever the points allow it.
-        for id in Progression.branches(data)[2].nodes:
-            if not Progression.lit(f.profile, id):
-                if Progression.talent_block(f.profile, data, id).code == "":
-                    check(f.open_tree() == "tree" and f.tree_tap(id) == "unlock", "retry %d: light %s" % [i, id])
-                    f.back()
-                    rev += 1
+        # The next rank of 机动 (行军, 探路, 赏金...) whenever the points allow it.
+        for id in Progression.wings(data)[2].nodes:
+            if Progression.talent_block(f.profile, data, id).code == "":
+                check(f.open_tree() == "tree" and f.tree_light(id) == "unlock", "retry %d: light %s" % [i, id])
+                f.back()
+                rev += 1
                 break
         ledger_consistent(f.profile, "retry %d" % i)
         check(open(dir, false).body == f.profile, "retry %d: the file equals the live profile" % i)
@@ -794,7 +799,8 @@ func test_font():
     for g in data.progression.gear:
         texts.append_array([g[1], g[3]])
     for t in data.progression.talents:
-        texts.append_array([t[1], t[2]])
+        texts.append_array(t.slice(1))
+    texts.append_array(data.progression.talent_tree.root.slice(1))
     for s in texts:
         for c in str(s):
             if c.unicode_at(0) > 0x7E and not font.has_char(c.unicode_at(0)) and missing.find(c) < 0:

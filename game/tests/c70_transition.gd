@@ -174,7 +174,7 @@ func rules():
         check(PT.pick(c[0], c[1]) == c[2], "pick %s -> %s is '%s' (got '%s')" % [c[0], c[1], c[2], PT.pick(c[0], c[1])])
     for o in ["", "pause", "confirm", "choice", "levelup", "falling"]:
         check(PT.scene_of(o) == "battle", "'%s' is the battle" % o)
-    for o in ["map", "prepare", "hero", "tree", "tree_reset", "workshop", "tavern", "codex", "settings", "level", "notice"]:
+    for o in ["map", "prepare", "hero", "tree", "workshop", "tavern", "codex", "settings", "level", "notice"]:
         check(PT.scene_of(o) == "menu", o + " is a menu")
     check(PT.scene_of("result") == "result" and PT.scene_of("home") == "home", "result and home are their own screens")
 

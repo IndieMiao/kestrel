@@ -67,7 +67,7 @@ func test_tabs_and_layers():
         check(f.back() in ["back", "cancel"] and f.overlay == "home", "%s: back is one layer up (home)" % e[1])
     # One layer up from every page, never by where it was opened from.
     var up := {"map": "home", "prepare": "home", "hero": "home", "tree": "home", "codex": "home", "level": "home",
-        "settings": "home", "workshop": "hero", "tree_reset": "tree"}
+        "settings": "home", "workshop": "hero"}
     for page in up:
         f.overlay = "home"
         match page:
@@ -88,12 +88,21 @@ func test_tabs_and_layers():
             "workshop":
                 f.open_hero("bruno")
                 f.open_workshop()
-            "tree_reset":
-                f.open_tree()
-                f.ask_tree_reset()
         check(f.overlay == page, "%s opened" % page)
         f.back()
         check(f.overlay == up[page], "back from %s: %s (got %s)" % [page, up[page], f.overlay])
+    # 重置 on the tree (KES-C-77's confirm box, an L3 popup): back closes it, the tree stays.
+    f.overlay = "home"
+    f.profile.wallet.coins = 1000
+    f.open_tree()
+    f.tree_light("strike")
+    check(f.press(center(L.page_side), 0) == "confirm" and f.tree_confirm, "the header's red 重置 asks first")
+    check(f.back() == "cancel" and f.overlay == "tree" and not f.tree_confirm, "back closes the confirm box, the tree stays")
+    f.back()
+    f.open_tree()
+    f.press(center(L.page_side), 0)
+    check(f.press(center(L.confirm_buttons.yes), 0) == "reset" and f.profile.talents.is_empty(), "确认 resets")
+    f.back()
     # The tavern's records are its L2.
     f.overlay = "home"
     f.open_tavern()
@@ -104,7 +113,7 @@ func test_tabs_and_layers():
     check(f.home_model().tabs.filter(func(t): return t.dot).map(func(t): return t.key) == ["talent"] and not f.home_model().team_dot,
         "new profile: the starting talent point puts the only dot on 天赋")
     f.open_tree()
-    f.tree_tap("strike")
+    f.tree_light("strike")
     f.back()
     check(not f.home_model().tabs.any(func(t): return t.dot), "no free point: no dot")
     f.profile.level = 3
@@ -249,10 +258,11 @@ func test_screens(rich: bool):
     f.back()
     f.open_tree()
     await screen(view, "talents (%s)" % tag, true)
-    f.tree_select("strike")
+    f.tree_tap("strike")
     await screen(view, "talents, a node picked (%s)" % tag, true)
-    f.tree_light()
-    f.ask_tree_reset()
+    f.profile.wallet.coins = maxi(f.coins(), 1000)
+    f.tree_act()
+    check(f.tree_ask_reset() == "confirm", "talents (%s): 重置 asks" % tag)
     await screen(view, "reset popup (%s)" % tag, false, true)
     f.back()
     f.back()

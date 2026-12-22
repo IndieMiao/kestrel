@@ -60,6 +60,7 @@ M2 使用 user:// 下版本化本地存档。示例为目标结构，字段可�
 - **KES-C-34 schema 4**：talents 改为天赋树已点亮的格 {格 ID: 1}（大于 1 视为坏档），新增 talent_refund（迁移退还的天赋点，非负整数）。migrate() 3 → 4：原九个天赋每一阶按 migrate_points_per_rank 计入 talent_refund，只认九个旧 ID、0～3 的整数阶，其余不计；talents 清空，原表另存 talents_v3；金币、等级、装备、收据原样，不补任何余额。schema 1 / 2 带来的天赋表按旧规则（九个 ID、上限 3 阶）判断后一并退点。迁移提交本身被打断时，重新打开仍只退一次（迁移后的正文 rev 更高，旧正文每次都从同一张旧表算）。
 - **KES-C-47 schema 6**：新增 team_slots（已开的英雄位数，1～3，主将、左援、右援依次）。新档为 1，队伍取 team.json start.team（只有布鲁诺）；Profile.settle 首通 slot_unlock 里的关卡时抬高 team_slots，新槽若空，放进第一个能出战、不在队里的英雄，收据带 slots 与 slot_hero。migrate() 5 → 6：按已通关的关卡（first 为真或通关星已有）算 team_slots，队伍按槽位收（主将不动，援军往左挤，放不下的离队、仍拥有），其余字段原样，不补余额。原文件首次迁移时另存为 profile.schema5。字段检查把 team_slots 不在 1～3 视为坏档；英雄在未开的槽里由 TeamRules 判为 locked，存档里的队伍不合法时退回按槽位收过的队伍或新档队伍并提示。
 - **KES-C-60 schema 7**：gear.equipped 换成 gear.worn {英雄: {槽: {id, q}}}（空槽不写），gear.stock 仍计全部件数（穿着的也算）；同一模板同一品质穿着的件数不能超过库存件数，否则视为坏档。ops 合成收据多一个 onto（合成用到一件穿着的，新件穿回谁身上）。migrate() 6 → 7：原来整队那一套按槽给当前主将（该模板品质最高的一件），援军按顺序各拿同模板还空闲的最好一件，其余留仓库；不认识的模板、槽位不对、库存里没有的不穿；旧槽位原样存 gear.equipped_v6；英雄、星级、库存、金币、锻材、招募券、天赋、等级、关卡原样，不补余额。原文件首次迁移时另存为 profile.schema6（先复制成 .part 再改名，迁移中途被杀也不会留下半份备份）。
+- **KES-C-77 schema 8**：talents 改为新天赋树 {格 ID: 阶}（1～3，大于 3 视为坏档），新增 talent_free_reset（免费重置剩余次数，非负整数）和可选的 talent_notice（旧树投过的点数，第一次打开天赋树显示后删除）。migrate() 7 → 8：旧 talents 整表移到 talents_v7（不认识的 ID、异常阶数、非表值一样移走），talents 清空，talent_refund 原样，talent_free_reset 取 talent_tree.free_resets（1），talent_notice 按旧树每格价格算；金币、装备、英雄、关卡、收据原样。原文件首次迁移时另存为 profile.schema7。KES-C-74 若先合并占用 schema 8，本迁移顺延为下一号并在其后链式升级。
 - **C-33 schema 5**：gear.owned 换成 gear.stock {模板: [白, 绿, 蓝, 紫, 金 各几件]}，gear.equipped 不变（槽里写模板，出战用库存最高品质的一件）；ops 增加 merge {gear, from, to, used, scrap} 与 dismantle {gear, q, gain}；ledger 收据的 drops 改为 [{gear, q, new, scrap: 0}]、scrap 恒为 0（旧收据原样保留）。migrate() 4 → 5：owned 里每个模板变成一件白色（不认识的模板也保留，防内容回滚丢装备），槽里装着的模板若在库存中就保持装备，否则卸下；锻材、金币、经验、等级、天赋、收据原样，不补余额。原文件首次迁移时另存为 profile.schema4。字段检查把“库存件数不是非负整数”“装备了库存里没有的模板”视为坏档。合成与拆解和其他消费一样带请求号，扣件、扣锻材与给件在同一次提交里。
 - K06b 修正：文件夹里只有一份半截 .tmp（第一次提交就被杀）时不算坏档，删掉后按新档打开。
 - 未做：上文第 3 条（波前 / 强化后 / 切后台的局内快照与 active_run）。局中被杀或退出时本局不入账，回到开局前的完整状态。
@@ -83,5 +84,6 @@ M2 使用 user:// 下版本化本地存档。示例为目标结构，字段可�
 ### 构建与测试环境
 
 - Windows Worker 跑 Python 数据测试、Godot 无窗口回归和 Android 调试导出。优先先跑本地脚本，仓库接入后再配置 CI。自托管机器只执行可信分支任务，签名与生成密钥不得进入普通测试任务。
+- Godot 无窗口回归按目录自动发现（KES-C-81，tools/engine_tests.py）：game/tests 顶层的 .gd 只要 extends SceneTree 并打印唯一的“<标记> failures=”，tools/check.py 与远程检查 test 步都会跑，新增测试只加文件；截图、写档子进程、报告等工具按文件名后缀或文件内 `# engine-tests: skip <原因>` 排除。做法见 docs/plans/C-81.md。
 - Mac mini 用于 iOS 导出、Xcode 签名与真机回归。锁定 Godot 编辑器和匹配模板，安装目标平台构建工具后添加导出预设；包内无 APK、证书或已配置商店账号。
 - 构建记录提交、引擎、资源清单、配置版本、设备、日志和产物位置。先做开发包，确认数据导入、断网启动、暂停恢复和屏幕适配。发布构建检查移除开发发券、调试面板、测试端点和未授权内容。

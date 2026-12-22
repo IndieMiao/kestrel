@@ -15,7 +15,7 @@ const Play = preload("res://tests/lib/c39_play.gd")
 const STAGES := ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"]
 const SEEDS := [1, 2]
 const DELAYS := [0, 9, 18]
-const TALENTS := {"strike": 1, "cast": 1, "sunder": 1, "haste": 1, "vigor": 1, "rescue": 1}
+const TALENTS := {"strike": 3, "haste": 2, "cast": 1, "vigor": 1}
 const AID_BADGE := {"penny": "fuse", "nick": "twin", "astra": "twin", "bruno": "twin"}
 
 func _initialize():

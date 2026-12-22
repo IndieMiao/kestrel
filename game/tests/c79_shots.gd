@@ -135,9 +135,11 @@ func run():
     tap("page_back")
     tap("page_back")
     check(tap_rect(f.rect(f.ui.layout.home_tabs.talent)) == "tree", "天赋 tab")
-    tap_rect(f.rect(f.ui.layout.tree_nodes[0]))
+    tap_rect(f.rect(f.ui.layout.tree_nodes.strike))
     await shot("talents")
-    check(tap("page_side") == "ask_reset", "重置 asks first")
+    f.profile.wallet.coins += 100            # enough for the reset price, so 重置 asks
+    tap("tree_act")
+    check(tap("page_side") == "confirm", "重置 asks first")
     await shot("talents_reset")
     tap_rect(f.rect(f.ui.layout.confirm_buttons.no))
     tap("page_back")

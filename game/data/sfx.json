@@ -18,7 +18,7 @@
  "ui":{"click":"ui_click","choice":"levelup_pick","gold":"coin","draw":"gacha_draw","draw_rare":"gacha_rare"},
  "rare_tiers":["SSR","UR"],
  "music":{"stage":"stage_bgm","boss":"boss_bgm","home":"home_bgm"},
- "music_overlays":{"battle":["","pause","confirm","choice","levelup"],"home":["home","settings","level","map","prepare","hero","tree","tree_reset","workshop","tavern","codex","notice"]},
+ "music_overlays":{"battle":["","pause","confirm","choice","levelup"],"home":["home","settings","level","map","prepare","hero","tree","workshop","tavern","codex","notice"]},
  "music_fade_sec":0.8,
  "results":{"victory":"victory","defeat":"defeat"},
  "sounds":{
