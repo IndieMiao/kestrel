@@ -2,7 +2,7 @@
 art/character-sprites, docs/06). Called directly or through `tools/assets.py generate --provider pixellab`.
 
 Dry-run by default: no network, no credentials, provider_requests 0.
-  plan    [--hero <id>|all]            call list, estimated USD, budget check
+  plan    [--hero <id>|all]            call list and estimated USD (offline; the spend limit is read at --live)
   run     --hero <id> [--live]         base sprite -> 8 rotations -> 5 actions x 8 directions; normalise
                                        (strip shadow, whole-row anchor, per-frame foot alignment where the
                                        row drifts), validate the full contract, content retries; resumable
@@ -20,9 +20,12 @@ Dry-run by default: no network, no credentials, provider_requests 0.
 (profile key_file_env / key_file_default). Never from a plain environment variable (memory art/character-sprites
 rule 5). The token goes only into the Authorization header of requests to api_hosts; it is never written,
 printed or put in the ledger, and error text is redacted before it is stored. Only the source kind is recorded.
-Every attempt (failures and budget stops too) is appended to the ledger (default art/source/pixellab/ledger.json)
-with prompt, seed, endpoint, spec hash, request / input / output hashes, usage and cost. A call is refused
-when spent + in-flight ceilings + its own ceiling would pass budget_usd - stop_margin_usd.
+--live also needs --card KES-C-<n>: the card the calls are booked to (no owner-approved cap is registered).
+Every attempt (failures and credit stops too) is appended to the ledger (default art/source/pixellab/ledger.json)
+with card, prompt, seed, endpoint, spec hash, request / input / output hashes, usage and cost. The spend limit is
+the account (KES-C-76): GET /balance (credit + subscription generations) when the session opens, minus
+stop_margin_usd. A call is refused with 额度不足 / low credit when this session's spending + in-flight ceilings +
+its own ceiling would pass it. The tool never tops up or changes the subscription.
 """
 import argparse
 import base64
@@ -102,20 +105,50 @@ def write_json(path, obj):
     path.write_text(json.dumps(obj, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
 
 
-# ---------------------------------------------------------------- ledger + budget
+# ---------------------------------------------------------------- ledger + account limit
+def available_usd(p, bal):
+    """Account credit plus subscription generations at usd_per_generation (GET /balance numbers); None unread."""
+    credit = bal.get('credits_usd') if isinstance(bal, dict) else None
+    sub = (bal or {}).get('subscription') or {}
+    gens = sub.get('generations') if isinstance(sub.get('generations'), (int, float)) else 0
+    if not isinstance(credit, (int, float)):
+        return None
+    return round(credit + gens * p['usd_per_generation'], 4)
+
+
+def low_credit(left, need, detail='', what=''):
+    """The 额度不足 stop text: service, what is left and what is needed; nothing is topped up."""
+    have = '读不到 / unknown' if left is None else f'${left:.4f}'
+    return (f'额度不足 / low credit: PixelLab 剩余 {have}{detail}，本次所需 ${need:.4f}{what}；已在调用前停下，'
+            '不充值、不改订阅，请报 PM 转所有者')
+
+
+def card_of(entry, doc):
+    """The card an attempt was booked to; entries from before KES-C-76 carry none and belong to the ledger's card."""
+    return entry.get('card') or doc.get('card')
+
+
+def spent_by_card(doc):
+    out = {}
+    for e in doc.get('entries', []):
+        c = card_of(e, doc)
+        out[c] = round(out.get(c, 0) + (e.get('cost_usd') or 0), 6)
+    return dict(sorted(out.items(), key=lambda kv: str(kv[0])))
+
+
 class Ledger:
-    """Append-only call log shared by every hero of one card. Thread-safe; in-flight calls reserve their
-    ceiling so parallel calls cannot jointly pass the budget."""
+    """Append-only call log, entries tagged with the card that paid for them. Thread-safe; in-flight calls
+    reserve their ceiling so parallel calls cannot jointly pass what the account has left (KES-C-76)."""
 
     def __init__(self, path, profile):
         self.path = Path(path)
         self.profile = profile
         self.lock = threading.RLock()
         self.reserved = 0.0
+        self.account = None          # USD on the account when the session opened (GET /balance); None = not read
+        self.session_spent = 0.0     # booked since then, so not yet out of that balance
         self.data = json.loads(self.path.read_text()) if self.path.is_file() else {
-            'schema': 2, 'provider': profile['provider'], 'card': profile.get('card'),
-            'budget_usd': profile['budget_usd'], 'owner_cap_usd': profile.get('owner_cap_usd'),
-            'stop_margin_usd': profile['stop_margin_usd'], 'entries': []}
+            'schema': 2, 'provider': profile['provider'], 'stop_margin_usd': profile['stop_margin_usd'], 'entries': []}
 
     @property
     def entries(self):
@@ -124,8 +157,18 @@ class Ledger:
     def spent(self):
         return round(sum(e.get('cost_usd') or 0 for e in self.entries), 6)
 
-    def limit(self):
-        return round(self.profile['budget_usd'] - self.profile['stop_margin_usd'], 6)
+    def open_account(self, bal):
+        """Spend limit for this session from a GET /balance answer. Returns the available USD (None unread)."""
+        with self.lock:
+            self.account = available_usd(self.profile, bal)
+            self.session_spent = 0.0
+        return self.account
+
+    def left(self):
+        """USD this session may still commit: account - spent since it opened - stop_margin_usd; None unread."""
+        if self.account is None:
+            return None
+        return round(self.account - self.session_spent - self.profile['stop_margin_usd'], 6)
 
     def ceiling_usd(self, model):
         return self.profile['ceiling_generations'][model] * self.profile['usd_per_generation']
@@ -133,10 +176,13 @@ class Ledger:
     def reserve(self, model):
         need = self.ceiling_usd(model)
         with self.lock:
-            if self.spent() + self.reserved + need > self.limit():
-                raise BudgetStop(f'spent ${self.spent():.4f} + in flight ${self.reserved:.4f} + ceiling ${need:.4f} '
-                                 f'for {model} would pass ${self.limit():.2f} (budget ${self.profile["budget_usd"]} - '
-                                 f'margin ${self.profile["stop_margin_usd"]}); stopped before the call')
+            left = self.left()
+            if left is None or self.reserved + need > left:
+                detail = '（账户余额读不到 / GET /balance unread）' if left is None else (
+                    f'（账户 ${self.account:.4f} − 本次运行已花 ${self.session_spent:.4f} − 进行中 ${self.reserved:.4f}'
+                    f' − 留底 ${self.profile["stop_margin_usd"]}）')
+                raise BudgetStop(low_credit(None if left is None else left - self.reserved, need, detail,
+                                            f'（{model} 上限）'))
             self.reserved += need
         return need
 
@@ -158,12 +204,14 @@ class Ledger:
         with self.lock:
             entry['id'] = f"{entry['hero']}-{len(self.entries) + 1:04d}"
             self.entries.append(entry)
+            self.session_spent = round(self.session_spent + (entry.get('cost_usd') or 0), 6)
             self.save()
 
     def save(self):
         with self.lock:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             self.data['spent_usd'] = self.spent()
+            self.data['spent_by_card'] = spent_by_card(self.data)
             tmp = self.path.with_suffix('.tmp')
             tmp.write_text(json.dumps(self.data, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
             tmp.replace(self.path)
@@ -260,7 +308,7 @@ class Api:
         last_err = None
         for attempt in range(1, self.p['http']['max_attempts'] + 1):
             entry = dict(self.p.get('ledger_tags') or {}, **meta)
-            entry.update(id=None, attempt=attempt, endpoint='POST /v2/' + model, model=model,
+            entry.update(id=None, card=self.p.get('run_card'), attempt=attempt, endpoint='POST /v2/' + model, model=model,
                          api_spec_sha256=self.spec_sha256, request=strip_images(body), request_sha256=req_hash,
                          input_sha256=input_hashes, started_at=now(), status='started', output_sha256=[],
                          usage=None, cost_usd=0, cost_basis=None, http_status=None, job_id=None)
@@ -461,6 +509,10 @@ def pin_feet(first_kp, frames_kp):
     return out, shifts
 
 
+SPEND_LIMIT = ('account balance read at --live (GET /balance: credit + subscription generations) minus stop_margin_usd; '
+               'no per-card cap (KES-C-76)')
+
+
 def plan(p, heroes, ledger=None):
     calls = []
     for hero in heroes:
@@ -484,12 +536,10 @@ def plan(p, heroes, ledger=None):
     typical = sum(c['typical_usd'] for c in calls)
     anim = sum(c['typical_usd'] for c in calls if c['step'] == 'animate')
     expected = typical + p['expected_retry_share'] * anim
-    spent = ledger.spent() if ledger else 0
-    limit = p['budget_usd'] - p['stop_margin_usd']
     return {'mode': 'dry_run', 'provider_requests': 0, 'heroes': heroes, 'first_pass_calls': len(calls),
             'typical_usd_first_pass': round(typical, 4), 'expected_usd_with_retries': round(expected, 4),
-            'spent_usd': spent, 'stop_at_usd': round(limit, 4), 'owner_cap_usd': p.get('owner_cap_usd'),
-            'fits_budget': spent + expected <= limit, 'calls': calls}
+            'spent_usd': ledger.spent() if ledger else 0, 'spend_limit': SPEND_LIMIT,
+            'stop_margin_usd': p['stop_margin_usd'], 'calls': calls}
 
 
 # ---------------------------------------------------------------- fixed palette (KES-C-36 old-school pixel art)
@@ -872,13 +922,17 @@ class Session:
                 check = {'ok': None, 'problems': [self.api.redact(e)]}
         summary['apicheck'] = check
         self.api.spec_sha256 = check.get('spec_sha256') or self.api.spec_sha256
-        summary['balance_before'] = self.api.balance() if check['ok'] is not False else None
-        return check['ok'] is not False
+        if check['ok'] is False:
+            summary['balance_before'] = None
+            return False
+        summary['balance_before'] = bal = self.api.balance()
+        summary['account_usd'] = self.ledger.open_account(bal)
+        return True
 
     def finish(self, summary, t_start, path):
         summary['balance_after'] = self.api.balance()
         summary.update(finished_at=now(), elapsed_s=round(self.clock() - t_start, 2), provider_requests=self.api.requests,
-                       spent_usd_total=self.ledger.spent())
+                       spent_usd_run=self.ledger.session_spent, spent_usd_total=self.ledger.spent())
         write_json(path, summary)
         return summary
 
@@ -1360,7 +1414,8 @@ def apicheck(p, spec_bytes):
 # ---------------------------------------------------------------- report
 def report(p, out, ledger_path):
     out = Path(out)
-    entries = json.loads(Path(ledger_path).read_text())['entries'] if Path(ledger_path).is_file() else []
+    led = json.loads(Path(ledger_path).read_text()) if Path(ledger_path).is_file() else {'entries': []}
+    entries = led['entries']
     heroes = {}
     for e in entries:
         s = heroes.setdefault(e['hero'], {'calls_ok': 0, 'attempts': 0, 'transport_retries': 0, 'content_retries': 0,
@@ -1398,7 +1453,7 @@ def report(p, out, ledger_path):
                              warnings=dict(Counter(x['code'] for x in doc['warnings'])))
     spent = round(sum(e.get('cost_usd') or 0 for e in entries), 6)
     return {'mode': 'offline', 'provider_requests': 0, 'ledger': assets.show(ledger_path), 'spent_usd': spent,
-            'budget_usd': p['budget_usd'], 'owner_cap_usd': p.get('owner_cap_usd'), 'heroes': heroes}
+            'spent_by_card': spent_by_card(led), 'spend_limit': SPEND_LIMIT, 'heroes': heroes}
 
 
 # ---------------------------------------------------------------- credentials
@@ -1419,12 +1474,23 @@ def resolve_key(p, environ, home=None):
 
 
 # ---------------------------------------------------------------- cli
+CARD_RE = re.compile(r'^KES-C-\d+$')
+
+
+def check_card(ap, card):
+    """--live books every call to a card; nothing is sent without one."""
+    if not card or not CARD_RE.match(card):
+        ap.error(f'--live needs --card KES-C-<n> (the card the calls are booked to), got {card!r}; nothing was sent')
+    return card
+
+
 def main(argv=None, transport=urllib_transport, environ=os.environ, home=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--profile', default=str(PROFILE_PATH))
     ap.add_argument('--out', default=str(DEFAULT_OUT), help='work dir (default art/work/pixellab, not committed)')
     ap.add_argument('--ledger', help='call ledger (default art/source/pixellab/ledger.json, committed)')
     ap.add_argument('--cache', default=str(CACHE_ROOT), help='accepted-original cache (default art/source/pixellab)')
+    ap.add_argument('--card', help='--live: card the calls are booked to, e.g. KES-C-76 (ledger entries, report by card)')
     sub = ap.add_subparsers(dest='command', required=True)
     s = sub.add_parser('plan')
     s.add_argument('--hero', default='all')
@@ -1474,6 +1540,7 @@ def main(argv=None, transport=urllib_transport, environ=os.environ, home=None):
     elif a.command == 'plan' or (a.command in ('run', 'trial') and not live):
         result = plan(p, heroes, Ledger(ledger_path, p) if ledger_path.is_file() else None)
     elif a.command in ('run', 'trial'):
+        p['run_card'] = check_card(ap, a.card)
         key, source = resolve_key(p, environ, home)
         if not key:
             ap.error(f'缺密钥 / missing API key: {source}; nothing was sent. Omit --live for the dry-run plan.')
