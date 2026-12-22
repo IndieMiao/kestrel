@@ -1600,8 +1600,10 @@ func hero_model() -> Dictionary:
     var tabs: Array = []
     for id in hero_ids():
         var i := team.find(id)
+        var star := Progression.hero_star(profile, id, data)
         tabs.append({"hero": id, "name": hero_names[id], "selected": id == hero_sel, "loan": roster.status(id) != "owned",
-            "role": text("slot_" + SLOT_KEYS[i]) if i >= 0 else "", "worn": Progression.hero_gear(profile, id, data).size()})
+            "role": text("slot_" + SLOT_KEYS[i]) if i >= 0 else "", "worn": Progression.hero_gear(profile, id, data).size(),
+            "star": star, "star_text": text("hero_star") % star})
     var cards: Array = []
     for id in Progression.gear_ids(data):
         var g: Dictionary = table[id]
@@ -1611,25 +1613,34 @@ func hero_model() -> Dictionary:
         var q := int(on.q) if mine else Progression.pick_quality(profile, hero_sel, id, data)
         var free := 0
         var others: Array = []
+        # KES-C-62: free copies per quality ({q, n, text "白2"}), low to high, so 锋刃·蓝 with
+        # one blue and two white spare reads "空闲 白2 蓝1" rather than "空闲 3 件".
+        var counts: Array = []
         for k in range(Progression.quality_count(data)):
-            free += Progression.free_count(profile, id, k)
+            var n := Progression.free_count(profile, id, k)
+            free += n
+            if n > 0 and normal:
+                counts.append({"q": k, "n": n, "text": text("hero_free_q") % [Progression.quality_name(data, k), n]})
             for h in Progression.wearers(profile, id, k):
                 if h != hero_sel and not others.has(h):
                     others.append(h)
         var state := "mine" if mine else ("free" if free > 0 else ("others" if not others.is_empty() else "none"))
-        var line := ""
+        var head := ""
         match state:
             "mine":
-                line = text("grow_equipped")
+                head = text("grow_equipped") if counts.is_empty() else text("hero_free_head")
             "free":
-                line = text("hero_free") % free
+                head = text("hero_free_head") if normal else text("hero_free") % free
             "others":
-                line = text("hero_worn_by") % "、".join(others.map(func(h): return hero_names.get(h, h)))
+                head = text("hero_worn_by") % "、".join(others.map(func(h): return hero_names.get(h, h)))
             _:
-                line = text("hero_none")
+                head = text("hero_none")
+        if state not in ["mine", "free"]:
+            counts = []
+        var line := " ".join([head] + counts.map(func(c): return c.text))
         cards.append({"id": id, "slot": g.slot, "slot_label": text("slot_" + g.slot), "q": q if normal and q >= 0 else -1,
             "name": _gear_name(id, q if normal else -1) if q >= 0 else str(g.name), "state": state, "line": line,
-            "focus": hero_focus == id})
+            "head": head, "counts": counts, "focus": hero_focus == id})
     var st := hero_stats(hero_sel)
     var hm: Dictionary = st.mods
     var detail := ""
@@ -1642,10 +1653,16 @@ func hero_model() -> Dictionary:
             detail = "%s：%s" % [Progression.item_name(data, hero_focus, fq), fx_text(hero_focus, fq)]
         else:
             detail = "%s：%s" % [table[hero_focus].name, table[hero_focus].desc]
+    # KES-C-62: the shown hero's star and the damage / max HP it adds (Progression.star_bonus,
+    # the same numbers as the formation cards and the result screen; loaned heroes fight at 1).
+    var sb := Progression.star_bonus(data, Progression.hero_star(profile, hero_sel, data))
+    var stats_lines: Array = [text("hero_stats") % [int(st.hp), roundi(float(hm.normal_add) * 100), roundi(float(hm.skill_add) * 100)],
+        text("hero_stats_2") % [float(hm.cd_mult), roundi(float(hm.speed_add) * 100)]]
     return {"hero": hero_sel, "name": hero_names.get(hero_sel, hero_sel), "tabs": tabs, "slots": hero_slots(hero_sel),
+        "star": sb.star, "star_damage": sb.damage, "star_hp": sb.hp,
+        "star_line": text("hero_star_line") % [text("hero_star") % sb.star, text("star_damage") % sb.damage, text("star_hp_bonus") % sb.hp],
         "cards": cards, "detail": detail, "notice": grow_notice, "notice_ok": grow_notice_ok,
-        "stats": text("hero_stats") % [int(st.hp), roundi(float(hm.normal_add) * 100), roundi(float(hm.skill_add) * 100),
-            float(hm.cd_mult), roundi(float(hm.speed_add) * 100)]}
+        "stats": " · ".join(stats_lines), "stats_lines": stats_lines}
 
 # ---- workshop (C-33): merge three copies of one template and quality into one higher ----
 

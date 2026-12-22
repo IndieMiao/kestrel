@@ -619,14 +619,19 @@ class Validation(unittest.TestCase):
         for i in range(len(htaps)):
             for j in range(i+1,len(htaps)):
                 self.assertFalse(overlap(htaps[i],htaps[j]),'hero page targets overlap: %s %s'%(htaps[i],htaps[j]))
-        for k in ('hero_title','hero_stats','hero_detail','hero_notice'):
+        for k in ('hero_title','hero_star_row','hero_stats','hero_detail','hero_notice'):
             self.assertTrue(inside(L[k]),k)
             for r in htaps:
                 self.assertFalse(overlap(L[k],r),'%s over a hero page target'%k)
+        # KES-C-62: the star row (star, damage and max HP bonus) has its own line above the stats;
+        # free gear is counted per quality ("空闲 白2 蓝1").
+        self.assertFalse(overlap(L['hero_star_row'],L['hero_stats']),'star row clear of the stats line')
+        self.assertEqual((t['hero_star_line'].count('%s'),t['hero_free_q'].count('%s'),t['hero_free_q'].count('%d')),(3,1,1))
+        self.assertTrue(t['hero_free_head'])
         for k in ('hero_title','hero_free','hero_worn_by','hero_none','hero_auto','grow_hero_gear','hero_ok_equip','hero_ok_take',
                   'hero_ok_unequip','hero_ok_auto','ws_ok_onto'):
             self.assertTrue(t[k],k)
-        self.assertEqual((t['hero_stats'].count('%d'),t['hero_ok_take'].count('%s'),t['grow_hero_gear'].count('%d')),(4,3,2))
+        self.assertEqual((t['hero_stats'].count('%d'),t['hero_stats_2'].count('%d'),t['hero_ok_take'].count('%s'),t['grow_hero_gear'].count('%d')),(3,1,3,2))
         # C-33 workshop: one cell per normal template and quality (row-major), every target at
         # least 48 dp and none overlapping; 工坊 on the growth screen.
         normal=[g[0] for g in p['gear'] if g[2] in p['normal_slots']]
