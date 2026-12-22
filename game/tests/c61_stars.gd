@@ -201,8 +201,8 @@ func test_level_hp():
     check(all_ok, "every hero's max HP rises 3% of its base per team level (1..20)")
     var s11 = empty_field(trio.merged({"level": 11}))
     check(int(hero(s11, "bruno").max_hp) == 208 and int(hero(s11, "penny").max_hp) == 130, "level 11: Bruno 208, Penny 130")
-    # Level and star multiply; 强健 (+10%) comes on top.
-    var s = empty_field(trio.merged({"level": 11, "stars": {"bruno": 5}, "talents": {"vigor": 1}}))
+    # Level and star multiply; 强健 (KES-C-77: +5% a rank, 2/3 here) comes on top.
+    var s = empty_field(trio.merged({"level": 11, "stars": {"bruno": 5}, "talents": {"vigor": 2}}))
     check(int(hero(s, "bruno").max_hp) == roundi(160 * 1.30 * 1.12 * 1.10), "level 11, 5 stars and 强健 multiply (%d)" % hero(s, "bruno").max_hp)
     var hp := BattleSim.hero_max_hp(data, ["bruno", "penny"], {}, {"level": 11, "stars": {"penny": 3}})
     check(hp == {"bruno": 208, "penny": roundi(100 * 1.30 * 1.06)}, "hero_max_hp takes the loadout's level and stars %s" % [hp])
@@ -361,7 +361,7 @@ func grown(stars: int) -> Dictionary:
     var b := {"level": 8, "xp": 0, "wallet": {"coins": 0, "scrap": 0}, "talent_refund": 0,
         "gear": {"stock": {"edge": [0, 0, 1, 0, 0], "plate": [0, 0, 1, 0, 0], "coil": [1, 0, 0, 0, 0]},
             "worn": {"bruno": {"weapon": {"id": "edge", "q": 2}, "armor": {"id": "plate", "q": 2}, "badge": {"id": "coil", "q": 0}}}},
-        "talents": {"strike": 1, "cast": 1, "sunder": 1, "haste": 1, "vigor": 1, "rescue": 1},
+        "talents": {"strike": 3, "haste": 2, "cast": 1, "vigor": 1},
         "heroes": {"owned": {}}}
     for id in all_stars(stars):
         b.heroes.owned[id] = {"stars": stars}
