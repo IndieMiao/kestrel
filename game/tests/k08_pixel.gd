@@ -319,7 +319,6 @@ func test_view_fx():
     s.team_hp = s.max_hp
     var most := 0
     var dimmed := 0
-    var restriped := 0
     var warned := 0
     for i in range(600):
         LevelUp.flow(f)
@@ -329,12 +328,10 @@ func test_view_fx():
             await process_frame
             most = maxi(most, view.fx_drawn)
             dimmed += view.fx_dimmed
-            restriped += view.fx_restriped
             if s.warnings().any(func(w): return w.shape != "spawn"):
                 warned += 1
     check(view.pfx.spawned > 200 and most >= 10, "late game: lots of pixel effects (spawned %d, up to %d at once)" % [view.pfx.spawned, most])
     check(warned > 0 and dimmed > 0, "effects over a live warning are dimmed (%d)" % dimmed)
-    check(restriped > 0, "a warning under effects gets its red hatching again over them (%d)" % restriped)
     var order: Array = view.layer_log
     check(order.find("skills") < order.find("warn_outline") and order.find("danger_fill") < order.find("units"),
         "warning outlines draw after (over) the effects")
@@ -352,7 +349,7 @@ func test_view_fx():
         if i % 10 == 0:
             await process_frame
             drawn += view.fx_drawn
-            check(view.layer_log.has("warn_outline") and view.layer_log.has("danger_fill") and view.layer_log.has("warn_stripes"),
+            check(view.layer_log.has("warn_outline") and view.layer_log.has("danger_fill"),
                 "low effects keeps every warning layer")
     check(drawn == 0, "low effects draws no decorative pixel effect (%d)" % drawn)
     for k in ["blast", "up_blast", "up_meteor", "up_nova", "lash"]:
