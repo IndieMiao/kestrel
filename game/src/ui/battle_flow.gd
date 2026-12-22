@@ -93,6 +93,10 @@ extends RefCounted
 # the tree's reset confirm (tree_confirm, KES-C-77). 返回 and device back always go one layer up (L1 -> home, L2 -> its L1), never
 # by where a page was opened from. The result has one main button (下一关, else 重试), 重试 and
 # 回据点. A slot the result opened puts a red dot on 编队 until the prepare screen is opened.
+# KES-C-71: the 图鉴 tab opens "codex" (bestiary_model()): one tile per data/bestiary.json
+# entry, the enemies the profile has met (Profile bestiary) with their sprite and name, the
+# others as a silhouette and "？？？"; tapping a tile shows it in the detail panel (sprite, name,
+# 小怪 / 首领, the stages it appears in, description, how to beat it). 返回 and device back go home.
 # KES-C-64 control: "stick" (floating joystick anywhere on the field, the default from ui.json
 # control_default) or "finger" (K02 finger follow). The pause panel and 设置 both have the
 # 操控 switch, saved in settings.cfg [input] control. key_dir(): arrow keys / WASD from the
@@ -109,6 +113,7 @@ const Profile = preload("res://src/meta/profile.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const TavernFlow = preload("res://src/meta/tavern_flow.gd")
+const Bestiary = preload("res://src/meta/bestiary.gd")
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const SLOT_KEYS := ["lead", "left", "right"]
 const SETTINGS_PATH := "user://settings.cfg"
@@ -159,6 +164,7 @@ var hero_sel := ""                # KES-C-60 hero page: the hero whose gear is s
 var hero_focus := ""              # ... the template whose effect the page describes
 var map_sel := ""                 # KES-C-79 stage the map has picked for 出战
 var team_hint := -1               # KES-C-79 the slot a result opened (red dot on 编队 until the prepare screen opens), -1 none
+var beast_sel := ""               # KES-C-71 codex: the entry the detail panel shows
 var after_notice := ""            # overlay under the start notice once it is closed ("" | "home")
 var intro_id := ""                # KES-C-80 the first-time intro on screen ("" none); queued in profile.intros until it ends
 var intro_step := 0               # ... its current step
@@ -460,10 +466,7 @@ func press(p: Vector2, id: int) -> String:
         "level":
             return _press_level(p)
         "codex":
-            if layout("page_back").has_point(p):
-                overlay = "home"
-                return "back"
-            return "blocked"
+            return _press_codex(p)
         "tavern":
             var what: String = tavern.press(p)
             if what == "close":
@@ -989,11 +992,12 @@ func open_tab(key: String) -> String:
             return open_codex()
     return "home"
 
-# 图鉴 (KES-C-71 fills it): an L1 page with the shared header.
+# 图鉴 (KES-C-71): an L1 page with the shared header, the enemies met and not met.
 func open_codex() -> String:
     if overlay != "home":
         return "blocked"
     overlay = "codex"
+    _codex_pick()
     _dot_seen("codex")
     return "codex"
 
@@ -1020,6 +1024,64 @@ func _press_settings(p: Vector2) -> String:
         overlay = "home"
         return "back"
     return "blocked"
+
+# ---- bestiary (KES-C-71) ----
+
+# The detail panel starts on the entry shown last, else the first one met, else the first one.
+func _codex_pick():
+    var all := Bestiary.ids(data)
+    if not all.has(beast_sel):
+        beast_sel = ""
+        for u in all:
+            if Bestiary.has_met(profile, u):
+                beast_sel = u
+                break
+        if beast_sel == "" and not all.is_empty():
+            beast_sel = str(all[0])
+
+func _press_codex(p: Vector2) -> String:
+    if layout("page_back").has_point(p):
+        overlay = "home"
+        return "back"
+    var tiles: Array = ui.layout.bestiary_tiles
+    var all := Bestiary.ids(data)
+    for i in range(mini(tiles.size(), all.size())):
+        if rect(tiles[i]).has_point(p):
+            beast_sel = str(all[i])
+            return "beast:" + beast_sel
+    return "blocked"
+
+# One entry as the page shows it: met or not, name ("？？？" when not met), kind label, the
+# stage codes it appears in, description and tip (both "" when not met but the unknown line).
+func beast_entry(e: Dictionary) -> Dictionary:
+    var id := str(e.id)
+    var met := Bestiary.has_met(profile, id)
+    var boss := str(e.get("kind", "mob")) == "boss"
+    var out := {"id": id, "met": met, "boss": boss, "name": text("beast_unknown_name"), "kind": "", "where": "",
+        "desc": text("beast_unknown"), "tip": ""}
+    if met:
+        var codes: Array = Bestiary.stages_of(id, data).map(func(st): return stage_code(st))
+        out.merge({"name": str(ui.unit_names.get(id, id)), "kind": text("beast_boss" if boss else "beast_mob"),
+            "where": text("beast_where") % "、".join(codes) if not codes.is_empty() else "",
+            "desc": str(e.get("desc", "")),
+            "tip": text("beast_tip") % str(ui.hints[id]) if ui.hints.has(id) else ""}, true)
+    return out
+
+# Tiles in data order with their rects (selected: the detail panel's), the count of entries
+# met, and the detail of the selected one.
+func bestiary_model() -> Dictionary:
+    var tiles: Array = []
+    var rects: Array = ui.layout.bestiary_tiles
+    var detail := {}
+    var es: Array = Bestiary.entries(data)
+    for i in range(mini(rects.size(), es.size())):
+        var t := beast_entry(es[i])
+        t.merge({"rect": rect(rects[i]), "selected": t.id == beast_sel}, true)
+        tiles.append(t)
+        if t.selected:
+            detail = t
+    var c := Bestiary.count(profile, data)
+    return {"tiles": tiles, "detail": detail, "count": text("beast_count") % [c.x, c.y], "met": c.x, "total": c.y}
 
 # Red dots (docs/05 "红点只表示现在有事可做"): 天赋 while talent points are free; 编队 after a
 # result opened a slot, until the prepare screen is opened. KES-C-80: only on open tabs; a

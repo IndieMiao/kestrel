@@ -25,7 +25,7 @@ extends SceneTree
 #   talents_reset   the red 重置 asks first
 #   tavern          酒馆: banner, hero rows, pity bars, 单抽 / 十连 with the ticket price
 #   tavern_records  招募记录 (the tavern's L2)
-#   codex           图鉴 (KES-C-71 fills it)
+#   codex           图鉴 (KES-C-71 content)
 #   home_full       据点 with three heroes (5★ lead, a trial hero, gold gear) and the 编队 dot
 #   hero_full       英雄 for the lead with spare copies in every quality
 const Unlocks = preload("res://src/meta/unlocks.gd")

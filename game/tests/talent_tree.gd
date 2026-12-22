@@ -727,7 +727,7 @@ func test_migration():
     var old := {"strike": 1, "cast": 1, "sunder": 1, "haste": 1, "focus": 1, "vigor": 1}
     var m := Profile.migrate(v7_body(old, 3), data, "p-new")
     var b: Dictionary = m.body
-    check(m.ok and m.from == 7 and b.schema == Profile.SCHEMA and b.schema == 9 and b.intros == [], "7 -> 9 (KES-C-80: 8 -> 9 adds no intros)")
+    check(m.ok and m.from == 7 and b.schema == Profile.SCHEMA and b.schema == 10 and b.intros == [], "7 -> 8 -> 9 -> 10 (KES-C-80: 8 -> 9 adds no intros; KES-C-71 bestiary after)")
     check(b.talents.is_empty() and b.talents_v7 == old and b.talent_refund == 3 and b.talent_free_reset == 1 and b.talent_notice == 8,
         "nothing lit, the old table kept aside, 8 points shown back, one free reset")
     check(Progression.points_free(b, data) == 11 and Progression.points_spent(b, data) == 0, "1 + 7 + 3 = 11 points free (the design's example)")

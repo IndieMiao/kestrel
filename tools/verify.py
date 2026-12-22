@@ -744,7 +744,7 @@ class Validation(unittest.TestCase):
             for r2 in hm:
                 self.assertFalse(overlap(r,r2),'resource chip over a home target')
         for k in ('home_title','home_go','home_team','home_team_title','home_level','home_chapter','to_home','settings_title','close',
-                  'level_title','level_xp','level_effect','level_up','level_max','codex_empty'):
+                  'level_title','level_xp','level_effect','level_up','level_max'):
             self.assertTrue(t[k],k)
         for k in u['tabs']:
             self.assertTrue(t['tab_'+k],k)
@@ -771,6 +771,30 @@ class Validation(unittest.TestCase):
         self.assertEqual(set(cg['button']),{'primary','secondary','normal','danger','off'})
         self.assertEqual(set(cg['bar']),{'ally','enemy','xp','pity'})
         self.assertEqual(set(cg['remind']),{'dot','new','trial'})
+        # KES-C-71 图鉴 page (KES-C-79 codex, L1): under the shared header, a tile per entry under
+        # the detail panel, every target at least 48 dp and none overlapping; the detail's parts
+        # inside it; its texts.
+        bt=L['bestiary_tiles']+[L['page_back']]
+        det=L['bestiary_detail']
+        def within(a,b): return b[0]<=a[0] and a[0]+a[2]<=b[0]+b[2] and b[1]<=a[1] and a[1]+a[3]<=b[1]+b[3]
+        self.assertGreaterEqual(len(L['bestiary_tiles']),len(read('bestiary')['entries']),'a tile for every bestiary entry')
+        for i,r in enumerate(bt):
+            self.assertTrue(inside(r) and r[2]>=96 and r[3]>=96,'bestiary targets at least 48 dp: %s'%r)
+            self.assertFalse(overlap(r,det) or overlap(r,L['bestiary_count']) or (r is not L['page_back'] and overlap(r,L['page_bar'])),'bestiary target over the detail: %s'%r)
+            for r2 in bt[i+1:]:
+                self.assertFalse(overlap(r,r2),'bestiary targets overlap: %s %s'%(r,r2))
+        for k in ('bestiary_portrait','bestiary_name','bestiary_kind','bestiary_where','bestiary_desc','bestiary_tip'):
+            self.assertTrue(within(L[k],det),'%s inside the detail panel'%k)
+        for a,b in (('bestiary_name','bestiary_kind'),('bestiary_kind','bestiary_where'),('bestiary_where','bestiary_desc'),
+                    ('bestiary_portrait','bestiary_desc'),('bestiary_portrait','bestiary_tip'),('bestiary_desc','bestiary_tip')):
+            self.assertFalse(overlap(L[a],L[b]),'%s over %s'%(a,b))
+        for k in ('bestiary_count','bestiary_detail'):
+            self.assertGreaterEqual(L[k][1],L['page_bar'][1]+L['page_bar'][3],'%s under the page header'%k)
+        for k in ('beast_unknown_name','beast_unknown','beast_mob','beast_boss'):
+            self.assertTrue(t[k],k)
+        for k in ('beast_where','beast_tip'):
+            self.assertEqual(t[k].count('%s'),1,k)
+        self.assertEqual(t['beast_count'].count('%d'),2)
         # KES-C-77 talent tree screen (KES-C-73 plan A): one tap rect per cell (root and nodes), at
         # least 48 dp, none overlapping and none under the top lines, the 二选一 tags, the wing
         # labels, the description panel (its button inside) or the bottom buttons; every link
@@ -949,6 +973,32 @@ class Validation(unittest.TestCase):
         self.assertTrue(all(set(fx)<=known for fx in p['talent_fx'].values()),'every talent effect is one BattleSim reads')
         # 急救术 changes battle.json revive keys only; 博闻's extra card fits the four-card layout.
         self.assertTrue(set(p['talent_fx']['medic']['revive'])<=set(read('battle')['revive']))
+    def test_bestiary(self):
+        # KES-C-71: every entry a battle unit with a name, in order, the four mobs and the ogre;
+        # every battle unit listed; each one appears in some stage (field order, field boss, or
+        # what a boss kit summons).
+        bs=read('bestiary'); b=read('battle'); u=read('ui')
+        self.assertEqual(bs['schema'],1)
+        ids=[e['id'] for e in bs['entries']]
+        self.assertEqual(len(set(ids)),len(ids),'bestiary ids unique')
+        self.assertEqual(set(ids),set(b['units']),'every battle unit in the bestiary')
+        units=set()
+        for s in b['stages']:
+            fd=s.get('field',{})
+            units|=set(fd.get('order',[]))
+            if 'boss' in fd:
+                units.add(fd['boss']['unit'])
+                for sk in b['boss_kits'][fd['boss']['kit']]['skills'].values():
+                    if 'unit' in sk: units.add(sk['unit'])
+        for e in bs['entries']:
+            self.assertIn(e['id'],u['unit_names'])
+            self.assertIn(e['kind'],('mob','boss'))
+            self.assertTrue(isinstance(e['desc'],str) and 10<=len(e['desc'])<=75,'%s description length'%e['id'])
+            self.assertIn(e['id'],units,'%s appears in a stage'%e['id'])
+            self.assertEqual(e['kind']=='boss',any(s.get('field',{}).get('boss',{}).get('unit')==e['id'] for s in b['stages']),e['id'])
+        missing=json.loads((base/'art'/'source'/'pixelart'/'font'/'font.json').read_text(encoding='utf-8'))['missing_in_source']
+        self.assertEqual([c for c in missing if c in json.dumps(bs,ensure_ascii=False)],[],'bestiary texts only use characters the pixel font has')
+        self.assertIn('codex',read('sfx')['music_overlays']['home'])
     def test_save(self):
         # K06a save.json: where and how the profile file is written (docs/07 持久化).
         c=read('save')

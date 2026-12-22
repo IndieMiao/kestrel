@@ -339,10 +339,14 @@ func test_old_saves():
     check(tab_state(g) == {"hero": "open", "talent": "1-3", "home": "open", "tavern": "1-4", "codex": "1-3"} and g.home_model().team_on,
         "1-1 and 1-2 won: 英雄, the level, 编队 and 星章 open (%s)" % [tab_state(g)])
     check(g.intro_model().is_empty(), "no intro for an old save")
-    # Every schema migrates to 9 with an empty queue.
+    # Every schema before 9 migrates with an empty queue; a schema 9 body already carries its
+    # (empty) queue and later steps (KES-C-71 schema 10) keep it.
     for v in range(1, Profile.SCHEMA):
-        var m := Profile.migrate({"schema": v, "profile_id": "p", "rev": 1, "team": {"lead": "bruno", "aids": [null, null]}}, data, "p")
-        check(m.ok and m.body.schema == Profile.SCHEMA and m.body.get("intros") == [], "%d -> 9: intros []" % v)
+        var body := {"schema": v, "profile_id": "p", "rev": 1, "team": {"lead": "bruno", "aids": [null, null]}}
+        if v >= 9:
+            body.intros = []
+        var m := Profile.migrate(body, data, "p")
+        check(m.ok and m.body.schema == Profile.SCHEMA and m.body.get("intros") == [], "%d -> %d: intros []" % [v, Profile.SCHEMA])
     var bad := Profile.fresh(data, SaveStore.load_config(), "p")
     bad.intros = [3]
     check(Profile.check(bad) == "intros", "intros must be feature IDs")
