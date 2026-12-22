@@ -1,0 +1,11 @@
+{
+ "note":"KES-C-74: the growth numbers before this card (main 6f5ebd1), for the before / after table in tests/c74_chapters.gd. Only these keys differ; everything else is today's data.",
+ "progression":{"xp_step":0,"level_coins":{"base":150,"step":100},"gear_drop_per_wave":0.45,"win_random_gear":2},
+ "pay":{
+  "pine_01":{"kill":3},
+  "pine_02":{"win":70},
+  "pine_03":{"win":80,"xp":30},
+  "pine_04":{"wave":20,"win":90,"xp":30},
+  "pine_05":{"wave":20,"win":120,"xp":45}
+ }
+}

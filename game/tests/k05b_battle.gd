@@ -446,7 +446,7 @@ func to_map(f) -> bool:
 
 func test_flow_stars_and_map():
     var f = BattleFlow.new()
-    check(f.ui.stage_order == ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"], "five stages in order (KES-C-39)")
+    check(f.stage_order() == ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"], "five stages in order (KES-C-39; KES-C-74: from battle.json chapters)")
     # 1-1 defeat: 0 stars, map shows 1-2 and 1-3 locked.
     f.quit()
     var m: Dictionary = f.result_model()
@@ -535,13 +535,14 @@ func test_layout():
             check(panel.encloses(a) and a.size.y >= 96 and a.size.x >= 96, "%s in the panel, 48 dp" % a)
             for j in range(i + 1, set.size()):
                 check(not a.intersects(BattleFlow.rect(set[j])), "%s apart from %s" % [a, set[j]])
-    var keys: Array = L.map_nodes.keys()
-    for i in range(keys.size()):
-        var a := BattleFlow.rect(L.map_nodes[keys[i]])
-        check(screen.encloses(a) and a.size.y >= 96, "map node %s on screen" % keys[i])
-        for j in range(i + 1, keys.size()):
-            check(not a.intersects(BattleFlow.rect(L.map_nodes[keys[j]])), "map nodes apart")
-    check(L.map_nodes.keys().size() == ui.stage_order.size(), "one node per stage")
+    var f = BattleFlow.new()
+    var nodes: Array = f.map_model()
+    for i in range(nodes.size()):
+        var a: Rect2 = nodes[i].rect
+        check(screen.encloses(a) and a.size.y >= 96, "map node %s on screen" % nodes[i].id)
+        for j in range(i + 1, nodes.size()):
+            check(not a.intersects(nodes[j].rect), "map nodes apart")
+    check(nodes.size() == f.stage_order().size(), "one node per stage (KES-C-74: chapter 1 holds all five)")
 
 func test_view():
     var view = load("res://scenes/battle.tscn").instantiate()

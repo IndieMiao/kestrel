@@ -440,9 +440,11 @@ func test_view_restart():
     again.save_dir = dir
     root.add_child(again)
     var f = again.flow
-    check(f.coins() == WIN and f.xp_total() == 20 and not f.first_clear_open("pine_01") and f.campaign.cleared("pine_01"), "new scene: profile back")
+    # KES-C-74: the shipped 1-1 pays its own win gold (stage pay), not the fixture's WIN.
+    var win1 := int(Content.find_stage(f.data.battle, "pine_01").get("pay", {}).get("win", WIN))
+    check(f.coins() == win1 and f.xp_total() == 20 and not f.first_clear_open("pine_01") and f.campaign.cleared("pine_01"), "new scene: profile back")
     var home: Dictionary = f.home_model()
-    check(f.overlay == "home" and home.coins == WIN and home.tickets == f.tickets() and home.tickets > 0 and home.go == "pine_02",
+    check(f.overlay == "home" and home.coins == win1 and home.tickets == f.tickets() and home.tickets > 0 and home.go == "pine_02",
         "new scene opens on home with the saved coins and tickets, 出战 offers 1-2")
     f.home_go()
     win(f)

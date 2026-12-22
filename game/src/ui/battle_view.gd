@@ -2397,9 +2397,7 @@ func _map():
     var m: Dictionary = flow.map_page()
     screen_bg()
     page_header(flow.text("map"), "icon_stage")
-    var ch: Rect2 = flow.layout("map_chapter")
-    _btn_bg(ch, "secondary")
-    parts_row(frame_inner("button", ch), [m.chapter], 24, Color.WHITE, true)
+    _chapter_tabs(m.chapters)
     for n in m.nodes:
         var r: Rect2 = n.rect
         if not n.unlocked:
@@ -2419,6 +2417,26 @@ func _map():
         if n.boss:
             _tag(r.position + Vector2(r.size.x - 96, 16), flow.text("boss_tag"), "boss")
     button(flow.layout("map_go"), m.go, 36, "primary" if m.can_go else "off")
+
+# KES-C-74: one chip per chapter under the header, one line each. The chapter on show is the
+# wood chip; another open one plain; a locked one grey with the padlock; one without stages
+# yet grey with 下一轮开放 (each stage row shows its own stars).
+func _chapter_tabs(tabs: Array):
+    for c in tabs:
+        var r: Rect2 = c.rect
+        var kind := "secondary" if c.shown else ("normal" if c.open else "off")
+        var inner := _btn_bg(r, kind)
+        var parts: Array = []
+        var col := Color.WHITE
+        if c.locked:
+            parts = [{"icon": "icon_lock"}, c.title]
+            col = Color("8aa2b8")
+        elif c.soon:
+            parts = [c.title, c.name]
+            col = Color("8aa2b8")
+        else:
+            parts = [c.title, c.name]
+        parts_row(Rect2(r.position.x, inner.position.y, r.size.x, inner.size.y), parts, 24, col, c.shown, 2, inner.size.x)
 
 # KES-C-47: the padlock icon centred on c (drawn shapes when the icon is missing).
 func _lock(c: Vector2, k := 2):

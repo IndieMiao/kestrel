@@ -441,7 +441,7 @@ func test_stats():
     check(float(s.cfg.radius) == 172 and float(data.follow.radius) == 160, "探路 2/2: radius 172, shared content untouched")
     s = BattleSim.new(content(), "pine_01", t.call("purse", 2))
     kill_waves(s)
-    check(s.ledger.get("wave:0", 0) == 25, "赏金 2/2: 15 + 10 a milestone (%s)" % s.ledger.get("wave:0", 0))
+    check(s.ledger.get("wave:0", 0) == s.pay("wave", "wave_gold") + 10, "赏金 2/2: the stage milestone gold + 10 (%s)" % s.ledger.get("wave:0", 0))
     s = BattleSim.new(content(), "pine_01", t.call("rescue"))
     for h in s.heroes:
         h.hp = 50
