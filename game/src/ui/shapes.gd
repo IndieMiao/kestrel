@@ -48,6 +48,25 @@ static func scaled(poly: PackedVector2Array, k: float) -> PackedVector2Array:
         out.append(c + (p - c) * k)
     return out
 
+# KES-C-67: the shelter behind rock c ({center, radius, far, widen}, BattleSim.covered) seen
+# from the boss spot b -> screen polygon: the rock's near half circle, then a strip behind its
+# centre along b -> centre, widening by widen per unit, ending far from b.
+static func shelter(cfg: Dictionary, b: Vector2, c: Dictionary, n := 12) -> PackedVector2Array:
+    var o: Vector2 = c.center
+    var r := float(c.radius)
+    var u := (o - b).normalized() if o != b else Vector2.DOWN
+    var back := maxf(0.0, float(c.far) - b.distance_to(o))
+    var wide := r + float(c.widen) * back
+    var base := (-u).angle()
+    var out := PackedVector2Array()
+    for i in range(n + 1):
+        var a := base - PI * 0.5 + PI * i / n
+        out.append(Ground.to_screen(cfg, o + Vector2(cos(a), sin(a)) * r))
+    var side := (-u).rotated(PI * 0.5)
+    out.append(Ground.to_screen(cfg, o + u * back + side * wide))
+    out.append(Ground.to_screen(cfg, o + u * back - side * wide))
+    return out
+
 # KES-C-31: polylines with the parts inside any hole polygon cut away (barrage safe circles;
 # KES-C-65: the countdown front of a whole-field warning).
 static func cut(segments: Array, holes: Array) -> Array:

@@ -97,6 +97,7 @@ jobs:
           python3 tools/test_export_release.py
           python3 tools/test_record_tour.py
           python3 tools/test_elevenlabs.py
+          python3 tools/test_sfx_mix.py
           python3 tools/test_status_union.py
           python3 tools/test_engine_tests.py
           python3 tools/elevenlabs.py install --check

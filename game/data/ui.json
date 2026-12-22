@@ -12,7 +12,6 @@
  "font_pixel":12,
  "low_fx_default":false,
  "drag_guide":{"stage":"pine_01","drag_px":200,"idle_sec":4.0,"reach":220},
- "countdown_sec":10,
  "wipe_result_delay_sec":1.2,
  "font_names":["Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei","PingFang SC","Hiragino Sans GB","Heiti SC",
   "Songti SC","Noto Sans SC","WenQuanYi Micro Hei","Arial Unicode MS","sans-serif"],
@@ -145,7 +144,7 @@
  },
  "warn":{"area_alpha":0.12,"fill_alpha":0.24,"front_color":"ffe7a3","front_width":3,"final_sec":0.3,"final_width":6},
  "hero_bar":{"color":"5fd068","shield":"bfe6ff","revive":"f2c84b"},
- "boss":{"move_color":"ffe7a3","phase_colors":["8c5c40","b8452f","7d3bb8"],"phase_names":["第一阶段","第二阶段 · 狂怒","第三阶段 · 死斗"]},
+ "boss":{"move_color":"ffe7a3","cover_hint_color":"ffd166","cover_color":"9a94a8","cover_dark":"5e5770","cover_lit":"d3cde0","cover_rise_sec":0.25,"phase_colors":["8c5c40","b8452f","7d3bb8"],"phase_names":["第一阶段","第二阶段 · 狂怒","第三阶段 · 死斗"]},
  "text":{
   "boss_down":"首领倒下",
   "pause":"暂停","resume":"继续","retry":"重试","quit":"退出","next_wave":"下一波",
@@ -158,10 +157,10 @@
   "regroup":"重整","regroup_desc":"回复 %d%% 生命\n+%d 临时护盾",
   "wave":"第 %d/%d 波","goal_kills":"击杀 %d/%d","goal_boss":"首领 %d%%","hp":"生命 %d/%d","shield":"+%d 盾",
   "victory":"胜利","defeat":"失败","reward":"本局获得",
-  "headline_time":"时间到","headline_hp":"全队倒下","headline_quit":"主动退出","defeat_line":"失败 · %s",
+  "headline_hp":"全队倒下","headline_quit":"主动退出","defeat_line":"失败 · %s",
   "guide_drag":"按住拖动，带队去打怪","guide_stick":"任意处按住拖动，带队去打怪","confirm_win":"首领已倒下，按胜利结算",
   "gold":"金币 +%d","gold_total":"（共 %d）","xp":"经验 +%d","first_clear":"首通奖励：%s",
-  "reason_hp":"全队倒下","reason_time":"时间耗尽","reason_quit":"主动退出","reason_clear":"攻破营道","next_stage":"下一关","stage_label":"1-%d %s",
+  "reason_hp":"全队倒下","reason_quit":"主动退出","reason_clear":"攻破营道","next_stage":"下一关","stage_label":"1-%d %s",
   "map":"选关","map_title":"松林要塞","star_clear":"通关","star_hp":"无人倒下","star_time":"%d 秒内","best":"最佳 %d/3",
   "stats":"用时 %s · 剩余生命 %d · 击杀 %d/%d","stats_boss":"用时 %s · 剩余生命 %d · 击杀 %d",
   "worst":"受伤最多：%s %d 点","dodge":"躲开",
@@ -257,7 +256,6 @@
   "guard":"绕到盾兵背后，或把它引到火药桶旁",
   "runner":"红色直线出现时横向让开",
   "archer":"主动靠近弓手，别站桩",
-  "ogre":"大锤红圈出现就整队撤开，铆钉出现时带队去两侧击碎",
-  "time":"怪不会过来，拖动手指带队去找怪打"
+  "ogre":"大锤红圈出现就整队撤开，铆钉出现时带队去两侧击碎"
  }
 }

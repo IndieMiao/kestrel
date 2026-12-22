@@ -105,7 +105,6 @@ func run():
     for uid in s.bcfg.units:
         s.bcfg.units[uid].hp = float(s.bcfg.units[uid].hp) * 12.0
     s.goal_cfg.kills = 1000000
-    s.limit_ticks = 1000000
     s.up.xp = -1000000000
     for id in Upgrades.defs(s):
         Upgrades.grant(s, id, Upgrades.max_level(s))

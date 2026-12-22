@@ -83,7 +83,8 @@ func files(dir: String) -> Array:
 # Plays the current stage standing still (always picks 急速) until the result opens.
 func play(f) -> Dictionary:
     var rush: Rect2 = BattleFlow.rect(f.ui.layout.choice_cards.rush)
-    for i in range(int(f.sim.limit_ticks) + 10):
+    # KES-C-66: no time limit; a cap for the test only.
+    for i in range(20000):
         if f.overlay == "choice":
             f.press(rush.get_center(), 0)
         f.step()

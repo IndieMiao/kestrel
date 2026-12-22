@@ -4,7 +4,7 @@ extends SceneTree
 # KES-C-65, so the same file also runs in a checkout of the base commit (the "before" set):
 #   slam_30 / slam_70   1-3 boss slam over the squad, 30% and 70% into its warning
 #   slam_low_70         the same with low effects on
-#   barrage_50          1-3 whole-field barrage (two safe circles), half way
+#   barrage_50          1-3 whole-field barrage (KES-C-67: rocks to hide behind), half way
 #   sweep_50            1-3 sweep lines, half way
 #   mob_60              1-1 goblin circle on the squad, 60% in
 #   hero_hit            two frames after a slam lands on the squad (the hit flash)
@@ -70,7 +70,6 @@ func start(stage_id: String, low: bool):
     var s = f.sim
     s.up.on = false
     s.goal_cfg.kills = 1000000
-    s.limit_ticks = 1000000
     for h in s.heroes:
         h.max_hp = 1000000
         h.hp = 1000000

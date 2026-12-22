@@ -1,0 +1,868 @@
+{
+ "card": "KES-C-69",
+ "cues": {
+  "bomb_toss": {
+   "bytes": 10628,
+   "file": "res://assets/audio/sfx/bomb_toss.wav",
+   "group": "skill",
+   "level_gain_db": 1.77,
+   "measure": {
+    "full_db": -23.79,
+    "harsh_pct": 6.1,
+    "lead_ms": 0.2,
+    "loud_db": -23.0,
+    "peak_db": -6.96,
+    "sec": 0.12,
+    "tail_pct": 0.0
+   },
+   "missing_sources": [],
+   "recipe_sha256": "ad905ebf0f7f9862a0d5636c1cb7c0a7072216f9b98d12c8c5bb4a80621776d8",
+   "sec": 0.12,
+   "sha256": "32ee2eeef400af240a81ebecc580d6f6dfad5b96c4a66baff26d642beb05a4b6",
+   "sources": {},
+   "target_db": -23
+  },
+  "boss_barrage": {
+   "bytes": 130580,
+   "file": "res://assets/audio/sfx/boss_barrage.wav",
+   "group": "kept",
+   "level_gain_db": -1.0,
+   "measure": {
+    "full_db": -26.51,
+    "harsh_pct": 10.3,
+    "lead_ms": 0.0,
+    "loud_db": -16.0,
+    "peak_db": -3.12,
+    "sec": 1.48,
+    "tail_pct": 6.9
+   },
+   "missing_sources": [],
+   "recipe_sha256": "46328b8f0eebb63e11717e519c2baf2990013dd08982374e3f1cc3e45a0f5568",
+   "sec": 1.48,
+   "sha256": "36405ea6501da5114d77be62d41950f97a30831164a40ff8d0770823ea953224",
+   "sources": {
+    "el:boss_barrage": "a301d15e61b1e9199b94cf679f2d186ea3ee96e095ba9bf4c0e3fbd4c0dfbb7b"
+   },
+   "target_db": -16
+  },
+  "boss_death": {
+   "bytes": 218780,
+   "file": "res://assets/audio/sfx/boss_death.wav",
+   "group": "kept",
+   "level_gain_db": -13.6,
+   "measure": {
+    "full_db": -17.11,
+    "harsh_pct": 0.9,
+    "lead_ms": 0.0,
+    "loud_db": -14.0,
+    "peak_db": -10.04,
+    "sec": 2.48,
+    "tail_pct": 87.9
+   },
+   "missing_sources": [],
+   "recipe_sha256": "65361e524ca3dbf30a6e9b90a84cef4b429274aa6e28a728031fe106d306642f",
+   "sec": 2.48,
+   "sha256": "66d6cee1666bf8edda90beee6a0c2e4ac49bb2eedee723116a2d5d16f763b06f",
+   "sources": {
+    "el:boss_death": "00bbad392af988cf600011a552773f52d1d70f88557ffe18f836a0c0237b108e"
+   },
+   "target_db": -14
+  },
+  "boss_phase": {
+   "bytes": 176444,
+   "file": "res://assets/audio/sfx/boss_phase.wav",
+   "group": "kept",
+   "level_gain_db": -12.82,
+   "measure": {
+    "full_db": -18.96,
+    "harsh_pct": 1.3,
+    "lead_ms": 0.1,
+    "loud_db": -15.0,
+    "peak_db": -9.52,
+    "sec": 2.0,
+    "tail_pct": 87.5
+   },
+   "missing_sources": [],
+   "recipe_sha256": "d6550395c95074e899d919a4c557f1f9c45a221de0a61eb622f6fe5dfccd6a5e",
+   "sec": 2.0,
+   "sha256": "f07a2cc910508a56e0c91a2ea748fe404f4c9348db34fc8bf0801708907e6505",
+   "sources": {
+    "el:boss_phase": "99acfac366521db640f8ff791e2d797bb753c6d622a1f945a566076ba61941d8"
+   },
+   "target_db": -15
+  },
+  "boss_slam": {
+   "bytes": 105884,
+   "file": "res://assets/audio/sfx/boss_slam.wav",
+   "group": "kept",
+   "level_gain_db": 7.04,
+   "measure": {
+    "full_db": -29.36,
+    "harsh_pct": 0.1,
+    "lead_ms": 0.0,
+    "loud_db": -18.73,
+    "peak_db": -3.0,
+    "sec": 1.2,
+    "tail_pct": 12.0
+   },
+   "missing_sources": [],
+   "recipe_sha256": "76a4dc367d5ce121b6e1904f30a37f98af90ffbbb0e7f0a8bdabd8114caafc97",
+   "sec": 1.2,
+   "sha256": "00eec017ad3074bfd19dd950fb45e4ea57fd3a814d136a85a9e2fe23e3b9e82b",
+   "sources": {
+    "el:boss_slam": "88ef6e8f629528c67726b426ef5d44bb45d341a6bac7500b602d61a0c58a1a7b"
+   },
+   "target_db": -16
+  },
+  "boss_stun": {
+   "bytes": 88244,
+   "file": "res://assets/audio/sfx/boss_stun.wav",
+   "group": "kept",
+   "level_gain_db": -14.4,
+   "measure": {
+    "full_db": -18.92,
+    "harsh_pct": 5.6,
+    "lead_ms": 0.0,
+    "loud_db": -17.0,
+    "peak_db": -11.04,
+    "sec": 1.0,
+    "tail_pct": 77.3
+   },
+   "missing_sources": [],
+   "recipe_sha256": "b45099ceb69f95e436ebbd5096d79a94bb731b52c0503477a91378829e39b756",
+   "sec": 1.0,
+   "sha256": "3b96c279bc4611a204b87aa6bec26bb8e06dda63cf11d1364fd10232ade8765c",
+   "sources": {
+    "el:boss_stun": "bf222539d8c4fbbfedddccbc5b4f8c8df3a98e464b522ec68dc1e463c0707ad4"
+   },
+   "target_db": -17
+  },
+  "boss_summon": {
+   "bytes": 130580,
+   "file": "res://assets/audio/sfx/boss_summon.wav",
+   "group": "kept",
+   "level_gain_db": -12.35,
+   "measure": {
+    "full_db": -26.47,
+    "harsh_pct": 8.6,
+    "lead_ms": 0.0,
+    "loud_db": -17.0,
+    "peak_db": -9.42,
+    "sec": 1.48,
+    "tail_pct": 21.0
+   },
+   "missing_sources": [],
+   "recipe_sha256": "8ccb0a8a565c18d31026b6470906328cac902e393bc1f45fc0006fd89dea2896",
+   "sec": 1.48,
+   "sha256": "2735511d6c0ba3e26f40996829571fb1435899b56f633e3148d0803cbbb16a75",
+   "sources": {
+    "el:boss_summon": "341676af988cd1be719c5ec6c3465abdf36286dc821e59f2ad85f4d6781ead25"
+   },
+   "target_db": -17
+  },
+  "boss_windup": {
+   "bytes": 105884,
+   "file": "res://assets/audio/sfx/boss_windup.wav",
+   "group": "kept",
+   "level_gain_db": -13.46,
+   "measure": {
+    "full_db": -20.71,
+    "harsh_pct": 0.1,
+    "lead_ms": 0.0,
+    "loud_db": -16.0,
+    "peak_db": -10.44,
+    "sec": 1.2,
+    "tail_pct": 67.0
+   },
+   "missing_sources": [],
+   "recipe_sha256": "e83242b5652d16177a75914b1f38aada8e40e926912c32ee0e47d1048519ad3a",
+   "sec": 1.2,
+   "sha256": "9054a5c362051cb390e909af5068a02665a9ff3acd2d0c83494819bec722f5f9",
+   "sources": {
+    "el:boss_windup": "6f5ed0b71a78907792b18e5f56992c8e46bc1efee07e8b93d18703ec8784a409"
+   },
+   "target_db": -16
+  },
+  "burn": {
+   "bytes": 8652,
+   "file": "res://assets/audio/sfx/burn.wav",
+   "group": "skill",
+   "level_gain_db": 1.43,
+   "measure": {
+    "full_db": -25.89,
+    "harsh_pct": 33.0,
+    "lead_ms": 0.1,
+    "loud_db": -26.0,
+    "peak_db": -6.62,
+    "sec": 0.098,
+    "tail_pct": 0.0
+   },
+   "missing_sources": [],
+   "recipe_sha256": "9935f774f180fe4455957c94834cdd9f0a561f6104398cb094dc99551668f766",
+   "sec": 0.098,
+   "sha256": "7a82a8e0d6fb94145da325050074d9cf68500fbff468fb82fe2d98c627e4d85e",
+   "sources": {},
+   "target_db": -26
+  },
+  "coin": {
+   "bytes": 88244,
+   "file": "res://assets/audio/sfx/coin.wav",
+   "group": "kept",
+   "level_gain_db": -11.84,
+   "measure": {
+    "full_db": -26.31,
+    "harsh_pct": 1.3,
+    "lead_ms": 0.4,
+    "loud_db": -20.0,
+    "peak_db": -10.69,
+    "sec": 1.0,
+    "tail_pct": 78.3
+   },
+   "missing_sources": [],
+   "recipe_sha256": "5b73a28df6568cbc63fc58d59fb38368e23a753234b1e80591cbe87ff25cdd5c",
+   "sec": 1.0,
+   "sha256": "2209d7d285e06f4ed9e5a28b9745340dc16fe3d821191cdc51fd3b271ec4e99e",
+   "sources": {
+    "el:coin": "5ed90e60fa93730c371a7ecbcc059170f238044a4856958d671db49ac6f97f3d"
+   },
+   "target_db": -20
+  },
+  "defeat": {
+   "bytes": 177286,
+   "file": "res://assets/audio/sfx/defeat.wav",
+   "group": "result",
+   "level_gain_db": -5.37,
+   "measure": {
+    "full_db": -23.67,
+    "harsh_pct": 0.2,
+    "lead_ms": 0.0,
+    "loud_db": -15.0,
+    "peak_db": -4.36,
+    "sec": 2.01,
+    "tail_pct": 45.0
+   },
+   "missing_sources": [],
+   "recipe_sha256": "7efa5cda8c34d2d638a994e75a6d72acd56d7987cc1dce5c780feea554ec6087",
+   "sec": 2.01,
+   "sha256": "4594fcc2e1b896a04cf679866f31c85cd4a03d26053be4ff26fcfedfbaccc375",
+   "sources": {
+    "el:defeat_body": "72473006641e422e1bebd2323c134e5ef8c6154f3f9d0d110c0762747890095b"
+   },
+   "target_db": -15
+  },
+  "evolve": {
+   "bytes": 155276,
+   "file": "res://assets/audio/sfx/evolve.wav",
+   "group": "kept",
+   "level_gain_db": -11.47,
+   "measure": {
+    "full_db": -20.89,
+    "harsh_pct": 4.3,
+    "lead_ms": 0.1,
+    "loud_db": -17.0,
+    "peak_db": -8.48,
+    "sec": 1.76,
+    "tail_pct": 79.9
+   },
+   "missing_sources": [],
+   "recipe_sha256": "3a37f669cd0ba6d4c1f378077fd16a96e4238eda267c3f7138cee5eb7f9c456f",
+   "sec": 1.76,
+   "sha256": "0583bd67b2e763f1800743f4275ad1b7134224f89daaf7cd9a82132006b5e37b",
+   "sources": {
+    "el:evolve": "2306d96926bc8dae393d97478220dc9761e07ab94825189dd40d5e69207fd567"
+   },
+   "target_db": -17
+  },
+  "fire_blast": {
+   "bytes": 52052,
+   "file": "res://assets/audio/sfx/fire_blast.wav",
+   "group": "skill",
+   "level_gain_db": -5.99,
+   "measure": {
+    "full_db": -22.37,
+    "harsh_pct": 0.8,
+    "lead_ms": 0.1,
+    "loud_db": -15.0,
+    "peak_db": -5.99,
+    "sec": 0.59,
+    "tail_pct": 2.5
+   },
+   "missing_sources": [],
+   "recipe_sha256": "55be54a5eca1dc7438ee892e14f064a49249cc3c056c563bb78e6604beee9692",
+   "sec": 0.59,
+   "sha256": "d2a81af8dd734b6fa8a4cb558ad19d870044c762c917d5a59a4ed3ed37e2af8c",
+   "sources": {
+    "el:fire_body": "a9070e90ab6510ca688bbca8b382b0a05c4d6a3666bd9ee47a76f43e2e6eb5f2"
+   },
+   "target_db": -15
+  },
+  "fire_pop": {
+   "bytes": 22094,
+   "file": "res://assets/audio/sfx/fire_pop.wav",
+   "group": "skill",
+   "level_gain_db": -8.46,
+   "measure": {
+    "full_db": -22.97,
+    "harsh_pct": 0.7,
+    "lead_ms": 0.1,
+    "loud_db": -19.0,
+    "peak_db": -8.46,
+    "sec": 0.25,
+    "tail_pct": 0.0
+   },
+   "missing_sources": [],
+   "recipe_sha256": "a14e1eb340e976321db0bce74f9867f4bf013c96e72ae77d9ec03642702b80cd",
+   "sec": 0.25,
+   "sha256": "00a4fbfc232167b3d7f76b1cd5fd8c340cc7e7d4f4a6d78ec194e2f03ff73292",
+   "sources": {
+    "el:fire_body": "a9070e90ab6510ca688bbca8b382b0a05c4d6a3666bd9ee47a76f43e2e6eb5f2"
+   },
+   "target_db": -19
+  },
+  "freeze": {
+   "bytes": 40838,
+   "file": "res://assets/audio/sfx/freeze.wav",
+   "group": "skill",
+   "level_gain_db": -1.0,
+   "measure": {
+    "full_db": -25.8,
+    "harsh_pct": 5.3,
+    "lead_ms": 0.1,
+    "loud_db": -20.0,
+    "peak_db": -4.52,
+    "sec": 0.463,
+    "tail_pct": 0.6
+   },
+   "missing_sources": [],
+   "recipe_sha256": "477807201f46804f793395869f0d4978a5103a60799ca48400ecc2c323c7aebd",
+   "sec": 0.463,
+   "sha256": "d4b4e22afb29e637b4046caf08d67c344aa44933adc07fd4c0262d87873690e6",
+   "sources": {
+    "el:freeze_body": "17110c18810fe6ba572590e1b888091ef3ab9fb0ee0c419df18a0090cd3afbe7"
+   },
+   "target_db": -20
+  },
+  "gacha_draw": {
+   "bytes": 176444,
+   "file": "res://assets/audio/sfx/gacha_draw.wav",
+   "group": "kept",
+   "level_gain_db": -12.93,
+   "measure": {
+    "full_db": -27.1,
+    "harsh_pct": 18.9,
+    "lead_ms": 0.1,
+    "loud_db": -18.0,
+    "peak_db": -9.73,
+    "sec": 2.0,
+    "tail_pct": 91.5
+   },
+   "missing_sources": [],
+   "recipe_sha256": "f8d029f811302b7826e42c6f6cb89a19aa05adc3838858323ca2484b00847b17",
+   "sec": 2.0,
+   "sha256": "a79b1ea4fd7a54ccb7ca3593f29aec7b541f9ec422656033dc217640a1231fcb",
+   "sources": {
+    "el:gacha_draw": "832e19e2919f77a0514614cd4bc92d37a747ee21e9d1fe1a9c49dc5332384025"
+   },
+   "target_db": -18
+  },
+  "gacha_rare": {
+   "bytes": 218780,
+   "file": "res://assets/audio/sfx/gacha_rare.wav",
+   "group": "kept",
+   "level_gain_db": -9.94,
+   "measure": {
+    "full_db": -24.5,
+    "harsh_pct": 7.2,
+    "lead_ms": 0.0,
+    "loud_db": -16.0,
+    "peak_db": -6.55,
+    "sec": 2.48,
+    "tail_pct": 60.4
+   },
+   "missing_sources": [],
+   "recipe_sha256": "7c3df37eec564dc8df2cbb88d26fe4c2856f43c2bb6cc9bb2145f3f8498a854a",
+   "sec": 2.48,
+   "sha256": "b6c71a329dd4385be4807371b0ddc8aab7636baa0b6dd5da25c40cc9cf3f200c",
+   "sources": {
+    "el:gacha_rare": "c9fba6e5242915605e5f4c782cbba5373c9090064ff2e26e80922a39467df0ee"
+   },
+   "target_db": -16
+  },
+  "hero_down": {
+   "bytes": 61064,
+   "file": "res://assets/audio/sfx/hero_down.wav",
+   "group": "hurt",
+   "level_gain_db": -2.53,
+   "measure": {
+    "full_db": -23.34,
+    "harsh_pct": 0.2,
+    "lead_ms": 0.2,
+    "loud_db": -16.0,
+    "peak_db": -4.39,
+    "sec": 0.692,
+    "tail_pct": 8.0
+   },
+   "missing_sources": [],
+   "recipe_sha256": "5475d59ea35560eeaaf95dd1b06796895e20dce9bfce3f4d8a47a4f430bd997a",
+   "sec": 0.692,
+   "sha256": "91d90d6746ae8c38f42802575c0bd1f2cd0cbc7607f5f8fc40c223f3a27324e1",
+   "sources": {
+    "el:hurt_body": "071ef2d2f1df5add08994f53887ce4424fe86199da0a97f8cc051a9168b3b994"
+   },
+   "target_db": -16
+  },
+  "hit_1": {
+   "bytes": 13248,
+   "file": "res://assets/audio/sfx/hit_1.wav",
+   "group": "hit",
+   "level_gain_db": -7.13,
+   "measure": {
+    "full_db": -21.75,
+    "harsh_pct": 0.8,
+    "lead_ms": 0.1,
+    "loud_db": -20.0,
+    "peak_db": -7.13,
+    "sec": 0.15,
+    "tail_pct": 0.0
+   },
+   "missing_sources": [],
+   "recipe_sha256": "3803ad376d1df8682bed8c7dd752f01023a610d79a3faf4cc5968c7b6d7b5dc6",
+   "sec": 0.15,
+   "sha256": "92774d4317c90661310fbcfe9a54a6da4a31521c6862ca616a5e117a65eee49f",
+   "sources": {
+    "el:hit_body_a": "dc950f1ae8e31d264eee420f2eef92175d58bd8e6b20d869e25158acfc30896c"
+   },
+   "target_db": -20
+  },
+  "hit_2": {
+   "bytes": 12250,
+   "file": "res://assets/audio/sfx/hit_2.wav",
+   "group": "hit",
+   "level_gain_db": -5.76,
+   "measure": {
+    "full_db": -21.41,
+    "harsh_pct": 0.6,
+    "lead_ms": 0.0,
+    "loud_db": -20.0,
+    "peak_db": -5.76,
+    "sec": 0.138,
+    "tail_pct": 0.0
+   },
+   "missing_sources": [],
+   "recipe_sha256": "6f81aa870d2a1e2ce18624bade876d889c36bc2eb66290a33735b25a9d03159d",
+   "sec": 0.138,
+   "sha256": "e6e978002ef2bc5c0bcc3078edf1a292b06fea38dde4f9d39df59d1d853eca5c",
+   "sources": {
+    "el:hit_body_b": "6b5b031793622d892597ce21ed9b12824a9a581414cfda1489e3ebc63004eabd"
+   },
+   "target_db": -20
+  },
+  "hit_3": {
+   "bytes": 13296,
+   "file": "res://assets/audio/sfx/hit_3.wav",
+   "group": "hit",
+   "level_gain_db": -6.57,
+   "measure": {
+    "full_db": -21.77,
+    "harsh_pct": 0.8,
+    "lead_ms": 0.1,
+    "loud_db": -20.0,
+    "peak_db": -6.57,
+    "sec": 0.15,
+    "tail_pct": 0.0
+   },
+   "missing_sources": [],
+   "recipe_sha256": "0276931b7959b3e935944817573562971bcc72d6f940efef7ee3f684635cbdb2",
+   "sec": 0.15,
+   "sha256": "d242811d5b13b2f6bed29cfb42a481becd44c5a26a864b4da9d5bfaffea5b65f",
+   "sources": {
+    "el:hit_body_a": "dc950f1ae8e31d264eee420f2eef92175d58bd8e6b20d869e25158acfc30896c"
+   },
+   "target_db": -20
+  },
+  "hit_crit": {
+   "bytes": 19024,
+   "file": "res://assets/audio/sfx/hit_crit.wav",
+   "group": "hit",
+   "level_gain_db": -5.56,
+   "measure": {
+    "full_db": -21.33,
+    "harsh_pct": 0.8,
+    "lead_ms": 0.2,
+    "loud_db": -18.0,
+    "peak_db": -5.56,
+    "sec": 0.215,
+    "tail_pct": 0.0
+   },
+   "missing_sources": [],
+   "recipe_sha256": "58b434c0679d9a2b720ee2fc5926f773bd842916b01a01d00fb95a66e824ade7",
+   "sec": 0.215,
+   "sha256": "d0c8ffdd75670a05331da6ef00ff976d0216bd15ac2cbc56e17a2ba40be90471",
+   "sources": {
+    "el:hit_body_a": "dc950f1ae8e31d264eee420f2eef92175d58bd8e6b20d869e25158acfc30896c"
+   },
+   "target_db": -18
+  },
+  "hurt": {
+   "bytes": 18718,
+   "file": "res://assets/audio/sfx/hurt.wav",
+   "group": "hurt",
+   "level_gain_db": -6.86,
+   "measure": {
+    "full_db": -20.25,
+    "harsh_pct": 0.3,
+    "lead_ms": 0.1,
+    "loud_db": -17.0,
+    "peak_db": -6.86,
+    "sec": 0.212,
+    "tail_pct": 0.0
+   },
+   "missing_sources": [],
+   "recipe_sha256": "ec3c38ae3ef98cb967df0bed59aadb75c3f9956c9aaec4793e24a1a9d27e7894",
+   "sec": 0.212,
+   "sha256": "678fc697ed6746cb5be44e1fff724a128e9382ebb7a995202f62b983d6209f85",
+   "sources": {
+    "el:hurt_body": "071ef2d2f1df5add08994f53887ce4424fe86199da0a97f8cc051a9168b3b994"
+   },
+   "target_db": -17
+  },
+  "levelup_offer": {
+   "bytes": 105884,
+   "file": "res://assets/audio/sfx/levelup_offer.wav",
+   "group": "kept",
+   "level_gain_db": -12.41,
+   "measure": {
+    "full_db": -26.47,
+    "harsh_pct": 16.6,
+    "lead_ms": 0.0,
+    "loud_db": -18.0,
+    "peak_db": -11.7,
+    "sec": 1.2,
+    "tail_pct": 23.8
+   },
+   "missing_sources": [],
+   "recipe_sha256": "3c3bff5afefed24aeb936cf98d575bb6295c3de8b48177efedb13f708bcd068c",
+   "sec": 1.2,
+   "sha256": "3a4b3e7c544add6f7f5c4648f93a80c8609ba624e6b5374cdbf531eabe7ceb77",
+   "sources": {
+    "el:levelup_offer": "daf4fd61aed8ab17cc05a717b6322e8b99626de5df9c46c365d0b0aa2b079ae3"
+   },
+   "target_db": -18
+  },
+  "levelup_pick": {
+   "bytes": 52964,
+   "file": "res://assets/audio/sfx/levelup_pick.wav",
+   "group": "kept",
+   "level_gain_db": -9.72,
+   "measure": {
+    "full_db": -28.7,
+    "harsh_pct": 21.0,
+    "lead_ms": 0.1,
+    "loud_db": -21.0,
+    "peak_db": -7.09,
+    "sec": 0.6,
+    "tail_pct": 0.4
+   },
+   "missing_sources": [],
+   "recipe_sha256": "184a9b98082e2105d3036a6a7c3f22f78ff1c50d05ac85e67a7accbec398ab63",
+   "sec": 0.6,
+   "sha256": "ab59e4afa56469d12bf00db8d37d92b26bed2237f5c9bf19e8c5048de0373423",
+   "sources": {
+    "el:levelup_pick": "0b8af916a0308f551941c801924c73011e1beb37f329bf5bc88dffd06437e52d"
+   },
+   "target_db": -21
+  },
+  "meteor": {
+   "bytes": 74704,
+   "file": "res://assets/audio/sfx/meteor.wav",
+   "group": "skill",
+   "level_gain_db": -5.85,
+   "measure": {
+    "full_db": -22.39,
+    "harsh_pct": 0.2,
+    "lead_ms": 0.0,
+    "loud_db": -14.0,
+    "peak_db": -5.85,
+    "sec": 0.846,
+    "tail_pct": 6.9
+   },
+   "missing_sources": [],
+   "recipe_sha256": "41a991f480f62c02e48c8520227403da597efbce77293f083c6b404ac641ec08",
+   "sec": 0.846,
+   "sha256": "8fedbccd7bd311a693821a473c23caa01b9fdf8c60bb74414363d0fd3e1bc7b6",
+   "sources": {
+    "el:meteor_body": "1ffb67287fae4be205215be3048a4d3446afbd67ac9a778d9eb4bbcbc1f97e9b"
+   },
+   "target_db": -14
+  },
+  "meteor_fall": {
+   "bytes": 44144,
+   "file": "res://assets/audio/sfx/meteor_fall.wav",
+   "group": "skill",
+   "level_gain_db": -7.47,
+   "measure": {
+    "full_db": -22.82,
+    "harsh_pct": 2.7,
+    "lead_ms": 12.9,
+    "loud_db": -22.0,
+    "peak_db": -17.04,
+    "sec": 0.5,
+    "tail_pct": 84.0
+   },
+   "missing_sources": [],
+   "recipe_sha256": "17eb5892008b563e6dcf1599dd4d65a8c6a06647349823714cbb723596222a0b",
+   "sec": 0.5,
+   "sha256": "91493614397a1162ad3784da613ad5f97ff3213cec0366c4b64a67454209b776",
+   "sources": {},
+   "target_db": -22
+  },
+  "nova": {
+   "bytes": 42966,
+   "file": "res://assets/audio/sfx/nova.wav",
+   "group": "skill",
+   "level_gain_db": -4.38,
+   "measure": {
+    "full_db": -24.83,
+    "harsh_pct": 0.1,
+    "lead_ms": 0.2,
+    "loud_db": -18.0,
+    "peak_db": -5.78,
+    "sec": 0.487,
+    "tail_pct": 0.2
+   },
+   "missing_sources": [],
+   "recipe_sha256": "b6d0d4775540943803dc05d3b82c8818be4db719aada7fbc13016ac713eabaa3",
+   "sec": 0.487,
+   "sha256": "d7241899451ee53187f26ae9095ad3d13f3b0067e8ff615cee1cff76b115a3d3",
+   "sources": {},
+   "target_db": -18
+  },
+  "revive": {
+   "bytes": 66366,
+   "file": "res://assets/audio/sfx/revive.wav",
+   "group": "hurt",
+   "level_gain_db": -1.98,
+   "measure": {
+    "full_db": -23.77,
+    "harsh_pct": 2.6,
+    "lead_ms": 0.2,
+    "loud_db": -18.0,
+    "peak_db": -6.45,
+    "sec": 0.752,
+    "tail_pct": 33.4
+   },
+   "missing_sources": [],
+   "recipe_sha256": "19960396071b405e0bbc628e289eaa3e2d3277eaef913519d7f40f862d064616",
+   "sec": 0.752,
+   "sha256": "62e486001aa67a32cba0b8e8b1360541b6a787665fdfb3bfc5d4d140207f774e",
+   "sources": {},
+   "target_db": -18
+  },
+  "shield_break": {
+   "bytes": 24712,
+   "file": "res://assets/audio/sfx/shield_break.wav",
+   "group": "skill",
+   "level_gain_db": -3.48,
+   "measure": {
+    "full_db": -21.46,
+    "harsh_pct": 2.9,
+    "lead_ms": 0.1,
+    "loud_db": -17.0,
+    "peak_db": -3.48,
+    "sec": 0.28,
+    "tail_pct": 0.0
+   },
+   "missing_sources": [],
+   "recipe_sha256": "e142474f8e5d74b799fc90a3c84b6ba707d9deafb6d5a3f7b3541c25d2cec165",
+   "sec": 0.28,
+   "sha256": "6ea74a303ef64454c20f75bef7dd99e406d1e19a7c36d3edb82bd9a1365d58c4",
+   "sources": {
+    "el:shield_break_body": "4149a4550e318a460df1c3bbfb67873a9fc1968711b76c6d1f2d54c2aeab495c"
+   },
+   "target_db": -17
+  },
+  "shield_up": {
+   "bytes": 46200,
+   "file": "res://assets/audio/sfx/shield_up.wav",
+   "group": "skill",
+   "level_gain_db": -3.66,
+   "measure": {
+    "full_db": -27.59,
+    "harsh_pct": 0.8,
+    "lead_ms": 0.1,
+    "loud_db": -22.0,
+    "peak_db": -10.89,
+    "sec": 0.523,
+    "tail_pct": 1.2
+   },
+   "missing_sources": [],
+   "recipe_sha256": "aec34d33dd781693dd67c9a549f45279acf3a52126298d6916a1a20fe7878975",
+   "sec": 0.523,
+   "sha256": "a9ba685754b364ce894506f21829464ca90bf5c3056ae32df6525a1b5fe0dbe8",
+   "sources": {},
+   "target_db": -22
+  },
+  "thunder": {
+   "bytes": 76452,
+   "file": "res://assets/audio/sfx/thunder.wav",
+   "group": "skill",
+   "level_gain_db": -4.94,
+   "measure": {
+    "full_db": -23.85,
+    "harsh_pct": 2.5,
+    "lead_ms": 0.0,
+    "loud_db": -15.0,
+    "peak_db": -4.94,
+    "sec": 0.866,
+    "tail_pct": 3.2
+   },
+   "missing_sources": [],
+   "recipe_sha256": "8e1dc5fec380a8a1a865a6c7dfba6e68dec2e10ca7e2eed20f4934bbf56a8b56",
+   "sec": 0.866,
+   "sha256": "99e7d9ee440ed7391452c96caedeb748b3185d7efcf7425416fe224168eafc40",
+   "sources": {
+    "el:thunder_body": "f5e626183f83926f480ca681af4e0472eeb7698ab88fe65f096e907862fde8f8"
+   },
+   "target_db": -15
+  },
+  "ui_click": {
+   "bytes": 33324,
+   "file": "res://assets/audio/sfx/ui_click.wav",
+   "group": "kept",
+   "level_gain_db": -3.22,
+   "measure": {
+    "full_db": -29.73,
+    "harsh_pct": 0.2,
+    "lead_ms": 3.5,
+    "loud_db": -24.0,
+    "peak_db": -10.39,
+    "sec": 0.377,
+    "tail_pct": 0.0
+   },
+   "missing_sources": [],
+   "recipe_sha256": "4e4d2c4bc19e878dc95b18b75ddc926ff992e072b710c7cec731b8009086365f",
+   "sec": 0.377,
+   "sha256": "715259aa66fb7a15a2a548a2f23ca93b7fe70945d1a2c7ce3a6612391668e07a",
+   "sources": {
+    "el:ui_click": "59bad05327345d9cf05fe168235dd19bdc212353d3a434700967fda22855b845"
+   },
+   "target_db": -24
+  },
+  "victory": {
+   "bytes": 93014,
+   "file": "res://assets/audio/sfx/victory.wav",
+   "group": "result",
+   "level_gain_db": -4.11,
+   "measure": {
+    "full_db": -21.32,
+    "harsh_pct": 2.3,
+    "lead_ms": 0.1,
+    "loud_db": -15.0,
+    "peak_db": -3.33,
+    "sec": 1.054,
+    "tail_pct": 46.1
+   },
+   "missing_sources": [],
+   "recipe_sha256": "c87343d6a0129da539f041c7dc65ebb1d11bf713e3c3047918c7cfffbac9262e",
+   "sec": 1.054,
+   "sha256": "949bd882dea42dd4cfd69b4044dc95951264d00696ca7df8efa978729e204e2a",
+   "sources": {},
+   "target_db": -15
+  },
+  "wave_start": {
+   "bytes": 88244,
+   "file": "res://assets/audio/sfx/wave_start.wav",
+   "group": "kept",
+   "level_gain_db": -8.36,
+   "measure": {
+    "full_db": -27.13,
+    "harsh_pct": 4.8,
+    "lead_ms": 0.0,
+    "loud_db": -18.0,
+    "peak_db": -9.26,
+    "sec": 1.0,
+    "tail_pct": 3.9
+   },
+   "missing_sources": [],
+   "recipe_sha256": "9b0d1c11f945e2d5592ee0b3790f65148a33de49059c35730056428608b65e6f",
+   "sec": 1.0,
+   "sha256": "610109dafbcff8733db3261ea5fbf7ff37a97ebedf01e5030f06c94bb8d41226",
+   "sources": {
+    "el:wave_start": "e8103bbcd87d354dccf32cdad6aabfaf2025bec72118adca53d5df23fe46616d"
+   },
+   "target_db": -18
+  },
+  "whoosh": {
+   "bytes": 26504,
+   "file": "res://assets/audio/sfx/whoosh.wav",
+   "group": "skill",
+   "level_gain_db": 2.73,
+   "measure": {
+    "full_db": -25.61,
+    "harsh_pct": 0.8,
+    "lead_ms": 1.8,
+    "loud_db": -21.0,
+    "peak_db": -10.4,
+    "sec": 0.3,
+    "tail_pct": 0.3
+   },
+   "missing_sources": [],
+   "recipe_sha256": "4017b2cfcb11e87292512d2b7cd577589090e84c8ea5f0e865f6a95be2e9ead4",
+   "sec": 0.3,
+   "sha256": "6031a7cbf7743c25aa679c8ce6ad0fc3e0007a1336fad7dca055daeba305e7d4",
+   "sources": {},
+   "target_db": -21
+  },
+  "zap": {
+   "bytes": 19830,
+   "file": "res://assets/audio/sfx/zap.wav",
+   "group": "skill",
+   "level_gain_db": 0.78,
+   "measure": {
+    "full_db": -20.51,
+    "harsh_pct": 13.0,
+    "lead_ms": 0.0,
+    "loud_db": -17.0,
+    "peak_db": -3.24,
+    "sec": 0.224,
+    "tail_pct": 0.0
+   },
+   "missing_sources": [],
+   "recipe_sha256": "a40ea9c4fdd0035768de33f0988ae506faf0f2a78a8dd2a1e504ed9b1c062340",
+   "sec": 0.224,
+   "sha256": "b6c5e44f34894534503868b61689d827393d4a7b66f70899b3101a70637c00bc",
+   "sources": {
+    "el:zap_body": "5710674966f8d4798b60ac9d62877af392703630195aae16e5c14d6e6db9bc9a"
+   },
+   "target_db": -17
+  },
+  "zap_small": {
+   "bytes": 8368,
+   "file": "res://assets/audio/sfx/zap_small.wav",
+   "group": "skill",
+   "level_gain_db": 1.98,
+   "measure": {
+    "full_db": -20.75,
+    "harsh_pct": 14.5,
+    "lead_ms": 0.0,
+    "loud_db": -21.0,
+    "peak_db": -5.29,
+    "sec": 0.094,
+    "tail_pct": 0.0
+   },
+   "missing_sources": [],
+   "recipe_sha256": "3f5e1512cde9f9b7722276be08c8899ffacb8531e03148e34018ab44a56b9259",
+   "sec": 0.094,
+   "sha256": "7380dc365a9c296480f4a63dde951b00da87b06f018b1ee9ab02fda2a19d6795",
+   "sources": {
+    "el:zap_body": "5710674966f8d4798b60ac9d62877af392703630195aae16e5c14d6e6db9bc9a"
+   },
+   "target_db": -21
+  }
+ },
+ "decoder": "ffmpeg",
+ "note": "Written by tools/sfx_mix.py build from art/sfx_mix.json. measure: loud_db is the loudest 100 ms (K-weighted, LUFS scale), harsh_pct the share of energy in 2-5 kHz, tail_pct the energy after 150 ms.",
+ "peak_db": -3.0,
+ "rate": 44100,
+ "schema": 1
+}

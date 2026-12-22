@@ -16,7 +16,7 @@ extends SceneTree
 #   7. view: head bars, the revive ring, the bottom row and the hero sprites (down, up again)
 #      draw without script errors; the HUD and avatar models carry each hero's HP.
 #   8. five stages with the scripted fingers on a fresh profile (KES-C-47 teams: 1-1 and 1-2
-#      Bruno alone): standing still loses, walking clears; downs and revives are printed as
+#      Bruno alone): standing still never wins (KES-C-66: no time-out), walking clears; downs and revives are printed as
 #      C59_RUN lines for docs/plans/C-59.md. Scripted fingers do not stand for a real hand.
 #   godot --headless --path game --script res://tests/c59_heroes.gd
 const BattleSim = preload("res://src/battle/battle_sim.gd")
@@ -461,6 +461,7 @@ func test_runs():
             id, Play.team_size(Play.stage_team(id)), still.outcome, still.reason, wins.size(), rows.size(),
             t / maxf(1, wins.size()), 100.0 * hp / maxf(1, wins.size()), downs, rv,
             wins.filter(func(x): return int(x.downs) == 0).size()])
-        check(still.outcome == "defeat", "%s: standing still loses" % id)
+        # KES-C-66: no time-out; inside Play's judging window standing still never wins.
+        check(still.outcome != "victory" and still.reason != "time", "%s: standing still never wins (%s %s)" % [id, still.outcome, still.reason])
         check(wins.size() >= 5, "%s: walking the squad clears (%d/6)" % [id, wins.size()])
     check(revives > 0, "the walking finger revives downed heroes on the hard stages (%d)" % revives)

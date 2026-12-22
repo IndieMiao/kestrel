@@ -104,10 +104,11 @@ class Validation(unittest.TestCase):
         p=read('progression')
         self.assertEqual((len(b['stages']),len(p['gear']),len(p['talents'])),(5,7,24))
         # KES-C-30 field stages: static enemies kept at a density, kill or boss goal; KES-C-39
-        # five stages; KES-C-45 slower pace: limits 60/65/110/80/125 s (were 45/50/90/65/100);
-        # KES-C-47: 1-2 is played by Bruno alone, 70 s for 40 kills.
-        self.assertEqual([(x['id'],x['limit']) for x in b['stages']],
-            [('pine_01',60),('pine_02',70),('pine_03',110),('pine_04',80),('pine_05',125)])
+        # five stages. KES-C-66: no stage has a time limit any more (a run never ends on time);
+        # the time star stays as a bonus target.
+        self.assertEqual([x['id'] for x in b['stages']],['pine_01','pine_02','pine_03','pine_04','pine_05'])
+        self.assertTrue(all('limit' not in x for x in b['stages']),'no stage time limit')
+        self.assertEqual([x['star_time'] for x in b['stages']],[35,45,85,58,100])
         # KES-C-59: one HP bar per hero (no shared pool), every selectable hero has one; revive
         # (rally point next to a downed hero) with its time, HP ratio, count and radius.
         self.assertNotIn('team_hp',b); self.assertNotIn('team_hp_by_heroes',b)
@@ -140,7 +141,7 @@ class Validation(unittest.TestCase):
                 self.assertEqual(goal['boss'],fd['boss']['unit'])
                 self.assertIn(fd['boss']['unit'],b['units'])
                 self.assertTrue(fd['boss']['hp']>0 and len(fd['boss']['pos'])==2)
-            self.assertTrue(0<stage['star_time']<stage['limit'])
+            self.assertTrue(0<stage['star_time']<=300)
         self.assertEqual([list(x['goal'].items())[0] for x in b['stages']],
             [('kills',30),('kills',40),('boss','ogre'),('kills',55),('boss','ogre')])   # KES-C-47: 1-2 40 kills
         # KES-C-39: later stages pay at least as much for a win (win gold and XP).
@@ -253,6 +254,10 @@ class Validation(unittest.TestCase):
         for kit_id in used_kits:
             kit=kits[kit_id]
             self.assertTrue(kit['reach']>0 and kit['roar_sec']>0 and kit['banner_sec']>0 and kit['death_sec']>0)
+            # KES-C-66 haste: the longer the fight, the shorter the rest between skills, with a floor.
+            hs=kit['haste']
+            self.assertEqual(set(hs),{'start_sec','every_sec','step','floor'})
+            self.assertTrue(hs['start_sec']>=0 and hs['every_sec']>0 and 0<hs['step']<1 and 0.2<=hs['floor']<1,kit_id+' haste')
             ph=kit['phases']
             self.assertGreaterEqual(len(ph),2)
             self.assertNotIn('below',ph[0])
@@ -284,6 +289,24 @@ class Validation(unittest.TestCase):
                 self.assertLess((sw['width']/2+90)/hero_speed,sw['tell'],'sweep: step aside in time')
                 br=ks['barrage']
                 slot_r=max((o['offset'][0]**2+o['offset'][1]**2)**.5 for o in f['slots'])
+                if 'cover' in kit:
+                    # KES-C-67: rocks instead of safe circles. Every phase keeps at least two rocks,
+                    # spaced apart, near the boss (inside its reach) but off its body; the shelter
+                    # behind a rock holds the whole squad halfway down; a new set is announced and
+                    # rises soon (the boss holds its barrage until it stands).
+                    cv=dict(kit['cover'],**x.get('cover',{}))
+                    self.assertGreaterEqual(cv['count'],2,'phase %d: two or more rocks'%i)
+                    self.assertTrue(cv['radius']>0 and cv['shadow']>0 and cv['clear']>0 and cv['tries']>=cv['count']*10)
+                    self.assertTrue(cv['radius']+60<=cv['ring'][0]<cv['ring'][1]<=kit['reach'],'rocks near the boss, off its body')
+                    self.assertGreaterEqual(cv['gap'],2*cv['radius']+60,'rocks spaced apart')
+                    ax0,ay0,ax1,ay1=cv['area']
+                    self.assertTrue(0<ax0<ax1<f['world_size'][0] and 0<ay0<ay1<f['world_size'][1])
+                    self.assertTrue(0<=cv['widen']<1 and 0<cv['spread_deg']<=180 and cv['hide_depth']>0 and isinstance(cv['on_arrive'],bool))
+                    half=cv['radius']+cv['widen']*cv['shadow']/2
+                    self.assertGreater(half,slot_r+f['slot_settle'],'halfway down, a shelter holds the whole squad')
+                    self.assertTrue(0.6<=cv['hint_sec']<=2 and 0<cv['respawn_sec']<=3,'rocks are announced, then rise soon')
+                    self.assertNotIn('safe_sets',br,'one kind of shelter per kit')
+                    continue
                 self.assertGreater(br['safe_radius'],slot_r+f['slot_settle'],'a safe circle holds the whole squad')
                 for spots in br['safe_sets']:
                     self.assertTrue(spots)
@@ -379,7 +402,7 @@ class Validation(unittest.TestCase):
         # K05b stage stars: clear, nobody down (KES-C-59, was HP ratio left), battle time.
         st=p['stage_stars']
         self.assertEqual(set(st),{'time_sec'})
-        self.assertTrue(all(0<x.get('star_time',st['time_sec'])<=x['limit'] for x in b['stages']))
+        self.assertTrue(all(0<x.get('star_time',st['time_sec'])<=300 for x in b['stages']))
         self.assertTrue(p['damage_per_level']>=0)
     def test_team(self):
         tm=read('team')
@@ -467,8 +490,9 @@ class Validation(unittest.TestCase):
         ui=read('ui')
         g=ui['drag_guide']
         self.assertIn(g['stage'],ui['stage_order'])
-        self.assertTrue(g['drag_px']>0 and g['idle_sec']>0 and g['reach']>0 and 0<ui['countdown_sec']<=15)
-        for k in ('guide_drag','confirm_win','headline_time','headline_hp','headline_quit','defeat_line'):
+        self.assertTrue(g['drag_px']>0 and g['idle_sec']>0 and g['reach']>0 ); self.assertNotIn('countdown_sec',ui)
+        self.assertNotIn('headline_time',ui['text']); self.assertNotIn('reason_time',ui['text']); self.assertNotIn('time',ui['hints'])
+        for k in ('guide_drag','confirm_win','headline_hp','headline_quit','defeat_line'):
             self.assertTrue(ui['text'][k],k)
     def test_ui(self):
         u=read('ui')
@@ -554,7 +578,7 @@ class Validation(unittest.TestCase):
             self.assertTrue(t[k],k)
         for k in b['wave_choice']['options']:
             self.assertTrue(t[k] and t[k+'_desc'],k)
-        for k in ('hp','time','quit','clear'):
+        for k in ('hp','quit','clear'):   # KES-C-66: no 'time' reason
             self.assertTrue(t['reason_'+k],k)
         for k in ('duplicate','lead_missing','unavailable','unknown','too_many'):
             self.assertTrue(t['team_err_'+k],k)
@@ -1193,22 +1217,47 @@ class Validation(unittest.TestCase):
     def test_sfx(self):
         s=read('sfx')
         self.assertTrue(8000<=s['mix_rate']<=48000 and 1<=s['voices']<=12,'docs/05: at most 12 voices')
-        self.assertTrue(0<s['attack_sec']<0.05 and 0<s['hit_merge_sec']<=0.08 and s['volume_db']<=0)
-        # KES-C-65: heroes hit together play one hurt, on its own player, a little louder than the clips.
-        self.assertTrue(all(0<v<=0.3 for v in s['merge_sec'].values()))
-        self.assertIn('hurt',s['merge_sec']); self.assertIn('hurt',s['solo'])
-        self.assertTrue(set(s['solo'])<=set(s['events'].values()))
+        self.assertTrue(0<s['attack_sec']<0.05 and s['volume_db']<=0)
+        # KES-C-69: hits within 80 ms merge (docs/05), every limit is a gap and a voice count, a batch keeps a few cues.
+        self.assertTrue(0<s['limits']['hit']['gap_sec']<=0.08)
+        for k,lim in list(s['limits'].items())+[('default',s['default_limit'])]:
+            self.assertEqual(set(lim),{'gap_sec','max_live'},k)
+            self.assertTrue(0<=lim['gap_sec']<=1 and 1<=lim['max_live']<=s['voices'],k)
+        self.assertTrue(1<=s['max_per_batch']<=s['voices'])
+        b=s['buses']
+        self.assertEqual((b['sfx'],b['music']),('Sfx','Music'))
+        self.assertTrue(b['sfx_limit_db']<=b['master_limit_db']<=-0.5)
+        # KES-C-65: heroes hit together play one hurt (its limits gap), on its own player, a little over the clips.
+        self.assertIn('hurt',s['solo']); self.assertTrue(0<s['limits']['hurt']['gap_sec']<=0.3)
         self.assertTrue(all(-6<=v<=6 for v in s['cue_gain_db'].values()))
-        self.assertLessEqual(s['volume_db']+s['clip_volume_db']+max(s['cue_gain_db'].values()),-6,'a solo clip near full scale still peaks under -6 dBFS')
+        # KES-C-69: levelled WAVs peak at art/sfx_mix.json peak_db, so a solo voice stays under -6 dBFS.
+        peak=json.loads((base/'art/sfx_mix.json').read_text(encoding='utf-8'))['peak_db']
+        self.assertLessEqual(s['volume_db']+peak+max(s['cue_gain_db'].values()),-6,'a solo clip still peaks under -6 dBFS')
         self.assertEqual(set(s['results']),{'victory','defeat'})
         # K03d tones stay as the fallback of the six original cues.
         self.assertEqual(set(s['sounds']),{'hit','hurt','shield_break','wave_start','victory','defeat'})
         self.assertTrue(set(s['results'].values())<=set(s['sounds']))
-        # KES-C-38: every cue the game names is one tools/elevenlabs.py generates (art/elevenlabs.json).
+        # KES-C-38 / KES-C-69: every cue the game names is a layered WAV of tools/sfx_mix.py (art/sfx_mix.json);
+        # an events entry is a cue or {by, map, else, flag}; a cue with variants plays those clips.
         prof=json.loads((base/'art/elevenlabs.json').read_text(encoding='utf-8'))
-        cues=set(s['events'].values())|set(s['results'].values())|set(s['ui'].values())
+        mix=json.loads((base/'art/sfx_mix.json').read_text(encoding='utf-8'))
+        cues=set(s['results'].values())|set(s['ui'].values())
+        for v in s['events'].values():
+            if isinstance(v,dict):
+                self.assertTrue(set(v)<={'by','map','else','flag'} and v['by'],v)
+                cues|=set(v['map'].values())|set(v.get('flag',{}).values())|{v.get('else','')}
+            else:
+                cues.add(v)
         for per in s['unit_events'].values(): cues|=set(per.values())
-        self.assertTrue(cues<=set(prof['cues']),cues-set(prof['cues']))
+        cues.discard('')
+        for cue,vs in s['variants'].items():
+            self.assertIn(cue,cues); self.assertTrue(vs and set(vs)<=set(mix['cues']),cue)
+        cues-=set(s['variants'])
+        self.assertTrue(cues<=set(mix['cues']),cues-set(mix['cues']))
+        for k,steps in s['pitch'].items():
+            self.assertTrue(steps and all(0.8<=x<=1.25 for x in steps),k)
+        for k,rep in s['replaces'].items():
+            self.assertIn(k,cues); self.assertTrue(set(rep)<=cues|set(s['variants']),k)
         self.assertTrue(set(s['music'].values())<=set(prof['music']))
         # KES-C-49: separate stage, boss and home tracks; overlays pick the scene, a change crossfades.
         self.assertEqual(set(s['music']),{'stage','boss','home'})
@@ -1226,7 +1275,7 @@ class Validation(unittest.TestCase):
         clips=read('audio_clips')
         self.assertEqual((clips['schema'],clips['provider']),(1,'elevenlabs'))
         for cue,c in clips['clips'].items():
-            self.assertIn(cue,set(prof['cues'])|set(prof['music']))
+            self.assertIn(cue,set(mix['cues'])|set(prof['music']))
             f=base/'game'/c['file'].removeprefix('res://')
             self.assertEqual(hashlib.sha256(f.read_bytes()).hexdigest(),c['sha256'],cue)
             if f.suffix=='.res':    # KES-C-49 music loop: a native Godot resource, no import step

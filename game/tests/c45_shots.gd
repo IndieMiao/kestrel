@@ -1,7 +1,8 @@
 extends SceneTree
-# KES-C-45 evidence tool (not in check.py): screenshots of the drag guide, the last-seconds
-# countdown, the time-out and team-down result headlines and the confirm note during the
-# boss death show, on a (virtual) display. Not a physical screen: Xvfb + Mesa llvmpipe.
+# KES-C-45 evidence tool (not in check.py): screenshots of the drag guide, the team-down
+# result headline and the confirm note during the boss death show (KES-C-66: the
+# last-seconds countdown and the time-out are gone; the timer counts up, shown at 1:05),
+# on a (virtual) display. Not a physical screen: Xvfb + Mesa llvmpipe.
 #   xvfb-run -a -s "-screen 0 720x1280x24" godot --path game --resolution 720x1280 \
 #     --script res://tests/c45_shots.gd -- <out dir>
 const HZ := 60.0
@@ -49,14 +50,11 @@ func run():
     ticks(40)
     check(not f.hud().guide.is_empty(), "guide on")
     await shot("guide_1-1")
-    # Last seconds: the squad parked, 7 s left.
-    f.sim.tick_count = f.sim.limit_ticks - 7 * 60 - 20
+    # KES-C-66: the timer counted up past the time star (dimmed), the battle still running.
+    f.sim.tick_count = 65 * 60 - 10
     ticks(10)
-    check(f.hud().countdown > 0, "countdown on")
-    await shot("countdown")
-    ticks(7 * 60 + 20)
-    check(f.overlay == "result" and f.result_model().reason == "time", "time out")
-    await shot("result_time")
+    check(f.hud().timer == "1:05" and not f.hud().star_ok and f.overlay == "", "timer 1:05, no time-out")
+    await shot("timer_up")
     f.new_run("pine_01")
     f.sim.up.on = false
     ticks(5)

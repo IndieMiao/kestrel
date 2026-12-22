@@ -102,7 +102,6 @@ func test_wipe_waits():
 # the flow runs on to the defeat.
 func wipe(view):
     var f = view.flow
-    f.sim.limit_ticks = 1000000
     f.sim.up.xp = -1000000000          # no level-up shields
     f.sim.goal_cfg.kills = 1000000    # no early clear
     fight(view, func(): return f.sim.tick_count >= 90 and not f.sim.mobs.is_empty())
@@ -121,12 +120,10 @@ func fight(view, done: Callable, limit := 12000):
 
 func test_no_wait():
     var f = BattleFlow.new({}, {}, "user://c52_ui_settings.cfg", "")
-    f.sim.limit_ticks = 120
+    # KES-C-66: no time limit, standing still never ends the run.
     for i in range(400):
-        if f.sim.outcome != "":
-            break
         f.step()
-    check(f.sim.end_reason == "time" and f.overlay == "result", "a time-out opens the result at once (%s)" % f.overlay)
+    check(f.sim.outcome == "" and f.overlay == "", "standing still: no time-out (%s)" % f.sim.end_reason)
     f.new_run()
     for i in range(30):
         f.step()
