@@ -41,7 +41,6 @@ func run():
     test_avatars()
     test_next_wave_button()
     test_fx()
-    test_stripes()
     test_font()
     test_home_layout()
     test_home()
@@ -130,7 +129,7 @@ func test_layout():
     for k in ["pb_resume", "pb_control", "pb_lift", "pb_sfx", "pb_retry", "pb_quit", "cb_yes", "cb_no"]:
         check(rects.panel.encloses(rects[k]) and rects[k].size.y >= 96, "%s inside the panel, 96 px tall" % k)
     check(rects.result_panel.encloses(rects.result_retry), "retry inside the result panel")
-    var pb := ["pb_resume", "pb_lift", "pb_sfx", "pb_retry", "pb_quit"]
+    var pb := ["pb_resume", "pb_control", "pb_lift", "pb_sfx", "pb_retry", "pb_quit"]
     for i in range(pb.size()):
         for j in range(i + 1, pb.size()):
             check(not rects[pb[i]].intersects(rects[pb[j]]), "%s and %s do not overlap" % [pb[i], pb[j]])
@@ -297,22 +296,6 @@ func test_fx():
     check(fx.items.any(func(i): return i.kind == "text" and i.text == "躲开"), "dodge mark")
     fx.prune(1000)
     check(fx.items.is_empty(), "effects expire")
-
-func test_stripes():
-    var cfg: Dictionary = BattleFlow.new().sim.cfg
-    for poly in [Shapes.ellipse(cfg, Vector2(360, 600), 70), Shapes.lane(cfg, Vector2(100, 300), Vector2(250, 420), 30)]:
-        var segs: Array = Shapes.stripes(poly, 16)
-        check(segs.size() >= 4, "hatching has several stripes")
-        var inside := true
-        var diagonal := true
-        for s in segs:
-            var a: Vector2 = s[0]
-            var b: Vector2 = s[s.size() - 1]
-            inside = inside and Geometry2D.is_point_in_polygon((a + b) * 0.5, poly)
-            diagonal = diagonal and absf(absf(b.x - a.x) - absf(b.y - a.y)) < 0.01
-        check(inside, "stripes clipped to the telegraph")
-        check(diagonal, "stripes are 45 degree hatching")
-    check(Shapes.stripes(PackedVector2Array(), 16).is_empty(), "no polygon, no stripes")
 
 # ---- K03c font pick ----
 
@@ -514,8 +497,9 @@ func test_view_layers():
     var order: Array = view.layer_log
     check(view.draw_count > 0 and order.size() == view.LAYERS.size(), "view drew every layer")
     var at := func(l): return order.find(l)
-    check(at.call("rally_circle") < at.call("danger_fill") and at.call("rally_circle") < at.call("warn_stripes"), "red hatching above the engage circle")
-    check(at.call("warn_stripes") < at.call("units") and at.call("units") < at.call("warn_outline"), "outline above units")
+    check(at.call("rally_circle") < at.call("danger_fill"), "red warning fill above the engage circle")
+    check(at.call("danger_fill") < at.call("units") and at.call("units") < at.call("warn_outline"), "outline above units")
+    check(not order.has("warn_stripes"), "KES-C-65: no red hatching layer")
     check(at.call("numbers") < at.call("hud") and at.call("hud") < at.call("overlay"), "HUD and panels on top")
     # Every overlay draws without script errors.
     for step in ["pause", "lift", "sfx", "confirm", "cancel", "quit_confirm", "result"]:

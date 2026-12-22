@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "note": "KES-C-50 hit feel (src/ui/impact.gd, pixel_sparks.gd; drawn by battle_view.gd). Presentation only, never read by the simulation. Tiers from sim events: hit (normal attack), heavy (hero skill, barrel, back or armour-breaking hit), crit, kill (big = the units in kill.big), boss_land (a boss skill landing), boss_phase, boss_death. Hitstop holds the battle for a few frames (the finger still moves), within budget_sec per window_sec of real time; the rare boss moments in unbudgeted are never cut short. Shake is a trauma value (0..1) per event, drawn as offset = max_px * trauma^2 sampled at hz and snapped to whole art pixels (pixel_art.json scale), so the pixel grid stays aligned; procs (upgrade blasts, meteors, novas) only raise it up to proc_cap. Particles are whole-art-pixel squares from the kestrel32 palette (art/pixelart.json): sparks (fast, short), chunks (debris with gravity and one bounce), embers (rising), dust (outward on the ground) and pixel rings (shockwaves); at most particles.max live, the oldest go first. Low effects mode (pause panel) draws no shake, no particles and no rings; hitstop stays (hitstop.low_fx). Change docs/05 (KES-C-50), docs/plans/C-50.md and tools/verify.py test_impact together.",
+ "note": "KES-C-50 hit feel (src/ui/impact.gd, pixel_sparks.gd; drawn by battle_view.gd). Presentation only, never read by the simulation. Tiers from sim events: hit (normal attack), heavy (hero skill, barrel, back or armour-breaking hit), crit, kill (big = the units in kill.big), boss_land (a boss skill landing), boss_phase, boss_death. Hitstop holds the battle for a few frames (the finger still moves), within budget_sec per window_sec of real time; the rare boss moments in unbudgeted are never cut short. KES-C-65 hero_hit: the hero that was hit flashes white (flash.white_mod) for white_sec, then red (flash.team_mod) until tint_sec, in both effect modes, and jolts sideways jolt_art_px whole art pixels (easing to one) flipping jolt_hz times a second for jolt_sec (not in low effects mode), with the hero_hit burst. Shake is a trauma value (0..1) per event, drawn as offset = max_px * trauma^2 sampled at hz and snapped to whole art pixels (pixel_art.json scale), so the pixel grid stays aligned; procs (upgrade blasts, meteors, novas) only raise it up to proc_cap. Particles are whole-art-pixel squares from the kestrel32 palette (art/pixelart.json): sparks (fast, short), chunks (debris with gravity and one bounce), embers (rising), dust (outward on the ground) and pixel rings (shockwaves); at most particles.max live, the oldest go first. Low effects mode (pause panel) draws no shake, no particles and no rings; hitstop stays (hitstop.low_fx). Change docs/05 (KES-C-50), docs/plans/C-50.md and tools/verify.py test_impact together.",
  "hitstop": {
   "on": true,
   "low_fx": true,
@@ -9,7 +9,8 @@
   "unbudgeted": ["boss_phase", "boss_death"],
   "window_sec": 1.0
  },
- "flash": {"white_sec": 0.05, "white_mod": 3.0, "bright_mod": 1.7, "team_sec": 0.08, "team_mod": [1.8, 0.55, 0.5]},
+ "flash": {"white_sec": 0.05, "white_mod": 3.0, "bright_mod": 1.7, "team_mod": [1.8, 0.55, 0.5]},
+ "hero_hit": {"white_sec": 0.06, "tint_sec": 0.24, "jolt_art_px": 2, "jolt_sec": 0.16, "jolt_hz": 30},
  "shake": {
   "max_px": 12,
   "hz": 30,
@@ -113,6 +114,10 @@
     "star": {"r": 9, "sec": 0.14, "color": "f2ece4"}
    },
    "boss_line": {"dust": 10},
+   "hero_hit": {
+    "spark": 5,
+    "star": {"r": 4, "sec": 0.08, "color": "e8503c"}
+   },
    "boss_phase": {
     "spark": 14,
     "ember": 10,

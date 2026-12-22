@@ -3,8 +3,10 @@ extends Node2D
 # placeholders and forwards mouse and touch to the flow. No battle rules live here.
 #
 # Layer order follows docs/05 (far to near): ground, decals, rally circle, danger fill,
-# red hatching, units sorted by foot y, skills, telegraph outlines, numbers, HUD, panels.
-# Enemy telegraph hatching and outlines are therefore always above the engage circle.
+# units sorted by foot y, skills, telegraph outlines, numbers, HUD, panels. Enemy telegraph
+# fills and outlines are therefore always above the engage circle. KES-C-65: no red hatching
+# any more; a light wash, a countdown fill growing to the rim and its bright front edge (over
+# the units) show how long is left, and the hero that was hit flashes white then red and jolts.
 # K05b: the 1-3 ogre (rivet trial ring, stun), blue rivet zones, the whole-field timeout
 # warning, a boss HP bar, stage stars on the result panel and the campaign map overlay.
 # KES-C-31 boss kit: a barrage's safe circles cut out of the red field, multi-area skills
@@ -58,7 +60,7 @@ const Impact = preload("res://src/ui/impact.gd")
 const BattleSimRef = preload("res://src/battle/battle_sim.gd")   # in_danger for any warning shape
 const Upgrades = preload("res://src/battle/upgrades.gd")
 
-const LAYERS := ["ground", "decals", "rally_circle", "danger_fill", "warn_stripes", "units", "skills",
+const LAYERS := ["ground", "decals", "rally_circle", "danger_fill", "units", "skills",
     "warn_outline", "numbers", "hud", "overlay"]
 
 const C_GRASS := Color("3e7b3a")
@@ -75,7 +77,7 @@ const C_STAR := Color("ffd166")
 const DECOR_STROKES := ["slash", "ray", "spark", "chain", "puff", "coin", "up_bounce", "up_pierce", "up_chain",
     "up_thorns", "up_spirit", "up_frost", "up_pulse", "shield"]
 # KES-C-50: layers drawn with the screen shake (the field); hud and overlay never move.
-const SHAKEN := ["ground", "decals", "rally_circle", "danger_fill", "warn_stripes", "units", "skills",
+const SHAKEN := ["ground", "decals", "rally_circle", "danger_fill", "units", "skills",
     "warn_outline", "numbers"]
 const C_GO := Color("2f6a3f")        # primary / affordable button
 const C_OFF := Color("2a3646")       # unaffordable button
@@ -91,6 +93,7 @@ var font: Font
 var sfx
 var sprites
 var voices: Array = []         # AudioStreamPlayer pool, round robin
+var solo_voices := {}          # KES-C-65: cue -> its own player (sfx.json solo: one at a time, never stacked)
 var music_player: AudioStreamPlayer   # the current track, fading in
 var music_out: AudioStreamPlayer      # KES-C-49: the previous track, fading out
 var music_wanted := false      # a track should be playing (sound on and a scene with music)
@@ -125,8 +128,7 @@ var _busy_numbers := false     # more than numbers.busy on screen this frame
 var font_grid := 0             # pixel font grid (ui.json font_pixel); text sizes snap to it
 var fx_drawn := 0              # decorative pixel effects drawn in the last frame (tests)
 var fx_dimmed := 0             # ... of which over a live enemy warning, dimmed
-var fx_restriped := 0          # warnings whose hatching was drawn again over effects (tests)
-var _fx_rects: Array = []      # screen rects of the effects drawn this frame
+var warn_fronts := 0           # KES-C-65 countdown fronts drawn in the last frame (tests)
 var draw_count := 0
 var stick_drawn := 0           # KES-C-64: frames the floating stick was drawn (tests)
 var layer_log: Array = []      # layers drawn in the last frame, in order
@@ -165,6 +167,10 @@ func _ready():
         v.volume_db = float(sfx.cfg.volume_db)
         add_child(v)
         voices.append(v)
+    for id in sfx.cfg.get("solo", []):
+        var v := AudioStreamPlayer.new()
+        add_child(v)
+        solo_voices[id] = v
     music_player = AudioStreamPlayer.new()
     music_out = AudioStreamPlayer.new()
     for m in [music_player, music_out]:
@@ -265,7 +271,7 @@ func press(p: Vector2, id: int) -> String:
         sfx.clear()
         _still_ticks = 0
     if what == "sfx" and not flow.sfx_on:
-        for v in voices:
+        for v in voices + solo_voices.values():
             v.stop()
     var ui: Array = []
     var action := ui_action(what)
@@ -316,11 +322,15 @@ func _cue(ev: Array, extra: Array = [], delta := 0.0):
                 ids.append(g)
     _music(delta)
     for id in ids:
-        var v: AudioStreamPlayer = voices[_voice]
-        _voice = (_voice + 1) % voices.size()
+        var v: AudioStreamPlayer = solo_voices.get(id)
+        if v == null:
+            v = voices[_voice]
+            _voice = (_voice + 1) % voices.size()
+        v.stop()
         v.stream = sfx.stream(id)
         # Recorded clips peak near full scale, the K03d tones near -8 dBFS: clip_volume_db evens them out.
-        v.volume_db = float(sfx.cfg.volume_db) + (float(sfx.cfg.get("clip_volume_db", 0)) if v.stream is AudioStreamMP3 else 0.0)
+        v.volume_db = float(sfx.cfg.volume_db) + (float(sfx.cfg.get("clip_volume_db", 0)) if v.stream is AudioStreamMP3 else 0.0) \
+            + sfx.gain_db(id)
         if audible:
             v.play()
 
@@ -591,9 +601,25 @@ func warn_poly(w: Dictionary) -> PackedVector2Array:
         return Shapes.lane(_cfg, w.from, w.to, w.half_width)
     return Shapes.ellipse(_cfg, w.center, w.radius)
 
+# Share of the tell gone by, counting the tick on screen: a sim step resolves the attack the
+# moment tick_count reaches end_tick, so the last frame before the hit (end_tick - 1) shows 1.0
+# and the next frame is the hit (KES-C-65: the countdown ends when the damage lands).
 func warn_progress(w: Dictionary) -> float:
     var start := float(w.get("start_tick", int(w.end_tick) - flow.sim.ticks(flow.sim.bcfg.spawn_safe_sec)))
-    return clampf((flow.sim.tick_count - start) / maxf(1.0, float(w.end_tick) - start), 0.0, 1.0)
+    return clampf((flow.sim.tick_count + 1 - start) / maxf(1.0, float(w.end_tick) - start), 0.0, 1.0)
+
+# KES-C-65 countdown fill of a warning at progress t: grows from the middle (circle, whole
+# field) or from the attacker's end (line) and covers the area exactly when the hit lands.
+func warn_fill(w: Dictionary, poly: PackedVector2Array, t: float) -> PackedVector2Array:
+    if w.shape == "line":
+        return Shapes.lane(_cfg, w.from, w.from + (w.to - w.from) * t, w.half_width)
+    return Shapes.scaled(poly, t)
+
+# Its leading edge: the rim of the fill (circle, field) or the far end of the lane (line).
+func warn_front(w: Dictionary, fill: PackedVector2Array) -> PackedVector2Array:
+    if w.shape == "line":
+        return PackedVector2Array([fill[1], fill[2]])
+    return closed(fill)
 
 # ---- frame ----
 
@@ -693,20 +719,18 @@ func _layer_rally_circle():
         draw_circle(scr(sim.goal), 9, Color.WHITE, false, 2)
     draw_circle(c, 8, Color.WHITE)
 
+# KES-C-65: a light red wash over the area (no hatching: the units in it stay plain to see)
+# and the countdown fill growing to the rim; both under the units.
 func _layer_danger_fill():
+    var wc: Dictionary = flow.ui.warn
     for w in flow.sim.warnings():
         if w.shape == "spawn":
             continue
         var poly := warn_poly(w)
-        draw_colored_polygon(poly, Color(C_DANGER, 0.16))
+        draw_colored_polygon(poly, Color(C_DANGER, float(wc.area_alpha)))
         var t := warn_progress(w)
         if t > 0.02:
-            var grow: PackedVector2Array
-            if w.shape == "line":
-                grow = Shapes.lane(_cfg, w.from, w.from + (w.to - w.from) * t, w.half_width)
-            else:
-                grow = Shapes.scaled(poly, t)
-            draw_colored_polygon(grow, Color(C_DANGER, 0.2))
+            draw_colored_polygon(warn_fill(w, poly, t), Color(C_DANGER, float(wc.fill_alpha)))
         for z in w.get("safe", []):
             # KES-C-31 barrage: the safe circles are plain ground with a mint wash.
             # KES-C-37: plain ground is the background texture itself, re-drawn inside the hole.
@@ -725,18 +749,6 @@ func _ground_patch(poly: PackedVector2Array):
     for q in poly:
         uv.append(q / full)
     draw_colored_polygon(poly, Color.WHITE, uv, art.items[id].tex)
-
-func _layer_warn_stripes():
-    var spacing: float = flow.ui.fx.stripe_spacing
-    var width: float = flow.ui.fx.stripe_width
-    for w in flow.sim.warnings():
-        if w.shape == "spawn":
-            continue
-        var segs := Shapes.stripes(warn_poly(w), spacing)
-        if w.has("safe"):
-            segs = Shapes.cut(segs, w.safe.map(func(z): return Shapes.ellipse(_cfg, z.center, z.radius, 48)))
-        for seg in segs:
-            draw_line(seg[0], seg[seg.size() - 1], Color(1, 0.18, 0.12, 0.8), width)
 
 func _layer_units():
     var sim = flow.sim
@@ -859,9 +871,15 @@ func _draw_hero(h: Dictionary):
         _xf(f, Vector2(1, 0.5))
         draw_arc(Vector2.ZERO, 22, 0, TAU, 32, Color("ffc768") if sprite and h.returning else Color(1, 1, 1, 0.85), 2)
         _xf0()
+    # KES-C-65: the hero that was hit flashes white then red and jolts sideways (impact.gd).
+    var now: int = fx_now()
+    var hit_mod: Color = impact.hero_mod(id, now) if not down else Color.WHITE
+    var jolt: Vector2 = impact.hero_jolt(id, now, flow.low_fx) if not down else Vector2.ZERO
     if sprite:
         var d: Dictionary = sprites.draw_info(sim, h, f)
-        draw_texture_rect_region(d.texture, d.rect, d.region, impact.team_mod(sim.tick_count))
+        var rect: Rect2 = d.rect
+        rect.position += jolt
+        draw_texture_rect_region(d.texture, rect, d.region, hit_mod)
         if not down:
             _hero_bar(h, f.x, minf(d.rect.position.y, d.rect.end.y) + 3 * art.scale)
         return
@@ -872,9 +890,9 @@ func _draw_hero(h: Dictionary):
         draw_set_transform(Vector2.ZERO)
         return
     _hero_bar(h, f.x, f.y - 48)
-    var b := f + Vector2(0, -24)
+    var b := f + Vector2(0, -24) + jolt
     draw_circle(b, 24, Color("ffc768") if h.returning else Color("d8eeff"))
-    draw_circle(b, 21, C_FRIEND)
+    draw_circle(b, 21, Color(C_FRIEND * hit_mod, 1.0))
     var col: Color = HERO_COLORS.get(id, Color.WHITE)
     var face := Vector2.UP
     if h.target != sim.NO_TARGET:
@@ -1216,7 +1234,6 @@ func _layer_skills():
 func _pixel_fx():
     fx_drawn = 0
     fx_dimmed = 0
-    _fx_rects.clear()
     if flow.low_fx:
         return
     var sim = flow.sim
@@ -1235,7 +1252,6 @@ func _pixel_fx():
         var at := scr(it.pos) + Vector2(0, it.dy)
         if art.draw_fx(self, it.id, at, k, it.s, Color(1, 1, 1, a)):
             fx_drawn += 1
-            _fx_rects.append(Rect2(at - art.items[it.id].anchor * it.s, Vector2(art.size(it.id)) * it.s))
 
 # KES-C-50 pixel particles and shockwave rings (impact.gd); none in low effects mode. Squares
 # of whole art pixels on the art-pixel grid; over a live enemy warning they are dimmed.
@@ -1390,25 +1406,15 @@ func _zigzag(a: Vector2, b: Vector2, col: Color):
     pts.append(b)
     draw_polyline(pts, col, 3)
 
+# Over the units and effects: the red outline (dark under-stroke, KES-C-37) and the KES-C-65
+# countdown front, a bright edge running out to the outline; it meets it on the last frame
+# before the hit, and for the last final_sec the outline thickens. The same in both effect
+# modes (warnings are never decoration).
 func _layer_warn_outline():
-    # KES-C-37: a warning that pixel effects overlap gets its red hatching again, over them.
-    fx_restriped = 0
-    if not _fx_rects.is_empty():
-        for w in flow.sim.warnings():
-            if w.shape == "spawn":
-                continue
-            var poly := warn_poly(w)
-            var box := Rect2(poly[0], Vector2.ZERO)
-            for q in poly:
-                box = box.expand(q)
-            if not _fx_rects.any(func(r): return r.intersects(box)):
-                continue
-            fx_restriped += 1
-            var segs := Shapes.stripes(poly, float(flow.ui.fx.stripe_spacing))
-            if w.has("safe"):
-                segs = Shapes.cut(segs, w.safe.map(func(z): return Shapes.ellipse(_cfg, z.center, z.radius, 48)))
-            for seg in segs:
-                draw_line(seg[0], seg[seg.size() - 1], Color(1, 0.18, 0.12, 0.6), float(flow.ui.fx.stripe_width))
+    var wc: Dictionary = flow.ui.warn
+    var front_col := Color(str(wc.front_color))
+    var final_ticks: int = flow.sim.ticks(float(wc.final_sec))
+    warn_fronts = 0
     for w in flow.sim.warnings():
         if w.shape == "spawn":
             var c := scr(w.center)
@@ -1422,8 +1428,20 @@ func _layer_warn_outline():
             draw_dashed_line(scr(w.from) + Vector2(0, -24), scr(w.center), Color(1, 0.3, 0.2, 0.9),
                 4 if w.get("volley", false) else 2, 12)
         # KES-C-37: a dark under-stroke keeps the red edge readable over bright effects.
-        draw_polyline(closed(warn_poly(w)), Color(C_INK, 0.75), 7, true)
-        draw_polyline(closed(warn_poly(w)), Color(1, 0.2, 0.15, 0.95), 3, true)
+        var poly := warn_poly(w)
+        var edge := float(wc.final_width) if int(w.end_tick) - flow.sim.tick_count <= final_ticks else 3.0
+        draw_polyline(closed(poly), Color(C_INK, 0.75), edge + 4.0, true)
+        draw_polyline(closed(poly), Color(1, 0.2, 0.15, 0.95), edge, true)
+        var t := warn_progress(w)
+        if t > 0.02 and t < 1.0:
+            var front := warn_front(w, warn_fill(w, poly, t))
+            var parts: Array = [front]
+            if w.has("safe"):
+                parts = Shapes.cut(parts, w.safe.map(func(z): return Shapes.ellipse(_cfg, z.center, z.radius, 48)))
+            for part in parts:
+                draw_polyline(part, Color(C_INK, 0.7), float(wc.front_width) + 4.0, true)
+                draw_polyline(part, front_col, float(wc.front_width), true)
+            warn_fronts += 1
         for z in w.get("safe", []):
             var pulse := 0.6 + 0.4 * sin(flow.sim.tick_count * 0.3)
             draw_polyline(closed(Shapes.ellipse(_cfg, z.center, z.radius, 48)), Color(C_MINT, pulse), 5, true)
@@ -1800,6 +1818,9 @@ func _avatar(c: Vector2, r: float, a: Dictionary):
     if int(a.shield) > 0:
         draw_rect(Rect2(hb.position, Vector2(roundf(hb.size.x * minf(1.0, float(a.shield) / maxf(1.0, a.max_hp))), 3)),
             Color(str(flow.ui.hero_bar.shield)))
+    if not a.down and impact.hero_hit_age(str(a.hero), fx_now()) < float(impact.cfg.hero_hit.tint_sec):
+        # KES-C-65: the slot of the hero just hit flashes red around its rim.
+        draw_arc(c, r + 4, 0, TAU, 48, Color(C_DANGER, 0.95), 6)
     if a.down:
         draw_circle(c, r + 2, Color(C_INK, 0.62))
         _tag(c + Vector2(-r * 0.55, -14), flow.text("hero_down"))
