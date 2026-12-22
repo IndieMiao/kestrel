@@ -101,6 +101,8 @@ func test_battle():
     s.step()
     s.reset()
     check(s.result().met.is_empty(), "reset forgets the last run's units")
+    s.emit("spawn", {"target": 99})
+    check(s.result().met.is_empty(), "a spawn event without a unit records nothing")
 
 # ---- 3. settle ----
 

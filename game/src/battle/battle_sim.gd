@@ -1933,8 +1933,8 @@ func star_time() -> float:
 
 # KES-C-71: every enemy that comes onto the field (field, wave, boss, summons) goes into met.
 func emit(type: String, d := {}):
-    if type == "spawn":
-        met[str(d.get("unit", ""))] = 1
+    if type == "spawn" and str(d.get("unit", "")) != "":
+        met[str(d.unit)] = 1
     super.emit(type, d)
 
 func result() -> Dictionary:

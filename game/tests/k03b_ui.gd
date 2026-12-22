@@ -41,7 +41,6 @@ func run():
     test_avatars()
     test_next_wave_button()
     test_fx()
-    test_stripes()
     test_font()
     test_home_layout()
     test_home()
@@ -295,22 +294,6 @@ func test_fx():
     fx.prune(1000)
     check(fx.items.is_empty(), "effects expire")
 
-func test_stripes():
-    var cfg: Dictionary = BattleFlow.new().sim.cfg
-    for poly in [Shapes.ellipse(cfg, Vector2(360, 600), 70), Shapes.lane(cfg, Vector2(100, 300), Vector2(250, 420), 30)]:
-        var segs: Array = Shapes.stripes(poly, 16)
-        check(segs.size() >= 4, "hatching has several stripes")
-        var inside := true
-        var diagonal := true
-        for s in segs:
-            var a: Vector2 = s[0]
-            var b: Vector2 = s[s.size() - 1]
-            inside = inside and Geometry2D.is_point_in_polygon((a + b) * 0.5, poly)
-            diagonal = diagonal and absf(absf(b.x - a.x) - absf(b.y - a.y)) < 0.01
-        check(inside, "stripes clipped to the telegraph")
-        check(diagonal, "stripes are 45 degree hatching")
-    check(Shapes.stripes(PackedVector2Array(), 16).is_empty(), "no polygon, no stripes")
-
 # ---- K03c font pick ----
 
 const FONT_DIR := "user://k03c_fonts"
@@ -511,8 +494,9 @@ func test_view_layers():
     var order: Array = view.layer_log
     check(view.draw_count > 0 and order.size() == view.LAYERS.size(), "view drew every layer")
     var at := func(l): return order.find(l)
-    check(at.call("rally_circle") < at.call("danger_fill") and at.call("rally_circle") < at.call("warn_stripes"), "red hatching above the engage circle")
-    check(at.call("warn_stripes") < at.call("units") and at.call("units") < at.call("warn_outline"), "outline above units")
+    check(at.call("rally_circle") < at.call("danger_fill"), "red warning fill above the engage circle")
+    check(at.call("danger_fill") < at.call("units") and at.call("units") < at.call("warn_outline"), "outline above units")
+    check(not order.has("warn_stripes"), "KES-C-65: no red hatching layer")
     check(at.call("numbers") < at.call("hud") and at.call("hud") < at.call("overlay"), "HUD and panels on top")
     # Every overlay draws without script errors.
     for step in ["pause", "lift", "sfx", "confirm", "cancel", "quit_confirm", "result"]:

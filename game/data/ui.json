@@ -125,9 +125,10 @@
  "fx":{
   "hit_flash_sec":0.1,"number_sec":0.8,"number_merge_sec":0.1,"blast_sec":0.35,"ray_sec":0.12,
   "spark_sec":0.2,"coin_sec":0.7,"dodge_sec":0.7,"team_hit_sec":0.5,
-  "circle_dim_after_sec":0.8,"circle_dim_alpha":0.5,"stripe_spacing":16,"stripe_width":3,
+  "circle_dim_after_sec":0.8,"circle_dim_alpha":0.5,
   "boss_flash_sec":0.35
  },
+ "warn":{"area_alpha":0.12,"fill_alpha":0.24,"front_color":"ffe7a3","front_width":3,"final_sec":0.3,"final_width":6},
  "hero_bar":{"color":"5fd068","shield":"bfe6ff","revive":"f2c84b"},
  "boss":{"move_color":"ffe7a3","phase_colors":["8c5c40","b8452f","7d3bb8"],"phase_names":["第一阶段","第二阶段 · 狂怒","第三阶段 · 死斗"]},
  "text":{
