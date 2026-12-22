@@ -9,7 +9,10 @@ extends RefCounted
 # Cues come from sim events (events, and unit_events for one unit's events, e.g. the boss),
 # UI actions (ui: click, choice, gold, draw) and the result panel (results). A sunder in a
 # batch replaces that batch's hit; hits within hit_merge_sec of the last played hit merge into
-# it (docs/05: 80 ms). KES-C-49: music names one looping track per scene (stage, boss, home); a
+# it (docs/05: 80 ms). KES-C-65: any cue in merge_sec (hurt) merges the same way, so several
+# heroes hit together or one after another play one hurt; the view plays the solo cues on a
+# player of their own (a new one restarts it, never stacks) at volume + gain_db(cue).
+# KES-C-49: music names one looping track per scene (stage, boss, home); a
 # track is a QOA AudioStreamWAV resource (.res) cut by tools/elevenlabs.py loop, looping
 # sample-accurately, and its clip gain_db evens the tracks out. music_scene() picks the scene
 # from the flow overlay (music_overlays) and whether the run has a boss.
@@ -23,7 +26,7 @@ var played: Array = []          # [tick, cue] of cues handed to the view, oldest
 var clips := {}                 # cue -> {file, sha256, bytes, sec, loop} from audio_clips.json
 var problems: Array = []        # clips that are listed but cannot be used (missing, wrong hash, bad MP3)
 var _streams := {}
-var _last_hit := -100000
+var _last := {}                 # cue -> tick it last played (merge windows)
 
 static func load_cfg(path := "res://data/sfx.json") -> Dictionary:
     var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -58,7 +61,19 @@ func has_sound(id: String) -> bool:
 
 func clear():
     played.clear()
-    _last_hit = -100000
+    _last.clear()
+
+# Merge window of a cue in ticks (0: every batch may play it).
+func merge_ticks(id: String) -> int:
+    var sec := float(cfg.hit_merge_sec) if id == "hit" else float(cfg.get("merge_sec", {}).get(id, 0.0))
+    return roundi(sec * hz)
+
+# KES-C-65: extra gain of a cue (cue_gain_db), 0 by default.
+func gain_db(id: String) -> float:
+    return float(cfg.get("cue_gain_db", {}).get(id, 0.0))
+
+func is_solo(id: String) -> bool:
+    return id in cfg.get("solo", [])
 
 func ids() -> Array:
     return cfg.sounds.keys()
@@ -129,10 +144,13 @@ func cues(events: Array) -> Array:
         var id: String = event_cue(e)
         if id == "" or out.has(id) or not has_sound(id):
             continue
-        if id == "hit":
-            if broke or int(e.tick) - _last_hit < roundi(float(cfg.hit_merge_sec) * hz):
+        if id == "hit" and broke:
+            continue
+        var w := merge_ticks(id)
+        if w > 0:
+            if int(e.tick) - int(_last.get(id, -100000)) < w:
                 continue
-            _last_hit = int(e.tick)
+            _last[id] = int(e.tick)
         out.append(id)
         _log(int(e.tick), id)
     return out

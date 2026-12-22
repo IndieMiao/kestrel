@@ -1,0 +1,15 @@
+{
+ "schema": 1,
+ "note": "KES-C-70 pixel screen transitions (src/ui/pixel_transition.gd, drawn by battle_view.gd). Presentation only, never read by the simulation. Seconds per phase: cover (pixel blocks grow over the last frame of the old screen), hold (fully covered), reveal (blocks shrink off the new screen); presses are dropped and the battle clock is held during cover and hold only. low_fx_scale multiplies every phase in low effects mode (0 turns transitions off there). cell is the block size in design pixels (a whole number of art pixels), spread the share of the coverage over which one block grows. Colours are kestrel32 (art/pixelart.json). Change docs/05 (KES-C-70), docs/plans/C-70.md and tools/verify.py test_transitions together.",
+ "on": true,
+ "low_fx_scale": 0.5,
+ "cell": 48,
+ "spread": 0.35,
+ "ink": "140c1c",
+ "kinds": {
+  "battle_in": {"pattern": "diamond", "cover_sec": 0.18, "hold_sec": 0.05, "reveal_sec": 0.22, "edge": "4a2468"},
+  "stage_start": {"pattern": "rain", "cover_sec": 0.16, "hold_sec": 0.04, "reveal_sec": 0.2, "edge": "2a8a8a"},
+  "result_in": {"pattern": "dither", "cover_sec": 0.16, "hold_sec": 0.04, "reveal_sec": 0.22, "edge": "8c4a2c"},
+  "home_in": {"pattern": "stairs", "cover_sec": 0.16, "hold_sec": 0.04, "reveal_sec": 0.2, "edge": "1c2a6e"}
+ }
+}

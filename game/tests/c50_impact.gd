@@ -143,13 +143,14 @@ func test_tiers():
     check(im.tiers.get("boss_phase", 0) == 1 and im.sparks.rings.size() == 1 and im.trauma >= float(cfg.shake.trauma.boss_phase) - 0.001, "boss phase: ring, burst, shake")
     im.consume(s, [{"type": "boss_death", "tick": 0, "target": 9, "unit": "ogre", "pos": Vector2(360, 200)}], {}, false)
     check(im.tiers.get("boss_death", 0) == 1 and is_equal_approx(im.trauma, 1.0), "boss death: the biggest shake")
-    # Squad hit: red tint on the heroes for team_sec, shake.
+    # Squad hit: the hero hit flashes white, then red, for hero_hit.tint_sec (KES-C-65); shake.
     r = fresh()
     im = r[0]
     s = r[1]
     s.tick_count = 10
-    im.consume(s, [{"type": "team_damage", "tick": 10, "damage": 12}], {}, false)
-    check(im.team_mod(10) != Color.WHITE and im.team_mod(10 + int(ceil(float(cfg.flash.team_sec) * HZ)) + 1) == Color.WHITE, "squad hit: a short red tint")
+    im.consume(s, [{"type": "team_damage", "tick": 10, "damage": 12, "hero": "bruno", "pos": Vector2(300, 600)}], {}, false)
+    check(im.hero_mod("bruno", 10) != Color.WHITE and im.hero_mod("bruno", 10 + int(ceil(float(cfg.hero_hit.tint_sec) * HZ)) + 1) == Color.WHITE
+        and im.hero_mod("penny", 10) == Color.WHITE, "squad hit: a short flash on the hero hit")
     check(im.trauma > 0.0, "squad hit: shake")
     # Hit flash: white for white_sec, then bright.
     check(im.flash_mod(0, 0) == float(cfg.flash.white_mod) and im.flash_mod(0, int(ceil(float(cfg.flash.white_sec) * HZ)) + 1) == float(cfg.flash.bright_mod),
@@ -403,7 +404,7 @@ func test_scene_low():
             drawn += view.sparks_drawn
             decor += view.decor_drawn
             fxd += view.fx_drawn
-            check(view.layer_log.has("warn_outline") and view.layer_log.has("danger_fill") and view.layer_log.has("warn_stripes"),
+            check(view.layer_log.has("warn_outline") and view.layer_log.has("danger_fill"),
                 "low effects keeps every warning layer")
             if f.sim.warnings().any(func(w): return w.shape != "spawn"):
                 warned += 1

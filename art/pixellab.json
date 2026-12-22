@@ -11,9 +11,7 @@
  "key_file_env":"PIXELLAB_API_KEY_FILE",
  "key_file_default":"~/.config/kestrel/pixellab-api-key",
  "key_note":"--live only: the file named by key_file_env, else key_file_default (root:cg_kestrel 0440 on the worker). Never a plain env var. Stripped, held in memory, never written or printed.",
- "budget_usd":4.76,
- "budget_note":"Working limit = account credit left after KES-C-11 (owner: use it first, stop and report to PM before going past it). owner_cap_usd is the C-15#3 approval; raising budget_usd above the credit needs PM / owner first. No top-ups, no subscription.",
- "owner_cap_usd":10,
+ "spend_note":"KES-C-76 (owner, KES-C-75): no per-card cap and no spending approval before a card starts. --live books every call to --card; the spend limit is the account itself: GET /balance (credit + subscription generations x usd_per_generation) when the session opens, minus stop_margin_usd. A call whose ceiling no longer fits stops with 额度不足 / low credit (PixelLab, what is left, what the call needs) and goes to PM for the owner. The tool never tops up or changes the subscription. card is the card that wrote this profile (KES-C-22); the KES-C-22 round's 4.76 USD working limit and C-15#3 10 USD cap stay in the old ledger header.",
  "stop_margin_usd":0.25,
  "usd_per_generation":0.008,
  "ceiling_generations":{
