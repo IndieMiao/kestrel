@@ -139,6 +139,7 @@ var fx_drawn := 0              # decorative pixel effects drawn in the last fram
 var fx_dimmed := 0             # ... of which over a live enemy warning, dimmed
 var warn_fronts := 0           # KES-C-65 countdown fronts drawn in the last frame (tests)
 var draw_count := 0
+var stick_drawn := 0           # KES-C-64: frames the floating stick was drawn (tests)
 var layer_log: Array = []      # layers drawn in the last frame, in order
 # KES-C-52 layout probe (tests): with ui_probe on, each frame records every text, icon and frame
 # it draws as {"kind": "text"|"icon"|"frame", "rect", "inner" (frames: where text may go),
@@ -231,6 +232,7 @@ func tick(delta: float):
     last_events = []
     # KES-C-70: the transition's own clock; the battle waits until the new screen shows.
     trans.update(delta)
+    flow.key_dir(key_vector())   # KES-C-64: held keys steer again once a panel closes
     if trans.blocking() and flow.overlay == "":
         trans_held += 1
         return
@@ -270,6 +272,13 @@ func _input(e):
             flow.release(-1)
     elif e is InputEventMouseMotion:
         flow.move(-1, e.position)
+    elif e is InputEventKey and not e.echo and _key_axis(e) != Vector2.ZERO:
+        var k: int = e.physical_keycode if e.physical_keycode != KEY_NONE else e.keycode
+        if e.pressed:
+            _held_keys[k] = _key_axis(e)
+        else:
+            _held_keys.erase(k)
+        flow.key_dir(key_vector())
     elif e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE:
         back()
 
@@ -280,6 +289,24 @@ func back() -> String:
     var what: String = flow.back()
     _watch_scene()
     return what
+
+# KES-C-64: arrow keys and WASD (by physical key, so other keyboard layouts work too).
+const KEY_AXES := {KEY_UP: Vector2.UP, KEY_W: Vector2.UP, KEY_DOWN: Vector2.DOWN, KEY_S: Vector2.DOWN,
+    KEY_LEFT: Vector2.LEFT, KEY_A: Vector2.LEFT, KEY_RIGHT: Vector2.RIGHT, KEY_D: Vector2.RIGHT}
+var _held_keys := {}              # held key (physical code) -> its direction
+
+static func _key_axis(e: InputEventKey) -> Vector2:
+    var k: int = e.physical_keycode if e.physical_keycode != KEY_NONE else e.keycode
+    if KEY_AXES.has(k):
+        return KEY_AXES[k]
+    return KEY_AXES.get(e.keycode, Vector2.ZERO)
+
+# Sum of the held directions (opposite keys cancel), x right and y down.
+func key_vector() -> Vector2:
+    var v := Vector2.ZERO
+    for k in _held_keys:
+        v += _held_keys[k]
+    return v
 
 func press(p: Vector2, id: int) -> String:
     if trans.blocking():
@@ -399,6 +426,7 @@ func _notification(what):
     if flow == null:
         return
     if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+        _held_keys.clear()      # KES-C-64: key-up events are lost while away
         flow.focus_lost()
     elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
         back()
@@ -759,7 +787,7 @@ func _layer_rally_circle():
         draw_circle(Vector2.ZERO, r, Color(1.0, 0.8, 0.2, 0.12 * dim))
         draw_arc(Vector2.ZERO, r, 0, TAU, 96, Color("ffd166"), 5, true)
     _xf0()
-    if flow.input.pointer != RallyInput.NONE:
+    if flow.input.pointer != RallyInput.NONE and flow.input.control == RallyInput.FINGER:   # KES-C-64: the stick has no goal mark
         if sim.goal.distance_to(sim.center) > sim.cfg.goal_line_min:
             draw_dashed_line(c, scr(sim.goal), Color(C_MINT, 0.9), 3, 10)
         draw_circle(scr(sim.goal), 9, Color.WHITE, false, 2)
@@ -1655,6 +1683,23 @@ func _layer_hud():
     for it in fx.items:
         if it.kind == "flash" and not flow.low_fx:
             draw_rect(Rect2(0, 0, 720, 1280), Color(Color(it.color), 0.35 * (1.0 - BattleFx.age(it, now))))
+    _stick()
+
+# KES-C-64 floating stick while a stick finger is down: a thin ring at the press point and
+# a knob where the finger is (kept inside the ring). Mostly transparent so the fight under
+# it stays visible; nothing is drawn once the finger lifts.
+func _stick():
+    var m: Dictionary = flow.input.stick_model() if flow.overlay == "" else {}
+    if m.is_empty():
+        return
+    stick_drawn += 1
+    var o: Vector2 = m.origin
+    var r: float = m.radius
+    var kr := float(flow.ui.get("stick", {}).get("knob_px", 38))
+    draw_circle(o, r, Color(C_INK, 0.18))
+    draw_arc(o, r, 0, TAU, 64, Color(1, 1, 1, 0.45), 3, true)
+    draw_circle(m.knob, kr, Color(1, 1, 1, 0.28))
+    draw_arc(m.knob, kr, 0, TAU, 40, Color(1, 1, 1, 0.75), 3, true)
 
 # KES-C-45: 0..1 once per second, for the countdown pulse and the guide hand.
 # 0..1 blink from real time, for panels shown while the battle clock stands still.
@@ -1878,6 +1923,8 @@ func _layer_overlay():
             center_label(Rect2(r.position, Vector2(r.size.x, 100)), flow.text("pause"), 40, Color("ffc865"))
             var b: Dictionary = flow.ui.layout.panel_buttons
             button(BattleFlow.rect(b.resume), flow.text("resume"))
+            if b.has("control"):
+                button(BattleFlow.rect(b.control), _control_text())
             button(BattleFlow.rect(b.lift), flow.text("lift_on") if flow.lift_mode else flow.text("lift_off"))
             button(BattleFlow.rect(b.sfx), flow.text("sfx_on") if flow.sfx_on else flow.text("sfx_off"))
             if b.has("fx"):
@@ -2315,6 +2362,8 @@ func _settings_panel():
     panel(r)
     center_label(Rect2(r.position, Vector2(r.size.x, 110)), flow.text("settings_title"), 40, Color("ffc865"))
     var b: Dictionary = flow.ui.layout.settings_buttons
+    if b.has("control"):
+        button(BattleFlow.rect(b.control), _control_text())
     button(BattleFlow.rect(b.lift), flow.text("lift_on") if flow.lift_mode else flow.text("lift_off"))
     button(BattleFlow.rect(b.sfx), flow.text("sfx_on") if flow.sfx_on else flow.text("sfx_off"))
     button(BattleFlow.rect(b.fx), flow.text("fx_low") if flow.low_fx else flow.text("fx_full"))
@@ -2382,6 +2431,9 @@ func beast_sprite(r: Rect2, unit: String, met: bool, animate: bool):
     draw_texture_rect_region(art.mobs[unit].tex.idle, Rect2(pos, size), region, mod)
     if ui_probe:
         ui_boxes.append({"kind": "sprite", "name": unit, "rect": Rect2(pos, size), "met": met})
+
+func _control_text() -> String:
+    return flow.text("control_stick") if flow.control == RallyInput.STICK else flow.text("control_finger")
 
 # K07 / K07b tavern (src/ui/tavern_view.gd): the formal tavern or the dev test pool.
 func _tavern_panel():

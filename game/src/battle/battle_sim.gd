@@ -614,7 +614,9 @@ func step():
         return
     tick_count += 1
     _spawn()
-    center = center.move_toward(goal, cfg.anchor_speed * chase_mult("anchor_mult") * dt)
+    var anchor: float = cfg.anchor_speed * chase_mult("anchor_mult")   # KES-C-77 chase burst
+    _steer(anchor)   # KES-C-64: a full stick moves at the same (boosted) speed
+    center = center.move_toward(goal, anchor * dt)
     _move_mobs()
     for h in heroes:
         if not h.down:
