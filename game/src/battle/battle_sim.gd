@@ -166,7 +166,7 @@ var _cfg_base := {}          # follow config before upgrades changed radius or s
 
 # content: Content.load_all() dictionary (or empty for the default). stage_id picks the stage.
 # options: gear (Array of equipped gear IDs), gear_q ({id: quality}, C-33), talents ({id: rank}), first_clear (bool),
-# level (int), star (int), seed (int, loot stream), team ({lead, aids}; default follow.json
+# level (int), stars ({hero ID: n}, KES-C-61; missing = 1 star), seed (int, loot stream), team ({lead, aids}; default follow.json
 # "team"). The team must pass TeamRules.validate.
 func _init(content: Dictionary = {}, stage_id := "pine_01", options := {}):
     data = content if not content.is_empty() else Content.load_all()
@@ -213,7 +213,7 @@ func reset():
     loot = {}
     revive = bcfg.get("revive", {})
     downs = 0
-    var hp_of := hero_max_hp(data, heroes.map(func(x): return str(x.stats.id)), mods)
+    var hp_of := hero_max_hp(data, heroes.map(func(x): return str(x.stats.id)), mods, opts)
     for h in heroes:
         var top: int = hp_of[h.stats.id]
         # start_shield (bulwark talent): each hero's own, never expires; only damage uses it up.
@@ -295,16 +295,21 @@ func reset():
 # KES-C-59: max HP of each of the heroes ids: battle.json hero_hp[id] x (1 + hp_pct) plus its
 # share of the flat hp_add (gear; split in proportion to the bases, so the team gains hp_add in
 # all). Also used by the growth screen.
-static func hero_max_hp(content: Dictionary, ids: Array, m: Dictionary) -> Dictionary:
+# KES-C-61: grow = {level, stars: {id: n}} (a loadout or BattleSim options): the team level
+# (hp_per_level, every hero) and the hero's own star (star_hp) multiply the base first.
+static func hero_max_hp(content: Dictionary, ids: Array, m: Dictionary, grow: Dictionary = {}) -> Dictionary:
     var table: Dictionary = content.battle.hero_hp
     var total := 0
     for id in ids:
         total += int(table[id])
+    var lv := Progression.level_hp(content, int(grow.get("level", 1)))
+    var stars: Dictionary = grow.get("stars", {})
     var out := {}
     for id in ids:
         var base := int(table[id])
         var add := float(m.get("hp_add", 0)) * base / maxf(1.0, total)
-        out[id] = maxi(1, roundi(base * (1.0 + float(m.get("hp_pct", 0.0))) + add))
+        var grown := base * lv * Progression.star_hp(content, int(stars.get(id, 1)))
+        out[id] = maxi(1, roundi(grown * (1.0 + float(m.get("hp_pct", 0.0))) + add))
     return out
 
 func living() -> Array:
@@ -1517,11 +1522,17 @@ func _hurt(h: Dictionary, m: Dictionary, tell: Dictionary):
 
 # ---- damage ----
 
-func _level_coef() -> float:
-    var lvl := int(opts.get("level", 1))
-    var stars: Array = data.progression.star_damage
-    var star := clampi(int(opts.get("star", 1)), 1, stars.size())
-    return (1.0 + float(data.progression.damage_per_level) * (lvl - 1)) * float(stars[star - 1])
+# Team level factor (every hit a hero side lands) times, for a hit a hero landed itself, that
+# hero's own star (KES-C-61: options.stars {id: n}, missing = 1 star). Upgrade and talent hits
+# (source "up:<id>", "talent") take the level only.
+func _level_coef(source := "") -> float:
+    var c := Progression.level_damage(data, int(opts.get("level", 1)))
+    if data.skills.heroes.has(source):
+        c *= Progression.star_damage(data, int(opts.get("stars", {}).get(source, 1)))
+    return c
+
+func hero_star(id: String) -> int:
+    return clampi(int(opts.get("stars", {}).get(id, 1)), 1, Progression.max_star(data))
 
 func _in_front(m: Dictionary, from: Vector2) -> bool:
     var v: Vector2 = from - m.p
@@ -1565,17 +1576,21 @@ func _defense(m: Dictionary, from: Vector2, ignore_front: bool, force_break: boo
 
 func _apply(hits: Array) -> Array:
     var out: Array = []
-    var lc := _level_coef()
+    var lcs := {}
     for hit in hits:
         var m = find_mob(hit.target)
         if m == null:
             continue
         var d := _defense(m, hit.from, hit.ignore_front, hit.breaks)
-        # Team level and star scale hero damage only; barrels keep their table value.
+        # Team level and (KES-C-61) the hitting hero's own star scale hero damage only; barrels
+        # keep their table value.
         # K06b: normal attacks (edge, strike), lead skills (cast, fuse without bombs) and
         # other skills (cast) each add their percentages, then multiply.
         # KES-C-32 "proc" hits (ricochet, pierce, blast) derive from an amount already scaled.
-        var scale: float = 1.0 if hit.source == "barrel" or hit.kind == "proc" else lc * _mod_mult(hit)
+        var src := str(hit.source)
+        if not lcs.has(src):
+            lcs[src] = _level_coef(src)
+        var scale: float = 1.0 if src == "barrel" or hit.kind == "proc" else float(lcs[src]) * _mod_mult(hit)
         # Chain decay comes last (docs/02: bonuses first, then decay).
         var amount := maxi(1, roundi(hit.base * scale * d[0] * float(hit.get("mult", 1.0)) * Upgrades.taken(self, m)))
         m.hp -= amount
