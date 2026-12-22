@@ -154,6 +154,7 @@ var formal_tavern = null          # formal tavern flow once opened (K07b)
 var dev_tavern = null             # dev test pool flow once opened (K07)
 var trial := false                # this run is a tavern trial: nothing is booked
 var trial_team := {}
+var map_chapter := 0              # KES-C-74: index of the chapter the map shows
 var hero_sel := ""                # KES-C-60 hero page: the hero whose gear is shown
 var hero_focus := ""              # ... the template whose effect the page describes
 var map_sel := ""                 # KES-C-79 stage the map has picked for 出战
@@ -191,7 +192,7 @@ func _init(content: Dictionary = {}, ui_cfg: Dictionary = {}, settings := SETTIN
         hero_names[h.id] = h.name
         heroes_info[h.id] = h
     roster = RosterState.new(data)
-    campaign = Campaign.new(ui.stage_order)
+    campaign = Campaign.new(stage_order())
     store = SaveStore.new(save_dir)
     var opened: Dictionary = store.open_profile(data, new_id.bind("p"))
     profile = opened.body
@@ -476,6 +477,14 @@ func press(p: Vector2, id: int) -> String:
                 return "back"
             if layout("map_go").has_point(p):
                 return map_go()
+            for c in chapter_model():
+                if c.rect.has_point(p):
+                    if c.soon:
+                        return "soon"          # KES-C-74: 下一轮开放, cannot be entered
+                    if not c.open:
+                        return "locked"
+                    map_chapter = c.index
+                    return "chapter:%d" % c.index
             for n in map_model():
                 if n.rect.has_point(p):
                     if not n.unlocked:
@@ -677,11 +686,16 @@ func retry():
             campaign.record(stage_id, rated_stars())   # KES-C-45: retry during the boss death show keeps the clear
     new_run("", trial_team if trial else {})
 
-# Stage after this one in ui.json stage_order, offered only after a victory; "" otherwise.
+# KES-C-74: every stage in play order, chapter after chapter (battle.json chapters).
+func stage_order() -> Array:
+    return Campaign.stage_order(data.battle)
+
+# Stage after this one in stage_order(), offered only after a victory; "" otherwise. The last
+# stage of a chapter leads to the first of the next one.
 func next_stage_id() -> String:
     if sim.outcome != "victory" or trial:
         return ""
-    var order: Array = ui.stage_order
+    var order: Array = stage_order()
     var i := order.find(stage_id)
     return str(order[i + 1]) if i >= 0 and i + 1 < order.size() else ""
 
@@ -699,6 +713,7 @@ func open_map() -> bool:
         return false
     overlay = "map"
     map_sel = home_stage()
+    map_chapter = maxi(0, Campaign.locate(data.battle, map_sel)[0])   # KES-C-74: the chapter of 出战's stage
     input.clear()
     return true
 
@@ -724,15 +739,14 @@ func result_buttons() -> Dictionary:
         return {"main": layout("result_main"), "main_kind": "next", "next": layout("result_main"), "retry": rect(S.left), "home": rect(S.right)}
     return {"main": layout("result_main"), "main_kind": "retry", "retry": layout("result_main"), "home": rect(S.mid)}
 
-# "1-2 突破盾墙": chapter 1, stage index from battle.json order.
+# "1-2 突破盾墙": chapter number and the stage's place in it (battle.json chapters).
 func stage_label(id := "") -> String:
     if id == "":
         id = stage_id
-    var stages: Array = data.battle.stages
-    for k in range(stages.size()):
-        if stages[k].id == id:
-            return text("stage_label") % [k + 1, str(stages[k].name)]
-    return id
+    var at: Array = Campaign.locate(data.battle, id)
+    if at[0] < 0:
+        return id      # chapters only list stages battle.json has (Campaign.chapters)
+    return text("stage_label") % [at[0] + 1, at[1] + 1, str(Content.find_stage(data.battle, id).name)]
 
 # Labels of the three stage stars: nobody down (KES-C-59; the key stays "hp"), time from the
 # stage (sim.star_time).
@@ -740,20 +754,67 @@ func star_labels() -> Dictionary:
     return {"clear": text("star_clear"), "hp": text("star_hp"),
         "time": text("star_time") % roundi(sim.star_time())}
 
-# One node per stage_order entry: best stars this session, unlocked, cleared, button rect.
+# One node per stage of the chapter on show (map_chapter): best stars, unlocked, cleared,
+# button rect (map_node_rect: stacked from the bottom of map_stages, 1st stage lowest).
 # KES-C-79: picked (the stage 出战 starts), boss stage, and for a locked one the stage that
-# opens it ("通关 1-4").
+# opens it ("通关 1-4", the stage before it in stage_order()).
 func map_model() -> Array:
     var out: Array = []
-    var order: Array = ui.stage_order
-    for i in range(order.size()):
-        var id := str(order[i])
-        var lock := "" if campaign.unlocked(id) or i == 0 else text("stage_need") % stage_code(str(order[i - 1]))
+    var all: Array = Campaign.chapters(data.battle)
+    var ids: Array = all[clampi(map_chapter, 0, all.size() - 1)].stages
+    var order := stage_order()
+    for k in range(ids.size()):
+        var id: String = ids[k]
+        var i := order.find(id)
+        var lock := "" if campaign.unlocked(id) or i <= 0 else text("stage_need") % stage_code(str(order[i - 1]))
         out.append({"id": id, "label": stage_label(id), "stars": campaign.stars_of(id),
             "count": Campaign.count(campaign.stars_of(id)), "unlocked": campaign.unlocked(id),
             "cleared": campaign.cleared(id), "current": id == map_sel, "boss": is_boss_stage(id), "lock_text": lock,
-            "rect": rect(ui.layout.map_nodes[id])})
+            "rect": map_node_rect(k, ids.size())})
     return out
+
+# KES-C-74: rect of stage k (0 = first) of a chapter of n stages: map_stage_h high with
+# map_stage_gap between, from the bottom of map_stages up; shorter when n would not fit.
+func map_node_rect(k: int, n: int) -> Rect2:
+    var area := layout("map_stages")
+    var gap := float(ui.layout.map_stage_gap)
+    var h := minf(float(ui.layout.map_stage_h), (area.size.y - gap * (n - 1)) / maxf(1.0, n))
+    return Rect2(area.position.x, area.end.y - (k + 1) * h - k * gap, area.size.x, h)
+
+# KES-C-74: one tab per chapter across map_chapters: "第一章" and its name, or 下一轮开放 for a
+# chapter without stages yet. open: can be shown; soon: placeholder; locked: has stages but
+# the chapter before is not won yet; shown: the one on screen.
+func chapter_model() -> Array:
+    var all: Array = Campaign.chapters(data.battle)
+    var area := layout("map_chapters")
+    var gap := float(ui.layout.map_chapter_gap)
+    var w := (area.size.x - gap * (all.size() - 1)) / maxf(1.0, all.size())
+    var out: Array = []
+    var preview := feature_code(str(Unlocks.cfg(data).get("chapter2", {}).get("opens", "")))
+    for i in range(all.size()):
+        var c: Dictionary = all[i]
+        var soon: bool = c.stages.is_empty()
+        # KES-C-80: a chapter without stages says 下一轮开放 once its preview opened (unlocks.json
+        # chapter2.opens, 1-5), before that the stage that opens the preview ("通关 1-5").
+        var soon_name := text("chapter_soon") if preview == "" else text("stage_need") % preview
+        out.append({"index": i, "id": c.id, "title": text("chapter_tab") % chapter_num(i),
+            "name": soon_name if soon else c.name, "open": campaign.chapter_open(c),
+            "soon": soon, "locked": not soon and not campaign.chapter_open(c), "shown": i == map_chapter,
+            "stars": c.stages.reduce(func(a, id): return a + Campaign.count(campaign.stars_of(id)), 0),
+            "max_stars": c.stages.size() * Campaign.KEYS.size(),
+            "rect": Rect2(area.position.x + i * (w + gap), area.position.y, w, area.size.y)})
+    return out
+
+# "一", "二" ... for chapter index i (chapter_nums; past its end the number itself).
+func chapter_num(i: int) -> String:
+    var nums: String = text("chapter_nums")
+    return nums[i] if i < nums.length() else str(i + 1)
+
+# Title of the map: the name of the chapter on show.
+func map_title() -> String:
+    var all: Array = Campaign.chapters(data.battle)
+    var c: Dictionary = all[clampi(map_chapter, 0, all.size() - 1)]
+    return c.name if c.name != "" else text("map")
 
 func is_boss_stage(id: String) -> bool:
     for st in data.battle.stages:
@@ -761,17 +822,11 @@ func is_boss_stage(id: String) -> bool:
             return st.get("goal", {}).has("boss")
     return false
 
-# KES-C-79 map: the chapter tab and 出战 with the picked stage.
-# KES-C-80: stars only once 关卡星章 is open; the chapter 2 tab (unlocks.json chapter2, "下一轮
-# 开放") once its preview is open, {} before.
+# KES-C-79 map: the chapter tabs (KES-C-74) and 出战 with the picked stage.
 func map_page() -> Dictionary:
-    var c2: Dictionary = Unlocks.cfg(data).get("chapter2", {})
-    var ch2 := {}
-    if not c2.is_empty() and feature_open(str(c2.opens)):
-        ch2 = {"tab": str(c2.tab), "note": str(c2.tab_note)}
-    return {"chapter": text("map_chapter") % text("map_title"), "nodes": map_model(),
+    return {"chapters": chapter_model(), "nodes": map_model(),
         "go": text("go_stage") % stage_code(map_sel), "can_go": campaign.unlocked(map_sel),
-        "stars_on": feature_open("stars"), "chapter2": ch2}
+        "stars_on": feature_open("stars")}      # KES-C-80: stage stars once 关卡星章 is open
 
 # ---- formal tavern (K07b) ----
 
@@ -870,9 +925,9 @@ func open_home() -> bool:
     input.clear()
     return true
 
-# 出战: the first stage in stage_order that is unlocked and not yet won, else the last one.
+# 出战: the first stage in stage_order() that is unlocked and not yet won, else the last one.
 func home_stage() -> String:
-    var order: Array = ui.stage_order
+    var order: Array = stage_order()
     for id in order:
         if campaign.unlocked(id) and not campaign.cleared(id):
             return str(id)
@@ -1012,12 +1067,19 @@ func home_model() -> Dictionary:
         chips.append({"icon": "icon_ticket", "n": tickets()})
     if feature_open("hero"):
         chips.append({"icon": "icon_scrap", "n": scrap()})
-    return {"level": lv, "level_text": text("home_level") % lv, "xp": xp_total(), "xp_need": int(data.progression.xp_per_level),
+    return {"level": lv, "level_text": text("home_level") % lv, "xp": xp_total(), "xp_need": Progression.level_xp(profile, data),
         "coins": coins(), "tickets": tickets(), "scrap": scrap(), "chips": chips, "level_on": feature_open("level"),
         "team_on": feature_open("team"), "stars_on": feature_open("stars"), "hero_star_on": feature_open("hero_star"),
         "team": team, "team_dot": bool(d.team),
-        "chapter": text("home_chapter") % text("map_title"), "map": text("home_map"),
+        "chapter": home_chapter(go), "map": text("home_map"),
         "go": go, "go_label": stage_label(go), "go_stars": campaign.stars_of(go), "star_max": Progression.max_star(data), "tabs": tabs}
+
+# KES-C-74: home's chapter card, "第一章 · 松林要塞" for the chapter of stage id.
+func home_chapter(id: String) -> String:
+    var at: Array = Campaign.locate(data.battle, id)
+    var all: Array = Campaign.chapters(data.battle)
+    var c: Dictionary = all[maxi(0, at[0])]
+    return text("home_chapter") % [chapter_num(maxi(0, at[0])), c.name if c.name != "" else text("map")]
 
 # ---- KES-C-80 features opened stage by stage, first-time intros (data/unlocks.json) ----
 
@@ -1187,11 +1249,12 @@ func level_model() -> Dictionary:
     var p: Dictionary = data.progression
     var lv := Progression.level(profile)
     var maxed := lv >= int(p.max_level)
-    return {"title": text("level_title") % lv, "xp": xp_total(), "xp_need": int(p.xp_per_level),
-        "xp_text": text("level_xp") % [xp_total(), int(p.xp_per_level)],
+    var need := Progression.level_xp(profile, data)     # KES-C-74: grows with the level
+    return {"title": text("level_title") % lv, "xp": xp_total(), "xp_need": need,
+        "xp_text": text("level_xp") % [xp_total(), need],
         "effect": text("level_effect") % [Progression.level_damage(data, lv), Progression.level_hp(data, lv)],
-        "maxed": maxed, "price_xp": int(p.xp_per_level), "price_coins": Progression.level_coins(profile, data),
-        "can": not maxed and xp_total() >= int(p.xp_per_level) and coins() >= Progression.level_coins(profile, data),
+        "maxed": maxed, "price_xp": need, "price_coins": Progression.level_coins(profile, data),
+        "can": not maxed and xp_total() >= need and coins() >= Progression.level_coins(profile, data),
         "notice": grow_notice, "notice_ok": grow_notice_ok}
 
 
@@ -1308,11 +1371,8 @@ func new_slot() -> int:
 
 # "1-2": the chapter and stage number of a stage, as in stage_label.
 func stage_code(id: String) -> String:
-    var stages: Array = data.battle.stages
-    for k in range(stages.size()):
-        if stages[k].id == id:
-            return text("stage_code") % (k + 1)
-    return id
+    var at: Array = Campaign.locate(data.battle, id)
+    return text("stage_code") % [at[0] + 1, at[1] + 1] if at[0] >= 0 else id
 
 func reason_text(r: Dictionary) -> String:
     var t := text("team_err_" + str(r.code))

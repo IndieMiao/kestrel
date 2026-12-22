@@ -131,7 +131,7 @@ func test_tabs_and_layers():
 func test_forge_again():
     var f = BattleFlow.new({}, {}, SETTINGS, "")
     Slots.open_all(f)
-    for id in f.ui.stage_order:
+    for id in f.stage_order():
         f.profile.stages[id] = {"first": true, "stars": {"clear": true, "hp": false, "time": false}}
     f._apply_profile()
     f.profile.wallet.scrap = 999
@@ -265,7 +265,7 @@ func test_screens(rich: bool):
         f.profile.gear.worn = {"bruno": {"weapon": {"id": "spring", "q": 4}, "armor": {"id": "boots", "q": 4}, "badge": {"id": "twin", "q": 0}},
             "penny": {"weapon": {"id": "edge", "q": 3}, "armor": {"id": "plate", "q": 2}, "badge": {"id": "fuse", "q": 0}},
             "nick": {"weapon": {"id": "spring", "q": 1}, "armor": {"id": "boots", "q": 0}, "badge": {"id": "coil", "q": 0}}}
-        for id in f.ui.stage_order:
+        for id in f.stage_order():
             f.profile.stages[id] = {"first": true, "stars": {"clear": true, "hp": true, "time": true}}
         f._apply_profile()
         f.team_hint = 2

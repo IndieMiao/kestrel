@@ -282,7 +282,7 @@ func test_field_drawn_hero():
     check(flow(dir).profile.team.lead == "astra", "the new team is saved")
     f.press(center(rc.layout.back), 1)
     f.press(center(f.ui.layout.home_chapter), 1)
-    f.press(center(f.ui.layout.map_nodes.pine_01), 1)
+    f.press(f.map_model()[0].rect.get_center(), 1)
     check(f.press(center(f.ui.layout.map_go), 1) == "stage:pine_01" and f.sim.team.lead == "astra" and not f.trial,
         "the next battle fields astra")
     var lead: Dictionary = f.avatars().filter(func(a): return a.hero == "astra")[0]

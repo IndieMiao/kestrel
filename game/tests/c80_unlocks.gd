@@ -4,7 +4,8 @@ extends SceneTree
 #     does nothing; no level badge, tickets, scrap, 编队, stage or hero stars; the hero card and
 #     工坊 do not open;
 #   - 1-1 → 英雄 (and the level), 1-2 → 编队 and 关卡星章, 1-3 → 天赋 and 图鉴, 1-4 → 酒馆 and hero
-#     stars, 1-5 → 工坊 and the chapter 2 tab ("下一轮开放"), each on its first clear only;
+#     stars, 1-5 → 工坊 and the chapter 2 preview (KES-C-74's tab: "通关 1-5" → "下一轮开放"),
+#     each on its first clear only;
 #   - before 关卡星章 a run books the clear star alone and no star tickets; before 酒馆 tickets
 #     are booked but not shown, and its first clear says how many were saved up;
 #   - each intro once: the result's main button goes home, the tab glows, one step on the page,
@@ -126,7 +127,7 @@ func test_new_profile():
         and f.overlay == "home", "the level badge and 编队 are not there")
     check(f.press(center(f.ui.layout.home_chapter), 0) == "map" and f.overlay == "map", "选关 is open from the start")
     var mp: Dictionary = f.map_page()
-    check(not mp.stars_on and mp.chapter2.is_empty(), "the map: no stars, no chapter 2 tab yet")
+    check(not mp.stars_on and mp.chapters[1].soon and mp.chapters[1].name == "通关 1-5", "the map: no stars, chapter 2 says 通关 1-5 (%s)" % mp.chapters[1].name)
     f.back()
     f.open_hero("bruno")
     check(f.press(center(f.ui.layout.hero_ws), 0) == "locked" and f.overlay == "hero" and not f.hero_model().ws_open
@@ -244,7 +245,7 @@ func test_chapter_one():
         and f.result_buttons().retry == BattleFlow.rect(f.ui.layout.result_sub.mid), "1-5 opens 工坊 and the chapter 2 preview; 回据点, 重试")
     f.open_home()
     var mp: Dictionary = f.map_page()
-    check(mp.chapter2 == {"tab": "第二章", "note": "下一轮开放"}, "the map's chapter 2 tab: 下一轮开放")
+    check(mp.chapters[1].title == "第二章" and mp.chapters[1].name == "下一轮开放" and mp.chapters[1].soon, "the map's chapter 2 tab: 下一轮开放")
     it = f.intro_model()
     check(it.get("id", "") == "workshop" and it.rect == BattleFlow.rect(f.ui.layout.home_tabs.hero), "intro: the 英雄 tab for 工坊")
     f.press(tab(f, "hero"), 0)
@@ -442,5 +443,5 @@ func test_screens():
     await screen(view, "home (all open)")
     f.open_map()
     await screen(view, "map with the chapter 2 tab")
-    check(UiProbe.texts(view).has("第二章 · 下一轮开放"), "第二章 · 下一轮开放")
+    check(UiProbe.texts(view).has("下一轮开放"), "第二章 下一轮开放")
     view.free()

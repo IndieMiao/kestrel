@@ -10,7 +10,7 @@ extends SceneTree
 # Writes (PNG, 720x1280; the profile lives in memory only):
 #   home_new          据点 on a new profile: coins only, 英雄 / 天赋 / 酒馆 / 图鉴 grey with 1-1 / 1-3 /
 #                     1-4 / 1-3, no level badge, no 编队, no stars
-#   map_new           选关 on a new profile: no stars, no chapter 2 tab
+#   map_new           选关 on a new profile: no stars, the chapter 2 tab says 通关 1-5
 #   result_1_1        刚通 1-1: no star row, reward cells without tickets, the 新功能 strip
 #                     (英雄、远征团等级), 回据点穿上徽记 with 重试 / 下一关 under it
 #   intro_home        首次引导 step 1: 据点 dimmed, the 英雄 tab glowing, "新功能：英雄"
@@ -26,7 +26,7 @@ extends SceneTree
 #   intro_tavern      the tavern's 十连 spotlit, "已攒下 n 张招募券，试试十连"
 #   result_1_5        刚通 1-5: 新功能 工坊、第二章预告, 回据点看工坊 with 重试
 #   home_all          据点 with everything open (全部开放)
-#   map_all           选关 with stars and the chapter 2 tab "第二章 · 下一轮开放"
+#   map_all           选关 with stars and the chapter 2 tab "第二章 下一轮开放"
 #   hero_all          英雄 with hero stars and 工坊 lit
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
@@ -147,7 +147,7 @@ func run():
     check(f.home_model().tabs.all(func(t): return not t.locked), "everything open")
     await shot("home_all")
     tap("home_chapter")
-    check(not f.map_page().chapter2.is_empty(), "the chapter 2 tab")
+    check(f.chapter_model()[1].name == "下一轮开放", "the chapter 2 tab: 下一轮开放")
     await shot("map_all")
     tap("page_back")
     tab("hero")

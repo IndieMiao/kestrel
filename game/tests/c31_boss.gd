@@ -364,7 +364,7 @@ func test_death_show():
     var kill_tick: int = s.tick_count
     check(ev.any(func(e): return e.type == "boss_death") and s.boss_dead and s.outcome == "" and s.boss_dying(), "boss down: death show, no result yet")
     check(ev.any(func(e): return e.type == "scatter" and e.target == g.id) and s.mobs.is_empty(), "the other enemies scatter")
-    check(s.kills == kills_before + 1 and s.gold() == int(s.data.progression.kill_gold), "a scattered enemy is no kill and no gold")
+    check(s.kills == kills_before + 1 and s.gold() == s.pay("kill", "kill_gold"), "a scattered enemy is no kill and no gold")
     var spawns := 0
     var hurt := 0
     var early := false

@@ -216,7 +216,7 @@ func test_gold():
     var v = BattleSim.new({}, "pine_01", {})
     v.step()
     v._finish("victory", "clear")
-    check(v.gold() == int(p.win_gold) and int(p.win_gold) > int(p.defeat_gold), "a win pays more than a loss")
+    check(v.gold() == v.pay("win", "win_gold") and v.pay("win", "win_gold") > int(p.defeat_gold), "a win pays more than a loss (KES-C-74: 1-1 pays its own win gold)")
 
 func wipe(dir: String):
     if not DirAccess.dir_exists_absolute(dir):
