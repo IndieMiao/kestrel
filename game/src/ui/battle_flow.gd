@@ -32,9 +32,12 @@ extends RefCounted
 # the "workshop" overlay: a grid of the four normal templates by the five qualities; tap a
 # cell, then 合成 (three copies -> one a quality higher, scrap fee) or 拆解 (one copy ->
 # scrap). Same transaction and save rules as the growth screen.
-# KES-C-34: the grow overlay shows one card per talent branch; a card or "天赋树" opens the
-# "tree" overlay: three branches of six nodes with the links between them, tap a node to
-# light it for talent points, "重置" darkens all of them for coins. Back returns to "grow".
+# KES-C-34: the grow overlay shows one card per talent wing; a card or "天赋树" opens the
+# "tree" overlay. Back returns to "grow".
+# KES-C-77 (plan A 三翼星盘, KES-C-73 design): the tree is the root 远征旗 and 24 nodes laid out
+# as a net (ui.json tree_nodes); a tap selects a cell, the button under its description lights
+# it or adds a rank; "重置" asks in a confirm box, then darkens the tree for coins (or free, the
+# migration's free reset). Top: points spent / total and a bar, each wing's points by it.
 # K07b (KES-C-35): the map's "酒馆" opens the formal tavern overlay ("tavern",
 # src/meta/tavern_flow.gd with data/recruit.json) on this flow's profile: pulls spend the
 # profile's recruitment tickets (earned by Profile.settle: victories, first clears, new stage
@@ -124,7 +127,8 @@ var grow_notice := ""             # last growth result or rejection reason (K06b
 var grow_notice_ok := true
 var grow_focus := ""              # gear or talent ID whose description the grow panel shows
 var ws_sel := {}                  # C-33 workshop: selected {id, q} cell, {} for none
-var tree_focus := ""              # talent node whose description the tree panel shows
+var tree_focus := ""              # tree cell whose description the tree panel shows (KES-C-77: tap selects)
+var tree_confirm := false         # KES-C-77: the reset confirm box is open over the tree
 var last_op := {}                 # last Progression result, for tests
 var dev_tavern_path := DEV_TAVERN_PATH   # "" hides the dev test pool (as in a formal build)
 var tavern = null                 # the tavern flow last opened: formal or dev test pool
@@ -460,9 +464,10 @@ func press(p: Vector2, id: int) -> String:
             return _press_hero(p)
         "levelup":
             var offer: Array = sim.up.offer
-            for i in range(mini(offer.size(), ui.layout.levelup_cards.size())):
+            var cards := levelup_rects()
+            for i in range(mini(offer.size(), cards.size())):
                 var up_id: String = offer[i]
-                if rect(ui.layout.levelup_cards[i]).has_point(p) and sim.pick(up_id):
+                if cards[i].has_point(p) and sim.pick(up_id):
                     overlay = "levelup" if sim.levelup_pending() else ""
                     return "pick:" + up_id
             return "blocked"
@@ -553,6 +558,9 @@ func back() -> String:
         "workshop":
             return close_workshop()
         "tree":
+            if tree_confirm:
+                tree_confirm = false     # KES-C-77: back closes the reset confirm box first
+                return "cancel"
             overlay = tree_back
             return "back"
         "hero":
@@ -1216,14 +1224,24 @@ func choice_model() -> Array:
             "desc": text("regroup_desc") % [roundi(float(o.regroup.heal_ratio) * 100), int(o.regroup.shield)]},
     ]
 
+# KES-C-77: the card rects for the open offer: three in a row, or (博闻) four in two rows on
+# the taller levelup_panel4.
+func levelup_rects() -> Array:
+    var four: bool = sim.up.get("offer", []).size() > ui.layout.levelup_cards.size()
+    return (ui.layout.levelup_cards4 if four else ui.layout.levelup_cards).map(func(a): return rect(a))
+
+func levelup_panel() -> Rect2:
+    return layout("levelup_panel4" if sim.up.get("offer", []).size() > ui.layout.levelup_cards.size() else "levelup_panel")
+
 # KES-C-32 level-up panel: title, one card per offered upgrade (with its tap rect) and the
 # upgrades already taken.
 func levelup_model() -> Dictionary:
     var cards: Array = []
     var offer: Array = sim.up.get("offer", [])
-    for i in range(mini(offer.size(), ui.layout.levelup_cards.size())):
+    var rects := levelup_rects()
+    for i in range(mini(offer.size(), rects.size())):
         var c: Dictionary = Upgrades.card(sim, offer[i])
-        c["rect"] = rect(ui.layout.levelup_cards[i])
+        c["rect"] = rects[i]
         c["tag"] = text("levelup_evolve") if c.evolve else (text("levelup_new") if c.from == 0 and not c.fallback else
             (text("levelup_lv") % [c.from, c.to] if not c.fallback else ""))
         cards.append(c)
@@ -1252,10 +1270,10 @@ func _press_grow(p: Vector2) -> String:
     for i in range(mini(ids.size(), L.grow_gear.size())):
         if rect(L.grow_gear[i]).has_point(p):
             return grow_gear(str(ids[i]))
-    var brs := Progression.branches(data)
-    for i in range(mini(brs.size(), L.grow_branches.size())):
+    var ws := Progression.wings(data)
+    for i in range(mini(ws.size(), L.grow_branches.size())):
         if rect(L.grow_branches[i]).has_point(p):
-            return open_tree(str(brs[i].id))
+            return open_tree(str(ws[i].id))
     if layout("grow_level").has_point(p):
         return grow_level_up()
     if layout("grow_ws").has_point(p):
@@ -1302,90 +1320,231 @@ func _apply_op(r: Dictionary, what: String, ok_text: String) -> String:
     grow_notice_ok = true
     return what
 
-# ---- talent tree (KES-C-34) ----
+# ---- talent tree (KES-C-77 plan A 三翼星盘) ----
 
-# From the grow panel or home (KES-C-48 天赋); branch "" or a branch ID (its first dark node
-# gets the focus). Back returns to where it was opened.
-func open_tree(branch := "") -> String:
+# From the grow panel or home (KES-C-48 天赋); wing "" or a wing ID (the focus goes to the
+# first cell of that wing that can take a rank, else its first). Back returns to where it was
+# opened. A profile the schema 8 migration marked (talent_notice) shows the redo banner once:
+# the mark is removed and saved now.
+func open_tree(wing := "") -> String:
     if overlay not in ["grow", "home"]:
         return "blocked"
     tree_back = overlay
     overlay = "tree"
     grow_notice = ""
     grow_notice_ok = true
+    tree_confirm = false
     tree_focus = ""
-    for br in Progression.branches(data):
-        if br.id == branch:
-            for id in br.nodes:
-                if not Progression.lit(profile, id):
-                    tree_focus = id
-                    break
+    var ids: Array = Progression.talent_ids(data)
+    for w in Progression.wings(data):
+        if w.id == wing:
+            ids = w.nodes
+            tree_focus = str(w.nodes[0])
+    for id in ids:
+        if Progression.talent_block(profile, data, id).code == "":
+            tree_focus = id
+            break
+    if tree_focus == "":
+        tree_focus = Progression.root_id(data)
+    if profile.has("talent_notice"):
+        var n := int(profile.talent_notice)
+        grow_notice = text("tree_redone_points") % n if n > 0 else text("tree_redone")
+        profile.erase("talent_notice")
+        save()
     return "tree"
 
 func _press_tree(p: Vector2) -> String:
     var L: Dictionary = ui.layout
-    var ids := tree_ids()
-    for i in range(mini(ids.size(), L.tree_nodes.size())):
-        if rect(L.tree_nodes[i]).has_point(p):
-            return tree_tap(str(ids[i]))
+    if tree_confirm:
+        if rect(L.confirm_buttons.yes).has_point(p):
+            tree_confirm = false
+            return tree_reset()
+        if rect(L.confirm_buttons.no).has_point(p):
+            tree_confirm = false
+            return "cancel"
+        return "blocked"
+    for id in L.tree_nodes:
+        if rect(L.tree_nodes[id]).has_point(p):
+            return tree_tap(str(id))
+    if layout("tree_act").has_point(p):
+        return tree_act()
     if layout("tree_reset").has_point(p):
-        return tree_reset()
+        return tree_ask_reset()
     if layout("tree_back").has_point(p):
         overlay = tree_back
         return "back"
     return "blocked"
 
-# Node IDs in layout order: branch by branch, top to bottom (tree_nodes[i]).
+# Cell IDs the screen draws: the root, then the talent nodes in progression.json order.
 func tree_ids() -> Array:
-    var out: Array = []
-    for br in Progression.branches(data):
-        out.append_array(br.nodes)
-    return out
+    return [Progression.root_id(data)] + Progression.talent_ids(data)
 
-# A lit node only shows its description; a dark one is lit if the rules allow it.
+# A tap only selects a cell (the description and the button below follow it); the button acts,
+# so a stray tap never spends points (KES-C-73 section 7).
 func tree_tap(id: String) -> String:
+    if not tree_ids().has(id):
+        return "blocked"
     tree_focus = id
-    if Progression.lit(profile, id):
+    grow_notice = ""
+    return "focus"
+
+# The button under the description: lights the selected cell or gives it its next rank; any
+# other state is refused with the reason (nothing changes).
+func tree_act() -> String:
+    var table := Progression.talent_table(data)
+    if not table.has(tree_focus) or table[tree_focus].kind == "root":
         grow_notice = ""
-        return "focus"
-    var r := Progression.unlock(profile, new_id("req"), id, data)
-    var nm: String = Progression.talent_table(data).get(id, {}).get("name", id)
-    return _apply_op(r, "unlock", text("tree_ok_unlock") % [nm, int(r.receipt.get("points", 0))])
+        return "blocked"
+    var r := Progression.unlock(profile, new_id("req"), tree_focus, data)
+    var t: Dictionary = table[tree_focus]
+    var rk := int(r.receipt.get("rank", 0))
+    var ok := text("tree_ok_unlock") % [t.name, int(r.receipt.get("points", 0))] if rk <= 1 \
+        else text("tree_ok_rank") % [t.name, rk, int(t.ranks), int(r.receipt.get("points", 0))]
+    return _apply_op(r, "unlock", ok)
+
+# Select a cell and act on it (tests, tools).
+func tree_light(id: String) -> String:
+    tree_tap(id)
+    return tree_act()
+
+# 重置 asks first (KES-C-73: the confirm box names the points back and the coins); nothing lit or
+# too few coins is refused at once.
+func tree_ask_reset() -> String:
+    var price := Progression.reset_price(profile, data)
+    if Progression.talent_ranks(profile, data).is_empty() or coins() < price:
+        return tree_reset()
+    tree_confirm = true
+    return "confirm"
 
 func tree_reset() -> String:
     var r := Progression.reset_talents(profile, new_id("req"), data)
-    return _apply_op(r, "reset", text("tree_ok_reset") % [int(r.receipt.get("refund", 0)), int(r.receipt.get("coins", 0))])
+    var ok := text("tree_ok_reset_free") % int(r.receipt.get("refund", 0)) if bool(r.receipt.get("free", false)) \
+        else text("tree_ok_reset") % [int(r.receipt.get("refund", 0)), int(r.receipt.get("coins", 0))]
+    return _apply_op(r, "reset", ok)
+
+# A cell's state (KES-C-73 section 7): root; full (every rank lit); more (lit, the next rank
+# affordable); lit_short (lit, too few points for the next rank); open (dark, can be lit);
+# short (dark, linked to a lit cell, too few points); dark (no lit cell linked); locked (the
+# other capstone of its pair is lit).
+func tree_state(id: String) -> String:
+    var t: Dictionary = Progression.talent_table(data)[id]
+    if t.kind == "root":
+        return "root"
+    var rk := Progression.rank(profile, id)
+    var why := str(Progression.talent_block(profile, data, id).code)
+    if rk >= int(t.ranks):
+        return "full"
+    if rk > 0:
+        return "more" if why == "" else "lit_short"
+    match why:
+        "":
+            return "open"
+        "pair":
+            return "locked"
+        "points":
+            return "short"
+    return "dark"
+
+const LIT_STATES := ["root", "full", "more", "lit_short"]
+const KIND_TEXT := {"root": "tree_kind_root", "stat": "tree_kind_stat", "mech": "tree_kind_mech", "cap": "tree_kind_cap",
+    "link": "tree_kind_link"}
+
+func talent_icon(id: String) -> String:
+    var icons: Dictionary = ui.get("talent_icons", {})
+    return str(icons.get(id, icons.get("_default", "icon_talent")))
 
 func tree_model() -> Dictionary:
     var table := Progression.talent_table(data)
     var free := Progression.points_free(profile, data)
-    var heads: Array = []
+    var total := Progression.points_total(profile, data)
+    var spent := Progression.points_spent(profile, data)
+    var L: Dictionary = ui.layout
     var nodes: Array = []
-    for br in Progression.branches(data):
-        var n := 0
-        for id in br.nodes:
-            var t: Dictionary = table[id]
-            var on := Progression.lit(profile, id)
-            n += 1 if on else 0
-            var why := Progression.talent_block(profile, data, id)
-            var state := "lit" if on else ("open" if why.code == "" else ("short" if why.code == "points" else "locked"))
-            var status := text("tree_lit") if on else (text("tree_need") if state == "locked" else text("tree_cost") % int(t.cost))
-            nodes.append({"id": id, "name": t.name, "desc": t.desc, "branch": br.id, "tier": int(t.tier),
-                "cost": int(t.cost), "capstone": bool(t.capstone), "lit": on, "state": state, "status": status,
-                "prev_lit": t.prev == "" or Progression.lit(profile, t.prev), "focus": tree_focus == id})
-        heads.append({"id": br.id, "name": br.name, "lit": n, "size": br.nodes.size()})
-    var detail := ""
-    if table.has(tree_focus):
-        var t: Dictionary = table[tree_focus]
-        detail = "%s：%s" % [t.name, t.desc]
-    var price := int(data.progression.talent_tree.reset_coins)
+    var states := {}
+    for id in tree_ids():
+        var t: Dictionary = table[id]
+        var st := tree_state(id)
+        states[id] = st
+        var rk := Progression.rank(profile, id) if t.kind != "root" else 1
+        nodes.append({"id": id, "name": t.name, "kind": t.kind, "wing": t.wing, "rank": rk, "ranks": int(t.ranks),
+            "cost": int(t.cost), "state": st, "lit": LIT_STATES.has(st), "focus": tree_focus == id,
+            "badge": "%d/%d" % [rk, int(t.ranks)] if t.kind != "root" else "", "rect": rect(L.tree_nodes[id]),
+            "icon": talent_icon(id)})
+    # Links: gold when both ends are lit, mint from a lit cell to one that can be lit now, else dark.
+    var links: Array = []
+    for l in data.progression.talent_tree.links:
+        var a := str(l[0])
+        var b := str(l[1])
+        var st := "dark"
+        if LIT_STATES.has(states[a]) and LIT_STATES.has(states[b]):
+            st = "lit"
+        elif (LIT_STATES.has(states[a]) and states[b] == "open") or (LIT_STATES.has(states[b]) and states[a] == "open"):
+            st = "open"
+        links.append({"a": a, "b": b, "state": st})
+    var pairs: Array = []
+    var tp: Array = data.progression.talent_tree.pairs
+    for i in range(mini(tp.size(), L.tree_pairs.size())):
+        pairs.append({"a": str(tp[i][0]), "b": str(tp[i][1]), "rect": rect(L.tree_pairs[i]), "text": text("tree_pair"),
+            "locked": states[tp[i][0]] == "locked" or states[tp[i][1]] == "locked"})
+    var wings: Array = []
+    for w in Progression.wings(data):
+        var pts := Progression.wing_points(profile, data, w.id)
+        wings.append({"id": w.id, "name": w.name, "points": pts, "text": text("tree_wing") % [w.name, pts],
+            "rect": rect(L.tree_wings[w.id])})
+    var price := Progression.reset_price(profile, data)
     return {
-        "info": text("tree_info") % [free, Progression.points_total(profile, data), Progression.level(profile), coins()],
-        "free": free, "heads": heads, "nodes": nodes, "detail": detail,
+        "spent": spent, "total": total, "free": free,
+        "points_line": text("tree_points") % [spent, total], "free_line": text("tree_free") % free,
+        "nodes": nodes, "links": links, "pairs": pairs, "wings": wings, "detail": tree_detail(),
         "notice": grow_notice, "notice_ok": grow_notice_ok,
-        "reset_text": text("tree_reset") % price,
+        "reset_text": text("tree_reset_free") if price == 0 else text("tree_reset") % price,
         "can_reset": not Progression.talent_ranks(profile, data).is_empty() and coins() >= price,
+        "confirm": tree_confirm, "confirm_title": text("tree_confirm"),
+        "confirm_note": text("tree_confirm_free") % spent if price == 0 else text("tree_confirm_note") % [spent, price],
     }
+
+# The selected cell for the panel under the tree: name, kind tag, ranks and price, what one rank
+# does, the full effect (ranked cells) or the pair line (capstones), and the button's text and
+# look ("go": it acts, "short": too few points, "off": nothing to do).
+func tree_detail() -> Dictionary:
+    var table := Progression.talent_table(data)
+    if not table.has(tree_focus):
+        return {}
+    var t: Dictionary = table[tree_focus]
+    var st := tree_state(tree_focus)
+    var rk := Progression.rank(profile, tree_focus)
+    var meta := text("tree_meta_root")
+    if t.kind != "root":
+        meta = (text("tree_meta_ranks") if int(t.ranks) > 1 else text("tree_meta_one")) % [rk, int(t.ranks), int(t.cost)]
+    var extra := str(t.full)
+    var extra_bad := false
+    if t.pair != "":
+        var other: String = table[t.pair].name
+        extra = text("tree_pair_locked") % [other, other] if st == "locked" else text("tree_pair_with") % other
+        extra_bad = st == "locked"
+    var btn := ""
+    var look := "off"
+    match st:
+        "open":
+            btn = text("tree_btn_light") % int(t.cost)
+            look = "go"
+        "more":
+            btn = text("tree_btn_rank") % int(t.cost)
+            look = "go"
+        "full":
+            btn = text("tree_btn_full")
+        "lit_short", "short":
+            btn = text("tree_btn_short") % (int(t.cost) - Progression.points_free(profile, data))
+            look = "short"
+        "dark":
+            btn = text("tree_btn_dark")
+        "locked":
+            btn = text("tree_btn_locked")
+        "root":
+            btn = text("tree_btn_root")
+    return {"id": tree_focus, "name": t.name, "kind": t.kind, "tag": text(KIND_TEXT[t.kind]), "meta": meta,
+        "desc": str(t.desc), "extra": extra, "extra_bad": extra_bad, "state": st, "button": btn, "look": look,
+        "icon": talent_icon(tree_focus)}
 
 func op_reason(r: Dictionary) -> String:
     var args: Array = []
@@ -1456,20 +1615,22 @@ func grow_model() -> Dictionary:
             "slot": g.slot, "slot_label": text("slot_" + g.slot) + (text("ws_count") % copies if copies > 0 else ""),
             "desc": g.desc, "q": bq, "copies": copies, "owned": owned, "state": state, "action": action,
             "focus": grow_focus == id})
-    # KES-C-34: one card per talent branch (lit count, next dark node); tap opens the tree.
+    # KES-C-34 / KES-C-77: one card per talent wing (lit nodes, points, the capstone taken);
+    # tap opens the tree on that wing.
     var branches: Array = []
     var ttable := Progression.talent_table(data)
-    for br in Progression.branches(data):
+    for w in Progression.wings(data):
         var n := 0
-        var nxt := ""
-        for id in br.nodes:
+        var cap := ""
+        for id in w.nodes:
             if Progression.lit(profile, id):
                 n += 1
-            elif nxt == "":
-                nxt = id
-        branches.append({"id": br.id, "name": br.name, "lit": n, "size": br.nodes.size(),
-            "next": str(ttable[nxt].name) if nxt != "" else "", "line": text("grow_branch") % [n, br.nodes.size()],
-            "next_line": text("grow_branch_next") % ttable[nxt].name if nxt != "" else text("grow_branch_full")})
+                if ttable[id].kind == "cap":
+                    cap = str(ttable[id].name)
+        var pts := Progression.wing_points(profile, data, w.id)
+        branches.append({"id": w.id, "name": w.name, "lit": n, "size": w.nodes.size(), "points": pts,
+            "line": text("grow_branch") % pts,
+            "next_line": text("grow_branch_cap") % cap if cap != "" else text("grow_branch_nocap")})
     var focus_desc := ""
     if table.has(grow_focus):
         var fq := Progression.best_quality(profile, grow_focus)

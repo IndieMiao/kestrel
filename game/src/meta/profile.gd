@@ -4,7 +4,7 @@ extends RefCounted
 # access (SaveStore does the writing). Every change returns a modified deep copy, so a
 # failed save leaves the caller's state as it was.
 #
-# Schema 7 (current, KES-C-60 each hero's own gear):
+# Schema 8 (current, KES-C-77 talent tree plan A):
 #   {schema, rev, content, profile_id,
 #    team: {lead, aids:[a, b]}, team_slots (open slots, 1..3: lead, left aid, right aid),
 #    level, xp (unspent), wallet: {coins, scrap, ...},
@@ -12,13 +12,20 @@ extends RefCounted
 #    gear: {stock: {id: [copies per quality, white..gold]} (every copy, worn or not),
 #           worn: {hero: {slot: {id, q}}} (empty slots left out; at most count(id, q) copies
 #           of one template and quality are worn in all)},
-#    talents: {node id: 1} (lit tree nodes), talent_refund (points given back by migration),
+#    talents: {node id: rank 1..3} (lit tree nodes), talent_refund (points given back by migration),
+#    talent_free_reset (tree resets left that take no coins), talent_notice (optional: points the
+#    old tree held, shown once when the new tree first opens, then removed),
 #    stages: {stage_id: {stars: {clear, hp, time}, first: bool}},
 #    settled: [run_id],
 #    ledger: [{run, stage, outcome, coins, xp, first, first_key, drops: [{gear, new, scrap}], scrap}],
 #    ops: [{req, op, coins, scrap, xp, ...}] (spending receipts, Progression),
 #    tavern: {pity, universal, orders, placed} (optional, K07b: added by the first pull,
 #            src/meta/tavern.gd; checked by Tavern.check when present)}
+# KES-C-77: schema 7 had the KES-C-34 tree (three branches of six nodes, talents {id: 1}).
+# Migrating to 8 moves that table to talents_v7 untouched and lights nothing, so every point
+# the old tree held is free again (talent_refund stays as it is); talent_free_reset gets
+# talent_tree.free_resets and talent_notice the points the old tree held (V7_COSTS; unknown
+# IDs and bad ranks count nothing). Coins once paid for resets stay spent.
 # KES-C-60: schema 6 had one set of three slots for the whole team, gear.equipped {slot: id}
 # (each slot used the best copy of its template). Migrating to 7 puts that set on the team's
 # lead (the best copy of each template), then gives each aid, in order, the best copy still
@@ -44,7 +51,12 @@ extends RefCounted
 const TeamRules = preload("res://src/meta/team_rules.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const Tavern = preload("res://src/meta/tavern.gd")
-const SCHEMA := 7
+const SCHEMA := 8
+# KES-C-77: points each node of the schema 7 (KES-C-34) tree cost, for the migration notice.
+const V7_COSTS := {"strike": 1, "cast": 1, "sunder": 1, "haste": 2, "focus": 2, "overkill": 3,
+    "vigor": 1, "rescue": 1, "bulwark": 1, "tough": 2, "hardy": 2, "thorns": 3,
+    "march": 1, "scout": 1, "purse": 1, "forge": 2, "swift": 2, "skirmish": 3}
+const MAX_TALENT_RANK := 3   # progression.json talent_tree node ranks (verify.py)
 # The K06b talents a schema 1 or 2 body may carry into schema 3, and their rank cap then.
 const V3_TALENTS := ["strike", "cast", "sunder", "vigor", "march", "rescue", "purse", "forge", "scout"]
 const V3_MAX_RANK := 3
@@ -62,7 +74,7 @@ static func fresh(data: Dictionary, cfg: Dictionary, profile_id: String) -> Dict
         "team": TeamRules.fit(start.get("team", data.follow.team), n), "team_slots": n,
         "level": 1, "xp": 0, "wallet": {"coins": 0, "scrap": 0},
         "heroes": {"owned": start.get("owned", {}).duplicate(true), "loans": start.get("loans", {}).duplicate(true)},
-        "gear": {"stock": {}, "worn": {}}, "talents": {}, "talent_refund": 0,
+        "gear": {"stock": {}, "worn": {}}, "talents": {}, "talent_refund": 0, "talent_free_reset": 0,
         "stages": {}, "settled": [], "ledger": [], "ops": [],
     })
 
@@ -93,6 +105,8 @@ static func migrate(body: Dictionary, data: Dictionary, profile_id: String) -> D
                 b = _v5_to_v6(b, data)
             6:
                 b = _v6_to_v7(b, data)
+            7:
+                b = _v7_to_v8(b, data)
         at += 1
     b.schema = SCHEMA
     return {"ok": true, "code": "", "from": from, "body": b}
@@ -285,6 +299,24 @@ static func _v6_to_v7(b: Dictionary, data: Dictionary) -> Dictionary:
                 g.worn[hero] = slots
     return out
 
+# Schema 7 -> 8 (KES-C-77): the old tree goes dark (see the header). Nothing else changes.
+static func _v7_to_v8(b: Dictionary, data: Dictionary) -> Dictionary:
+    var out: Dictionary = b.duplicate(true)
+    var t = b.get("talents", {})
+    var held := 0
+    if t is Dictionary:
+        for id in t:
+            if V7_COSTS.has(id) and _count(t[id]) and int(t[id]) == 1:
+                held += int(V7_COSTS[id])
+        if not t.is_empty():
+            out.talents_v7 = t
+    elif t != null:
+        out.talents_v7 = t
+    out.talents = {}
+    out.talent_free_reset = int(data.progression.talent_tree.get("free_resets", 0))
+    out.talent_notice = held
+    return out
+
 # Schema 1 stored a stage's best either as {clear, hp, time} or as a star count. A count
 # only proves the clear (1+) or all three (3); two stars cannot say which, so only the
 # clear is kept rather than guessing an item.
@@ -372,10 +404,14 @@ static func check(b: Dictionary) -> String:
     if not (tl is Dictionary):
         return "talents"
     for id in tl:
-        if not _count(tl[id]) or int(tl[id]) > 1:
+        if not _count(tl[id]) or int(tl[id]) > MAX_TALENT_RANK:
             return "talents." + str(id)
     if not _count(b.get("talent_refund")):
         return "talent_refund"
+    if not _count(b.get("talent_free_reset")):
+        return "talent_free_reset"
+    if b.has("talent_notice") and not _count(b.talent_notice):
+        return "talent_notice"
     if not (b.get("ops") is Array):
         return "ops"
     for e in b.ops:
