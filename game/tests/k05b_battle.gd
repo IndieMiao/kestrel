@@ -113,7 +113,7 @@ func open_trial(s, m: Dictionary):
 
 func test_stage_layout():
     var s = BattleSim.new(WaveContent.load_all(), "pine_03")
-    check(s.stage.name == "攻陷松林要塞" and s.waves.size() == 4 and s.limit_ticks == 90 * 60, "1-3 loads")
+    check(s.stage.name == "攻陷松林要塞" and s.waves.size() == 4, "1-3 loads")
     var total := 0
     for w in s.stage.waves:
         for n in Content.wave_units(w).values():
@@ -335,15 +335,16 @@ func test_boss_dies_in_trial():
     check(of(ev, "kill").size() == 1 and s.outcome == "victory", "boss killed mid-trial: victory")
     check(of(ev, "team_damage").is_empty(), "no timeout damage after the boss is gone")
 
-# COM-05 on the boss stage: the ogre dies, the timeout hit fells every hero and the
-# clock reaches the limit on one tick -> victory, rewards once.
+# COM-05 on the boss stage: the ogre dies and the trial's timeout hit fells every hero on one
+# tick -> victory, rewards once. (KES-C-66: no battle clock any more; tick 5400 is where the
+# old 90 s limit fell.)
 func setup_com05(s):
     no_attacks(s)
     var m := boss(s)
     open_trial(s, m)
-    s.tick_count = s.limit_ticks - 1
+    s.tick_count = 5400 - 1
     m.trial.fail = {"attack_id": "boss:fail", "shape": "field", "start_tick": s.tick_count - 29,
-        "end_tick": s.limit_ticks, "damage": 45, "trial": true}
+        "end_tick": 5400, "damage": 45, "trial": true}
     m.tell = m.trial.fail
     m.hp = 1.0
     s.team_hp = 45
@@ -357,11 +358,11 @@ func test_com05_boss():
     setup_com05(s)
     var ev := run_ticks(s, 1)
     check(s.team_hp == 0 and of(ev, "team_damage").size() == 3 and of(ev, "hero_down").size() == 3, "timeout hit felled all three")
-    check(of(ev, "kill").size() == 1 and s.mobs.is_empty() and s.tick_count == s.limit_ticks, "boss died as the clock ran out")
+    check(of(ev, "kill").size() == 1 and s.mobs.is_empty() and s.tick_count == 5400, "boss died on that tick")
     check(s.outcome == "victory" and s.end_reason == "clear", "same-tick finish on 1-3 is a victory")
     var r1: Dictionary = s.result()
     run_ticks(s, 10)
-    s._finish("defeat", "time")
+    s._finish("defeat", "quit")
     var r2: Dictionary = s.result()
     check(r1 == r2 and of(ev, "battle_end").size() == 1, "settles once")
     check(r1.gold == 2 + 15 + 50 and r1.xp == 20 and r1.first_clear == "coil", "one kill + one wave + win + first clear, once")

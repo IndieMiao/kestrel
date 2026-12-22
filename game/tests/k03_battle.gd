@@ -108,7 +108,7 @@ func test_stage_load():
         "own HP: Bruno 160, Penny 100, Nick 95")
     check(s.max_hp == 355 and s.team_hp == 355 and s.heroes.all(func(h): return h.hp == h.max_hp and not h.down),
         "team totals 355, everyone full")
-    check(s.limit_ticks == 5400, "90 s limit")
+    check(not ("limit_ticks" in s), "no time limit (KES-C-66)")
     check(s.waves.size() == 4 and s.barrels.size() == 1 and s.barrels[0].p == Vector2(300, 680), "pine_01 waves and barrel")
     var total := 0
     var counts := {}
@@ -488,35 +488,36 @@ func test_shield_absorbs():
 # ---- outcome ----
 
 func test_com05():
-    # Last enemy, the last standing hero and the clock all hit zero on the same tick: victory, one reward.
+    # Last enemy and the last standing hero both hit zero on the same tick: victory, one reward.
+    # (KES-C-66: no battle clock any more; tick 5400 is where the old 90 s limit fell.)
     var s = bare()
     s.lead_cd = NEVER
     var b := hero(s, "bruno")
     var g := add(s, "goblin", b.p + Vector2(0, -40), 1)
-    s.tick_count = s.limit_ticks - 1
+    s.tick_count = 5400 - 1
     for h in s.heroes:
         h.hp = 7
-    g.tell = {"attack_id": "last", "shape": "circle", "start_tick": 0, "end_tick": s.limit_ticks, "damage": 7,
+    g.tell = {"attack_id": "last", "shape": "circle", "start_tick": 0, "end_tick": 5400, "damage": 7,
         "center": b.p, "radius": 400.0}
     b.windup = 1
     b.windup_target = g.id
     var ev := run(s, 1)
     check(s.team_hp == 0 and of(ev, "team_damage").size() == 3 and of(ev, "hero_down").size() == 3,
         "every hero fell that tick")
-    check(of(ev, "kill").size() == 1 and s.tick_count == s.limit_ticks, "last enemy died as the clock ran out")
+    check(of(ev, "kill").size() == 1 and s.tick_count == 5400, "last enemy died that tick")
     check(s.outcome == "victory" and s.end_reason == "clear", "same-tick finish is a victory")
     var r1: Dictionary = s.result()
     run(s, 10)
-    s._finish("defeat", "time")
+    s._finish("defeat", "quit")
     var r2: Dictionary = s.result()
     check(r1 == r2 and of(ev, "battle_end").size() == 1, "outcome and rewards settle once")
     check(r1.gold == 2 + 15 + 50 and r1.xp == 20, "one kill + one wave + win, once")
-    # Clock out with the field already clear on that tick is still a win.
+    # The last wave cleared late in the run is a win.
     var s2 = bare()
-    s2.tick_count = s2.limit_ticks - 1
+    s2.tick_count = 5400 - 1
     s2.waves[-1].cleared = true
     run(s2, 1)
-    check(s2.outcome == "victory", "clear field on the last tick is a victory")
+    check(s2.outcome == "victory", "clear field late in the run is a victory")
 
 func test_wave_choice():
     var s = BattleSim.new(WaveContent.load_all())
@@ -562,13 +563,14 @@ func play_until(s, cond: Callable, max_ticks: int) -> Array:
         out.append_array(s.drain_events())
     return out
 
+# KES-C-66: no time limit; a run where nobody wins or falls just goes on.
 func test_time_limit():
     var s = bare()
     var m := add(s, "guard", Vector2(40, 40), 99999)
     m.cd = NEVER
-    var ev := run(s, 5500)
-    check(s.outcome == "defeat" and s.end_reason == "time" and s.tick_count == 5400, "90 s limit is a defeat")
-    check(s.gold() == 0 and s.xp == 0 and of(ev, "battle_end").size() == 1, "time-out: no win gold, no xp")
+    var ev := run(s, 9000)
+    check(s.outcome == "" and s.end_reason == "" and s.tick_count == 9000, "150 s in: no time-out")
+    check(of(ev, "battle_end").is_empty(), "no battle end")
 
 func test_next_wave():
     var s = BattleSim.new(WaveContent.load_all())
@@ -584,7 +586,6 @@ func test_next_wave():
     var ev := run(s, 1)
     check(of(ev, "wave_start").size() == 1 and of(ev, "wave_start")[0].wave == 1, "next wave spawns immediately")
     check(s.waves[2].at_tick - s.waves[1].at_tick == gap_before and s.waves[2].at_tick < 32 * 60, "later waves keep relative gaps")
-    check(s.limit_ticks == 5400, "time limit unchanged")
     check(cleared_at > 0 and not s.call_next_wave(), "cannot call while enemies are on the field")
 
 func test_spawn_safety():

@@ -12,7 +12,6 @@
  "font_pixel":12,
  "low_fx_default":false,
  "drag_guide":{"stage":"pine_01","drag_px":200,"idle_sec":4.0,"reach":220},
- "countdown_sec":10,
  "wipe_result_delay_sec":1.2,
  "font_names":["Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei","PingFang SC","Hiragino Sans GB","Heiti SC",
   "Songti SC","Noto Sans SC","WenQuanYi Micro Hei","Arial Unicode MS","sans-serif"],
@@ -149,10 +148,10 @@
   "regroup":"重整","regroup_desc":"回复 %d%% 生命\n+%d 临时护盾",
   "wave":"%d/%d","goal_kills":"%d/%d","goal_boss":"首领 %d%%","hp":"%d/%d","shield":"+%d 盾",
   "victory":"胜利","defeat":"失败","reward":"本局获得",
-  "headline_time":"时间到","headline_hp":"全队倒下","headline_quit":"主动退出","defeat_line":"失败 · %s",
+  "headline_hp":"全队倒下","headline_quit":"主动退出","defeat_line":"失败 · %s",
   "guide_drag":"按住拖动，带队去打怪","guide_stick":"任意处按住拖动，带队去打怪","confirm_win":"首领已倒下，按胜利结算",
   "gold":"金币 +%d","xp":"经验 +%d","first_clear":"首通奖励：%s",
-  "reason_hp":"全队倒下","reason_time":"时间耗尽","reason_quit":"主动退出","reason_clear":"攻破营道","next_stage":"下一关","stage_label":"1-%d %s",
+  "reason_hp":"全队倒下","reason_quit":"主动退出","reason_clear":"攻破营道","next_stage":"下一关","stage_label":"1-%d %s",
   "map":"选关","map_title":"松林要塞","star_clear":"通关","star_hp":"无人倒下","star_time":"%d 秒内","best":"最佳 %d/3",
   "worst":"受伤最多：%s %d 点","dodge":"躲开",
   "team":"换队","prepare_title":"编队","start":"出战","back":"返回",
@@ -245,7 +244,6 @@
   "guard":"绕到盾兵背后，或把它引到火药桶旁",
   "runner":"红色直线出现时横向让开",
   "archer":"主动靠近弓手，别站桩",
-  "ogre":"大锤红圈出现就整队撤开，铆钉出现时带队去两侧击碎",
-  "time":"怪不会过来，拖动手指带队去找怪打"
+  "ogre":"大锤红圈出现就整队撤开，铆钉出现时带队去两侧击碎"
  }
 }

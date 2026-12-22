@@ -43,9 +43,21 @@
   "sha256": "04e7d7830c816cc0c8b5e0d4b733bafe48cd946a4ea746ebd7e8bbc9cc7e41f2",
   "bytes": 48944
  },
+ "defeat_body.mp3": {
+  "sha256": "72473006641e422e1bebd2323c134e5ef8c6154f3f9d0d110c0762747890095b",
+  "bytes": 33061
+ },
  "evolve.mp3": {
   "sha256": "2306d96926bc8dae393d97478220dc9761e07ab94825189dd40d5e69207fd567",
   "bytes": 29300
+ },
+ "fire_body.mp3": {
+  "sha256": "a9070e90ab6510ca688bbca8b382b0a05c4d6a3666bd9ee47a76f43e2e6eb5f2",
+  "bytes": 17179
+ },
+ "freeze_body.mp3": {
+  "sha256": "17110c18810fe6ba572590e1b888091ef3ab9fb0ee0c419df18a0090cd3afbe7",
+  "bytes": 10492
  },
  "gacha_draw.mp3": {
   "sha256": "832e19e2919f77a0514614cd4bc92d37a747ee21e9d1fe1a9c49dc5332384025",
@@ -59,12 +71,24 @@
   "sha256": "7b2e0ff78138d40c2ce2f82e2eba6274723d49e92b3c92e25c4024c434cade63",
   "bytes": 8820
  },
+ "hit_body_a.mp3": {
+  "sha256": "dc950f1ae8e31d264eee420f2eef92175d58bd8e6b20d869e25158acfc30896c",
+  "bytes": 8820
+ },
+ "hit_body_b.mp3": {
+  "sha256": "6b5b031793622d892597ce21ed9b12824a9a581414cfda1489e3ebc63004eabd",
+  "bytes": 8820
+ },
  "home_bgm.mp3": {
   "sha256": "2a01d5c6904a6392570eb18712f2bec711796491fb80b1d51f40de6bbcc5079d",
   "bytes": 1056644
  },
  "hurt.mp3": {
   "sha256": "2aa125a53cd861216d7eba4aec4e1436d9eaf03b2cfb15729075b35e587e9ecf",
+  "bytes": 10492
+ },
+ "hurt_body.mp3": {
+  "sha256": "071ef2d2f1df5add08994f53887ce4424fe86199da0a97f8cc051a9168b3b994",
   "bytes": 10492
  },
  "levelup_offer.mp3": {
@@ -75,13 +99,25 @@
   "sha256": "0b8af916a0308f551941c801924c73011e1beb37f329bf5bc88dffd06437e52d",
   "bytes": 10492
  },
+ "meteor_body.mp3": {
+  "sha256": "1ffb67287fae4be205215be3048a4d3446afbd67ac9a778d9eb4bbcbc1f97e9b",
+  "bytes": 20105
+ },
  "shield_break.mp3": {
   "sha256": "04657c396217ec08ea9e3879c38c7e1ef327032f46534bcbafc1d9fe97cec8fd",
   "bytes": 13835
  },
+ "shield_break_body.mp3": {
+  "sha256": "4149a4550e318a460df1c3bbfb67873a9fc1968711b76c6d1f2d54c2aeab495c",
+  "bytes": 10492
+ },
  "stage_bgm.mp3": {
   "sha256": "65dadea9c2018d0c8864b44b3c3c6a6835918b345d5dda8388e6bac3e6d7a1f0",
   "bytes": 1057480
+ },
+ "thunder_body.mp3": {
+  "sha256": "f5e626183f83926f480ca681af4e0472eeb7698ab88fe65f096e907862fde8f8",
+  "bytes": 17179
  },
  "ui_click.mp3": {
   "sha256": "59bad05327345d9cf05fe168235dd19bdc212353d3a434700967fda22855b845",
@@ -94,5 +130,9 @@
  "wave_start.mp3": {
   "sha256": "e8103bbcd87d354dccf32cdad6aabfaf2025bec72118adca53d5df23fe46616d",
   "bytes": 17179
+ },
+ "zap_body.mp3": {
+  "sha256": "5710674966f8d4798b60ac9d62877af392703630195aae16e5c14d6e6db9bc9a",
+  "bytes": 8820
  }
 }

@@ -4,9 +4,10 @@ extends SceneTree
 # wave 2 option on the panel, then taps "重试" and plays a second run without input.
 # KES-C-32: field stages open the level-up panel instead; the finger is lifted, a field
 # press is swallowed once and the first card is tapped each time.
-# KES-C-30: the second 1-1 run (no input) loses on time, enemies stand still; "选关" then
-# starts 1-2 (pine_02), played with the same finger to its result, then "重试" and 1-2
-# again without input (standing still loses there).
+# KES-C-30: the second 1-1 run has no input, enemies stand still; KES-C-66: with no time
+# limit it never ends by itself, so after MAX_TICKS (past every old limit) the player quits
+# from the pause panel. "选关" then starts 1-2 (pine_02), played with the same finger to its
+# result, then "重试" and 1-2 again without input (standing still, then quit).
 # K05b: from that defeat taps "选关", checks the map (1-1, 1-2 won, 1-3 open), starts 1-3
 # from the map, plays it with the finger (rivets broken during the boss trial) to a win
 # with its stars, retries it standing still (0 stars, best kept) and checks the map again.
@@ -27,7 +28,7 @@ const Campaign = preload("res://src/meta/campaign.gd")
 const ScreenPolicy = preload("res://tests/lib/screen_policy.gd")
 const StickHand = preload("res://tests/lib/stick_hand.gd")
 const SETTINGS := "user://k03b_autoplay_settings.cfg"
-const MAX_TICKS := 8400   # KES-C-45: past the longest stage limit (125 s)
+const MAX_TICKS := 8400   # 140 s: past the longest time limit the stages had before KES-C-66 (125 s)
 var failures := 0
 var view
 var flow
@@ -98,15 +99,15 @@ func run():
     # Run 2: no finger at all (stand still), still has to pick on the wave 2 panel.
     var stats2 := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0}
     var r2: Dictionary = await play(false, stats2)
+    check(r2.outcome == "" and flow.overlay == "" and r2.kills == 0, "standing still on 1-1: still fighting after 140 s, no time-out")
+    check(give_up() == "quit" and flow.overlay == "result", "run 2 quits to a result")
     var m2: Dictionary = flow.result_model()
-    check(r2.outcome != "" and flow.overlay == "result", "run 2 reaches a result")
     check(m2.first_clear_name == "" or m1.outcome != "victory", "first clear reward only once per session")
     print("K03B_RUN still outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d xp=%d first=%s" % [
         m2.outcome, m2.reason, m2.time, m2.hp, m2.max_hp, m2.kills, m2.total, m2.gold, m2.xp, m2.first_clear_name])
-    # KES-C-30: enemies never come to a squad that stands still, so 1-1 runs out of time;
-    # a fought-out loss still pays defeat_gold (kills 0) and the result says so.
-    check(m2.outcome == "defeat" and m2.reason == "time" and m2.kills == 0 and m2.gold == 10 and m2.next == "",
-        "standing still loses 1-1 on time, defeat gold only")
+    # KES-C-30: enemies never come to a squad that stands still; quitting pays no defeat gold.
+    check(m2.outcome == "defeat" and m2.reason == "quit" and m2.kills == 0 and m2.gold == 0 and m2.next == "",
+        "quitting a standing-still 1-1: defeat, no gold")
     check(flow.coins() == m1.gold + m2.gold, "defeat gold booked too")
     await shot("result_2")
     # 1-1 was won in run 1: the map opens 1-2.
@@ -142,9 +143,12 @@ func run():
     check(tap_rect(flow.result_buttons().home) == "home" and to_map() and pick(1) == "stage:pine_02" and flow.runs == 6, "1-2 again from the map")
     var stats4 := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0}
     var r4: Dictionary = await play(false, stats4)
+    # KES-C-39: the sparser 1-2 field leaves no archer in reach of the start; KES-C-66: nothing
+    # ends the run on time, the player quits.
+    check(r4.outcome == "" and r4.kills == 0, "standing still on 1-2: no time-out")
+    check(give_up() == "quit", "quit 1-2")
     var m4: Dictionary = flow.result_model()
-    # KES-C-39: the sparser 1-2 field leaves no archer in reach of the start; standing still times out.
-    check(r4.outcome == "defeat" and r4.reason == "time" and m4.hint != "", "standing still loses 1-2")
+    check(m4.outcome == "defeat" and m4.reason == "quit", "standing still loses 1-2")
     check(flow.result_buttons().main_kind != "next" and m4.first_clear_name == "", "defeat: retry only, no first clear")
     print("K05A_RUN still stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d worst=%s %d hint=%s" % [
         m4.stage, m4.outcome, m4.reason, m4.time, m4.hp, m4.max_hp, m4.kills, m4.total, m4.gold, m4.worst_unit,
@@ -176,8 +180,9 @@ func run():
     check(tap_rect(retry_rect()) == "retry" and flow.sim.stage.id == "pine_03" and flow.runs == 8, "retry replays 1-3")
     var stats6 := {"choice": "", "next_wave": 0, "presses": 0, "blocked_in_choice": 0, "trials": 0, "broken": 0}
     var r6: Dictionary = await play(false, stats6)
+    check(r6.outcome != "" or give_up() == "quit", "standing still on 1-3: down or quit, never a time-out")
     var m6: Dictionary = flow.result_model()
-    check(r6.outcome == "defeat" and Campaign.count(m6.stars) == 0, "standing still loses 1-3 with 0 stars")
+    check(m6.outcome == "defeat" and m6.reason != "time" and Campaign.count(m6.stars) == 0, "standing still loses 1-3 with 0 stars")
     check(m6.best == m5.best and m6.best_count == m5.best_count, "1-3 best stars kept after the defeat")
     print("K05B_RUN still stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d stars=%d best=%d" % [
         m6.stage, m6.outcome, m6.reason, m6.time, m6.hp, m6.max_hp, m6.kills, m6.total, Campaign.count(m6.stars), m6.best_count])
@@ -319,6 +324,12 @@ func play(steer: bool, stats: Dictionary) -> Dictionary:
         touch(0, false, Vector2.ZERO)
         finger_down = false
     return flow.sim.result()
+
+# KES-C-66: quit the running battle from the pause panel (pause, 退出, 确定).
+func give_up() -> String:
+    if tap(flow.ui.layout.pause) != "pause" or tap(flow.ui.layout.panel_buttons.quit) != "confirm_quit":
+        return "fail"
+    return tap(flow.ui.layout.confirm_buttons.yes)
 
 func shot(name: String):
     if shots_dir == "" or DisplayServer.get_name() == "headless":

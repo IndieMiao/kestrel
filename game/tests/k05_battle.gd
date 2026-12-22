@@ -86,7 +86,7 @@ func archer_cfg() -> Dictionary:
 
 func test_stage_layout():
     var s = BattleSim.new(WaveContent.load_all(), "pine_02")
-    check(s.waves.size() == 4 and s.limit_ticks == 5400 and s.stage.reward == "fuse", "pine_02: 4 waves, 90 s, 延时引信")
+    check(s.waves.size() == 4 and not ("limit_ticks" in s) and s.stage.reward == "fuse", "pine_02: 4 waves, no time limit (KES-C-66), 延时引信")
     check(s.barrels.size() == 2 and s.barrels[0].p == Vector2(200, 600) and s.barrels[1].p == Vector2(540, 810), "pine_02 barrels")
     var l0 := Content.layout(s.bcfg, s.stage.waves[0])
     check(l0.size() == 6 and l0[0][1] == Vector2(324, 820) and l0[1][1] == Vector2(396, 820) and l0[5][1] == Vector2(396, 656),

@@ -98,7 +98,7 @@ func test_synth():
 
 func test_mapping():
     var s = Sfx.new()
-    var mapped: Array = s.cfg.events.values() + s.cfg.results.values()
+    var mapped: Array = Sfx.named(s.cfg)
     for c in CUES:
         check(c in mapped and s.cfg.sounds.has(c), "cue %s is mapped and has a sound" % c)
     for id in s.cfg.results.values():
@@ -206,8 +206,10 @@ func test_view_audio():
     check(view.voices.size() == int(view.sfx.cfg.voices) and view.voices.all(func(v): return v is AudioStreamPlayer), "voice pool")
     check(tick_until(view, func(): return view.sfx.played.any(func(p): return p[1] == "hit")), "view plays hit cues")
     check(view.sfx.played[0][1] == "wave_start", "first cue is the wave start")
-    check(view.voices.any(func(v): return v.stream is AudioStreamMP3 if view.sfx.source("hit") == "clip" else v.stream is AudioStreamWAV),
-        "a voice got the hit stream (recorded clip when installed, else the tone)")
+    var hit_clips: Array = view.sfx.cfg.variants.hit.map(func(id): return view.sfx.stream(id))
+    check(view.voices.any(func(v): return v.stream in hit_clips if view.sfx.source("hit") == "clip" else v.stream is AudioStreamWAV),
+        "a voice got a hit variant (layered WAV when installed, else the tone)")
+    check(view.voices.all(func(v): return v.bus == "Sfx") and view.music_player.bus == "Music", "voices on Sfx, music on Music")
     # Pause, sound off: voices stop, nothing more is cued.
     if f.overlay == "levelup":
         view.press(center(f.ui.layout.levelup_cards[0]), 1)
@@ -311,9 +313,7 @@ func test_installed_clips():
         n += 1
     check(s.problems.is_empty(), "installed clips have no problems: " + str(s.problems))
     var silent: Array = []
-    var named: Array = s.cfg.events.values() + s.cfg.results.values() + s.cfg.ui.values() + s.cfg.music.values()
-    for per in s.cfg.unit_events.values():
-        named += per.values()
+    var named: Array = Sfx.named(s.cfg) + s.cfg.music.values()
     for id in named:
         if not s.has_sound(id) and not silent.has(id):
             silent.append(id)

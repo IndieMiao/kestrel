@@ -9,10 +9,11 @@ extends SceneTree
 #      stages for the record.
 #   3. Drag guide on 1-1 until its first clear: shown at the start, gone after a drag, back
 #      after standing idle, never on other stages or once 1-1 is cleared.
-#   4. Last-seconds countdown, defeat headline (时间到 / 全队倒下 / 主动退出).
+#   4. Defeat headline (全队倒下 / 主动退出). KES-C-66: no time limit, so no countdown; the top
+#      timer counts the battle time up and dims once the time star is out of reach.
 #   5. Quit or retry during the boss death show: the confirm note says the win is kept and
 #      the result is a victory; before the show it says the quit counts as a defeat.
-#   6. The view draws the guide and the countdown; the bundled pixel font has every new glyph.
+#   6. The view draws the guide and the timer; the bundled pixel font has every new glyph.
 # Scripted fingers do not stand for a real hand.
 #   godot --headless --path game --script res://tests/c45_pace.gd
 const BattleSim = preload("res://src/battle/battle_sim.gd")
@@ -42,7 +43,7 @@ func run():
     test_growth_speed()
     test_one_one()
     test_guide()
-    test_countdown_and_headline()
+    test_timer_and_headline()
     test_boss_quit()
     test_glyphs()
     await test_view()
@@ -182,9 +183,11 @@ func test_one_one():
             report(id, "still", still)
             report(id, "random", rnd)
             check(rate(cas) == 1.0, "1-1: plain walking clears it every time (%.2f)" % rate(cas))
-            check(rate(still) == 0.0 and still[0].reason == "time", "1-1: standing still times out")
+            # KES-C-66: no time-out any more; standing still just never gets there.
+            check(rate(still) == 0.0 and still[0].outcome == "" and still[0].kills == 0, "1-1: standing still never wins, nothing ends it")
+            # KES-C-66: judged inside Play's window (the old 60 s limit of 1-1).
             check(rate(rnd) <= 0.34 and avg(rnd, "kills") < float(Content.find_stage(data.battle, id).goal.kills), "1-1: random swiping falls short (%.2f)" % rate(rnd))
-            check(avg(cas.map(func(r): return {"x": r.time}), "x") < float(Content.find_stage(data.battle, id).limit) * 0.75,
+            check(avg(cas.map(func(r): return {"x": r.time}), "x") < float(Play.JUDGE_SEC[id]) * 0.75,
                 "1-1: plain walking has time to spare")
 
 # ---- 3. drag guide ----
@@ -218,7 +221,7 @@ func test_guide():
     g = f.hud().guide
     check(not g.is_empty() and g.again, "standing idle brings the guide back")
     # Not on other stages, not in the result.
-    f.sim._finish("defeat", "time")
+    f.sim._finish("defeat", "quit")
     f.step()
     check(f.hud().guide.is_empty(), "no guide on the result")
     f.new_run("pine_02")
@@ -233,25 +236,26 @@ func test_guide():
     f.step()
     check(not f.first_clear_open("pine_01") and f.hud().guide.is_empty(), "no guide after the first clear")
 
-# ---- 4. countdown and headline ----
+# ---- 4. timer and headline ----
 
-func test_countdown_and_headline():
+func test_timer_and_headline():
     var f = flow()
     f.new_run("pine_01")
     f.sim.up.on = false
-    var n := int(f.ui.countdown_sec)
-    f.sim.tick_count = f.sim.limit_ticks - n * 60 - 2
     f.step()
-    check(f.hud().countdown == 0, "no countdown before the last %d s" % n)
+    var star: float = f.sim.star_time()
+    check(f.hud().timer == "0:00" and f.hud().star_ok, "the timer starts at 0:00 (%s)" % f.hud().timer)
+    check(not f.hud().has("countdown") and not f.ui.has("countdown_sec"), "no last-seconds countdown")
+    f.sim.tick_count = roundi(star * 60) - 1
     f.step()
-    check(f.hud().countdown == n, "countdown starts at %d" % n)
-    f.sim.tick_count = f.sim.limit_ticks - 2
+    check(f.hud().star_ok, "inside the star time the timer is lit")
+    f.sim.tick_count = 65 * 60 - 1
     f.step()
-    check(f.hud().countdown == 1, "countdown ends at 1")
+    check(f.hud().timer == "1:05" and not f.hud().star_ok, "1:05 counted up, past the star time (%s)" % f.hud().timer)
+    # Well past every old limit (125 s): still running, no defeat on time.
+    f.sim.tick_count = 300 * 60
     f.step()
-    var m: Dictionary = f.result_model()
-    check(f.overlay == "result" and m.reason == "time" and m.headline == "时间到" and m.title == "失败", "time out: big 时间到 (%s)" % m.get("headline"))
-    check(f.hud().countdown == 0, "no countdown on the result")
+    check(f.sim.outcome == "" and f.overlay == "" and f.hud().timer == "5:00", "no time-out at 5:00 (%s)" % f.sim.end_reason)
     f.new_run("pine_01")
     f.sim.team_hp = 0
     f.sim._finish("defeat", "hp")
@@ -288,7 +292,10 @@ func test_boss_quit():
         b.hp = 0
         f.step()
         check(f.sim.boss_dying() and f.overlay == "", "%s: death show running" % action)
-        check(f.hud().countdown == 0, "no countdown during the death show")
+        var t0: String = f.hud().timer
+        for k in range(90):
+            f.step()
+        check(f.hud().timer == t0, "the timer stops at the killing blow during the death show")
         open_confirm(f, action)
         check(f.overlay == "confirm" and f.confirm_note() == f.text("confirm_win"), "%s during the death show: the note says the win is kept" % action)
         f.press(BattleFlow.rect(f.ui.layout.confirm_buttons.yes).get_center(), 1)
@@ -306,8 +313,10 @@ func test_glyphs():
     var font := FontFile.new()
     font.load_dynamic_font(str(ui.font_file))
     var missing := ""
-    for k in ["guide_drag", "confirm_win", "headline_time", "headline_hp", "headline_quit", "defeat_line"]:
-        for c in str(ui.text[k]):
+    var texts: Array = ["guide_drag", "confirm_win", "headline_hp", "headline_quit", "defeat_line"].map(func(k): return str(ui.text[k]))
+    texts.append("加快")   # KES-C-66 boss haste float text (battle_fx.gd)
+    for t in texts:
+        for c in str(t):
             if c.strip_edges() != "" and not font.has_char(c.unicode_at(0)) and not missing.contains(c):
                 missing += c
     check(missing == "", "bundled pixel font has every new glyph (%s)" % missing)
@@ -324,12 +333,8 @@ func test_view():
     view.tick(1.0 / 60)
     await process_frame
     check(not f.hud().guide.is_empty() and view.layer_log.size() == view.LAYERS.size(), "view draws the drag guide")
-    f.sim.tick_count = f.sim.limit_ticks - 300
-    view.tick(1.0 / 60)
-    await process_frame
-    check(f.hud().countdown == 5 and view.layer_log.size() == view.LAYERS.size(), "view draws the countdown")
-    f.sim.tick_count = f.sim.limit_ticks - 1
+    f.sim.tick_count = 200 * 60
     view.tick(2.0 / 60)
     await process_frame
-    check(f.overlay == "result" and view.layer_log.size() == view.LAYERS.size(), "view draws the time-out result")
+    check(f.overlay == "" and not f.hud().star_ok and view.layer_log.size() == view.LAYERS.size(), "view draws the dimmed timer at 3:20, no time-out")
     view.free()

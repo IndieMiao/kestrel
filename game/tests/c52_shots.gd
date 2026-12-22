@@ -58,7 +58,6 @@ func run():
     f = view.flow
     # A wipe on 1-1: low HP, no early clear, the finger walks the team into the mobs.
     f.sim.team_hp = 1
-    f.sim.limit_ticks = 1000000
     f.sim.up.xp = -1000000000          # no level-up shields: the first hit ends it
     f.sim.goal_cfg.kills = 1000000
     for i in range(12000):
