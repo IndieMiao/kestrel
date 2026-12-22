@@ -15,15 +15,18 @@ extends RefCounted
 # Effects (all numbers from upgrades.json, one lv entry per level, full values):
 #   stats    wide (circle radius; evolved also hero speed), haste (normal attack
 #            interval), edge (normal damage; evolved ignores shield fronts), crit (every
-#            n-th normal hit), vigor (max HP), swift (rally and hero speed), horn (lead
-#            skill cooldown)
+#            n-th normal hit), vigor (each hero's max HP +pct; evolved refills and raises the
+#            downed), swift (rally and hero speed), horn (lead skill cooldown)
 #   on hit   ricochet, pierce, blast (normal hits only; their extra hits are "proc" hits
 #            that never proc again), frost (every n-th normal hit freezes its target:
 #            no movement, no attacks, its telegraph is cancelled; evolved also takes more)
 #   timed    chain, nova, meteor (red-free orange marker, lands after fall seconds),
-#            orbit blades, spirit hawks, pulse shields, regen
-#   on kill  leech (heal; evolved shield), burn (fire patch), blast evolved (kill blast)
-#   on hurt  thorns (the attacker takes damage; evolved freezes it)
+#            orbit blades, spirit hawks, pulse shields (one per living hero), regen (each
+#            living hero)
+#   on kill  leech (heals the hero that landed the kill, else the weakest; evolved shield),
+#            burn (fire patch), blast evolved (kill blast)
+#   on hurt  thorns (per hero hit: the attacker takes damage; evolved freezes it)
+# The fallback card heals every living hero pct of its max and raises the downed (KES-C-59).
 # Extra hits go through BattleSim._apply with kind "upgrade" (scaled like skills) or
 # "proc" (already scaled: derived from the dealt amount), source "up:<id>", tag "up_<id>".
 # They never trigger assists.
@@ -49,8 +52,7 @@ static func reset(s, on: bool):
     s.up = {"on": on and not d.is_empty(), "defs": d, "xp": 0, "level": 1, "stacks": {}, "offer": [],
         "queue": 0, "picks": [], "normal_n": 0, "frost_n": 0, "timers": {}, "blade_hit": {}, "spirits": [],
         "burns": [], "meteors": [], "thorns": [], "kill_blasts": [], "regen_acc": 0.0,
-        "base_radius": float(s.cfg.radius), "base_anchor": float(s.cfg.anchor_speed),
-        "base_hp": s.max_hp, "dealt": {}}
+        "base_radius": float(s.cfg.radius), "base_anchor": float(s.cfg.anchor_speed), "dealt": {}}
     for h in s.heroes:
         h["base_speed"] = float(h.stats.speed)
 
@@ -138,9 +140,11 @@ static func pick(s, id: String) -> bool:
         return false
     var fb: Dictionary = cfg(s).get("fallback", {})
     if id == str(fb.get("id", "")):
-        var before: int = s.team_hp
-        s.team_hp = mini(s.max_hp, s.team_hp + int(fb.heal))
-        s.emit("heal", {"amount": s.team_hp - before, "hp": s.team_hp, "upgrade": id})
+        var n: int = s.heal_all_ratio(float(fb.pct) / 100.0)
+        for h in s.heroes:
+            if h.down:
+                s.raise_hero(h, float(fb.revive_pct) / 100.0, "up:" + id)
+        s.emit("heal", {"amount": n, "hp": s.team_hp, "upgrade": id})
     else:
         grant(s, id, level_of(s, id) + 1)
     s.up.picks.append({"level": int(s.up.level) - int(s.up.queue) + 1, "offer": s.up.offer.duplicate(), "pick": id,
@@ -163,7 +167,7 @@ static func grant(s, id: String, level: int):
         s.emit("evolve", {"id": id, "name": str(defs(s)[id].evolve)})
 
 # Recomputes the stat upgrades from their bases (all of them: wide and swift share speed).
-static func _refresh(s, id: String, before: int):
+static func _refresh(s, id: String, _before: int):
     var w := p(s, "wide")
     var sw := p(s, "swift")
     s.cfg.radius = float(s.up.base_radius) + float(w.get("add", 0))
@@ -172,15 +176,18 @@ static func _refresh(s, id: String, before: int):
     for h in s.heroes:
         h.stats.speed = float(h.get("base_speed", h.stats.speed)) * (1.0 + spd)
     if id == "vigor":
-        var old_add := 0
-        if before > 0:
-            old_add = int(defs(s).vigor.lv[before - 1].hp)
+        # KES-C-59: each hero's max HP from its own base; the living gain what their max gained.
         var v := p(s, "vigor")
-        s.max_hp = int(s.up.base_hp) + int(v.get("hp", 0))
-        if bool(v.get("full", false)):
-            s.team_hp = s.max_hp
-        elif s.team_hp > 0:
-            s.team_hp = mini(s.max_hp, s.team_hp + int(v.get("hp", 0)) - old_add)
+        for h in s.heroes:
+            var old: int = h.max_hp
+            h.max_hp = roundi(float(h.base_max) * (1.0 + float(v.get("pct", 0)) / 100.0))
+            if not h.down:
+                h.hp = clampi(h.hp + h.max_hp - old, 1, h.max_hp)
+        for h in s.heroes:
+            if bool(v.get("revive", false)) and h.down:
+                s.raise_hero(h, 1.0, "up:vigor")
+            if bool(v.get("full", false)) and not h.down:
+                h.hp = h.max_hp
 
 # ---- stat hooks read by BattleSim ----
 
@@ -307,15 +314,18 @@ static func tick(s, hits: Array):
         return    # KES-C-31 boss death show: nothing fires
     var now: int = s.tick_count
     var rg := p(s, "regen")
-    if not rg.is_empty() and s.team_hp > 0 and s.team_hp < s.max_hp:
-        s.up.regen_acc += float(rg.hps) / s.hz
-        var whole := int(floor(s.up.regen_acc))
-        if whole > 0:
-            s.up.regen_acc -= whole
-            s.team_hp = mini(s.max_hp, s.team_hp + whole)
+    if not rg.is_empty():
+        for h in s.living():
+            if h.hp >= h.max_hp:
+                continue
+            h.regen_acc += float(rg.hps) / s.hz
+            var whole := int(floor(h.regen_acc))
+            if whole > 0:
+                h.regen_acc -= whole
+                s.heal(h, whole)
     var pu := p(s, "pulse")
     if not pu.is_empty() and _timer(s, "pulse"):
-        s.add_shield(int(pu.shield), s.ticks(float(pu.sec)))
+        s.shield_all(int(pu.shield), s.ticks(float(pu.sec)))
         s.emit("up_fx", {"fx": "pulse", "pos": s.center, "amount": int(pu.shield)})
         _rearm(s, "pulse", float(pu.cd))
     var ch := p(s, "chain")
@@ -467,10 +477,11 @@ static func on_kill(s, m: Dictionary):
         return
     gain(s, str(m.unit))
     var le := p(s, "leech")
-    if not le.is_empty() and s.team_hp > 0:
-        s.team_hp = mini(s.max_hp, s.team_hp + int(le.heal))
+    var h = killer(s, m)
+    if not le.is_empty() and h != null:
+        s.heal(h, int(le.heal))
         if int(le.shield) > 0:
-            s.add_shield(int(le.shield))
+            s.add_shield(h, int(le.shield))
     var bu := p(s, "burn")
     if not bu.is_empty():
         s.up.burns.append({"p": m.p, "radius": float(bu.radius), "dmg": float(bu.dmg), "every": float(bu.every),
@@ -478,6 +489,14 @@ static func on_kill(s, m: Dictionary):
     var bl := p(s, "blast")
     if not bl.is_empty() and float(bl.get("kill_dmg", 0)) > 0.0:
         s.up.kill_blasts.append(m.p)
+
+# The living hero whose hit felled m, else the living hero with the lowest HP ratio.
+static func killer(s, m: Dictionary):
+    for h in s.living():
+        if h.stats.id == str(m.get("last_src", "")):
+            return h
+    var w: Array = s.weakest()
+    return null if w.is_empty() else w[0]
 
 static func on_team_hit(s, m: Dictionary):
     var th := p(s, "thorns")

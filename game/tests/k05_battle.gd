@@ -165,7 +165,7 @@ func test_volley_cadence_and_hit():
     var n := [false, s.ticks(u.tell), float(u.radius), int(u.hit)]
     check(shots == [v, n, n, v, n], "volley on shots 1 and 4, normal shots between (%s)" % str(shots))
     check(dmg == [30, 15, 15, 30, 15], "standing still eats every shot (%s)" % str(dmg))
-    check(s.team_hp == 300 - 105, "team hp after five shots")
+    check(s.team_hp == s.max_hp - 105, "team hp after five shots (KES-C-59: each shot on one hero)")
 
 func test_dodge():
     var s = bare()
@@ -175,7 +175,7 @@ func test_dodge():
     s.set_goal(s.center + Vector2(300, 0))
     var ev := run_ticks(s, w.end_tick - s.tick_count + 1)
     var miss := of(ev, "enemy_miss").filter(func(e): return e.attack_id == w.attack_id)
-    check(miss.size() == 1 and of(ev, "team_damage").is_empty() and s.team_hp == 300, "walking out of the volley circle dodges it")
+    check(miss.size() == 1 and of(ev, "team_damage").is_empty() and s.team_hp == s.max_hp, "walking out of the volley circle dodges it")
     for h in s.heroes:
         check(h.p.distance_to(w.center) > w.radius, "every foot left the circle")
 
@@ -214,7 +214,7 @@ func test_back_interrupt():
     var ev: Array = s.drain_events()
     check(of(ev, "interrupt").size() == 1 and m.tell == null and m.cd == s.ticks(u.cd), "back hit breaks the volley, cooldown restarts")
     ev = run_ticks(s, w.end_tick - s.tick_count + 2)
-    check(of(ev, "team_damage").is_empty() and s.team_hp == 300 and not s.team_hits.has(w.attack_id), "broken volley never lands")
+    check(of(ev, "team_damage").is_empty() and s.team_hp == s.max_hp and not s.team_hits.has(w.attack_id), "broken volley never lands")
     # A back hit on a normal shot gives the bonus but does not cancel the shot.
     var w2 := next_warn(s, m, 400)
     check(not w2.is_empty() and not w2.get("volley", false), "second shot is a normal one")
@@ -270,7 +270,7 @@ func test_flow_next_stage():
     check(f.stage_id == "pine_02" and f.sim.stage.id == "pine_02" and f.overlay == "" and f.sim.tick_count == 0 and f.runs == 3,
         "1-2 starts fresh")
     check(not f.first_clear_open("pine_01") and f.first_clear_open("pine_02"), "first clear tracked per stage")
-    check(f.hud().wave_label == "击杀 0/40" and f.hud().hp == 300, "1-2 HUD (KES-C-30: kills toward the goal; KES-C-47: 40)")
+    check(f.hud().wave_label == "击杀 0/40" and f.hud().hp == 160, "1-2 HUD (KES-C-30: kills toward the goal; KES-C-47: 40; KES-C-59: Bruno alone, 160)")
     # Pause -> retry inside 1-2 stays on 1-2.
     f.press(center(BattleFlow.rect(L.pause)), 1)
     f.press(center(BattleFlow.rect(L.panel_buttons.retry)), 1)

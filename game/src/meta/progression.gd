@@ -504,8 +504,10 @@ static func battle_mods(gear: Array, talents: Dictionary, lead_skill_id: String,
     var p: Dictionary = data.progression
     var gfx: Dictionary = p.gear_fx
     var tfx: Dictionary = p.talent_fx
-    var m := {"normal_add": 0.0, "skill_add": 0.0, "lead_add": 0.0, "lead_cd_mult": 1.0, "hp_add": 0,
-        "speed_add": 0.0, "anchor_add": 0.0, "break_sec": 0.0, "wave_heal": 0, "wave_gold": 0, "radius_add": 0.0,
+    # KES-C-59: hp_pct / wave_heal_pct (talents) are per hero; hp_add / wave_heal (gear, not
+    # yet per hero) stay flat for the team and BattleSim splits them.
+    var m := {"normal_add": 0.0, "skill_add": 0.0, "lead_add": 0.0, "lead_cd_mult": 1.0, "hp_add": 0, "hp_pct": 0.0,
+        "speed_add": 0.0, "anchor_add": 0.0, "break_sec": 0.0, "wave_heal": 0, "wave_heal_pct": 0.0, "wave_gold": 0, "radius_add": 0.0,
         "interval_mult": 1.0, "twin": false, "range_add": 0.0, "fuse": {}, "coil": {}, "gear": gear.duplicate(),
         "talents": talents.duplicate(), "start_shield": 0, "taken_mult": 1.0, "kill_blast": {}, "thorns": {},
         "moving": {}, "gear_q": {}}
@@ -514,7 +516,7 @@ static func battle_mods(gear: Array, talents: Dictionary, lead_skill_id: String,
             continue
         var r := int(talents[id])
         var fx: Dictionary = tfx[id]
-        for k in ["normal_add", "skill_add", "speed_add", "anchor_add", "break_sec", "radius_add"]:
+        for k in ["normal_add", "skill_add", "speed_add", "anchor_add", "break_sec", "radius_add", "hp_pct", "wave_heal_pct"]:
             if fx.has(k):
                 m[k] += float(fx[k]) * r
         for k in ["hp_add", "wave_heal", "wave_gold", "start_shield"]:

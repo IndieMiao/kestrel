@@ -103,7 +103,11 @@ func play(s, policy: Callable, max_ticks := 7000) -> Array:
 
 func test_stage_load():
     var s = BattleSim.new(WaveContent.load_all())
-    check(s.max_hp == 300 and s.team_hp == 300, "shared team hp 300")
+    # KES-C-59: one HP bar per hero (battle.json hero_hp); max_hp / team_hp add them up.
+    check(hero(s, "bruno").max_hp == 160 and hero(s, "penny").max_hp == 100 and hero(s, "nick").max_hp == 95,
+        "own HP: Bruno 160, Penny 100, Nick 95")
+    check(s.max_hp == 355 and s.team_hp == 355 and s.heroes.all(func(h): return h.hp == h.max_hp and not h.down),
+        "team totals 355, everyone full")
     check(s.limit_ticks == 5400, "90 s limit")
     check(s.waves.size() == 4 and s.barrels.size() == 1 and s.barrels[0].p == Vector2(300, 680), "pine_01 waves and barrel")
     var total := 0
@@ -430,10 +434,10 @@ func test_noshield_spark():
     g2.cd = NEVER
     check(of(run(s2, 400), "spark").is_empty(), "guard wave: no no-shield spark")
 
-# ---- shared HP ----
+# ---- own HP (KES-C-59) ----
 
 func test_com03():
-    # A blast circle covering all three heroes costs the shared HP once.
+    # A blast circle covering all three heroes hurts each of them once.
     var c := content()
     c.battle.units.goblin.radius = 220
     var s = bare(c)
@@ -447,7 +451,10 @@ func test_com03():
     check(w.size() == 1, "one telegraph")
     var all_in: bool = s.heroes.all(func(h): return h.p.distance_to(w[0].center) <= w[0].radius)
     check(all_in, "blast circle covers all three heroes")
-    check(of(ev, "team_damage").size() == 1 and s.team_hp == 300 - 7, "three heroes inside: HP 300 -> 293 once")
+    var td := of(ev, "team_damage")
+    check(td.size() == 3 and td.map(func(e): return e.hero) == ["bruno", "penny", "nick"] and td.all(func(e): return e.damage == 7),
+        "three heroes inside: each takes 7 once")
+    check(s.heroes.all(func(h): return h.hp == h.max_hp - 7) and s.team_hp == 355 - 21, "each hero's own bar: -7 (355 -> 334)")
     # Leaving the locked circle before it resolves takes no damage.
     # Small engage radius so no hero locks the goblin; this isolates the telegraph rule.
     var c2 := content()
@@ -463,7 +470,7 @@ func test_com03():
     check(w2.size() == 1, "goblin telegraphs at once when in reach")
     s2.set_goal(s2.center + Vector2(220, 0))
     var ev2 := run(s2, 25)
-    check(of(ev2, "team_damage").is_empty() and of(ev2, "enemy_miss").size() == 1 and s2.team_hp == 300,
+    check(of(ev2, "team_damage").is_empty() and of(ev2, "enemy_miss").size() == 1 and s2.team_hp == s2.max_hp,
         "moving out of the red circle dodges: zero damage")
 
 func test_shield_absorbs():
@@ -473,25 +480,29 @@ func test_shield_absorbs():
     add(s, "goblin", hero(s, "bruno").p + Vector2(0, -40), 99999)
     var ev := run(s, 25)
     var d := of(ev, "team_damage")
-    check(d.size() == 1 and d[0].absorbed == 5 and d[0].damage == 2 and s.team_hp == 298 and s.shield == 0,
-        "temporary shield absorbs first")
+    var b := hero(s, "bruno")
+    check(d.size() == 1 and d[0].hero == "bruno" and d[0].absorbed == 5 and d[0].damage == 2 and b.hp == 158 and b.shield == 0,
+        "temporary shield absorbs first, on the hero that was hit")
+    check(hero(s, "penny").shield == 5 and hero(s, "nick").shield == 5, "the others keep their own shield")
 
 # ---- outcome ----
 
 func test_com05():
-    # Last enemy, team HP and the clock all hit zero on the same tick: victory, one reward.
+    # Last enemy, the last standing hero and the clock all hit zero on the same tick: victory, one reward.
     var s = bare()
     s.lead_cd = NEVER
     var b := hero(s, "bruno")
     var g := add(s, "goblin", b.p + Vector2(0, -40), 1)
     s.tick_count = s.limit_ticks - 1
-    s.team_hp = 7
+    for h in s.heroes:
+        h.hp = 7
     g.tell = {"attack_id": "last", "shape": "circle", "start_tick": 0, "end_tick": s.limit_ticks, "damage": 7,
-        "center": b.p, "radius": 55.0}
+        "center": b.p, "radius": 400.0}
     b.windup = 1
     b.windup_target = g.id
     var ev := run(s, 1)
-    check(s.team_hp == 0 and of(ev, "team_damage").size() == 1, "team HP reached zero that tick")
+    check(s.team_hp == 0 and of(ev, "team_damage").size() == 3 and of(ev, "hero_down").size() == 3,
+        "every hero fell that tick")
     check(of(ev, "kill").size() == 1 and s.tick_count == s.limit_ticks, "last enemy died as the clock ran out")
     check(s.outcome == "victory" and s.end_reason == "clear", "same-tick finish is a victory")
     var r1: Dictionary = s.result()
@@ -528,16 +539,19 @@ func test_wave_choice():
             if e.type == "attack_start" and e.hero == "bruno":
                 cds.append(b.cd)
     check(cds.size() > 0 and cds.all(func(v): return v == s_r.ticks(0.55 * 0.85)), "rush: attack interval x0.85 (33 -> 28 ticks)")
-    # Regroup: heal 25% of max HP (capped) plus 25 temporary shield.
+    # Regroup: every hero heals 25% of its own max HP (capped) and gets 25 temporary shield.
     var s2 = BattleSim.new(WaveContent.load_all())
     play_until(s2, func(x): return x.choice_pending, 4000)
-    s2.team_hp = 100
-    check(s2.choose("regroup") and s2.team_hp == 175 and s2.shield == 25, "regroup: +75 HP and 25 shield")
+    for h in s2.heroes:
+        h.hp = 40
+    check(s2.choose("regroup") and [hero(s2, "bruno").hp, hero(s2, "penny").hp, hero(s2, "nick").hp] == [80, 65, 64]
+        and s2.heroes.all(func(h): return h.shield == 25), "regroup: +25% of each hero's max (40, 25, 24) and 25 shield each")
     var s3 = BattleSim.new(WaveContent.load_all())
     play_until(s3, func(x): return x.choice_pending, 4000)
-    s3.team_hp = 290
+    for h in s3.heroes:
+        h.hp = h.max_hp - 10
     s3.choose("regroup")
-    check(s3.team_hp == 300, "regroup heal capped at max HP")
+    check(s3.heroes.all(func(h): return h.hp == h.max_hp), "regroup heal capped at each max HP")
 
 func play_until(s, cond: Callable, max_ticks: int) -> Array:
     var out: Array = []

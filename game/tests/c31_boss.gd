@@ -113,17 +113,25 @@ func wait_warn(s, sid: String, limit := 600) -> Dictionary:
                 return e
     return {}
 
-# Steps until attack_id resolves; returns "team_damage", "enemy_miss" or "".
+# Steps until attack_id resolves; returns "team_damage", "enemy_miss" or "". KES-C-59:
+# resolved_hits counts the heroes it hurt (one team_damage each, all on that tick).
+var resolved_hits := 0
+
 func resolve(s, attack_id: String, dodge: bool, limit := 400) -> String:
+    resolved_hits = 0
     for i in range(limit):
         if dodge:
             var ws := BossFinger.threats(s, 0)
             if not ws.is_empty():
                 s.set_goal(BossFinger.escape(s, ws))
         s.step()
+        var got := ""
         for e in s.drain_events():
             if e.get("attack_id", "") == attack_id and e.type in ["team_damage", "enemy_miss"]:
-                return e.type
+                got = e.type
+                resolved_hits += 1 if e.type == "team_damage" else 0
+        if got != "":
+            return got
     return ""
 
 func test_skill(sid: String):
@@ -145,7 +153,12 @@ func test_skill(sid: String):
         if dodge:
             check(got == "enemy_miss" and hp_left == s.max_hp, "%s: walking out dodges it (%s)" % [sid, got])
         else:
-            check(got == "team_damage" and hp_left == s.max_hp - int(w.damage), "%s: standing still takes %d (%s)" % [sid, int(w.damage), got])
+            # KES-C-59: every hero inside takes it once (a summon circle sits under each hero;
+            # a barrage spares whoever happens to stand in a safe circle).
+            var want := {"slam": -1, "summon": s.heroes.size(), "barrage": -1, "sweep": -1}
+            check(got == "team_damage" and hp_left == s.max_hp - int(w.damage) * resolved_hits
+                and (want[sid] < 0 or resolved_hits == want[sid]),
+                "%s: standing still takes %d on each of %d heroes (%s)" % [sid, int(w.damage), resolved_hits, got])
         check(boss_of(s).p == at and at == s.boss_path[0], "%s: the boss stands on its spot while the warning is up" % sid)
 
 func test_summon_minions():

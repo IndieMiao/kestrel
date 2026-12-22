@@ -248,14 +248,27 @@ func test_bruno_guard_shield():
     var b := add(s, "goblin", a.p + Vector2(100, 0))
     var ev := run(s, 1)
     var gs := of(ev, "guard_shield")
-    check(gs.size() == 1 and gs[0].amount == 18 and s.shield == 18, "arc hit two enemies: 18 team shield")
-    check(s.timed_shields.size() == 1 and s.timed_shields[0].end_tick == 1 + s.ticks(3.0), "shield lasts 3 s")
+    var br := hero(s, "bruno")
+    # KES-C-59: the two living heroes with the lowest HP ratio get 14 each (here both).
+    check(gs.size() == 1 and gs[0].amount == 14 and n.shield == 14 and br.shield == 14 and s.shield == 28,
+        "arc hit two enemies: 14 shield on each of the two heroes")
+    check(n.timed.size() == 1 and n.timed[0].end_tick == 1 + s.ticks(3.0), "shield lasts 3 s")
     ev = run(s, s.ticks(3.0))
     check(not of(ev, "shield_end").is_empty() and s.shield == 0, "shield expires after 3 s")
     ev = run(s, s.ticks(4.0) - s.ticks(3.0))
     check(not of(ev, "skill").is_empty() and of(ev, "guard_shield").is_empty(), "second cast within 6 s: no shield (cd)")
     ev = run(s, s.ticks(4.0))
     check(of(ev, "guard_shield").size() == 1, "after the 6 s cooldown the next cast shields again")
+    # Three heroes: only the two with the lowest HP ratio.
+    var s4 = bare(team("nick", "bruno", "penny"), c)
+    no_normals(s4)
+    hero(s4, "penny").hp = 50
+    hero(s4, "bruno").hp = 120
+    add(s4, "goblin", s4.center + Vector2(0, -130))
+    add(s4, "goblin", s4.center + Vector2(100, -130))
+    var gs4 := of(run(s4, 1), "guard_shield")
+    check(gs4.size() == 1 and gs4[0].heroes == ["penny", "bruno"] and hero(s4, "nick").shield == 0,
+        "three heroes: the two lowest HP ratios (Penny 50%, Bruno 75%) get the shield, Nick not")
     # A single-target cast gives nothing.
     var s2 = bare(team("nick", "bruno", null))
     no_normals(s2)
@@ -263,11 +276,12 @@ func test_bruno_guard_shield():
     check(of(run(s2, 2), "guard_shield").is_empty(), "one enemy hit: no shield")
     # Expiring shield is spent before the non-expiring (regroup) part.
     var s3 = bare(team("nick", "bruno", null))
+    var n3 := hero(s3, "nick")
     s3.shield = 10
-    s3.add_shield(18, 60)
+    s3.add_shield(n3, 18, 60)
     var m := add(s3, "goblin", s3.center)
-    s3._team_damage(m, {"attack_id": "x", "damage": 20}, true)
-    check(s3.shield == 8 and s3.timed_shields.is_empty(), "20 damage: 18 timed then 2 of the rest")
+    s3._strike(m, {"attack_id": "x", "damage": 20}, [n3])
+    check(n3.shield == 8 and n3.timed.is_empty() and n3.hp == n3.max_hp, "20 damage: 18 timed then 2 of the rest")
 
 func test_wing_pair_break():
     var s = bare(team("bruno", "penny", "nick"))

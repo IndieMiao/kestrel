@@ -649,10 +649,10 @@ func stage_label(id := "") -> String:
             return text("stage_label") % [k + 1, str(stages[k].name)]
     return id
 
-# Labels of the three stage stars: HP from progression.json stage_stars, time from the stage (sim.star_time).
+# Labels of the three stage stars: nobody down (KES-C-59; the key stays "hp"), time from the
+# stage (sim.star_time).
 func star_labels() -> Dictionary:
-    var c: Dictionary = data.progression.stage_stars
-    return {"clear": text("star_clear"), "hp": text("star_hp") % roundi(float(c.hp_ratio) * 100),
+    return {"clear": text("star_clear"), "hp": text("star_hp"),
         "time": text("star_time") % roundi(sim.star_time())}
 
 # One node per stage_order entry: best stars this session, unlocked, cleared, button rect.
@@ -1069,9 +1069,12 @@ func avatars() -> Array:
                 "locked": not trial and not roster.slot_open(i)})
             continue
         var id: String = h.stats.id
+        # KES-C-59: the hero's own HP and shield, down, and the revive count still open.
         var a := {"hero": id, "index": i, "role": "lead" if i == 0 else "assist",
             "progress": 1.0, "ready": true, "pips": -1, "pips_max": 0, "returning": h.returning,
-            "loan": trial or roster.status(id) not in ["owned", ""], "empty": false}
+            "loan": trial or roster.status(id) not in ["owned", ""], "empty": false,
+            "hp": int(h.hp), "max_hp": int(h.max_hp), "shield": int(h.shield), "down": bool(h.down),
+            "revivable": sim.can_revive(h)}
         if i == 0:
             var full: int = sim.lead_cd_full()
             a.progress = 1.0 - float(sim.lead_cd) / full
@@ -1374,6 +1377,15 @@ func equipped_slots() -> Array:
             "name": (Progression.item_name(data, id, q) if q >= 0 else table[id].name) if table.has(id) else text("slot_empty")})
     return out
 
+# KES-C-59: the current team's max HP added up (each hero's own, with these modifiers).
+func team_max_hp(m: Dictionary) -> int:
+    var ids: Array = TeamRules.slots(roster.team).filter(func(x): return x != null).map(func(x): return str(x))
+    var n := 0
+    var hp: Dictionary = BattleSim.hero_max_hp(data, ids, m)
+    for id in hp:
+        n += int(hp[id])
+    return n
+
 func grow_model() -> Dictionary:
     var p: Dictionary = data.progression
     var lv := Progression.level(profile)
@@ -1431,7 +1443,7 @@ func grow_model() -> Dictionary:
     var maxed := lv >= int(p.max_level)
     return {
         "info": text("grow_info") % [lv, xp_total(), int(p.xp_per_level), coins(), scrap()],
-        "stats": text("grow_stats") % [int(sim.bcfg.team_hp) + int(m.hp_add), roundi(float(m.normal_add) * 100),
+        "stats": text("grow_stats") % [team_max_hp(m), roundi(float(m.normal_add) * 100),
             roundi(float(m.skill_add) * 100), roundi(float(m.speed_add) * 100), roundi(float(data.follow.radius) + float(m.radius_add)), level_coef],
         "mods": m, "level": lv, "level_text": text("grow_level_max") if maxed else text("grow_level_up") % int(p.xp_per_level),
         # KES-C-39: the level's coin price on a second line ("" when free or maxed).

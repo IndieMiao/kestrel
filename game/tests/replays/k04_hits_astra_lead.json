@@ -5,7 +5,7 @@
   "team": {"aids":["nick","bruno"],"lead":"astra"},
   "choice": "regroup",
   "ticks": 997,
-  "result": {"gold":164,"hp":300,"kills":27,"outcome":"victory","reason":"clear","ticks":997},
+  "result": {"gold":164,"hp":370,"kills":27,"outcome":"victory","reason":"clear","ticks":997},
   "commands": [
     {"op":"release","tick":0},
     {"op":"goal","p":[300,740],"tick":1},

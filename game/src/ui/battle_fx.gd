@@ -62,9 +62,11 @@ func consume(sim, events: Array):
                 items.append({"kind": "chain", "t0": t, "dur": ticks(fx.spark_sec), "pos": e.points[-1],
                     "points": e.points, "tag": e.tag})
             "guard_shield":
-                items.append({"kind": "shield", "t0": t, "dur": ticks(fx.team_hit_sec), "pos": sim.center})
-                items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec), "pos": sim.center + Vector2(0, -40),
-                    "text": "+%d 盾" % int(e.amount), "color": "bfe6ff"})
+                # KES-C-59: on each hero that got the shield.
+                for p in e.get("pos", [sim.center]):
+                    items.append({"kind": "shield", "t0": t, "dur": ticks(fx.team_hit_sec), "pos": p})
+                    items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec), "pos": p + Vector2(0, -40),
+                        "text": "+%d 盾" % int(e.amount), "color": "bfe6ff"})
             "blast":
                 items.append({"kind": "blast", "t0": t, "dur": ticks(fx.blast_sec), "pos": e.pos,
                     "radius": float(e.radius), "blast": e.kind})
@@ -74,9 +76,17 @@ func consume(sim, events: Array):
                         "text": "+%d" % int(sim.data.progression.kill_gold)})
                 flash.erase(e.target)
             "team_damage":
+                # KES-C-59: the number rises from the hero that was hit.
                 team_hit_tick = t
-                items.append({"kind": "team_hit", "t0": t, "dur": ticks(fx.team_hit_sec), "pos": sim.center,
+                items.append({"kind": "team_hit", "t0": t, "dur": ticks(fx.team_hit_sec), "pos": e.get("pos", sim.center),
                     "text": "-%d" % int(e.damage) if int(e.damage) > 0 else "盾 -%d" % int(e.absorbed)})
+            "hero_down":
+                items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec) * 2, "pos": e.pos + Vector2(0, -50),
+                    "text": "倒下", "color": "ff8a7a"})
+            "hero_revive":
+                items.append({"kind": "shield", "t0": t, "dur": ticks(fx.team_hit_sec), "pos": e.pos})
+                items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec) * 2, "pos": e.pos + Vector2(0, -50),
+                    "text": "扶起", "color": "f2c84b"})
             "thorns":
                 # KES-C-34 thorns capstone: the hit goes back from the nearest hero to the attacker.
                 items.append({"kind": "spark", "t0": t, "dur": ticks(fx.spark_sec), "from": e.from, "pos": e.pos})

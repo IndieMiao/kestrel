@@ -1,6 +1,8 @@
 {
- "schema":1,"team_hp":300,"team_hp_by_heroes":[300,300,300],"leader_cd":4.0,"rally_after_sec":1.4,"guard_time":3.0,"guard_factor":0.30,"broken_multiplier":1.15,
+ "schema":1,"leader_cd":4.0,"rally_after_sec":1.4,"guard_time":3.0,"guard_factor":0.30,"broken_multiplier":1.15,
  "guard_front_deg":120,"guard_face_lock":1.2,
+ "hero_hp":{"bruno":160,"astra":115,"penny":100,"nick":95},
+ "revive":{"on":true,"sec":2.0,"ratio":0.3,"per_hero":1,"radius":70},
  "next_wave_min_gap":4.0,"spawn_safe_dist":100,"spawn_safe_sec":0.8,
  "spawn_order":["guard","goblin","archer","runner","ogre"],
  "wave_choice":{"after_wave":2,"options":{"rush":{"attack_interval":0.85},"regroup":{"heal_ratio":0.25,"shield":25,"shield_sec":0}}},
@@ -13,7 +15,7 @@
   "runner":{"hp":25,"speed":165,"hit":8,"reach":42,"cd":2.3,"tell":0.3,"shape":"line","length":190,"width":60,"charge_speed":760},
   "ogre":{"hp":620,"speed":45,"hit":54,"reach":245,"cd":4.2,"tell":1.25,"shape":"circle","radius":135,
    "trial":{"first":2,"every":3,"sec":5.0,"taken":0.30,"rivets":[[180,360],[540,360]],"rivet_radius":70,"rivet_hold":0.3,
-    "stun_sec":3.0,"stun_taken":1.5,"fail_tell":0.5,"fail_hit":45},
+    "stun_sec":3.0,"stun_taken":1.5,"fail_tell":0.5,"fail_hit":27},
    "aftershock":{"below":0.5,"tell":0.65,"ratio":0.5}}
  },
  "boss_kits":{
@@ -56,8 +58,8 @@
    "field":{"initial":8,"cap":8,"respawn_sec":0.4,"order":["goblin","archer","guard","goblin","runner","archer","guard"],"milestones":[13,26,40],"scale":{"hp":0.55,"hit":1.5}}},
   {"id":"pine_03","name":"攻陷松林要塞","limit":110,"reward":"coil","barrels":[[160,420],[555,535]],"goal":{"boss":"ogre"},"star_time":85,
    "pay":{"win":80,"xp":30},
-   "field":{"initial":8,"cap":10,"respawn_sec":0.6,"order":["goblin","guard","archer","goblin","runner"],"milestones":[10,20,30],"scale":{"hit":2.3},
-    "boss":{"unit":"ogre","pos":[360,670],"path":[[360,670],[230,780],[490,780]],"hp":2600,"hit":2.2,"kit":"pine_ogre"}}},
+   "field":{"initial":8,"cap":10,"respawn_sec":0.6,"order":["goblin","guard","archer","goblin","runner"],"milestones":[10,20,30],"scale":{"hit":2.6},
+    "boss":{"unit":"ogre","pos":[360,670],"path":[[360,670],[230,780],[490,780]],"hp":2600,"hit":1.0,"kit":"pine_ogre"}}},
   {"id":"pine_04","name":"夜袭伐木场","limit":80,"reward":"","barrels":[[200,520],[520,640],[360,900]],"goal":{"kills":55},"star_time":58,
    "pay":{"wave":20,"win":90,"xp":30},
    "field":{"initial":9,"cap":9,"respawn_sec":0.4,"order":["guard","archer","goblin","runner","archer","guard","goblin","runner"],
@@ -66,6 +68,6 @@
    "pay":{"wave":20,"win":120,"xp":45},
    "field":{"initial":9,"cap":11,"respawn_sec":0.5,"order":["guard","archer","runner","goblin","archer","guard"],"milestones":[10,20,30],
     "scale":{"hp":1.3,"hit":1.1},
-    "boss":{"unit":"ogre","pos":[360,660],"path":[[360,660],[210,750],[360,830],[510,750]],"hp":3600,"kit":"pine_ogre_ii"}}}
+    "boss":{"unit":"ogre","pos":[360,660],"path":[[360,660],[210,750],[360,830],[510,750]],"hp":3600,"hit":0.8,"kit":"pine_ogre_ii"}}}
  ]
 }

@@ -4,8 +4,10 @@ extends RefCounted
 # synthetic finger there): break boss rivets during a trial (K05b), dodge red telegraphs,
 # light the barrel under a crowd, approach guards from behind, otherwise walk at the
 # nearest enemy. Returns a ground goal, or null to lift the finger. Against a boss kit
-# (KES-C-31) it uses tests/lib/boss_finger.gd.
+# (KES-C-31) it uses tests/lib/boss_finger.gd. KES-C-59: only living heroes dodge; with
+# nothing to dodge it revives a downed hero first.
 const BossFinger = preload("res://tests/lib/boss_finger.gd")
+const Finger = preload("res://tests/lib/scripted_finger.gd")
 
 static func pick(s):
     if not s.kit.is_empty():
@@ -22,7 +24,7 @@ static func pick(s):
             return goal
     var push := Vector2.ZERO
     for w in s.warnings():
-        for h in s.heroes:
+        for h in s.living():
             if w.shape == "circle" and h.p.distance_to(w.center) <= w.radius + 20:
                 push += (h.p - w.center).normalized() if h.p != w.center else Vector2.DOWN
             elif w.shape == "line":
@@ -31,6 +33,9 @@ static func pick(s):
                     push += (h.p - q).normalized() if h.p != q else Vector2(-w.dir.y, w.dir.x)
     if push != Vector2.ZERO:
         return s.center + push.normalized() * 150
+    var down = Finger.fallen(s)
+    if down != null:
+        return s.revive_spot(down)
     if s.mobs.is_empty():
         return null
     for b in s.barrels:

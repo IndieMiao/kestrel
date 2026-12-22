@@ -3,7 +3,7 @@
  "skills":{
   "bruno_boomerang":{"hero":"bruno","slot":"lead","name":"回旋盾","kind":"boomerang","tags":["break"],"target":"nearest_guard","range":245,"out_sec":0.3,"back_sec":0.3,"damage_out":28,"damage_back":28,"half_width":22,"back_ignores_front":true,"back_breaks":true,
    "twin":{"gear":"twin","offset":36,"half_width":16,"ratio":0.75}},
-  "bruno_guard":{"hero":"bruno","slot":"assist","name":"盾护","kind":"guard_shield","listen":"lead_skill_targets","targets":2,"shield":18,"shield_sec":3.0,"cd":6.0},
+  "bruno_guard":{"hero":"bruno","slot":"assist","name":"盾护","kind":"guard_shield","listen":"lead_skill_targets","targets":2,"shield":14,"count":2,"shield_sec":3.0,"cd":6.0},
   "penny_bounce_bomb":{"hero":"penny","slot":"lead","name":"弹跳炸弹","kind":"bounce_bomb","tags":["blast"],"tag":"bounce_bomb","target":"densest","count_radius":105,"fuse":0.35,"radius":105,"damage":48},
   "penny_stick_bomb":{"hero":"penny","slot":"assist","name":"挂弹","kind":"stick_bomb","listen":"lead_normal_hit","hits":3,"fuse":0.5,"radius":90,"damage":22,"cd":3.0},
   "nick_arc":{"hero":"nick","slot":"lead","name":"弧光","kind":"chain","tags":["jump"],"tag":"arc","target":"nearest","damage":42,"jumps":2,"jump_range":150,"decay":0.2},

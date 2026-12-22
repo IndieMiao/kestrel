@@ -241,9 +241,9 @@ func test_quality_in_battle():
     for q in range(5):
         var s = BattleSim.new(data, "pine_01", {"gear": ["plate"], "gear_q": {"plate": q}})
         hp.append(int(s.max_hp))
-        check(int(s.max_hp) == 300 + roundi(60 * float(data.progression.quality_mult[q])), "重甲·%s: %d HP" % [Progression.quality_name(data, q), s.max_hp])
+        check(int(s.max_hp) == 355 + roundi(60 * float(data.progression.quality_mult[q])), "重甲·%s: %d HP" % [Progression.quality_name(data, q), s.max_hp])
         check((int(s.mods.wave_heal) > 0) == (q >= 3), "重甲·%s: extra wave heal %d" % [Progression.quality_name(data, q), s.mods.wave_heal])
-    check(hp == [360, 384, 408, 438, 480], "重甲 white..gold HP %s" % [hp])
+    check(hp == [415, 439, 463, 493, 535], "重甲 white..gold HP %s (KES-C-59: 355 + the plate split over three)" % [hp])
     # 锋刃: Bruno's normal attack grows with quality; purple also attacks faster.
     var hits: Array = []
     for q in range(5):
@@ -475,7 +475,7 @@ func test_migration_v3():
     var f = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     check(f.save_notice == "" and f.profile.schema == 6 and f.profile.rev == 13 and f.scrap() == 37, "the game opens the old file (rev 13, 37 scrap)")
     check(FileAccess.get_file_as_string(dir.path_join("profile.schema3")) == raw, "original schema 3 file kept once")
-    check(f.sim.opts.gear == ["edge", "plate", "twin"] and f.sim.max_hp == 360, "first battle carries the old loadout")
+    check(f.sim.opts.gear == ["edge", "plate", "twin"] and f.sim.max_hp == 415, "first battle carries the old loadout")
     f.quit()
     f.open_grow()
     var gm: Dictionary = f.grow_model()

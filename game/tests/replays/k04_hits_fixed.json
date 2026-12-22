@@ -5,7 +5,7 @@
   "team": {"aids":["penny","nick"],"lead":"bruno"},
   "choice": "regroup",
   "ticks": 1087,
-  "result": {"gold":164,"hp":300,"kills":27,"outcome":"victory","reason":"clear","ticks":1087},
+  "result": {"gold":164,"hp":355,"kills":27,"outcome":"victory","reason":"clear","ticks":1087},
   "commands": [
     {"op":"release","tick":0},
     {"op":"goal","p":[300,740],"tick":1},

@@ -21,14 +21,16 @@ func _initialize():
     var active := play("active", active_policy)
     # Same finger without the "下一波" button, to separate movement from wave calls.
     var no_call := play("active_no_call", func(x): active_policy(x, false))
-    check([no_call.ticks, no_call.hp, no_call.gold, no_call.xp] == [3300, 300, 164, 20], "1-1 no-call run unchanged (55.00s 300/300)")
+    check([no_call.ticks, no_call.hp, no_call.gold, no_call.xp] == [3300, 355, 164, 20], "1-1 no-call run unchanged (55.00s 355/355)")
     # Same build and input -> same result.
     check(play("still", func(_s): pass, false) == still, "still run is deterministic")
     check(play("active", active_policy, false) == active, "active run is deterministic")
     check(still.outcome != "" and active.outcome != "", "both runs reach an outcome")
     # K05a regression lock: 1-2 work must not move the recorded 1-1 numbers (K03a/K03b).
-    check([still.ticks, still.hp, still.gold, still.xp] == [3976, 266, 164, 20], "1-1 still run unchanged (66.27s 266/300)")
-    check([active.ticks, active.hp, active.gold, active.xp] == [1182, 284, 164, 20], "1-1 active run unchanged (19.70s 284/300)")
+    # KES-C-59: time, gold and XP as before; HP is now the three heroes' own bars added up
+    # (355), and a circle over two heroes hurts both (still: 34 of 300 before, 34 + 15 now).
+    check([still.ticks, still.hp, still.gold, still.xp] == [3976, 321, 164, 20], "1-1 still run unchanged (66.27s 321/355)")
+    check([active.ticks, active.hp, active.gold, active.xp] == [1182, 346, 164, 20], "1-1 active run unchanged (19.70s 346/355)")
     print("K03_RUNS failures=", failures)
     quit(1 if failures else 0)
 

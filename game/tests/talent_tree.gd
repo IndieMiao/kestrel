@@ -291,7 +291,7 @@ func test_screen():
     f.back()
     f.back()
     f.retry()
-    check(f.sim.max_hp == 330 and f.sim.mods.talents == {"vigor": 1}, "the next battle has 强健 lit")
+    check(f.sim.max_hp == 176 and f.sim.mods.talents == {"vigor": 1}, "the next battle has 强健 lit (KES-C-59: Bruno alone, 160 +10%)")
 
 # ---- AC2: each node in a real battle ----
 
@@ -319,22 +319,28 @@ func test_node_effects():
     s = BattleSim.new(data, "pine_01", t.call("focus"))
     check(s.lead_cd_full() == s.ticks(float(data.battle.leader_cd) * 0.88 * s.pace_of("lead_cd")), "凝神: lead cooldown x0.88")
     s = BattleSim.new(data, "pine_01", t.call("vigor"))
-    check(s.max_hp == 330 and s.team_hp == 330, "强健: 330 HP")
+    # KES-C-59: HP talents are a share of each hero's own bar (160 / 100 / 95).
+    check([hero(s, "bruno").max_hp, hero(s, "penny").max_hp, hero(s, "nick").max_hp] == [176, 110, 105] and s.team_hp == 391,
+        "强健: each hero +10% (176 / 110 / 105)")
     s = BattleSim.new(data, "pine_01", {"talents": {"vigor": 1, "hardy": 1}})
-    check(s.max_hp == 375, "强健 + 坚韧: 375 HP")
+    check([hero(s, "bruno").max_hp, hero(s, "penny").max_hp, hero(s, "nick").max_hp] == [200, 125, 119], "强健 + 坚韧: each hero +25%")
     s = BattleSim.new(content(), "pine_01", t.call("rescue"))
-    s.team_hp = 200
+    for h in s.heroes:
+        h.hp = 50
     var heals := kill_waves(s)
-    check(heals.size() == s.waves.size() - 1 and heals.all(func(e): return e.amount == 12), "救援: +12 after every wave but the last")
+    check(heals.size() == s.waves.size() - 1 and heals.all(func(e): return e.amount == 10 + 6 + 6),
+        "救援: 6% of each hero's max (10 + 6 + 6) after every wave but the last")
     s = bare(t.call("bulwark"))
-    check(s.shield == 30, "坚盾: 30 shield at the start")
+    check(s.heroes.all(func(h): return h.shield == 12), "坚盾: 12 shield on each hero at the start")
     var g := add(s, "goblin", s.center + Vector2(0, -60))
-    s._team_damage(g, {"attack_id": "a1", "damage": 20}, true)
-    check(s.shield == 10 and s.team_hp == 300, "坚盾 soaks the first 20")
+    var br := hero(s, "bruno")
+    s._strike(g, {"attack_id": "a1", "damage": 20}, [br])
+    check(br.shield == 0 and br.hp == 160 - 8 and hero(s, "penny").shield == 12, "坚盾 soaks the first 12 of the hero hit")
     s = bare(t.call("tough"))
     g = add(s, "goblin", s.center + Vector2(0, -60))
-    s._team_damage(g, {"attack_id": "a1", "damage": 20}, true)
-    check(s.team_hp == 300 - 18, "硬朗: 20 -> 18")
+    br = hero(s, "bruno")
+    s._strike(g, {"attack_id": "a1", "damage": 20}, [br])
+    check(br.hp == 160 - 18, "硬朗: 20 -> 18")
     s = BattleSim.new(data, "pine_01", t.call("march"))
     check(is_equal_approx(float(hero(s, "penny").stats.speed), 370 * 1.08), "行军: Penny speed x1.08")
     s = BattleSim.new(data, "pine_01", t.call("scout"))
@@ -386,18 +392,24 @@ func test_capstones():
     # 反震: the attacker takes 3x the hit, applied with the tick's hits, once per attack.
     var s = bare({"talents": {"thorns": 1}})
     var g := add(s, "goblin", s.center + Vector2(0, -60))
-    s._team_damage(g, {"attack_id": "t1", "damage": 10}, true)
-    s._team_damage(g, {"attack_id": "t1", "damage": 10}, true)
+    var br := hero(s, "bruno")
+    s._strike(g, {"attack_id": "t1", "damage": 10}, [br])
+    s._strike(g, {"attack_id": "t1", "damage": 10}, [br])
     var ev := steps(s, 1)
     var back := of(ev, "damage", "tag", "thorns")
-    check(s.team_hp == 290 and back.size() == 1 and back[0].amount == 30 and back[0].target == g.id and of(ev, "thorns").size() == 1,
+    check(br.hp == 150 and back.size() == 1 and back[0].amount == 30 and back[0].target == g.id and of(ev, "thorns").size() == 1,
         "反震: hit 10, the goblin takes 30 once")
+    # KES-C-59: one attack on two heroes: each hero hit sends its own 3x back.
+    g.hp = 99999.0
+    s._strike(g, {"attack_id": "t4", "damage": 10}, [br, hero(s, "penny")])
+    check(of(steps(s, 1), "damage", "tag", "thorns").size() == 2, "反震: two heroes hit, two hits back")
     s = bare({"talents": {"thorns": 1, "tough": 1}})
     g = add(s, "goblin", s.center + Vector2(0, -60))
-    s._team_damage(g, {"attack_id": "t2", "damage": 10}, false)
-    s._team_damage(g, {"attack_id": "t3", "damage": 20}, true)
+    br = hero(s, "bruno")
+    s._resolve(g, {"attack_id": "t2", "damage": 10}, [])
+    s._strike(g, {"attack_id": "t3", "damage": 20}, [br])
     back = of(steps(s, 1), "damage", "tag", "thorns")
-    check(back.size() == 1 and back[0].amount == 54 and s.team_hp == 282, "反震 after 硬朗: 18 taken, 54 back; a dodged attack sends nothing")
+    check(back.size() == 1 and back[0].amount == 54 and br.hp == 160 - 18, "反震 after 硬朗: 18 taken, 54 back; a dodged attack sends nothing")
     # 游击: attack interval x0.7 while the rally point travels, x1.2 while it stands.
     for on in [false, true]:
         s = bare({"talents": {"skirmish": 1}} if on else {})

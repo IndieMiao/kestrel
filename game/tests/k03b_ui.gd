@@ -97,7 +97,10 @@ func test_hud_initial():
     var h: Dictionary = f.hud()
     check(f.overlay == "" and f.sim.stage.id == "pine_01", "flow opens 1-1 without a menu")
     check(h.wave_label == "第 1/4 波" and h.waves == ["pending", "pending", "pending", "pending"], "wave progress at start")
-    check(h.timer == "1:30" and h.hp == 300 and h.max_hp == 300 and h.shield == 0, "timer and shared hp at start")
+    check(h.timer == "1:30" and h.hp == 355 and h.max_hp == 355 and h.shield == 0, "timer and team HP (KES-C-59: 160 + 100 + 95) at start")
+    var av: Array = h.avatars
+    check(av.map(func(a): return [a.hero, a.hp, a.max_hp, a.down]) == [["penny", 100, 100, false], ["bruno", 160, 160, false],
+        ["nick", 95, 95, false]], "avatars carry each hero's own HP (KES-C-59)")
     check(h.avatars.map(func(a): return a.hero) == ["penny", "bruno", "nick"], "avatars: left assist, lead, right assist")
     check(h.avatars[1].role == "lead" and h.avatars[1].ready and h.avatars[1].progress == 1.0, "lead skill ready at start")
     check(not h.next_wave, "no next wave button at start")
@@ -230,7 +233,7 @@ func test_confirm_retry():
     f.press(center(f.ui.layout.panel_buttons.retry), 0)
     check(f.overlay == "confirm" and f.confirm_action == "retry", "retry asks first")
     check(f.press(center(f.ui.layout.confirm_buttons.yes), 0) == "retry", "confirm retry")
-    check(f.overlay == "" and f.sim.tick_count == 0 and f.sim.team_hp == 300 and f.runs == 2 and not f.sim.paused, "fresh 1-1")
+    check(f.overlay == "" and f.sim.tick_count == 0 and f.sim.team_hp == 355 and f.runs == 2 and not f.sim.paused, "fresh 1-1")
     check(f.team_damage_by_unit.is_empty() and f.result_model().is_empty(), "run stats reset")
 
 func test_defeat_hints():
