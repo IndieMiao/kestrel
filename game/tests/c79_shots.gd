@@ -28,6 +28,7 @@ extends SceneTree
 #   codex           图鉴 (KES-C-71 content)
 #   home_full       据点 with three heroes (5★ lead, a trial hero, gold gear) and the 编队 dot
 #   hero_full       英雄 for the lead with spare copies in every quality
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
 const Slots = preload("res://tests/lib/slots.gd")
@@ -40,6 +41,7 @@ var dry := false
 var levelup_shot := false
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (tests/c80_unlocks.gd checks the opening)
     run.call_deferred()
 
 func check(ok: bool, what: String):

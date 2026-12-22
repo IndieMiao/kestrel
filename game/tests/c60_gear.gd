@@ -17,6 +17,7 @@ extends SceneTree
 #    SIGKILLed while it opens old files (c60_writer.gd) always open as the old or the migrated
 #    profile, never lost.
 #   godot --headless --path game --script res://tests/c60_gear.gd
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
@@ -38,6 +39,7 @@ func check(ok: bool, what: String):
         printerr("FAIL ", what)
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (tests/c80_unlocks.gd checks the opening)
     run.call_deferred()
 
 func run():

@@ -11,6 +11,7 @@ extends SceneTree
 # Scripted fingers do not stand for a real hand (docs/plans/C-39.md). Prints C39_* lines
 # for that file.
 #   godot --headless --path game --script res://tests/c39_balance.gd
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const Progression = preload("res://src/meta/progression.gd")
@@ -34,6 +35,7 @@ func check(ok: bool, what: String):
         printerr("FAIL ", what)
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (tests/c80_unlocks.gd checks the opening)
     data = Content.load_all()
     test_data()
     test_flow()

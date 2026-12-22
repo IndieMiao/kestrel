@@ -15,6 +15,7 @@ extends SceneTree
 #    interrupted); the redo banner shows once; a commit stopped at each step, or a real child
 #    process SIGKILLed while it keeps lighting and resetting (talent_writer.gd), opens whole.
 #   godot --headless --path game --script res://tests/talent_tree.gd
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
@@ -50,6 +51,7 @@ func check(ok: bool, what: String):
         printerr("FAIL ", what)
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (tests/c80_unlocks.gd checks the opening)
     run.call_deferred()
 
 func run():
@@ -725,7 +727,7 @@ func test_migration():
     var old := {"strike": 1, "cast": 1, "sunder": 1, "haste": 1, "focus": 1, "vigor": 1}
     var m := Profile.migrate(v7_body(old, 3), data, "p-new")
     var b: Dictionary = m.body
-    check(m.ok and m.from == 7 and b.schema == Profile.SCHEMA and b.schema == 9, "7 -> 8 -> 9 (KES-C-71 bestiary after the tree)")
+    check(m.ok and m.from == 7 and b.schema == Profile.SCHEMA and b.schema == 10 and b.intros == [], "7 -> 8 -> 9 -> 10 (KES-C-80: 8 -> 9 adds no intros; KES-C-71 bestiary after)")
     check(b.talents.is_empty() and b.talents_v7 == old and b.talent_refund == 3 and b.talent_free_reset == 1 and b.talent_notice == 8,
         "nothing lit, the old table kept aside, 8 points shown back, one free reset")
     check(Progression.points_free(b, data) == 11 and Progression.points_spent(b, data) == 0, "1 + 7 + 3 = 11 points free (the design's example)")
@@ -747,7 +749,7 @@ func test_migration():
         "gear": {"owned": ["twin"], "equipped": {"weapon": "", "armor": "", "badge": "twin"}}, "talents": {"strike": 3, "purse": 2},
         "stages": {"pine_01": {"stars": {"clear": true, "hp": false, "time": false}, "first": true}}, "settled": ["run-1"], "ledger": [], "ops": []}
     var c3: Dictionary = Profile.migrate(v3, data, "p").body
-    check(c3.schema == 9 and c3.talent_refund == 5 and c3.talents.is_empty() and c3.talents_v3 == {"strike": 3, "purse": 2}
+    check(c3.schema == Profile.SCHEMA and c3.talent_refund == 5 and c3.talents.is_empty() and c3.talents_v3 == {"strike": 3, "purse": 2}
         and c3.talent_free_reset == 1 and Profile.check(c3) == "" and Progression.points_free(c3, data) == 4 + 5, "3 -> 9: 5 ranks back, 9 points")
     # Damaged schema 8 fields.
     var d := Profile.fresh(data, cfg, "p")

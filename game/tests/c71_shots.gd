@@ -41,6 +41,7 @@ func run():
         return
     out = args[0]
     DirAccess.make_dir_recursive_absolute(out)
+    preload("res://src/meta/unlocks.gd").all_open = true   # KES-C-80: every tab open on the in-memory profile
     view = load("res://scenes/battle.tscn").instantiate()
     view.manual = true
     view.save_dir = ""

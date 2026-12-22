@@ -5,6 +5,7 @@ extends SceneTree
 # crumbling. Needs a display (a desktop session, or Xvfb + Mesa llvmpipe on Linux):
 #   godot --path game --resolution 720x1280 --script res://tests/c67_shots.gd -- <out dir>
 # Prints one C67_SHOTS line per picture and C67_SHOTS failures=0.
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const HZ := 60.0
 var out := ""
 var view
@@ -12,6 +13,7 @@ var f
 var failures := 0
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (c80_shots.gd shows the opening)
     run.call_deferred()
 
 func check(ok: bool, what: String):

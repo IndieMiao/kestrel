@@ -8,9 +8,10 @@ extends SceneTree
 #   3. save: Profile.settle adds a run's met units to the bestiary (met_new only the first
 #      time; a replayed run_id changes nothing; a trial run books nothing); check() refuses a
 #      missing or bad table;
-#   4. migration: schema 8 -> 9 fills the bestiary from the stages already won (first clear or
-#      the clear star), nothing else changes; schema 7 and 6 saves go through KES-C-77's 7 -> 8
-#      first; a schema 8 file on disk opens migrated, keeps profile.schema8 and reopens the same;
+#   4. migration: schema 9 -> 10 fills the bestiary from the stages already won (first clear or
+#      the clear star), nothing else changes; schema 8, 7 and 6 saves go through KES-C-80's 8 -> 9
+#      and KES-C-77's 7 -> 8 first; a schema 9 file on disk opens migrated, keeps profile.schema9
+#      and reopens the same;
 #   5. flow: the 图鉴 tab opens the codex page (KES-C-79 L1), five tiles, met entries with name, kind, stages,
 #      description and tip, the others "？？？"; a tile tap selects it; 返回 and device back go
 #      home; a run left from the pause panel and its settlement add what it met;
@@ -25,6 +26,7 @@ const Profile = preload("res://src/meta/profile.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
 const Bestiary = preload("res://src/meta/bestiary.gd")
 const UiProbe = preload("res://tests/lib/ui_probe.gd")
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const SCREEN := Rect2(0, 0, 720, 1280)
 const ALL := ["goblin", "guard", "archer", "runner", "ogre"]
 var failures := 0
@@ -113,7 +115,7 @@ func run_of(id: String, met: Array, outcome := "defeat") -> Dictionary:
 func test_settle():
     var cfg: Dictionary = SaveStore.new("").cfg
     var b := Profile.fresh(data, cfg, "p-c71")
-    check(b.schema == 9 and b.bestiary == {} and Profile.check(b) == "", "a new profile has met nobody")
+    check(b.schema == 10 and b.bestiary == {} and Profile.check(b) == "", "a new profile has met nobody")
     var s := Profile.settle(b, "r1", run_of("pine_01", ["goblin", "runner"]), "", cfg, data)
     check(s.body.bestiary == {"goblin": 1, "runner": 1} and s.receipt.met_new == ["goblin", "runner"], "a run adds what it met")
     check(b.bestiary.is_empty(), "the input body is untouched")
@@ -132,13 +134,20 @@ func test_settle():
 
 # ---- 4. migration ----
 
-# A schema 8 body (KES-C-77): what this build writes, without the bestiary.
-func v8(stages: Dictionary) -> Dictionary:
-    var b := Profile.fresh(data, SaveStore.new("").cfg, "p-v8")
-    b.schema = 8
+# A schema 9 body (KES-C-80): what this build writes, without the bestiary.
+func v9(stages: Dictionary) -> Dictionary:
+    var b := Profile.fresh(data, SaveStore.new("").cfg, "p-v9")
+    b.schema = 9
     b.erase("bestiary")
     b.stages = stages
     b.wallet.coins = 321
+    return b
+
+# A schema 8 body (KES-C-77): no intros either.
+func v8(stages: Dictionary) -> Dictionary:
+    var b := v9(stages)
+    b.schema = 8
+    b.erase("intros")
     return b
 
 # A schema 7 body: the KES-C-34 tree, no talent_free_reset, no bestiary.
@@ -152,34 +161,38 @@ func st(first: bool, clear: bool) -> Dictionary:
     return {"stars": {"clear": clear, "hp": false, "time": false}, "first": first}
 
 func test_migrate():
-    var m := Profile.migrate(v8({}), data, "x")
-    check(m.ok and m.from == 8 and m.body.schema == 9 and m.body.bestiary == {}, "nothing won: an empty bestiary")
-    m = Profile.migrate(v8({"pine_01": st(true, true)}), data, "x")
+    var m := Profile.migrate(v9({}), data, "x")
+    check(m.ok and m.from == 9 and m.body.schema == 10 and m.body.bestiary == {}, "nothing won: an empty bestiary")
+    m = Profile.migrate(v9({"pine_01": st(true, true)}), data, "x")
     check(m.body.bestiary == {"goblin": 1, "runner": 1, "guard": 1}, "1-1 won: its units: %s" % m.body.bestiary)
-    m = Profile.migrate(v8({"pine_01": st(true, true), "pine_02": st(true, true), "pine_03": st(false, true)}), data, "x")
+    m = Profile.migrate(v9({"pine_01": st(true, true), "pine_02": st(true, true), "pine_03": st(false, true)}), data, "x")
     check(Bestiary.ids(data).all(func(u): return m.body.bestiary.has(u)), "1-3 cleared (star only): everyone, the ogre too")
-    m = Profile.migrate(v8({"pine_01": st(true, true), "pine_02": st(false, false)}), data, "x")
+    m = Profile.migrate(v9({"pine_01": st(true, true), "pine_02": st(false, false)}), data, "x")
     check(not m.body.bestiary.has("archer"), "a stage played but never won adds nothing")
-    var before := v8({"pine_01": st(true, true)})
+    var before := v9({"pine_01": st(true, true)})
     var after: Dictionary = Profile.migrate(before, data, "x").body
     for k in before:
         if k != "schema":
             check(after[k] == before[k], "migration keeps %s" % k)
     check(Profile.check(Profile.normalize(after)) == "", "the migrated body passes the check")
-    # Older saves go through every step: schema 7 through KES-C-77's tree step first.
+    # Older saves go through every step: schema 8 through KES-C-80's intros step first (no intro
+    # queued), schema 7 through KES-C-77's tree step before that.
+    m = Profile.migrate(v8({"pine_01": st(true, true), "pine_02": st(true, true)}), data, "x")
+    check(m.ok and m.from == 8 and m.body.schema == 10 and m.body.intros == [] and m.body.bestiary.has("archer")
+        and not m.body.bestiary.has("ogre") and Profile.check(Profile.normalize(m.body)) == "", "8 -> 9 -> 10: no intros, the bestiary fills")
     var seven := v7({"pine_01": st(true, true), "pine_02": st(true, true)})
     seven.talents = {"strike": 1}
     m = Profile.migrate(seven, data, "x")
-    check(m.ok and m.from == 7 and m.body.schema == 9 and m.body.bestiary.has("archer") and not m.body.bestiary.has("ogre")
+    check(m.ok and m.from == 7 and m.body.schema == 10 and m.body.bestiary.has("archer") and not m.body.bestiary.has("ogre")
         and m.body.talents_v7 == {"strike": 1} and m.body.talents.is_empty() and Profile.check(Profile.normalize(m.body)) == "",
-        "7 -> 8 -> 9: the old tree goes dark (KES-C-77) and the bestiary fills")
+        "7 -> 8 -> 9 -> 10: the old tree goes dark (KES-C-77) and the bestiary fills")
     var old := v7({"pine_01": st(true, true), "pine_02": st(true, true)})
     old.schema = 6
     old.gear.erase("worn")
     old.gear.equipped = {"weapon": "", "armor": "", "badge": ""}
     m = Profile.migrate(old, data, "x")
-    check(m.ok and m.body.schema == 9 and m.body.bestiary.has("archer") and not m.body.bestiary.has("ogre"), "6 -> 9 fills it as well")
-    check(Profile.migrate({"schema": 10}, data, "x").code == "newer", "schema 10 is newer than this build")
+    check(m.ok and m.body.schema == 10 and m.body.bestiary.has("archer") and not m.body.bestiary.has("ogre"), "6 -> 10 fills it as well")
+    check(Profile.migrate({"schema": 11}, data, "x").code == "newer", "schema 11 is newer than this build")
 
 # ---- 4b. on disk ----
 
@@ -188,17 +201,17 @@ func test_disk():
     _clear(dir)
     DirAccess.make_dir_recursive_absolute(dir)
     var store = SaveStore.new(dir)
-    var body := v8({"pine_01": st(true, true), "pine_02": st(true, true)})
+    var body := v9({"pine_01": st(true, true), "pine_02": st(true, true)})
     body.rev = 5
     var fa := FileAccess.open(store.main_path(), FileAccess.WRITE)
     fa.store_string(store.encode(body))
     fa.close()
     var f = BattleFlow.new(data, {}, "user://c71_settings.cfg", dir)
-    check(f.save_notice == "" and f.profile.schema == 9 and f.coins() == 321, "the game opens the schema 8 file")
+    check(f.save_notice == "" and f.profile.schema == 10 and f.coins() == 321, "the game opens the schema 9 file")
     check(f.profile.bestiary == {"goblin": 1, "runner": 1, "guard": 1, "archer": 1}, "1-1 and 1-2 won: their units: %s" % f.profile.bestiary)
-    check(FileAccess.file_exists(store.path("schema8")), "the old file is kept as profile.schema8")
+    check(FileAccess.file_exists(store.path("schema9")), "the old file is kept as profile.schema9")
     var again = SaveStore.new(dir).open_profile(data, func(): return "p")
-    check(again.migrated_from == 0 and again.body.bestiary == f.profile.bestiary, "it reopens as schema 9 with the same bestiary")
+    check(again.migrated_from == 0 and again.body.bestiary == f.profile.bestiary, "it reopens as schema 10 with the same bestiary")
     _clear(dir)
 
 func _clear(dir: String):
@@ -226,7 +239,16 @@ func test_flow():
     check(BattleFlow.rect(L.bestiary_count).position.y >= bar.end.y and BattleFlow.rect(L.bestiary_detail).position.y >= bar.end.y,
         "count and detail under the page header")
 
+    # KES-C-80: the 图鉴 tab opens with the first clear of 1-3 (tests/c80_unlocks.gd checks the
+    # whole table); after that this test opens every feature (Unlocks.all_open).
     var f = BattleFlow.new(data, {}, "user://c71_settings.cfg", "")
+    check(f.open_home() and f.overlay == "home", "home")
+    check(not Unlocks.all_open and f.press(hb.get_center(), 0) == "locked" and f.overlay == "home", "a new profile: 图鉴 not open yet")
+    f.profile.stages = {"pine_03": {"stars": {"clear": true, "hp": false, "time": false}, "first": true}}
+    check(f.press(hb.get_center(), 0) == "codex" and f.overlay == "codex" and f.profile.bestiary.is_empty(), "1-3 won: 图鉴 opens")
+    f.back()
+    Unlocks.all_open = true
+    f = BattleFlow.new(data, {}, "user://c71_settings.cfg", "")
     check(f.open_home() and f.overlay == "home", "home")
     check(f.press(hb.get_center(), 0) == "codex" and f.overlay == "codex", "the 图鉴 tab opens the codex")
     var m: Dictionary = f.bestiary_model()

@@ -114,6 +114,7 @@ const SaveStore = preload("res://src/meta/save_store.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const TavernFlow = preload("res://src/meta/tavern_flow.gd")
 const Bestiary = preload("res://src/meta/bestiary.gd")
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const SLOT_KEYS := ["lead", "left", "right"]
 const SETTINGS_PATH := "user://settings.cfg"
 const SAVE_DIR := "user://save"
@@ -165,6 +166,8 @@ var map_sel := ""                 # KES-C-79 stage the map has picked for 出战
 var team_hint := -1               # KES-C-79 the slot a result opened (red dot on 编队 until the prepare screen opens), -1 none
 var beast_sel := ""               # KES-C-71 codex: the entry the detail panel shows
 var after_notice := ""            # overlay under the start notice once it is closed ("" | "home")
+var intro_id := ""                # KES-C-80 the first-time intro on screen ("" none); queued in profile.intros until it ends
+var intro_step := 0               # ... its current step
 var _result := {}
 var guide_moved := 0.0            # KES-C-45: rally point travel this run (drag guide)
 var guide_idle := 0               # ticks since the rally point last moved
@@ -349,7 +352,7 @@ func _open_result():
     input.clear()
     var before: Dictionary = campaign.stars_of(stage_id)
     _settle()
-    var best: Dictionary = before if trial else campaign.record(stage_id, sim.stars())
+    var best: Dictionary = before if trial else campaign.record(stage_id, rated_stars())
     _result = _build_result()
     _result.merge({"best_before": before, "best": best, "best_count": Campaign.count(best)}, true)
 
@@ -360,7 +363,7 @@ func _settle() -> Dictionary:
         return receipt
     if trial:
         receipt = {"run": run_id, "stage": stage_id, "outcome": str(sim.outcome), "coins": 0, "xp": 0, "first": "",
-            "first_key": "", "drops": [], "scrap": 0, "trial": true}
+            "first_key": "", "drops": [], "scrap": 0, "trial": true, "rated": feature_open("stars"), "unlocks": []}
         return receipt
     var s: Dictionary = Profile.settle(profile, run_id, sim.result(), str(sim.stage.get("reward", "")), store.cfg, data)
     receipt = s.receipt
@@ -372,6 +375,13 @@ func _settle() -> Dictionary:
             team_hint = new_slot()
         save()
     return receipt
+
+# KES-C-80: this run's stars as booked: before 关卡星章 opened only the clear star counts.
+func rated_stars() -> Dictionary:
+    var s: Dictionary = sim.stars()
+    if bool(receipt.get("rated", true)):
+        return s
+    return {"clear": bool(s.get("clear", false)), "hp": false, "time": false}
 
 # KES-C-45 drag guide bookkeeping: how far the rally point has gone and how long it stood.
 func _track_guide():
@@ -418,25 +428,31 @@ func _abandon():
 
 # Returns what handled the press: "pause", "resume", "retry", "quit", "confirm_retry",
 # "confirm_quit", "cancel", "lift", "sfx", "next_wave", "choice:<id>", "rally", "map",
-# "stage:<id>", "locked", "blocked" or "none".
+# "stage:<id>", "locked", "blocked" or "none"; KES-C-80: "intro_skip" (a first-time intro took
+# the press, see _intro_press).
 func press(p: Vector2, id: int) -> String:
+    var intro := _intro_press(p)
+    if intro != "":
+        return intro
     match overlay:
         "falling":
             return "blocked"
         "result":
             var buttons := result_buttons()
-            if buttons.main.has_point(p):
-                if buttons.main_kind == "next":
+            var hit := ""
+            for k in ["main", "next", "retry", "home"]:
+                if hit == "" and buttons.has(k) and buttons[k].has_point(p):
+                    hit = buttons.main_kind if k == "main" else k
+            match hit:
+                "next":
                     next_stage()
                     return "next"
-                retry()
-                return "retry"
-            if buttons.retry.has_point(p):
-                retry()
-                return "retry"
-            if buttons.home.has_point(p):
-                open_home()
-                return "home"
+                "retry":
+                    retry()
+                    return "retry"
+                "home":
+                    open_home()
+                    return "home"
             return "blocked"
         "notice":
             if layout("notice_ok").has_point(p):
@@ -574,6 +590,13 @@ func focus_lost():
 # Device back goes up one layer only; on a result it goes home (docs/05). KES-C-79: an L1
 # page goes home, the workshop to the hero page, a popup closes.
 func back() -> String:
+    _intro_begin()
+    if intro_id != "":
+        # KES-C-80: back on an intro step skips the intro (and nothing else).
+        var shown := not intro_model().is_empty()
+        _intro_end()
+        if shown:
+            return "intro_skip"
     match overlay:
         "":
             pause()
@@ -663,7 +686,7 @@ func retry():
     if sim.outcome == "":
         _abandon()
         if sim.outcome == "victory" and not trial:
-            campaign.record(stage_id, sim.stars())   # KES-C-45: retry during the boss death show keeps the clear
+            campaign.record(stage_id, rated_stars())   # KES-C-45: retry during the boss death show keeps the clear
     new_run("", trial_team if trial else {})
 
 # KES-C-74: every stage in play order, chapter after chapter (battle.json chapters).
@@ -707,8 +730,14 @@ func map_go() -> String:
 # KES-C-79 result buttons: one main button ("next": 下一关 after a victory with a later stage,
 # else "retry": 重试) and the smaller ones under it, 重试 (only when 下一关 is the main one)
 # and 回据点. "retry" and "next" name the rect that does it whichever size it has.
+# KES-C-80: a first clear that opened a feature with an intro makes 回据点 the main button
+# ("home", its text from the intro: 回据点穿上徽记), with 重试 and 下一关 under it.
 func result_buttons() -> Dictionary:
     var S: Dictionary = ui.layout.result_sub
+    if result_intro() != "":
+        if next_stage_id() != "":
+            return {"main": layout("result_main"), "main_kind": "home", "home": layout("result_main"), "retry": rect(S.left), "next": rect(S.right)}
+        return {"main": layout("result_main"), "main_kind": "home", "home": layout("result_main"), "retry": rect(S.mid)}
     if next_stage_id() != "":
         return {"main": layout("result_main"), "main_kind": "next", "next": layout("result_main"), "retry": rect(S.left), "home": rect(S.right)}
     return {"main": layout("result_main"), "main_kind": "retry", "retry": layout("result_main"), "home": rect(S.mid)}
@@ -764,11 +793,15 @@ func chapter_model() -> Array:
     var gap := float(ui.layout.map_chapter_gap)
     var w := (area.size.x - gap * (all.size() - 1)) / maxf(1.0, all.size())
     var out: Array = []
+    var preview := feature_code(str(Unlocks.cfg(data).get("chapter2", {}).get("opens", "")))
     for i in range(all.size()):
         var c: Dictionary = all[i]
         var soon: bool = c.stages.is_empty()
+        # KES-C-80: a chapter without stages says 下一轮开放 once its preview opened (unlocks.json
+        # chapter2.opens, 1-5), before that the stage that opens the preview ("通关 1-5").
+        var soon_name := text("chapter_soon") if preview == "" else text("stage_need") % preview
         out.append({"index": i, "id": c.id, "title": text("chapter_tab") % chapter_num(i),
-            "name": text("chapter_soon") if soon else c.name, "open": campaign.chapter_open(c),
+            "name": soon_name if soon else c.name, "open": campaign.chapter_open(c),
             "soon": soon, "locked": not soon and not campaign.chapter_open(c), "shown": i == map_chapter,
             "stars": c.stages.reduce(func(a, id): return a + Campaign.count(campaign.stars_of(id)), 0),
             "max_stars": c.stages.size() * Campaign.KEYS.size(),
@@ -795,7 +828,8 @@ func is_boss_stage(id: String) -> bool:
 # KES-C-79 map: the chapter tabs (KES-C-74) and 出战 with the picked stage.
 func map_page() -> Dictionary:
     return {"chapters": chapter_model(), "nodes": map_model(),
-        "go": text("go_stage") % stage_code(map_sel), "can_go": campaign.unlocked(map_sel)}
+        "go": text("go_stage") % stage_code(map_sel), "can_go": campaign.unlocked(map_sel),
+        "stars_on": feature_open("stars")}      # KES-C-80: stage stars once 关卡星章 is open
 
 # ---- formal tavern (K07b) ----
 
@@ -912,7 +946,7 @@ func _press_home(p: Vector2) -> String:
     var L: Dictionary = ui.layout
     if layout("home_go").has_point(p):
         return home_go()
-    if layout("home_level").has_point(p):
+    if layout("home_level").has_point(p) and feature_open("level"):
         return open_level()
     if layout("home_settings").has_point(p):
         overlay = "settings"
@@ -920,7 +954,7 @@ func _press_home(p: Vector2) -> String:
     if layout("home_chapter").has_point(p):
         open_map()
         return "map"
-    if layout("home_team").has_point(p):
+    if layout("home_team").has_point(p) and feature_open("team"):
         open_prepare()
         return "team"
     var ids := TeamRules.slots(roster.team)
@@ -930,8 +964,12 @@ func _press_home(p: Vector2) -> String:
             if not roster.slot_open(i):
                 return "locked"
             if ids[i] == null:
+                if not feature_open("team"):
+                    return "locked"
                 open_prepare(i)
                 return "team"
+            if not feature_open("hero"):
+                return "locked"     # KES-C-80: the hero page opens with 1-1
             return open_hero(str(ids[i]))
     for key in L.home_tabs:
         if rect(L.home_tabs[key]).has_point(p):
@@ -939,7 +977,10 @@ func _press_home(p: Vector2) -> String:
     return "blocked"
 
 # One of the five tabs: 英雄 (the lead's hero page), 天赋, 据点 (already here), 酒馆, 图鉴.
+# KES-C-80: a tab not open yet does nothing ("locked").
 func open_tab(key: String) -> String:
+    if not tab_open(key):
+        return "locked"
     match key:
         "hero":
             return open_hero(str(roster.team.lead))
@@ -957,6 +998,7 @@ func open_codex() -> String:
         return "blocked"
     overlay = "codex"
     _codex_pick()
+    _dot_seen("codex")
     return "codex"
 
 # 设置 popup: the pause panel's switches (finger lift, sound, effects), saved the same way;
@@ -1042,14 +1084,22 @@ func bestiary_model() -> Dictionary:
     return {"tiles": tiles, "detail": detail, "count": text("beast_count") % [c.x, c.y], "met": c.x, "total": c.y}
 
 # Red dots (docs/05 "红点只表示现在有事可做"): 天赋 while talent points are free; 编队 after a
-# result opened a slot, until the prepare screen is opened.
+# result opened a slot, until the prepare screen is opened. KES-C-80: only on open tabs; a
+# feature whose intro is a dot (图鉴) has it on its tab until the page is first opened.
 func dots() -> Dictionary:
-    return {"talent": Progression.points_free(profile, data) > 0, "team": team_hint >= 0}
+    var d := {"talent": tab_open("talent") and Progression.points_free(profile, data) > 0, "team": team_hint >= 0}
+    for id in profile.get("intros", []):
+        var tab := str(Unlocks.intro(data, str(id)).get("dot", ""))
+        if tab != "" and tab_open(tab):
+            d[tab] = true
+    return d
 
 # Home: the level badge (level, XP toward the next), coins / tickets / scrap, the chapter card
 # with 出战's stage and its best stars, the team in battle order (left aid, lead, right aid)
 # with portrait, name, stars and its three slots (KES-C-60; icon and quality per slot), 出战,
-# the tabs with their red dots.
+# the tabs with their red dots. KES-C-80: what is not open yet does not show (level badge
+# "level_on", tickets and scrap left out of "chips", 编队 "team_on", stage stars "stars_on",
+# hero stars "hero_star_on"); a tab not open yet is "locked" with the stage code that opens it.
 func home_model() -> Dictionary:
     var L: Dictionary = ui.layout
     var ids := TeamRules.slots(roster.team)
@@ -1064,7 +1114,7 @@ func home_model() -> Dictionary:
             h.merge({"hero": id, "name": hero_names[id], "tier": str(heroes_info[id].tier),
                 "skill": str(_skill_entry(id, "lead" if i == 0 else "assist").get("name", "")),
                 "loan": roster.status(id) not in ["owned", ""], "star": Progression.hero_star(profile, str(id), data),
-                "slots": hero_slots(str(id))}, true)
+                "slots": hero_slots(str(id)) if feature_open("hero") else []}, true)     # KES-C-80: gear from 1-1 on
         team.append(h)
     var go := home_stage()
     var lv := Progression.level(profile)
@@ -1072,9 +1122,17 @@ func home_model() -> Dictionary:
     var d := dots()
     for k in ui.tabs:
         tabs.append({"key": k, "label": text("tab_" + k), "icon": str(ui.tab_icons[k]), "rect": rect(L.home_tabs[k]),
-            "current": k == "home", "dot": bool(d.get(k, false))})
+            "current": k == "home", "dot": bool(d.get(k, false)), "locked": not tab_open(k),
+            "lock_code": feature_code(Unlocks.tab_feature(data, k))})
+    var chips: Array = [{"icon": "icon_gold", "n": coins()}]
+    if feature_open("tavern"):
+        chips.append({"icon": "icon_ticket", "n": tickets()})
+    if feature_open("hero"):
+        chips.append({"icon": "icon_scrap", "n": scrap()})
     return {"level": lv, "level_text": text("home_level") % lv, "xp": xp_total(), "xp_need": Progression.level_xp(profile, data),
-        "coins": coins(), "tickets": tickets(), "scrap": scrap(), "team": team, "team_dot": bool(d.team),
+        "coins": coins(), "tickets": tickets(), "scrap": scrap(), "chips": chips, "level_on": feature_open("level"),
+        "team_on": feature_open("team"), "stars_on": feature_open("stars"), "hero_star_on": feature_open("hero_star"),
+        "team": team, "team_dot": bool(d.team),
         "chapter": home_chapter(go), "map": text("home_map"),
         "go": go, "go_label": stage_label(go), "go_stars": campaign.stars_of(go), "star_max": Progression.max_star(data), "tabs": tabs}
 
@@ -1084,6 +1142,150 @@ func home_chapter(id: String) -> String:
     var all: Array = Campaign.chapters(data.battle)
     var c: Dictionary = all[maxi(0, at[0])]
     return text("home_chapter") % [chapter_num(maxi(0, at[0])), c.name if c.name != "" else text("map")]
+
+# ---- KES-C-80 features opened stage by stage, first-time intros (data/unlocks.json) ----
+
+func feature_open(id: String) -> bool:
+    return Unlocks.is_open(profile, id, data)
+
+# The stage code whose first clear opens the feature ("1-3"); "" once it is open.
+func feature_code(id: String) -> String:
+    return "" if id == "" or feature_open(id) else stage_code(Unlocks.stage_of(data, id))
+
+func tab_open(key: String) -> bool:
+    var id := Unlocks.tab_feature(data, key)
+    return id == "" or feature_open(id)
+
+# A dot intro (图鉴) is over once its page has been opened.
+func _dot_seen(tab: String):
+    for id in profile.get("intros", []):
+        if str(Unlocks.intro(data, str(id)).get("dot", "")) == tab:
+            _intro_done(str(id))
+            return
+
+# Takes one intro off the queue and saves. The formal tavern books on its own copy of the
+# profile, so its copy loses the intro as well (a pull right after must not bring it back).
+func _intro_done(id: String):
+    profile.intros = profile.get("intros", []).filter(func(x): return x != id)
+    if formal_tavern != null and formal_tavern.body.has("intros"):
+        formal_tavern.body.intros = profile.intros.duplicate()
+    save()
+
+# The intro this run's first clear queued and that has not run yet ("" none): the result's
+# main button goes home for it.
+func result_intro() -> String:
+    if trial or overlay not in ["result", "falling"]:
+        return ""
+    for id in receipt.get("unlocks", []):
+        if Unlocks.intro(data, str(id)).has("steps") and profile.get("intros", []).has(id):
+            return str(id)
+    return ""
+
+func result_intro_text() -> String:
+    return str(Unlocks.intro(data, result_intro()).get("result", text("to_home")))
+
+# The features this result's settlement opened, for the 新功能 strip: [{id, name, icon}], and
+# when 酒馆 is among them the tickets saved up so far (they were booked but not shown).
+func result_unlocks() -> Dictionary:
+    var items: Array = []
+    var tavern_now := false
+    for id in receipt.get("unlocks", []):
+        var f := Unlocks.feature(data, str(id))
+        if not f.is_empty():
+            items.append({"id": str(id), "name": str(f.name), "icon": str(f.icon)})
+        tavern_now = tavern_now or str(id) == "tavern"
+    return {"items": items, "line": "、".join(items.map(func(x): return x.name)),
+        "banked": text("unlock_banked") % tickets() if tavern_now else ""}
+
+# Starts the oldest queued intro that has steps once home shows. Nothing is written: it stays
+# queued until it ends (a restart before that shows it again).
+func _intro_begin():
+    if intro_id != "" or overlay != "home":
+        return
+    for id in profile.get("intros", []):
+        if Unlocks.intro(data, str(id)).has("steps"):
+            intro_id = str(id)
+            intro_step = 0
+            return
+
+# Ends the intro on screen (done, skipped or left): it leaves the queue and is saved.
+func _intro_end():
+    if intro_id == "":
+        return
+    var gone := intro_id
+    intro_id = ""
+    intro_step = 0
+    _intro_done(gone)
+
+# The intro step to draw now: {id, text, rect, step, steps}, or {} when there is none or the
+# step waits for another page. A step whose target is not on the page is passed over.
+func intro_model() -> Dictionary:
+    _intro_begin()
+    if intro_id == "":
+        return {}
+    var steps: Array = Unlocks.intro(data, intro_id).get("steps", [])
+    while intro_step < steps.size():
+        var st: Dictionary = steps[intro_step]
+        if str(st.at) != overlay:
+            return {}
+        var r := intro_target(str(st.target))
+        if r.has_area():
+            var t := str(st.text)
+            return {"id": intro_id, "text": t % tickets() if "%d" in t else t, "rect": r, "step": intro_step, "steps": steps.size()}
+        intro_step += 1
+    return {}
+
+# Where a step points (unlocks.json target): "tab:<key>", a ui.json layout key, "act" (the hero
+# page's action for the picked item), "bag:<gear>", "card:free" (the first prepare card not in
+# the team), "node:open" (the first talent cell that can be lit now), "tavern:<key>" (a button
+# on the formal tavern's main screen). An empty rect when it is not on the page.
+func intro_target(t: String) -> Rect2:
+    var parts := t.split(":")
+    var L: Dictionary = ui.layout
+    match parts[0]:
+        "tab":
+            return rect(L.home_tabs[parts[1]]) if L.home_tabs.has(parts[1]) and tab_open(parts[1]) else Rect2()
+        "act":
+            return layout("hero_act") if hero_focus != "" and hero_action(hero_focus) != "" else Rect2()
+        "bag":
+            var i := Progression.gear_ids(data).find(parts[1])
+            return rect(L.hero_bag[i]) if i >= 0 and i < L.hero_bag.size() else Rect2()
+        "card":
+            var team := TeamRules.slots(draft)
+            for i in range(mini(selectable().size(), L.prepare_cards.size())):
+                var id := str(selectable()[i])
+                if not team.has(id) and roster.can_field(id):
+                    return rect(L.prepare_cards[i])
+            return Rect2()
+        "node":
+            for id in tree_ids():
+                if tree_state(str(id)) == "open":
+                    return rect(L.tree_nodes[id])
+            return Rect2()
+        "tavern":
+            if tavern != null and tavern == formal_tavern and tavern.state == "main":
+                return tavern.layout(parts[1])
+            return Rect2()
+    return layout(t) if L.has(t) and L[t] is Array else Rect2()
+
+# Before a press reaches the page (KES-C-72 方案 A 引导: 点中目标进下一步，点空白跳过): an intro
+# whose step waits on another page was left there (it ends); a press on the step's target
+# moves on (after the last step the intro ends) and goes on to the page as usual; a press
+# anywhere else ends the whole intro and does nothing else ("intro_skip").
+func _intro_press(p: Vector2) -> String:
+    var m := intro_model()
+    if intro_id == "":
+        return ""
+    if m.is_empty():
+        _intro_end()
+        return ""
+    if m.rect.has_point(p):
+        intro_step += 1
+        if intro_step >= int(m.steps):
+            _intro_end()
+        return ""
+    _intro_end()
+    return "intro_skip"
 
 # ---- expedition level popup (KES-C-79: from home's level badge; was on the growth screen) ----
 
@@ -1260,6 +1462,7 @@ func prepare_model() -> Dictionary:
             "lock_code": stage_code(TeamRules.unlock_stage(data, i)) if not roster.slot_open(i) else ""})
     var cards: Array = []
     var desc_key := "assist" if pick_slot > 0 else "lead"
+    var stars_on := feature_open("hero_star")      # KES-C-80: hero stars show from 1-4 on
     for id in selectable():
         var info: Dictionary = heroes_info[id]
         var f := str(info.faction)
@@ -1267,8 +1470,8 @@ func prepare_model() -> Dictionary:
         cards.append({"hero": id, "name": hero_names[id], "tier": str(info.tier),
             "faction": str(data.team.factions[f].name), "loan": roster.status(id) not in ["owned", ""],
             "slot": ids.find(id), "role": desc_key, "skill": str(_skill_entry(id, desc_key).get("name", "")),
-            "desc": str(info[desc_key]), "star": sb.star, "star_text": text("hero_star") % sb.star,
-            "star_damage": text("star_damage") % sb.damage, "star_hp": text("star_hp_bonus") % sb.hp})
+            "desc": str(info[desc_key]), "star": sb.star, "star_text": text("hero_star") % sb.star if stars_on else "",
+            "star_damage": text("star_damage") % sb.damage if stars_on else "", "star_hp": text("star_hp_bonus") % sb.hp if stars_on else ""})
     var lines: Array = []
     var fx := TeamRules.factions(draft, data)
     for f in fx.active:
@@ -1322,7 +1525,7 @@ func hud() -> Dictionary:
         "waves": waves, "wave_label": wave_label, "wave_icon": wave_icon,
         "hp": sim.team_hp, "max_hp": sim.max_hp, "shield": sim.shield,
         "time": elapsed, "timer": "%d:%02d" % [floori(secs / 60.0), secs % 60],
-        "star_ok": run_ticks <= sim.ticks(sim.star_time()),
+        "star_ok": run_ticks <= sim.ticks(sim.star_time()) or not bool(receipt.get("rated", feature_open("stars"))),
         "next_wave": overlay == "" and sim.can_call_next_wave(),
         "avatars": avatars(), "overlay": overlay,
         "guide": guide_model(),
@@ -1445,6 +1648,7 @@ func _build_result() -> Dictionary:
         "worst_unit": worst, "worst_damage": worst_dmg,
         "worst_name": str(ui.unit_names.get(worst, worst)), "hint": hint,
         "stars": r.stars, "star_labels": star_labels(), "trial": trial,
+        "rated": bool(receipt.get("rated", true)), "unlocks": result_unlocks(),     # KES-C-80
         "drops": receipt.get("drops", []).duplicate(true), "scrap": int(receipt.get("scrap", 0)),
         "drops_line": text("drops") % "、".join(drop_parts) if not drop_parts.is_empty() else "",
         "slot_line": slot_line(),
@@ -1457,7 +1661,8 @@ func _build_result() -> Dictionary:
 # KES-C-79 result rewards as a row of cells (icon + number or name): the first clear item
 # (tag 首通), coins, XP, tickets, then the drops with one cell per template and quality
 # (border in its quality colour, n copies, tag 新 for a first copy) and scrap from old receipts.
-# At most result_cells per_row × rows cells.
+# At most result_cells per_row × rows cells. KES-C-80: tickets only once 酒馆 is open (before
+# that they are booked but not shown).
 func result_cells(first: String, gold: int, xp: int, tix: int, drops: Array, scrap_gain: int) -> Array:
     var cells: Array = []
     var table := Progression.gear_table(data)
@@ -1467,7 +1672,7 @@ func result_cells(first: String, gold: int, xp: int, tix: int, drops: Array, scr
     cells.append({"icon": "icon_gold", "text": text("plus") % gold, "q": -1, "tag": "", "gear": false})
     if xp > 0:
         cells.append({"icon": "icon_xp", "text": text("plus") % xp, "q": -1, "tag": "", "gear": false})
-    if tix > 0:
+    if tix > 0 and feature_open("tavern"):
         cells.append({"icon": "icon_ticket", "text": text("plus") % tix, "q": -1, "tag": "", "gear": false})
     var by := {}
     for d in drops:
@@ -1858,7 +2063,7 @@ func _press_hero(p: Vector2) -> String:
     if hero_focus != "" and layout("hero_act").has_point(p):
         return hero_act()
     if layout("hero_ws").has_point(p):
-        return open_workshop()
+        return open_workshop() if feature_open("workshop") else "locked"
     if layout("hero_auto").has_point(p):
         return hero_auto()
     if layout("page_back").has_point(p):
@@ -2067,7 +2272,9 @@ func hero_model() -> Dictionary:
         # KES-C-79: the same line after the star icon ("5 · 星级加成 ...").
         "star_text": text("hero_star_line") % ["%d" % sb.star, text("star_damage") % sb.damage, text("star_hp_bonus") % sb.hp],
         "cards": cards, "detail": detail, "notice": grow_notice, "notice_ok": grow_notice_ok,
-        "stats": " · ".join(stats_lines), "stats_lines": stats_lines}
+        "stats": " · ".join(stats_lines), "stats_lines": stats_lines,
+        # KES-C-80: hero stars and shards show once 英雄星级 is open; 工坊 is grey with its stage before.
+        "stars_on": feature_open("hero_star"), "ws_open": feature_open("workshop"), "ws_code": feature_code("workshop")}
 
 # ---- workshop (C-33): merge three copies of one template and quality into one higher ----
 

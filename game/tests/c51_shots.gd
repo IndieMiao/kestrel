@@ -7,6 +7,7 @@ extends SceneTree
 #   xvfb-run -a -s "-screen 0 720x1280x24" godot --path game --resolution 720x1280 \
 #     --script res://tests/c51_shots.gd -- <out dir>
 # Prints one C51_SHOTS line per picture (boss foot point, walk state) and C51_SHOTS failures=0.
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const Ground = preload("res://src/battle/ground.gd")
 const BossRoom = preload("res://tests/lib/boss_room.gd")
 const Slots = preload("res://tests/lib/slots.gd")
@@ -17,6 +18,7 @@ var f
 var failures := 0
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (c80_shots.gd shows the opening)
     run.call_deferred()
 
 func check(ok: bool, what: String):

@@ -18,6 +18,7 @@ extends SceneTree
 #   godot --headless --path game --script res://tests/tour_record.gd      (flow check only)
 # Recorded by tools/record_tour.py (Movie Maker under xvfb-run), which passes:
 #   -- --fps 30 --commit <sha> --machine <host> --screen "<virtual screen>" --version <v> [--sound]
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
 const ScreenPolicy = preload("res://tests/lib/screen_policy.gd")
 const StickHand = preload("res://tests/lib/stick_hand.gd")   # KES-C-64: steering is the floating stick
@@ -58,6 +59,7 @@ func check(ok: bool, what: String):
         printerr("FAIL ", what)
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (tests/c80_unlocks.gd checks the opening)
     var args := OS.get_cmdline_user_args()
     for k in range(0, args.size() - 1):
         match args[k]:

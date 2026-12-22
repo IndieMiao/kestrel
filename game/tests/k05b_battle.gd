@@ -8,6 +8,7 @@ extends SceneTree
 # judgment at the thresholds, best-per-item across retries, unlocks, the map flow and the
 # view drawing boss, rivets, field warning, result stars and map without script errors.
 #   godot --headless --path game --script res://tests/k05b_battle.gd
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
@@ -22,6 +23,7 @@ func check(ok: bool, what: String):
         printerr("FAIL ", what)
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (tests/c80_unlocks.gd checks the opening)
     run.call_deferred()
 
 func run():
