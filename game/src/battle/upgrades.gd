@@ -4,6 +4,8 @@ extends RefCounted
 # deterministic object (same seed, same input, same picks -> same run).
 #
 # Kills give run XP (upgrades.json xp.units); reaching the next level pauses the battle
+# (KES-C-68: never before xp.first_sec of battle time; XP from that wait banks up to
+# xp.first_bank levels, so the first offer opens at first_sec at the earliest)
 # (s.levelup_pending()) and offers offer.count different upgrades, rolled on their own
 # random stream (run seed, stage, level), weighted by weight x owned_weight once owned x
 # evolve_weight when the pick would evolve it. pick() applies one; further level-ups
@@ -75,14 +77,28 @@ static func need(s, level := -1) -> int:
     var l: int = int(s.up.level) if level < 0 else level
     return maxi(1, mini(int(x.get("cap", 12)), int(x.get("base", 2)) + int(x.get("step", 1)) * (l - 1)))
 
+# KES-C-68: battle ticks before the first offer may open (xp.first_sec; 0 = no wait).
+static func first_ticks(s) -> int:
+    var sec := float(cfg(s).get("xp", {}).get("first_sec", 0.0))
+    return s.ticks(sec) if sec > 0.0 else 0
+
+static func waiting(s) -> bool:
+    return int(s.up.level) == 1 and s.tick_count < first_ticks(s)
+
 static func gain(s, unit_id: String):
     if not enabled(s):
         return
     s.up.xp += int(cfg(s).xp.units.get(unit_id, 1))
+    if waiting(s):
+        # During the wait XP banks up to xp.first_bank levels (default 1); the rest is lost.
+        var bank := 0
+        for l in range(1, 1 + maxi(0, int(cfg(s).xp.get("first_bank", 1)))):
+            bank += need(s, l)
+        s.up.xp = mini(int(s.up.xp), bank)
 
 # End of a tick with no outcome: turn banked XP into level-ups, then open the next offer.
 static func check_level(s):
-    if not enabled(s):
+    if not enabled(s) or waiting(s):
         return
     while int(s.up.xp) >= need(s):
         s.up.xp -= need(s)

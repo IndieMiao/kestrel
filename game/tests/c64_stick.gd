@@ -14,6 +14,7 @@ const Replay = preload("res://src/battle/replay.gd")
 const ScreenPolicy = preload("res://tests/lib/screen_policy.gd")
 const StickHand = preload("res://tests/lib/stick_hand.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
+const Upgrades = preload("res://src/battle/upgrades.gd")
 const FAR := Vector2(120, 300)      # top left of the field, far from the squad's start
 const EPS := 0.01
 var failures := 0
@@ -164,7 +165,9 @@ func test_not_on_buttons():
     f.sim.up.on = true
     f.sim.up.xp = 1000000
     var n := 0
-    while f.overlay != "levelup" and n < 600:
+    # KES-C-68: no level-up before xp.first_sec of battle time; step past that wait.
+    var wait: int = maxi(0, Upgrades.first_ticks(f.sim) - f.sim.tick_count)
+    while f.overlay != "levelup" and n < wait + 600:
         f.step()
         n += 1
     check(f.overlay == "levelup", "a level-up panel opens")

@@ -91,8 +91,15 @@ func test_data():
 
 # ---- leveling ----
 
+# KES-C-68: content without the opening wait (xp.first_sec), for the curve and queue tests;
+# the wait itself is tested in tests/c68_levelup.gd.
+func nowait() -> Dictionary:
+    var c := Content.load_all()
+    c.upgrades.xp["first_sec"] = 0
+    return c
+
 func test_levels():
-    var s = BattleSim.new({}, "pine_01", {"seed": 3})
+    var s = BattleSim.new(nowait(), "pine_01", {"seed": 3})
     check(Upgrades.enabled(s) and s.up.level == 1 and s.up.xp == 0, "field stage: upgrades on, Lv 1")
     check(Upgrades.need(s, 1) == 2 and Upgrades.need(s, 2) == 3 and Upgrades.need(s, 50) == 12, "XP curve 2, 3, ... capped at 12")
     s.step()
@@ -189,7 +196,7 @@ func test_pick_and_evolve():
     check(m.cards.size() == 3 and m.cards[0].tag == "新" and m.owned_line.contains("雷暴"), "panel model: new tag and owned line")
 
 func test_queue():
-    var s = BattleSim.new({}, "pine_01", {"seed": 9})
+    var s = BattleSim.new(nowait(), "pine_01", {"seed": 9})
     s.step()
     s.up.xp = 9            # Lv 1 -> 2 (2), 2 -> 3 (3), 3 -> 4 (4)
     s.step()
@@ -462,5 +469,8 @@ func test_builds():
             hps.append(int(rows[b].hp))
         var dt: float = times.max() - times.min()
         var dh: int = hps.max() - hps.min()
-        check(dt >= 3.0 or dh >= 40, "%s: builds differ (time spread %.1f s, HP spread %d)" % [stage, dt, dh])
+        # KES-C-68: 1-1 is over a few seconds after the 20 s wait (two picks), so builds only
+        # spread out on the longer stages.
+        if stage != "pine_01":
+            check(dt >= 3.0 or dh >= 40, "%s: builds differ (time spread %.1f s, HP spread %d)" % [stage, dt, dh])
         check(rows.offense.time < rows.none.time, "%s: an offense build clears faster than no upgrades" % stage)
