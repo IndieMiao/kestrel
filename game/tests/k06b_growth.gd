@@ -1,11 +1,12 @@
 extends SceneTree
-# K06b headless tests: loot, forging, the three gear slots, team level and talents (docs/03).
+# K06b headless tests: loot, forging, the gear slots, team level and talents (docs/03).
 #  - AC1 loot: waves drop a normal template with gear_drop_per_wave, a victory adds
 #    win_random_gear; drops are booked into the profile at settlement (C-33: every drop is
-#    kept as a white copy, repeats too); equipping into a slot changes the next battle.
+#    kept as a white copy, repeats too); putting it on a hero changes the next battle
+#    (KES-C-60: each hero's own slots, on the hero page; per-hero rules in c60_gear.gd).
 #  - AC2 ECO-02: forging and levelling take their cost; without the balance
-#    (or when owned, a badge, locked, maxed) they are refused with the reason and the
-#    profile is exactly as before, nothing is written.
+#    (or a badge before its stage is won, locked, maxed) they are refused with the reason
+#    and the profile is exactly as before, nothing is written.
 #  - AC3: the seven gear are all obtainable and each changes the battle as
 #    progression.json says (gear_fx), checked on the real BattleSim. KES-C-34 replaced the
 #    nine ranked talents with the talent tree; its rules and effects are tested in
@@ -227,10 +228,11 @@ func test_data():
         and Progression.badge_stage(data, "coil") == "pine_03", "badges from the three first clears")
     check(p.gear_fx.keys().size() == 7 and gt.keys().all(func(id): return p.gear_fx.has(id)), "one gear_fx per gear")
     check(Progression.talent_ids(data).all(func(id): return p.talent_fx.has(id)) and p.talent_fx.size() == 18, "one talent_fx per talent")
-    check(int(p.craft_cost) == 24 and int(p.salvage) == 6 and int(p.xp_per_level) == 100 and int(p.max_level) == 20, "costs as docs/03")
+    check(int(p.craft_cost) == 24 and int(p.badge_craft_cost) == 60 and int(p.salvage) == 6 and int(p.xp_per_level) == 100
+        and int(p.max_level) == 20, "costs as docs/03 (KES-C-60 badge forge 60)")
     var f := fresh()
-    check(f.level == 1 and f.wallet.scrap == 0 and f.gear.equipped == {"weapon": "", "armor": "", "badge": ""}
-        and f.talents.is_empty() and f.talent_refund == 0 and f.ops.is_empty() and Profile.check(f) == "", "fresh schema 5 profile")
+    check(f.level == 1 and f.wallet.scrap == 0 and f.gear == {"stock": {}, "worn": {}}
+        and f.talents.is_empty() and f.talent_refund == 0 and f.ops.is_empty() and Profile.check(f) == "", "fresh schema 7 profile")
 
 # ---- AC1: loot ----
 
@@ -247,7 +249,7 @@ func test_loot_stream():
             drops += 1
             counts[s.loot["wave:0"]] = int(counts.get(s.loot["wave:0"], 0)) + 1
     var rate := float(drops) / n
-    check(rate > 0.27 and rate < 0.33, "wave drop rate %.3f ~ 0.30" % rate)
+    check(rate > 0.42 and rate < 0.48, "wave drop rate %.3f ~ 0.45 (KES-C-60)" % rate)
     check(counts.keys().all(func(id): return Progression.normal_pool(data).has(id)) and counts.size() == 4, "only normal templates drop: %s" % [counts])
     for id in counts:
         var share := float(counts[id]) / drops
@@ -310,29 +312,32 @@ func test_loot_booking():
     check(m.drops_line.begins_with("掉落：") and m.drops_line.find(Progression.gear_table(data)[m.drops[0].gear].name) > 0, "result drop line: %s" % m.drops_line)
     ledger_consistent(f.profile, "flow loot")
 
-# AC1: equip a dropped template into its slot; the next battle is visibly stronger.
+# AC1: put a dropped template on Bruno (KES-C-60 hero page); the next battle is visibly stronger.
 func test_equip_changes_battle():
     var f = BattleFlow.new(WaveContent.load_all())
     var run := {"stage": "pine_01", "outcome": "victory", "gold": 0, "xp": 0, "stars": {"clear": true}, "drops": ["plate", "edge"]}
     f.profile = Profile.settle(f.profile, "run-x", run, "twin", cfg, data).body
     f.retry()
-    check(f.sim.max_hp == 355, "nothing equipped: 355 HP (KES-C-59: 160 + 100 + 95)")
+    check(f.sim.max_hp == 355, "nothing worn: 355 HP (KES-C-59: 160 + 100 + 95)")
     f.quit()
     f.open_grow()
-    check(f.overlay == "grow", "成长 opens the growth screen")
-    check(f.grow_gear("plate") == "equip" and f.profile.gear.equipped.armor == "plate", "重甲 into the armor slot")
-    check(f.grow_gear("edge") == "equip" and f.profile.gear.equipped.weapon == "edge", "锋刃 into the weapon slot")
-    check(f.grow_gear("twin") == "equip" and f.profile.gear.equipped.badge == "twin", "双翼徽记 into the badge slot")
-    var gm: Dictionary = f.grow_model()
-    check(gm.stats.begins_with("生命 415 · 普攻 +15%"), "growth screen shows the change: %s" % gm.stats)
+    check(f.overlay == "grow" and f.open_hero("bruno") == "hero" and f.overlay == "hero", "成长 -> Bruno's hero page")
+    check(f.hero_gear_tap("plate") == "equip" and f.profile.gear.worn.bruno.armor == {"id": "plate", "q": 0}, "重甲 on Bruno")
+    check(f.hero_gear_tap("edge") == "equip" and f.profile.gear.worn.bruno.weapon == {"id": "edge", "q": 0}, "锋刃 on Bruno")
+    check(f.hero_gear_tap("twin") == "equip" and f.profile.gear.worn.bruno.badge == {"id": "twin", "q": 0}, "双翼徽记 on Bruno")
+    check(f.hero_model().stats.begins_with("生命 208 · 普攻 +15%"), "hero page shows Bruno's change: %s" % f.hero_model().stats)
+    check(f.back() == "back" and f.grow_model().stats.begins_with("生命 403 · 普攻 +0%"), "growth screen: team HP 403, talents 0%%: %s" % f.grow_model().stats)
     f.back()
     f.retry()
-    check(f.sim.max_hp == 415 and f.sim.team_hp == 415 and f.hud().max_hp == 415, "next battle: 415 HP, full")
-    check(f.sim.opts.gear == ["edge", "plate", "twin"] and f.sim.mods.twin, "next battle carries the loadout")
+    check(f.sim.max_hp == 403 and f.sim.team_hp == 403 and f.hud().max_hp == 403 and hero(f.sim, "bruno").max_hp == 208,
+        "next battle: 403 HP, full, Bruno 160 x 1.3 = 208")
+    check(f.sim.opts.gear == {"bruno": {"edge": 0, "plate": 0, "twin": 0}} and f.sim.hmod("bruno", "twin", false), "next battle carries Bruno's gear")
     # Taking it off again restores the plain battle.
     f.quit()
     f.open_grow()
-    check(f.grow_unequip("armor") == "unequip" and f.profile.gear.equipped.armor == "", "take off 重甲")
+    f.open_hero("bruno")
+    check(f.hero_unequip("armor") == "unequip" and not f.profile.gear.worn.bruno.has("armor"), "take off 重甲")
+    f.back()
     f.back()
     f.retry()
     check(f.sim.max_hp == 355, "without 重甲 back to 355")
@@ -344,24 +349,28 @@ func test_gear_effects():
     # 锋刃: normal attack base +15% (Bruno 24 -> 27.6 -> 28).
     check(first_hit({}, "bruno", "normal") == 24 and first_hit({"gear": ["edge"]}, "bruno", "normal") == roundi(24 * (1 + float(gfx.edge.normal_add))),
         "锋刃: Bruno normal 24 -> 28")
+    # KES-C-60: only the wearer: the lead Bruno's 锋刃 leaves Penny's 15 as it is.
+    check(first_hit({"gear": ["edge"]}, "penny", "normal") == 15 and first_hit({"gear": {"penny": {"edge": 0}}}, "penny", "normal") == roundi(15 * 1.15)
+        and first_hit({"gear": {"penny": {"edge": 0}}}, "bruno", "normal") == 24, "锋刃 only on its wearer")
     # 发条: lead skill cooldown x0.85.
     var s = bare({"gear": ["spring"]})
     add(s, "goblin", s.center + Vector2(0, -150))
     var ev := steps(s, 3)
     check(of(ev, "skill").size() == 1 and s.lead_cd == s.ticks(float(data.battle.leader_cd) * 0.85) - 2, "发条: lead cd %d ticks" % s.lead_cd)
     check(BattleSim.new(data, "pine_01", {}).lead_cd_full() == s.ticks(float(data.battle.leader_cd)), "without 发条 the table cd")
-    # 重甲: max HP +60 for the team, full at the start. KES-C-59: split in proportion to the
-    # heroes' own bars (160 / 100 / 95 -> +27 / +17 / +16) until gear goes per hero.
+    # 重甲 (KES-C-60): the wearer's max HP +30%, full at the start.
     s = BattleSim.new(data, "pine_01", {"gear": ["plate"]})
-    check(s.max_hp == 415 and s.team_hp == 415, "重甲: 415 / 415")
-    check([hero(s, "bruno").max_hp, hero(s, "penny").max_hp, hero(s, "nick").max_hp] == [187, 117, 111], "重甲 split 27 / 17 / 16")
-    # 疾行靴: rally point and hero speed +10%; the shared content is not changed.
+    check(s.max_hp == 403 and s.team_hp == 403, "重甲 on Bruno: 403 / 403")
+    check([hero(s, "bruno").max_hp, hero(s, "penny").max_hp, hero(s, "nick").max_hp] == [208, 100, 95], "重甲: Bruno 208, the others as they were")
+    # 疾行靴: the wearer's speed +10%, the rally point's too when the lead wears it; the shared
+    # content is not changed.
     s = BattleSim.new(data, "pine_01", {"gear": ["boots"]})
-    check(is_equal_approx(float(s.cfg.anchor_speed), 525 * 1.1) and is_equal_approx(float(hero(s, "bruno").stats.speed), 410 * 1.1),
-        "疾行靴: anchor %.1f, Bruno %.1f" % [s.cfg.anchor_speed, hero(s, "bruno").stats.speed])
+    check(is_equal_approx(float(s.cfg.anchor_speed), 525 * 1.1) and is_equal_approx(float(hero(s, "bruno").stats.speed), 410 * 1.1)
+        and is_equal_approx(float(hero(s, "penny").stats.speed), 370),
+        "疾行靴: anchor %.1f, Bruno %.1f, Penny %.1f" % [s.cfg.anchor_speed, hero(s, "bruno").stats.speed, hero(s, "penny").stats.speed])
     check(float(data.follow.anchor_speed) == 525 and float(data.follow.heroes.bruno.speed) == 410, "content left as loaded")
     # 双翼徽记: Bruno lead twin return; other leads +15% range / jump.
-    check(BattleSim.new(data, "pine_01", {"gear": ["twin"]}).mods.twin, "双翼: Bruno lead gets the twin return")
+    check(BattleSim.new(data, "pine_01", {"gear": ["twin"]}).hmod("bruno", "twin", false), "双翼: Bruno lead gets the twin return")
     s = bare({"gear": ["twin"], "team": team("penny", "bruno")})
     add(s, "goblin", s.center + Vector2(0, -150))
     ev = steps(s, 3)
@@ -382,11 +391,13 @@ func test_gear_effects():
     var fuse_hits: Array = of(ev, "damage", "tag", "fuse")
     check(fuse_hits.size() >= 1 and fuse_hits[0].amount == 24 and fuse_hits[0].target == g.id, "引信: 48 x 50% = 24")
     check(blasts.filter(func(e): return e.kind == "fuse").size() == bomb.size(), "引信 blasts are never fused again")
-    # Stick bombs (Penny assist) are friendly bombs too.
-    check(not BattleSim.new(data, "pine_01", {"gear": ["fuse"]}).mods.fuse.is_empty(), "引信: Penny aid counts as a bomb")
-    # Without a bomb: lead skill damage +10% (Bruno boomerang 28 -> 30.8 -> 31).
+    # Stick bombs (Penny assist) are her own bombs too; on Bruno (no bomb) it is skill +10%.
+    var pf = BattleSim.new(data, "pine_01", {"gear": {"penny": {"fuse": 0}}})
+    check(not pf.hmod("penny", "fuse", {}).is_empty() and pf.hmod("bruno", "fuse", {}).is_empty(), "引信 on Penny the aid: her stick bombs")
+    check(BattleSim.new(data, "pine_01", {"gear": ["fuse"]}).hmod("bruno", "fuse", {}).is_empty(), "引信 on Bruno: not Penny's bombs (KES-C-60)")
+    # Without a bomb: the wearer's skill damage +10% (Bruno boomerang 28 -> 30.8 -> 31).
     var nb := {"gear": ["fuse"], "team": team("bruno", "nick")}
-    check(BattleSim.new(data, "pine_01", nb).mods.fuse.is_empty() and first_hit(nb, "bruno", "shield_out") == 31
+    check(BattleSim.new(data, "pine_01", nb).hmod("bruno", "fuse", {}).is_empty() and first_hit(nb, "bruno", "shield_out") == 31
         and first_hit({"team": team("bruno", "nick")}, "bruno", "shield_out") == 28, "引信 without bombs: boomerang 28 -> 31")
     # 感应线圈 on a chain lead: one more jump, the extra one decays 25% more.
     s = bare({"gear": ["coil"], "team": team("nick", "bruno")})
@@ -409,7 +420,9 @@ func test_gear_effects():
     ev = steps(s, 2)
     check(int(hero(s, "bruno").cd) == s.ticks(0.55 * 0.92) - 1 or int(hero(s, "bruno").cd) == s.ticks(0.55 * 0.92),
         "线圈 without lightning: Bruno interval %d ticks" % hero(s, "bruno").cd)
-    check(is_equal_approx(float(BattleSim.new(data, "pine_01", {"gear": ["coil"]}).mods.interval_mult), 0.92), "线圈: interval x0.92")
+    var cs = BattleSim.new(data, "pine_01", {"gear": ["coil"]})
+    check(is_equal_approx(float(cs.hmod("bruno", "interval_mult", 1.0)), 0.92) and is_equal_approx(float(cs.hmod("penny", "interval_mult", 1.0)), 1.0),
+        "线圈: Bruno's interval x0.92, Penny's not")
 
 # Kills every enemy wave by wave (no fighting); returns the heal events.
 func kill_waves(s) -> Array:
@@ -439,11 +452,12 @@ func test_eco02():
     # KES-C-39: a level also costs level_coins (150 + 100 per level above 1).
     var poor := rich(149, 0, 100)
     rejected(Progression.level_up(poor, "r3c", data), poor.duplicate(true), "coins", "level up with 149 coins")
-    rejected(Progression.craft(b, "r4", "twin", data), snap, "owned", "forge an owned badge")
-    rejected(Progression.craft(b, "r5", "fuse", data), snap, "badge", "forge a badge")
+    rejected(Progression.craft(b, "r4", "twin", data), snap, "scrap", "forge a second 双翼徽记 (1-1 won) with 23 scrap")
+    rejected(Progression.craft(b, "r5", "fuse", data), snap, "badge", "forge a badge before its stage is won")
     rejected(Progression.craft(fresh_scrap(40), "r6", "edge", data), fresh_scrap(40), "locked", "forge before 1-1 is cleared")
     rejected(Progression.reset_talents(b, "r7", data), snap, "nothing", "reset with no talents")
-    rejected(Progression.equip(b, "edge", data), snap, "not_owned", "equip an unowned template")
+    rejected(Progression.equip(b, "bruno", "edge", 0, data), snap, "not_owned", "equip an unowned template")
+    rejected(Progression.equip(b, "ghost", "twin", 0, data), snap, "unknown", "equip on an unknown hero")
     check(b == snap and b.ops.is_empty(), "refusals leave no receipt")
     # With the balance: exact costs, one receipt each, a replay changes nothing.
     var lv_coins := 0
@@ -456,7 +470,10 @@ func test_eco02():
     check(r.ok and r.body.wallet.scrap == 24 and Progression.owns(r.body, "edge") and r.receipt.scrap == 24, "forge: -24 scrap, 锋刃 owned")
     var again := Progression.craft(r.body, "q1", "edge", data)
     check(again.ok and again.duplicate and again.body == r.body and again.receipt == r.receipt, "same request: same receipt, not twice")
-    rejected(Progression.craft(r.body, "q2", "edge", data), r.body, "owned", "forge 锋刃 again")
+    # KES-C-60: an owned template can be forged again (more slots to fill).
+    r = Progression.craft(r.body, "q2", "edge", data)
+    check(r.ok and r.body.wallet.scrap == 0 and Progression.count(r.body, "edge", 0) == 2, "forge 锋刃 again: a second white copy")
+    rejected(Progression.craft(r.body, "q3", "edge", data), r.body, "scrap", "a third with no scrap left")
     c = r.body
     for k in range(19):
         r = Progression.level_up(c, "l%d" % k, data)
@@ -477,9 +494,11 @@ func test_eco02():
     var before: Dictionary = f.profile.duplicate(true)
     f.open_grow()
     var L: Dictionary = f.ui.layout
+    check(f.press(BattleFlow.rect(L.grow_gear[0]).get_center(), 0) == "focus" and f.grow_focus == "edge", "first tap on a card: its effect")
     check(f.press(BattleFlow.rect(L.grow_gear[0]).get_center(), 0) == "rejected" and f.grow_notice == "锻材不足：需要 24，现有 5", "forge refused: %s" % f.grow_notice)
     check(f.press(BattleFlow.rect(L.grow_level).get_center(), 0) == "rejected" and f.grow_notice == "经验不足：需要 100，现有 30", "level refused: %s" % f.grow_notice)
-    check(f.press(BattleFlow.rect(L.grow_gear[5]).get_center(), 0) == "rejected" and f.grow_notice == "延时引信 只能由 1-2 突破盾墙 首通获得", "badge refused: %s" % f.grow_notice)
+    f.press(BattleFlow.rect(L.grow_gear[5]).get_center(), 0)
+    check(f.press(BattleFlow.rect(L.grow_gear[5]).get_center(), 0) == "rejected" and f.grow_notice == "延时引信 需先首通 1-2 突破盾墙 才能锻造", "badge refused: %s" % f.grow_notice)
     check(not f.grow_notice_ok and f.profile == before and f.profile.rev == rev and open(dir).body == before, "refusals: profile and file unchanged")
     var g = BattleFlow.new(WaveContent.load_all())
     g.profile = Profile.normalize(fresh_scrap(30))
@@ -524,8 +543,8 @@ func test_obtain_all():
     check(all_ids == want and int(b.wallet.scrap) == 0, "all seven owned")
     # Every slot takes its own gear only.
     for id in Progression.gear_ids(data):
-        var r := Progression.equip(b, id, data)
-        check(r.ok and r.body.gear.equipped[Progression.gear_table(data)[id].slot] == id, "equip " + id)
+        var r := Progression.equip(b, "bruno", id, 0, data)
+        check(r.ok and r.body.gear.worn.bruno[Progression.gear_table(data)[id].slot] == {"id": id, "q": 0}, "equip " + id)
     # Every talent node lit (KES-C-34): level 20 gives 20 points, the tree costs 30.
     b.level = 20
     b.talent_refund = 10
@@ -534,10 +553,12 @@ func test_obtain_all():
         check(r.ok, "light " + id)
         b = r.body
     check(Progression.talent_ranks(b, data).size() == 18 and Progression.points_free(b, data) == 0, "all 18 nodes lit, no points left")
-    var m := Progression.battle_mods(["edge", "plate", "twin"], Progression.talent_ranks(b, data), "bruno_boomerang", ["penny_stick_bomb", "nick_sunder_spark"], data)
-    check(is_equal_approx(m.normal_add, 0.25) and is_equal_approx(m.skill_add, 0.10) and m.hp_add == 60 and is_equal_approx(m.speed_add, 0.08)
+    var m := Progression.battle_mods(["edge", "plate", "twin"], Progression.talent_ranks(b, data), team("bruno", "penny", "nick"), data)
+    var hb: Dictionary = m.heroes.bruno
+    check(is_equal_approx(m.normal_add, 0.10) and is_equal_approx(hb.normal_add, 0.15) and is_equal_approx(m.skill_add, 0.10)
+        and is_equal_approx(hb.hp_pct, 0.30) and is_equal_approx(m.speed_add, 0.08) and hb.twin and m.heroes.penny.gear_q.is_empty()
         and is_equal_approx(m.hp_pct, 0.25) and is_equal_approx(m.wave_heal_pct, 0.06)
-        and m.wave_heal == 0 and m.wave_gold == 6 and is_equal_approx(m.radius_add, 12) and is_equal_approx(m.break_sec, 0.8) and m.twin
+        and m.wave_gold == 6 and is_equal_approx(m.radius_add, 12) and is_equal_approx(m.break_sec, 0.8)
         and m.start_shield == 12 and is_equal_approx(m.taken_mult, 0.9) and is_equal_approx(m.interval_mult, 0.9)
         and is_equal_approx(m.lead_cd_mult, 0.88) and is_equal_approx(m.anchor_add, 0.12)
         and not m.kill_blast.is_empty() and not m.thorns.is_empty() and not m.moving.is_empty(),
@@ -567,16 +588,22 @@ func test_grow_screen():
     if pick != "":   # "" only if the run dropped all four (rare); the forge taps are then skipped
         var gi: int = gt[pick].index
         var slot: String = gt[pick].slot
+        check(f.press(BattleFlow.rect(L.grow_gear[gi]).get_center(), 0) == "focus" and not Progression.owns(f.profile, pick), "tap %s: read first" % pick)
         check(f.press(BattleFlow.rect(L.grow_gear[gi]).get_center(), 0) == "craft" and Progression.owns(f.profile, pick) and f.scrap() == before_scrap - 24,
-            "tap %s: forged (%s)" % [pick, f.grow_notice])
+            "tap again: forged (%s)" % f.grow_notice)
         check(f.grow_notice == "已锻造%s，锻材 -24" % gt[pick].name and f.grow_notice_ok, "forge notice")
-        check(f.press(BattleFlow.rect(L.grow_gear[gi]).get_center(), 0) == "equip" and f.profile.gear.equipped[slot] == pick, "tap again: equipped")
-        check(f.press(BattleFlow.rect(L.grow_slots[slot]).get_center(), 0) == "unequip" and f.profile.gear.equipped[slot] == "", "tap the slot: taken off")
+        # KES-C-60: wearing is on the hero page (the lead's card in the hero row).
+        check(f.press(BattleFlow.rect(L.grow_heroes.lead).get_center(), 0) == "hero" and f.hero_sel == str(f.roster.team.lead), "lead card: hero page")
+        var hl: Array = f.ui.layout.hero_gear
+        check(f.press(BattleFlow.rect(hl[gi]).get_center(), 0) == "equip" and f.profile.gear.worn[f.hero_sel][slot] == {"id": pick, "q": 0}, "tap the card: put on")
+        check(f.press(BattleFlow.rect(f.ui.layout.hero_slots[slot]).get_center(), 0) == "unequip" and not f.profile.gear.worn.has(f.hero_sel),
+            "tap the slot: taken off")
+        check(f.press(f.layout("hero_back").get_center(), 0) == "back" and f.overlay == "grow", "hero page back: growth screen")
     check(f.press(BattleFlow.rect(L.grow_level).get_center(), 0) == "level" and f.profile.level == 2, "升级: level 2")
     var gm: Dictionary = f.grow_model()
-    check(gm.gear.size() == 7 and gm.branches.size() == 3 and gm.slots.size() == 3 and (pick == "" or gm.detail.begins_with(Progression.item_name(data, pick, 0) + "：")),
-        "model: 7 gear, 3 talent branches, 3 slots, detail")
-    check(gm.gear[5].action == "1-2 突破盾墙 首通获得" and gm.tree_text == "天赋树 · 2 点", "badge source and free talent points shown")
+    check(gm.gear.size() == 7 and gm.branches.size() == 3 and gm.heroes.size() == 3 and (pick == "" or gm.detail.begins_with(Progression.item_name(data, pick, 0) + "：")),
+        "model: 7 gear, 3 talent branches, 3 hero cards, detail")
+    check(gm.gear[5].action == "首通 1-2 后可锻造" and gm.tree_text == "天赋树 · 2 点", "badge source and free talent points shown: %s" % gm.gear[5].action)
     check(f.press(Vector2(700, 1270), 0) == "blocked", "a miss on the panel is swallowed")
     check(f.back() == "back" and f.overlay == "result", "back returns to the result")
     ledger_consistent(f.profile, "growth screen", {"coins": 500, "scrap": 30, "xp": 250}, ["twin"])
@@ -590,9 +617,9 @@ func test_migration_v2():
         "stages": {"pine_01": {"stars": {"clear": true, "hp": true, "time": false}, "first": true}}, "settled": ["run-1"], "ledger": [], "extra": 1}
     var m := Profile.migrate(v2, data, "p-new")
     var b: Dictionary = m.body
-    check(m.ok and m.from == 2 and b.schema == 6 and b.level == 1 and b.xp == 140 and b.wallet == {"coins": 328, "scrap": 0}, "2 -> 6: level 1, XP and coins as they were, no scrap")
-    check(b.gear == {"stock": {"twin": [1, 0, 0, 0, 0]}, "equipped": {"weapon": "", "armor": "", "badge": ""}} and b.talents.is_empty() and b.ops.is_empty() and b.extra == 1
-        and b.talent_refund == 0, "2 -> 6: nothing equipped, no talents, unknown fields kept")
+    check(m.ok and m.from == 2 and b.schema == 7 and b.level == 1 and b.xp == 140 and b.wallet == {"coins": 328, "scrap": 0}, "2 -> 7: level 1, XP and coins as they were, no scrap")
+    check(b.gear == {"stock": {"twin": [1, 0, 0, 0, 0]}, "worn": {}} and b.talents.is_empty() and b.ops.is_empty() and b.extra == 1
+        and b.talent_refund == 0, "2 -> 7: nothing worn, no talents, unknown fields kept")
     check(Profile.check(b) == "", "migrated body passes the check")
     # A schema 1 level and talents table carry over when valid; the tree (schema 4) gives
     # the ranks back as talent points.
@@ -604,8 +631,8 @@ func test_migration_v2():
     check(bad.talents.is_empty() and bad.talents_v1 == {"strike": 9} and bad.talent_refund == 0, "an invalid old talents table is kept aside, not used")
     # A damaged current-schema field is a damaged save.
     var d := fresh()
-    d.gear.equipped.weapon = "edge"
-    check(Profile.check(d) == "gear.equipped.weapon", "equipped but not owned: damaged")
+    d.gear.worn = {"bruno": {"weapon": {"id": "edge", "q": 0}}}
+    check(Profile.check(d) == "gear.worn.bruno.weapon", "worn but not owned: damaged")
     d = fresh()
     d.level = 0
     check(Profile.check(d) == "level", "level 0: damaged")
@@ -637,8 +664,8 @@ func test_craft_faults():
         var again := Progression.craft(b, req, "edge", data)
         check(again.ok and (again.duplicate == (fault != "tmp_partial")), "%s: replay is %s" % [fault, "a duplicate" if fault != "tmp_partial" else "the forge"])
         check(int(again.body.wallet.scrap) == 6 and Progression.total(again.body, "edge") == 1, "%s: after replay forged once, paid once" % fault)
-        # A new tap (new request) cannot forge it twice either.
-        check(Progression.craft(again.body, "req-new", "edge", data).code == "owned", fault + ": second tap refused")
+        # A new tap (new request) is a new forge, refused only for the scrap (KES-C-60 repeat forging).
+        check(Progression.craft(again.body, "req-new", "edge", data).code == "scrap", fault + ": second tap needs its own scrap")
 
 # ---- AC5: twenty retries in a row ----
 
@@ -692,8 +719,10 @@ func test_twenty_retries():
         if Progression.craft_block(f.profile, data, "plate").code == "":
             check(f.grow_craft("plate") == "craft", "retry %d: forge 重甲" % i)
             rev += 1
-        if Progression.owns(f.profile, "edge") and f.profile.gear.equipped.weapon != "edge":
-            f.grow_gear("edge")
+        var lead := str(f.roster.team.lead)
+        if Progression.owns(f.profile, "edge") and Progression.slot_item(f.profile, lead, "weapon", data).get("id", "") != "edge":
+            check(f.open_hero(lead) == "hero" and f.hero_gear_tap("edge") == "equip", "retry %d: 锋刃 on the lead" % i)
+            f.back()
             rev += 1
         if f.xp_total() >= 100:
             check(f.grow_level_up() == "level", "retry %d: level up" % i)

@@ -359,7 +359,7 @@ func test_music_scenes():
     var s = Sfx.new(tones_cfg())
     for o in ["", "pause", "confirm", "choice", "levelup"]:
         check(s.music_scene(o, false) == "stage" and s.music_scene(o, true) == "boss", "battle overlay '%s': stage / boss" % o)
-    for o in ["home", "settings", "map", "prepare", "grow", "tree", "workshop", "tavern", "notice"]:
+    for o in ["home", "settings", "map", "prepare", "grow", "hero", "tree", "workshop", "tavern", "notice"]:
         check(s.music_scene(o, false) == "home" and s.music_scene(o, true) == "home", "menu overlay %s: home theme" % o)
     check(s.music_scene("result", false) == "" and s.music_scene("result", true) == "", "result panel: no track")
     check(s.music_scene("falling", false) == "" and s.music_scene("falling", true) == "", "KES-C-52 wipe fall: the track fades out")

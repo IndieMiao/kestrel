@@ -4,12 +4,14 @@ extends RefCounted
 # access (SaveStore does the writing). Every change returns a modified deep copy, so a
 # failed save leaves the caller's state as it was.
 #
-# Schema 6 (current, KES-C-47 slot unlocks):
+# Schema 7 (current, KES-C-60 each hero's own gear):
 #   {schema, rev, content, profile_id,
 #    team: {lead, aids:[a, b]}, team_slots (open slots, 1..3: lead, left aid, right aid),
 #    level, xp (unspent), wallet: {coins, scrap, ...},
 #    heroes: {owned: {id: {stars}}, loans: {id: kind}},
-#    gear: {stock: {id: [copies per quality, white..gold]}, equipped: {weapon, armor, badge: id or ""}},
+#    gear: {stock: {id: [copies per quality, white..gold]} (every copy, worn or not),
+#           worn: {hero: {slot: {id, q}}} (empty slots left out; at most count(id, q) copies
+#           of one template and quality are worn in all)},
 #    talents: {node id: 1} (lit tree nodes), talent_refund (points given back by migration),
 #    stages: {stage_id: {stars: {clear, hp, time}, first: bool}},
 #    settled: [run_id],
@@ -17,6 +19,11 @@ extends RefCounted
 #    ops: [{req, op, coins, scrap, xp, ...}] (spending receipts, Progression),
 #    tavern: {pity, universal, orders, placed} (optional, K07b: added by the first pull,
 #            src/meta/tavern.gd; checked by Tavern.check when present)}
+# KES-C-60: schema 6 had one set of three slots for the whole team, gear.equipped {slot: id}
+# (each slot used the best copy of its template). Migrating to 7 puts that set on the team's
+# lead (the best copy of each template), then gives each aid, in order, the best copy still
+# free of each of those templates; the rest stays in the stock, nothing is lost or added.
+# The old slots stay in gear.equipped_v6.
 # KES-C-47: a new profile fields team.json start.team (the lead alone) with team_slots from
 # team.json slot_unlock; settle() opens the next slot on the first clear of its stage and
 # never closes one. Schema 5 (C-33) had no team_slots: migrating to 6 opens the slots of
@@ -37,7 +44,7 @@ extends RefCounted
 const TeamRules = preload("res://src/meta/team_rules.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const Tavern = preload("res://src/meta/tavern.gd")
-const SCHEMA := 6
+const SCHEMA := 7
 # The K06b talents a schema 1 or 2 body may carry into schema 3, and their rank cap then.
 const V3_TALENTS := ["strike", "cast", "sunder", "vigor", "march", "rescue", "purse", "forge", "scout"]
 const V3_MAX_RANK := 3
@@ -55,7 +62,7 @@ static func fresh(data: Dictionary, cfg: Dictionary, profile_id: String) -> Dict
         "team": TeamRules.fit(start.get("team", data.follow.team), n), "team_slots": n,
         "level": 1, "xp": 0, "wallet": {"coins": 0, "scrap": 0},
         "heroes": {"owned": start.get("owned", {}).duplicate(true), "loans": start.get("loans", {}).duplicate(true)},
-        "gear": {"stock": {}, "equipped": Progression.empty_slots(data)}, "talents": {}, "talent_refund": 0,
+        "gear": {"stock": {}, "worn": {}}, "talents": {}, "talent_refund": 0,
         "stages": {}, "settled": [], "ledger": [], "ops": [],
     })
 
@@ -84,6 +91,8 @@ static func migrate(body: Dictionary, data: Dictionary, profile_id: String) -> D
                 b = _v4_to_v5(b, data)
             5:
                 b = _v5_to_v6(b, data)
+            6:
+                b = _v6_to_v7(b, data)
         at += 1
     b.schema = SCHEMA
     return {"ok": true, "code": "", "from": from, "body": b}
@@ -241,6 +250,41 @@ static func _v5_to_v6(b: Dictionary, data: Dictionary) -> Dictionary:
     out.team = TeamRules.fit(t if t is Dictionary else {}, int(out.team_slots))
     return out
 
+# Schema 6 -> 7 (KES-C-60): the team's set of three goes to the lead, spare copies of the same
+# templates to the aids (see the header). Unknown templates, slots that do not match their
+# template and templates not in stock are left off; the stock is untouched.
+static func _v6_to_v7(b: Dictionary, data: Dictionary) -> Dictionary:
+    var out: Dictionary = b.duplicate(true)
+    var g = out.get("gear", {})
+    g = g if g is Dictionary else {}
+    if not (g.get("stock") is Dictionary):
+        g.stock = {}
+    var eq = g.get("equipped", {})
+    g.erase("equipped")
+    if eq != null and not (eq is Dictionary and eq.values().all(func(x): return x == "")):
+        g.equipped_v6 = eq
+    g.worn = {}
+    out.gear = g
+    if not (eq is Dictionary):
+        return out
+    var table := Progression.gear_table(data)
+    var heroes := Progression.team_ids(out)
+    for hero in heroes:
+        if not Progression.hero_known(hero, data):
+            continue
+        var slots := {}
+        for slot in data.progression.slots:
+            var id = eq.get(slot, "")
+            if not (id is String) or not table.has(id) or table[id].slot != slot:
+                continue
+            for q in range(Progression.max_quality(data), -1, -1):
+                if Progression.free_count(out, id, q) > 0:
+                    slots[slot] = {"id": id, "q": q}
+                    break
+            if slots.has(slot):
+                g.worn[hero] = slots
+    return out
+
 # Schema 1 stored a stage's best either as {clear, hp, time} or as a star count. A count
 # only proves the clear (1+) or all three (3); two stars cannot say which, so only the
 # clear is kept rather than guessing an item.
@@ -313,12 +357,17 @@ static func check(b: Dictionary) -> String:
         for c in row:
             if not _count(c):
                 return "gear.stock." + str(id)
-    if not (g.get("equipped") is Dictionary):
-        return "gear.equipped"
-    for s in g.equipped:
-        var x = g.equipped[s]
-        if not (x is String) or (x != "" and Progression.total(b, x) < 1):
-            return "gear.equipped." + str(s)
+    var worn = g.get("worn")
+    if not (worn is Dictionary):
+        return "gear.worn"
+    for who in worn:
+        if not (worn[who] is Dictionary):
+            return "gear.worn." + str(who)
+        for s in worn[who]:
+            var x = worn[who][s]
+            if not (x is Dictionary) or not (x.get("id") is String) or not _count(x.get("q")) or int(x.q) >= MAX_QUALITIES \
+                    or Progression.worn_count(b, x.id, int(x.q)) > Progression.count(b, x.id, int(x.q)):
+                return "gear.worn.%s.%s" % [who, s]
     var tl = b.get("talents")
     if not (tl is Dictionary):
         return "talents"

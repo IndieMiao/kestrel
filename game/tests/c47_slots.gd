@@ -112,7 +112,7 @@ func run_of(stage: String, outcome: String) -> Dictionary:
 
 func test_profile():
     var b := Profile.fresh(data, cfg, "p-c47")
-    check(b.schema == 6 and b.team_slots == 1 and b.team == team("bruno"), "new profile: Bruno alone, one slot")
+    check(b.schema == Profile.SCHEMA and b.team_slots == 1 and b.team == team("bruno"), "new profile: Bruno alone, one slot")
     check(Profile.check(b) == "", "new profile passes the check")
     var s := Profile.settle(b, "r1", run_of("pine_01", "victory"), "twin", cfg, data)
     check(s.body.team_slots == 1 and s.receipt.slots == 0, "1-1 first clear: no slot")
@@ -187,9 +187,10 @@ func test_migration():
         var v5 := v5_body(cleared(c[0]))
         var m := Profile.migrate(v5, data, "p")
         var b: Dictionary = m.body
-        check(m.ok and m.from == 5 and b.schema == 6 and b.team_slots == c[1] and b.team == c[2],
+        check(m.ok and m.from == 5 and b.schema == Profile.SCHEMA and b.team_slots == c[1] and b.team == c[2],
             "5 -> 6 with %s won: %d slots, team %s (got %s %s)" % [c[0], c[1], c[2], b.get("team_slots"), b.get("team")])
-        check(b.heroes == v5.heroes and b.gear == v5.gear and b.wallet == v5.wallet and b.talents == v5.talents
+        # KES-C-60 (schema 7): the old slots go onto the lead, the stock stays as it was.
+        check(b.heroes == v5.heroes and b.gear.stock == v5.gear.stock and b.gear.worn.bruno.weapon == {"id": "edge", "q": 1} and b.wallet == v5.wallet and b.talents == v5.talents
             and b.talent_refund == v5.talent_refund and b.tavern == v5.tavern and b.level == 4 and b.xp == 55 and b.stages == v5.stages,
             "5 -> 6 keeps heroes, gear, coins, tickets, talents, the tavern and the stages")
         check(Profile.check(b) == "", "migrated body passes the check")
@@ -206,7 +207,7 @@ func test_migration():
     v4.schema = 4
     v4.gear = {"owned": ["twin"], "equipped": {"weapon": "", "armor": "", "badge": "twin"}}
     var m4 := Profile.migrate(v4, data, "p")
-    check(m4.ok and m4.body.schema == 6 and m4.body.team_slots == 2 and Profile.check(m4.body) == "", "4 -> 6: slots from the won stages")
+    check(m4.ok and m4.body.schema == Profile.SCHEMA and m4.body.team_slots == 2 and Profile.check(m4.body) == "", "4 -> 6: slots from the won stages")
     # On disk: the game opens a schema 5 file of a player who had won 1-1 to 1-3.
     var dir := fresh_dir("v5")
     var v5 := v5_body(cleared(["pine_01", "pine_02", "pine_03"]))
@@ -215,7 +216,7 @@ func test_migration():
     w.store_string(raw)
     w.close()
     var f = BattleFlow.new(data, {}, ROOT.path_join("settings.cfg"), dir)
-    check(f.save_notice == "" and f.profile.schema == 6 and f.profile.rev == 22 and f.profile.team_slots == 2, "the game opens the old file (rev 22, 2 slots)")
+    check(f.save_notice == "" and f.profile.schema == Profile.SCHEMA and f.profile.rev == 22 and f.profile.team_slots == 2, "the game opens the old file (rev 22, 2 slots)")
     check(f.roster.team == team("bruno", "penny") and f.sim.heroes.size() == 2, "first battle fields the fitted team")
     check(f.coins() == 777 and f.tickets() == 21 and f.profile.heroes.owned.has("astra") and f.profile.gear.stock.edge == [0, 2, 0, 0, 0]
         and f.profile.talents == v5.talents, "coins, tickets, heroes, gear and talents kept")

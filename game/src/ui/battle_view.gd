@@ -1824,6 +1824,8 @@ func _layer_overlay():
             _prepare_panel()
         "grow":
             _grow_panel()
+        "hero":
+            _hero_panel()
         "workshop":
             _workshop_panel()
         "tree":
@@ -2142,13 +2144,10 @@ func _lock(c: Vector2):
     draw_rect(Rect2(c + Vector2(-22, -14), Vector2(44, 36)), Color("8aa2b8"))
     draw_circle(c + Vector2(0, 2), 5, Color("1c3045"))
 
-const GEAR_ICONS := {"weapon": "icon_sword", "armor": "icon_shield", "badge": "icon_star"}
-
 # KES-C-48 home: the fortress background, the title on the red banner, level / coins / tickets
 # with their icons, the team in battle order (slot, portrait, name and tier, skill; the lead
-# outlined gold), the three shared gear slots, 出战 with the stage it starts, six menu buttons
-# and the version in the corner. The gear band spans the three hero columns so each hero's own
-# slots can take its place later (KES-C-46).
+# outlined gold), each fielded hero's three gear slots under its card (KES-C-60: tap opens its
+# hero page), 出战 with the stage it starts, six menu buttons and the version in the corner.
 func _home():
     var m: Dictionary = flow.home_model()
     screen_bg()
@@ -2186,11 +2185,11 @@ func _home():
     label(flow.layout("home_gear_title").position + Vector2(0, 30), flow.text("home_gear_title"), 26, Color("7bead3"))
     for g in m.gear:
         var r: Rect2 = g.rect
-        box(r, C_BTN, Color("f2c84b") if g.gear != "" else C_BTN_EDGE)
-        icon(str(GEAR_ICONS.get(g.slot, "")), r.position + Vector2(36, 34))
-        center_label(Rect2(r.position + Vector2(56, 14), Vector2(r.size.x - 72, 36)), g.label, 22, Color("7bead3"))
-        center_label(Rect2(r.position + Vector2(12, 60), Vector2(r.size.x - 24, 40)), g.name, 26,
-            quality_color(g.q) if g.gear != "" else Color("6f8aa5"))
+        if g.locked or g.hero == "":
+            box(r, Color("172a3f"))
+            continue
+        box(r, C_BTN, Color("f2c84b") if g.slots.any(func(x): return x.gear != "") else C_BTN_EDGE)
+        _slot_lines(box_inner(r), g.slots, 22)
     var go: Rect2 = flow.layout("home_go")
     button(go, "", 40, C_GO)
     center_label(go, flow.text("home_go"), 48, Color.WHITE, -20)
@@ -2201,6 +2200,18 @@ func _home():
     label(vr.position + Vector2(0, 26), m.version, 22, Color("8aa2b8"), vr.size.x, HORIZONTAL_ALIGNMENT_RIGHT)
 
 # KES-C-48 设置: the pause panel's three switches and 返回, with the version under them.
+# KES-C-60: a hero's three slots as three lines inside r, the worn copy in its quality colour,
+# an empty slot as "武器：空" in grey.
+func _slot_lines(r: Rect2, slots: Array, size: int):
+    var h := r.size.y / maxf(1.0, slots.size())
+    for i in range(slots.size()):
+        var sl: Dictionary = slots[i]
+        var row := Rect2(r.position.x, r.position.y + i * h, r.size.x, h)
+        if sl.gear == "":
+            center_label(row, "%s：%s" % [sl.label, sl.name], size, Color("6f8aa5"))
+        else:
+            center_label(row, sl.name, size, quality_color(sl.q) if sl.q >= 0 else Color("ffd166"))
+
 func _settings_panel():
     var r: Rect2 = flow.layout("panel")
     panel(r)
@@ -2296,10 +2307,11 @@ func _prepare_panel():
     button(BattleFlow.rect(L.prepare_back), flow.text("back"), 32)
     button(BattleFlow.rect(L.prepare_start), flow.text("start"), 34, C_GO if m.can_start else C_BTN)
 
-# K06b growth screen: level / XP / coins / scrap, the battle stats the loadout gives, the
-# three slots (tap to take off), seven gear cards (tap to equip, take off or forge), the
-# description of the last tapped item, three talent branch cards (tap to open the tree),
-# the last result or rejection, back / level up / talent tree.
+# K06b growth screen: level / XP / coins / scrap, the battle stats the loadout gives, one card
+# per fielded hero with its gear count (KES-C-60: tap opens its hero page), seven gear cards
+# (copies owned; tap to read, again to forge), the description of the last tapped item, three
+# talent branch cards (tap to open the tree), the last result or rejection, back / level up /
+# talent tree.
 func _grow_panel():
     var m: Dictionary = flow.grow_model()
     var L: Dictionary = flow.ui.layout
@@ -2307,28 +2319,25 @@ func _grow_panel():
     center_label(BattleFlow.rect(L.grow_title), flow.text("grow_title"), 40, Color("ffc865"))
     center_label(BattleFlow.rect(L.grow_info), m.info, 26, Color("ffd166"))
     center_label(BattleFlow.rect(L.grow_stats), m.stats, 18, Color("7bead3"))
-    for sl in m.slots:
-        var r: Rect2 = BattleFlow.rect(L.grow_slots[sl.slot])
-        box(r, C_BTN, Color("f2c84b") if sl.gear != "" else C_BTN_EDGE)
-        center_label(Rect2(r.position + Vector2(0, 6), Vector2(r.size.x, 34)), sl.label, 22, Color("7bead3"))
-        center_label(Rect2(r.position + Vector2(0, 44), Vector2(r.size.x, 44)), sl.name, 28,
-            quality_color(sl.q) if sl.gear != "" else Color("6f8aa5"))
+    for h in m.heroes:
+        var r: Rect2 = BattleFlow.rect(L.grow_heroes[h.key])
+        box(r, C_BTN if h.hero != "" else Color("172a3f"))
+        var inner := box_inner(r)
+        center_label(Rect2(inner.position.x, r.position.y + 6, inner.size.x, 40), "%s %s" % [h.label, h.name], 24,
+            Color.WHITE if h.hero != "" else Color("6f8aa5"))
+        if h.hero != "":
+            center_label(Rect2(inner.position.x, r.position.y + 48, inner.size.x, 36), h.line, 22, Color("ffd166"))
     for i in range(m.gear.size()):
         var g: Dictionary = m.gear[i]
         var r: Rect2 = BattleFlow.rect(L.grow_gear[i])
         var fill := Color("1c3652") if g.owned else Color("172a3f")
-        var edge := C_BTN_EDGE
-        if g.equipped:
-            edge = Color("f2c84b")
-        elif g.focus:
-            edge = Color("9ff5ff")
-        box(r, fill, edge, 4 if g.equipped or g.focus else 2)
+        box(r, fill, Color("9ff5ff") if g.focus else C_BTN_EDGE, 4 if g.focus else 2)
         # KES-C-52: name, slot and action stay inside the cell (12 px from its edge).
         var room := r.size.x - 24.0
         label(r.position + Vector2(12, 38), g.name, fit(g.name, 26, room - 60.0), quality_color(g.q) if g.owned else Color("8aa2b8"))
         dstr(r.position + Vector2(0, 38), g.slot_label, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 12, 20,
             Color("7bead3"))
-        var col := Color("ffd166") if g.state in ["equipped", "owned", "craft"] else Color("8aa2b8")
+        var col := Color("ffd166") if g.state == "craft" else Color("8aa2b8")
         label(r.position + Vector2(12, 78), g.action, fit(g.action, 20, room), col)
     if m.detail != "":
         dmstr(BattleFlow.rect(L.grow_detail).position + Vector2(0, 22), m.detail,
@@ -2357,6 +2366,57 @@ func _grow_panel():
         Color.WHITE if m.can_level else Color("ffd166"))
     button(BattleFlow.rect(L.grow_ws), flow.text("workshop"), 28)
     button(BattleFlow.rect(L.grow_tree), m.tree_lines[0], 24, C_GO if m.points > 0 else C_BTN, m.tree_lines[1], Color.WHITE)
+
+# KES-C-60 hero page: tabs for the heroes the profile can field (portrait, name, the slot it
+# fights in), the shown hero's battle numbers, its three slots (tap to take off), seven gear
+# cards (best copy it would get, free / worn by whom / not owned; tap to put on or take off),
+# the tapped item's effect, the last result or rejection, back / 一键换装.
+func _hero_panel():
+    var m: Dictionary = flow.hero_model()
+    var L: Dictionary = flow.ui.layout
+    screen_bg()
+    center_label(BattleFlow.rect(L.hero_title), flow.text("hero_title"), 40, Color("ffc865"))
+    for i in range(mini(m.tabs.size(), L.hero_tabs.size())):
+        var t: Dictionary = m.tabs[i]
+        var r: Rect2 = BattleFlow.rect(L.hero_tabs[i])
+        card(r, Color("f2c84b") if t.selected else Color(0, 0, 0, 0), 6.0)
+        _hero_icon(r.position + Vector2(r.size.x * 0.5, 80), t.hero, 32)
+        center_label(Rect2(r.position + Vector2(16, 116), Vector2(r.size.x - 32, 30)), t.name, 24,
+            Color("ffd166") if t.selected else Color.WHITE)
+        if t.role != "":
+            _tag(r.position + Vector2(12, 12), t.role)
+    center_label(BattleFlow.rect(L.hero_stats), m.stats, 20, Color("7bead3"))
+    for sl in m.slots:
+        var r: Rect2 = BattleFlow.rect(L.hero_slots[sl.slot])
+        box(r, C_BTN, Color("f2c84b") if sl.gear != "" else C_BTN_EDGE)
+        var inner := box_inner(r)
+        center_label(Rect2(inner.position.x, r.position.y + 6, inner.size.x, 34), sl.label, 22, Color("7bead3"))
+        center_label(Rect2(inner.position.x, r.position.y + 44, inner.size.x, 44), sl.name, 28,
+            (quality_color(sl.q) if sl.q >= 0 else Color("ffd166")) if sl.gear != "" else Color("6f8aa5"))
+    for i in range(mini(m.cards.size(), L.hero_gear.size())):
+        var c: Dictionary = m.cards[i]
+        var r: Rect2 = BattleFlow.rect(L.hero_gear[i])
+        var edge := C_BTN_EDGE
+        if c.state == "mine":
+            edge = Color("f2c84b")
+        elif c.focus:
+            edge = Color("9ff5ff")
+        box(r, Color("1c3652") if c.state != "none" else Color("172a3f"), edge, 4 if c.state == "mine" or c.focus else 2)
+        var room := r.size.x - 24.0
+        var name_col := Color("8aa2b8")
+        if c.state != "none":
+            name_col = quality_color(c.q) if c.q >= 0 else Color("ffd166")
+        label(r.position + Vector2(12, 38), c.name, fit(c.name, 26, room - 60.0), name_col)
+        dstr(r.position + Vector2(0, 38), c.slot_label, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 12, 20, Color("7bead3"))
+        label(r.position + Vector2(12, 78), c.line, fit(c.line, 20, room),
+            Color("ffd166") if c.state in ["mine", "free"] else Color("8aa2b8"))
+    if m.detail != "":
+        dmstr(BattleFlow.rect(L.hero_detail).position + Vector2(0, 22), m.detail,
+            HORIZONTAL_ALIGNMENT_LEFT, BattleFlow.rect(L.hero_detail).size.x, 20, 3, Color("cfe3f5"))
+    if m.notice != "":
+        center_label(BattleFlow.rect(L.hero_notice), m.notice, 24, Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
+    button(BattleFlow.rect(L.hero_back), flow.text("back"), 30)
+    button(BattleFlow.rect(L.hero_auto), flow.text("hero_auto"), 30, C_GO)
 
 # C-33 quality colours (ui.json quality_colors, white .. gold).
 func quality_color(q: int) -> Color:

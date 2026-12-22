@@ -584,13 +584,14 @@ class Validation(unittest.TestCase):
         self.assertTrue(inside(L['map_wallet']))
         for r in L['map_nodes'].values():
             self.assertTrue(r[1]+r[3]<=L['map_wallet'][1],'map wallet line below the stage nodes')
-        # K06b growth screen: one card per gear and (KES-C-34) per talent branch, three slots,
-        # every target at least 48 dp and none overlapping; 成长 on the result panel beside 换队.
+        # K06b growth screen: one card per gear and (KES-C-34) per talent branch, (KES-C-60) one
+        # card per team slot, every target at least 48 dp and none overlapping; 成长 on the
+        # result panel beside 换队.
         p=read('progression')
         self.assertEqual(len(L['grow_gear']),len(p['gear']))
         self.assertEqual(len(L['grow_branches']),len(p['talent_tree']['branches']))
-        self.assertEqual(set(L['grow_slots']),set(p['slots']))
-        gtaps=L['grow_gear']+L['grow_branches']+list(L['grow_slots'].values())+[L['grow_back'],L['grow_level'],L['grow_tree'],L['grow_ws']]
+        self.assertEqual(set(L['grow_heroes']),{s['id'] for s in f['slots']})
+        gtaps=L['grow_gear']+L['grow_branches']+list(L['grow_heroes'].values())+[L['grow_back'],L['grow_level'],L['grow_tree'],L['grow_ws']]
         for r in gtaps+[L['result_grow']]:
             self.assertTrue(inside(r) and r[2]>=96 and r[3]>=96,'growth targets at least 48 dp: %s'%r)
         for i in range(len(gtaps)):
@@ -603,9 +604,29 @@ class Validation(unittest.TestCase):
         for k in ('result_retry','result_retry_pair','result_next','result_map','result_map_pair','result_team'):
             self.assertFalse(overlap(L[k],L['result_grow']),k)
         self.assertTrue(rp[0]<=L['result_grow'][0] and L['result_grow'][0]+L['result_grow'][2]<=rp[0]+rp[2] and L['result_grow'][1]+L['result_grow'][3]<=rp[1]+rp[3],'成长 inside the result panel')
-        for k in ('coins','scrap','xp','max_level','points','prereq','lit','owned','badge','locked','not_owned','unknown','nothing',
-                  'count','max_quality','merge_badge','keep_badge','none','equipped'):
+        for k in ('coins','scrap','xp','max_level','points','prereq','lit','badge','locked','not_owned','unknown','nothing',
+                  'count','max_quality','merge_badge','keep_badge','none','equipped','worn','nothing_better'):
             self.assertTrue(t['grow_err_'+k],k)
+        # KES-C-60 hero page: a tab per selectable hero, the three slots, a card per gear, back and
+        # 一键换装, every target at least 48 dp and none overlapping, the lines clear of them.
+        tm=read('team')
+        self.assertGreaterEqual(len(L['hero_tabs']),len(tm['selectable']))
+        self.assertEqual(set(L['hero_slots']),set(p['slots']))
+        self.assertEqual(len(L['hero_gear']),len(p['gear']))
+        htaps=L['hero_tabs']+list(L['hero_slots'].values())+L['hero_gear']+[L['hero_back'],L['hero_auto']]
+        for r in htaps:
+            self.assertTrue(inside(r) and r[2]>=96 and r[3]>=96,'hero page targets at least 48 dp: %s'%r)
+        for i in range(len(htaps)):
+            for j in range(i+1,len(htaps)):
+                self.assertFalse(overlap(htaps[i],htaps[j]),'hero page targets overlap: %s %s'%(htaps[i],htaps[j]))
+        for k in ('hero_title','hero_stats','hero_detail','hero_notice'):
+            self.assertTrue(inside(L[k]),k)
+            for r in htaps:
+                self.assertFalse(overlap(L[k],r),'%s over a hero page target'%k)
+        for k in ('hero_title','hero_free','hero_worn_by','hero_none','hero_auto','grow_hero_gear','hero_ok_equip','hero_ok_take',
+                  'hero_ok_unequip','hero_ok_auto','ws_ok_onto'):
+            self.assertTrue(t[k],k)
+        self.assertEqual((t['hero_stats'].count('%d'),t['hero_ok_take'].count('%s'),t['grow_hero_gear'].count('%d')),(4,3,2))
         # C-33 workshop: one cell per normal template and quality (row-major), every target at
         # least 48 dp and none overlapping; 工坊 on the growth screen.
         normal=[g[0] for g in p['gear'] if g[2] in p['normal_slots']]
@@ -625,11 +646,11 @@ class Validation(unittest.TestCase):
             self.assertTrue(t[k],k)
         fxkeys={k for v in list(p['gear_fx'].values())+list(p['gear_extra'].values()) for k in v if not isinstance(v[k],(list,str))}
         for k in fxkeys:
-            if k in ('twin_skill','bomb_skills','chain_kinds','delay','ratio','extra_jumps','last_decay','range_add','lead_add'):
+            if k in ('twin_skill','bomb_skills','chain_kinds','delay','ratio','extra_jumps','last_decay','range_add'):
                 continue
             self.assertIn('fx_'+k,t,'workshop text for effect key %s'%k)
         self.assertEqual(len(u['quality_colors']),len(p['qualities']))
-        for k in ('craft','equip','unequip','level'):
+        for k in ('craft','level'):
             self.assertTrue(t['grow_ok_'+k],k)
         for s in p['slots']:
             self.assertTrue(t['slot_'+s],s)
@@ -638,11 +659,13 @@ class Validation(unittest.TestCase):
             self.assertTrue(t[k],k)
         # KES-C-52: a team wipe holds the result panel back briefly (real seconds, at most 3).
         self.assertTrue(isinstance(u['wipe_result_delay_sec'],(int,float)) and 0<=u['wipe_result_delay_sec']<=3)
-        # KES-C-48 home: one card per team slot, one box per shared gear slot, 出战 and six menu
-        # buttons, every target at least 48 dp and none overlapping; 回主页 on the result panel
-        # beside 换队 and 成长; 返回 on the map; 设置 switches inside the pause-sized panel.
+        # KES-C-48 home: one card per team slot, (KES-C-60) one gear box under each, 出战 and six
+        # menu buttons, every target at least 48 dp and none overlapping; 回主页 on the result
+        # panel beside 换队 and 成长; 返回 on the map; 设置 switches inside the pause-sized panel.
         self.assertEqual(set(L['home_heroes']),{s['id'] for s in f['slots']})
-        self.assertEqual(set(L['home_gear']),set(p['slots']))
+        self.assertEqual(set(L['home_gear']),set(L['home_heroes']))
+        for k in L['home_gear']:
+            self.assertEqual((L['home_gear'][k][0],L['home_gear'][k][2]),(L['home_heroes'][k][0],L['home_heroes'][k][2]),'gear box under its hero '+k)
         htaps=list(L['home_heroes'].values())+list(L['home_gear'].values())+[L['home_'+k] for k in ('go','map','team','grow','talent','tavern','settings')]
         for r in htaps:
             self.assertTrue(inside(r) and r[2]>=96 and r[3]>=96,'home targets at least 48 dp: %s'%r)
@@ -717,16 +740,19 @@ class Validation(unittest.TestCase):
         self.assertEqual(sorted(badges),sorted(s['reward'] for s in b['stages'] if s['reward']),'each badge is one stage first clear')
         self.assertIn(p['craft_unlock_stage'],[s['id'] for s in b['stages']])
         fx=p['gear_fx']
+        # KES-C-60: every effect is the wearer's own (plate a share of its own bar, spring its own skill).
         self.assertEqual((fx['edge'],fx['spring'],fx['plate'],fx['boots']),
-            ({'normal_add':0.15},{'lead_cd_mult':0.85},{'hp_add':60},{'speed_add':0.10,'anchor_add':0.10}))
+            ({'normal_add':0.15},{'cd_mult':0.85},{'hp_pct':0.30},{'speed_add':0.10,'anchor_add':0.10}))
         self.assertEqual(fx['twin']['range_add'],0.15)
         self.assertEqual(sk['skills'][fx['twin']['twin_skill']]['twin']['gear'],'twin')
-        self.assertEqual((fx['fuse']['delay'],fx['fuse']['ratio'],fx['fuse']['lead_add']),(0.6,0.5,0.10))
+        self.assertEqual((fx['fuse']['delay'],fx['fuse']['ratio'],fx['fuse']['skill_add']),(0.6,0.5,0.10))
         self.assertTrue(set(fx['fuse']['bomb_skills'])<=set(sk['skills']))
         self.assertTrue(all(sk['skills'][x]['kind'] in ('bounce_bomb','stick_bomb') for x in fx['fuse']['bomb_skills']))
         self.assertEqual((fx['coil']['extra_jumps'],fx['coil']['last_decay'],fx['coil']['interval_mult']),(1,0.25,0.92))
         self.assertTrue(set(fx['coil']['chain_kinds'])<={s['kind'] for s in sk['skills'].values()})
         self.assertEqual((p['craft_cost'],p['salvage'],p['xp_per_level'],p['max_level']),(24,6,100,20))
+        # KES-C-60: a badge can be forged once its stage is won, dearer than a normal copy.
+        self.assertTrue(p['badge_craft_cost']>p['craft_cost'] and p['badge_craft_cost']>p['salvage']*len(p['qualities']))
         # KES-C-39: a team level also costs base + step x (level - 1) coins: 150 .. 1950, 19950 in all.
         lc=p['level_coins']
         self.assertEqual((lc['base'],lc['step']),(150,100))
@@ -744,16 +770,21 @@ class Validation(unittest.TestCase):
         self.assertEqual(p['extra_from'],3)
         self.assertEqual(p['drop_quality'],0)
         self.assertEqual(set(p['gear_extra']),set(normal))
-        known={'normal_add','skill_add','speed_add','anchor_add','radius_add','break_sec','hp_add','wave_heal','wave_gold','lead_cd_mult','interval_mult'}
+        known={'normal_add','skill_add','speed_add','anchor_add','radius_add','hp_pct','wave_heal_pct','cd_mult','interval_mult'}
+        self.assertEqual(p['gear_extra']['plate'],{'wave_heal_pct':0.05})
         for g in normal:
             self.assertTrue(set(p['gear_fx'][g])<=known and set(p['gear_extra'][g])<=known,g)
         self.assertTrue(all(1-(1-p['gear_fx'][g][k])*m[-1]>0 for g in normal for k in p['gear_fx'][g] if k.endswith('_mult')),'gold multipliers stay positive')
-        # No scrap loop: merging then dismantling (6 x (q + 1)) always gives back less.
+        # No scrap loop: merging then dismantling (6 x (q + 1)) always gives back less; forging
+        # again costs more than dismantling the copy gives back (KES-C-60 repeat forging).
         for q in range(4):
             self.assertLess(p['salvage']*(q+2),3*p['salvage']*(q+1)+p['merge_scrap'][q])
-        # KES-C-30: 1-1 expects 3 milestones x 0.3 + 1 = 1.9 normal templates a victory.
+        self.assertGreater(p['craft_cost'],(p['salvage']+2)*1)
+        self.assertEqual(p['merge_scrap'],[3,6,12,24])
+        # KES-C-60 (nine slots instead of three): 1-1 expects 3 milestones x 0.45 + 2 = 3.35
+        # normal templates a victory (KES-C-30 had 3 x 0.3 + 1 = 1.9).
         s1=next(x for x in b['stages'] if x['id']=='pine_01')
-        self.assertAlmostEqual(len(s1['field']['milestones'])*p['gear_drop_per_wave']+p['win_random_gear'],1.9)
+        self.assertAlmostEqual(len(s1['field']['milestones'])*p['gear_drop_per_wave']+p['win_random_gear'],3.35)
     def test_talent_tree(self):
         # KES-C-34: three branches of six nodes, every talent in exactly one, the nine K06b
         # talents all kept; each node's effect is structured data with the numbers docs/03
@@ -785,7 +816,7 @@ class Validation(unittest.TestCase):
             'hardy':{'hp_pct':0.15},'thorns':{'thorns':{'ratio':3.0}},
             'march':{'speed_add':0.08},'scout':{'radius_add':12},'purse':{'wave_gold':6},'forge':{'salvage_add':2},
             'swift':{'anchor_add':0.12},'skirmish':{'moving':{'interval_mult':0.7,'still_mult':1.2,'min_gap':1.0}}})
-        known={'normal_add','skill_add','break_sec','interval_mult','lead_cd_mult','kill_blast','hp_add','wave_heal','hp_pct','wave_heal_pct','start_shield',
+        known={'normal_add','skill_add','break_sec','interval_mult','lead_cd_mult','kill_blast','hp_pct','wave_heal_pct','start_shield',
             'taken_mult','thorns','speed_add','radius_add','wave_gold','salvage_add','anchor_add','moving'}
         self.assertTrue(all(set(fx)<=known for fx in p['talent_fx'].values()),'every talent effect is one BattleSim reads')
     def test_save(self):

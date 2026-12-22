@@ -1,6 +1,6 @@
 extends RefCounted
-# K06b growth rules (docs/03 一套队伍共享装备 / 资源账本): loot booking, forging, the three
-# shared gear slots, team level and talents, plus the battle snapshot they produce. Pure
+# K06b growth rules (docs/03 资源账本): loot booking, forging, the gear slots (KES-C-60: three
+# per hero), team level and talents, plus the battle snapshot they produce. Pure
 # logic on plain Dictionaries; numbers come from progression.json (gear_fx, talent_fx,
 # costs) and battle.json (which stage's first clear gives which badge).
 #
@@ -13,20 +13,30 @@ extends RefCounted
 # Every spending transaction (craft, unlock, level_up, reset_talents) takes a request ID
 # and returns {ok, body, receipt, code, args, duplicate}:
 #   - ok false: nothing changed, body is the input; code names the reason (coins, scrap,
-#     xp, points, prereq, lit, max_level, owned, badge, locked, unknown, nothing), args
+#     xp, points, prereq, lit, max_level, badge, locked, unknown, nothing), args
 #     fill the text.
 #   - ok true: body is a new deep copy with the cost taken and the item given in the same
 #     body, so one commit holds both (SAVE-01: never paid without the item, never twice).
 #     The receipt is appended to body.ops.
 #   - a request ID already in body.ops returns the stored receipt and the body unchanged.
-# equip / unequip cost nothing and are idempotent, so they take no request ID.
+# equip / unequip / auto_equip cost nothing and are idempotent, so they take no request ID.
 #
 # C-33 qualities: every gear copy has a quality (white, green, blue, purple, gold; index 0-4
 # in progression.json qualities). The profile keeps a stock of copies per template and
 # quality (gear.stock {id: [count per quality]}); drops can repeat a template and add a
 # white copy. merge turns merge_count copies of one template and quality into one copy a
 # quality higher (merge_scrap scrap fee), up to gold; dismantle turns one copy into scrap.
-# A slot holds a template; it always uses the best quality of that template in stock.
+#
+# KES-C-60 each hero's own gear (docs/design/heroes-growth-gear.html section 5, plan A): every
+# hero has its own weapon, armor and badge slot, kept in gear.worn {hero: {slot: {id, q}}}.
+# A slot holds one copy (template and quality) of the shared stock; gear.stock still counts
+# every copy, worn or not, and a copy is worn by one hero at a time, so the copies of (id, q)
+# worn never exceed its count (free_count is the rest). Gear stays on a hero who leaves the
+# team. equip moves a copy onto a hero (a free one, else one another hero wears: that hero
+# loses it), auto_equip fills a hero's slots from the free copies and those of heroes not in
+# the team. Merging and dismantling only take free copies. Effects only touch the wearer
+# (battle_mods: m.heroes). Forging makes another copy of any normal template, and a badge
+# once its stage has been won (badge_craft_cost scrap).
 const OPS_KEEP := 64
 
 # ---- tables ----
@@ -157,9 +167,9 @@ static func _add(n: Dictionary, id: String, q: int, k: int, data: Dictionary):
 # One template's effect at quality q: base (gear_fx scaled by quality_mult; for the
 # multiplier keys the distance from 1 is scaled) and extra (gear_extra, from extra_from
 # up, unscaled). Badges have no qualities above white in play and are not scaled.
-const ADD_KEYS := ["normal_add", "skill_add", "speed_add", "anchor_add", "radius_add", "break_sec"]
-const INT_KEYS := ["hp_add", "wave_heal", "wave_gold"]
-const MULT_KEYS := ["lead_cd_mult", "interval_mult"]
+const ADD_KEYS := ["normal_add", "skill_add", "speed_add", "anchor_add", "radius_add", "break_sec", "hp_pct", "wave_heal_pct"]
+const INT_KEYS := ["wave_gold"]
+const MULT_KEYS := ["lead_cd_mult", "interval_mult", "cd_mult"]
 
 static func gear_fx_at(data: Dictionary, id: String, q: int) -> Dictionary:
     var p: Dictionary = data.progression
@@ -199,17 +209,61 @@ static func empty_slots(data: Dictionary) -> Dictionary:
         out[s] = ""
     return out
 
-# Equipped gear IDs in slot order, skipping empty slots and IDs this build does not know
-# or the profile does not own (a content update must not crash or grant anything).
-static func equipped_ids(b: Dictionary, data: Dictionary) -> Array:
-    var table := gear_table(data)
+# ---- worn gear (KES-C-60) ----
+
+# A hero's slots as stored: {slot: {id, q}} ({} when it wears nothing).
+static func worn_of(b: Dictionary, hero: String) -> Dictionary:
+    var w = b.gear.get("worn", {})
+    var e = w.get(hero, {}) if w is Dictionary else {}
+    return e if e is Dictionary else {}
+
+# Heroes wearing a copy of id at quality q, sorted.
+static func wearers(b: Dictionary, id: String, q: int) -> Array:
     var out: Array = []
-    var eq: Dictionary = b.gear.get("equipped", {})
-    for s in data.progression.slots:
-        var id := str(eq.get(s, ""))
-        if id != "" and table.has(id) and table[id].slot == s and owns(b, id):
-            out.append(id)
+    var w = b.gear.get("worn", {})
+    if w is Dictionary:
+        for h in w:
+            var e = w[h]
+            if not (e is Dictionary):
+                continue
+            for s in e:
+                var x = e[s]
+                if x is Dictionary and str(x.get("id", "")) == id and int(x.get("q", -1)) == q:
+                    out.append(str(h))
+    out.sort()
     return out
+
+static func worn_count(b: Dictionary, id: String, q: int) -> int:
+    return wearers(b, id, q).size()
+
+# Copies of id at quality q nobody wears.
+static func free_count(b: Dictionary, id: String, q: int) -> int:
+    return maxi(0, count(b, id, q) - worn_count(b, id, q))
+
+# What a hero wears that this build knows, in the template's own slot and in stock, as {id: q}
+# in slot order (a content update must not crash or grant anything).
+static func hero_gear(b: Dictionary, hero: String, data: Dictionary) -> Dictionary:
+    var table := gear_table(data)
+    var w := worn_of(b, hero)
+    var out := {}
+    for s in data.progression.slots:
+        var x = w.get(s)
+        if not (x is Dictionary):
+            continue
+        var id := str(x.get("id", ""))
+        var q := int(x.get("q", -1))
+        if table.has(id) and table[id].slot == s and q >= 0 and count(b, id, q) > 0:
+            out[id] = q
+    return out
+
+# The copy in one of a hero's slots, {id, q}, or {} for an empty (or unknown) slot.
+static func slot_item(b: Dictionary, hero: String, slot: String, data: Dictionary) -> Dictionary:
+    var g := hero_gear(b, hero, data)
+    var table := gear_table(data)
+    for id in g:
+        if table[id].slot == slot:
+            return {"id": id, "q": int(g[id])}
+    return {}
 
 static func lit(b: Dictionary, id: String) -> bool:
     return rank(b, id) > 0
@@ -222,18 +276,21 @@ static func talent_ranks(b: Dictionary, data: Dictionary) -> Dictionary:
             out[id] = 1
     return out
 
-# What a new battle starts with (BattleSim options). gear_q: the quality each equipped
-# template is used at (its best copy).
+# What a new battle starts with (BattleSim options). gear: what each hero wears,
+# {hero: {id: q}} (KES-C-60; the battle only reads its fielded heroes).
 # KES-C-61: stars ({hero ID: n}) of every owned hero; a hero only on loan fights at 1 star.
 static func loadout(b: Dictionary, data: Dictionary) -> Dictionary:
-    var ids := equipped_ids(b, data)
-    var gq := {}
-    for id in ids:
-        gq[id] = best_quality(b, id)
+    var gear := {}
+    var w = b.gear.get("worn", {})
+    if w is Dictionary:
+        for h in w:
+            var g := hero_gear(b, str(h), data)
+            if not g.is_empty():
+                gear[str(h)] = g
     var stars := {}
     for id in b.get("heroes", {}).get("owned", {}):
         stars[str(id)] = hero_star(b, str(id), data)
-    return {"gear": ids, "gear_q": gq, "talents": talent_ranks(b, data),
+    return {"gear": gear, "talents": talent_ranks(b, data),
         "level": clampi(level(b), 1, int(data.progression.max_level)), "stars": stars}
 
 # ---- stars and team level (KES-C-61) ----
@@ -304,21 +361,34 @@ static func talent_block(b: Dictionary, data: Dictionary, id: String) -> Diction
         return {"code": "points", "args": [int(t.cost), points_free(b, data)]}
     return {"code": "", "args": []}
 
-# Why a template cannot be forged now ("" when it can): unknown, owned, badge (first clear
-# only), locked (no clear of the unlock stage yet), scrap.
+# Scrap to forge one white copy: craft_cost for a normal template, badge_craft_cost for a
+# badge (KES-C-60; -1: badges cannot be forged).
+static func craft_price(data: Dictionary, id: String) -> int:
+    if normal_pool(data).has(id):
+        return int(data.progression.craft_cost)
+    return int(data.progression.get("badge_craft_cost", -1))
+
+static func _won(b: Dictionary, stage_id: String) -> bool:
+    var e = b.stages.get(stage_id, {})
+    return e is Dictionary and (bool(e.get("first", false)) or bool(e.get("stars", {}).get("clear", false)))
+
+# Why a template cannot be forged now ("" when it can): unknown, badge (a badge before its
+# stage is won, or badges not forgeable at all), locked (no clear of the unlock stage yet),
+# scrap. KES-C-60: a template already owned can be forged again (more slots to fill).
 static func craft_block(b: Dictionary, data: Dictionary, id: String) -> Dictionary:
     var table := gear_table(data)
     if not table.has(id):
         return {"code": "unknown", "args": [id]}
     var g: Dictionary = table[id]
-    if owns(b, id):
-        return {"code": "owned", "args": [g.name]}
+    var cost := craft_price(data, id)
     if not normal_pool(data).has(id):
-        return {"code": "badge", "args": [g.name, badge_stage(data, id)]}
-    var unlock := str(data.progression.craft_unlock_stage)
-    if not bool(b.stages.get(unlock, {}).get("stars", {}).get("clear", false)):
-        return {"code": "locked", "args": [g.name, unlock]}
-    var cost := int(data.progression.craft_cost)
+        var st := badge_stage(data, id)
+        if cost < 0 or not _won(b, st):
+            return {"code": "badge", "args": [g.name, st]}
+    else:
+        var unlock := str(data.progression.craft_unlock_stage)
+        if not bool(b.stages.get(unlock, {}).get("stars", {}).get("clear", false)):
+            return {"code": "locked", "args": [g.name, unlock]}
     if int(b.wallet.get("scrap", 0)) < cost:
         return {"code": "scrap", "args": [cost, int(b.wallet.get("scrap", 0))]}
     return {"code": "", "args": []}
@@ -348,7 +418,7 @@ static func _replay(b: Dictionary, req: String) -> Dictionary:
         return {}
     return {"ok": true, "body": b, "receipt": old, "code": "", "args": [], "duplicate": true}
 
-# Forge one unowned normal template for craft_cost scrap.
+# Forge one white copy for craft_price scrap.
 static func craft(b: Dictionary, req: String, id: String, data: Dictionary) -> Dictionary:
     var again := _replay(b, req)
     if not again.is_empty():
@@ -357,14 +427,15 @@ static func craft(b: Dictionary, req: String, id: String, data: Dictionary) -> D
     if why.code != "":
         return _reject(b, why.code, why.args)
     var n: Dictionary = b.duplicate(true)
-    var cost := int(data.progression.craft_cost)
+    var cost := craft_price(data, id)
     n.wallet.scrap = int(n.wallet.scrap) - cost
     _add(n, id, 0, 1, data)
     return _done(n, {"req": req, "op": "craft", "gear": id, "q": 0, "scrap": cost, "coins": 0, "xp": 0})
 
 # Why merge_count copies of id at quality q cannot be merged now ("" when they can):
-# unknown, badge (one copy only, never merged), max_quality (gold is the top), count
-# (fewer than merge_count copies), scrap (the fee).
+# unknown, badge (badges are never merged), max_quality (gold is the top), count (fewer than
+# merge_count copies), worn (KES-C-60: enough copies, but more than one of them is worn),
+# scrap (the fee). One worn copy may go in: its wearer gets the merged copy (merge_wearer).
 static func merge_block(b: Dictionary, data: Dictionary, id: String, q: int) -> Dictionary:
     var table := gear_table(data)
     if not table.has(id) or q < 0 or q > max_quality(data):
@@ -376,13 +447,28 @@ static func merge_block(b: Dictionary, data: Dictionary, id: String, q: int) -> 
     var need := int(data.progression.merge_count)
     if count(b, id, q) < need:
         return {"code": "count", "args": [need, item_name(data, id, q), count(b, id, q)]}
+    if free_count(b, id, q) < need - 1:
+        return {"code": "worn", "args": [need, item_name(data, id, q), free_count(b, id, q)]}
     var fee := merge_fee(data, q)
     if int(b.wallet.get("scrap", 0)) < fee:
         return {"code": "scrap", "args": [fee, int(b.wallet.get("scrap", 0))]}
     return {"code": "", "args": []}
 
+# KES-C-60: the hero whose copy a merge uses (and who then wears the merged one): "" when
+# there are enough free copies, else the first wearer of id at quality q (teammates first).
+static func merge_wearer(b: Dictionary, id: String, q: int, data: Dictionary) -> String:
+    if free_count(b, id, q) >= int(data.progression.merge_count):
+        return ""
+    var team := team_ids(b)
+    var all := wearers(b, id, q)
+    for h in all:
+        if team.has(h):
+            return h
+    return all[0] if not all.is_empty() else ""
+
 # merge_count copies of id at quality q -> one copy at q + 1, for merge_scrap[q] scrap,
 # in one body (one commit): never the copies taken without the new one, never twice.
+# A worn copy that goes in is replaced on its wearer by the merged one (receipt "onto").
 static func merge(b: Dictionary, req: String, id: String, q: int, data: Dictionary) -> Dictionary:
     var again := _replay(b, req)
     if not again.is_empty():
@@ -393,15 +479,18 @@ static func merge(b: Dictionary, req: String, id: String, q: int, data: Dictiona
     var n: Dictionary = b.duplicate(true)
     var fee := merge_fee(data, q)
     var need := int(data.progression.merge_count)
+    var onto := merge_wearer(b, id, q, data)
     n.wallet.scrap = int(n.wallet.scrap) - fee
     _add(n, id, q, -need, data)
     _add(n, id, q + 1, 1, data)
+    if onto != "":
+        _slots_of(n, onto)[str(gear_table(data)[id].slot)] = {"id": id, "q": q + 1}
     return _done(n, {"req": req, "op": "merge", "gear": id, "from": q, "to": q + 1, "used": need,
-        "scrap": fee, "coins": 0, "xp": 0})
+        "scrap": fee, "coins": 0, "xp": 0, "onto": onto})
 
 # Why one copy of id at quality q cannot be dismantled ("" when it can): unknown,
-# keep_badge (badges are kept), none (no such copy), equipped (the copy a slot uses: the
-# only one left at the best quality of an equipped template; spare copies can go).
+# keep_badge (badges are kept), none (no such copy), equipped (every copy of it is worn by a
+# hero, KES-C-60; spare copies can go).
 static func dismantle_block(b: Dictionary, data: Dictionary, id: String, q: int) -> Dictionary:
     var table := gear_table(data)
     if not table.has(id) or q < 0 or q > max_quality(data):
@@ -410,8 +499,7 @@ static func dismantle_block(b: Dictionary, data: Dictionary, id: String, q: int)
         return {"code": "keep_badge", "args": [table[id].name]}
     if count(b, id, q) < 1:
         return {"code": "none", "args": [item_name(data, id, q)]}
-    var slot := str(table[id].slot)
-    if str(b.gear.get("equipped", {}).get(slot, "")) == id and q == best_quality(b, id) and count(b, id, q) == 1:
+    if free_count(b, id, q) < 1:
         return {"code": "equipped", "args": [item_name(data, id, q)]}
     return {"code": "", "args": []}
 
@@ -487,27 +575,169 @@ static func reset_talents(b: Dictionary, req: String, data: Dictionary) -> Dicti
     n.talents = {}
     return _done(n, {"req": req, "op": "reset_talents", "refund": refund, "coins": price, "scrap": 0, "xp": 0})
 
-# Puts an owned template into its own slot (replacing what was there).
-static func equip(b: Dictionary, id: String, data: Dictionary) -> Dictionary:
-    var table := gear_table(data)
-    if not table.has(id):
-        return _reject(b, "unknown", [id])
-    if not owns(b, id):
-        return _reject(b, "not_owned", [table[id].name])
-    var n: Dictionary = b.duplicate(true)
-    if not (n.gear.get("equipped") is Dictionary):
-        n.gear.equipped = empty_slots(data)
-    n.gear.equipped[table[id].slot] = id
-    return {"ok": true, "body": n, "receipt": {}, "code": "", "args": [], "duplicate": false}
+# ---- wearing (KES-C-60) ----
 
-static func unequip(b: Dictionary, slot: String, data: Dictionary) -> Dictionary:
-    if not data.progression.slots.has(slot):
-        return _reject(b, "unknown", [slot])
+static func hero_known(hero: String, data: Dictionary) -> bool:
+    return data.skills.heroes.has(hero)
+
+static func _ok(n: Dictionary, e: Dictionary) -> Dictionary:
+    return {"ok": true, "body": n, "receipt": e, "code": "", "args": [], "duplicate": false}
+
+# n.gear.worn[hero] as a Dictionary to write into (in place).
+static func _slots_of(n: Dictionary, hero: String) -> Dictionary:
+    if not (n.gear.get("worn") is Dictionary):
+        n.gear.worn = {}
+    if not (n.gear.worn.get(hero) is Dictionary):
+        n.gear.worn[hero] = {}
+    return n.gear.worn[hero]
+
+# Drops a hero's empty entry so the body stays small (in place).
+static func _tidy(n: Dictionary, hero: String):
+    if n.gear.get("worn") is Dictionary and n.gear.worn.get(hero) is Dictionary and n.gear.worn[hero].is_empty():
+        n.gear.worn.erase(hero)
+
+# The heroes in the body's team (lead and aids).
+static func team_ids(b: Dictionary) -> Array:
+    var t = b.get("team", {})
+    var out: Array = []
+    if t is Dictionary:
+        if t.get("lead") is String:
+            out.append(t.lead)
+        for a in t.get("aids", []):
+            if a is String:
+                out.append(a)
+    return out
+
+# Who gives up a copy of id at quality q that hero wants: a hero outside the team first, then
+# a teammate (sorted by ID within each); "" when only hero itself wears one.
+static func _donor(b: Dictionary, hero: String, id: String, q: int) -> String:
+    var team := team_ids(b)
+    var all := wearers(b, id, q).filter(func(h): return h != hero)
+    for h in all:
+        if not team.has(h):
+            return h
+    return all[0] if not all.is_empty() else ""
+
+# The quality a tap on a template gives hero: its best free copy, else the best copy another
+# hero wears; -1 when there is none (or hero already wears the only ones).
+static func pick_quality(b: Dictionary, hero: String, id: String, data: Dictionary) -> int:
+    for q in range(max_quality(data), -1, -1):
+        if free_count(b, id, q) > 0:
+            return q
+    for q in range(max_quality(data), -1, -1):
+        if _donor(b, hero, id, q) != "":
+            return q
+    return -1
+
+# Puts a copy of id at quality q into hero's slot for it, replacing what was there (that copy
+# goes back to the stock). With no free copy, the copy comes off the hero _donor names (the
+# receipt's "from"). Rejected: unknown (template, quality or hero), not_owned (no such copy).
+# Wearing it already changes nothing. Equipping costs nothing, so it takes no request ID.
+static func equip(b: Dictionary, hero: String, id: String, q: int, data: Dictionary) -> Dictionary:
+    var table := gear_table(data)
+    if not table.has(id) or q < 0 or q > max_quality(data) or not hero_known(hero, data):
+        return _reject(b, "unknown", [id])
+    if count(b, id, q) < 1:
+        return _reject(b, "not_owned", [item_name(data, id, q) if normal_pool(data).has(id) else table[id].name])
+    var slot := str(table[id].slot)
+    var cur := slot_item(b, hero, slot, data)
+    var e := {"op": "equip", "hero": hero, "slot": slot, "gear": id, "q": q, "from": "", "off": cur}
+    if cur.get("id", "") == id and int(cur.get("q", -1)) == q:
+        return _ok(b, e)
     var n: Dictionary = b.duplicate(true)
-    if not (n.gear.get("equipped") is Dictionary):
-        n.gear.equipped = empty_slots(data)
-    n.gear.equipped[slot] = ""
-    return {"ok": true, "body": n, "receipt": {}, "code": "", "args": [], "duplicate": false}
+    if free_count(b, id, q) < 1:
+        e.from = _donor(b, hero, id, q)
+        _slots_of(n, e.from).erase(slot)
+        _tidy(n, e.from)
+    _slots_of(n, hero)[slot] = {"id": id, "q": q}
+    return _ok(n, e)
+
+# Empties one of hero's slots (the copy goes back to the stock). An empty slot stays as it is.
+static func unequip(b: Dictionary, hero: String, slot: String, data: Dictionary) -> Dictionary:
+    if not data.progression.slots.has(slot) or not hero_known(hero, data):
+        return _reject(b, "unknown", [slot])
+    var cur := slot_item(b, hero, slot, data)
+    var e := {"op": "unequip", "hero": hero, "slot": slot, "off": cur}
+    var n: Dictionary = b.duplicate(true)
+    if n.gear.get("worn") is Dictionary and n.gear.worn.get(hero) is Dictionary:
+        n.gear.worn[hero].erase(slot)
+        _tidy(n, hero)
+    return _ok(n, e)
+
+# True when the badge's own effect works for the skill this hero brings (twin on the boomerang,
+# fuse on a bomb, coil on a chain): its lead skill as the team's lead, its assist as an aid,
+# either when it is not in the team (b's team), so one-tap gear gives each badge to whom it
+# suits at equal quality.
+static func suits(hero: String, id: String, data: Dictionary, b: Dictionary = {}) -> bool:
+    var fx: Dictionary = data.progression.gear_fx.get(id, {})
+    var team := team_ids(b)
+    var roles := ["lead", "assist"]
+    if team.find(hero) == 0:
+        roles = ["lead"]
+    elif team.has(hero):
+        roles = ["assist"]
+    var own: Array = []
+    for role in roles:
+        var sid = data.skills.heroes.get(hero, {}).get(role)
+        if sid != null:
+            own.append(str(sid))
+    match id:
+        "twin":
+            return own.has(str(fx.get("twin_skill", "")))
+        "fuse":
+            return own.any(func(s): return fx.get("bomb_skills", []).has(s))
+        "coil":
+            return own.any(func(s): return fx.get("chain_kinds", []).has(str(data.skills.skills.get(s, {}).get("kind", ""))))
+    return false
+
+# 一键换装: for each of hero's slots, the best copy it can take without stripping a teammate:
+# free copies and those worn by heroes outside the team. An empty slot takes the highest
+# quality there is (ties: a badge that suits the hero, then a free copy before one taken off
+# a benched hero, then progression.json order); a full one only changes for a higher quality.
+# Rejected with "nothing_better" when no slot would change.
+# The receipt lists the changes ({slot, gear, q, from, off}).
+static func _better(a: Dictionary, b: Dictionary) -> bool:
+    if int(a.q) != int(b.q):
+        return int(a.q) > int(b.q)
+    if a.fits != b.fits:
+        return a.fits
+    return a.from == "" and b.from != ""
+
+static func auto_equip(b: Dictionary, hero: String, data: Dictionary) -> Dictionary:
+    if not hero_known(hero, data):
+        return _reject(b, "unknown", [hero])
+    var table := gear_table(data)
+    var team := team_ids(b)
+    var n: Dictionary = b
+    var copied := false
+    var changes: Array = []
+    for slot in data.progression.slots:
+        var cur := slot_item(n, hero, slot, data)
+        var best := {}
+        for id in gear_ids(data):
+            if table[id].slot != slot:
+                continue
+            for q in range(max_quality(data), -1, -1):
+                var takers := wearers(n, id, q).filter(func(h): return h != hero and not team.has(h))
+                if free_count(n, id, q) < 1 and takers.is_empty():
+                    continue
+                var c := {"id": id, "q": q, "fits": suits(hero, id, data, b), "from": "" if free_count(n, id, q) > 0 else str(takers[0])}
+                if best.is_empty() or _better(c, best):
+                    best = c
+                break
+        if best.is_empty() or (not cur.is_empty() and int(best.q) <= int(cur.q)):
+            continue
+        if not copied:
+            n = b.duplicate(true)
+            copied = true
+        if best.from != "":
+            _slots_of(n, best.from).erase(slot)
+            _tidy(n, best.from)
+        _slots_of(n, hero)[slot] = {"id": best.id, "q": int(best.q)}
+        changes.append({"slot": slot, "gear": best.id, "q": int(best.q), "from": best.from, "off": cur})
+    if changes.is_empty():
+        return _reject(b, "nothing_better", [])
+    return _ok(n, {"op": "auto_equip", "hero": hero, "changes": changes})
 
 # Loot of one settled run, in drop order, into the body n (in place; Profile.settle passes
 # its own copy). C-33: every drop is kept as one copy at drop_quality (white), a repeat of
@@ -530,23 +760,18 @@ static func book_drops(n: Dictionary, drops: Array, data: Dictionary) -> Diction
 # ---- battle snapshot ----
 
 # Battle modifiers of a loadout, taken once when the battle starts (docs/03 战斗属性在进场
-#时做快照). Additive percentages of the same stat add up first (edge + strike, boots +
-# march, cast + fuse); different kinds multiply. lead_skill / assist_skills are the skill
-# entries fielded (skills.json), so the badges can check what the team actually has.
-# gear_q: quality per gear ID (C-33; missing means white), scaling the normal templates and
-# adding their purple+ extra (gear_fx_at).
-static func battle_mods(gear: Array, talents: Dictionary, lead_skill_id: String, assist_skill_ids: Array,
-        data: Dictionary, gear_q: Dictionary = {}) -> Dictionary:
-    var p: Dictionary = data.progression
-    var gfx: Dictionary = p.gear_fx
-    var tfx: Dictionary = p.talent_fx
-    # KES-C-59: hp_pct / wave_heal_pct (talents) are per hero; hp_add / wave_heal (gear, not
-    # yet per hero) stay flat for the team and BattleSim splits them.
-    var m := {"normal_add": 0.0, "skill_add": 0.0, "lead_add": 0.0, "lead_cd_mult": 1.0, "hp_add": 0, "hp_pct": 0.0,
-        "speed_add": 0.0, "anchor_add": 0.0, "break_sec": 0.0, "wave_heal": 0, "wave_heal_pct": 0.0, "wave_gold": 0, "radius_add": 0.0,
-        "interval_mult": 1.0, "twin": false, "range_add": 0.0, "fuse": {}, "coil": {}, "gear": gear.duplicate(),
-        "talents": talents.duplicate(), "start_shield": 0, "taken_mult": 1.0, "kill_blast": {}, "thorns": {},
-        "moving": {}, "gear_q": {}}
+#时做快照). Additive percentages of the same stat add up first (strike + edge, march +
+# boots, cast + fuse); different kinds multiply.
+# KES-C-60: the top level holds the talents (they work on every hero); m.heroes holds one
+# hero_mods entry per fielded hero with what that hero wears ({hero: {id: q}} in gear; the
+# quality scales the normal templates and adds their purple+ extra, gear_fx_at). An Array of
+# gear IDs (tests, tools) means the lead wears them, at the qualities in gear_q.
+static func battle_mods(gear, talents: Dictionary, team: Dictionary, data: Dictionary, gear_q: Dictionary = {}) -> Dictionary:
+    var tfx: Dictionary = data.progression.talent_fx
+    var m := {"normal_add": 0.0, "skill_add": 0.0, "lead_cd_mult": 1.0, "hp_pct": 0.0,
+        "speed_add": 0.0, "anchor_add": 0.0, "break_sec": 0.0, "wave_heal_pct": 0.0, "wave_gold": 0, "radius_add": 0.0,
+        "interval_mult": 1.0, "talents": talents.duplicate(), "start_shield": 0, "taken_mult": 1.0, "kill_blast": {},
+        "thorns": {}, "moving": {}, "gear": {}, "heroes": {}}
     for id in talents:
         if not tfx.has(id):
             continue
@@ -555,7 +780,7 @@ static func battle_mods(gear: Array, talents: Dictionary, lead_skill_id: String,
         for k in ["normal_add", "skill_add", "speed_add", "anchor_add", "break_sec", "radius_add", "hp_pct", "wave_heal_pct"]:
             if fx.has(k):
                 m[k] += float(fx[k]) * r
-        for k in ["hp_add", "wave_heal", "wave_gold", "start_shield"]:
+        for k in ["wave_gold", "start_shield"]:
             if fx.has(k):
                 m[k] += int(fx[k]) * r
         for k in ["interval_mult", "lead_cd_mult", "taken_mult"]:
@@ -565,38 +790,72 @@ static func battle_mods(gear: Array, talents: Dictionary, lead_skill_id: String,
         for k in ["kill_blast", "thorns", "moving"]:
             if fx.has(k) and r > 0:
                 m[k] = fx[k].duplicate(true)
-    var lead_kind := str(data.skills.skills.get(lead_skill_id, {}).get("kind", ""))
-    var fielded: Array = [lead_skill_id] + assist_skill_ids
+    var worn := worn_map(gear, gear_q, team)
+    var ids: Array = [team.get("lead")] + Array(team.get("aids", []))
+    for i in range(ids.size()):
+        var h = ids[i]
+        if not (h is String) or not data.skills.heroes.has(h):
+            continue
+        var g: Dictionary = worn.get(h, {})
+        var sid = data.skills.heroes[h].get("lead" if i == 0 else "assist")
+        m.heroes[h] = hero_mods(g, "" if sid == null else str(sid), data)
+        if not g.is_empty():
+            m.gear[h] = g.duplicate()
+    return m
+
+# {hero: {id: q}} from either form battle_mods takes.
+static func worn_map(gear, gear_q: Dictionary, team: Dictionary) -> Dictionary:
+    if gear is Dictionary:
+        return gear
+    var g := {}
     for id in gear:
+        g[str(id)] = int(gear_q.get(id, 0))
+    return {str(team.get("lead", "")): g} if not g.is_empty() else {}
+
+# One hero's gear modifiers. skill_id is the skill this hero brings to the battle (its lead
+# skill as the lead, else its assist), so the badges know what to work on:
+#   twin: the boomerang -> twin return shields; anything else -> range_add on its own skill;
+#   fuse: a bomb -> its own bombs blast again; anything else -> skill_add on its own skills;
+#   coil: a chain -> one more jump; anything else -> interval_mult on its normal attack.
+# anchor_add and radius_add move the rally point, so BattleSim reads them from the lead only.
+static func hero_mods(g: Dictionary, skill_id: String, data: Dictionary) -> Dictionary:
+    var gfx: Dictionary = data.progression.gear_fx
+    var hm := {"normal_add": 0.0, "skill_add": 0.0, "cd_mult": 1.0, "hp_pct": 0.0, "speed_add": 0.0, "anchor_add": 0.0,
+        "radius_add": 0.0, "interval_mult": 1.0, "wave_heal_pct": 0.0, "twin": false, "range_add": 0.0, "fuse": {},
+        "coil": {}, "gear_q": {}}
+    var kind := str(data.skills.skills.get(skill_id, {}).get("kind", ""))
+    for id in g:
         if not gfx.has(id):
             continue
         var fx: Dictionary = gfx[id]
+        var q := clampi(int(g[id]), 0, max_quality(data))
+        hm.gear_q[id] = q
         match id:
             "twin":
-                if lead_skill_id == str(fx.twin_skill):
-                    m.twin = true
+                if skill_id == str(fx.twin_skill):
+                    hm.twin = true
                 else:
-                    m.range_add += float(fx.range_add)
+                    hm.range_add += float(fx.range_add)
             "fuse":
-                if fielded.any(func(s): return fx.bomb_skills.has(s)):
-                    m.fuse = {"delay": float(fx.delay), "ratio": float(fx.ratio)}
+                if fx.bomb_skills.has(skill_id):
+                    hm.fuse = {"delay": float(fx.delay), "ratio": float(fx.ratio)}
                 else:
-                    m.lead_add += float(fx.lead_add)
+                    hm.skill_add += float(fx.skill_add)
             "coil":
-                if fx.chain_kinds.has(lead_kind):
-                    m.coil = {"extra_jumps": int(fx.extra_jumps), "last_decay": float(fx.last_decay)}
+                if fx.chain_kinds.has(kind):
+                    hm.coil = {"extra_jumps": int(fx.extra_jumps), "last_decay": float(fx.last_decay)}
                 else:
-                    m.interval_mult *= float(fx.interval_mult)
+                    hm.interval_mult *= float(fx.interval_mult)
             _:
-                var q := clampi(int(gear_q.get(id, 0)), 0, max_quality(data))
-                m.gear_q[id] = q
                 var at := gear_fx_at(data, id, q)
-                _apply_fx(m, at.base)
-                _apply_fx(m, at.extra)
-    return m
+                _apply_fx(hm, at.base)
+                _apply_fx(hm, at.extra)
+    return hm
 
 static func _apply_fx(m: Dictionary, fx: Dictionary):
     for k in fx:
+        if not m.has(k):
+            continue
         if ADD_KEYS.has(k):
             m[k] += float(fx[k])
         elif INT_KEYS.has(k):
