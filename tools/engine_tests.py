@@ -84,11 +84,16 @@ def tests(tests_dir=None):
     return found['tests']
 
 def timed(run,engine,stem,token,took):
-    """run() one script and print its wall time against LIMIT (KES-C-83), kept in took."""
+    """run() one script and print its wall time against LIMIT (KES-C-83), kept in took. The line
+    is printed when the script fails or times out too, so the log names the test that did."""
     t=time.monotonic()
-    out=run(engine,'--headless','--path','game','--script','res://tests/%s.gd'%stem,expected=token+' failures=0')
-    took[stem]=time.monotonic()-t
-    print('ENGINE_TEST_TIME %s %.1fs of %ds (%.0f%%)'%(stem,took[stem],LIMIT,100*took[stem]/LIMIT),flush=True)
+    ok=False
+    try:
+        out=run(engine,'--headless','--path','game','--script','res://tests/%s.gd'%stem,expected=token+' failures=0')
+        ok=True
+    finally:
+        took[stem]=time.monotonic()-t
+        print('ENGINE_TEST_TIME %s %.1fs of %ds (%.0f%%)%s'%(stem,took[stem],LIMIT,100*took[stem]/LIMIT,'' if ok else ' FAILED'),flush=True)
     return out
 
 def run_all(engine,run):

@@ -214,9 +214,12 @@ class FailuresStillFail(unittest.TestCase):
         for mode in ('failures','no_token','error','script_error','exit'):
             for name,runner in self.runners():
                 with self.subTest(mode=mode,runner=name):
-                    code,last,_=self.outcome(mode,runner)
+                    code,last,out=self.outcome(mode,runner)
                     print('FAKE %-12s %-45s exit=%r stopped at %s'%(mode,name,code,last))
                     self.assertNotIn(code,(0,None)); self.assertEqual(last,self.TARGET)
+                    # KES-C-83: the failed test is named with its time; the ones before it passed.
+                    self.assertRegex(out,r'(?m)^ENGINE_TEST_TIME %s [\d.]+s of %ds \(\d+%%\) FAILED$'%(self.TARGET,engine_tests.LIMIT))
+                    self.assertNotRegex(out,r'(?m)^ENGINE_TEST_TIME (?!%s ).* FAILED$'%self.TARGET)
 
     def test_control_reaches_the_tour_log_check(self):
         # With every test passing, both runners get to tour_record, whose fake output fails the recorder log check.
@@ -227,6 +230,7 @@ class FailuresStillFail(unittest.TestCase):
                 self.assertEqual(last,'tour_record'); self.assertNotIn(code,(0,None))
                 self.assertEqual(len(re.findall(r'^\w+ failures=0$',out,re.M)),len(engine_tests.tests())+1)
                 self.assertIn('unexpected stage runs',str(code)+out)
+                self.assertEqual(len(re.findall(r'(?m)^ENGINE_TEST_TIME \w+ [\d.]+s of \d+s \(\d+%\)$',out)),len(engine_tests.tests())+1)   # each test and tour_record timed
 
 class ParallelMerge(unittest.TestCase):
     """Two cards add a test each onto the same main; the merge host merges A, then B onto it."""
