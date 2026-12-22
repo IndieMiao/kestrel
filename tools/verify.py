@@ -942,6 +942,16 @@ class Validation(unittest.TestCase):
         self.assertTrue(set(s['cooldown_sec'])<=set(s['trauma']))
         f=m['flash']
         self.assertTrue(f['white_mod']>f['bright_mod']>1 and 0<f['white_sec']<=ui['fx']['hit_flash_sec'] and len(f['team_mod'])==3)
+        # KES-C-65: the hero hit flashes white, then red, and jolts a little (whole art pixels).
+        hh=m['hero_hit']
+        self.assertTrue(0<hh['white_sec']<hh['tint_sec']<=0.5)
+        self.assertTrue(isinstance(hh['jolt_art_px'],int) and 1<=hh['jolt_art_px']<=3 and 0<hh['jolt_sec']<=0.3 and 0<hh['jolt_hz']<=60)
+        self.assertIn('hero_hit',m['particles']['burst'])
+        # KES-C-65 warnings: a light wash (units inside stay visible), no hatching, a countdown front.
+        w=ui['warn']
+        self.assertTrue(0<w['area_alpha']<=0.2 and 0<w['fill_alpha']<=0.3,'warning washes stay light')
+        self.assertTrue(0<w['front_width']<=6 and 0<w['final_sec']<=0.5 and 3<w['final_width']<=8)
+        self.assertNotIn('stripe_spacing',ui['fx'])
         self.assertTrue(set(m['kill']['big'])<=set(b['units']))
         p=m['particles']
         self.assertTrue(0<p['busy']<=p['max'] and 0<m['numbers']['busy']<=64)
@@ -1056,6 +1066,12 @@ class Validation(unittest.TestCase):
         b=s['buses']
         self.assertEqual((b['sfx'],b['music']),('Sfx','Music'))
         self.assertTrue(b['sfx_limit_db']<=b['master_limit_db']<=-0.5)
+        # KES-C-65: heroes hit together play one hurt (its limits gap), on its own player, a little over the clips.
+        self.assertIn('hurt',s['solo']); self.assertTrue(0<s['limits']['hurt']['gap_sec']<=0.3)
+        self.assertTrue(all(-6<=v<=6 for v in s['cue_gain_db'].values()))
+        # KES-C-69: levelled WAVs peak at art/sfx_mix.json peak_db, so a solo voice stays under -6 dBFS.
+        peak=json.loads((base/'art/sfx_mix.json').read_text(encoding='utf-8'))['peak_db']
+        self.assertLessEqual(s['volume_db']+peak+max(s['cue_gain_db'].values()),-6,'a solo clip still peaks under -6 dBFS')
         self.assertEqual(set(s['results']),{'victory','defeat'})
         # K03d tones stay as the fallback of the six original cues.
         self.assertEqual(set(s['sounds']),{'hit','hurt','shield_break','wave_start','victory','defeat'})

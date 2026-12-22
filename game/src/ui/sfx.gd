@@ -17,7 +17,9 @@ extends RefCounted
 # it played and holds at most max_live voices at once (limits, default_limit): hits within
 # 80 ms merge (docs/05), several heroes hit at once give one or two hurt sounds, not a pile.
 # variants rotates a cue over several clips and pitch over a few small pitch steps (voice()),
-# so repeated hits do not sound like one sample machine-gunned. KES-C-49: music names one
+# so repeated hits do not sound like one sample machine-gunned. KES-C-65: the solo cues (hurt)
+# play on a player of their own (a new one restarts it, never stacks) and cue_gain_db lifts a
+# cue over the levelled clips; merge_ticks() is a cue's gap in ticks. KES-C-49: music names one
 # looping track per scene (stage, boss, home); a track is a QOA AudioStreamWAV resource (.res)
 # cut by tools/elevenlabs.py loop, looping sample-accurately, and its clip gain_db evens the
 # tracks out. music_scene() picks the scene from the flow overlay (music_overlays) and whether
@@ -73,6 +75,17 @@ func clear():
     _gap_until.clear()
     _live.clear()
     _turn.clear()
+
+# KES-C-65: merge window of a cue in ticks (its limits gap_sec; 0: every batch may play it).
+func merge_ticks(id: String) -> int:
+    return roundi(float(limits(id).get("gap_sec", 0.0)) * hz)
+
+# KES-C-65: extra gain of a cue (cue_gain_db), 0 by default.
+func gain_db(id: String) -> float:
+    return float(cfg.get("cue_gain_db", {}).get(id, 0.0))
+
+func is_solo(id: String) -> bool:
+    return id in cfg.get("solo", [])
 
 func ids() -> Array:
     return cfg.sounds.keys()
@@ -244,7 +257,8 @@ func pick(id: String) -> String:
 
 # What the view needs to start a cue: {stream, volume_db, pitch, clip}; advances the cue's
 # variant and pitch rotation. volume_db: the sfx volume plus the clip's own gain_db (KES-C-69
-# WAVs are levelled already: 0), or clip_volume_db for an old recorded MP3 without one.
+# WAVs are levelled already: 0), or clip_volume_db for an old recorded MP3 without one, plus
+# the cue's cue_gain_db (KES-C-65).
 func voice(id: String) -> Dictionary:
     var clip := pick(id)
     var s := stream(clip)
@@ -257,7 +271,7 @@ func voice(id: String) -> Dictionary:
             gain = float(clips[clip].gain_db)
         elif s is AudioStreamMP3:
             gain = float(cfg.get("clip_volume_db", 0))
-    return {"stream": s, "volume_db": float(cfg.volume_db) + gain,
+    return {"stream": s, "volume_db": float(cfg.volume_db) + gain + gain_db(id),
         "pitch": float(steps[n % steps.size()]) if not steps.is_empty() else 1.0, "clip": clip}
 
 # KES-C-69: the Sfx and Music buses (sfx.json buses), each feeding Master, with a hard limiter

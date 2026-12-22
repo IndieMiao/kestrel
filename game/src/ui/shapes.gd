@@ -48,33 +48,8 @@ static func scaled(poly: PackedVector2Array, k: float) -> PackedVector2Array:
         out.append(c + (p - c) * k)
     return out
 
-# Diagonal stripes clipped to a polygon: list of 2-point segments, spacing in pixels,
-# at 45 degrees (screen). Used for every enemy telegraph (red hatching).
-static func stripes(poly: PackedVector2Array, spacing: float) -> Array:
-    var out: Array = []
-    if poly.size() < 3 or spacing <= 0.0:
-        return out
-    var lo := INF
-    var hi := -INF
-    var top := INF
-    var bottom := -INF
-    for p in poly:
-        lo = minf(lo, p.x + p.y)
-        hi = maxf(hi, p.x + p.y)
-        top = minf(top, p.y)
-        bottom = maxf(bottom, p.y)
-    # Lines x + y = k, k stepping by spacing * sqrt(2) so the perpendicular gap is `spacing`.
-    var step := spacing * sqrt(2.0)
-    var k := ceilf(lo / step) * step
-    while k <= hi:
-        var line := PackedVector2Array([Vector2(k - (top - 1.0), top - 1.0), Vector2(k - (bottom + 1.0), bottom + 1.0)])
-        for seg in Geometry2D.intersect_polyline_with_polygon(line, poly):
-            if seg.size() >= 2:
-                out.append(seg)
-        k += step
-    return out
-
-# KES-C-31: stripe segments with the parts inside any hole polygon cut away (barrage safe circles).
+# KES-C-31: polylines with the parts inside any hole polygon cut away (barrage safe circles;
+# KES-C-65: the countdown front of a whole-field warning).
 static func cut(segments: Array, holes: Array) -> Array:
     var out := segments
     for hole in holes:

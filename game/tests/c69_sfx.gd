@@ -70,8 +70,9 @@ func test_limits():
     # Four heroes hit by one slam: one hurt sound; the next hit 0.12 s on may add a second voice, not a third.
     var team := [e("team_damage", 100), e("team_damage", 100), e("team_damage", 100), e("team_damage", 100)]
     check(s.cues(team) == ["hurt"], "one hurt for four heroes hit at once")
-    check(s.cues([e("team_damage", 103)]).is_empty(), "hurt waits its gap")
-    check(s.cues([e("team_damage", 108)]) == ["hurt"], "second hurt after 0.12 s")
+    var hw: int = s.merge_ticks("hurt")
+    check(hw > 3 and s.cues([e("team_damage", 100 + hw - 1)]).is_empty(), "hurt waits its gap (%d ticks)" % hw)
+    check(s.cues([e("team_damage", 100 + hw)]) == ["hurt"], "second hurt after the gap")
     # max_live: with no gap, a third voice of the cue waits until one of the two has ended.
     var c: Dictionary = Sfx.load_cfg()
     c.limits["hurt"] = {"gap_sec": 0.0, "max_live": 2}
