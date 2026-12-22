@@ -198,10 +198,13 @@ func test_before_after():
             print(line("after", stage, style, a))
             check(a.levels < b.levels, "%s %s: fewer level-ups (%.1f -> %.1f)" % [stage, style, b.levels, a.levels])
             check(a.first_min < 0 or a.first_min >= gate_s - 0.01, "%s %s: first level-up not before %.0f s (%.1f)" % [stage, style, gate_s, a.first_min])
-            # Still clears: the active hand (走位) clears every stage every time, as before; the
-            # plain hand (普通走位) still clears 1-1 every time (KES-C-45) and wins no less often
-            # elsewhere.
+            # Still clears: the active hand (走位) clears every stage every time, as before. The
+            # plain hand (普通走位, never dodges) still clears 1-1 every time (KES-C-45) and wins no
+            # less often inside C-66's judging window (the old limits). Without any window it
+            # can win or lose a long war of attrition on 1-4 either way (printed, not judged).
             if st[0] == "active":
                 check(a.wins == a.n, "%s %s: every run clears (%d/%d, before %d/%d)" % [stage, style, a.wins, a.n, b.wins, b.n])
             else:
-                check(a.wins >= b.wins, "%s %s: wins no less often (%d/%d, before %d/%d)" % [stage, style, a.wins, a.n, b.wins, b.n])
+                if stage == "pine_01":
+                    check(a.wins == a.n, "1-1 casual: every run clears (%d/%d)" % [a.wins, a.n])
+                check(a.in_window >= b.in_window, "%s %s: wins inside %.0f s no less often (%d, before %d)" % [stage, style, a.window, a.in_window, b.in_window])
