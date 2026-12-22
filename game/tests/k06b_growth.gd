@@ -316,7 +316,7 @@ func test_equip_changes_battle():
     var run := {"stage": "pine_01", "outcome": "victory", "gold": 0, "xp": 0, "stars": {"clear": true}, "drops": ["plate", "edge"]}
     f.profile = Profile.settle(f.profile, "run-x", run, "twin", cfg, data).body
     f.retry()
-    check(f.sim.max_hp == 300, "nothing equipped: 300 HP")
+    check(f.sim.max_hp == 355, "nothing equipped: 355 HP (KES-C-59: 160 + 100 + 95)")
     f.quit()
     f.open_grow()
     check(f.overlay == "grow", "成长 opens the growth screen")
@@ -324,10 +324,10 @@ func test_equip_changes_battle():
     check(f.grow_gear("edge") == "equip" and f.profile.gear.equipped.weapon == "edge", "锋刃 into the weapon slot")
     check(f.grow_gear("twin") == "equip" and f.profile.gear.equipped.badge == "twin", "双翼徽记 into the badge slot")
     var gm: Dictionary = f.grow_model()
-    check(gm.stats.begins_with("生命 360 · 普攻 +15%"), "growth screen shows the change: %s" % gm.stats)
+    check(gm.stats.begins_with("生命 415 · 普攻 +15%"), "growth screen shows the change: %s" % gm.stats)
     f.back()
     f.retry()
-    check(f.sim.max_hp == 360 and f.sim.team_hp == 360 and f.hud().max_hp == 360, "next battle: 360 HP, full")
+    check(f.sim.max_hp == 415 and f.sim.team_hp == 415 and f.hud().max_hp == 415, "next battle: 415 HP, full")
     check(f.sim.opts.gear == ["edge", "plate", "twin"] and f.sim.mods.twin, "next battle carries the loadout")
     # Taking it off again restores the plain battle.
     f.quit()
@@ -335,7 +335,7 @@ func test_equip_changes_battle():
     check(f.grow_unequip("armor") == "unequip" and f.profile.gear.equipped.armor == "", "take off 重甲")
     f.back()
     f.retry()
-    check(f.sim.max_hp == 300, "without 重甲 back to 300")
+    check(f.sim.max_hp == 355, "without 重甲 back to 355")
 
 # ---- AC3: every gear changes the battle as progression.json says ----
 
@@ -350,9 +350,11 @@ func test_gear_effects():
     var ev := steps(s, 3)
     check(of(ev, "skill").size() == 1 and s.lead_cd == s.ticks(float(data.battle.leader_cd) * 0.85) - 2, "发条: lead cd %d ticks" % s.lead_cd)
     check(BattleSim.new(data, "pine_01", {}).lead_cd_full() == s.ticks(float(data.battle.leader_cd)), "without 发条 the table cd")
-    # 重甲: max HP +60, full at the start.
+    # 重甲: max HP +60 for the team, full at the start. KES-C-59: split in proportion to the
+    # heroes' own bars (160 / 100 / 95 -> +27 / +17 / +16) until gear goes per hero.
     s = BattleSim.new(data, "pine_01", {"gear": ["plate"]})
-    check(s.max_hp == 360 and s.team_hp == 360, "重甲: 360 / 360")
+    check(s.max_hp == 415 and s.team_hp == 415, "重甲: 415 / 415")
+    check([hero(s, "bruno").max_hp, hero(s, "penny").max_hp, hero(s, "nick").max_hp] == [187, 117, 111], "重甲 split 27 / 17 / 16")
     # 疾行靴: rally point and hero speed +10%; the shared content is not changed.
     s = BattleSim.new(data, "pine_01", {"gear": ["boots"]})
     check(is_equal_approx(float(s.cfg.anchor_speed), 525 * 1.1) and is_equal_approx(float(hero(s, "bruno").stats.speed), 410 * 1.1),
@@ -533,9 +535,10 @@ func test_obtain_all():
         b = r.body
     check(Progression.talent_ranks(b, data).size() == 18 and Progression.points_free(b, data) == 0, "all 18 nodes lit, no points left")
     var m := Progression.battle_mods(["edge", "plate", "twin"], Progression.talent_ranks(b, data), "bruno_boomerang", ["penny_stick_bomb", "nick_sunder_spark"], data)
-    check(is_equal_approx(m.normal_add, 0.25) and is_equal_approx(m.skill_add, 0.10) and m.hp_add == 135 and is_equal_approx(m.speed_add, 0.08)
-        and m.wave_heal == 12 and m.wave_gold == 6 and is_equal_approx(m.radius_add, 12) and is_equal_approx(m.break_sec, 0.8) and m.twin
-        and m.start_shield == 30 and is_equal_approx(m.taken_mult, 0.9) and is_equal_approx(m.interval_mult, 0.9)
+    check(is_equal_approx(m.normal_add, 0.25) and is_equal_approx(m.skill_add, 0.10) and m.hp_add == 60 and is_equal_approx(m.speed_add, 0.08)
+        and is_equal_approx(m.hp_pct, 0.25) and is_equal_approx(m.wave_heal_pct, 0.06)
+        and m.wave_heal == 0 and m.wave_gold == 6 and is_equal_approx(m.radius_add, 12) and is_equal_approx(m.break_sec, 0.8) and m.twin
+        and m.start_shield == 12 and is_equal_approx(m.taken_mult, 0.9) and is_equal_approx(m.interval_mult, 0.9)
         and is_equal_approx(m.lead_cd_mult, 0.88) and is_equal_approx(m.anchor_add, 0.12)
         and not m.kill_blast.is_empty() and not m.thorns.is_empty() and not m.moving.is_empty(),
         "full snapshot adds up: %s" % [m])

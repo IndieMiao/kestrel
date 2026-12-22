@@ -2,7 +2,9 @@ extends RefCounted
 # Scripted 1-1 finger shared by K03 runs and K04 regressions: one decision per tick from
 # the visible state (positions, telegraphs). Walks into enemies, dodges red telegraphs,
 # flanks guards, uses the barrel and (optionally) calls the next wave. On a stage with a
-# boss kit (KES-C-31) it hands over to tests/lib/boss_finger.gd.
+# boss kit (KES-C-31) it hands over to tests/lib/boss_finger.gd. KES-C-59: only living
+# heroes are kept out of the red; with nothing to dodge it walks the rally point onto a
+# downed hero that can still be revived and holds it there.
 const BossFinger = preload("res://tests/lib/boss_finger.gd")
 
 # seen (KES-C-39): reaction delay in ticks; a red telegraph younger than that is not dodged yet.
@@ -22,7 +24,7 @@ static func active(s, call_waves := true, seen := 0):
     for w in s.warnings():
         if seen > 0 and s.tick_count - int(w.get("start_tick", s.tick_count)) < seen:
             continue
-        for h in s.heroes:
+        for h in s.living():
             if w.shape == "circle" and h.p.distance_to(w.center) <= w.radius + 20:
                 push += (h.p - w.center).normalized() if h.p != w.center else Vector2.DOWN
             elif w.shape == "line":
@@ -31,6 +33,10 @@ static func active(s, call_waves := true, seen := 0):
                     push += (h.p - q).normalized() if h.p != q else Vector2(-w.dir.y, w.dir.x)
     if push != Vector2.ZERO:
         s.set_goal(s.center + push.normalized() * 150)
+        return
+    var down = fallen(s)
+    if down != null:
+        s.set_goal(s.revive_spot(down))
         return
     if s.mobs.is_empty():
         s.release()
@@ -60,6 +66,14 @@ static func active(s, call_waves := true, seen := 0):
     else:
         aim = best.p + (s.center - best.p).normalized() * 70
     s.set_goal(aim)
+
+# KES-C-59: the downed hero nearest the rally point that can still be revived (null: none).
+static func fallen(s):
+    var best = null
+    for h in s.heroes:
+        if s.can_revive(h) and (best == null or s.revive_spot(h).distance_to(s.center) < s.revive_spot(best).distance_to(s.center)):
+            best = h
+    return best
 
 # Float-free event fingerprint for whole-run comparisons.
 static func signature(e: Dictionary) -> Array:

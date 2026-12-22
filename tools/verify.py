@@ -108,9 +108,15 @@ class Validation(unittest.TestCase):
         # KES-C-47: 1-2 is played by Bruno alone, 70 s for 40 kills.
         self.assertEqual([(x['id'],x['limit']) for x in b['stages']],
             [('pine_01',60),('pine_02',70),('pine_03',110),('pine_04',80),('pine_05',125)])
-        # KES-C-47 shared HP base per fielded heroes (one, two, three).
-        by=b['team_hp_by_heroes']
-        self.assertTrue(len(by)==3 and all(isinstance(v,int) and 100<=v<=600 for v in by),'team_hp_by_heroes')
+        # KES-C-59: one HP bar per hero (no shared pool), every selectable hero has one; revive
+        # (rally point next to a downed hero) with its time, HP ratio, count and radius.
+        self.assertNotIn('team_hp',b); self.assertNotIn('team_hp_by_heroes',b)
+        hh=b['hero_hp']
+        self.assertTrue(set(read('follow')['heroes'])<=set(hh) and all(isinstance(v,int) and 50<=v<=400 for v in hh.values()),'hero_hp')
+        self.assertTrue(hh['bruno']>max(hh[x] for x in hh if x!='bruno'),'the guard has the thickest bar')
+        rv=b['revive']
+        self.assertEqual(set(rv),{'on','sec','ratio','per_hero','radius'})
+        self.assertTrue(isinstance(rv['on'],bool) and 0<rv['sec']<=5 and 0<rv['ratio']<=1 and isinstance(rv['per_hero'],int) and rv['per_hero']>=0 and 20<=rv['radius']<=200,'revive')
         for stage in b['stages']:
             # KES-C-39: 1-4 and 1-5 give no badge (reward ""), only gold, XP and tickets.
             self.assertIn(stage['reward'],[v[0] for v in p['gear']]+[''])
@@ -179,7 +185,7 @@ class Validation(unittest.TestCase):
                 self.assertTrue(u['length']>0 and u['width']>0 and u['charge_speed']>0,uid)
         self.assertTrue(b['units']['guard'].get('shield'))
         self.assertTrue(0<b['guard_factor']<1<b['broken_multiplier'] and 0<b['guard_front_deg']<360)
-        self.assertTrue(b['guard_face_lock']>0 and b['guard_time']>0 and b['leader_cd']>0 and b['team_hp']>0)
+        self.assertTrue(b['guard_face_lock']>0 and b['guard_time']>0 and b['leader_cd']>0)
         self.assertTrue(b['next_wave_min_gap']>0 and b['spawn_safe_dist']>0 and b['spawn_safe_sec']>0)
         bar=b['barrel']
         self.assertTrue(bar['radius']>0 and bar['damage']>0 and bar['fuse']>0 and bar['trigger']>0 and bar['hit_radius']>=0)
@@ -357,14 +363,14 @@ class Validation(unittest.TestCase):
         hm=sk['skills']['astra_hammer']
         self.assertEqual((hm['damage'],hm['jumps'],hm['jump_range'],hm['decay'],hm['target']),(38,3,145,0.2,'fresh'))
         gs=sk['skills']['bruno_guard']
-        self.assertEqual((gs['targets'],gs['shield'],gs['shield_sec'],gs['cd']),(2,18,3.0,6.0))
+        self.assertEqual((gs['targets'],gs['shield'],gs['count'],gs['shield_sec'],gs['cd']),(2,14,2,3.0,6.0))   # KES-C-59: 14 each on the two weakest
         af=sk['skills']['astra_aftershock']
         self.assertEqual((af['min_hits'],af['targets'],af['damage'],af['cd'],af['needs_lead_tag']),(2,2,20,3.0,'blast'))
         self.assertEqual(p['star_damage'][0],1.0)
-        # K05b stage stars: clear, HP ratio left, battle time.
+        # K05b stage stars: clear, nobody down (KES-C-59, was HP ratio left), battle time.
         st=p['stage_stars']
-        self.assertEqual(set(st),{'hp_ratio','time_sec'})
-        self.assertTrue(0<st['hp_ratio']<=1 and all(0<x.get('star_time',st['time_sec'])<=x['limit'] for x in b['stages']))
+        self.assertEqual(set(st),{'time_sec'})
+        self.assertTrue(all(0<x.get('star_time',st['time_sec'])<=x['limit'] for x in b['stages']))
         self.assertTrue(p['damage_per_level']>=0)
     def test_team(self):
         tm=read('team')
@@ -525,7 +531,7 @@ class Validation(unittest.TestCase):
         self.assertEqual(order,ids)
         self.assertEqual(set(L['map_nodes']),set(order))
         self.assertEqual(len(L['result_star_x']),3)
-        self.assertIn('%d',t['star_hp']); self.assertIn('%d',t['star_time']); self.assertIn('%d',t['best'])
+        self.assertEqual(t['star_hp'],'无人倒下'); self.assertIn('%d',t['star_time']); self.assertIn('%d',t['best'])
         for k in ('pause','resume','retry','quit','next_wave','victory','defeat','reward','gold','xp','first_clear','yes','no','next_stage','stage_label',
                   'map','map_title','star_clear','sfx_on','sfx_off'):
             self.assertTrue(t[k],k)
@@ -765,11 +771,12 @@ class Validation(unittest.TestCase):
         self.assertEqual(p['talent_fx'],{
             'strike':{'normal_add':0.10},'cast':{'skill_add':0.10},'sunder':{'break_sec':0.8},'haste':{'interval_mult':0.9},
             'focus':{'lead_cd_mult':0.88},'overkill':{'kill_blast':{'radius':150,'damage':24}},
-            'vigor':{'hp_add':30},'rescue':{'wave_heal':12},'bulwark':{'start_shield':30},'tough':{'taken_mult':0.9},
-            'hardy':{'hp_add':45},'thorns':{'thorns':{'ratio':3.0}},
+            # KES-C-59: HP nodes are a share of each hero's own bar, the shield is per hero.
+            'vigor':{'hp_pct':0.10},'rescue':{'wave_heal_pct':0.06},'bulwark':{'start_shield':12},'tough':{'taken_mult':0.9},
+            'hardy':{'hp_pct':0.15},'thorns':{'thorns':{'ratio':3.0}},
             'march':{'speed_add':0.08},'scout':{'radius_add':12},'purse':{'wave_gold':6},'forge':{'salvage_add':2},
             'swift':{'anchor_add':0.12},'skirmish':{'moving':{'interval_mult':0.7,'still_mult':1.2,'min_gap':1.0}}})
-        known={'normal_add','skill_add','break_sec','interval_mult','lead_cd_mult','kill_blast','hp_add','wave_heal','start_shield',
+        known={'normal_add','skill_add','break_sec','interval_mult','lead_cd_mult','kill_blast','hp_add','wave_heal','hp_pct','wave_heal_pct','start_shield',
             'taken_mult','thorns','speed_add','radius_add','wave_gold','salvage_add','anchor_add','moving'}
         self.assertTrue(all(set(fx)<=known for fx in p['talent_fx'].values()),'every talent effect is one BattleSim reads')
     def test_save(self):

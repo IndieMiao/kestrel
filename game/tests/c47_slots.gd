@@ -99,16 +99,11 @@ func test_rules():
     check(TeamRules.validate(team("bruno", "penny"), rs, data).ok and TeamRules.validate(team("bruno", null, "nick"), rs, data).code == "locked",
         "two slots: left aid fine, right aid locked")
     check(TeamRules.validate(team("bruno", "penny", "nick"), null, data).ok, "the battle sim checks no locks")
-    # Shared HP base per fielded heroes (battle.json team_hp_by_heroes).
-    check(data.battle.team_hp_by_heroes.map(func(x): return int(x)) == [300, 300, 300], "team_hp_by_heroes default 300 for one, two or three")
-    var c: Dictionary = data.duplicate(true)
-    c.battle.team_hp_by_heroes = [200, 250, 300]
+    # KES-C-59: no shared HP base any more; the team's HP is the fielded heroes' own bars.
     var hp := []
     for t in [team("bruno"), team("bruno", "penny"), team("bruno", "penny", "nick")]:
-        hp.append(BattleSim.new(c, "pine_01", {"team": t}).max_hp)
-    check(hp == [200, 250, 300], "HP base follows the fielded heroes (%s)" % [hp])
-    c.battle.erase("team_hp_by_heroes")
-    check(BattleSim.new(c, "pine_01", {"team": team("bruno")}).max_hp == int(c.battle.team_hp), "without the list: team_hp")
+        hp.append(BattleSim.new(data, "pine_01", {"team": t}).max_hp)
+    check(hp == [160, 260, 355] and not data.battle.has("team_hp_by_heroes"), "HP follows the fielded heroes (%s)" % [hp])
 
 # ---- 2. profile ----
 

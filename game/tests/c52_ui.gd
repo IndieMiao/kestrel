@@ -54,13 +54,9 @@ func test_wipe_waits():
     var f = view.flow
     Slots.open_all(f)                  # KES-C-47: three heroes to fall (a new profile has Bruno alone)
     view.ui_probe = true
-    f.sim.team_hp = 1
-    f.sim.limit_ticks = 1000000
-    f.sim.up.xp = -1000000000          # no level-up shields: the first hit ends it
-    f.sim.goal_cfg.kills = 1000000    # no early clear: the finger walks the team into the mobs until it falls
     var dt := 1.0 / float(f.sim.hz)
-    fight(view, func(): return f.sim.outcome != "")
-    check(f.sim.outcome == "defeat" and f.sim.end_reason == "hp", "1 HP and no clock ends in a wipe (%s %s)" % [f.sim.outcome, f.sim.end_reason])
+    wipe(view)
+    check(f.sim.outcome == "defeat" and f.sim.end_reason == "hp", "every hero down ends in a wipe (%s %s)" % [f.sim.outcome, f.sim.end_reason])
     check(f.overlay == "falling" and f.result_delay() > 0.0, "a wipe holds the result back (overlay %s)" % f.overlay)
     check(not f.receipt.is_empty() and f.receipt.outcome == "defeat", "the wiped run is booked at once")
     var ids: Array = view.sprites.tracks.keys()
@@ -99,6 +95,20 @@ func test_wipe_waits():
     check(f.result_model().reason == "hp" and f.result_model().reason_text == "全队倒下", "the defeat result names the wipe")
     check(f.press(BattleFlow.rect(L.result_retry).get_center(), 0) == "retry" and f.overlay == "" and f.falling_left == 0.0, "retry from the result")
     view.queue_free()
+
+# KES-C-59: each hero has its own bar and the finger dodges, so nothing wipes the squad on its
+# own in reasonable time. After a short fight the nearest enemy lands one lethal hit on every
+# living hero (the sim's own damage path: events, down animations, the worst source), then
+# the flow runs on to the defeat.
+func wipe(view):
+    var f = view.flow
+    f.sim.limit_ticks = 1000000
+    f.sim.up.xp = -1000000000          # no level-up shields
+    f.sim.goal_cfg.kills = 1000000    # no early clear
+    fight(view, func(): return f.sim.tick_count >= 90 and not f.sim.mobs.is_empty())
+    var m: Dictionary = f.sim.mobs[0]
+    f.sim._strike(m, {"attack_id": "c52:wipe", "damage": 99999}, f.sim.living())
+    fight(view, func(): return f.sim.outcome != "")
 
 # Plays with the scripted finger (into the mobs) and the level-up picks until done() holds.
 func fight(view, done: Callable, limit := 12000):
@@ -227,10 +237,7 @@ func test_result_layout():
     # A wipe: the worst source, the hint and a failed save line.
     m.slot_line = ""
     Slots.open_all(f)                  # KES-C-47: a full team to wipe (new run)
-    f.sim.team_hp = 1
-    f.sim.limit_ticks = 1000000
-    f.sim.up.xp = -1000000000          # no level-up shields: the first hit ends it
-    f.sim.goal_cfg.kills = 1000000    # no early clear: the finger walks the team into the mobs until it falls
+    wipe(view)
     fight(view, func(): return f.overlay == "result")
     check(f.overlay == "result" and f.result_model().reason == "hp", "defeat result (%s %s %s %s hp %d)" % [f.overlay, f.result_model().get("reason"), f.sim.outcome, f.sim.end_reason, f.sim.team_hp])
     f._result.save_failed = true

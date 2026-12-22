@@ -3,7 +3,7 @@ extends SceneTree
 # stage layout, hammer telegraph, strike order (2nd, 5th... strike is a rivet trial), the
 # trial (boss stands, no attacks, damage x0.3), rivets broken by the rally point in any
 # order with cumulative hold, success (stun 3 s, damage x1.5, no team damage) against
-# timeout (COM-04: whole-field warning, 45 once), the attack cycle afterwards, aftershock
+# timeout (COM-04: whole-field warning, 27 once on each hero), the attack cycle afterwards, aftershock
 # below half HP, the boss dying mid-trial, COM-05 on the boss stage (sim and flow), star
 # judgment at the thresholds, best-per-item across retries, unlocks, the map flow and the
 # view drawing boss, rivets, field warning, result stars and map without script errors.
@@ -125,7 +125,7 @@ func test_stage_layout():
     var spots: Array = t.rivets.map(func(x): return Vector2(x[0], x[1]))
     check(spots == [Vector2(180, 360), Vector2(540, 360)] and int(t.rivet_radius) == 70 and float(t.rivet_hold) == 0.3, "rivets from docs/02")
     check(float(t.sec) == 5.0 and float(t.taken) == 0.3 and float(t.stun_sec) == 3.0 and float(t.stun_taken) == 1.5, "trial numbers")
-    check(float(t.fail_tell) == 0.5 and int(t.fail_hit) == 45, "timeout numbers")
+    check(float(t.fail_tell) == 0.5 and int(t.fail_hit) == 27, "timeout numbers (KES-C-59: 27 on each living hero)")
     check(int(ogre(s).hp) == 620 and int(ogre(s).hit) == 54 and int(ogre(s).radius) == 135 and float(ogre(s).tell) == 1.25,
         "02 ogre row unchanged")
     check(s.stage.reward == "coil" and s.barrels.size() == 2, "1-3 first clear 感应线圈, two barrels")
@@ -243,7 +243,8 @@ func test_trial_success():
     check(w.size() == 1 and w[0].shape == "circle" and m.shots == 3, "strike 3 is a hammer again")
 
 func test_trial_timeout():
-    # COM-04 timeout: whole-field warning for 0.5 s, then 45 once, then the cycle restarts.
+    # COM-04 timeout: whole-field warning for 0.5 s, then 27 once on every living hero
+    # (KES-C-59), then the cycle restarts.
     var s = bare()
     no_attacks(s)
     var m := boss(s)
@@ -260,8 +261,9 @@ func test_trial_timeout():
     check(int(r[0].amount) == 30, "still x0.3 during the warning")
     ev = run_ticks(s, 30)
     var td := of(ev, "team_damage")
-    check(td.size() == 1 and int(td[0].damage) + int(td[0].absorbed) == 45 and int(td[0].absorbed) == 10, "45 once (shield first)")
-    check(s.team_hp == s.max_hp - 35 and s.shield == 0, "team HP after the timeout")
+    check(td.size() == 3 and td.all(func(e): return int(e.damage) + int(e.absorbed) == 27 and int(e.absorbed) == 10),
+        "27 once on each hero (each one's shield first)")
+    check(s.team_hp == s.max_hp - 51 and s.shield == 0, "team HP after the timeout")
     check(m.trial == null and m.tell == null and m.cd == 252 and of(ev, "trial_end")[0].result == "timeout", "trial over, cycle restarts")
     ev = run_ticks(s, 200)
     check(of(ev, "team_damage").is_empty() and of(ev, "warn").is_empty(), "the timeout settles only once")
@@ -273,7 +275,7 @@ func test_trial_timeout():
     run_ticks(s2, 300)
     rally(s2, Vector2(600, 1200))
     var ev2 := run_ticks(s2, 30)
-    check(of(ev2, "team_damage").size() == 1 and s2.team_hp == s2.max_hp - 45, "field warning cannot be dodged")
+    check(of(ev2, "team_damage").size() == 3 and s2.team_hp == s2.max_hp - 81, "field warning cannot be dodged")
 
 func test_one_rivet_is_not_enough():
     var s = bare()
@@ -283,7 +285,7 @@ func test_one_rivet_is_not_enough():
     rally(s, m.trial.rivets[1].p)
     var ev := run_ticks(s, 330)
     check(of(ev, "rivet_break").size() == 1 and of(ev, "stun").is_empty(), "one rivet: no stun")
-    check(of(ev, "team_damage").size() == 1 and s.team_hp == s.max_hp - 45, "one rivet: timeout 45")
+    check(of(ev, "team_damage").size() == 3 and s.team_hp == s.max_hp - 81, "one rivet: timeout 27 on each hero")
 
 func test_aftershock():
     # Above half HP: the hammer only. At or below half: one 0.65 s aftershock, half damage.
@@ -333,7 +335,7 @@ func test_boss_dies_in_trial():
     check(of(ev, "kill").size() == 1 and s.outcome == "victory", "boss killed mid-trial: victory")
     check(of(ev, "team_damage").is_empty(), "no timeout damage after the boss is gone")
 
-# COM-05 on the boss stage: the ogre dies, the timeout hit empties the team HP and the
+# COM-05 on the boss stage: the ogre dies, the timeout hit fells every hero and the
 # clock reaches the limit on one tick -> victory, rewards once.
 func setup_com05(s):
     no_attacks(s)
@@ -354,7 +356,7 @@ func test_com05_boss():
     var s = bare({}, {"first_clear": true})
     setup_com05(s)
     var ev := run_ticks(s, 1)
-    check(s.team_hp == 0 and of(ev, "team_damage").size() == 1, "timeout hit took the last HP")
+    check(s.team_hp == 0 and of(ev, "team_damage").size() == 3 and of(ev, "hero_down").size() == 3, "timeout hit felled all three")
     check(of(ev, "kill").size() == 1 and s.mobs.is_empty() and s.tick_count == s.limit_ticks, "boss died as the clock ran out")
     check(s.outcome == "victory" and s.end_reason == "clear", "same-tick finish on 1-3 is a victory")
     var r1: Dictionary = s.result()
@@ -363,7 +365,7 @@ func test_com05_boss():
     var r2: Dictionary = s.result()
     check(r1 == r2 and of(ev, "battle_end").size() == 1, "settles once")
     check(r1.gold == 2 + 15 + 50 and r1.xp == 20 and r1.first_clear == "coil", "one kill + one wave + win + first clear, once")
-    check(r1.stars == {"clear": true, "hp": false, "time": false}, "stars: cleared, 0 HP, over 75 s")
+    check(r1.stars == {"clear": true, "hp": false, "time": false}, "stars: cleared, heroes down, over 75 s")
 
 func test_com05_boss_flow():
     var f = BattleFlow.new(WaveContent.load_all())
@@ -391,19 +393,20 @@ func test_com05_boss_flow():
 func test_stars():
     var s = BattleSim.new(WaveContent.load_all(), "pine_01")
     check(s.stars() == {"clear": false, "hp": false, "time": false}, "unfinished run: no stars")
+    # KES-C-59: the "hp" star is 无人倒下: low HP keeps it, one fall (even revived) loses it.
     s.tick_count = 4500
-    s.team_hp = 150
+    s.team_hp = 20
     s._finish("victory", "clear")
-    check(s.stars() == {"clear": true, "hp": true, "time": true}, "150/300 HP at 75.00 s: three stars")
-    s.team_hp = 149
+    check(s.stars() == {"clear": true, "hp": true, "time": true}, "nobody down (20 HP left) at 75.00 s: three stars")
+    s.downs = 1
     s.tick_count = 4501
-    check(s.stars() == {"clear": true, "hp": false, "time": false}, "149 HP, 75.02 s: clear only")
-    s.team_hp = 300
+    check(s.stars() == {"clear": true, "hp": false, "time": false}, "a hero went down, 75.02 s: clear only")
+    s.downs = 0
     check(s.stars() == {"clear": true, "hp": true, "time": false}, "items judged on their own")
     var d = BattleSim.new(WaveContent.load_all(), "pine_02")
     d.tick_count = 600
     d._finish("defeat", "quit")
-    check(d.stars() == {"clear": false, "hp": false, "time": false} and d.team_hp == 300, "defeat: 0 stars even at full HP")
+    check(d.stars() == {"clear": false, "hp": false, "time": false} and d.team_hp == d.max_hp, "defeat: 0 stars even at full HP")
     check(d.result().stars == d.stars(), "result carries the stars")
 
 func test_campaign():
@@ -427,8 +430,9 @@ func test_campaign():
 func center(r: Rect2) -> Vector2:
     return r.get_center()
 
-func win(f, hp := 300, ticks := 3000):
-    f.sim.team_hp = hp
+# KES-C-59: down marks a run where a hero fell (no 无人倒下 star).
+func win(f, down := false, ticks := 3000):
+    f.sim.downs = 1 if down else 0
     f.sim.tick_count = ticks
     f.sim._finish("victory", "clear")
     f.step()
@@ -440,7 +444,7 @@ func test_flow_stars_and_map():
     f.quit()
     var m: Dictionary = f.result_model()
     check(Campaign.count(m.stars) == 0 and m.best_count == 0, "1-1 defeat: 0 stars")
-    check(m.star_labels == {"clear": "通关", "hp": "生命 50%以上", "time": "35 秒内"}, "star labels from the thresholds (KES-C-45: 1-1 star_time 35; KES-C-37 wording without ≥ ≤)")
+    check(m.star_labels == {"clear": "通关", "hp": "无人倒下", "time": "35 秒内"}, "star labels (KES-C-45: 1-1 star_time 35; KES-C-37 wording without ≥ ≤; KES-C-59: 无人倒下)")
     check(f.result_buttons().has("map") and not f.result_buttons().has("next"), "defeat: retry + map")
     check(f.press(center(f.result_buttons().map), 0) == "map" and f.overlay == "map", "map opens")
     var nodes: Array = f.map_model()
@@ -453,13 +457,13 @@ func test_flow_stars_and_map():
     check(f.back() == "back" and f.overlay == "result", "back from the map returns to the result")
     check(f.press(center(f.result_buttons().map), 0) == "map", "map again")
     check(f.press(center(nodes[0].rect), 0) == "stage:pine_01" and f.overlay == "" and f.sim.tick_count == 0, "map starts 1-1")
-    # 1-1 win with HP and time stars missing.
-    win(f, 120, 4800)
+    # 1-1 win with a hero down and over time: HP and time stars missing.
+    win(f, true, 4800)
     m = f.result_model()
     check(m.stars == {"clear": true, "hp": false, "time": false} and m.best_count == 1, "1-1 win: clear only")
     check(f.result_buttons().has("next") and f.result_buttons().has("map"), "win: retry + map + next")
     f.retry()
-    win(f, 280, 4800)
+    win(f, false, 4800)
     m = f.result_model()
     check(m.stars == {"clear": true, "hp": true, "time": false} and m.best == {"clear": true, "hp": true, "time": false}, "retry adds HP")
     check(m.best_before == {"clear": true, "hp": false, "time": false}, "result knows the earlier best")
@@ -468,7 +472,7 @@ func test_flow_stars_and_map():
     m = f.result_model()
     check(Campaign.count(m.stars) == 0 and m.best_count == 2, "a defeat keeps 2 best stars")
     f.retry()
-    win(f, 100, 1700)
+    win(f, true, 1700)
     check(f.result_model().best_count == 3, "time star added by a third run")
     # 1-2 now open; 1-3 still locked.
     f.press(center(f.result_buttons().map), 0)
@@ -484,7 +488,7 @@ func test_flow_stars_and_map():
     win(f)
     check(f.result_model().next == "pine_03" and f.campaign.unlocked("pine_03"), "1-2 win opens 1-3")
     check(f.press(center(f.result_buttons().next), 0) == "next" and f.sim.stage.id == "pine_03", "next goes to 1-3")
-    win(f, 300, 3000)
+    win(f, false, 3000)
     m = f.result_model()
     check(m.stage_label == "1-3 攻陷松林要塞" and m.reason_text == "要塞攻陷" and Campaign.count(m.stars) == 3, "1-3 result with stars")
     check(m.next == "pine_04" and f.result_buttons().has("next"), "1-3 win offers 1-4 (KES-C-39)")
@@ -493,18 +497,18 @@ func test_flow_stars_and_map():
     check(f.result_model().best_count == 3 and f.campaign.stars_of("pine_02").clear, "best per stage kept")
     # KES-C-39: 1-3 opens 1-4, 1-4 opens 1-5, and 1-5 is the last stage.
     f.retry()
-    win(f, 300, 3000)
+    win(f, false, 3000)
     m = f.result_model()
     check(m.next == "pine_04" and f.campaign.unlocked("pine_04") and not f.campaign.unlocked("pine_05"), "1-3 win opens 1-4")
     check(f.press(center(f.result_buttons().next), 0) == "next" and f.sim.stage.id == "pine_04", "next goes to 1-4")
     f.quit()
     check(not f.campaign.unlocked("pine_05"), "1-4 defeat keeps 1-5 locked")
     f.retry()
-    win(f, 300, 2400)
+    win(f, false, 2400)
     m = f.result_model()
     check(m.stage_label == "1-4 夜袭伐木场" and m.reason_text == "伐木场肃清" and m.next == "pine_05", "1-4 result opens 1-5")
     check(f.press(center(f.result_buttons().next), 0) == "next" and f.sim.stage.id == "pine_05", "next goes to 1-5")
-    win(f, 300, 3000)
+    win(f, false, 3000)
     m = f.result_model()
     check(m.stage_label == "1-5 食人魔王座" and m.reason_text == "食人魔王倒下" and m.next == "" and not f.result_buttons().has("next"),
         "no stage after 1-5")

@@ -5,7 +5,7 @@
   "team": {"aids":["penny","astra"],"lead":"nick"},
   "choice": "regroup",
   "ticks": 1175,
-  "result": {"gold":164,"hp":300,"kills":27,"outcome":"victory","reason":"clear","ticks":1175},
+  "result": {"gold":164,"hp":310,"kills":27,"outcome":"victory","reason":"clear","ticks":1175},
   "commands": [
     {"op":"release","tick":0},
     {"op":"goal","p":[300,740],"tick":1},

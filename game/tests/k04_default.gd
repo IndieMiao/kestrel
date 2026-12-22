@@ -5,6 +5,9 @@ extends SceneTree
 # the result() dictionary and every event fingerprint. K06b loot events (drawn from their
 # own random stream, they never change the fight) are not in the baseline: they are left
 # out of the comparison and checked on their own (one per drop in result().drops).
+# Re-recorded for KES-C-59 (one HP bar per hero): team_damage events name the hero hit, the
+# result HP is the three bars added up (355 at full) and the regroup shield is 25 on each
+# hero, so two hits in the active run soak more; every other event and the times are as before.
 #   godot --headless --path game --script res://tests/k04_default.gd [-- --record]
 const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
 const BattleSim = preload("res://src/battle/battle_sim.gd")

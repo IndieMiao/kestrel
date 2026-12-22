@@ -110,6 +110,7 @@
   "circle_dim_after_sec":0.8,"circle_dim_alpha":0.5,"stripe_spacing":16,"stripe_width":3,
   "boss_flash_sec":0.35
  },
+ "hero_bar":{"color":"5fd068","shield":"bfe6ff","revive":"f2c84b"},
  "boss":{"move_color":"ffe7a3","phase_colors":["8c5c40","b8452f","7d3bb8"],"phase_names":["第一阶段","第二阶段 · 狂怒","第三阶段 · 死斗"]},
  "text":{
   "boss_down":"首领倒下",
@@ -127,12 +128,12 @@
   "guide_drag":"按住拖动，带队去打怪","confirm_win":"首领已倒下，按胜利结算",
   "gold":"金币 +%d","gold_total":"（共 %d）","xp":"经验 +%d","first_clear":"首通奖励：%s",
   "reason_hp":"全队倒下","reason_time":"时间耗尽","reason_quit":"主动退出","reason_clear":"攻破营道","next_stage":"下一关","stage_label":"1-%d %s",
-  "map":"选关","map_title":"松林要塞","star_clear":"通关","star_hp":"生命 %d%%以上","star_time":"%d 秒内","best":"最佳 %d/3",
+  "map":"选关","map_title":"松林要塞","star_clear":"通关","star_hp":"无人倒下","star_time":"%d 秒内","best":"最佳 %d/3",
   "stats":"用时 %s · 剩余生命 %d · 击杀 %d/%d","stats_boss":"用时 %s · 剩余生命 %d · 击杀 %d",
   "worst":"受伤最多：%s %d 点","dodge":"躲开",
   "team":"换队","prepare_title":"编队","start":"出战","back":"返回",
   "slot_lead":"主将","slot_left":"左援","slot_right":"右援","slot_empty":"空",
-  "loan":"试用","in_team":"已编入","no_trigger":"不触发","banner":"队旗",
+  "loan":"试用","hero_down":"倒下","hero_revive":"扶起","in_team":"已编入","no_trigger":"不触发","banner":"队旗",
   "faction_pair":"%s：%s","faction_none":"%s：当前无受益技能",
   "map_wallet":"等级 %d · 经验 %d · 金币 %d · 锻材 %d",
   "map_version":"版本 %s",
@@ -198,8 +199,8 @@
   "ws_next":"%d 件合成 %s：%s","ws_top":"已是最高品质","ws_pick":"先选一格装备",
   "ws_ok_merge":"%d 件%s合成了%s，锻材 -%d","ws_ok_dismantle":"已拆解%s，锻材 +%d",
   "fx_normal_add":"普攻 +%d%%","fx_skill_add":"技能 +%d%%","fx_speed_add":"英雄速度 +%d%%","fx_anchor_add":"集结点速度 +%d%%",
-  "fx_lead_cd_mult":"主将技冷却 ×%.2f","fx_interval_mult":"普攻间隔 ×%.2f","fx_hp_add":"生命上限 +%d",
-  "fx_wave_heal":"每过一波回复 %d 生命","fx_radius_add":"集结半径 +%d","fx_break_sec":"破甲 +%.1f 秒","fx_wave_gold":"每波 +%d 金币",
+  "fx_lead_cd_mult":"主将技冷却 ×%.2f","fx_interval_mult":"普攻间隔 ×%.2f","fx_hp_add":"全队生命上限 +%d",
+  "fx_wave_heal":"每过一波全队回复 %d 生命","fx_radius_add":"集结半径 +%d","fx_break_sec":"破甲 +%.1f 秒","fx_wave_gold":"每波 +%d 金币",
   "fx_extra":"；特效：%s"
  },
  "unit_names":{"goblin":"持刀哥布林","guard":"红盾兵","archer":"弓手","runner":"突袭兵","ogre":"要塞食人魔"},

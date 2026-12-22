@@ -5,8 +5,8 @@ extends RefCounted
 #          never go for the rivets.
 #   dodge  走位躲技能: leave every red area for the nearest spot where all three hero slots
 #          are clear (a barrage's safe circle counts as clear), break the rivets during a
-#          trial (then only the boss's own warnings are dodged), otherwise go back under the
-#          boss.
+#          trial (then only the boss's own warnings are dodged), otherwise revive a downed
+#          hero (KES-C-59) or go back under the boss. Only living heroes are kept clear.
 # The stand spot is boss + STAND: close enough for every hero to reach the boss.
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const Ground = preload("res://src/battle/ground.gd")
@@ -53,7 +53,7 @@ static func predict(s, h: Dictionary, c: Vector2) -> Vector2:
 # Heroes (predicted for rally point c) inside a threat.
 static func exposure(s, ws: Array, c: Vector2) -> int:
     var n := 0
-    for h in s.heroes:
+    for h in s.living():
         if point_hit(ws, predict(s, h, c)):
             n += 1
     return n
@@ -65,7 +65,7 @@ static func escape(s, ws: Array):
     var best = null
     var best_score := INF
     var feet_hit := false
-    for h in s.heroes:
+    for h in s.living():
         if point_hit(ws, h.p):
             feet_hit = true
     if not feet_hit and exposure(s, ws, s.center) == 0:
@@ -82,7 +82,7 @@ static func escape(s, ws: Array):
             var c := clamp_center(s, s.center + Vector2.RIGHT.rotated(TAU * k / DIRS) * r)
             var score := float(exposure(s, ws, c)) * 10000.0 + c.distance_to(s.center)
             if late(s, c, left):
-                score += 10000.0 * s.heroes.size()    # KES-C-51: a spot no hero reaches in time is no escape
+                score += 10000.0 * s.living().size()    # KES-C-51: a spot no hero reaches in time is no escape
             if home != null:
                 score += 0.15 * c.distance_to(home)
             if score < best_score:
@@ -93,7 +93,7 @@ static func escape(s, ws: Array):
 
 # True when some hero cannot walk to where it would stand for rally point c within `left` ticks.
 static func late(s, c: Vector2, left: int) -> bool:
-    for h in s.heroes:
+    for h in s.living():
         if h.p.distance_to(predict(s, h, c)) / float(h.stats.speed) * s.hz > left:
             return true
     return false
@@ -118,4 +118,7 @@ static func dodge(s, seen := 0):
         return escape(s, ws)
     if g != null:
         return g
+    for h in s.heroes:
+        if s.can_revive(h):
+            return s.revive_spot(h)
     return stand(s)

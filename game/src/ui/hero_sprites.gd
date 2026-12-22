@@ -5,8 +5,9 @@ extends RefCounted
 # A hero whose set fails to load keeps the K03b geometric placeholder and is reported once
 # through push_warning and `warnings`; the battle runs the same either way.
 #
-# Animation priority: down (shared HP reached 0) > attack (attack_start or lead skill, played to its
-# last frame) > hit (a team_damage whose telegraph covered this hero) > run / idle (foot
+# Animation priority: down (KES-C-59: this hero's own HP reached 0; up again on hero_revive)
+# > attack (attack_start or lead skill, played to its last frame) > hit (a team_damage on this
+# hero) > run / idle (foot
 # movement measured on each observe). Facing: an attack snaps to its target; movement faces the
 # screen-space velocity with a little hysteresis at octant borders; standing with a locked
 # target faces it. Movement turns step one octant per turn_step_sec along the shorter side, so a
@@ -155,15 +156,23 @@ func _event(sim, e: Dictionary):
             if tr != null and tr.anim == "attack":
                 _play(str(e.hero), "idle", t, 0)
         "team_damage":
-            for id in covered(sim, e):
+            for id in ([str(e.hero)] if e.has("hero") else covered(sim, e)):
                 var tr = tracks.get(id)
                 if tr != null and tr.anim != "attack" and tr.anim != "down":
                     _play(id, "hit", t, 0)
+        "hero_down":
+            if tracks.has(str(e.hero)):
+                _play(str(e.hero), "down", t, 0)
+        "hero_revive":
+            if tracks.has(str(e.hero)):
+                _play(str(e.hero), "idle", t, 0)
         "battle_end":
-            # docs/06: down only when the whole team falls, not on time-out or quitting.
+            # docs/06: down only when the whole team falls, not on time-out or quitting; a
+            # hero already lying keeps its last frame.
             if str(e.result) == "defeat" and str(e.reason) == "hp":
                 for id in tracks:
-                    _play(id, "down", t, 0)
+                    if tracks[id].anim != "down":
+                        _play(id, "down", t, 0)
 
 func _hero(sim, id: String):
     for h in sim.heroes:

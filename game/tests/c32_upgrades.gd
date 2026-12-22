@@ -159,10 +159,15 @@ func test_offer_rules():
     Upgrades.grant(a, all[1], 2)
     var o2 := Upgrades.roll(a, 6)
     check(o2.size() == 3 and o2.has(all[0]) and o2.has(all[1]) and o2.has("mend"), "two left plus the heal card: %s" % [o2])
-    a.team_hp = 100
+    # KES-C-59: every living hero heals 15% of its own max; a downed one comes back with 30%.
+    for h in a.heroes:
+        h.hp = 50
+    a._fall(a.heroes[2], {"unit": "goblin"}, {"attack_id": "c32"})
     a.up.offer = ["mend"]
     a.up.queue = 1
-    check(a.pick("mend") and a.team_hp == 140, "heal card: +40 HP")
+    var want: Array = [50 + roundi(a.heroes[0].max_hp * 0.15), 50 + roundi(a.heroes[1].max_hp * 0.15), roundi(a.heroes[2].max_hp * 0.3)]
+    check(a.pick("mend") and a.heroes.map(func(h): return h.hp) == want and a.living().size() == 3,
+        "heal card: +15%% on the living, the downed one up with 30%% (%s)" % [want])
 
 func test_pick_and_evolve():
     var s = BattleSim.new({}, "pine_01", {"seed": 5})

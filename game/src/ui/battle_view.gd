@@ -822,16 +822,28 @@ func _draw_hero(h: Dictionary):
     var id: String = h.stats.id
     var f := scr(h.p)
     var sprite: bool = sprites.has(id)
+    var down: bool = h.get("down", false)
+    if down:
+        _revive_ring(h)
     if not (sprite and sprites.baked_shadow(id)):
         shadow(f, 20)
-    if flow.input.pointer != RallyInput.NONE or (sprite and h.returning):
+    if not down and (flow.input.pointer != RallyInput.NONE or (sprite and h.returning)):
         _xf(f, Vector2(1, 0.5))
         draw_arc(Vector2.ZERO, 22, 0, TAU, 32, Color("ffc768") if sprite and h.returning else Color(1, 1, 1, 0.85), 2)
         _xf0()
     if sprite:
         var d: Dictionary = sprites.draw_info(sim, h, f)
         draw_texture_rect_region(d.texture, d.rect, d.region, impact.team_mod(sim.tick_count))
+        if not down:
+            _hero_bar(h, f.x, minf(d.rect.position.y, d.rect.end.y) + 3 * art.scale)
         return
+    if down:
+        # Placeholder: the hero lies flat, greyed.
+        draw_set_transform(f + Vector2(0, -8), 0, Vector2(1.4, 0.45))
+        draw_circle(Vector2.ZERO, 21, Color(HERO_COLORS.get(id, Color.WHITE), 0.45))
+        draw_set_transform(Vector2.ZERO)
+        return
+    _hero_bar(h, f.x, f.y - 48)
     var b := f + Vector2(0, -24)
     draw_circle(b, 24, Color("ffc768") if h.returning else Color("d8eeff"))
     draw_circle(b, 21, C_FRIEND)
@@ -858,6 +870,37 @@ func _draw_hero(h: Dictionary):
         _:
             draw_circle(b, 16, col)
     label(b + Vector2(-8, 9), HERO_LETTER.get(id, "?"), 22, Color.WHITE)
+
+# KES-C-59: a hero's own HP bar over its head, the mobs' bar style (ink rim, 36 x 6) in the
+# hero colour of ui.json hero_bar, its shield as a light strip along the top.
+func _hero_bar(h: Dictionary, x: float, top: float):
+    var w := 36.0
+    var bar := Rect2(Vector2(roundf(x - w * 0.5), top - 12), Vector2(w, 6))
+    var hb: Dictionary = flow.ui.hero_bar
+    draw_rect(bar.grow(3), Color(C_INK, 0.8))
+    draw_rect(Rect2(bar.position, Vector2(roundf(w * clampf(float(h.hp) / maxf(1.0, h.max_hp), 0.0, 1.0)), 6)),
+        Color(str(hb.color)))
+    if int(h.shield) > 0:
+        draw_rect(Rect2(bar.position, Vector2(roundf(w * minf(1.0, float(h.shield) / maxf(1.0, h.max_hp))), 2)),
+            Color(str(hb.shield)))
+
+# KES-C-59: around a downed hero that can still be revived, a gold ring on the ground
+# (revive.radius round its revive spot: where the rally point has to stand) that fills while
+# it stands there.
+func _revive_ring(h: Dictionary):
+    var sim = flow.sim
+    if not sim.can_revive(h):
+        return
+    var col := Color(str(flow.ui.hero_bar.revive))
+    var r := float(sim.revive.radius)
+    var k := clampf(float(h.revive_hold) / maxf(1.0, sim.revive_ticks()), 0.0, 1.0)
+    _xf(scr(sim.revive_spot(h)), Vector2(1, sim.cfg.y_scale))
+    draw_circle(Vector2.ZERO, r, Color(col, 0.12 + 0.18 * k))
+    draw_arc(Vector2.ZERO, r, 0, TAU, 48, Color(C_INK, 0.6), 7, true)
+    draw_arc(Vector2.ZERO, r, 0, TAU, 48, Color(col, 0.55), 3, true)
+    if k > 0.0:
+        draw_arc(Vector2.ZERO, r, -PI * 0.5, -PI * 0.5 + TAU * k, 48, col, 8, true)
+    _xf0()
 
 # Astra placeholder: indigo pentagon with gold shoulder bars and a hammer toward the target.
 func _astra_body(b: Vector2, r: float, face: Vector2):
@@ -1702,6 +1745,21 @@ func _avatar(c: Vector2, r: float, a: Dictionary):
             "astra":
                 draw_colored_polygon(Shapes.regular(c, 26, 5, -PI * 0.5), HERO_COLORS.astra)
         center_label(Rect2(c - Vector2(r, r), Vector2(r * 2, r * 2)), HERO_LETTER.get(a.hero, "?"), 30)
+    # KES-C-59: the hero's own HP across the bottom of the slot (the bar over its head, larger);
+    # downed: the slot darkens and says so.
+    var hb := Rect2(c + Vector2(-r * 0.8, r * 0.5), Vector2(r * 1.6, 10))
+    draw_rect(hb.grow(3), C_INK)
+    draw_rect(hb, Color("3a1e24"))
+    draw_rect(Rect2(hb.position, Vector2(roundf(hb.size.x * clampf(float(a.hp) / maxf(1.0, a.max_hp), 0.0, 1.0)), hb.size.y)),
+        Color(str(flow.ui.hero_bar.color)))
+    if int(a.shield) > 0:
+        draw_rect(Rect2(hb.position, Vector2(roundf(hb.size.x * minf(1.0, float(a.shield) / maxf(1.0, a.max_hp))), 3)),
+            Color(str(flow.ui.hero_bar.shield)))
+    if a.down:
+        draw_circle(c, r + 2, Color(C_INK, 0.62))
+        _tag(c + Vector2(-r * 0.55, -14), flow.text("hero_down"))
+        if a.revivable:
+            draw_arc(c, r + 4, 0, TAU, 48, Color(str(flow.ui.hero_bar.revive)), 3)
     if a.get("loan", false):
         _tag(c + Vector2(-r - 6, -r - 10), flow.text("loan"))
     var name: String = flow.hero_names.get(a.hero, a.hero)

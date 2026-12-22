@@ -233,6 +233,7 @@ func _drop_target(h: Dictionary, reason: String):
     h.out_ticks = 0
 
 # ---- separation: overlap split half each, capped per step, returning heroes are not pushed ----
+# A downed hero (BattleSim, KES-C-59) lies where it fell: it neither pushes nor is pushed.
 
 func apply_separation():
     var sep: float = cfg.separation_radius
@@ -244,7 +245,7 @@ func apply_separation():
             var a: Dictionary = heroes[i]
             var b: Dictionary = heroes[j]
             var d: float = a.p.distance_to(b.p)
-            if d >= sep or (a.returning and b.returning):
+            if d >= sep or (a.returning and b.returning) or a.get("down", false) or b.get("down", false):
                 continue
             var dir: Vector2 = (a.p - b.p) / d if d > 0.0001 else Vector2.LEFT
             var overlap := sep - d
