@@ -7,6 +7,8 @@ extends SceneTree
 #      step; the rest after a rivet trial is never hasted.
 #   4. In a long fight (heroes and boss kept alive) the boss casts more often late than early.
 #   5. 1-1 to 1-5 played by the scripted finger with no time cap: every run is won.
+#   6. 1-3 and 1-5 bosses press a fresh profile reacting in 0.5 s (moved here from
+#      tests/c39_balance.gd): it does not clear every time, or keeps at most 60% HP.
 # Prints C66_* lines for docs/plans/C-66.md. Scripted fingers do not stand for a real hand.
 #   godot --headless --path game --script res://tests/c66_no_limit.gd
 const BattleSim = preload("res://src/battle/battle_sim.gd")
@@ -30,6 +32,7 @@ func _initialize():
     test_haste_schedule()
     test_cadence()
     test_autoplay()
+    test_pressure()
     print("C66_NO_LIMIT failures=", failures)
     quit(1 if failures else 0)
 
@@ -154,3 +157,17 @@ func test_autoplay():
             print("C66_RUN %s seed=%d outcome=%s reason=%s time=%.1fs hp=%d/%d kills=%d stars=%d%d%d" % [id, sd, r.outcome, r.reason,
                 r.time, r.hp, r.max_hp, r.kills, int(r.stars.clear), int(r.stars.hp), int(r.stars.time)])
             check(r.outcome == "victory", "%s seed %d: the scripted finger plays it to a win (%s %s)" % [id, sd, r.outcome, r.reason])
+
+# Inside Play's judging window (the old time limits), seeds 1 and 2, 0.5 s reaction.
+func test_pressure():
+    for id in BOSS_STAGES:
+        var rows: Array = []
+        for sd in [1, 2]:
+            rows.append(Play.play(id, {"style": "active", "seed": sd, "seen": 30}))
+        var wins := rows.filter(func(r): return r.outcome == "victory")
+        var hp := 0.0
+        for r in wins:
+            hp += float(r.hp) / float(r.max_hp)
+        hp = hp / maxf(1, wins.size())
+        print("C66_PRESSURE %s fresh 0.5s wins=%d/%d avg_win_hp=%.0f%%" % [id, wins.size(), rows.size(), hp * 100])
+        check(wins.size() < rows.size() or hp <= 0.6, "%s: the boss presses a fresh profile (0.5 s reaction: wins %d/%d, HP %.0f%%)" % [id, wins.size(), rows.size(), hp * 100])

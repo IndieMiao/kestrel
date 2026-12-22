@@ -2,7 +2,7 @@
 art/pixellab.json; rules: project memory art/character-sprites).
 
 Dry-run by default: no network, no credentials, provider_requests 0.
-  plan                      calls, estimated USD, phase cap and budget check
+  plan                      calls and estimated USD (offline; the spend limit is the account, read at --live)
   sample [--live]           per subject x canvas size: create-image-pixen base, then animate-with-text-v3 for each
          [--only bruno.32]  action (heroes idle + run facing S, mobs idle facing W); resumable, raw originals kept
   process                   offline: raw -> alpha cut, palette snap (CIE Lab, art/pixelart.json palette), whole-row
@@ -10,7 +10,7 @@ Dry-run by default: no network, no credentials, provider_requests 0.
   sheet                     offline: side-by-side comparison PNG + animated GIF (same on-screen size for both grains)
   hash | verify             offline: hashes.json for the sample tree; re-hash and match every raw original with the ledger
 Step 2, full set after the owner chose grain_32 (Q-35; art/pixelart.json full):
-  full-plan [--only ...]    calls, estimate, work budget (ledger shared with the sample)
+  full-plan [--only ...]    calls and estimate (ledger shared with the sample)
   full-run [--live]         heroes (pixen base 28 px centred on 32, 8 rotations, 5 actions x 8 directions), mobs and
            [--redo U=WHY]   boss (facing W, 4-5 actions) through tools/pixellab.py run_live with the palette route
                             pixel32 / pixel64; then backgrounds, UI, projectiles (pixen) and effects (/vfx); resumable
@@ -18,16 +18,18 @@ Step 2, full set after the owner chose grain_32 (Q-35; art/pixelart.json full):
   full-sheet                offline: contact sheets, overview PNGs and a GIF in art/work/pixelart/full
   full-hash | full-verify   offline: hashes.json for art/source/pixelart/full; raw originals matched with the ledger
   font --source <ttf>       cut the OFL Fusion Pixel 12 px zh_hans font (needs fontTools)
-App icon (KES-C-55, cap Q-60; art/pixelart.json icon, own ledger art/source/pixelart/icon/ledger.json):
+App icon (KES-C-55; art/pixelart.json icon, own ledger art/source/pixelart/icon/ledger.json):
   icon-plan | icon-run [--live] [--redo C=WHY]   three candidate emblems, one create-image-pixen call each
   icon-process              offline: palette cut, layers on whole cells (legacy plate 48, adaptive 54: foreground,
                             background, monochrome), safe-zone and mask checks -> manifest.json
   icon-sheet                offline: candidates at 48 px and mask previews in art/work/pixelart/icon (not committed)
   icon-install [--check]    offline: the picked candidate enlarged by nearest neighbour into game/ (icon.install)
   icon-hash | icon-verify   offline: hashes.json; raw originals matched with the icon ledger
---live reads the token the same way as tools/pixellab.py (key file only, never printed or stored). Every attempt is
-appended to the ledger (default art/source/pixelart/ledger.json). A call is refused when it could pass the phase cap
-or the card budget; the account credit (GET /balance, free) must cover the phase estimate before anything is spent.
+--live reads the token the same way as tools/pixellab.py (key file only, never printed or stored) and needs
+--card KES-C-<n>, the card the calls are booked to. Every attempt is appended to the ledger (default
+art/source/pixelart/ledger.json). No per-card or per-phase cap (KES-C-76): the account (GET /balance, free: credit +
+subscription) must cover the run's estimate + stop margin before anything is spent, and each call's ceiling must fit
+what the account has left; otherwise 额度不足 / low credit, nothing topped up.
 """
 import argparse
 import json
@@ -64,32 +66,27 @@ def load_profile(path=PROFILE_PATH, provider_path=pixellab.PROFILE_PATH):
     return p
 
 
-# ---------------------------------------------------------------- ledger with a phase cap
+# ---------------------------------------------------------------- ledger with a phase total
 class PhaseLedger(pixellab.Ledger):
-    """pixellab.Ledger (card budget) plus a per-phase cap: spent in this phase + in flight + this call's
-    ceiling may not pass phases.<phase>.cap_usd."""
+    """pixellab.Ledger (account limit) that also reports what one phase spent."""
 
     def __init__(self, path, profile, phase):
         super().__init__(path, profile)
         self.phase = phase
-        self.data.setdefault('phases', profile.get('phases'))
-        self.data['cap_decision'] = profile.get('cap_decision')
 
     def phase_spent(self):
         return round(sum(e.get('cost_usd') or 0 for e in self.entries if e.get('phase') == self.phase), 6)
 
-    def phase_cap(self):
-        return self.profile['phases'][self.phase]['cap_usd']
 
-    def reserve(self, model):
-        need = super().reserve(model)
-        with self.lock:
-            if self.phase_spent() + self.reserved > self.phase_cap():
-                self.reserved -= need
-                raise BudgetStop(f'phase {self.phase}: spent ${self.phase_spent():.4f} + in flight '
-                                 f'${self.reserved:.4f} + ceiling ${need:.4f} for {model} would pass the phase cap '
-                                 f'${self.phase_cap():.2f}; stopped before the call')
-        return need
+def credit_gate(sess, p, summary, estimate, margin):
+    """Read the balance (free), open the session's account limit and check it covers the estimate + margin.
+    Returns the 额度不足 text when it does not (nothing is spent then), else None."""
+    summary['balance_before'] = bal = sess.api.balance()
+    have = summary['account_usd'] = sess.ledger.open_account(bal)
+    if have is None or have < estimate + margin:
+        return pixellab.low_credit(have, estimate + margin, '（账户余额 + 订阅额度）',
+                                   f'（本次预估 ${estimate} + 留底 ${margin}）')
+    return None
 
 
 # ---------------------------------------------------------------- requests
@@ -138,13 +135,10 @@ def plan(p, only=None, ledger=None):
     typical = sum(c['typical_usd'] for c in calls)
     anim = sum(c['typical_usd'] for c in calls if c['step'] == 'animate')
     expected = round(typical + p['expected_retry_share'] * anim, 4)
-    spent = ledger.phase_spent() if ledger else 0
-    cap = p['phases']['sample']['cap_usd']
     return {'mode': 'dry_run', 'provider_requests': 0, 'phase': 'sample', 'samples': keys(p, only),
             'first_pass_calls': len(calls), 'typical_usd_first_pass': round(typical, 4),
-            'expected_usd_with_retries': expected, 'phase_spent_usd': spent, 'phase_cap_usd': cap,
-            'owner_cap_usd': p['owner_cap_usd'], 'cap_decision': p.get('cap_decision'),
-            'fits_phase_cap': spent + expected <= cap, 'calls': calls}
+            'expected_usd_with_retries': expected, 'phase_spent_usd': ledger.phase_spent() if ledger else 0,
+            'spend_limit': pixellab.SPEND_LIMIT, 'stop_margin_usd': p['stop_margin_usd'], 'calls': calls}
 
 
 def apicheck(p, spec_bytes, bodies=None):
@@ -269,12 +263,9 @@ def sample_live(p, key, out=SAMPLE_ROOT, ledger_path=None, only=None, transport=
         return finish(live, summary, t0, clock, out)
     est = plan(p, only, live.ledger)
     summary['estimate_usd'] = est['expected_usd_with_retries']
-    summary['balance_before'] = bal = live.api.balance()
-    credit = bal.get('credits_usd')
-    if not isinstance(credit, (int, float)) or credit < est['expected_usd_with_retries'] + p['stop_margin_usd']:
-        summary.update(status='low_credit', error=f'account credit {credit} does not cover the estimate '
-                       f'${est["expected_usd_with_retries"]} + margin ${p["stop_margin_usd"]}; nothing generated, '
-                       'report to PM (no top-up by the tool)')
+    low = credit_gate(live, p, summary, est['expected_usd_with_retries'], p['stop_margin_usd'])
+    if low:
+        summary.update(status='low_credit', error=low)
         return finish(live, summary, t0, clock, out)
     jobs = [(k, (lambda k=k: sample_one(live, k, out, (redo or {}).get(k)))) for k in keys(p, only)]
     done, errors, stop = pixellab.parallel(live, jobs)
@@ -663,8 +654,7 @@ def char_profile(p, sid, take=0):
     k = f['kinds'][s['kind']]
     prov = pixellab.load_profile()
     out = {key: p[key] for key in PROVIDER_KEYS}
-    out.update(card=p['card'], budget_usd=f['work_budget_usd'], owner_cap_usd=p['owner_cap_usd'],
-               stop_margin_usd=p['stop_margin_usd'], typical_usd=f['typical_usd'],
+    out.update(card=p['card'], run_card=p.get('run_card'), stop_margin_usd=p['stop_margin_usd'], typical_usd=f['typical_usd'],
                ceiling_generations=f['ceiling_generations'], expected_retry_share=f['expected_retry_share'],
                concurrency=f['concurrency'], content_retries=f['content_retries'], retry_codes=f['retry_codes'],
                frame_align=f['frame_align'], strip_shadow=None, route=k['route'], version=f['version'],
@@ -726,13 +716,10 @@ def full_plan(p, only=None, ledger=None):
     typical = sum(c['typical_usd'] for c in calls)
     anim = sum(c['typical_usd'] for c in calls if c['step'] == 'animate')
     expected = round(typical + f['expected_retry_share'] * anim, 4)
-    spent = ledger.spent() if ledger else 0
-    limit = round(f['work_budget_usd'] - p['stop_margin_usd'], 4)
     return {'mode': 'dry_run', 'provider_requests': 0, 'phase': 'full', 'grain_decision': p.get('grain_decision'),
             'units': full_ids(p, only), 'first_pass_calls': len(calls), 'typical_usd_first_pass': round(typical, 4),
-            'expected_usd_with_retries': expected, 'ledger_spent_usd': spent, 'stop_at_usd': limit,
-            'phase_cap_usd': p['phases']['full']['cap_usd'], 'owner_cap_usd': p['owner_cap_usd'],
-            'cap_decision': p.get('cap_decision'), 'fits_budget': spent + expected <= limit,
+            'expected_usd_with_retries': expected, 'ledger_spent_usd': ledger.spent() if ledger else 0,
+            'spend_limit': pixellab.SPEND_LIMIT, 'stop_margin_usd': p['stop_margin_usd'],
             'by_model': dict(Counter(c['model'] for c in calls)), 'calls': calls}
 
 
@@ -749,14 +736,7 @@ def full_apicheck_bodies(p):
             '/vfx': prop_body(p, next(u for u in full_ids(p) if u.startswith('fx.')))}
 
 
-def available_usd(p, bal):
-    """Account credit plus subscription generations at usd_per_generation (GET /balance numbers)."""
-    credit = bal.get('credits_usd') if isinstance(bal, dict) else None
-    sub = (bal or {}).get('subscription') or {}
-    gens = sub.get('generations') if isinstance(sub.get('generations'), (int, float)) else 0
-    if not isinstance(credit, (int, float)):
-        return None
-    return round(credit + gens * p['usd_per_generation'], 4)
+available_usd = pixellab.available_usd
 
 
 def _files(result):
@@ -873,16 +853,9 @@ def full_live(p, key, out=FULL_ROOT, ledger_path=LEDGER_PATH, only=None, redo=No
         return full_finish(sess, summary, t0, clock, out)
     est = full_plan(p, set(units), sess.ledger)
     summary['estimate_usd'] = est['expected_usd_with_retries']
-    summary['balance_before'] = bal = sess.api.balance()
-    have = available_usd(p, bal)
-    if have is None or have < est['expected_usd_with_retries'] + p['stop_margin_usd']:
-        summary.update(status='low_credit', error=f'account credit + subscription ${have} does not cover the estimate '
-                       f'${est["expected_usd_with_retries"]} + margin ${p["stop_margin_usd"]}; nothing generated, '
-                       'report to PM (no top-up by the tool)')
-        return full_finish(sess, summary, t0, clock, out)
-    if not est['fits_budget']:
-        summary.update(status='budget_stop', error=f'ledger ${est["ledger_spent_usd"]} + estimate '
-                       f'${est["expected_usd_with_retries"]} would pass ${est["stop_at_usd"]}; nothing generated')
+    low = credit_gate(sess, p, summary, est['expected_usd_with_retries'], p['stop_margin_usd'])
+    if low:
+        summary.update(status='low_credit', error=low)
         return full_finish(sess, summary, t0, clock, out)
     chars = {}
     for u in units:
@@ -896,6 +869,7 @@ def full_live(p, key, out=FULL_ROOT, ledger_path=LEDGER_PATH, only=None, redo=No
     summary['characters'] = chars
     sess.ledger = pixellab.Ledger(ledger_path, prof)    # re-read: the character runs appended to the file
     sess.api.ledger = sess.ledger
+    summary['account_usd_props'] = sess.ledger.open_account(sess.api.balance())   # what the characters left
     props = [u for u in units if u not in p['full']['subjects']]
     done, errors, stop = pixellab.parallel(sess, [(u, (lambda u=u: prop_one(sess, p, u, out, redo.get(u)))) for u in props])
     bad = [u for u, r in chars.items() if r.get('status') != 'done']
@@ -1240,17 +1214,14 @@ def icon_profile(p):
     """Provider settings with the icon section's own card, cap and prices (a separate ledger)."""
     ic = p['icon']
     out = {k: p[k] for k in PROVIDER_KEYS}
-    out.update(card=ic['card'], budget_usd=ic['budget_usd'], owner_cap_usd=ic['owner_cap_usd'],
-               stop_margin_usd=ic['stop_margin_usd'], typical_usd=ic['typical_usd'],
+    out.update(card=ic['card'], run_card=p.get('run_card'), stop_margin_usd=ic['stop_margin_usd'], typical_usd=ic['typical_usd'],
                ceiling_generations=ic['ceiling_generations'], expected_retry_share=ic['expected_retry_share'],
                concurrency=ic['concurrency'], ledger_tags={'phase': 'icon'})
     return out
 
 
 def icon_ledger(p, path):
-    led = pixellab.Ledger(path, icon_profile(p))
-    led.data['cap_decision'] = p['icon']['cap_decision']
-    return led
+    return pixellab.Ledger(path, icon_profile(p))
 
 
 def icon_ids(p, only=None):
@@ -1277,13 +1248,10 @@ def icon_plan(p, only=None, ledger=None):
               'prompt': icon_body(p, c)['description']} for c in icon_ids(p, only)]
     typical = sum(c['typical_usd'] for c in calls)
     expected = round(typical * (1 + ic['expected_retry_share']), 4)
-    spent = ledger.spent() if ledger else 0
-    limit = round(ic['budget_usd'] - ic['stop_margin_usd'], 4)
     return {'mode': 'dry_run', 'provider_requests': 0, 'phase': 'icon', 'card': ic['card'],
             'candidates': icon_ids(p, only), 'first_pass_calls': len(calls), 'typical_usd_first_pass': round(typical, 4),
-            'expected_usd_with_retries': expected, 'ledger_spent_usd': spent, 'stop_at_usd': limit,
-            'owner_cap_usd': ic['owner_cap_usd'], 'cap_decision': ic['cap_decision'],
-            'fits_budget': spent + expected <= limit, 'calls': calls}
+            'expected_usd_with_retries': expected, 'ledger_spent_usd': ledger.spent() if ledger else 0,
+            'spend_limit': pixellab.SPEND_LIMIT, 'stop_margin_usd': ic['stop_margin_usd'], 'calls': calls}
 
 
 def icon_one(s, p, cid, out, redo=None):
@@ -1310,8 +1278,8 @@ def icon_one(s, p, cid, out, redo=None):
 
 def icon_live(p, key, out=ICON_ROOT, ledger_path=None, only=None, redo=None, transport=pixellab.urllib_transport,
               sleep=time.sleep, clock=time.monotonic, key_source=None):
-    """The candidates in parallel. Stops before spending when the API drifted, the account cannot cover the
-    estimate or the ledger would pass the cap."""
+    """The candidates in parallel. Stops before spending when the API drifted or the account cannot cover the
+    estimate (or, call by call, the next ceiling)."""
     out = Path(out)
     ledger_path = Path(ledger_path or out / 'ledger.json')
     redo = redo or {}
@@ -1335,16 +1303,9 @@ def icon_live(p, key, out=ICON_ROOT, ledger_path=None, only=None, redo=None, tra
         return icon_finish(sess, summary, t0, clock, out)
     est = icon_plan(p, set(ids), sess.ledger)
     summary['estimate_usd'] = est['expected_usd_with_retries']
-    summary['balance_before'] = bal = sess.api.balance()
-    have = available_usd(p, bal)
-    if have is None or have < est['expected_usd_with_retries'] + p['icon']['stop_margin_usd']:
-        summary.update(status='low_credit', error=f'account credit + subscription ${have} does not cover the estimate '
-                       f'${est["expected_usd_with_retries"]} + margin ${p["icon"]["stop_margin_usd"]}; nothing generated, '
-                       'report to PM (no top-up by the tool)')
-        return icon_finish(sess, summary, t0, clock, out)
-    if not est['fits_budget']:
-        summary.update(status='budget_stop', error=f'ledger ${est["ledger_spent_usd"]} + estimate '
-                       f'${est["expected_usd_with_retries"]} would pass ${est["stop_at_usd"]}; nothing generated')
+    low = credit_gate(sess, p, summary, est['expected_usd_with_retries'], p['icon']['stop_margin_usd'])
+    if low:
+        summary.update(status='low_credit', error=low)
         return icon_finish(sess, summary, t0, clock, out)
     done, errors, stop = pixellab.parallel(sess, [(c, (lambda c=c: icon_one(sess, p, c, out, redo.get(c)))) for c in ids])
     summary.update(done=sorted(done), errors=errors or None, error=stop,
@@ -1806,6 +1767,7 @@ def main(argv=None, transport=pixellab.urllib_transport, environ=os.environ, hom
     ap.add_argument('--full-out', default=str(FULL_ROOT), help='full set tree (default art/source/pixelart/full, committed)')
     ap.add_argument('--ledger', help='call ledger (default <out>/../ledger.json, shared by sample and full)')
     ap.add_argument('--review', default=str(REVIEW_ROOT))
+    ap.add_argument('--card', help='--live: card the calls are booked to, e.g. KES-C-76 (ledger entries, report by card)')
     ap.add_argument('--icon-out', default=str(ICON_ROOT), help='app icon tree (default art/source/pixelart/icon, committed; '
                     'its own ledger.json unless --ledger)')
     sub = ap.add_subparsers(dest='command', required=True)
@@ -1839,6 +1801,8 @@ def main(argv=None, transport=pixellab.urllib_transport, environ=os.environ, hom
     s.add_argument('--check', action='store_true', help='compare game/ with the picked candidate, write nothing')
     a = ap.parse_args(argv)
     p = load_profile(a.profile)
+    if getattr(a, 'live', False):
+        p['run_card'] = pixellab.check_card(ap, a.card)
     if a.command.startswith('icon-'):
         return icon_main(ap, a, p, transport, environ, home)
     only = set(a.only.split(',')) if getattr(a, 'only', None) else None
