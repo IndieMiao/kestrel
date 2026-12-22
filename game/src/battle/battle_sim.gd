@@ -20,6 +20,17 @@ extends "res://src/battle/squad_sim.gd"
 # enemies that blast fells blast in turn), thorns (each hit the team takes sends ratio x
 # that damage back to the enemy that dealt it) and moving (normal attack interval x
 # interval_mult while the rally point travels, x still_mult while it stands).
+# KES-C-77 talent tree plan A: the snapshot also carries the new rules, each read where it
+# applies: front_break (lead skill hits break a guard's raised front), relay (each enemy a lead
+# skill cast hits winds both assists' cooldowns on, capped per cast), execute (a normal attack
+# leaving a non-boss enemy under a share of its HP fells it; more damage to bosses), revive
+# (medic: faster, stronger, more revives) and revive_radius (rescue), ward (the lead under a
+# share of its HP passes part of each hit to the living aids), last_stand (the last hero
+# standing of a squad of two or more takes less, hits harder and regenerates), powder (barrels
+# bigger and stronger, a hero's step sets them off at once), offer_add (more level-up cards),
+# ambush (the rally point held still charges the next lead skill cast: more damage, breaks
+# armor; the circle turns gold), bash (a hero with shield hits harder with normal attacks)
+# and chase (after a kill the rally point runs faster and normal attacks come sooner).
 # KES-C-60 each hero's own gear: mods holds the talents (every hero) and mods.heroes one
 # entry per fielded hero with what that hero wears (Progression.hero_mods), read through
 # hmod(): normal and skill damage by the hit's source, attack interval, own skill cooldown
@@ -153,6 +164,11 @@ var team_hits := {}          # enemy attack_id -> true once it has hurt the team
 var thorn_hits: Array = []    # thorns capstone: hits back at attackers, applied with this tick's hits
 var rally_prev := Vector2.ZERO  # skirmish capstone: rally point at the previous tick
 var rally_moved := false
+var relay_cast := {}         # KES-C-77 relay: {root, hits, sec} of the lead skill cast winding the assists
+var chase_until := -1        # KES-C-77 chase: tick the post-kill burst ends
+var ambush_still := 0        # KES-C-77 ambush: ticks the rally point has stood still
+var ambush_ready := false    # ... charged: the next lead skill cast takes it
+var ambush_root := -1        # ... the cast (root) that took the charge
 var _next_id := 0
 var _next_root := 0
 var field := {}              # KES-C-30 stage "field" (empty: K03 timed waves)
@@ -220,13 +236,18 @@ func reset():
     gear = mods.gear
     loot = {}
     revive = bcfg.get("revive", {})
+    if not mods.revive.is_empty() or float(mods.revive_radius) > 0.0:
+        # KES-C-77 medic (time, HP, count) and rescue (reach) on a copy of battle.json revive.
+        revive = revive.duplicate(true)
+        revive.merge(mods.revive, true)
+        revive.radius = maxf(float(revive.get("radius", 0.0)), float(mods.revive_radius))
     downs = 0
     var hp_of := hero_max_hp(data, heroes.map(func(x): return str(x.stats.id)), mods, opts)
     for h in heroes:
         var top: int = hp_of[h.stats.id]
         # start_shield (bulwark talent): each hero's own, never expires; only damage uses it up.
         h.merge({"max_hp": top, "base_max": top, "hp": top, "shield": int(mods.get("start_shield", 0)), "timed": [],
-            "down": false, "downs": 0, "revives": 0, "revive_hold": 0, "regen_acc": 0.0}, true)
+            "down": false, "downs": 0, "revives": 0, "revive_hold": 0, "regen_acc": 0.0, "stand_acc": 0.0}, true)
     limit_ticks = roundi(float(stage.limit) * hz)
     waves.clear()
     field = stage.get("field", {})
@@ -296,6 +317,11 @@ func reset():
     thorn_hits = []
     rally_prev = center
     rally_moved = false
+    relay_cast = {}
+    chase_until = -1
+    ambush_still = 0
+    ambush_ready = false
+    ambush_root = -1
     _next_id = 0
     _next_root = 0
     Upgrades.reset(self, up_on)
@@ -586,7 +612,7 @@ func step():
         return
     tick_count += 1
     _spawn()
-    center = center.move_toward(goal, cfg.anchor_speed * dt)
+    center = center.move_toward(goal, cfg.anchor_speed * chase_mult("anchor_mult") * dt)
     _move_mobs()
     for h in heroes:
         if not h.down:
@@ -1094,17 +1120,23 @@ func _barrel_proximity():
         if not b.lit and living().any(func(h): return h.p.distance_to(b.p) < float(bcfg.barrel.trigger) + 0.001):
             _ignite(b, "hero")
 
+# KES-C-77 powder: barrels blast radius_mult wider and damage_mult harder; one a hero walks
+# into goes off this very tick (no fuse).
+func barrel_radius() -> float:
+    return float(bcfg.barrel.radius) * float(mods.get("powder", {}).get("radius_mult", 1.0))
+
 func _ignite(b: Dictionary, cause: String):
     if b.lit:
         return
     b.lit = true
-    b.blast_tick = tick_count + ticks(bcfg.barrel.fuse)
+    var instant: bool = cause == "hero" and bool(mods.get("powder", {}).get("instant", false))
+    b.blast_tick = tick_count + (0 if instant else ticks(bcfg.barrel.fuse))
     var root := _root()
     effects.append({"tick": b.blast_tick, "kind": "barrel", "barrel": b.id, "center": b.p,
-        "radius": float(bcfg.barrel.radius), "damage": float(bcfg.barrel.damage), "source": "barrel",
-        "root": root, "tag": "barrel", "breaks": true})
+        "radius": barrel_radius(), "damage": float(bcfg.barrel.damage) * float(mods.get("powder", {}).get("damage_mult", 1.0)),
+        "source": "barrel", "root": root, "tag": "barrel", "breaks": true})
     emit("barrel_lit", {"barrel": b.id, "cause": cause, "pos": b.p, "end_tick": b.blast_tick,
-        "radius": float(bcfg.barrel.radius)})
+        "radius": barrel_radius()})
 
 func _ignite_in_circle(c: Vector2, r: float, cause: String):
     for b in barrels:
@@ -1149,9 +1181,11 @@ func _attacks():
     thorn_hits = []
     Upgrades.tick(self, hits)
     var applied := _apply(hits)
+    _relay(applied)
     _dispatch_assists(applied)
     _apply(Upgrades.follow(self, applied))
     _expire_shields()
+    _last_stand_regen()
     _boss_phase_check()
 
 func _normal_attacks(hits: Array):
@@ -1185,7 +1219,15 @@ func _normal_attacks(hits: Array):
 # talents, the skirmish capstone, upgrades and the field pace (KES-C-45).
 func normal_cd(h: Dictionary) -> int:
     return ticks(float(h.stats.cd) * attack_mult * float(mods.interval_mult) * float(hmod(h.stats.id, "interval_mult", 1.0)) * skirmish_mult()
-        * Upgrades.interval_mult(self) * pace_of("hero_cd"))
+        * chase_mult("interval_mult") * Upgrades.interval_mult(self) * pace_of("hero_cd"))
+
+# KES-C-77 chase: the chase factor key (anchor_mult, interval_mult) while the post-kill burst
+# runs, else 1.
+func chase_mult(key: String) -> float:
+    var c: Dictionary = mods.get("chase", {})
+    if c.is_empty() or tick_count >= chase_until:
+        return 1.0
+    return float(c.get(key, 1.0))
 
 # Skirmish capstone: the rally point is travelling when it moved more than min_gap this
 # tick (a slow drag keeps it on the finger, so the gap to goal says nothing).
@@ -1195,6 +1237,23 @@ func rally_moving() -> bool:
 func _track_rally():
     rally_moved = center.distance_to(rally_prev) > float(mods.get("moving", {}).get("min_gap", 0.5))
     rally_prev = center
+    var am: Dictionary = mods.get("ambush", {})
+    if am.is_empty():
+        return
+    # KES-C-77 ambush: still_sec of the rally point standing charges the next lead skill cast.
+    ambush_still = 0 if rally_moved else ambush_still + 1
+    if not ambush_ready and ambush_still >= ticks(float(am.still_sec)):
+        ambush_ready = true
+        emit("ambush_ready", {"pos": center})
+
+# A lead skill cast with this root takes the ambush charge, if there is one.
+func _take_ambush(root: int):
+    if not ambush_ready:
+        return
+    ambush_ready = false
+    ambush_still = 0
+    ambush_root = root
+    emit("ambush", {"hero": lead.stats.id, "root_id": root})
 
 func skirmish_mult() -> float:
     var mv: Dictionary = mods.get("moving", {})
@@ -1223,6 +1282,7 @@ func _cast_boomerang():
     var sk := lead_skill
     var dir: Vector2 = (target.p - lead.p).normalized() if target.p != lead.p else Vector2.UP
     var root := _root()
+    _take_ambush(root)
     var twin = sk.twin if hmod(lead.stats.id, "twin", false) else null
     shots.append({"root": root, "kind": "boomerang", "t0": tick_count, "origin": lead.p, "dir": dir,
         "apex": lead.p + dir * float(sk.range), "k": 0, "out": ticks(sk.out_sec), "back": ticks(sk.back_sec),
@@ -1255,6 +1315,7 @@ func _cast_bounce_bomb():
     if best == null:
         return
     var root := _root()
+    _take_ambush(root)
     var end_tick := tick_count + ticks(sk.fuse)
     effects.append({"tick": end_tick, "kind": "bounce_bomb", "center": best.p, "radius": float(sk.radius) * wide,
         "damage": float(sk.damage), "source": lead.stats.id, "root": root, "tag": str(sk.tag), "breaks": false,
@@ -1274,6 +1335,7 @@ func _cast_chain(hits: Array):
     if first == null:
         return
     var root := _root()
+    _take_ambush(root)
     var visited := {first.id: true}
     var chain: Array = [first]
     var reach: float = float(sk.jump_range) * jump_mult
@@ -1496,6 +1558,8 @@ func _hurt(h: Dictionary, m: Dictionary, tell: Dictionary):
     var dmg: int = tell.damage
     if float(mods.get("taken_mult", 1.0)) != 1.0:
         dmg = maxi(1, roundi(dmg * float(mods.taken_mult)))
+    if last_stand_on():
+        dmg = maxi(1, roundi(dmg * float(mods.last_stand.taken_mult)))   # KES-C-77 不屈
     var th: Dictionary = mods.get("thorns", {})
     if not th.is_empty() and m.hp > 0:
         # Thorns capstone: the attacker takes ratio x the hit (before the shield), from the
@@ -1503,16 +1567,68 @@ func _hurt(h: Dictionary, m: Dictionary, tell: Dictionary):
         var back := _hit(_root(), "talent", m, "thorns", float(dmg) * float(th.ratio), h.p, false, "talent")
         thorn_hits.append(back)
         emit("thorns", {"target": m.id, "unit": m.unit, "from": h.p, "pos": m.p, "base": float(dmg) * float(th.ratio)})
+    # KES-C-77 ward (护主): the lead under below of its max HP keeps only part of the hit; the
+    # living aids share the rest equally (the first ones take the odd points).
+    var wd: Dictionary = mods.get("ward", {})
+    var shares: Array = []
+    if not wd.is_empty() and h.stats.id == lead.stats.id and float(h.hp) < float(h.max_hp) * float(wd.below):
+        var aids := living().filter(func(x): return x.stats.id != h.stats.id)
+        var part := roundi(dmg * float(wd.share)) if not aids.is_empty() else 0
+        if part > 0:
+            dmg -= part
+            for i in range(aids.size()):
+                shares.append([aids[i], part / aids.size() + (1 if i < part % aids.size() else 0)])
+            emit("ward", {"hero": h.stats.id, "amount": part, "heroes": aids.map(func(x): return x.stats.id)})
+    _lose(h, m, tell, dmg)
+    for s in shares:
+        if int(s[1]) > 0:
+            _lose(s[0], m, tell, int(s[1]), true)
+    Upgrades.on_team_hit(self, m)
+
+# One hero loses amount to an enemy attack: its shield soaks first, then HP; at 0 it falls.
+# warded: the share of a hit on the lead that ward passed on.
+func _lose(h: Dictionary, m: Dictionary, tell: Dictionary, dmg: int, warded := false):
+    if h.down:
+        return
     var absorbed := mini(int(h.shield), dmg)
     h.shield -= absorbed
     _consume_timed(h, absorbed)
     h.hp = maxi(0, int(h.hp) - (dmg - absorbed))
-    emit("team_damage", {"target": m.id, "attack_id": tell.attack_id, "hero": h.stats.id, "pos": h.p,
+    var e := {"target": m.id, "attack_id": tell.attack_id, "hero": h.stats.id, "pos": h.p,
         "damage": dmg - absorbed, "absorbed": absorbed, "hp": h.hp, "max_hp": h.max_hp, "team_hp": team_hp,
-        "unit": m.unit, "skill": str(tell.get("skill", ""))})
-    Upgrades.on_team_hit(self, m)
+        "unit": m.unit, "skill": str(tell.get("skill", ""))}
+    if warded:
+        e["ward"] = true
+    emit("team_damage", e)
     if h.hp <= 0:
         _fall(h, m, tell)
+
+# KES-C-77 不屈: on while exactly one hero of a squad of two or more still stands.
+func last_stand_on() -> bool:
+    if mods.get("last_stand", {}).is_empty() or heroes.size() < 2:
+        return false
+    var up_n := 0
+    for h in heroes:
+        if not h.down:
+            up_n += 1
+    return up_n == 1
+
+# ... and that hero regenerates regen_pct of its max HP a second (whole points, carried over).
+func _last_stand_regen():
+    if not last_stand_on():
+        return
+    var h: Dictionary = living()[0]
+    h.stand_acc += float(h.max_hp) * float(mods.last_stand.regen_pct) / hz
+    var whole := int(floor(h.stand_acc))
+    if whole > 0:
+        h.stand_acc -= whole
+        var n := heal(h, whole)
+        if n > 0:
+            emit("last_stand_heal", {"hero": h.stats.id, "amount": n, "hp": h.hp})
+
+# A boss: the field boss, or a unit with the K05b rivet trial.
+func is_boss(m: Dictionary) -> bool:
+    return m.id == boss_id or unit(m).has("trial")
 
 # ---- damage ----
 
@@ -1571,11 +1687,16 @@ func _defense(m: Dictionary, from: Vector2, ignore_front: bool, force_break: boo
 func _apply(hits: Array) -> Array:
     var out: Array = []
     var lcs := {}
+    var ex: Dictionary = mods.get("execute", {})
+    var stand := last_stand_on()
     for hit in hits:
         var m = find_mob(hit.target)
         if m == null:
             continue
-        var d := _defense(m, hit.from, hit.ignore_front, hit.breaks)
+        # KES-C-77: 碎盾 lets lead skill hits break a raised front; the ambush cast breaks too.
+        var skill_hit: bool = hit.get("lead", false) and hit.kind == "skill"
+        var charged: bool = ambush_root >= 0 and int(hit.root) == ambush_root and skill_hit
+        var d := _defense(m, hit.from, hit.ignore_front, hit.breaks or charged or (skill_hit and bool(mods.get("front_break", false))))
         # Team level and (KES-C-61) the hitting hero's own star scale hero damage only; barrels
         # keep their table value.
         # K06b: normal attacks (edge, strike), lead skills (cast, fuse without bombs) and
@@ -1585,8 +1706,21 @@ func _apply(hits: Array) -> Array:
         if not lcs.has(src):
             lcs[src] = _level_coef(src)
         var scale: float = 1.0 if src == "barrel" or hit.kind == "proc" else float(lcs[src]) * _mod_mult(hit)
+        # KES-C-77: the ambush cast, the last hero standing (its own hits), 斩首 on a boss.
+        if charged:
+            scale *= float(mods.ambush.mult)
+        if stand and src == str(living()[0].stats.id):
+            scale *= float(mods.last_stand.damage_mult)
+        if not ex.is_empty() and src != "barrel" and is_boss(m):
+            scale *= 1.0 + float(ex.boss_add)
         # Chain decay comes last (docs/02: bonuses first, then decay).
         var amount := maxi(1, roundi(hit.base * scale * d[0] * float(hit.get("mult", 1.0)) * Upgrades.taken(self, m)))
+        var executed := false
+        if not ex.is_empty() and hit.kind == "normal" and not is_boss(m) and m.hp - amount > 0 \
+                and m.hp - amount < float(m.max_hp) * float(ex.below):
+            # 斩首: a normal attack that leaves a plain enemy under below of its HP fells it.
+            amount = ceili(m.hp)
+            executed = true
         m.hp -= amount
         (m as Dictionary)["last_src"] = str(hit.source)     # KES-C-59: who landed the last hit (kill heals)
         var r: Dictionary = hit.duplicate()
@@ -1598,6 +1732,10 @@ func _apply(hits: Array) -> Array:
             "back": d[2]}
         if hit.get("crit", false):
             de["crit"] = true
+        if executed:
+            de["execute"] = true
+        if charged:
+            de["ambush"] = true
         emit("damage", de)
         if d[1]:
             emit("sunder", {"target": m.id, "source_id": hit.source, "root_id": hit.root})
@@ -1606,10 +1744,37 @@ func _apply(hits: Array) -> Array:
     return out
 
 # KES-C-60: the talents' percentages plus those of the gear the hit's source wears.
+# KES-C-77 盾击: a hero with any shield on adds bash.normal_add to its normal attacks.
 func _mod_mult(hit: Dictionary) -> float:
     if hit.kind == "normal":
-        return 1.0 + float(mods.normal_add) + float(hmod(hit.source, "normal_add", 0.0)) + Upgrades.normal_add(self)
+        var bash := 0.0
+        var bs: Dictionary = mods.get("bash", {})
+        if not bs.is_empty():
+            for h in heroes:
+                if h.stats.id == hit.source and int(h.shield) > 0:
+                    bash = float(bs.normal_add)
+        return 1.0 + float(mods.normal_add) + float(hmod(hit.source, "normal_add", 0.0)) + Upgrades.normal_add(self) + bash
     return 1.0 + float(mods.skill_add) + float(hmod(hit.source, "skill_add", 0.0))
+
+# KES-C-77 连携: every different enemy a lead skill cast (one root) hits winds each assist's
+# cooldown on by per_hit seconds, at most max seconds for the cast.
+func _relay(applied: Array):
+    var rl: Dictionary = mods.get("relay", {})
+    if rl.is_empty() or assists.is_empty():
+        return
+    for r in applied:
+        if not (r.get("lead", false) and r.kind == "skill"):
+            continue
+        if relay_cast.get("root", -1) != r.root:
+            relay_cast = {"root": r.root, "hits": {}, "sec": 0.0}
+        if relay_cast.hits.has(r.target) or float(relay_cast.sec) + 0.0001 >= float(rl.max):
+            continue
+        relay_cast.hits[r.target] = true
+        var sec := minf(float(rl.per_hit), float(rl.max) - float(relay_cast.sec))
+        relay_cast.sec = float(relay_cast.sec) + sec
+        for k in assists:
+            assists[k].cd = maxi(0, int(assists[k].cd) - ticks(sec))
+        emit("relay", {"root_id": r.root, "target": r.target, "sec": sec})
 
 # K05a: a back-side hit on a charging volley cancels it (no damage); the cooldown restarts
 # as if the shot had resolved.
@@ -1777,6 +1942,8 @@ func _cleanup():
         _grant("kill:%d" % m.id, pay("kill", "kill_gold"))
         emit("kill", {"target": m.id, "unit": m.unit, "wave": m.wave})
         Upgrades.on_kill(self, m)
+        if not mods.get("chase", {}).is_empty():
+            chase_until = tick_count + ticks(float(mods.chase.sec))    # KES-C-77 追击
         var kb: Dictionary = mods.get("kill_blast", {})
         if not kb.is_empty():
             # Overkill capstone: a blast on the spot next tick; what it fells blasts too.
