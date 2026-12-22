@@ -5,21 +5,17 @@ extends SceneTree
 # the rocks standing when it starts, a hero behind one (BattleSim.covered) is spared, the rest
 # are hit; the rocks crumble when it lands and a new set rises later; the boss holds its
 # barrage until a set stands; the rivet trial's time-out is covered the same way. The view
-# draws hints, rocks and the shelters cut out of the red. Scripted 1-3 runs without level-ups,
-# gear or team levels (Bruno + Penny, the team a new profile has there) show a route that wins
-# by walking, and hiding behind rocks against standing in the open during barrages.
+# draws hints, rocks and the shelters cut out of the red. The scripted 1-3 runs (Bruno + Penny
+# without level-ups, gear or team levels: a route that wins by walking and hiding behind rocks,
+# against standing in the open during barrages) are tests/c67_hide.gd and tests/c67_open.gd
+# since KES-C-83, so each engine test stays well inside the 90 s limit.
 #   godot --headless --path game --script res://tests/c67_cover.gd
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const Shapes = preload("res://src/ui/shapes.gd")
 const Ground = preload("res://src/battle/ground.gd")
-const BossFinger = preload("res://tests/lib/boss_finger.gd")
-const Finger = preload("res://tests/lib/scripted_finger.gd")
-const Play = preload("res://tests/lib/c39_play.gd")
 const NEVER := 1000000
 const SEEDS := 40
-const RUN_SEEDS := 8
-const DELAYS := [0, 9, 18]
 var failures := 0
 
 func check(ok: bool, what: String):
@@ -43,7 +39,6 @@ func run():
     test_last_phase()
     test_refresh_on_arrive()
     await test_view()
-    test_runs()
     print("C67_COVER failures=", failures)
     quit(1 if failures else 0)
 
@@ -422,70 +417,3 @@ func test_view():
     await process_frame
     check(s.covers.is_empty() and view.layer_log.size() == view.LAYERS.size(), "rocks crumble on screen")
     view.free()
-
-# ---- scripted runs (KES-C-67 acceptance) ----
-
-# One 1-3 run of a new profile's team without level-ups, gear or team levels. hide: dodge with
-# tests/lib/boss_finger.gd (hide behind rocks); open: the same finger that ignores whole-field
-# warnings (stays in the open during barrages and trial time-outs).
-func play(seed: int, seen: int, hide: bool) -> Dictionary:
-    var s = BattleSim.new({}, "pine_03", {"seed": seed, "upgrades": false, "team": Play.stage_team("pine_03")})
-    var st := {"barrages": 0, "barrage_hits": 0, "spared": 0}
-    var queue: Array = []
-    while s.outcome == "" and s.tick_count < 9000:
-        var g
-        if hide:
-            g = BossFinger.dodge(s, seen)
-        else:
-            var b = s.find_mob(s.boss_id)
-            var field: bool = b != null and b.tell != null and b.tell.shape == "field"
-            g = BossFinger.stand(s) if field else BossFinger.dodge(s, seen)
-        queue.append(g)
-        if queue.size() > seen:
-            var q = queue.pop_front()
-            if q == null:
-                s.release()
-            else:
-                s.set_goal(q)
-        s.step()
-        for e in s.drain_events():
-            if e.type == "warn" and e.get("skill", "") == "barrage":
-                st.barrages += 1
-            if e.type == "team_damage" and e.get("skill", "") == "barrage":
-                st.barrage_hits += 1
-    var r: Dictionary = s.result()
-    r.merge(st)
-    r["max_hp"] = s.max_hp
-    r["heroes"] = s.heroes.size()
-    return r
-
-func test_runs():
-    var team := Play.stage_team("pine_03")
-    for hide in [true, false]:
-        var rows: Array = []
-        for seen in DELAYS:
-            for seed in range(1, RUN_SEEDS + 1):
-                var r := play(seed, seen, hide)
-                rows.append(r)
-                print("C67_RUN %s delay=%.2fs seed=%d outcome=%s reason=%s time=%.2fs hp=%d/%d barrages=%d barrage_hits=%d" % [
-                    "hide" if hide else "open", seen / 60.0, seed, r.outcome, r.reason, r.time, r.hp, r.max_hp, r.barrages, r.barrage_hits])
-        var wins := rows.filter(func(x): return x.outcome == "victory")
-        var casts := 0
-        var hits := 0
-        for x in rows:
-            casts += int(x.barrages)
-            hits += int(x.barrage_hits)
-        var tm := 0.0
-        var hp := 0.0
-        for x in wins:
-            tm += float(x.time)
-            hp += float(x.hp) / float(x.max_hp)
-        var n := maxi(1, wins.size())
-        print("C67_RATE %s team=%s level=1 gear=none upgrades=off clears=%d/%d avg_win_time=%.1fs avg_win_hp=%.0f%% barrages=%d hero_hits=%d hits_per_barrage=%.2f" % [
-            "hide" if hide else "open", "+".join(Play.TeamRules.slots(team).filter(func(x): return x != null)), wins.size(), rows.size(),
-            tm / n, 100.0 * hp / n, casts, hits, float(hits) / maxf(1.0, casts)])
-        if hide:
-            check(wins.size() >= rows.size() - 1, "1-3 without level-ups or gear: walking and hiding wins (%d/%d)" % [wins.size(), rows.size()])
-            check(float(hits) / maxf(1.0, casts) <= 0.2, "hiding behind rocks dodges barrages (%.2f hero hits each)" % (float(hits) / maxf(1.0, casts)))
-        else:
-            check(float(hits) / maxf(1.0, casts) >= 1.0, "standing in the open, a barrage hits the squad (%.2f hero hits each)" % (float(hits) / maxf(1.0, casts)))

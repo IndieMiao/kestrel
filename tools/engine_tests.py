@@ -19,10 +19,12 @@ skipped without anyone noticing). Sub-folders (lib/, fixtures/, replays/) are ne
 Run: python3 tools/engine_tests.py list   # the classes as JSON, no Godot needed
      python3 tools/engine_tests.py run    # every test, then tour_record (GODOT_BIN or godot on PATH)
 """
-import json,os,re,shutil,subprocess,sys
+import json,os,re,shutil,subprocess,sys,time
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 TESTS='game/tests'
+LIMIT=90   # seconds per engine test, the timeout of run() here and in tools/check.py
+SLOW=0.8   # KES-C-83: tests over this share of LIMIT are named after the run
 TOOL_SUFFIXES=('_shots','_writer','_sheet')
 MARKER=re.compile(r'^\s*#\s*engine-tests:\s*skip\b(.*)$',re.M)
 TOKEN=re.compile(r'"([A-Z][A-Z0-9_]*) failures=')
@@ -81,23 +83,34 @@ def tests(tests_dir=None):
                          '\n'.join('  %s.gd: %s'%kv for kv in sorted(found['error'].items())))
     return found['tests']
 
+def timed(run,engine,stem,token,took):
+    """run() one script and print its wall time against LIMIT (KES-C-83), kept in took."""
+    t=time.monotonic()
+    out=run(engine,'--headless','--path','game','--script','res://tests/%s.gd'%stem,expected=token+' failures=0')
+    took[stem]=time.monotonic()-t
+    print('ENGINE_TEST_TIME %s %.1fs of %ds (%.0f%%)'%(stem,took[stem],LIMIT,100*took[stem]/LIMIT),flush=True)
+    return out
+
 def run_all(engine,run):
     """Run every discovered test, then tour_record with its recorder log check. run is tools/check.py run()."""
     found=tests()
     print('ENGINE_TESTS %d found in %s: %s'%(len(found),TESTS,' '.join(s for s,_ in found)),flush=True)
+    took={}
     for stem,token in found:
-        run(engine,'--headless','--path','game','--script','res://tests/%s.gd'%stem,expected=token+' failures=0')
+        timed(run,engine,stem,token,took)
     # KES-C-28: the recorded tour, headless (flow only); its output must satisfy the recorder's log check.
     sys.path.insert(0,str(root/'tools'))
     import record_tour
-    tour=record_tour.parse_log(run(engine,'--headless','--path','game','--script','res://tests/tour_record.gd',expected='TOUR_RECORD failures=0'))
+    tour=record_tour.parse_log(timed(run,engine,'tour_record','TOUR_RECORD',took))
     print('TOUR_LOG recorder check OK runs=%d'%len(tour['runs']))
+    slow=sorted((s for s in took if took[s]>SLOW*LIMIT),key=lambda s:-took[s])
+    print('ENGINE_TESTS slow (over %d%% of %ds): %s'%(100*SLOW,LIMIT,' '.join('%s=%.1fs'%(s,took[s]) for s in slow) or 'none'))
     print('ENGINE_TESTS all %d passed, and tour_record'%len(found),flush=True)
 
 def run(*argv,expected=None,forbid=None):
     """Same checks as tools/check.py run(): exit code, ERROR: lines, the expected token."""
     print('>',*argv,flush=True)
-    cp=subprocess.run(argv,cwd=root,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8',errors='replace',timeout=90)
+    cp=subprocess.run(argv,cwd=root,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8',errors='replace',timeout=LIMIT)
     print(cp.stdout)
     if cp.returncode or 'SCRIPT ERROR:' in cp.stdout or 'ERROR:' in cp.stdout or (expected and expected not in cp.stdout) or (forbid and forbid in cp.stdout):
         raise SystemExit(cp.returncode or 1)

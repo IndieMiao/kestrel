@@ -98,6 +98,8 @@ class RealTree(unittest.TestCase):
     def test_check_py_and_workflow_name_no_test(self):
         check=(root/'tools'/'check.py').read_text(encoding='utf-8')
         self.assertIn('engine_tests.run_all(engine,run)',check)
+        # The limit run_all reports each test's time against is check.py's own timeout too.
+        self.assertIn('timeout=%d)'%engine_tests.LIMIT,check)
         # Only the SEPARATE scripts are named (export_pack_probe as res://export_pack_probe.gd in its scratch project).
         self.assertEqual(sorted(set(re.findall(r'res://(?:tests/)?(\w+)\.gd',check))),['asset_pack_smoke','export_pack_probe'])
         self.assertNotIn('K02_FOLLOW',check)
