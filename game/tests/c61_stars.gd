@@ -14,9 +14,11 @@ extends SceneTree
 #      the result carries the fielded heroes' star bonus and draws it; the growth stats line
 #      names the level HP factor.
 #   6. five stages, 走位 finger, fresh profile at 1 star vs every hero at 5 stars, plus the
-#      C-39 grown profile at 1 and 3 stars: C61_RUN lines for docs/plans/C-61.md. Stars never
+#      C-39 grown profile at 1 and 3 stars: C61_RUN lines. By default one seed and one reaction
+#      delay per row (tools/check.py gives each script 90 s); `-- --full` plays the 2 seeds x 3
+#      delays of docs/plans/C-61.md, `-- --quick` skips the runs. Stars never
 #      make standing still clear. Scripted fingers do not stand for a real hand.
-#   godot --headless --path game --script res://tests/c61_stars.gd
+#   godot --headless --path game --script res://tests/c61_stars.gd [-- --full | -- --quick]
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const BattleView = preload("res://src/ui/battle_view.gd")
@@ -26,8 +28,10 @@ const Tavern = preload("res://src/meta/tavern.gd")
 const Play = preload("res://tests/lib/c39_play.gd")
 const Slots = preload("res://tests/lib/slots.gd")
 const STAGES := ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"]
-const SEEDS := [1, 2]
-const DELAYS := [0, 9, 18]
+const FULL_SEEDS := [1, 2]
+const FULL_DELAYS := [0, 9, 18]
+var SEEDS: Array = [1]
+var DELAYS: Array = [9]
 const NEVER := 1000000
 const ROOT := "user://c61_test"
 var failures := 0
@@ -51,7 +55,11 @@ func run():
     test_level_hp()
     test_profile()
     await test_screens()
-    if not OS.get_cmdline_user_args().has("--quick"):   # --quick: skip the five-stage runs
+    var args := OS.get_cmdline_user_args()
+    if args.has("--full"):
+        SEEDS = FULL_SEEDS
+        DELAYS = FULL_DELAYS
+    if not args.has("--quick"):
         test_runs()
     print("C61_STARS failures=", failures)
     quit(1 if failures else 0)
