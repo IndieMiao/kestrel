@@ -14,8 +14,8 @@ extends SceneTree
 #      the result carries the fielded heroes' star bonus and draws it; the growth stats line
 #      names the level HP factor.
 #   6. five stages, 走位 finger, fresh profile at 1 star vs every hero at 5 stars, plus the
-#      C-39 grown profile at 1 and 3 stars: C61_RUN lines. By default one seed and one reaction
-#      delay per row (tools/check.py gives each script 90 s); `-- --full` plays the 2 seeds x 3
+#      C-39 grown profile at 1 and 3 stars: C61_RUN lines. By default one seed and three reaction
+#      delays per row (tools/check.py gives each script 90 s); `-- --full` plays the 2 seeds x 3
 #      delays of docs/plans/C-61.md, `-- --quick` skips the runs. Stars never
 #      make standing still clear. Scripted fingers do not stand for a real hand.
 #   godot --headless --path game --script res://tests/c61_stars.gd [-- --full | -- --quick]
@@ -32,7 +32,7 @@ const FULL_SEEDS := [1, 2]
 const FULL_DELAYS := [0, 9, 18]
 const WIDE_SEEDS := [1, 2, 3, 4, 5, 6]     # KES-C-68: second look when one run says 5 stars are slower
 var SEEDS: Array = [1]
-var DELAYS: Array = [9]
+var DELAYS: Array = FULL_DELAYS   # KES-C-66: three delays (one run per row was within seed noise once the boss hastes)
 const NEVER := 1000000
 const ROOT := "user://c61_test"
 var failures := 0

@@ -1,13 +1,272 @@
 {
  "schema": 1,
  "provider": "elevenlabs",
- "note": "Written by tools/elevenlabs.py install from art/source/elevenlabs (KES-C-38; music loops KES-C-49). Cues not listed fall back to the synthesized tones in sfx.json.",
+ "note": "Written by tools/elevenlabs.py install from art/source/elevenlabs (KES-C-38; music loops KES-C-49) and the layered WAVs of tools/sfx_mix.py (KES-C-69). Cues not listed fall back to the synthesized tones in sfx.json.",
  "clips": {
+  "bomb_toss": {
+   "file": "res://assets/audio/sfx/bomb_toss.wav",
+   "sha256": "32ee2eeef400af240a81ebecc580d6f6dfad5b96c4a66baff26d642beb05a4b6",
+   "bytes": 10628,
+   "sec": 0.12,
+   "loop": false
+  },
   "boss_barrage": {
-   "file": "res://assets/audio/sfx/boss_barrage.mp3",
-   "sha256": "a301d15e61b1e9199b94cf679f2d186ea3ee96e095ba9bf4c0e3fbd4c0dfbb7b",
-   "bytes": 24702,
-   "sec": 1.541,
+   "file": "res://assets/audio/sfx/boss_barrage.wav",
+   "sha256": "36405ea6501da5114d77be62d41950f97a30831164a40ff8d0770823ea953224",
+   "bytes": 130580,
+   "sec": 1.48,
+   "loop": false
+  },
+  "boss_death": {
+   "file": "res://assets/audio/sfx/boss_death.wav",
+   "sha256": "66d6cee1666bf8edda90beee6a0c2e4ac49bb2eedee723116a2d5d16f763b06f",
+   "bytes": 218780,
+   "sec": 2.48,
+   "loop": false
+  },
+  "boss_phase": {
+   "file": "res://assets/audio/sfx/boss_phase.wav",
+   "sha256": "f07a2cc910508a56e0c91a2ea748fe404f4c9348db34fc8bf0801708907e6505",
+   "bytes": 176444,
+   "sec": 2.0,
+   "loop": false
+  },
+  "boss_slam": {
+   "file": "res://assets/audio/sfx/boss_slam.wav",
+   "sha256": "00eec017ad3074bfd19dd950fb45e4ea57fd3a814d136a85a9e2fe23e3b9e82b",
+   "bytes": 105884,
+   "sec": 1.2,
+   "loop": false
+  },
+  "boss_stun": {
+   "file": "res://assets/audio/sfx/boss_stun.wav",
+   "sha256": "3b96c279bc4611a204b87aa6bec26bb8e06dda63cf11d1364fd10232ade8765c",
+   "bytes": 88244,
+   "sec": 1.0,
+   "loop": false
+  },
+  "boss_summon": {
+   "file": "res://assets/audio/sfx/boss_summon.wav",
+   "sha256": "2735511d6c0ba3e26f40996829571fb1435899b56f633e3148d0803cbbb16a75",
+   "bytes": 130580,
+   "sec": 1.48,
+   "loop": false
+  },
+  "boss_windup": {
+   "file": "res://assets/audio/sfx/boss_windup.wav",
+   "sha256": "9054a5c362051cb390e909af5068a02665a9ff3acd2d0c83494819bec722f5f9",
+   "bytes": 105884,
+   "sec": 1.2,
+   "loop": false
+  },
+  "burn": {
+   "file": "res://assets/audio/sfx/burn.wav",
+   "sha256": "7a82a8e0d6fb94145da325050074d9cf68500fbff468fb82fe2d98c627e4d85e",
+   "bytes": 8652,
+   "sec": 0.098,
+   "loop": false
+  },
+  "coin": {
+   "file": "res://assets/audio/sfx/coin.wav",
+   "sha256": "2209d7d285e06f4ed9e5a28b9745340dc16fe3d821191cdc51fd3b271ec4e99e",
+   "bytes": 88244,
+   "sec": 1.0,
+   "loop": false
+  },
+  "defeat": {
+   "file": "res://assets/audio/sfx/defeat.wav",
+   "sha256": "4594fcc2e1b896a04cf679866f31c85cd4a03d26053be4ff26fcfedfbaccc375",
+   "bytes": 177286,
+   "sec": 2.01,
+   "loop": false
+  },
+  "evolve": {
+   "file": "res://assets/audio/sfx/evolve.wav",
+   "sha256": "0583bd67b2e763f1800743f4275ad1b7134224f89daaf7cd9a82132006b5e37b",
+   "bytes": 155276,
+   "sec": 1.76,
+   "loop": false
+  },
+  "fire_blast": {
+   "file": "res://assets/audio/sfx/fire_blast.wav",
+   "sha256": "d2a81af8dd734b6fa8a4cb558ad19d870044c762c917d5a59a4ed3ed37e2af8c",
+   "bytes": 52052,
+   "sec": 0.59,
+   "loop": false
+  },
+  "fire_pop": {
+   "file": "res://assets/audio/sfx/fire_pop.wav",
+   "sha256": "00a4fbfc232167b3d7f76b1cd5fd8c340cc7e7d4f4a6d78ec194e2f03ff73292",
+   "bytes": 22094,
+   "sec": 0.25,
+   "loop": false
+  },
+  "freeze": {
+   "file": "res://assets/audio/sfx/freeze.wav",
+   "sha256": "d4b4e22afb29e637b4046caf08d67c344aa44933adc07fd4c0262d87873690e6",
+   "bytes": 40838,
+   "sec": 0.463,
+   "loop": false
+  },
+  "gacha_draw": {
+   "file": "res://assets/audio/sfx/gacha_draw.wav",
+   "sha256": "a79b1ea4fd7a54ccb7ca3593f29aec7b541f9ec422656033dc217640a1231fcb",
+   "bytes": 176444,
+   "sec": 2.0,
+   "loop": false
+  },
+  "gacha_rare": {
+   "file": "res://assets/audio/sfx/gacha_rare.wav",
+   "sha256": "b6c71a329dd4385be4807371b0ddc8aab7636baa0b6dd5da25c40cc9cf3f200c",
+   "bytes": 218780,
+   "sec": 2.48,
+   "loop": false
+  },
+  "hero_down": {
+   "file": "res://assets/audio/sfx/hero_down.wav",
+   "sha256": "91d90d6746ae8c38f42802575c0bd1f2cd0cbc7607f5f8fc40c223f3a27324e1",
+   "bytes": 61064,
+   "sec": 0.692,
+   "loop": false
+  },
+  "hit_1": {
+   "file": "res://assets/audio/sfx/hit_1.wav",
+   "sha256": "92774d4317c90661310fbcfe9a54a6da4a31521c6862ca616a5e117a65eee49f",
+   "bytes": 13248,
+   "sec": 0.15,
+   "loop": false
+  },
+  "hit_2": {
+   "file": "res://assets/audio/sfx/hit_2.wav",
+   "sha256": "e6e978002ef2bc5c0bcc3078edf1a292b06fea38dde4f9d39df59d1d853eca5c",
+   "bytes": 12250,
+   "sec": 0.138,
+   "loop": false
+  },
+  "hit_3": {
+   "file": "res://assets/audio/sfx/hit_3.wav",
+   "sha256": "d242811d5b13b2f6bed29cfb42a481becd44c5a26a864b4da9d5bfaffea5b65f",
+   "bytes": 13296,
+   "sec": 0.15,
+   "loop": false
+  },
+  "hit_crit": {
+   "file": "res://assets/audio/sfx/hit_crit.wav",
+   "sha256": "d0c8ffdd75670a05331da6ef00ff976d0216bd15ac2cbc56e17a2ba40be90471",
+   "bytes": 19024,
+   "sec": 0.215,
+   "loop": false
+  },
+  "hurt": {
+   "file": "res://assets/audio/sfx/hurt.wav",
+   "sha256": "678fc697ed6746cb5be44e1fff724a128e9382ebb7a995202f62b983d6209f85",
+   "bytes": 18718,
+   "sec": 0.212,
+   "loop": false
+  },
+  "levelup_offer": {
+   "file": "res://assets/audio/sfx/levelup_offer.wav",
+   "sha256": "3a4b3e7c544add6f7f5c4648f93a80c8609ba624e6b5374cdbf531eabe7ceb77",
+   "bytes": 105884,
+   "sec": 1.2,
+   "loop": false
+  },
+  "levelup_pick": {
+   "file": "res://assets/audio/sfx/levelup_pick.wav",
+   "sha256": "ab59e4afa56469d12bf00db8d37d92b26bed2237f5c9bf19e8c5048de0373423",
+   "bytes": 52964,
+   "sec": 0.6,
+   "loop": false
+  },
+  "meteor": {
+   "file": "res://assets/audio/sfx/meteor.wav",
+   "sha256": "8fedbccd7bd311a693821a473c23caa01b9fdf8c60bb74414363d0fd3e1bc7b6",
+   "bytes": 74704,
+   "sec": 0.846,
+   "loop": false
+  },
+  "meteor_fall": {
+   "file": "res://assets/audio/sfx/meteor_fall.wav",
+   "sha256": "91493614397a1162ad3784da613ad5f97ff3213cec0366c4b64a67454209b776",
+   "bytes": 44144,
+   "sec": 0.5,
+   "loop": false
+  },
+  "nova": {
+   "file": "res://assets/audio/sfx/nova.wav",
+   "sha256": "d7241899451ee53187f26ae9095ad3d13f3b0067e8ff615cee1cff76b115a3d3",
+   "bytes": 42966,
+   "sec": 0.487,
+   "loop": false
+  },
+  "revive": {
+   "file": "res://assets/audio/sfx/revive.wav",
+   "sha256": "62e486001aa67a32cba0b8e8b1360541b6a787665fdfb3bfc5d4d140207f774e",
+   "bytes": 66366,
+   "sec": 0.752,
+   "loop": false
+  },
+  "shield_break": {
+   "file": "res://assets/audio/sfx/shield_break.wav",
+   "sha256": "6ea74a303ef64454c20f75bef7dd99e406d1e19a7c36d3edb82bd9a1365d58c4",
+   "bytes": 24712,
+   "sec": 0.28,
+   "loop": false
+  },
+  "shield_up": {
+   "file": "res://assets/audio/sfx/shield_up.wav",
+   "sha256": "a9ba685754b364ce894506f21829464ca90bf5c3056ae32df6525a1b5fe0dbe8",
+   "bytes": 46200,
+   "sec": 0.523,
+   "loop": false
+  },
+  "thunder": {
+   "file": "res://assets/audio/sfx/thunder.wav",
+   "sha256": "99e7d9ee440ed7391452c96caedeb748b3185d7efcf7425416fe224168eafc40",
+   "bytes": 76452,
+   "sec": 0.866,
+   "loop": false
+  },
+  "ui_click": {
+   "file": "res://assets/audio/sfx/ui_click.wav",
+   "sha256": "715259aa66fb7a15a2a548a2f23ca93b7fe70945d1a2c7ce3a6612391668e07a",
+   "bytes": 33324,
+   "sec": 0.377,
+   "loop": false
+  },
+  "victory": {
+   "file": "res://assets/audio/sfx/victory.wav",
+   "sha256": "949bd882dea42dd4cfd69b4044dc95951264d00696ca7df8efa978729e204e2a",
+   "bytes": 93014,
+   "sec": 1.054,
+   "loop": false
+  },
+  "wave_start": {
+   "file": "res://assets/audio/sfx/wave_start.wav",
+   "sha256": "610109dafbcff8733db3261ea5fbf7ff37a97ebedf01e5030f06c94bb8d41226",
+   "bytes": 88244,
+   "sec": 1.0,
+   "loop": false
+  },
+  "whoosh": {
+   "file": "res://assets/audio/sfx/whoosh.wav",
+   "sha256": "6031a7cbf7743c25aa679c8ce6ad0fc3e0007a1336fad7dca055daeba305e7d4",
+   "bytes": 26504,
+   "sec": 0.3,
+   "loop": false
+  },
+  "zap": {
+   "file": "res://assets/audio/sfx/zap.wav",
+   "sha256": "b6c5e44f34894534503868b61689d827393d4a7b66f70899b3101a70637c00bc",
+   "bytes": 19830,
+   "sec": 0.224,
+   "loop": false
+  },
+  "zap_small": {
+   "file": "res://assets/audio/sfx/zap_small.wav",
+   "sha256": "7380dc365a9c296480f4a63dde951b00da87b06f018b1ee9ab02fda2a19d6795",
+   "bytes": 8368,
+   "sec": 0.094,
    "loop": false
   },
   "boss_bgm": {
@@ -18,90 +277,6 @@
    "loop": true,
    "gain_db": 1.7
   },
-  "boss_death": {
-   "file": "res://assets/audio/sfx/boss_death.mp3",
-   "sha256": "00bbad392af988cf600011a552773f52d1d70f88557ffe18f836a0c0237b108e",
-   "bytes": 40585,
-   "sec": 2.534,
-   "loop": false
-  },
-  "boss_phase": {
-   "file": "res://assets/audio/sfx/boss_phase.mp3",
-   "sha256": "99acfac366521db640f8ff791e2d797bb753c6d622a1f945a566076ba61941d8",
-   "bytes": 33061,
-   "sec": 2.064,
-   "loop": false
-  },
-  "boss_slam": {
-   "file": "res://assets/audio/sfx/boss_slam.mp3",
-   "sha256": "88ef6e8f629528c67726b426ef5d44bb45d341a6bac7500b602d61a0c58a1a7b",
-   "bytes": 20105,
-   "sec": 1.254,
-   "loop": false
-  },
-  "boss_stun": {
-   "file": "res://assets/audio/sfx/boss_stun.mp3",
-   "sha256": "bf222539d8c4fbbfedddccbc5b4f8c8df3a98e464b522ec68dc1e463c0707ad4",
-   "bytes": 17179,
-   "sec": 1.071,
-   "loop": false
-  },
-  "boss_summon": {
-   "file": "res://assets/audio/sfx/boss_summon.mp3",
-   "sha256": "341676af988cd1be719c5ec6c3465abdf36286dc821e59f2ad85f4d6781ead25",
-   "bytes": 24702,
-   "sec": 1.541,
-   "loop": false
-  },
-  "boss_windup": {
-   "file": "res://assets/audio/sfx/boss_windup.mp3",
-   "sha256": "6f5ed0b71a78907792b18e5f56992c8e46bc1efee07e8b93d18703ec8784a409",
-   "bytes": 20105,
-   "sec": 1.254,
-   "loop": false
-  },
-  "coin": {
-   "file": "res://assets/audio/sfx/coin.mp3",
-   "sha256": "5ed90e60fa93730c371a7ecbcc059170f238044a4856958d671db49ac6f97f3d",
-   "bytes": 17179,
-   "sec": 1.071,
-   "loop": false
-  },
-  "defeat": {
-   "file": "res://assets/audio/sfx/defeat.mp3",
-   "sha256": "04e7d7830c816cc0c8b5e0d4b733bafe48cd946a4ea746ebd7e8bbc9cc7e41f2",
-   "bytes": 48944,
-   "sec": 3.056,
-   "loop": false
-  },
-  "evolve": {
-   "file": "res://assets/audio/sfx/evolve.mp3",
-   "sha256": "2306d96926bc8dae393d97478220dc9761e07ab94825189dd40d5e69207fd567",
-   "bytes": 29300,
-   "sec": 1.829,
-   "loop": false
-  },
-  "gacha_draw": {
-   "file": "res://assets/audio/sfx/gacha_draw.mp3",
-   "sha256": "832e19e2919f77a0514614cd4bc92d37a747ee21e9d1fe1a9c49dc5332384025",
-   "bytes": 33061,
-   "sec": 2.064,
-   "loop": false
-  },
-  "gacha_rare": {
-   "file": "res://assets/audio/sfx/gacha_rare.mp3",
-   "sha256": "c9fba6e5242915605e5f4c782cbba5373c9090064ff2e26e80922a39467df0ee",
-   "bytes": 40585,
-   "sec": 2.534,
-   "loop": false
-  },
-  "hit": {
-   "file": "res://assets/audio/sfx/hit.mp3",
-   "sha256": "7b2e0ff78138d40c2ce2f82e2eba6274723d49e92b3c92e25c4024c434cade63",
-   "bytes": 8820,
-   "sec": 0.549,
-   "loop": false
-  },
   "home_bgm": {
    "file": "res://assets/audio/music/home_bgm.res",
    "sha256": "e6ab5208a9069e09428bd31691e0dbc1eb9130a010538fd44cadfced8b2f3f41",
@@ -110,34 +285,6 @@
    "loop": true,
    "gain_db": 0.9
   },
-  "hurt": {
-   "file": "res://assets/audio/sfx/hurt.mp3",
-   "sha256": "2aa125a53cd861216d7eba4aec4e1436d9eaf03b2cfb15729075b35e587e9ecf",
-   "bytes": 10492,
-   "sec": 0.653,
-   "loop": false
-  },
-  "levelup_offer": {
-   "file": "res://assets/audio/sfx/levelup_offer.mp3",
-   "sha256": "daf4fd61aed8ab17cc05a717b6322e8b99626de5df9c46c365d0b0aa2b079ae3",
-   "bytes": 20105,
-   "sec": 1.254,
-   "loop": false
-  },
-  "levelup_pick": {
-   "file": "res://assets/audio/sfx/levelup_pick.mp3",
-   "sha256": "0b8af916a0308f551941c801924c73011e1beb37f329bf5bc88dffd06437e52d",
-   "bytes": 10492,
-   "sec": 0.653,
-   "loop": false
-  },
-  "shield_break": {
-   "file": "res://assets/audio/sfx/shield_break.mp3",
-   "sha256": "04657c396217ec08ea9e3879c38c7e1ef327032f46534bcbafc1d9fe97cec8fd",
-   "bytes": 13835,
-   "sec": 0.862,
-   "loop": false
-  },
   "stage_bgm": {
    "file": "res://assets/audio/music/stage_bgm.res",
    "sha256": "8f709dc05a7a4f374ebd76dd025021a811ef5237ab66d419f1e5b112e5e3a803",
@@ -145,27 +292,6 @@
    "sec": 41.148,
    "loop": true,
    "gain_db": -1.3
-  },
-  "ui_click": {
-   "file": "res://assets/audio/sfx/ui_click.mp3",
-   "sha256": "59bad05327345d9cf05fe168235dd19bdc212353d3a434700967fda22855b845",
-   "bytes": 8820,
-   "sec": 0.549,
-   "loop": false
-  },
-  "victory": {
-   "file": "res://assets/audio/sfx/victory.mp3",
-   "sha256": "e4144d66799a5e1b73812355379abb4f403a57028602375f52fe8140990bfe97",
-   "bytes": 48944,
-   "sec": 3.056,
-   "loop": false
-  },
-  "wave_start": {
-   "file": "res://assets/audio/sfx/wave_start.mp3",
-   "sha256": "e8103bbcd87d354dccf32cdad6aabfaf2025bec72118adca53d5df23fe46616d",
-   "bytes": 17179,
-   "sec": 1.071,
-   "loop": false
   }
  }
 }

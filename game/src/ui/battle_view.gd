@@ -17,6 +17,8 @@ extends Node2D
 # KES-C-38: recorded clips where there are any, UI cues (button click, choice pick, tavern
 # draw, result gold) and the looping battle track on its own player; the pause panel's
 # sound switch silences all of it.
+# KES-C-69: voices play on the Sfx bus and music on the Music bus, each with a hard limiter
+# (sfx.json buses); each cue takes its next variant clip and pitch step (sfx.voice).
 # KES-C-32: XP bar and run level under the top bar, the level-up panel (three cards), and
 # the upgrade effects: orbit blades, hawks, fire patches, meteor marks, frozen enemies,
 # bounce / pierce / blast / nova / chain strokes, crit numbers and pick banners.
@@ -105,6 +107,7 @@ var font: Font
 var sfx
 var sprites
 var voices: Array = []         # AudioStreamPlayer pool, round robin
+var buses := {}                # KES-C-69: {sfx, music} bus names (Sfx.setup_buses)
 var solo_voices := {}          # KES-C-65: cue -> its own player (sfx.json solo: one at a time, never stacked)
 var music_player: AudioStreamPlayer   # the current track, fading in
 var music_out: AudioStreamPlayer      # KES-C-49: the previous track, fading out
@@ -193,19 +196,23 @@ func _ready():
     trans_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     add_child(trans_layer)
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    buses = Sfx.setup_buses(sfx.cfg)     # KES-C-69: Sfx and Music buses with hard limiters
     for i in range(int(sfx.cfg.voices)):
         var v := AudioStreamPlayer.new()
         v.volume_db = float(sfx.cfg.volume_db)
+        v.bus = buses.sfx
         add_child(v)
         voices.append(v)
     for id in sfx.cfg.get("solo", []):
         var v := AudioStreamPlayer.new()
+        v.bus = buses.sfx
         add_child(v)
         solo_voices[id] = v
     music_player = AudioStreamPlayer.new()
     music_out = AudioStreamPlayer.new()
     for m in [music_player, music_out]:
         m.volume_db = float(sfx.cfg.get("music_volume_db", -14))
+        m.bus = buses.music
         add_child(m)
     for scene in sfx.cfg.get("music", {}):
         sfx.music(scene)        # KES-C-49: load every track now, not at the moment the scene changes
@@ -380,10 +387,12 @@ func _cue(ev: Array, extra: Array = [], delta := 0.0):
             v = voices[_voice]
             _voice = (_voice + 1) % voices.size()
         v.stop()
-        v.stream = sfx.stream(id)
-        # Recorded clips peak near full scale, the K03d tones near -8 dBFS: clip_volume_db evens them out.
-        v.volume_db = float(sfx.cfg.volume_db) + (float(sfx.cfg.get("clip_volume_db", 0)) if v.stream is AudioStreamMP3 else 0.0) \
-            + sfx.gain_db(id)
+        # KES-C-69: the cue's next variant and pitch step at the sfx volume, its clip gain (levelled WAVs: 0)
+        # and its cue_gain_db (KES-C-65).
+        var vo: Dictionary = sfx.voice(id)
+        v.stream = vo.stream
+        v.volume_db = vo.volume_db
+        v.pitch_scale = vo.pitch
         if audible:
             v.play()
 
@@ -1691,7 +1700,6 @@ func _layer_hud():
     var h: Dictionary = flow.hud()
     var L: Dictionary = flow.ui.layout
     _drag_guide(h.guide)
-    _countdown(int(h.countdown))
     _bar_band(BattleFlow.rect(L.top_bar), false)
     _bar_band(BattleFlow.rect(L.bottom_bar), true)
     # Wave progress: one segment per wave.
@@ -1724,10 +1732,8 @@ func _layer_hud():
         dstr(bar.position + Vector2(0, 19), flow.text("shield") % h.shield, HORIZONTAL_ALIGNMENT_RIGHT,
             bar.size.x - 8, 18, Color("e8f6ff"))
     var tr: Rect2 = BattleFlow.rect(L.timer)
-    var tcol := Color("ffc865") if h.time_left <= 15 else Color.WHITE
-    if int(h.countdown) > 0:
-        tcol = Color("ff4d3d") if _pulse() > 0.5 else Color("ffd0c8")
-    center_label(tr, h.timer, 40, tcol)
+    # KES-C-66: battle time counting up; white while the time star is in reach, dim after.
+    center_label(tr, h.timer, 40, Color.WHITE if h.star_ok else Color("8a93a3"))
     # Pause button: two bars.
     var pr: Rect2 = BattleFlow.rect(L.pause)
     if not (art.nine(self, "button", pr) and icon("icon_pause", pr.get_center())):
@@ -1770,7 +1776,7 @@ func _stick():
     draw_circle(m.knob, kr, Color(1, 1, 1, 0.28))
     draw_arc(m.knob, kr, 0, TAU, 40, Color(1, 1, 1, 0.75), 3, true)
 
-# KES-C-45: 0..1 once per second, for the countdown pulse and the guide hand.
+# KES-C-45: 0..1 once per second, for the guide hand.
 # 0..1 blink from real time, for panels shown while the battle clock stands still.
 func _ring() -> float:
     return 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * TAU)
@@ -1803,21 +1809,6 @@ func _drag_guide(g: Dictionary):
     draw_rect(r, Color(C_INK, 0.82))
     draw_rect(r, Color(col, 0.9), false, 3)
     center_label(r, str(g.text), 30, col)
-
-# KES-C-45: the last seconds big in the middle of the field, pulsing red.
-func _countdown(n: int):
-    if n <= 0:
-        return
-    var k := _pulse()
-    var red := Color(1.0, 0.3, 0.24)
-    # Red frame round the field, strongest on each new second.
-    var fr: Rect2 = flow.layout("field")
-    draw_rect(fr.grow(-6), Color(red, 0.5 + 0.45 * k), false, 12)
-    # The number: outlined, no box, so the enemies under it stay visible.
-    var r := Rect2(0, 170, 720, 150)
-    for d in [Vector2(-5, 0), Vector2(5, 0), Vector2(0, -5), Vector2(0, 5)]:
-        center_label(Rect2(r.position + d, r.size), str(n), 144, Color(C_INK, 0.9))
-    center_label(r, str(n), 144, red.lerp(Color.WHITE, 0.45 * k))
 
 # KES-C-37 top / bottom bar: the darkest palette colour with a wood rim (three art pixels)
 # and a dark line on the field side.
@@ -2113,7 +2104,7 @@ func _result_panel():
     var ix := inner.position.x
     var iw := inner.size.x
     art.nine(self, "banner", Rect2(x + 60, y + 18, r.size.x - 120, 96), Color.WHITE if win else Color(0.6, 0.6, 0.7))
-    # KES-C-45: a defeat's reason is the big headline ("时间到", "全队倒下"), "失败" moves to the line below.
+    # KES-C-45: a defeat's reason is the big headline ("全队倒下", "主动退出"), "失败" moves to the line below.
     center_label(Rect2(x, y + 20, r.size.x, 90), m.headline, 64, Color("ffd166") if win else Color("ff6b5e"))
     var sub: String = "%s · %s" % [m.stage_label, m.reason_text] if win else flow.text("defeat_line") % m.stage_label
     center_label(Rect2(ix, y + 110, iw, 40), sub, 26, Color("cfe3f5"))

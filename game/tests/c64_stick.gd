@@ -178,7 +178,7 @@ func test_not_on_buttons():
     # The result panel.
     f.sim.up.on = false
     LevelUp.flow(f)
-    f.sim._finish("defeat", "time")
+    f.sim._finish("defeat", "quit")   # KES-C-66: no "time" reason any more
     f.step()
     check(f.overlay == "result" or f.overlay == "falling", "the result opens")
     check(f.press(FAR, 0) == "blocked" and f.input.stick_model().is_empty(), "the result panel blocks the stick")

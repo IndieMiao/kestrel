@@ -14,7 +14,8 @@ Dry-run by default: no network, no credentials, provider_requests 0.
                                macOS afconvert, and GODOT_BIN): game/assets/audio/music/<cue>.res plus
                                art/source/elevenlabs/loops.json
   install [--check]            copy the accepted originals to game/assets/audio/ (importer "keep"), point music at
-                               its loop, and write game/data/audio_clips.json; --check only compares (offline)
+                               its loop, ship the layered WAVs of tools/sfx_mix.py (KES-C-69) in place of the
+                               originals they replace, and write game/data/audio_clips.json; --check only compares
   verify                       re-hash the cache and match each accepted original with its ledger entry (offline)
   report                       calls, takes, credits and USD per cue from the ledger (offline)
   apicheck                     fetch the public OpenAPI spec (no key, nothing generated) and confirm every
@@ -54,6 +55,8 @@ WORK = ROOT / 'art/work/elevenlabs'
 GAME_AUDIO = ROOT / 'game/assets/audio'
 CLIPS_JSON = ROOT / 'game/data/audio_clips.json'
 LOOP_GD = ROOT / 'tools/music_loop.gd'
+MIXES_JSON = ROOT / 'art/source/sfx_mix/mixes.json'
+MIX_PROFILE = ROOT / 'art/sfx_mix.json'
 SFX_PATH = '/v1/sound-generation'
 MUSIC_PATH = '/v1/music'
 SUB_PATH = '/v1/user/subscription'
@@ -96,7 +99,8 @@ def jobs(p, only='all'):
     """One job per cue: kind sfx (sound generation) or music, with its request body and query."""
     out = []
     for cid, c in p['cues'].items():
-        body = {'text': f"{c['text']}; {p['style']}", 'duration_seconds': float(c['sec']),
+        style = p.get('layer_style', p['style']) if c.get('layer') else p['style']     # KES-C-69 layers
+        body = {'text': f"{c['text']}; {style}", 'duration_seconds': float(c['sec']),
                 'prompt_influence': float(c.get('prompt_influence', p['prompt_influence'])),
                 'model_id': p['sfx_model'], 'loop': bool(c.get('loop', False))}
         out.append({'cue': cid, 'kind': 'sfx', 'path': SFX_PATH, 'sec': float(c['sec']), 'loop': body['loop'],
@@ -541,16 +545,18 @@ def run_live(p, only='all', takes=None, key=None, transport=urllib_transport, sl
     return summary
 
 
-LICENSE_TEXT = '''# ElevenLabs 音效与音乐原件 · 授权说明（KES-C-38、KES-C-49）
+LICENSE_TEXT = '''# ElevenLabs 音效与音乐原件 · 授权说明（KES-C-38、KES-C-49、KES-C-69）
 
 - 来源：本目录的 .mp3 由 tools/elevenlabs.py 调用 ElevenLabs 接口生成（音效 {sfx_path}，模型 {sfx_model}；
   音乐 {music_path}，模型 {music_model}）。每个文件的提示词、模型、请求与输出哈希、花费见 ledger.json，哈希见 hashes.json。
-- 账号：项目所有者本人开通的 ElevenLabs 账号（拍板 KES-Q-34；KES-C-49 一轮按 KES-Q-59），首次生成时套餐 {tier}，记录于 {date}。
+- 账号：项目所有者本人开通的 ElevenLabs 账号（拍板 KES-Q-34；KES-C-49 一轮按 KES-Q-59；KES-C-69 一轮按 KES-Q-92），首次生成时套餐 {tier}，记录于 {date}。
 - 授权依据：ElevenLabs 服务条款规定付费套餐的生成内容可以商用；免费套餐只可非商用并须署名。本项目要求使用付费套餐
   （KES-C-38 H-15）。条款原文未存档于仓库，以 ElevenLabs 当时的条款为准；如套餐降为免费，这些原件不得用于对外发布的版本。
 - 未使用第三方游戏的原始音频，也没有上传任何私有素材作为输入；提示词只描述声音。
 - 游戏内用的是 game/assets/audio/ 下的逐字节副本（tools/elevenlabs.py install），不依赖重新生成。音乐另用
   tools/elevenlabs.py loop 从原件剪出可无缝循环的一段（loops.json 记来源哈希、剪切点与产物哈希），属于对原件的剪辑。
+  KES-C-69 起音效改由 tools/sfx_mix.py 把原件（标 layer 的打击层和原有音效）与程序合成的 8-bit 层混成 WAV、统一响度后放进
+  游戏（art/source/sfx_mix/mixes.json 记来源哈希与产物哈希），也属于对原件的剪辑。
 '''
 
 
@@ -895,18 +901,36 @@ def make_loops(p, only='all', cache=CACHE, work=WORK, game_audio=GAME_AUDIO, dec
 
 
 # ---------------------------------------------------------------- install into the game
-def install(p, check=False, cache=CACHE, game_audio=GAME_AUDIO, clips_json=CLIPS_JSON):
+def load_mixes(mixes_json=MIXES_JSON, mix_profile=None):
+    """KES-C-69 layered WAVs from tools/sfx_mix.py (mixes.json rows) and the originals they retire."""
+    rows = json.loads(Path(mixes_json).read_text(encoding='utf-8')).get('cues', {}) if Path(mixes_json).is_file() else {}
+    prof = json.loads(Path(mix_profile).read_text(encoding='utf-8')) if mix_profile and Path(mix_profile).is_file() else {}
+    return rows, set(prof.get('retired', []))
+
+
+def install(p, check=False, cache=CACHE, game_audio=GAME_AUDIO, clips_json=CLIPS_JSON, mixes_json=None, mix_profile=None):
     """Sound effects ship as byte copies of their originals; music ships as its loop (loops.json) when it has one.
-    Retired cues (profile retired) stay in art/source but are not installed."""
+    Retired cues (profile retired) stay in art/source but are not installed. KES-C-69: a sound effect with a layered
+    WAV (art/source/sfx_mix/mixes.json) ships that WAV instead of its original, and originals the mix profile retires
+    (art/sfx_mix.json retired) are not installed; the originals stay in art/source as layer sources."""
     cache, game_audio = Path(cache), Path(game_audio)
     music = set(p.get('music', {}))
     retired = set(p.get('retired', {}))
     loops = load_loops(cache)
     clips = {}
     problems = []
+    if mixes_json is None and Path(cache) == CACHE:      # the repository's own cache: its mixes too
+        mixes_json, mix_profile = MIXES_JSON, MIX_PROFILE
+    mixes, mix_retired = load_mixes(mixes_json, mix_profile) if mixes_json else ({}, set())
+    for cue, m in sorted(mixes.items()):
+        f = game_audio / m['file'].removeprefix('res://assets/audio/')
+        clips[cue] = {'file': m['file'], 'sha256': m['sha256'], 'bytes': m['bytes'], 'sec': m['sec'], 'loop': False}
+        if not f.is_file() or sha(f.read_bytes()) != m['sha256']:
+            problems.append(f'{f.name} missing or differs from mixes.json; run tools/sfx_mix.py build')
     for f in sorted(cache.glob('*.mp3')):
-        if f.stem in retired:
-            continue
+        if f.stem in retired or (f.stem not in music and (f.stem in mixes or f.stem in mix_retired
+                                                          or p['cues'].get(f.stem, {}).get('layer'))):
+            continue        # KES-C-69: layers and mixed cues ship as the WAVs above
         data = f.read_bytes()
         info = mp3_info(data)
         sub = 'music' if f.stem in music else 'sfx'
@@ -935,10 +959,11 @@ def install(p, check=False, cache=CACHE, game_audio=GAME_AUDIO, clips_json=CLIPS
             dst.write_bytes(data)
             imp.write_text('[remap]\n\nimporter="keep"\n')
     doc = {'schema': 1, 'provider': 'elevenlabs', 'note': 'Written by tools/elevenlabs.py install from art/source/elevenlabs '
-           '(KES-C-38; music loops KES-C-49). Cues not listed fall back to the synthesized tones in sfx.json.',
+           '(KES-C-38; music loops KES-C-49) and the layered WAVs of tools/sfx_mix.py (KES-C-69). Cues not listed fall '
+           'back to the synthesized tones in sfx.json.',
            'clips': clips}
     shipped = {c['file'].removeprefix('res://assets/audio/') for c in clips.values()}
-    extra = [f for f in (list(game_audio.glob('*/*.mp3')) + list(game_audio.glob('*/*.res')) if game_audio.is_dir() else [])
+    extra = [f for f in ([g for ext in ('mp3', 'res', 'wav') for g in game_audio.glob(f'*/*.{ext}')] if game_audio.is_dir() else [])
              if f'{f.parent.name}/{f.name}' not in shipped]
     if check:
         have = json.loads(Path(clips_json).read_text(encoding='utf-8')) if Path(clips_json).is_file() else None

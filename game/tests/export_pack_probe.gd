@@ -116,7 +116,8 @@ func probe_pixel_art():
     print("EXPORT_PACK pixel_art files=", n)
 
 # KES-C-38: every recorded clip listed in the pack's data/audio_clips.json is in the pack with
-# the recorded hash and decodes as MP3; KES-C-49 music loops (.res) load as looping AudioStreamWAV.
+# the recorded hash and decodes as MP3; KES-C-49 music loops (.res) load as looping AudioStreamWAV;
+# KES-C-69 layered sound effects (.wav) load as AudioStreamWAV.
 func probe_audio():
     var doc = JSON.parse_string(FileAccess.get_file_as_string("res://data/audio_clips.json"))
     check(doc is Dictionary and doc.get("clips") is Dictionary, "pack has data/audio_clips.json")
@@ -129,6 +130,10 @@ func probe_audio():
         if f.get_extension() == "res":
             var w = ResourceLoader.load(f, "AudioStreamWAV") if FileAccess.file_exists(f) else null
             check(w is AudioStreamWAV and w.get_length() > 0.0 and w.loop_mode == AudioStreamWAV.LOOP_FORWARD, "loop %s loads" % f)
+            continue
+        if f.get_extension() == "wav":     # KES-C-69 layered sound effects (importer "keep")
+            var w = AudioStreamWAV.load_from_buffer(FileAccess.get_file_as_bytes(f)) if FileAccess.file_exists(f) else null
+            check(w is AudioStreamWAV and w.get_length() > 0.0, "clip %s loads as WAV" % f)
             continue
         var m := AudioStreamMP3.new()
         if FileAccess.file_exists(f):

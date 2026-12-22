@@ -5,7 +5,7 @@ extends RefCounted
 #
 # Item: {kind, t0, dur, pos (ground), ...}. kinds: number, ray, slash, spark, chain,
 # shield, blast, coin, text, team_hit. K05b adds texts for a broken
-# rivet and the boss stun. KES-C-31 adds lash (a boss sweep line landing), flash (whole
+# rivet and the boss stun (KES-C-66: and each boss haste step). KES-C-31 adds lash (a boss sweep line landing), flash (whole
 # screen: barrage, phase change, boss death) and puff (an enemy scattering at the boss death;
 # KES-C-67 also a rock rising or crumbling).
 # KES-C-32 upgrades: up_<fx> items (bounce, pierce, blast, nova, chain, meteor, pulse,
@@ -124,6 +124,10 @@ func consume(sim, events: Array):
                 if e.type == "boss_barrage":
                     items.append({"kind": "flash", "t0": t, "dur": ticks(fx.boss_flash_sec), "pos": Vector2.ZERO,
                         "color": "ff3b2e"})
+            "boss_haste":
+                # KES-C-66: one more haste step (shorter rest between the boss's skills).
+                items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec) * 2, "pos": e.pos + Vector2(0, -120),
+                    "text": "加快", "color": "ff9a4d"})
             "boss_phase":
                 items.append({"kind": "flash", "t0": t, "dur": ticks(fx.boss_flash_sec) * 2, "pos": Vector2.ZERO,
                     "color": "ff5a2e"})

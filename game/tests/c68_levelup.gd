@@ -10,7 +10,9 @@ extends SceneTree
 #      with the grown reference profile) with the old numbers (OLD_XP, no first_sec) and the
 #      current upgrades.json. Prints C68_ROW lines for the before / after table in
 #      docs/plans/C-68.md; every stage levels up fewer times, the first offer opens at or
-#      after first_sec, and the runs still clear the stages.
+#      after first_sec, and the runs still clear the stages. KES-C-66 took the time limits
+#      out, so runs play to their end; wins inside C-66's judging window (the old limits) are
+#      printed too.
 # Scripted fingers do not stand for a real hand.
 #   godot --headless --path game --script res://tests/c68_levelup.gd
 const BattleSim = preload("res://src/battle/battle_sim.gd")
@@ -22,8 +24,6 @@ const STAGES := ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"]
 const SEEDS := [1, 2, 3, 4, 5, 6]
 # The numbers before KES-C-68 (KES-C-32): 2, 3, 4 ... XP per level, capped at 12, no wait.
 const OLD_XP := {"base": 2, "step": 1, "cap": 12}
-# 1-4 got 5 more seconds with this card (80 -> 85 s) so the active hand still clears it.
-const OLD_LIMITS := {"pine_04": 80}
 var failures := 0
 var data: Dictionary
 var old_data: Dictionary
@@ -44,9 +44,6 @@ func run():
         ox[k] = OLD_XP[k]
     ox.erase("first_sec")
     ox.erase("first_bank")
-    for st in old_data.battle.stages:
-        if OLD_LIMITS.has(str(st.id)):
-            st["limit"] = OLD_LIMITS[str(st.id)]
     test_config()
     test_first_kill()
     test_gate()
@@ -70,8 +67,6 @@ func test_config():
         check(Upgrades.need(s, l) >= Upgrades.need(o, l), "Lv %d needs at least the old XP" % l)
     check(Upgrades.first_ticks(s) == s.ticks(float(x.first_sec)), "wait in battle ticks")
     check(Upgrades.first_ticks(o) == 0, "old numbers: no wait")
-    check(int(Content.find_stage(data.battle, "pine_04").limit) == 85 and int(Content.find_stage(old_data.battle, "pine_04").limit) == 80,
-        "1-4: 85 s now, 80 s in the old numbers")
 
 func kill(s, unit := ""):
     for m in s.mobs:
@@ -162,7 +157,9 @@ func wins(rows: Array) -> int:
 func runs(stage: String, style: String, content: Dictionary, grown: bool) -> Array:
     var out: Array = []
     for sd in SEEDS:
-        var o := {"style": style, "seed": sd, "content": content}
+        # KES-C-66: no time limit in the game; a run plays to its end (cap_sec 0, up to the
+        # helper's MAX_TICKS). in_window below still counts wins inside C-66's judging window.
+        var o := {"style": style, "seed": sd, "content": content, "cap_sec": 0}
         if grown:
             var lo: Dictionary = Progression.loadout(grown_body(), data)
             lo["team"] = Play.stage_team(stage)
@@ -173,7 +170,10 @@ func runs(stage: String, style: String, content: Dictionary, grown: bool) -> Arr
 func summary(rows: Array) -> Dictionary:
     var ups: Array = rows.filter(func(r): return r.first_up_tick >= 0)
     var won: Array = rows.filter(func(r): return r.outcome == "victory")
-    return {"wins": wins(rows), "n": rows.size(), "levels": avg(rows.map(func(r): return {"x": int(r.level) - 1}), "x"),
+    var stage: String = str(rows[0].stage)
+    var window := float(Play.JUDGE_SEC.get(stage, 0))
+    return {"wins": wins(rows), "n": rows.size(), "window": window,
+        "in_window": won.filter(func(r): return window <= 0 or float(r.time) <= window).size(), "levels": avg(rows.map(func(r): return {"x": int(r.level) - 1}), "x"),
         "max_levels": rows.map(func(r): return int(r.level) - 1).max(),
         "first": avg(ups.map(func(r): return {"x": float(r.first_up_tick) / 60.0}), "x"),
         "first_min": ups.map(func(r): return float(r.first_up_tick) / 60.0).min() if not ups.is_empty() else -1.0,
@@ -181,8 +181,8 @@ func summary(rows: Array) -> Dictionary:
         "time": avg(won, "time"), "hp": 100.0 * avg(won.map(func(r): return {"x": float(r.hp) / float(r.max_hp)}), "x")}
 
 func line(tag: String, stage: String, style: String, m: Dictionary) -> String:
-    return "C68_ROW %s %s %s wins=%d/%d levelups=%.1f max=%d first_up=%.1fs (min %.1fs) kills_at_first=%.1f win_time=%.1fs win_hp=%.0f%%" % [
-        stage, style, tag, m.wins, m.n, m.levels, m.max_levels, m.first, m.first_min, m.first_kills, m.time, m.hp]
+    return "C68_ROW %s %s %s wins=%d/%d in_%.0fs=%d levelups=%.1f max=%d first_up=%.1fs (min %.1fs) kills_at_first=%.1f win_time=%.1fs win_hp=%.0f%%" % [
+        stage, style, tag, m.wins, m.n, m.window, m.in_window, m.levels, m.max_levels, m.first, m.first_min, m.first_kills, m.time, m.hp]
 
 func test_before_after():
     var gate_s := float(xp_cfg().first_sec)
