@@ -70,7 +70,6 @@ func start(stage_id: String, low: bool):
     var s = f.sim
     s.up.on = false
     s.goal_cfg.kills = 1000000
-    s.limit_ticks = 1000000
     for h in s.heroes:
         h.max_hp = 1000000
         h.hp = 1000000

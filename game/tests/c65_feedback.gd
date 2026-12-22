@@ -60,7 +60,6 @@ func battle(view, stage: String):
     var s = f.sim
     s.up.xp = -1000000000
     s.goal_cfg.kills = 1000000
-    s.limit_ticks = 1000000
     for h in s.heroes:
         h.max_hp = 1000000
         h.hp = 1000000

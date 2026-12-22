@@ -62,7 +62,6 @@ func run():
     if bare:
         f.new_run("", {})
         f.sim.goal_cfg.kills = 1000000
-        f.sim.limit_ticks = 1000000
         f.sim.max_hp = 1000000
         f.sim.team_hp = 1000000
         f.sim.up.on = false
@@ -75,7 +74,6 @@ func run():
     for uid in s.bcfg.units:      # tougher enemies so the screen stays full under every upgrade
         s.bcfg.units[uid].hp = float(s.bcfg.units[uid].hp) * HP_MULT
     s.goal_cfg.kills = 1000000
-    s.limit_ticks = 1000000
     s.up.xp = -1000000000
     s.max_hp = 1000000
     s.team_hp = s.max_hp

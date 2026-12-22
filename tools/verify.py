@@ -104,10 +104,11 @@ class Validation(unittest.TestCase):
         p=read('progression')
         self.assertEqual((len(b['stages']),len(p['gear']),len(p['talents'])),(5,7,24))
         # KES-C-30 field stages: static enemies kept at a density, kill or boss goal; KES-C-39
-        # five stages; KES-C-45 slower pace: limits 60/65/110/80/125 s (were 45/50/90/65/100);
-        # KES-C-47: 1-2 is played by Bruno alone, 70 s for 40 kills.
-        self.assertEqual([(x['id'],x['limit']) for x in b['stages']],
-            [('pine_01',60),('pine_02',70),('pine_03',110),('pine_04',80),('pine_05',125)])
+        # five stages. KES-C-66: no stage has a time limit any more (a run never ends on time);
+        # the time star stays as a bonus target.
+        self.assertEqual([x['id'] for x in b['stages']],['pine_01','pine_02','pine_03','pine_04','pine_05'])
+        self.assertTrue(all('limit' not in x for x in b['stages']),'no stage time limit')
+        self.assertEqual([x['star_time'] for x in b['stages']],[35,45,85,58,100])
         # KES-C-59: one HP bar per hero (no shared pool), every selectable hero has one; revive
         # (rally point next to a downed hero) with its time, HP ratio, count and radius.
         self.assertNotIn('team_hp',b); self.assertNotIn('team_hp_by_heroes',b)
@@ -140,7 +141,7 @@ class Validation(unittest.TestCase):
                 self.assertEqual(goal['boss'],fd['boss']['unit'])
                 self.assertIn(fd['boss']['unit'],b['units'])
                 self.assertTrue(fd['boss']['hp']>0 and len(fd['boss']['pos'])==2)
-            self.assertTrue(0<stage['star_time']<stage['limit'])
+            self.assertTrue(0<stage['star_time']<=300)
         self.assertEqual([list(x['goal'].items())[0] for x in b['stages']],
             [('kills',30),('kills',40),('boss','ogre'),('kills',55),('boss','ogre')])   # KES-C-47: 1-2 40 kills
         # KES-C-39: later stages pay at least as much for a win (win gold and XP).
@@ -253,6 +254,10 @@ class Validation(unittest.TestCase):
         for kit_id in used_kits:
             kit=kits[kit_id]
             self.assertTrue(kit['reach']>0 and kit['roar_sec']>0 and kit['banner_sec']>0 and kit['death_sec']>0)
+            # KES-C-66 haste: the longer the fight, the shorter the rest between skills, with a floor.
+            hs=kit['haste']
+            self.assertEqual(set(hs),{'start_sec','every_sec','step','floor'})
+            self.assertTrue(hs['start_sec']>=0 and hs['every_sec']>0 and 0<hs['step']<1 and 0.2<=hs['floor']<1,kit_id+' haste')
             ph=kit['phases']
             self.assertGreaterEqual(len(ph),2)
             self.assertNotIn('below',ph[0])
@@ -397,7 +402,7 @@ class Validation(unittest.TestCase):
         # K05b stage stars: clear, nobody down (KES-C-59, was HP ratio left), battle time.
         st=p['stage_stars']
         self.assertEqual(set(st),{'time_sec'})
-        self.assertTrue(all(0<x.get('star_time',st['time_sec'])<=x['limit'] for x in b['stages']))
+        self.assertTrue(all(0<x.get('star_time',st['time_sec'])<=300 for x in b['stages']))
         self.assertTrue(p['damage_per_level']>=0)
     def test_team(self):
         tm=read('team')
@@ -485,8 +490,9 @@ class Validation(unittest.TestCase):
         ui=read('ui')
         g=ui['drag_guide']
         self.assertIn(g['stage'],ui['stage_order'])
-        self.assertTrue(g['drag_px']>0 and g['idle_sec']>0 and g['reach']>0 and 0<ui['countdown_sec']<=15)
-        for k in ('guide_drag','confirm_win','headline_time','headline_hp','headline_quit','defeat_line'):
+        self.assertTrue(g['drag_px']>0 and g['idle_sec']>0 and g['reach']>0 ); self.assertNotIn('countdown_sec',ui)
+        self.assertNotIn('headline_time',ui['text']); self.assertNotIn('reason_time',ui['text']); self.assertNotIn('time',ui['hints'])
+        for k in ('guide_drag','confirm_win','headline_hp','headline_quit','defeat_line'):
             self.assertTrue(ui['text'][k],k)
     def test_ui(self):
         u=read('ui')
@@ -572,7 +578,7 @@ class Validation(unittest.TestCase):
             self.assertTrue(t[k],k)
         for k in b['wave_choice']['options']:
             self.assertTrue(t[k] and t[k+'_desc'],k)
-        for k in ('hp','time','quit','clear'):
+        for k in ('hp','quit','clear'):   # KES-C-66: no 'time' reason
             self.assertTrue(t['reason_'+k],k)
         for k in ('duplicate','lead_missing','unavailable','unknown','too_many'):
             self.assertTrue(t['team_err_'+k],k)
