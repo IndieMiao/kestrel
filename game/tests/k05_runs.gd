@@ -64,7 +64,19 @@ func _initialize():
     check(rate.still == 0.0, "standing still never clears 1-2")
     check(sum.call("flank", "volley_dodged") > sum.call("flank", "volley_hits"), "flanking dodges most volleys")
     check(sum.call("retreat", "volley_dodged") > sum.call("retreat", "volley_hits"), "retreating dodges most volleys")
-    check(sum.call("flank", "back_hits") > sum.call("retreat", "back_hits"), "flanking lands more back attacks than retreating")
+    # KES-C-68: where the squad stands decides back attacks, so compare them without in-run
+    # upgrades (the picks reshuffle every run's path and length; with only a few level-ups
+    # the two styles' totals above came out level).
+    var bare := func(style: String) -> int:
+        var total := 0
+        for delay in DELAYS:
+            for gear in GEARS:
+                total += int(play(style, delay, "none", gear, false).back_hits)
+        return total
+    var bf: int = bare.call("flank")
+    var br: int = bare.call("retreat")
+    print("K05_BACK no upgrades flank=%d retreat=%d" % [bf, br])
+    check(bf > br, "flanking lands more back attacks than retreating (no upgrades: %d vs %d)" % [bf, br])
     check(sum.call("flank", "interrupts") > 0, "flanking breaks at least one charged volley")
     # Same build and input -> same result.
     var again := play("flank", 9, "defense", [], false)
@@ -74,13 +86,13 @@ func _initialize():
     quit(1 if failures else 0)
 
 func play(style: String, delay: int, choice: String, gear: Array, report := true) -> Dictionary:
-    var s = BattleSim.new({}, STAGE, {"gear": gear})
+    var s = BattleSim.new({}, STAGE, {"gear": gear, "upgrades": choice != "none"})
     var stats := {"dodged": 0, "hits": 0, "taken": 0, "volleys": 0, "volley_hits": 0, "volley_dodged": 0,
         "archer_taken": 0, "back_hits": 0, "interrupts": 0, "barrel": 0, "breaks": 0, "calls": 0}
     var volley_ids := {}
     var queue: Array = []
     while s.outcome == "" and s.tick_count < MAX_TICKS:
-        LevelUp.sim(s, LevelUp.BUILDS[choice])
+        LevelUp.sim(s, LevelUp.BUILDS.get(choice, []))
         if style != "still":
             if s.can_call_next_wave():
                 # The button press is a decision too, but it does not steer; take it at once.
@@ -112,7 +124,9 @@ func play(style: String, delay: int, choice: String, gear: Array, report := true
                     if volley_ids.has(e.attack_id):
                         stats.volley_hits += 1
                 "damage":
-                    if e.get("back", false):
+                    # Hero hits only: in-run upgrade hits (source up:<id>, KES-C-32) come from
+                    # the picks, not from where the squad stands (KES-C-68).
+                    if e.get("back", false) and not str(e.get("source_id", "")).begins_with("up:"):
                         stats.back_hits += 1
                 "interrupt": stats.interrupts += 1
                 "barrel_lit": stats.barrel += 1

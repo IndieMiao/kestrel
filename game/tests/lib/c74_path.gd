@@ -60,7 +60,7 @@ static func _run(st: Dictionary, data: Dictionary, cfg: Dictionary, stage: Strin
     opts["team"] = st.b.team
     opts["first_clear"] = not Profile.first_done(st.b, stage)
     var r: Dictionary = Play.play(stage, {"style": "active", "seed": st.n, "seen": SEEN, "opts": opts,
-        "cap_sec": CAP_SEC, "data": data})
+        "cap_sec": CAP_SEC, "content": data})
     if r.outcome == "":
         r.outcome = "defeat"     # quit by the player: kill and milestone coins only
     var info: Dictionary = Content.find_stage(data.battle, stage)
