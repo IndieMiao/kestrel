@@ -84,5 +84,6 @@ M2 使用 user:// 下版本化本地存档。示例为目标结构，字段可�
 ### 构建与测试环境
 
 - Windows Worker 跑 Python 数据测试、Godot 无窗口回归和 Android 调试导出。优先先跑本地脚本，仓库接入后再配置 CI。自托管机器只执行可信分支任务，签名与生成密钥不得进入普通测试任务。
+- Godot 无窗口回归按目录自动发现（KES-C-81，tools/engine_tests.py）：game/tests 顶层的 .gd 只要 extends SceneTree 并打印唯一的“<标记> failures=”，tools/check.py 与远程检查 test 步都会跑，新增测试只加文件；截图、写档子进程、报告等工具按文件名后缀或文件内 `# engine-tests: skip <原因>` 排除。做法见 docs/plans/C-81.md。
 - Mac mini 用于 iOS 导出、Xcode 签名与真机回归。锁定 Godot 编辑器和匹配模板，安装目标平台构建工具后添加导出预设；包内无 APK、证书或已配置商店账号。
 - 构建记录提交、引擎、资源清单、配置版本、设备、日志和产物位置。先做开发包，确认数据导入、断网启动、暂停恢复和屏幕适配。发布构建检查移除开发发券、调试面板、测试端点和未授权内容。
