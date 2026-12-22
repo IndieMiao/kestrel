@@ -960,6 +960,16 @@ class Validation(unittest.TestCase):
         self.assertTrue(set(s['cooldown_sec'])<=set(s['trauma']))
         f=m['flash']
         self.assertTrue(f['white_mod']>f['bright_mod']>1 and 0<f['white_sec']<=ui['fx']['hit_flash_sec'] and len(f['team_mod'])==3)
+        # KES-C-65: the hero hit flashes white, then red, and jolts a little (whole art pixels).
+        hh=m['hero_hit']
+        self.assertTrue(0<hh['white_sec']<hh['tint_sec']<=0.5)
+        self.assertTrue(isinstance(hh['jolt_art_px'],int) and 1<=hh['jolt_art_px']<=3 and 0<hh['jolt_sec']<=0.3 and 0<hh['jolt_hz']<=60)
+        self.assertIn('hero_hit',m['particles']['burst'])
+        # KES-C-65 warnings: a light wash (units inside stay visible), no hatching, a countdown front.
+        w=ui['warn']
+        self.assertTrue(0<w['area_alpha']<=0.2 and 0<w['fill_alpha']<=0.3,'warning washes stay light')
+        self.assertTrue(0<w['front_width']<=6 and 0<w['final_sec']<=0.5 and 3<w['final_width']<=8)
+        self.assertNotIn('stripe_spacing',ui['fx'])
         self.assertTrue(set(m['kill']['big'])<=set(b['units']))
         p=m['particles']
         self.assertTrue(0<p['busy']<=p['max'] and 0<m['numbers']['busy']<=64)
@@ -995,6 +1005,30 @@ class Validation(unittest.TestCase):
         self.assertTrue(n['outline_px']%a['scale']==0 and 0<n['fade_from']<1 and n['hop_sec']+n['rebound_sec']<ui['fx']['number_sec'])
         for c in n['colors'].values():
             self.assertIn(c.lower(),pal)
+    def test_transitions(self):
+        # KES-C-70 pixel screen transitions: data/transitions.json (view only). One kind per
+        # change of screen, each its own pattern; short (no phase drags, presses are dropped
+        # only during cover + hold); low effects mode shortens or turns them off; whole art
+        # pixels; kestrel32 colours.
+        m=read('transitions'); a=read('pixel_art')
+        self.assertEqual(m['schema'],1)
+        pal={c.lstrip('#').lower() for c in json.loads((base/'art'/'pixelart.json').read_text(encoding='utf-8'))['palette']['colors']}
+        self.assertIsInstance(m['on'],bool)
+        self.assertTrue(0<=m['low_fx_scale']<1,'low effects mode shortens (or with 0 turns off) every transition')
+        self.assertTrue(isinstance(m['cell'],int) and m['cell']%a['scale']==0 and 24<=m['cell']<=96,'blocks are whole art pixels')
+        self.assertTrue(0<m['spread']<=1)
+        self.assertIn(m['ink'].lower(),pal)
+        k=m['kinds']
+        self.assertEqual(set(k),{'battle_in','stage_start','result_in','home_in'})
+        self.assertEqual(len({v['pattern'] for v in k.values()}),len(k),'each transition has its own pattern')
+        for name,v in k.items():
+            self.assertIn(v['pattern'],['diamond','dither','stairs','rain'],name)
+            self.assertIn(v['edge'].lower(),pal,name)
+            self.assertTrue(0<v.get('spread',m['spread'])<=1,name)
+            for ph in ['cover_sec','hold_sec','reveal_sec']:
+                self.assertTrue(0<v[ph]<=0.3,'%s %s is short'%(name,ph))
+            self.assertLessEqual(v['cover_sec']+v['hold_sec'],0.3,'%s drops presses at most 0.3 s'%name)
+            self.assertLessEqual(v['cover_sec']+v['hold_sec']+v['reveal_sec'],0.5,'%s is over within half a second'%name)
     def test_upgrades(self):
         # KES-C-32 in-run upgrades: pool size, levels, evolved forms, texts, offer and panel layout.
         import re
@@ -1065,6 +1099,12 @@ class Validation(unittest.TestCase):
         s=read('sfx')
         self.assertTrue(8000<=s['mix_rate']<=48000 and 1<=s['voices']<=12,'docs/05: at most 12 voices')
         self.assertTrue(0<s['attack_sec']<0.05 and 0<s['hit_merge_sec']<=0.08 and s['volume_db']<=0)
+        # KES-C-65: heroes hit together play one hurt, on its own player, a little louder than the clips.
+        self.assertTrue(all(0<v<=0.3 for v in s['merge_sec'].values()))
+        self.assertIn('hurt',s['merge_sec']); self.assertIn('hurt',s['solo'])
+        self.assertTrue(set(s['solo'])<=set(s['events'].values()))
+        self.assertTrue(all(-6<=v<=6 for v in s['cue_gain_db'].values()))
+        self.assertLessEqual(s['volume_db']+s['clip_volume_db']+max(s['cue_gain_db'].values()),-6,'a solo clip near full scale still peaks under -6 dBFS')
         self.assertEqual(set(s['results']),{'victory','defeat'})
         # K03d tones stay as the fallback of the six original cues.
         self.assertEqual(set(s['sounds']),{'hit','hurt','shield_break','wave_start','victory','defeat'})
