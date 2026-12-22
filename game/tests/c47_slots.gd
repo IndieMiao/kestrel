@@ -345,7 +345,8 @@ func test_view():
     for key in ["left", "right"]:
         var r := BattleFlow.rect(f.ui.layout.prepare_slots[key])
         var got := items_in(view, r)
-        var text: Array = got.filter(func(b): return b.kind == "text" and str(b.s).begins_with("通关"))
+        var want: String = "1-2" if key == "left" else "1-4"     # KES-C-79: the lock and the stage code
+        var text: Array = got.filter(func(b): return b.kind == "text" and str(b.s) == want)
         var lock: Array = got.filter(func(b): return b.kind == "icon" and b.name == "icon_lock")
         check(text.size() == 1 and r.grow(-4).encloses(text[0].rect), "prepare: %s slot lock text inside its card (%s)" % [key, text])
         check(lock.size() == 1 and r.encloses(lock[0].rect), "prepare: %s slot padlock inside its card" % key)

@@ -955,7 +955,9 @@ func test_probe():
         var texts: Array = items.filter(func(b): return b.kind == "text").map(func(b): return b.s)
         var m: Dictionary = f.tree_model()
         # KES-C-79: free points in the header chip, 重置 the header's side button.
-        for s in [m.points_line, str(m.free), m.detail.name, m.detail.button, f.text("reset")] + m.wings.map(func(w): return w.text):
+        # KES-C-79: an acting button reads "点亮" + the talent point icon + the price.
+        var btn: String = str(m.detail.button).split(" ")[0] if m.detail.look == "go" else str(m.detail.button)
+        for s in [m.points_line, str(m.free), m.detail.name, btn, f.text("reset")] + m.wings.map(func(w): return w.text):
             check(texts.has(s), "tree %s: '%s' drawn" % [c[0], s])
         check(m.nodes.all(func(n): return texts.has(n.name)), "tree %s: every cell named" % c[0])
         check(texts.count("二选一") == 3, "tree %s: three pair tags" % c[0])

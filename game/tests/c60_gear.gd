@@ -296,9 +296,13 @@ func test_hero_page():
     m = f.hero_model()
     check(m.cards[2].state == "others" and m.cards[2].line == "布鲁诺穿着", "重甲 card: Bruno wears it")
     # KES-C-79: a bag cell picks the template; the detail area's button does its one action.
-    check(f.press(center(L.hero_bag[2]), 0) == "focus" and f.hero_model().act.kind == "equip"
-        and f.press(center(L.hero_act), 0) == "equip" and f.grow_notice == "尼克装上了重甲·白（从布鲁诺身上取下），下一局生效"
-        and f.hero_slots("bruno")[1].name == "空", "穿上: Nick takes 重甲 from Bruno (%s)" % f.grow_notice)
+    # No free 重甲 (Bruno wears the only one): the action is 锻造 when it can be forged (KES-C-79
+    # review V-263), otherwise 穿上 takes it off Bruno; the flow call takes it off him either way.
+    var can_forge: bool = Progression.craft_block(f.profile, data, "plate").code in ["", "scrap"]
+    check(f.press(center(L.hero_bag[2]), 0) == "focus" and f.hero_model().act.kind == ("craft" if can_forge else "equip"),
+        "no free copy: %s (got %s)" % ["锻造" if can_forge else "穿上", f.hero_model().act.kind])
+    check(f.hero_gear_tap("plate") == "equip" and f.grow_notice == "尼克装上了重甲·白（从布鲁诺身上取下），下一局生效"
+        and f.hero_slots("bruno")[1].name == "空", "Nick takes 重甲 from Bruno (%s)" % f.grow_notice)
     check(f.press(center(L.hero_slots.armor), 0) == "focus" and f.press(center(L.hero_act), 0) == "unequip" and f.hero_slots("nick")[1].name == "空",
         "the slot, then 卸下: off again")
     check(f.press(center(L.hero_slots.armor), 0) == "empty" and f.grow_notice == "护甲槽是空的", "an empty slot says so")

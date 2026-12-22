@@ -103,8 +103,8 @@ func _main(v: Node2D, t):
 
 # A pull button: the action and its ticket price inside it.
 func _price_button(v: Node2D, r: Rect2, s: String, n: int, kind: String):
-    v._btn_bg(r, kind)
-    v.parts_row(v.frame_inner("button", r), [s, {"icon": "icon_ticket"}, str(n)], 36, Color.WHITE, true, 1)
+    var inner: Rect2 = v._btn_bg(r, kind)
+    v.parts_row(inner, [s, {"icon": "icon_ticket"}, str(n)], 36, Color.WHITE, kind != "off", 1)
 
 func _confirm(v: Node2D, t):
     v.draw_rect(Rect2(0, 0, 720, 1280), Color(0, 0, 0, 0.5))

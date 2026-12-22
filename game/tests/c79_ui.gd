@@ -30,6 +30,7 @@ func run():
         if k != "note":
             concept_icons.append(str(ui.icon_concepts[k]))
     test_tabs_and_layers()
+    test_forge_again()
     test_team_hint()
     test_result_buttons()
     await test_screens(false)
@@ -121,6 +122,41 @@ func test_tabs_and_layers():
 
 # The slot a result opened stays picked for 编队 (and its red dot stays) whatever runs since;
 # an empty open hero card opens 编队 on that slot; a stage tap on the map is a plain click.
+# Review V-263: a template already owned can still be forged from the hero page. One 锋刃 is
+# forged and put on Bruno; with no free copy left the other heroes' pages offer 锻造 again, a
+# second copy is forged and put on Penny; with a free copy the action is 穿上; a badge before its
+# first clear has no action.
+func test_forge_again():
+    var f = BattleFlow.new({}, {}, SETTINGS, "")
+    Slots.open_all(f)
+    for id in f.ui.stage_order:
+        f.profile.stages[id] = {"first": true, "stars": {"clear": true, "hp": false, "time": false}}
+    f._apply_profile()
+    f.profile.wallet.scrap = 999
+    f.quit()
+    f.open_home()
+    f.open_hero("bruno")
+    f.hero_pick("edge")
+    check(f.hero_model().act.kind == "craft" and f.hero_act() == "craft" and Progression.total(f.profile, "edge") == 1, "Bruno: 锻造 the first 锋刃")
+    check(f.hero_model().act.kind == "equip" and f.hero_act() == "equip", "a free copy: 穿上")
+    check(f.hero_model().act.kind == "unequip", "worn: 卸下")
+    f.hero_tab("penny")
+    f.hero_pick("edge")
+    check(f.hero_model().act.kind == "craft" and f.hero_model().act.price > 0, "Penny, no free copy: 锻造 again (%s)" % f.hero_model().act.kind)
+    check(f.press(f.layout("hero_act").get_center(), 0) == "craft" and Progression.total(f.profile, "edge") == 2, "the second 锋刃 forged from the page")
+    check(f.hero_act() == "equip" and Progression.slot_item(f.profile, "penny", "weapon", f.data).get("id", "") == "edge", "and put on Penny")
+    f.profile.wallet.scrap = 0
+    f.hero_tab("nick")
+    f.hero_pick("edge")
+    check(f.hero_model().act.kind == "craft" and not f.hero_model().act.can and f.hero_act() == "rejected" and f.grow_notice.begins_with("锻材不足"),
+        "short of scrap: 锻造 shown grey, refused with the reason (%s)" % f.grow_notice)
+    var g = BattleFlow.new({}, {}, SETTINGS, "")
+    g.quit()
+    g.open_home()
+    g.open_hero("bruno")
+    g.hero_pick("fuse")
+    check(g.hero_model().act.kind == "" and g.hero_act() == "blocked", "a badge before its first clear: no action")
+
 func test_team_hint():
     var g = BattleFlow.new({}, {}, SETTINGS, "")
     g.new_run("pine_02")
@@ -199,6 +235,13 @@ func screen(view, what: String, page := false, popup := false):
         check(back.size() == 1 and back[0].button == "normal", "%s: the header's 返回 (blue-grey) at the top left" % what)
         check(UiProbe.icons(view, from).has("icon_back") and UiProbe.texts(view, from).has(f.text("back")), "%s: 返回 is icon and text" % what)
 
+# Review V-264 (KES-C-72 规范 2 第 5 条): quality only by colour, never written ("白", "·绿").
+func no_quality_words(view, what: String):
+    var qs: Array = view.flow.data.progression.qualities.map(func(x): return str(x[1]))
+    for t in UiProbe.texts(view):
+        for q in qs:
+            check(t != q and not t.contains("·" + q) and not t.begins_with(q + " "), "%s: '%s' writes the quality %s" % [what, t, q])
+
 func test_screens(rich: bool):
     var view = new_view()
     var f = view.flow
@@ -244,6 +287,7 @@ func test_screens(rich: bool):
     for id in f.hero_ids():
         f.open_hero(id)
         await screen(view, "hero %s (%s)" % [id, tag], true)
+        no_quality_words(view, "hero %s (%s)" % [id, tag])
         if rich or id == "bruno":
             for g in Progression.gear_ids(f.data):
                 f.hero_pick(str(g))
@@ -254,6 +298,7 @@ func test_screens(rich: bool):
     await screen(view, "workshop (%s)" % tag, true)
     f.ws_select("edge", 0)
     await screen(view, "workshop, a cell picked (%s)" % tag, true)
+    no_quality_words(view, "workshop (%s)" % tag)
     f.back()
     f.back()
     f.open_tree()

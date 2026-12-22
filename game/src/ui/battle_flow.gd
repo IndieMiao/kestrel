@@ -1140,7 +1140,8 @@ func prepare_model() -> Dictionary:
             "skill": str(sk.get("name", "")), "selected": pick_slot == i,
             "triggers": id == null or i == 0 or TeamRules.assist_triggers(draft, data, id),
             "loan": id != null and roster.status(id) not in ["owned", ""],
-            "locked": not roster.slot_open(i), "lock_text": slot_lock_text(i)})
+            "locked": not roster.slot_open(i), "lock_text": slot_lock_text(i),
+            "lock_code": stage_code(TeamRules.unlock_stage(data, i)) if not roster.slot_open(i) else ""})
     var cards: Array = []
     var desc_key := "assist" if pick_slot > 0 else "lead"
     for id in selectable():
@@ -1664,7 +1665,7 @@ func tree_detail() -> Dictionary:
         "root":
             btn = text("tree_btn_root")
     return {"id": tree_focus, "name": t.name, "kind": t.kind, "tag": text(KIND_TEXT[t.kind]), "meta": meta,
-        "desc": str(t.desc), "extra": extra, "extra_bad": extra_bad, "state": st, "button": btn, "look": look,
+        "desc": str(t.desc), "extra": extra, "extra_bad": extra_bad, "state": st, "button": btn, "look": look, "cost": int(t.cost),
         "icon": talent_icon(tree_focus)}
 
 func op_reason(r: Dictionary) -> String:
@@ -1682,7 +1683,8 @@ func hero_slots(hero: String) -> Array:
         var it := Progression.slot_item(profile, hero, s, data)
         var id := str(it.get("id", ""))
         var q := int(it.get("q", -1)) if id != "" and Progression.normal_pool(data).has(id) else -1
-        out.append({"slot": s, "label": text("slot_" + s), "gear": id, "q": q, "name": _gear_name(id, q)})
+        out.append({"slot": s, "label": text("slot_" + s), "gear": id, "q": q, "name": _gear_name(id, q),
+            "base": str(Progression.gear_table(data)[id].name) if Progression.gear_table(data).has(id) else ""})
     return out
 
 func _gear_name(id: String, q: int) -> String:
@@ -1760,18 +1762,23 @@ func hero_slot_pick(slot: String) -> String:
         return "empty"
     return hero_pick(str(it.id))
 
-# The detail area's one action for the picked template: "unequip" (the hero wears it), "equip"
-# (a copy it can put on: free, else worn by another hero), "craft" (none to put on and it can be
-# forged; short of scrap it is still offered and says why), or "" (a badge before its first clear).
+# The detail area's one action for the picked template (KES-C-72 共用页面 1 第 5 条: "没有空闲件时
+# 按钮变成锻造"): "unequip" (the hero wears it), "equip" (a free copy to put on), "craft" (no
+# free copy and it can be forged; short of scrap it is still offered and says why), "equip"
+# again when it cannot be forged but another hero wears one (take it off them), or "" (a badge
+# before its first clear).
 func hero_action(id: String) -> String:
     var table := Progression.gear_table(data)
     if not table.has(id):
         return ""
     if Progression.slot_item(profile, hero_sel, str(table[id].slot), data).get("id", "") == id:
         return "unequip"
-    if Progression.pick_quality(profile, hero_sel, id, data) >= 0:
-        return "equip"
-    return "craft" if Progression.craft_block(profile, data, id).code in ["", "scrap"] else ""
+    for q in range(Progression.quality_count(data)):
+        if Progression.free_count(profile, id, q) > 0:
+            return "equip"
+    if Progression.craft_block(profile, data, id).code in ["", "scrap"]:
+        return "craft"
+    return "equip" if Progression.pick_quality(profile, hero_sel, id, data) >= 0 else ""
 
 func hero_act() -> String:
     match hero_action(hero_focus):
@@ -1904,7 +1911,8 @@ func hero_model() -> Dictionary:
         if on.get("id", "") == hero_focus:
             fq = int(on.q)
         if fq >= 0 and Progression.normal_pool(data).has(hero_focus):
-            detail = "%s：%s" % [Progression.item_name(data, hero_focus, fq), fx_text(hero_focus, fq)]
+            # KES-C-79: the name without "·白"; the detail draws in the quality's colour.
+            detail = "%s：%s" % [table[hero_focus].name, fx_text(hero_focus, fq)]
             detail_q = fq
         else:
             detail = "%s：%s" % [table[hero_focus].name, table[hero_focus].desc]
@@ -2059,12 +2067,27 @@ func workshop_model() -> Dictionary:
         cells.append({"id": c.id, "q": c.q, "rect": c.rect, "name": Progression.item_name(data, c.id, c.q), "count": n,
             "base": str(Progression.gear_table(data)[c.id].name), "q_name": Progression.quality_name(data, c.q),
             "count_text": text("ws_count") % n, "mergeable": Progression.merge_block(profile, data, c.id, c.q).code == "",
-            "equipped": used, "selected": not ws_sel.is_empty() and ws_sel.id == c.id and int(ws_sel.q) == c.q})
+            "equipped": used, "selected": not ws_sel.is_empty() and ws_sel.id == c.id and int(ws_sel.q) == c.q,
+            "icon": str(ui.slot_icons.get(str(Progression.gear_table(data)[c.id].slot), "icon_chest"))})
     var detail := ""
     var can_merge := false
     var can_dismantle := false
     var merge_text := text("ws_merge")
     var merge_fee := 0
+    # KES-C-79: the detail as lines in their quality's colour, the name without "·白" (quality
+    # only by colour, KES-C-72 规范 2 第 5 条).
+    var lines: Array = []
+    var gain := 0
+    if not ws_sel.is_empty():
+        var sid := str(ws_sel.id)
+        var sq := int(ws_sel.q)
+        var base := str(Progression.gear_table(data)[sid].name)
+        gain = Progression.salvage_value(profile, data, sq)
+        lines.append({"s": "%s ×%d：%s" % [base, Progression.count(profile, sid, sq), fx_text(sid, sq)], "q": sq})
+        if sq < Progression.max_quality(data):
+            lines.append({"s": text("ws_next_q") % [int(p.merge_count), fx_text(sid, sq + 1)], "q": sq + 1})
+        else:
+            lines.append({"s": text("ws_top"), "q": sq})
     if not ws_sel.is_empty():
         var id := str(ws_sel.id)
         var q := int(ws_sel.q)
@@ -2078,6 +2101,6 @@ func workshop_model() -> Dictionary:
         can_merge = Progression.merge_block(profile, data, id, q).code == ""
         can_dismantle = Progression.dismantle_block(profile, data, id, q).code == ""
     return {"info": text("ws_info") % scrap(), "cells": cells, "detail": detail, "can_merge": can_merge,
-        "can_dismantle": can_dismantle, "merge_text": merge_text, "merge_fee": merge_fee,
+        "can_dismantle": can_dismantle, "merge_text": merge_text, "merge_fee": merge_fee, "detail_lines": lines, "dismantle_gain": gain,
         "dismantle_text": text("ws_dismantle_gain") % Progression.salvage_value(profile, data, int(ws_sel.q)) if not ws_sel.is_empty() else text("ws_dismantle"),
         "qualities": data.progression.qualities.map(func(x): return str(x[1])), "notice": grow_notice, "notice_ok": grow_notice_ok}

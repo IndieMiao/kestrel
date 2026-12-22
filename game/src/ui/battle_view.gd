@@ -575,7 +575,7 @@ func center_label(r: Rect2, s: String, size: int, col := Color.WHITE, dy := 0.0)
 func button(r: Rect2, s: String, size := 30, kind = "secondary", sub := "", sub_col := Color("ffd166"), ic := ""):
     var k := _btn_kind(kind)
     var inner := _btn_bg(r, k)
-    var wood: bool = k in ["primary", "secondary", "off"] and art.has("ui.button")
+    var wood: bool = k in ["primary", "secondary"] and art.has("ui.button")
     if sub == "":
         var parts: Array = ([{"icon": ic}] if ic != "" else []) + ([s] if s != "" else [])
         parts_row(Rect2(r.position.x, inner.position.y, r.size.x, inner.size.y), parts, size, Color.WHITE, wood, 2, inner.size.x)
@@ -601,12 +601,10 @@ static func _btn_kind(kind) -> String:
 
 # The button's background; returns where its content may go.
 func _btn_bg(r: Rect2, k: String) -> Rect2:
-    if k in ["primary", "secondary", "off"]:
+    if k in ["primary", "secondary"]:
         var mod := Color.WHITE
         if k == "primary":
             mod = Color(0.6, 1.0, 0.5)
-        elif k == "off":
-            mod = Color(0.55, 0.55, 0.6)
         var inner := frame_inner("button", r)
         _probe_frame("button", r, inner)
         _probe_kind(k)
@@ -633,34 +631,34 @@ func ui_color(group: String, key: String) -> Color:
 # until it fits max_w), icons at icon_k x their 24 px source and 8 px apart from the text.
 # Wood buttons get the dark text outline. Returns the row's width.
 const PART_GAP := 8.0
-func parts_row(r: Rect2, parts: Array, size: int, col: Color, outlined := false, icon_k := 2, max_w := -1.0) -> float:
+func parts_row(r: Rect2, parts: Array, size: int, col: Color, outlined := false, icon_k := 2, max_w := -1.0, gap := PART_GAP) -> float:
     var room := r.size.x if max_w < 0.0 else max_w
     var k := fs(size)
-    var w := _parts_width(parts, k, icon_k)
+    var w := _parts_width(parts, k, icon_k, gap)
     while font_grid > 0 and k > font_grid * 2 and w > room:
         k -= font_grid
-        w = _parts_width(parts, k, icon_k)
+        w = _parts_width(parts, k, icon_k, gap)
     var x := r.position.x + maxf(0.0, (r.size.x - w) * 0.5)
     var cy := r.position.y + r.size.y * 0.5
     for p in parts:
         if p is Dictionary:
             var iw := 24.0 * icon_k
             icon(str(p.icon), Vector2(x + iw * 0.5, cy), p.get("mod", Color.WHITE), icon_k)
-            x += iw + PART_GAP
+            x += iw + gap
         else:
             var tw := font.get_string_size(str(p), HORIZONTAL_ALIGNMENT_LEFT, -1, k).x
             var base := Vector2(x, cy + k * 0.36).round()
             if outlined:
                 draw_string_outline(font, base, str(p), HORIZONTAL_ALIGNMENT_LEFT, -1, k, maxi(4, k / 6), C_INK)
             dstr(base, str(p), HORIZONTAL_ALIGNMENT_LEFT, -1, k, col)
-            x += tw + PART_GAP
+            x += tw + gap
     return w
 
-func _parts_width(parts: Array, k: int, icon_k: int) -> float:
+func _parts_width(parts: Array, k: int, icon_k: int, gap := PART_GAP) -> float:
     var w := 0.0
     for p in parts:
-        w += (24.0 * icon_k if p is Dictionary else font.get_string_size(str(p), HORIZONTAL_ALIGNMENT_LEFT, -1, k).x) + PART_GAP
-    return maxf(0.0, w - PART_GAP)
+        w += (24.0 * icon_k if p is Dictionary else font.get_string_size(str(p), HORIZONTAL_ALIGNMENT_LEFT, -1, k).x) + gap
+    return maxf(0.0, w - gap)
 
 # "1,240": thousands with commas (resources); from 100,000 on in 万 ("123万") so a chip
 # keeps its width.
@@ -2465,7 +2463,8 @@ func _home():
     # Chapter card: the stage 出战 starts, its stars; tap: 选关.
     var cr: Rect2 = flow.layout("home_chapter")
     box(cr, Color("3a1e24"), Color("8c4a2c"), 4.0)
-    parts_row(Rect2(cr.position.x + 20, cr.position.y + 10, 400, 44), [{"icon": "icon_stage"}, m.chapter], 24, Color("ffc865"), false, 1)
+    var chw := _parts_width([{"icon": "icon_stage"}, m.chapter], fs(24), 1)
+    parts_row(Rect2(cr.position.x + 20, cr.position.y + 10, chw, 44), [{"icon": "icon_stage"}, m.chapter], 24, Color("ffc865"), false, 1)
     var mw := _parts_width([m.map], fs(24), 1)
     dstr(Vector2(cr.end.x - 44 - mw, cr.position.y + 40), m.map, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("cfe3f5"))
     _chevron(Vector2(cr.end.x - 28, cr.position.y + 32))
@@ -2588,12 +2587,11 @@ func _level_panel():
     if m.maxed:
         button(ur, flow.text("level_max"), 30, "off")
     else:
-        var kind := "primary" if m.can else "off"
-        _btn_bg(ur, kind)
+        var uin := _btn_bg(ur, "primary" if m.can else "off")
         var parts: Array = [flow.text("level_up"), {"icon": "icon_xp"}, str(m.price_xp)]
         if int(m.price_coins) > 0:
             parts += [{"icon": "icon_gold"}, str(m.price_coins)]
-        parts_row(frame_inner("button", ur), parts, 30, Color.WHITE, true, 1)
+        parts_row(uin, parts, 30, Color.WHITE, m.can, 1)
     if m.notice != "":
         dmstr(Vector2(r.position.x + 40, ur.position.y - 48), m.notice, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 80, 24, 2,
             Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
@@ -2671,7 +2669,8 @@ func _prepare_panel():
         if sl.locked:
             # KES-C-47: padlock and the stage that opens the slot.
             _lock(r.position + Vector2(r.size.x * 0.5, 104))
-            dmstr(r.position + Vector2(8, 150), sl.lock_text, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16, 24, 2, Color("8aa2b8"))
+            # KES-C-79 (规范 1 第 8 条): the lock and the stage code only.
+            center_label(Rect2(r.position + Vector2(8, 140), Vector2(r.size.x - 16, 36)), sl.lock_code, 24, Color("8aa2b8"))
             continue
         if sl.hero == "":
             center_label(Rect2(r.position + Vector2(0, 80), Vector2(r.size.x, 60)), sl.name, 30, Color("6f8aa5"))
@@ -2703,7 +2702,11 @@ func _prepare_panel():
         if cd.loan:
             _tag(r.position + Vector2(6, 6), flow.text("loan"), "trial")
         if cd.slot >= 0:
-            _tag(r.position + Vector2(6, 112), flow.text("slot_" + BattleFlow.SLOT_KEYS[cd.slot]), "plain")
+            # The lead gets the crown (主将); an aid the slot it fills.
+            if cd.slot == 0:
+                icon("icon_crown", r.position + Vector2(34, 128), Color.WHITE, 2)
+            else:
+                _tag(r.position + Vector2(6, 112), flow.text("slot_" + BattleFlow.SLOT_KEYS[cd.slot]), "plain")
         # KES-C-57: three lines (阿斯特拉's 雷锤, 尼克's 破甲补雷 need them) inside the 150 high card.
         dmstr(r.position + Vector2(124, 64), cd.desc, HORIZONTAL_ALIGNMENT_LEFT,
             r.size.x - 140, 20, 3, Color("cfe3f5"))
@@ -2765,7 +2768,7 @@ func _hero_panel():
         box(r, Color("1c3652"), ui_color("edge", "select") if foc else rim, 6.0 if foc else (4.0 if on and s.q >= 0 else 3.0))
         icon(str(flow.ui.slot_icons.get(s.slot, "icon_chest")), r.position + Vector2(44, r.size.y * 0.5), Color.WHITE if on else Color(0.3, 0.32, 0.4), 2)
         if on:
-            var nm: String = s.name
+            var nm: String = s.base if s.base != "" else s.name     # KES-C-79: quality by colour only
             dstr(r.position + Vector2(80, r.size.y * 0.5 + 9), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fit(nm, 24, r.size.x - 96),
                 quality_color(s.q) if s.q >= 0 else Color("ffd166"))
             icon("icon_check", r.position + Vector2(r.size.x - 22, 22), Color.WHITE, 1)
@@ -2781,8 +2784,8 @@ func _hero_panel():
             quality_color(int(m.detail_q)) if int(m.detail_q) >= 0 else Color("cfe3f5"))
         var a: Dictionary = m.act
         if a.kind == "craft":
-            _btn_bg(ar, "secondary" if a.can else "off")
-            parts_row(frame_inner("button", ar), [a.text, {"icon": "icon_scrap"}, str(a.price)], 24, Color.WHITE, true, 1)
+            var ain := _btn_bg(ar, "secondary" if a.can else "off")
+            parts_row(ain, [a.text, {"icon": "icon_scrap"}, str(a.price)], 24, Color.WHITE, a.can, 1)
         elif a.kind != "":
             button(ar, a.text, 24, "normal")
     if m.notice != "":
@@ -2855,25 +2858,41 @@ func _workshop_panel():
         elif c.count > 0:
             edge = quality_color(c.q)
         box(r, Color("1c3652") if c.count > 0 else Color("172a3f"), edge, 6.0 if c.selected else (4.0 if c.count > 0 else 2.0))
-        var col := quality_color(c.q) if c.count > 0 else Color("6f8aa5")
-        # KES-C-52: template name on top, "<quality> ×n" below, both inside the cell frame.
+        var col := Color.WHITE if c.count > 0 else Color("6f8aa5")
+        # KES-C-79: slot icon and name on top; below the quality as a coloured square (never as
+        # "白／绿") and the count, a tick (已装备) when a hero wears one; rim in the quality colour.
         var inner := box_inner(r)
-        center_label(Rect2(inner.position.x, r.position.y + 10, inner.size.x, 40), c.base, 24, col)
-        # KES-C-79: a copy a hero wears gets the tick (已装备) before its count.
-        var row: Array = ([{"icon": "icon_check"}] if c.equipped else []) + ["%s %s" % [c.q_name, c.count_text]]
-        parts_row(Rect2(inner.position.x, r.position.y + 56, inner.size.x, 40), row, 24, Color("9ff5a8") if c.mergeable else col, false, 1)
-    if m.detail != "":
-        dmstr(BattleFlow.rect(L.ws_detail).position + Vector2(0, 26), m.detail,
-            HORIZONTAL_ALIGNMENT_LEFT, BattleFlow.rect(L.ws_detail).size.x, 24, 6, Color("cfe3f5"))
+        parts_row(Rect2(inner.position.x, r.position.y + 12, inner.size.x, 40), [{"icon": c.icon, "mod": Color.WHITE if c.count > 0 else Color(0.45, 0.47, 0.55)}, c.base],
+            24, col, false, 1, -1.0, 2.0)
+        var cy := r.position.y + 78.0
+        var cnt: String = c.count_text
+        var k := fs(24)
+        var w := 14.0 + 6.0 + font.get_string_size(cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, k).x + (32.0 if c.equipped else 0.0)
+        var x := r.position.x + (r.size.x - w) * 0.5
+        draw_rect(Rect2(x, cy - 7, 14, 14).grow(1.5), C_INK)
+        draw_rect(Rect2(x, cy - 7, 14, 14), quality_color(c.q))
+        dstr(Vector2(x + 20, cy + 9), cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, k, Color("9ff5a8") if c.mergeable else col)
+        if c.equipped:
+            icon("icon_check", Vector2(x + w - 12, cy), Color.WHITE, 1)
+    var dy := BattleFlow.rect(L.ws_detail).position.y + 26
+    for ln in m.detail_lines:
+        dmstr(Vector2(BattleFlow.rect(L.ws_detail).position.x, dy), ln.s, HORIZONTAL_ALIGNMENT_LEFT, BattleFlow.rect(L.ws_detail).size.x, 24, 3,
+            quality_color(int(ln.q)))
+        dy += font.get_multiline_string_size(ln.s, HORIZONTAL_ALIGNMENT_LEFT, BattleFlow.rect(L.ws_detail).size.x, fs(24), 3, BRK).y + 8
     if m.notice != "":
         center_label(BattleFlow.rect(L.ws_notice), m.notice, 24, Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
-    button(BattleFlow.rect(L.ws_dismantle), m.dismantle_text, 24, "secondary" if m.can_dismantle else "off")
+    var dr: Rect2 = BattleFlow.rect(L.ws_dismantle)
+    var din := _btn_bg(dr, "secondary" if m.can_dismantle else "off")
+    var dp: Array = [flow.text("ws_dismantle")]
+    if int(m.dismantle_gain) > 0:
+        dp += [{"icon": "icon_scrap"}, "+%d" % int(m.dismantle_gain)]
+    parts_row(din, dp, 30, Color.WHITE, m.can_dismantle, 1)
     var mr: Rect2 = BattleFlow.rect(L.ws_merge)
-    _btn_bg(mr, "primary" if m.can_merge else "off")
+    var min_ := _btn_bg(mr, "primary" if m.can_merge else "off")
     var mp: Array = [flow.text("ws_merge")]
     if int(m.merge_fee) > 0:
         mp += [{"icon": "icon_scrap"}, str(m.merge_fee)]
-    parts_row(frame_inner("button", mr), mp, 30, Color.WHITE, true, 1)
+    parts_row(min_, mp, 30, Color.WHITE, m.can_merge, 1)
 
 # KES-C-77 talent tree (KES-C-73 plan A 三翼星盘, section 7 state table): title and the
 # notice line on the left, "已投 n / m 点" and the m-cell bar on the right; the links under the
@@ -3007,8 +3026,13 @@ func _tree_panel():
             var used := font.get_multiline_string_size(d.desc, HORIZONTAL_ALIGNMENT_LEFT, room, fs(24), lines, BRK).y
             dstr(Vector2(x, dy + used + 24), d.extra, HORIZONTAL_ALIGNMENT_LEFT, room, fit(d.extra, 24, room),
                 Color("ff7a6e") if d.extra_bad else Color("9fb4c8"))
-        # KES-C-79: the one primary button of the page (grey when it cannot act now).
-        button(act, d.button, 30, "primary" if d.look == "go" else "off")
+        # KES-C-79: the one primary button of the page (grey when it cannot act now); its price
+        # is the talent point icon and the number ("点亮 ◆1").
+        if d.look == "go":
+            var ain := _btn_bg(act, "primary")
+            parts_row(ain, [str(d.button).split(" ")[0], {"icon": "icon_talent_point"}, str(d.cost)], 30, Color.WHITE, true, 1)
+        else:
+            button(act, d.button, 30, "off")
     if m.confirm:
         # 重置 asks first (L3 popup): what it gives back and costs, 确认 (red) / 取消.
         _dim()
