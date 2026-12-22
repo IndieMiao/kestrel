@@ -291,7 +291,9 @@ func test_screen():
     f.back()
     f.back()
     f.retry()
-    check(f.sim.max_hp == 176 and f.sim.mods.talents == {"vigor": 1}, "the next battle has 强健 lit (KES-C-59: Bruno alone, 160 +10%)")
+    # KES-C-61: level 3 adds 2 x 3% max HP first: 160 x 1.06 x 1.10 = 186.6.
+    check(f.sim.opts.level == 3 and f.sim.max_hp == 187 and f.sim.mods.talents == {"vigor": 1},
+        "the next battle has 强健 lit (Bruno alone, level 3: 160 x 1.06 +10%%) %d" % f.sim.max_hp)
 
 # ---- AC2: each node in a real battle ----
 

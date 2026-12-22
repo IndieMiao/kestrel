@@ -224,13 +224,49 @@ static func talent_ranks(b: Dictionary, data: Dictionary) -> Dictionary:
 
 # What a new battle starts with (BattleSim options). gear_q: the quality each equipped
 # template is used at (its best copy).
+# KES-C-61: stars ({hero ID: n}) of every owned hero; a hero only on loan fights at 1 star.
 static func loadout(b: Dictionary, data: Dictionary) -> Dictionary:
     var ids := equipped_ids(b, data)
     var gq := {}
     for id in ids:
         gq[id] = best_quality(b, id)
+    var stars := {}
+    for id in b.get("heroes", {}).get("owned", {}):
+        stars[str(id)] = hero_star(b, str(id), data)
     return {"gear": ids, "gear_q": gq, "talents": talent_ranks(b, data),
-        "level": clampi(level(b), 1, int(data.progression.max_level))}
+        "level": clampi(level(b), 1, int(data.progression.max_level)), "stars": stars}
+
+# ---- stars and team level (KES-C-61) ----
+
+# Star of a hero in the profile: 1 when on loan or unknown, never above the star table.
+static func hero_star(b: Dictionary, id: String, data: Dictionary) -> int:
+    var h = b.get("heroes", {}).get("owned", {}).get(id, {})
+    var n := int(h.get("stars", 1)) if h is Dictionary else 1
+    return clampi(n, 1, max_star(data))
+
+static func max_star(data: Dictionary) -> int:
+    return maxi(1, mini(data.progression.get("star_damage", [1.0]).size(), data.progression.get("star_hp", [1.0]).size()))
+
+# Damage and max HP factors one hero gets from its own star (progression.json star_damage,
+# star_hp; docs/04: at most +12% each). Out-of-range stars clamp to the table.
+static func star_damage(data: Dictionary, star: int) -> float:
+    return float(data.progression.get("star_damage", [1.0])[clampi(star, 1, max_star(data)) - 1])
+
+static func star_hp(data: Dictionary, star: int) -> float:
+    return float(data.progression.get("star_hp", [1.0])[clampi(star, 1, max_star(data)) - 1])
+
+# Team level factors, the same for every hero: damage 1 + damage_per_level x (level - 1),
+# max HP 1 + hp_per_level x (level - 1).
+static func level_damage(data: Dictionary, lvl: int) -> float:
+    return 1.0 + float(data.progression.damage_per_level) * (maxi(1, lvl) - 1)
+
+static func level_hp(data: Dictionary, lvl: int) -> float:
+    return 1.0 + float(data.progression.get("hp_per_level", 0.0)) * (maxi(1, lvl) - 1)
+
+# Whole percent a star adds ({damage, hp}), for the screens.
+static func star_bonus(data: Dictionary, star: int) -> Dictionary:
+    return {"star": clampi(star, 1, max_star(data)), "damage": roundi((star_damage(data, star) - 1.0) * 100.0),
+        "hp": roundi((star_hp(data, star) - 1.0) * 100.0)}
 
 # Scrap from dismantling one copy of quality q: (salvage + 精炼 ranks) x (q + 1).
 static func salvage_value(b: Dictionary, data: Dictionary, q := 0) -> int:

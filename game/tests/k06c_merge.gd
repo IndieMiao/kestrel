@@ -475,7 +475,9 @@ func test_migration_v3():
     var f = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     check(f.save_notice == "" and f.profile.schema == 6 and f.profile.rev == 13 and f.scrap() == 37, "the game opens the old file (rev 13, 37 scrap)")
     check(FileAccess.get_file_as_string(dir.path_join("profile.schema3")) == raw, "original schema 3 file kept once")
-    check(f.sim.opts.gear == ["edge", "plate", "twin"] and f.sim.max_hp == 415, "first battle carries the old loadout")
+    # KES-C-61: level 3 is +6% max HP on each hero (170 + 106 + 101) before 重甲's 60.
+    check(f.sim.opts.gear == ["edge", "plate", "twin"] and f.sim.opts.level == 3 and f.sim.max_hp == 437,
+        "first battle carries the old loadout (%d)" % f.sim.max_hp)
     f.quit()
     f.open_grow()
     var gm: Dictionary = f.grow_model()
