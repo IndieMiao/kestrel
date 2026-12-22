@@ -78,7 +78,7 @@ func test_hud_field():
     var f = BattleFlow.new()
     var h: Dictionary = f.hud()
     check(f.sim.stage.id == "pine_01" and not f.sim.field.is_empty(), "1-1 is a field stage")
-    check(h.wave_label == "击杀 0/30" and h.waves == ["pending", "pending", "pending"] and h.timer == "1:00", "field HUD at start")
+    check(h.wave_label == "击杀 0/30" and h.waves == ["pending", "pending", "pending"] and h.timer == "0:00", "field HUD at start (KES-C-66: timer counts up)")
     f.step()
     h = f.hud()
     check(h.waves[0] == "active" and f.sim.mobs.size() == int(f.sim.field.initial), "first milestone active, field filled")
@@ -97,7 +97,7 @@ func test_hud_initial():
     var h: Dictionary = f.hud()
     check(f.overlay == "" and f.sim.stage.id == "pine_01", "flow opens 1-1 without a menu")
     check(h.wave_label == "第 1/4 波" and h.waves == ["pending", "pending", "pending", "pending"], "wave progress at start")
-    check(h.timer == "1:30" and h.hp == 355 and h.max_hp == 355 and h.shield == 0, "timer and team HP (KES-C-59: 160 + 100 + 95) at start")
+    check(h.timer == "0:00" and h.hp == 355 and h.max_hp == 355 and h.shield == 0, "timer and team HP (KES-C-59: 160 + 100 + 95) at start")
     var av: Array = h.avatars
     check(av.map(func(a): return [a.hero, a.hp, a.max_hp, a.down]) == [["penny", 100, 100, false], ["bruno", 160, 160, false],
         ["nick", 95, 95, false]], "avatars carry each hero's own HP (KES-C-59)")
@@ -108,7 +108,7 @@ func test_hud_initial():
     h = f.hud()
     check(h.wave_label == "第 1/4 波" and h.waves[0] == "active", "first wave active after spawn")
     steps(f, 59)
-    check(f.hud().timer == "1:29", "timer counts down by battle seconds")
+    check(f.hud().timer == "0:01", "timer counts battle seconds up (KES-C-66)")
 
 func test_layout():
     var ui := BattleFlow.load_ui()
@@ -244,11 +244,12 @@ func test_defeat_hints():
     check(r.outcome == "defeat" and r.reason == "hp" and r.reason_text == "全队倒下", "hp defeat")
     check(r.worst_unit != "" and r.worst_damage > 0 and r.hint == str(f.ui.hints[r.worst_unit]), "defeat names the worst source and a hint")
     check(r.worst_name == str(f.ui.unit_names[r.worst_unit]), "worst source display name")
+    # KES-C-66: no time-out reason, so no time hint; a quit gives no hint either.
     var g = BattleFlow.new(WaveContent.load_all())
-    g.sim.limit_ticks = 120
-    check(until(g, func(x): return x.overlay == "result"), "short clock ends")
+    g.step()
+    g.quit()
     var r2: Dictionary = g.result_model()
-    check(r2.reason == "time" and r2.hint == str(g.ui.hints.time), "time defeat hint")
+    check(r2.reason == "quit" and r2.hint == "" and not g.ui.hints.has("time"), "no time defeat hint")
 
 func test_avatars():
     var f = BattleFlow.new(WaveContent.load_all())

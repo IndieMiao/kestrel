@@ -6,7 +6,8 @@ extends SceneTree
 #   2. Win rates per stage of 原地不动 (still), 站桩 (park), 乱划 (random) and 走位 (active,
 #      reaction 0 / 0.15 / 0.3 s) on a fresh profile: the first three clearly below 走位.
 #   3. The same stage with other upgrade builds and other gear: time and HP left differ.
-#   4. 1-3 and 1-5 bosses press a fresh profile; the growth reference clears them.
+#   4. 1-3 and 1-5 bosses press a fresh profile (KES-C-66: one reacting in 0.5 s); the growth
+#      reference clears them.
 # Scripted fingers do not stand for a real hand (docs/plans/C-39.md). Prints C39_* lines
 # for that file.
 #   godot --headless --path game --script res://tests/c39_balance.gd
@@ -245,7 +246,12 @@ func test_growth():
         var grown := runs(id, "active", grown_opts(), SEEDS, DELAYS)
         line("GROWTH", id, "fresh", fresh)
         line("GROWTH", id, "grown", grown)
-        var hp_f := mean(fresh, "hp_ratio")
-        check(rate(fresh) < 1.0 or hp_f <= 0.6, "%s: the boss presses a fresh profile (wins %.2f, HP %.0f%%)" % [id, rate(fresh), hp_f * 100])
+        # KES-C-66: the pressure is judged on a fresh profile reacting in 0.5 s. The 0-0.3 s
+        # dodger barely notices the boss haste (18 runs on 1-3: HP left 63% without it, 67%
+        # with it), and the old line (HP <= 60% on these 6 runs) only held by luck of the seeds.
+        var slow := runs(id, "active", {}, SEEDS, [30])
+        line("GROWTH", id, "fresh_0.5s", slow)
+        var hp_s := mean(slow, "hp_ratio")
+        check(rate(slow) < 1.0 or hp_s <= 0.6, "%s: the boss presses a fresh profile (0.5 s reaction: wins %.2f, HP %.0f%%)" % [id, rate(slow), hp_s * 100])
         check(rate(grown) >= 0.83, "%s: the grown profile clears it (%.2f)" % [id, rate(grown)])
         check(rate(grown) >= rate(fresh) and mean(grown, "time") < mean(fresh, "time"), "%s: growth clears more and faster" % id)

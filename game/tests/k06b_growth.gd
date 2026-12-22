@@ -155,7 +155,8 @@ func first_hit(opts: Dictionary, src: String, tag: String) -> int:
 # Plays the current stage standing still (always picks 急速) until the result opens.
 func play(f, max_ticks := 99999) -> Dictionary:
     var rush: Rect2 = BattleFlow.rect(f.ui.layout.choice_cards.rush)
-    for i in range(mini(int(f.sim.limit_ticks) + 10, max_ticks)):
+    # KES-C-66: no time limit; a cap for the test only.
+    for i in range(mini(20000, max_ticks)):
         if f.overlay == "choice":
             f.press(rush.get_center(), 0)
         f.step()

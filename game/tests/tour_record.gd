@@ -25,7 +25,7 @@ const BossFinger = preload("res://tests/lib/boss_finger.gd")
 const Upgrades = preload("res://src/battle/upgrades.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
 const HZ := 60
-const MAX_TICKS := 8400   # KES-C-45: past the longest stage limit (125 s)
+const MAX_TICKS := 8400   # 140 s: past the longest time limit the stages had before KES-C-66 (125 s)
 const TITLE_SEC := 4.0
 const RESULT_SEC := 3.0
 const STEP_SEC := 1.0
@@ -319,7 +319,6 @@ func showcase():
     for uid in s.bcfg.units:
         s.bcfg.units[uid].hp = float(s.bcfg.units[uid].hp) * 12.0
     s.goal_cfg.kills = 1000000
-    s.limit_ticks = 1000000
     s.up.xp = -1000000000
     for id in Upgrades.defs(s):
         Upgrades.grant(s, id, Upgrades.max_level(s))

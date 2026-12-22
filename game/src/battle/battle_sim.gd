@@ -2,7 +2,8 @@ extends "res://src/battle/squad_sim.gd"
 # K03 stage battle on top of the K02 squad simulation. Logic only, no Node or scene access.
 #
 # Adds stage waves, enemy AI with telegraphs, shared team HP, guard shields and armor
-# break, powder barrels, the wave 2 choice, the time limit, outcome and rewards.
+# break, powder barrels, the wave 2 choice, outcome and rewards (KES-C-66: no time limit;
+# a run ends on the goal, the whole team down or a quit).
 # K04: any formation of the four prototype heroes (options.team); the lead fires its lead
 # skill (boomerang, bouncing bomb, arc / hammer chains) and each aid its assist (guard
 # shield, stick bomb, sunder spark, aftershock), dispatched by skill ID and kind only.
@@ -120,7 +121,6 @@ var shield: int:
     set(v): _spread_shield(v)
 var revive := {}             # battle.json revive (empty or on false: a downed hero stays down)
 var downs := 0               # heroes fallen this run (a revived hero that falls again counts again)
-var limit_ticks := 0
 var waves: Array = []        # {index, at_tick, units, spawned, alive, cleared, has_guard}
 var pending: Array = []      # enemies behind a spawn safety warning
 var effects: Array = []      # delayed blasts: {tick, kind, center, radius, damage, source, root, tag, breaks}
@@ -227,7 +227,6 @@ func reset():
         # start_shield (bulwark talent): each hero's own, never expires; only damage uses it up.
         h.merge({"max_hp": top, "base_max": top, "hp": top, "shield": int(mods.get("start_shield", 0)), "timed": [],
             "down": false, "downs": 0, "revives": 0, "revive_hold": 0, "regen_acc": 0.0}, true)
-    limit_ticks = roundi(float(stage.limit) * hz)
     waves.clear()
     field = stage.get("field", {})
     goal_cfg = stage.get("goal", {})
@@ -536,7 +535,7 @@ func choose(option: String) -> bool:
     return true
 
 # "下一波": field clear for rally_after_sec and the next wave more than next_wave_min_gap
-# away. Later waves keep their relative gaps; the time limit is unchanged.
+# away. Later waves keep their relative gaps.
 func can_call_next_wave() -> bool:
     if not field.is_empty():
         return false
@@ -640,7 +639,7 @@ func _spawn_field():
             boss_id = m.id
             if not kit.is_empty():
                 m.merge({"phase": 0, "rot": 0, "roar": 0, "casts": {}, "phase_tick": -1,
-                    "move": null, "leg": 0, "since_move": 0}, true)
+                    "move": null, "leg": 0, "since_move": 0, "haste": 0}, true)
             mobs.append(m)
             emit("spawn", {"target": m.id, "unit": m.unit, "wave": -1, "pos": m.p, "boss": true})
         for k in range(int(field.initial)):
@@ -748,7 +747,7 @@ func _move_mobs():
             # K05b boss stun: no movement, no attacks; the attack cycle restarts afterwards.
             m.stun -= 1
             if m.stun == 0:
-                m.cd = _rest_ticks(m)
+                m.cd = _rest_ticks(m, false)    # KES-C-66: haste never brings the weak point sooner
                 emit("stun_end", {"target": m.id, "unit": m.unit})
             continue
         if m.id == boss_id and not kit.is_empty():
@@ -845,7 +844,7 @@ func _advance_trial(m: Dictionary, u: Dictionary):
             _resolve(m, tr.fail, living())     # the whole field: every living hero
             m.tell = null
             m.trial = null
-            m.cd = _rest_ticks(m)
+            m.cd = _rest_ticks(m, false)
             emit("trial_end", {"target": m.id, "unit": m.unit, "result": "timeout"})
         return
     var left := 0
@@ -870,10 +869,30 @@ func _advance_trial(m: Dictionary, u: Dictionary):
 # ---- KES-C-31 boss kit: skill rotation, phases, death show ----
 
 # Rest after an attack resolves: the boss kit's phase rest, else the unit's cooldown.
-func _rest_ticks(m: Dictionary) -> int:
+# hasted false (after a rivet trial or its stun): the kit boss rests without haste.
+func _rest_ticks(m: Dictionary, hasted := true) -> int:
     if m.id == boss_id and not kit.is_empty():
-        return ticks(float(_phase(m).rest) * pace_of("boss_rest"))
+        return ticks(float(_phase(m).rest) * pace_of("boss_rest") * (haste_mult() if hasted else 1.0))
     return _unit_cd(m)
+
+# KES-C-66 boss haste (kit.haste {start_sec, every_sec, step, floor}): the longer the fight,
+# the shorter the boss's rest after each attack skill. At start_sec of battle time and every
+# every_sec after it one more step comes off the rest factor, which never goes below floor.
+# Warning times stay as they are, so each skill reads the same; only the gaps close. The rest
+# after a rivet trial (broken or failed) is not hasted, so the weak point does not come round
+# sooner because of it. No haste in the kit: level 0, factor 1.
+func haste_level() -> int:
+    var hs: Dictionary = kit.get("haste", {})
+    if hs.is_empty() or tick_count < ticks(float(hs.start_sec)):
+        return 0
+    var top := ceili((1.0 - float(hs.floor)) / float(hs.step) - 0.0001)
+    return mini(top, 1 + (tick_count - ticks(float(hs.start_sec))) / ticks(float(hs.every_sec)))
+
+func haste_mult() -> float:
+    var hs: Dictionary = kit.get("haste", {})
+    if hs.is_empty():
+        return 1.0
+    return maxf(float(hs.floor), 1.0 - float(hs.step) * haste_level())
 
 # KES-C-45: an enemy's own attack cooldown with the field pace.
 func _unit_cd(m: Dictionary) -> int:
@@ -889,6 +908,10 @@ func _kit_skill(m: Dictionary, sid: String) -> Dictionary:
     return sk
 
 func _boss_think(m: Dictionary):
+    var lv := haste_level()
+    if lv > int(m.haste):
+        m.haste = lv
+        emit("boss_haste", {"target": m.id, "unit": m.unit, "pos": m.p, "level": lv, "mult": haste_mult()})
     if m.roar > 0:
         m.roar -= 1
         return
@@ -1876,8 +1899,6 @@ func _outcome():
             _finish("victory", "clear")
         elif living().is_empty():
             _finish("defeat", "hp")      # KES-C-59: every fielded hero is down
-        elif tick_count >= limit_ticks:
-            _finish("defeat", "time")
         else:
             Upgrades.check_level(self)
         return
@@ -1886,8 +1907,6 @@ func _outcome():
         _finish("victory", "clear")
     elif living().is_empty():
         _finish("defeat", "hp")
-    elif tick_count >= limit_ticks:
-        _finish("defeat", "time")
     elif choice_pending:
         emit("choice_offer", {"wave": int(bcfg.wave_choice.after_wave) - 1,
             "options": bcfg.wave_choice.options.keys()})

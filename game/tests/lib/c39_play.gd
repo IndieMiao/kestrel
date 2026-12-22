@@ -18,16 +18,24 @@ const TeamRules = preload("res://src/meta/team_rules.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
 const MAX_TICKS := 9000
+# KES-C-66: the game has no time limit any more. For the balance judgements a scripted run
+# still gets a window: the time limit each stage had before KES-C-66. A run not done inside
+# it ends unfinished (outcome ""), which the balance tests count as not cleared. o.cap_sec
+# overrides it (0: up to MAX_TICKS).
+const JUDGE_SEC := {"pine_01": 60, "pine_02": 70, "pine_03": 110, "pine_04": 80, "pine_05": 125}
 const PARK := Vector2(360, 690)
 
 # Plays one run to its end. o: {style, seed (finger and sim), seen (ticks), build (prefs),
-# opts (BattleSim options: gear, gear_q, talents, level, upgrades...)}.
+# opts (BattleSim options: gear, gear_q, talents, level, upgrades...), cap_sec (judging window),
+# setup (Callable run on the new sim)}.
 static func play(stage: String, o: Dictionary) -> Dictionary:
     var opts: Dictionary = o.get("opts", {}).duplicate(true)
     opts["seed"] = int(o.get("seed", 1))
     if not opts.has("team"):
         opts["team"] = stage_team(stage)
     var s = BattleSim.new({}, stage, opts)
+    if o.has("setup"):
+        o.setup.call(s)    # test hook on the fresh sim (e.g. KES-C-66 haste off for a comparison)
     var rng := RandomNumberGenerator.new()
     rng.seed = hash("c39:%s:%d" % [stage, int(o.get("seed", 1))])
     var style := str(o.get("style", "active"))
@@ -36,7 +44,9 @@ static func play(stage: String, o: Dictionary) -> Dictionary:
     var next_swipe := 0
     var hits := 0
     var taken := 0
-    while s.outcome == "" and s.tick_count < MAX_TICKS:
+    var cap_sec := float(o.get("cap_sec", JUDGE_SEC.get(stage, 0)))
+    var cap := mini(MAX_TICKS, roundi(cap_sec * 60)) if cap_sec > 0 else MAX_TICKS
+    while s.outcome == "" and s.tick_count < cap:
         LevelUp.sim(s, prefs)
         match style:
             "active":

@@ -52,9 +52,10 @@ extends RefCounted
 # and XP bar.
 # KES-C-45: hud() carries the drag guide (guide_model(): on the first stage until it is
 # first cleared, until the rally point has travelled drag_guide.drag_px, and again after
-# idle_sec without moving) and the last-seconds countdown (countdown, from
-# countdown_sec). The result's headline names a defeat's reason in big type ("时间到",
-# "全队倒下"); the confirm panel's note says a quit or retry during the boss death show
+# idle_sec without moving). The result's headline names a defeat's reason in big type
+# ("全队倒下", "主动退出"). KES-C-66: no time limit, so no last-seconds countdown; the top
+# timer counts the battle time up (hud().timer) and star_ok says the time star is still in
+# reach; the confirm panel's note says a quit or retry during the boss death show
 # books the victory, as the sim does.
 # KES-C-52: when the whole team falls (defeat, reason "hp") the run is booked at once but the
 # result panel waits ui.json wipe_result_delay_sec of real time in the "falling" overlay, so
@@ -365,15 +366,6 @@ func guide_model() -> Dictionary:
             bd = m.p.distance_to(sim.center)
             to = m.p
     return {"from": sim.center, "to": to, "text": text("guide_drag"), "again": guide_moved >= float(g.drag_px)}
-
-# Seconds left shown big once countdown_sec or fewer remain (0 otherwise).
-func countdown() -> int:
-    var n := int(ui.get("countdown_sec", 0))
-    if sim == null or sim.outcome != "" or n <= 0 or sim.boss_dying():
-        return 0
-    var left: float = float(sim.limit_ticks - sim.tick_count) / sim.hz
-    var secs: int = int(ceil(left - 0.0001))
-    return secs if secs > 0 and secs <= n else 0
 
 # The confirm panel's second line: what ending the run now books.
 func confirm_note() -> String:
@@ -1050,8 +1042,10 @@ func hud() -> Dictionary:
         if w.spawned:
             started += 1
         waves.append(state)
-    var left := maxf(0.0, float(sim.limit_ticks - sim.tick_count) / sim.hz)
-    var secs := int(ceil(left - 0.0001))
+    # KES-C-66: battle time counted up (frozen at the goal during a boss death show).
+    var run_ticks: int = sim.goal_tick if sim.goal_tick >= 0 else sim.fight_ticks()
+    var elapsed: float = float(run_ticks) / sim.hz
+    var secs := floori(elapsed + 0.0001)
     var wave_label: String = text("wave") % [maxi(1, started), sim.waves.size()]
     if not sim.field.is_empty():
         # KES-C-30 field stages: progress is kills toward the goal, or the boss's HP.
@@ -1062,10 +1056,11 @@ func hud() -> Dictionary:
     return {
         "waves": waves, "wave_label": wave_label,
         "hp": sim.team_hp, "max_hp": sim.max_hp, "shield": sim.shield,
-        "time_left": left, "timer": "%d:%02d" % [floori(secs / 60.0), secs % 60],
+        "time": elapsed, "timer": "%d:%02d" % [floori(secs / 60.0), secs % 60],
+        "star_ok": run_ticks <= sim.ticks(sim.star_time()),
         "next_wave": overlay == "" and sim.can_call_next_wave(),
         "avatars": avatars(), "overlay": overlay,
-        "guide": guide_model(), "countdown": countdown(),
+        "guide": guide_model(),
         "level_on": Upgrades.enabled(sim), "level": int(sim.up.get("level", 1)),
         "xp": int(sim.up.get("xp", 0)), "xp_need": Upgrades.need(sim) if Upgrades.enabled(sim) else 0,
     }
@@ -1151,7 +1146,7 @@ func _build_result() -> Dictionary:
             worst_dmg = int(team_damage_by_unit[u])
     var hint := ""
     if r.outcome == "defeat":
-        hint = str(ui.hints.get(worst, "")) if r.reason == "hp" and worst != "" else (str(ui.hints.time) if r.reason == "time" else "")
+        hint = str(ui.hints.get(worst, "")) if r.reason == "hp" and worst != "" else ""
     var reason_text := text("reason_" + r.reason)
     if r.reason == "clear" and ui.get("stage_clear", {}).has(stage_id):
         reason_text = str(ui.stage_clear[stage_id])

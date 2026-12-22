@@ -407,7 +407,8 @@ func test_repeat_drops():
     var runs := 0
     var rush: Rect2 = BattleFlow.rect(f.ui.layout.choice_cards.rush)
     while runs < 12 and (dropped.is_empty() or dropped.values().max() < 2):
-        for i in range(int(f.sim.limit_ticks) + 10):
+        # KES-C-66: no time limit; a cap for the test only.
+        for i in range(20000):
             if f.overlay == "choice":
                 f.press(rush.get_center(), 0)
             f.step()

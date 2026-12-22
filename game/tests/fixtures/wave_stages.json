@@ -4,7 +4,6 @@
   {
    "id": "pine_01",
    "name": "冲出营道",
-   "limit": 90,
    "reward": "twin",
    "barrels": [
     [
@@ -49,7 +48,6 @@
   {
    "id": "pine_02",
    "name": "突破盾墙",
-   "limit": 90,
    "reward": "fuse",
    "barrels": [
     [
@@ -106,7 +104,6 @@
   {
    "id": "pine_03",
    "name": "攻陷松林要塞",
-   "limit": 90,
    "reward": "coil",
    "barrels": [
     [

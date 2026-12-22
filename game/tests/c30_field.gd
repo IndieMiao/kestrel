@@ -2,8 +2,8 @@ extends SceneTree
 # KES-C-30 field gameplay on the shipped stages (game/data/battle.json): enemies never move
 # (KES-C-51: but the 1-3 / 1-5 boss walks its route, tests/c31_boss.gd),
 # the field refills as they die, the rally circle is the attack range, a kill goal (1-1,
-# 1-2) or the boss (1-3) wins, time out or a wiped team loses, every fought-out battle pays
-# gold (a win more) and the wallet survives a restart.
+# 1-2) or the boss (1-3) wins, a wiped team loses (KES-C-66: no time-out; standing still just
+# never wins), every fought-out battle pays gold (a win more) and the wallet survives a restart.
 #   still   原地不动: no input at all.
 #   active  走位: tests/lib/scripted_finger.gd (dodge red telegraphs, walk at the nearest enemy).
 # Prints one line per stage and style for STATUS.md.
@@ -14,9 +14,8 @@ const Content = preload("res://src/battle/battle_content.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")   # KES-C-32: take the first card on each level-up
 const STAGES := ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"]   # KES-C-39: five stages
-const LIMITS := {"pine_01": 60, "pine_02": 70, "pine_03": 110, "pine_04": 80, "pine_05": 125}   # KES-C-45 slower pace, KES-C-47 solo 1-2
 const BOSS_STAGES := ["pine_03", "pine_05"]
-const MAX_TICKS := 8400   # past the longest limit (1-5, 125 s)
+const MAX_TICKS := 8400   # 140 s: past the longest limit the stages had before KES-C-66 (1-5, 125 s)
 const ROOT := "user://c30_test"
 var failures := 0
 
@@ -30,10 +29,10 @@ func _initialize():
     for id in STAGES:
         var still := play(id, "still")
         var active := play(id, "active")
-        check(still.outcome == "defeat" and still.reason in ["time", "hp"], "%s: standing still loses (%s)" % [id, still.reason])
+        check(still.outcome in ["", "defeat"] and still.reason != "time", "%s: standing still never wins, never times out (%s %s)" % [id, still.outcome, still.reason])
         # KES-C-39: a fresh squad is meant to struggle on 1-5 (tests/c39_balance.gd covers it with growth).
         check(active.outcome == "victory" or id == "pine_05", "%s: walking the squad wins (%s %s)" % [id, active.outcome, active.reason])
-        check(active.gold > still.gold and still.gold >= 10, "%s: both pay gold, the win more (%d > %d)" % [id, active.gold, still.gold])
+        check(active.gold > still.gold, "%s: the win pays more (%d > %d)" % [id, active.gold, still.gold])
         check(play(id, "active", false) == active, "%s: same input, same run" % id)
     test_runner_thrust()
     test_dodge_archer()
@@ -47,7 +46,7 @@ func test_data():
     var c := Content.load_all()
     for id in STAGES:
         var st := Content.find_stage(c.battle, id)
-        check(int(st.limit) == LIMITS[id] and st.has("field") and not st.has("waves"), "%s: %d s field stage" % [id, LIMITS[id]])
+        check(not st.has("limit") and st.has("field") and not st.has("waves"), "%s: field stage, no time limit (KES-C-66)" % id)
         check(st.goal.has("boss") == (id in BOSS_STAGES), "%s goal: %s" % [id, st.goal])
     check(Content.field_slots(c.battle).size() == 36, "36 grid spots")
 
@@ -192,9 +191,10 @@ func test_goals():
         t.step()
     check(t.boss_dead and t.outcome == "victory", "boss down wins 1-3 after the death show")
     var u = BattleSim.new({}, "pine_02", {})
-    u.tick_count = u.limit_ticks - 1
+    # KES-C-66: no time-out; standing still on 1-2 is still running at 5:00.
+    u.tick_count = 300 * 60
     u.step()
-    check(u.outcome == "defeat" and u.end_reason == "time" and u.limit_ticks == 70 * 60, "1-2 times out at 70 s (KES-C-47)")
+    check(u.outcome == "" and u.end_reason == "", "1-2: no time-out at 5:00")
     var w = BattleSim.new({}, "pine_01", {})
     w.step()
     w.team_hp = 0
@@ -206,9 +206,9 @@ func test_gold():
     var p: Dictionary = Content.load_all().progression
     var s = BattleSim.new({}, "pine_01", {})
     s.step()
-    s.tick_count = s.limit_ticks - 1
+    s.team_hp = 0
     s.step()
-    check(s.outcome == "defeat" and s.gold() == int(p.defeat_gold), "time out with no kills: defeat gold %d" % int(p.defeat_gold))
+    check(s.outcome == "defeat" and s.end_reason == "hp" and s.gold() == int(p.defeat_gold), "team down with no kills: defeat gold %d" % int(p.defeat_gold))
     var q = BattleSim.new({}, "pine_01", {})
     q.step()
     q.quit_battle()
@@ -246,7 +246,10 @@ func test_save_restart():
         g.step()
         if g.overlay == "result":
             break
+    # KES-C-66: standing still is never ended on time; the player quits (no defeat gold).
+    check(g.overlay == "" and g.sim.outcome == "", "standing still: still running after 140 s")
+    g.quit()
     var d: Dictionary = g.result_model()
-    check(d.outcome == "defeat" and d.gold == 10 and g.coins() == m.gold + 10, "standing still: defeat gold booked too")
-    check(BattleFlow.new({}, {}, cfg, ROOT).coins() == m.gold + 10, "restart again: wallet kept")
+    check(d.outcome == "defeat" and d.reason == "quit" and d.gold == 0 and g.coins() == m.gold, "standing still, then quit: booked, no gold")
+    check(BattleFlow.new({}, {}, cfg, ROOT).coins() == m.gold, "restart again: wallet kept")
     wipe(ROOT)

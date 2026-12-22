@@ -417,7 +417,7 @@ func test_runs():
         check(rate(act) == 1.0, "%s alone: walking the squad clears it every time (%.2f)" % [id, rate(act)])
         check(rate(cas) >= 0.83, "%s alone: plain walking clears it (%.2f)" % [id, rate(cas)])
         check(rate(rnd) <= 0.34, "%s alone: random swiping rarely clears (%.2f)" % [id, rate(rnd)])
-        check(mean(act, "time") < float(st.limit) * 0.8, "%s alone: walking has time to spare (%.1f of %d s)" % [id, mean(act, "time"), int(st.limit)])
+        check(mean(act, "time") < float(Play.JUDGE_SEC[id]) * 0.8, "%s alone: walking has time to spare (%.1f of %d s)" % [id, mean(act, "time"), int(Play.JUDGE_SEC[id])])
         # The same stage replayed with the full team once the slots are open: easier, as growth should be.
         var full := runs(id, "active", [1, 2], DELAYS, data.follow.team)
         line(id, 3, "active", full)

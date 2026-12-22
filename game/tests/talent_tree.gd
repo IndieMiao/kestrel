@@ -564,7 +564,8 @@ func test_migration_file():
     g.back()
     g.back()
     g.retry()
-    for i in range(int(g.sim.limit_ticks) + 10):
+    # KES-C-66: no time limit; a cap for the test only.
+    for i in range(20000):
         LevelUp.flow(g)    # KES-C-32: take a card on each level-up
         Finger.active(g.sim)
         g.step()
