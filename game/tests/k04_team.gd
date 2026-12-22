@@ -117,6 +117,12 @@ func test_roster_state():
 
 # ---- prepare screen through screen taps ----
 
+# KES-C-79: the prepare screen opens from home's 编队 (a result goes home first).
+func to_prepare(f) -> String:
+    if f.overlay == "result":
+        f.press(f.result_buttons().home.get_center(), 1)
+    return f.press(center(f.ui.layout.home_team), 1)
+
 func test_prepare_flow():
     var f = BattleFlow.new(WaveContent.load_all())
     check(f.sim.team == team("bruno", "penny", "nick"), "boot fights with the default team")
@@ -124,7 +130,7 @@ func test_prepare_flow():
     f.release(1)
     to_result(f)
     check(f.overlay == "result", "quit reaches the result")
-    check(f.press(center(f.ui.layout.result_team), 1) == "team" and f.overlay == "prepare", "result: 换队 opens the prepare screen")
+    check(to_prepare(f) == "team" and f.overlay == "prepare", "result: 回据点, 编队 opens the prepare screen")
     check(f.draft == team("bruno", "penny", "nick") and f.pick_slot == -1, "draft starts from the current team")
     # Swap lead and left aid: Penny leads, Bruno moves left.
     check(f.press(slot_pt(f, "lead"), 1) == "slot:0" and f.pick_slot == 0, "tap lead slot selects it")
@@ -139,22 +145,22 @@ func test_prepare_flow():
     check(f.sim.lead.stats.id == "penny" and f.sim.lead_skill.kind == "bounce_bomb", "Penny leads with the bouncing bomb")
     # Retry keeps the team.
     to_result(f)
-    f.press(center(f.ui.layout.result_retry), 1)
+    f.press(f.result_buttons().main.get_center(), 1)
     check(f.sim.team == team("penny", "bruno", "astra"), "retry keeps the chosen team")
-    # Back from prepare returns to the result without changes.
+    # Back from prepare returns home (KES-C-79: one layer up) without changes.
     to_result(f)
-    f.press(center(f.ui.layout.result_team), 1)
+    to_prepare(f)
     f.press(slot_pt(f, "left"), 1)
     f.press(card_pt(f, "nick"), 1)
-    check(f.press(center(f.ui.layout.prepare_back), 1) == "back" and f.overlay == "result" and f.roster.team == team("penny", "bruno", "astra"),
+    check(f.press(center(f.ui.layout.page_back), 1) == "back" and f.overlay == "home" and f.roster.team == team("penny", "bruno", "astra"),
         "返回 drops the draft")
-    f.press(center(f.ui.layout.result_team), 1)
-    check(f.back() == "back" and f.overlay == "result", "device back leaves the prepare screen")
+    to_prepare(f)
+    check(f.back() == "back" and f.overlay == "home", "device back leaves the prepare screen")
 
 func test_prepare_rejects():
     var f = BattleFlow.new(WaveContent.load_all())
     to_result(f)
-    f.press(center(f.ui.layout.result_team), 1)
+    to_prepare(f)
     var before: Dictionary = f.draft.duplicate(true)
     # Duplicate: put Penny (already left aid) into the right slot.
     f.press(slot_pt(f, "right"), 1)
@@ -172,7 +178,7 @@ func test_prepare_rejects():
     # Full team, no slot picked: a hero card asks for a slot.
     var g = BattleFlow.new(WaveContent.load_all())
     to_result(g)
-    g.press(center(g.ui.layout.result_team), 1)
+    to_prepare(g)
     check(g.press(card_pt(g, "astra"), 1) == "rejected" and g.notice == "先选一个位置" and g.draft == team("bruno", "penny", "nick"),
         "full team and no slot: asks for a slot")
     # Unavailable hero (no loan) via roster state.
@@ -186,7 +192,7 @@ func test_prepare_rejects():
 func test_prepare_model():
     var f = BattleFlow.new(WaveContent.load_all())
     to_result(f)
-    f.press(center(f.ui.layout.result_team), 1)
+    to_prepare(f)
     var m: Dictionary = f.prepare_model()
     check(m.slots.map(func(s): return s.hero) == ["bruno", "penny", "nick"], "slots lead, left, right")
     check(m.slots[0].skill == "回旋盾" and m.slots[1].skill == "挂弹" and m.slots[2].skill == "破甲补雷", "slot shows the skill used there")
@@ -227,7 +233,8 @@ func test_view_prepare_and_skills():
     var f = view.flow
     Slots.open_all(f)   # KES-C-47: all three slots, as before slot unlocks
     to_result(f)
-    view.press(center(f.ui.layout.result_team), 1)
+    view.press(f.result_buttons().home.get_center(), 1)
+    view.press(center(f.ui.layout.home_team), 1)
     var n: int = view.draw_count
     await process_frame
     check(view.draw_count > n and f.overlay == "prepare", "prepare screen drawn")

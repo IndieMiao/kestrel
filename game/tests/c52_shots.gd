@@ -96,9 +96,10 @@ func run():
     f.profile.wallet.scrap = 480
     for c in f.ws_cells():
         Progression._add(f.profile, str(c.id), int(c.q), 3 if int(c.q) < 2 else 1, f.data)
-    f.open_grow()
+    f.open_home()                       # KES-C-79: the hero page has the growth screen's spends
+    f.open_hero("bruno")
     await shot("grow")
-    f.grow_focus = "twin"
+    f.hero_pick("twin")
     await shot("grow_focus")
     f.open_workshop()
     var cells: Array = f.ws_cells()

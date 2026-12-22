@@ -7,7 +7,7 @@ extends Node
 #
 # Screens: three level-up offers with the longest descriptions (evolutions included) and an
 # owned line, the formation page with the lead and the assist descriptions of every hero, and
-# the growth page with a three-line item description.
+# the hero page (KES-C-79: it replaced the growth page; names kept) with an item description.
 const Slots = preload("res://tests/lib/slots.gd")
 
 const HOLD_SEC := 4.0          # each screen stays this long (the screencap needs ~1 s)
@@ -88,8 +88,8 @@ func show_screen(q: Array):
             f.pick_slot = int(q[1])
         "grow":
             f.open_home()
-            f.open_grow()
-            f.grow_focus = str(q[1])
+            f.open_hero("bruno")
+            f.hero_focus = str(q[1])
     view.queue_redraw()
 
 func step():

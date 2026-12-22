@@ -7,7 +7,7 @@ extends SceneTree
 #   3. Migration 5 -> 6: slots from the stages an old save has won, the team fitted into them;
 #      heroes, gear, talents, tickets and the tavern untouched; a schema 5 file opens in the game.
 #   4. Screens: the bottom row and the prepare screen show locked slots with "通关 1-2 解锁";
-#      a locked slot cannot be filled; the result that opened a slot says so and 换队 opens the
+#      a locked slot cannot be filled; the result that opened a slot says so and 编队 (KES-C-79: on home) opens the
 #      prepare screen on it; the tavern's 放入援军 says the slot is locked. Drawn by the battle
 #      scene with the layout probe (KES-C-52): the lock texts and the slot line stay inside
 #      their frames.
@@ -251,6 +251,7 @@ func test_flow():
         "bottom row: both aid slots locked")
     win(f)
     check(f.result_model().slot_line == "" and f.profile.team_slots == 1, "1-1 win: no slot line")
+    f.open_home()
     f.open_prepare()
     var m: Dictionary = f.prepare_model()
     check(m.slots[1].locked and m.slots[1].lock_text == "通关 1-2 解锁" and m.slots[2].lock_text == "通关 1-4 解锁"
@@ -269,10 +270,13 @@ func test_flow():
     f.new_run("pine_02")
     win(f)
     var r: Dictionary = f.result_model()
-    check(r.slot_line == "解锁第 2 个英雄位：佩妮 加入左援！点「换队」调整" and f.profile.team_slots == 2 and f.roster.open_slots == 2,
+    check(r.slot_line == "解锁第 2 个英雄位：佩妮 加入左援！回据点点「编队」调整" and f.profile.team_slots == 2 and f.roster.open_slots == 2,
         "1-2 first clear: the result says the second slot opened and who joined")
     check(f.roster.team == team("bruno", "penny") and f.profile.team == team("bruno", "penny"), "Penny is in the new slot")
-    check(f.press(center(f.ui.layout.result_team), 1) == "team" and f.overlay == "prepare" and f.pick_slot == 1, "换队 opens on the new slot")
+    # KES-C-79: 回据点, 编队 has a red dot and opens on the new slot.
+    check(f.press(f.result_buttons().home.get_center(), 1) == "home" and f.home_model().team_dot, "回据点: 编队 has the red dot")
+    check(f.press(center(f.ui.layout.home_team), 1) == "team" and f.overlay == "prepare" and f.pick_slot == 1 and not f.home_model().team_dot,
+        "编队 opens on the new slot, the dot goes")
     m = f.prepare_model()
     check(not m.slots[1].locked and m.slots[1].selected and m.slots[2].locked, "left slot open and picked, right still locked")
     check(f.tap_hero("nick") == "hero:nick" and f.draft == team("bruno", "nick"), "a tap puts another hero in the new slot")
@@ -283,14 +287,16 @@ func test_flow():
     # Replaying 1-2 opens nothing more: no line, prepare opens unpicked.
     win(f)
     check(f.result_model().slot_line == "", "a 1-2 replay: no slot line")
+    f.open_home()
     f.open_prepare()
     check(f.pick_slot == -1, "prepare unpicked")
     f.overlay = "result"
     # 1-4 opens the right slot; the full team then plays.
     f.new_run("pine_04")
     win(f)
-    check(f.result_model().slot_line == "解锁第 3 个英雄位：佩妮 加入右援！点「换队」调整" and f.profile.team_slots == 3
+    check(f.result_model().slot_line == "解锁第 3 个英雄位：佩妮 加入右援！回据点点「编队」调整" and f.profile.team_slots == 3
         and f.roster.team == team("bruno", "nick", "penny"), "1-4 first clear opens the third slot, Penny joins")
+    f.open_home()
     f.open_prepare()
     check(f.pick_slot == 2 and f.tap_hero("astra") == "hero:astra" and f.start_team() == "start"
         and f.roster.team == team("bruno", "nick", "astra") and f.sim.heroes.size() == 3, "the right slot changed: three heroes")
@@ -322,20 +328,25 @@ func test_view():
     check(hm.map(func(h): return h.get("locked", false)) == [true, false, true] and hm[0].lock_text == "通关 1-2 解锁"
         and hm[2].lock_text == "通关 1-4 解锁", "home: aid slots locked with their stage")
     await frame(view)
+    # KES-C-79: a locked card is dashed with the padlock and the stage code ("1-2").
     for key in ["left", "right"]:
         var r := BattleFlow.rect(f.ui.layout.home_heroes[key])
-        var got: Array = items_in(view, r).filter(func(b): return b.kind == "text" and str(b.s).begins_with("通关"))
-        check(got.size() == 1 and r.grow(-4).encloses(got[0].rect), "home: %s slot lock text inside its card (%s)" % [key, got])
+        var want: String = "1-2" if key == "left" else "1-4"
+        var got: Array = items_in(view, r).filter(func(b): return b.kind == "text" and str(b.s) == want)
+        check(got.size() == 1 and r.grow(-4).encloses(got[0].rect), "home: %s slot stage inside its card (%s)" % [key, got])
+        check(items_in(view, r).any(func(b): return b.kind == "icon" and b.name == "icon_lock"), "home: %s slot padlock" % key)
     f.home_go()
     await frame(view)
     check(view.draw_count > 0 and f.overlay == "", "battle drawn with Bruno alone and two locked slots")
     win(f)
+    f.open_home()
     f.open_prepare()
     await frame(view)
     for key in ["left", "right"]:
         var r := BattleFlow.rect(f.ui.layout.prepare_slots[key])
         var got := items_in(view, r)
-        var text: Array = got.filter(func(b): return b.kind == "text" and str(b.s).begins_with("通关"))
+        var want: String = "1-2" if key == "left" else "1-4"     # KES-C-79: the lock and the stage code
+        var text: Array = got.filter(func(b): return b.kind == "text" and str(b.s) == want)
         var lock: Array = got.filter(func(b): return b.kind == "icon" and b.name == "icon_lock")
         check(text.size() == 1 and r.grow(-4).encloses(text[0].rect), "prepare: %s slot lock text inside its card (%s)" % [key, text])
         check(lock.size() == 1 and r.encloses(lock[0].rect), "prepare: %s slot padlock inside its card" % key)
@@ -345,9 +356,10 @@ func test_view():
     await frame(view)
     var panel := BattleFlow.rect(f.ui.layout.result_panel)
     var line: Array = view.ui_boxes.slice(view.ui_overlay_from).filter(func(b): return b.kind == "text" and str(b.s) == f.result_model().slot_line)
-    check(line.size() == 1 and panel.encloses(line[0].rect) and line[0].rect.end.y < BattleFlow.rect(f.ui.layout.result_team).position.y,
+    check(line.size() == 1 and panel.encloses(line[0].rect) and line[0].rect.end.y < BattleFlow.rect(f.ui.layout.result_main).position.y,
         "result: the slot line inside the panel, above the buttons")
-    f.press(f.layout("result_team").get_center(), 1)
+    f.press(f.result_buttons().home.get_center(), 1)
+    f.press(f.layout("home_team").get_center(), 1)
     await frame(view)
     check(f.overlay == "prepare" and view.draw_count > 0, "prepare drawn with the new slot picked")
     view.free()

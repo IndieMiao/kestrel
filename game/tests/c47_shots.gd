@@ -65,7 +65,8 @@ func run():
     win()
     check(f.result_model().slot_line != "", "1-2 opens a slot")
     await shot("result_slot_open")
-    f.press(f.layout("result_team").get_center(), 1)
+    f.press(f.result_buttons().home.get_center(), 1)       # KES-C-79: 编队 is on 据点
+    f.press(f.layout("home_team").get_center(), 1)
     await shot("prepare_new_slot")
     print("C47_SHOTS failures=", failures)
     quit(1 if failures else 0)

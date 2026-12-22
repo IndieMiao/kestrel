@@ -43,7 +43,7 @@ func _init(c: Dictionary, art_px := 3):
 # ---- which transition a change of screen gets ----
 
 # The flow overlay as a screen: "battle" (the field, with or without its pause, choice and
-# level-up panels), "result", "home" or "menu" (map, team, growth, hero, tree, workshop,
+# level-up panels), "result", "home" or "menu" (map, team, hero, tree, workshop, codex, the popups,
 # tavern, settings, the start notice).
 static func scene_of(overlay: String) -> String:
     if overlay in BATTLE:
