@@ -28,20 +28,20 @@ ENV={k:v for k,v in os.environ.items() if not k.startswith('GIT_')}
 ENV.update(GIT_CONFIG_NOSYSTEM='1',GIT_CONFIG_GLOBAL=os.devnull,LC_ALL='C',LANG='C',LANGUAGE='C',
            GIT_AUTHOR_NAME='sim',GIT_AUTHOR_EMAIL='sim@localhost',GIT_COMMITTER_NAME='sim',GIT_COMMITTER_EMAIL='sim@localhost')
 WORKFLOW='.github/workflows/cardigan-check.yml'
-# tools/check.py before KES-C-81 (main 7f06412): the 40 tests of its list, then tour_record.
+# tools/check.py before KES-C-81 (main 1fb84c8, with KES-C-70): the 41 tests of its list, then tour_record.
 OLD_CHECK_PY=[('smoke','SQUAD_LAB'),('input_smoke','INPUT_LAB'),('k02_follow','K02_FOLLOW'),('k02_replay','K02_REPLAY'),('k03_battle','K03_BATTLE'),('k03_runs','K03_RUNS'),('k03b_ui','K03B_UI'),('k03b_autoplay','K03B_AUTOPLAY'),('k05_battle','K05_BATTLE'),('k05_runs','K05_RUNS'),
     ('k04_default','K04_DEFAULT'),('k04_skills','K04_SKILLS'),('k04_hits','K04_HITS'),('k04_team','K04_TEAM'),('k03d_av','K03D_AV'),
     ('k05b_battle','K05B_BATTLE'),('k05b_runs','K05B_RUNS'),('k08_sprites','K08_SPRITES'),('k08_pixel','K08_PIXEL'),
     ('k06a_save','K06A_SAVE'),('k07_tavern','K07_TAVERN'),('k07b_recruit','K07B_RECRUIT'),('k06b_growth','K06B_GROWTH'),('k06c_merge','K06C_MERGE'),('c30_field','C30_FIELD'),('c31_boss','C31_BOSS'),
-    ('talent_tree','TALENT_TREE'),('c32_upgrades','C32_UPGRADES'),('c32_perf','C32_PERF'),('c39_balance','C39_BALANCE'),('c45_pace','C45_PACE'),('c47_slots','C47_SLOTS'),('c59_heroes','C59_HEROES'),('c60_gear','C60_GEAR'),('c61_stars','C61_STARS'),('c62_hero_page','C62_HERO_PAGE'),('c52_ui','C52_UI'),('c57_text_fit','C57_TEXT_FIT'),('c50_impact','C50_IMPACT'),('c65_feedback','C65_FEEDBACK')]
+    ('talent_tree','TALENT_TREE'),('c32_upgrades','C32_UPGRADES'),('c32_perf','C32_PERF'),('c39_balance','C39_BALANCE'),('c45_pace','C45_PACE'),('c47_slots','C47_SLOTS'),('c59_heroes','C59_HEROES'),('c60_gear','C60_GEAR'),('c61_stars','C61_STARS'),('c62_hero_page','C62_HERO_PAGE'),('c70_transition','C70_TRANSITION'),('c52_ui','C52_UI'),('c57_text_fit','C57_TEXT_FIT'),('c50_impact','C50_IMPACT'),('c65_feedback','C65_FEEDBACK')]
 # The remote test step before KES-C-81 (godot_run lines): a subset of the above, then tour_record.
 OLD_WORKFLOW=['smoke','input_smoke','k02_follow','k02_replay','k03_battle','k03_runs','k03b_ui','k03b_autoplay','k05_battle','k05_runs','k03d_av',
     'k05b_battle','k05b_runs','k08_sprites','k06a_save','k07_tavern','k07b_recruit','k06b_growth','talent_tree','c30_field','c31_boss','c32_upgrades',
-    'c32_perf','c39_balance','c45_pace','c47_slots','c59_heroes','c60_gear','c61_stars','c62_hero_page','c52_ui','c57_text_fit']
+    'c32_perf','c39_balance','c45_pace','c47_slots','c59_heroes','c60_gear','c61_stars','c62_hero_page','c70_transition','c52_ui','c57_text_fit']
 # Scripts that are not tests (evidence tools, writers, harnesses, report tools) or are run separately.
 NOT_TESTS={'asset_pack_smoke','export_pack_probe','tour_record','c50_feel','c57_device','c60_runs','font_sheet',
     'k06a_writer','k06b_writer','k06c_writer','c60_writer','talent_writer','k08_sheet',
-    'c37_shots','c45_shots','c47_shots','c48_shots','c51_shots','c52_shots','c57_shots','c59_shots','c60_shots','c61_shots','c62_shots','c65_shots'}
+    'c37_shots','c45_shots','c47_shots','c48_shots','c51_shots','c52_shots','c57_shots','c59_shots','c60_shots','c61_shots','c62_shots','c65_shots','c70_shots'}
 
 def git(cwd,*args,check=True,show=True):
     cp=subprocess.run(['git',*args],cwd=cwd,env=ENV,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8',errors='replace')

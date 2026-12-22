@@ -3,7 +3,7 @@
 Subcommands (docs/06 M0 交付与脚本接口):
   plan / generate   work orders only; generate is dry-run by default. --provider pixellab hands the
                     hero to tools/pixellab.py (dry-run plan, or with --live the real run: key file only,
-                    budget gate, ledger, art/source cache); --live without a provider is refused
+                    --card, account-credit gate, ledger, art/source cache); --live without a provider is refused
   validate          check a frame manifest against art/contract.json
                     (--directions / --actions check an M0 subset, e.g. S,SW,N run,block); a manifest with a
                     palette (KES-C-36) also needs 0/255 alpha and palette-only colours
@@ -924,6 +924,7 @@ def main(argv=None):
             s.add_argument('--provider', choices=['pixellab'], help='generator; only pixellab (pixel route) is wired')
             s.add_argument('--live', action='store_true', help='call the provider (refused without --provider)')
             s.add_argument('--only', help='pixellab: comma list of action.dir rows (default all 40)')
+            s.add_argument('--card', help='pixellab --live: card the calls are booked to, e.g. KES-C-76')
     s = sub.add_parser('validate')
     s.add_argument('--manifest', required=True)
     s.add_argument('--directions', help='comma list, contract order, e.g. S,SW,N (default all eight)')
@@ -945,7 +946,8 @@ def main(argv=None):
         if a.route != 'pixel':
             p.error('--provider pixellab generates the pixel route only; pass --route pixel')
         import pixellab                    # noqa: PLC0415  (stdlib-only module next to this one)
-        argv2 = ['run', '--hero', a.hero] + (['--live'] if a.live else []) + (['--only', a.only] if a.only else [])
+        argv2 = (['--card', a.card] if a.card else []) + ['run', '--hero', a.hero] + (['--live'] if a.live else []) + \
+            (['--only', a.only] if a.only else [])
         return pixellab.main(argv2)
     if a.command == 'generate' and a.live:
         p.error('No vendor configured; live generation needs --provider pixellab. Omit --live for the dry-run plan.')

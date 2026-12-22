@@ -1,14 +1,14 @@
 """ElevenLabs sound effects (KES-C-38, approval Q-34) and music loops (KES-C-49, approval Q-59); profile art/elevenlabs.json.
 
 Dry-run by default: no network, no credentials, provider_requests 0.
-  plan                         call list, credit ceilings, USD estimate and budget check (offline)
-  run [--cue <id>|all] [--live] [--takes N]
+  plan                         call list, credit ceilings and USD estimate (offline)
+  run [--cue <id>|all] [--live] [--takes N]   (--live needs --card KES-C-<n>)
                                generate every cue that has no accepted original yet: up to N takes each,
                                the first take that passes the acceptance check is accepted into
                                art/source/elevenlabs/<cue>.mp3; resumable (accepted cues are skipped)
-  adjust --cue <id> --credits <n> --note <text>
+  adjust --cue <id> --credits <n> --note <text>   (needs --card)
                                append a signed correction to a cue's booked credits (offline)
-  accept --cue <id> --take <n> replace a cue's accepted original with another kept take (offline, e.g. after
+  accept --cue <id> --take <n> (needs --card) replace a cue's accepted original with another kept take (offline, e.g. after
                                the owner listened); the ledger records the switch
   loop [--cue <id>|all]        cut a seamless loop from each accepted music original (offline; needs ffmpeg or
                                macOS afconvert, and GODOT_BIN): game/assets/audio/music/<cue>.res plus
@@ -22,15 +22,19 @@ Dry-run by default: no network, no credentials, provider_requests 0.
 --live reads the key only from the file named by ELEVENLABS_API_KEY_FILE, else ~/.config/kestrel/elevenlabs-api-key
 (profile key_file_env / key_file_default), never from a plain environment variable. The key goes only into the
 xi-api-key header of requests to api_hosts; it is never written or printed, and error text is redacted before it is
-stored. Every attempt (failures and budget stops too) is appended to the ledger art/source/elevenlabs/ledger.json
-with prompt, model, request / output hashes, credits, USD and the card that made it; the budget checks count the
-current card's entries against its round (profile rounds).
+stored. Every attempt (failures and credit stops too) is appended to the ledger art/source/elevenlabs/ledger.json
+with prompt, model, request / output hashes, credits, USD and the card given by --card; report sums them per card.
+No per-card cap (KES-C-76): a call is refused with 额度不足 / low credit when its credit ceiling would pass what the
+plan has left (GET /v1/user/subscription: character_limit - character_count) minus account_reserve_credits, the part
+left for the other project sharing the account. The tool never tops up or changes the subscription. Old rounds with
+their owner-approved caps stay in profile rounds; verify still holds those cards to them.
 """
 import argparse
 import hashlib
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -123,24 +127,25 @@ def usd_per_credit(p):
     return plan['usd_per_month'] / plan['credits_per_month']
 
 
+SPEND_LIMIT = ('plan credits left at --live (GET /v1/user/subscription: character_limit - character_count) minus '
+               'account_reserve_credits; no per-card cap (KES-C-76)')
+
+
 def plan(p, only='all', ledger=None):
     rate = usd_per_credit(p)
     js = jobs(p, only)
     takes = int(p['takes'])
     credits = sum(ceiling_credits(p, j) for j in js)
-    spent = ledger.spent(p.get('card')) if ledger else 0.0     # this card's round
     rows = [{'cue': j['cue'], 'kind': j['kind'], 'sec': j['sec'], 'ceiling_credits': ceiling_credits(p, j)} for j in js]
     out = {'provider': 'elevenlabs', 'provider_requests': 0, 'cues': len(js), 'calls_min': len(js),
            'calls_max': len(js) * takes, 'ceiling_credits_min': credits, 'ceiling_credits_max': credits * takes,
-           'usd_per_credit': rate, 'budget_usd': p['budget_usd'], 'stop_margin_usd': p['stop_margin_usd'],
-           'spent_usd': spent, 'jobs': rows}
+           'usd_per_credit': rate, 'spend_limit': SPEND_LIMIT, 'account_reserve_credits': p['account_reserve_credits'],
+           'spent_usd': ledger.spent() if ledger else 0.0, 'jobs': rows}
     if rate is None:
         out['estimate_usd_max'] = None
-        out['budget_ok'] = None
         out['note'] = 'plan price unknown (profile plan.usd_per_month / credits_per_month): --live refuses until set'
     else:
         out['estimate_usd_max'] = round(credits * takes * rate, 4)
-        out['budget_ok'] = spent + credits * takes * rate <= p['budget_usd'] - p['stop_margin_usd']
     return out
 
 
@@ -150,8 +155,7 @@ class Ledger:
         self.path = Path(path)
         self.profile = profile
         self.data = json.loads(self.path.read_text(encoding='utf-8')) if self.path.is_file() else {
-            'schema': 1, 'provider': 'elevenlabs', 'card': profile.get('card'), 'budget_usd': profile['budget_usd'],
-            'stop_margin_usd': profile['stop_margin_usd'], 'entries': []}
+            'schema': 1, 'provider': 'elevenlabs', 'entries': []}
 
     @property
     def entries(self):
@@ -159,7 +163,7 @@ class Ledger:
 
     def card_of(self, e):
         """The card an entry was booked for; entries from before KES-C-49 carry none and are legacy_card."""
-        return e.get('card') or self.profile.get('legacy_card') or self.profile.get('card')
+        return e.get('card') or self.profile.get('legacy_card')
 
     def mine(self, card):
         return [e for e in self.entries if card is None or self.card_of(e) == card]
@@ -172,26 +176,17 @@ class Ledger:
         return sum(e.get('credits') or 0 for e in self.mine(card))
 
     def by_card(self):
-        return {c: self.spent(c) for c in sorted({self.card_of(e) for e in self.entries})}
-
-    def limit(self):
-        return round(self.profile['budget_usd'] - self.profile['stop_margin_usd'], 6)
-
-    def check(self, need_usd):
-        spent = self.spent(self.profile.get('card'))
-        if spent + need_usd > self.limit():
-            raise BudgetStop(f'{self.profile.get("card")} spent ${spent:.4f} + ceiling ${need_usd:.4f} would pass '
-                             f'${self.limit():.2f} (budget ${self.profile["budget_usd"]} - margin '
-                             f'${self.profile["stop_margin_usd"]}); stopped before the call')
+        return {c: self.spent(c) for c in sorted({self.card_of(e) for e in self.entries}, key=str)}
 
     def add(self, entry):
         self.entries.append(entry)
         self.save()
 
     def save(self):
-        # KES-C-49 review V-142: the header names the current round, so a reader does not take an old cap for this one.
-        self.data.update(card=self.profile.get('card'), budget_usd=self.profile['budget_usd'],
-                         stop_margin_usd=self.profile['stop_margin_usd'])
+        # KES-C-76: no current round any more; the old rounds' caps stay under rounds, the limit is the account.
+        for k in ('card', 'budget_usd', 'stop_margin_usd'):
+            self.data.pop(k, None)
+        self.data['spend_limit'] = SPEND_LIMIT
         if self.profile.get('rounds'):
             self.data['rounds'] = self.profile['rounds']
         self.data['spent_usd'] = self.spent()
@@ -408,6 +403,27 @@ def accepted(ledger):
     return out
 
 
+def low_credit(left, need, detail='', what=''):
+    """The 额度不足 stop text: service, what is left and what the call needs; nothing is topped up."""
+    have = '读不到 / unknown' if left is None else f'{left} 额度'
+    return (f'额度不足 / low credit: ElevenLabs 剩余 {have}{detail}，本次所需 {need} 额度{what}；已在调用前停下，'
+            '不充值、不改订阅，请报 PM 转所有者')
+
+
+def account_check(p, start, sub, booked, need, what=''):
+    """Raise BudgetStop unless a call with this credit ceiling fits the plan: character_limit - used -
+    account_reserve_credits. used is the latest counter, or the counter at the start of the run plus what this run
+    booked since when the counter lags (it can trail a call by seconds)."""
+    reserve = int(p['account_reserve_credits'])
+    if not sub or not start or None in (sub.get('character_limit'), sub.get('character_count'), start.get('character_count')):
+        raise BudgetStop(low_credit(None, need, '（套餐额度读不到 / subscription unread）', what))
+    used = max(sub['character_count'], start['character_count'] + booked)
+    left = sub['character_limit'] - used - reserve
+    if need > left:
+        raise BudgetStop(low_credit(left, need, f'（套餐 {sub["character_limit"]} − 已用 {used} − 给共用账户留 {reserve}）',
+                                    what))
+
+
 def counter_delta(before, after):
     """Account credits used between two subscription reads, or None when either is missing."""
     if not before or not after or before.get('character_count') is None or after.get('character_count') is None:
@@ -421,13 +437,16 @@ def run_live(p, only='all', takes=None, key=None, transport=urllib_transport, sl
     if rate is None:
         raise SystemExit('plan price unknown: set plan.usd_per_month and plan.credits_per_month in art/elevenlabs.json '
                          'from the owner\'s reply (KES-C-38 H-15) before --live')
+    card = check_card(p.get('run_card'))
     key = key or read_key(p, env)
     ledger = Ledger(Path(cache) / 'ledger.json', p)
     api = Api(p, key, transport, sleep)
     takes = int(takes or p['takes'])
     done = accepted(ledger)
-    summary = {'provider': 'elevenlabs', 'key_source': 'file', 'started': now(), 'cues': {}, 'stopped': None}
-    sub = api.subscription()
+    summary = {'provider': 'elevenlabs', 'key_source': 'file', 'card': card, 'started': now(), 'cues': {},
+               'stopped': None, 'account_reserve_credits': p['account_reserve_credits']}
+    sub = start = api.try_subscription()
+    booked = 0                          # credits this run booked, for a counter that lags
     summary['subscription_before'] = sub
     for job in jobs(p, only):
         cid = job['cue']
@@ -437,20 +456,13 @@ def run_live(p, only='all', takes=None, key=None, transport=urllib_transport, sl
         result = 'rejected'
         for take in range(1, takes + 1):
             need = ceiling_credits(p, job)
-            entry = {'time': now(), 'card': p.get('card'), 'cue': cid, 'take': take, 'kind': job['kind'],
+            entry = {'time': now(), 'card': card, 'cue': cid, 'take': take, 'kind': job['kind'],
                      'endpoint': job['path'],
                      'model': job['body']['model_id'], 'prompt': job['body'].get('text') or job['body'].get('prompt'),
                      'request': job['body'], 'request_sha256': sha(canonical(job['body'])),
                      'output_format': p['output_format'], 'ceiling_credits': need}
             try:
-                ledger.check(need * rate)
-                used = ledger.credits(p.get('card'))
-                if p.get('max_credits') is not None and used + need > p['max_credits']:
-                    raise BudgetStop(f'this card used {used} credits + ceiling {need} would pass max_credits '
-                                     f'{p["max_credits"]} (account shared with sensen); stopped before the call')
-                if sub['character_limit'] is not None and sub['character_count'] + need > sub['character_limit']:
-                    raise BudgetStop(f'account credits {sub["character_count"]}/{sub["character_limit"]} + ceiling '
-                                     f'{need} would pass the plan limit (no overage); stopped before the call')
+                account_check(p, start, sub, booked, need, f'（{cid} 第 {take} 次的上限）')
             except BudgetStop as e:
                 entry.update(status='budget_stop', error=str(e), cost_usd=0)
                 ledger.add(entry)
@@ -476,6 +488,7 @@ def run_live(p, only='all', takes=None, key=None, transport=urllib_transport, sl
                 entry.update(status='http_error', error=api.redact(e), http_attempts=api.attempts, credits=credits,
                              credits_delta=delta, cost_usd=round(credits * rate, 6), cost_basis=basis,
                              sec_elapsed=round(time.monotonic() - t0, 2))
+                booked += credits
                 ledger.add(entry)
                 continue
             attempts = api.attempts
@@ -507,6 +520,7 @@ def run_live(p, only='all', takes=None, key=None, transport=urllib_transport, sl
                          output_bytes=len(data), credits=credits, credits_header=header, credits_delta=delta,
                          cost_usd=round(credits * rate, 6), cost_basis=basis,
                          measured=info, problems=probs, accepted=not probs)
+            booked += credits
             if not probs:
                 dst = Path(cache) / f'{cid}.mp3'
                 dst.parent.mkdir(parents=True, exist_ok=True)
@@ -519,7 +533,8 @@ def run_live(p, only='all', takes=None, key=None, transport=urllib_transport, sl
         summary['cues'].setdefault(cid, result)
         if summary['stopped']:
             break
-    summary.update(finished=now(), provider_requests=api.requests, spent_usd=ledger.spent(), subscription_after=sub)
+    summary.update(finished=now(), provider_requests=api.requests, credits_run=booked, spent_usd_run=round(booked * rate, 6),
+                   spent_usd=ledger.spent(), spent_by_card=ledger.by_card(), subscription_after=sub)
     write_hashes(cache)
     if accepted(ledger):
         write_license(p, cache, summary['subscription_before'])
@@ -549,6 +564,7 @@ def write_license(p, cache, sub):
 
 
 def switch(p, cue, take, cache=CACHE, work=WORK):
+    card = check_card(p.get('run_card'))
     ledger = Ledger(Path(cache) / 'ledger.json', p)
     src = Path(work) / cue / f'take-{take}.mp3'
     if not src.is_file():
@@ -558,7 +574,7 @@ def switch(p, cue, take, cache=CACHE, work=WORK):
     if not hit:
         raise SystemExit(f'{src} is not a ledgered take of {cue}')
     (Path(cache) / f'{cue}.mp3').write_bytes(data)
-    ledger.add({'time': now(), 'card': p.get('card'), 'cue': cue, 'take': take, 'status': 'switch',
+    ledger.add({'time': now(), 'card': card, 'cue': cue, 'take': take, 'status': 'switch',
                 'output_sha256': sha(data), 'cost_usd': 0,
                 'file': f'{cue}.mp3'})
     write_hashes(cache)
@@ -571,10 +587,11 @@ def adjust(p, cue, credits, note, cache=CACHE):
     rate = usd_per_credit(p)
     if rate is None:
         raise SystemExit('plan price unknown')
+    card = check_card(p.get('run_card'))
     ledger = Ledger(Path(cache) / 'ledger.json', p)
     if not any(e.get('cue') == cue and e.get('status') == 'ok' for e in ledger.entries):
         raise SystemExit(f'no ledgered call for {cue}')
-    entry = {'time': now(), 'card': p.get('card'), 'cue': cue, 'take': None, 'status': 'adjust', 'credits': int(credits),
+    entry = {'time': now(), 'card': card, 'cue': cue, 'take': None, 'status': 'adjust', 'credits': int(credits),
              'cost_usd': round(int(credits) * rate, 6), 'cost_basis': 'correction', 'note': note}
     ledger.add(entry)
     return {'cue': cue, 'credits': int(credits), 'cost_usd': entry['cost_usd'], 'spent_usd': ledger.spent()}
@@ -605,11 +622,11 @@ def verify(p, cache=CACHE):
     for cue in acc:
         if not (cache / f'{cue}.mp3').is_file():
             problems.append(f'{cue}: accepted in the ledger but no original')
-    rounds = p.get('rounds') or {p.get('card'): {'budget_usd': p['budget_usd']}}
+    rounds = p.get('rounds') or {}      # old owner-approved caps (before KES-C-76); later cards have none
     for card, spent in ledger.by_card().items():
-        if card not in rounds:
-            problems.append(f'ledger entries for {card}, which has no round in the profile')
-        elif spent > rounds[card]['budget_usd']:
+        if card is None:
+            problems.append('ledger entries without a card')
+        elif card in rounds and spent > rounds[card]['budget_usd']:
             problems.append(f'{card} spent ${spent} > its budget ${rounds[card]["budget_usd"]}')
     for cue, lp in load_loops(cache).items():
         if cue not in acc or acc[cue].get('output_sha256') != lp.get('source_sha256'):
@@ -645,7 +662,7 @@ def report(p, cache=CACHE):
             r['accepted'] = f'take {e["take"]}'
     missing = [j['cue'] for j in jobs(p) if not (rows.get(j['cue']) or {}).get('accepted')]
     return {'cues': rows, 'missing': missing, 'spent_usd': ledger.spent(), 'spent_by_card': ledger.by_card(),
-            'card': p.get('card'), 'card_spent_usd': ledger.spent(p.get('card')), 'budget_usd': p['budget_usd'],
+            'credits_by_card': {c: ledger.credits(c) for c in ledger.by_card()}, 'spend_limit': SPEND_LIMIT,
             'retired': sorted(p.get('retired', {})), 'provider_requests': 0}
 
 
@@ -975,8 +992,19 @@ def apicheck(p, fetch=None):
             'provider_requests': 0}
 
 
+CARD_RE = re.compile(r'^KES-C-\d+$')
+
+
+def check_card(card):
+    """Every ledger entry is booked to a card; nothing is sent or written without one."""
+    if not card or not CARD_RE.match(card):
+        raise SystemExit(f'needs --card KES-C-<n> (the card the calls are booked to), got {card!r}; nothing was sent')
+    return card
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('--card', help='run --live / accept / adjust: card the ledger entries are booked to, e.g. KES-C-76')
     sp = ap.add_subparsers(dest='cmd', required=True)
     sp.add_parser('plan').add_argument('--cue', default='all')
     r = sp.add_parser('run')
@@ -997,6 +1025,7 @@ def main(argv=None):
     sp.add_parser('apicheck')
     args = ap.parse_args(argv)
     p = load_profile()
+    p['run_card'] = args.card
     ledger = Ledger(CACHE / 'ledger.json', p)
     if args.cmd == 'plan' or (args.cmd == 'run' and not args.live):
         out = plan(p, args.cue, ledger)
