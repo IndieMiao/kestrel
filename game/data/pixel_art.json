@@ -63,7 +63,7 @@
    "coin": "coin_burst", "boss_circle": "boss_slam", "boss_aftershock": "aftershock_ring", "boss_summon": "spawn_portal",
    "freeze": "freeze_burst", "heal": "heal_up", "upgrade": "level_up", "evolve": "level_up", "level_up": "level_up",
    "nova": "aftershock_ring", "meteor": "bomb_blast", "up_blast": "bomb_blast", "pierce": "hit_impact", "bounce": "hit_impact",
-   "thorns": "hit_impact", "spirit": "hit_slash", "pulse": "guard_bubble", "up_chain": "arc_spark", "scatter": "death_poof",
+   "thorns": "hit_impact", "spirit": "hit_slash", "pulse": "guard_bubble", "up_chain": "arc_spark", "scatter": "death_poof", "cover_up": "death_poof", "cover_break": "death_poof",
    "burn": "burn", "fuse": "fuse_spark", "shot": "shield_spin", "spawn": "spawn_portal"
   },
   "big": ["evolve"]
