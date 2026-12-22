@@ -2298,7 +2298,8 @@ func _map():
         for i in range(12):
             draw_rect(Rect2(8 + i * 60, 140, 34, 16), Color("a59c8f"))
         draw_rect(Rect2(318, 170, 84, 70), Color("4a2f1f"))
-    center_label(BattleFlow.rect(L.map_title), flow.text("map_title"), 44, Color("ffc865"))
+    center_label(BattleFlow.rect(L.map_title), flow.map_title(), 44, Color("ffc865"))
+    _chapter_tabs()
     var wr: Rect2 = BattleFlow.rect(L.map_wallet)
     center_label(wr, flow.wallet_line(), 28, Color("ffd166"))
     label(BattleFlow.rect(L.map_version).position + Vector2(0, 26), flow.version_line(), 22, Color("8aa2b8"),
@@ -2337,6 +2338,27 @@ func _map():
             draw_arc(c + Vector2(0, -14), 16, PI, TAU, 16, Color("8aa2b8"), 5)
             draw_rect(Rect2(c + Vector2(-22, -14), Vector2(44, 36)), Color("8aa2b8"))
             draw_circle(c + Vector2(0, 2), 5, Color("1c3045"))
+
+# KES-C-74: one tab per chapter under the title. The one on show is lit with a gold rim; an
+# open one shows its chapter name and stars, a locked one a padlock, a placeholder chapter
+# 下一轮开放 in grey.
+func _chapter_tabs():
+    for c in flow.chapter_model():
+        var r: Rect2 = c.rect
+        if c.shown:
+            box(r, C_BTN, Color("f2c84b"), 5.0)
+        else:
+            box(r, Color("1c3652") if c.open else Color("172a3f"))
+        var dim := Color("8aa2b8")
+        center_label(Rect2(r.position + Vector2(0, 8), Vector2(r.size.x, 38)), c.title, 28,
+            Color("ffc865") if c.open else dim)
+        var low := Rect2(r.position + Vector2(12, 50), Vector2(r.size.x - 24, 40))
+        if c.locked:
+            _lock(low.get_center())
+        elif c.soon:
+            center_label(low, c.name, 24, dim)
+        else:
+            center_label(low, flow.text("chapter_stars") % [c.name, c.stars, c.max_stars], 24, Color.WHITE if c.open else dim)
 
 # KES-C-47: the padlock icon centred on c (drawn shapes when the icon is missing).
 func _lock(c: Vector2):

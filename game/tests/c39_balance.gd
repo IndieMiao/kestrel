@@ -14,6 +14,7 @@ extends SceneTree
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const Progression = preload("res://src/meta/progression.gd")
+const Campaign = preload("res://src/meta/campaign.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
 const Play = preload("res://tests/lib/c39_play.gd")
@@ -61,8 +62,7 @@ func grown_opts() -> Dictionary:
 # ---- 1. stages and flow ----
 
 func test_data():
-    var ui := BattleFlow.load_ui()
-    check(ui.stage_order == STAGES, "stage order 1-1 to 1-5")
+    check(Campaign.stage_order(data.battle) == STAGES, "stage order 1-1 to 1-5 (KES-C-74: battle.json chapters)")
     var b: Dictionary = data.battle
     var s4 := Content.find_stage(b, "pine_04")
     var s5 := Content.find_stage(b, "pine_05")
@@ -130,7 +130,7 @@ func test_flow():
     var coins0: int = f.coins()
     var m4: Dictionary = play_flow(f)
     check(m4.outcome == "victory" and m4.reason_text == "伐木场肃清" and m4.kills >= 55 and m4.total == 55, "1-4 played to a kill victory")
-    check(m4.gold == m4.kills * 2 + 3 * 20 + 90 and m4.xp == 30 and f.coins() == coins0 + m4.gold, "1-4 pays its gold and XP")
+    check(m4.gold == m4.kills * 1 + 3 * 15 + 70 and m4.xp == 30 and f.coins() == coins0 + m4.gold, "1-4 pays its gold and XP (KES-C-74: 1 a kill, 15 a milestone, 70)")
     check(m4.next == "pine_05" and f.campaign.unlocked("pine_05"), "1-4 win opens 1-5")
     print("C39_FLOW stage=pine_04 outcome=%s time=%.2fs hp=%d/%d kills=%d gold=%d xp=%d" % [m4.outcome, m4.time, m4.hp,
         m4.max_hp, m4.kills, m4.gold, m4.xp])
@@ -146,7 +146,7 @@ func test_flow():
     var m5: Dictionary = play_flow(f)
     check(m5.outcome == "victory" and m5.reason_text == "食人魔王倒下" and f.sim.boss_dead and m5.total == 0, "1-5 played to a boss victory")
     var w5: int = f.sim.result().waves_cleared
-    check(m5.gold == m5.kills * 2 + w5 * 20 + 120 and m5.xp == 45 and f.coins() == coins1 + m5.gold, "1-5 pays its gold and XP")
+    check(m5.gold == m5.kills * 1 + w5 * 15 + 90 and m5.xp == 45 and f.coins() == coins1 + m5.gold, "1-5 pays its gold and XP (KES-C-74: 1, 15, 90)")
     check(m5.next == "" and not f.result_buttons().has("next"), "1-5 is the last stage")
     print("C39_FLOW stage=pine_05 outcome=%s time=%.2fs hp=%d/%d kills=%d gold=%d xp=%d" % [m5.outcome, m5.time, m5.hp,
         m5.max_hp, m5.kills, m5.gold, m5.xp])

@@ -507,7 +507,7 @@ func test_isolated_and_trial():
     check(f.trial and f.sim.team.lead == "astra", "retry keeps the trial")
     f.quit()
     f.press(center(f.ui.layout.result_map), 1)
-    check(f.press(center(f.ui.layout.map_nodes.pine_01), 1) == "stage:pine_01" and not f.trial
+    check(f.press(f.map_model()[0].rect.get_center(), 1) == "stage:pine_01" and not f.trial
         and f.sim.team == f.roster.team, "a stage from the map is a normal run again")
     check(f.campaign.stars_of("pine_01") == Profile.stars(f.profile, "pine_01"), "trial runs record no stars")
     var files := Array(DirAccess.get_files_at(dir)).filter(func(x): return not x.ends_with(".cfg"))

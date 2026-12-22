@@ -27,13 +27,13 @@ const PARK := Vector2(360, 690)
 
 # Plays one run to its end. o: {style, seed (finger and sim), seen (ticks), build (prefs),
 # opts (BattleSim options: gear, gear_q, talents, level, upgrades...), cap_sec (judging window),
-# setup (Callable run on the new sim)}.
+# setup (Callable run on the new sim), data (KES-C-74: game data to play with; {} reads the files)}.
 static func play(stage: String, o: Dictionary) -> Dictionary:
     var opts: Dictionary = o.get("opts", {}).duplicate(true)
     opts["seed"] = int(o.get("seed", 1))
     if not opts.has("team"):
         opts["team"] = stage_team(stage)
-    var s = BattleSim.new({}, stage, opts)
+    var s = BattleSim.new(o.get("data", {}), stage, opts)
     if o.has("setup"):
         o.setup.call(s)    # test hook on the fresh sim (e.g. KES-C-66 haste off for a comparison)
     var rng := RandomNumberGenerator.new()

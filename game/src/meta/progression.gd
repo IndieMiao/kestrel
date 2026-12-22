@@ -597,7 +597,13 @@ static func level_coins(b: Dictionary, data: Dictionary) -> int:
     var c: Dictionary = data.progression.get("level_coins", {})
     return int(c.get("base", 0)) + int(c.get("step", 0)) * (level(b) - 1)
 
-# One team level for xp_per_level XP and level_coins coins (KES-C-39), up to max_level.
+# KES-C-74: XP for the next team level, xp_per_level + xp_step x (level - 1) (no xp_step:
+# the same xp_per_level every level, as before).
+static func level_xp(b: Dictionary, data: Dictionary) -> int:
+    var p: Dictionary = data.progression
+    return int(p.xp_per_level) + int(p.get("xp_step", 0)) * (level(b) - 1)
+
+# One team level for level_xp XP and level_coins coins (KES-C-39, KES-C-74), up to max_level.
 static func level_up(b: Dictionary, req: String, data: Dictionary) -> Dictionary:
     var again := _replay(b, req)
     if not again.is_empty():
@@ -605,7 +611,7 @@ static func level_up(b: Dictionary, req: String, data: Dictionary) -> Dictionary
     var p: Dictionary = data.progression
     if level(b) >= int(p.max_level):
         return _reject(b, "max_level", [int(p.max_level)])
-    var cost := int(p.xp_per_level)
+    var cost := level_xp(b, data)
     if int(b.xp) < cost:
         return _reject(b, "xp", [cost, int(b.xp)])
     var price := level_coins(b, data)
