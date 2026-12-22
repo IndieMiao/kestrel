@@ -2385,7 +2385,16 @@ func _hero_panel():
             Color("ffd166") if t.selected else Color.WHITE)
         if t.role != "":
             _tag(r.position + Vector2(12, 12), t.role)
-    center_label(BattleFlow.rect(L.hero_stats), m.stats, 20, Color("7bead3"))
+        # KES-C-62: each hero's star at the top right, left of the frame's corner ornament and
+        # above the portrait.
+        dstr(r.position + Vector2(0, 38), t.star_text, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 34, 20, Color("ffe9a8"))
+    center_label(BattleFlow.rect(L.hero_star_row), m.star_line, 24, Color("ffe9a8"))
+    # KES-C-62: the stats on two lines so they keep 24 px (one line only fit at 12 px).
+    var sr: Rect2 = BattleFlow.rect(L.hero_stats)
+    var sh: float = sr.size.y / maxi(1, m.stats_lines.size())
+    for i in range(m.stats_lines.size()):
+        var h := sh
+        center_label(Rect2(sr.position.x, sr.position.y + h * i, sr.size.x, h), m.stats_lines[i], 22, Color("7bead3"))
     for sl in m.slots:
         var r: Rect2 = BattleFlow.rect(L.hero_slots[sl.slot])
         box(r, C_BTN, Color("f2c84b") if sl.gear != "" else C_BTN_EDGE)
@@ -2408,8 +2417,18 @@ func _hero_panel():
             name_col = quality_color(c.q) if c.q >= 0 else Color("ffd166")
         label(r.position + Vector2(12, 38), c.name, fit(c.name, 26, room - 60.0), name_col)
         dstr(r.position + Vector2(0, 38), c.slot_label, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 12, 20, Color("7bead3"))
-        label(r.position + Vector2(12, 78), c.line, fit(c.line, 20, room),
-            Color("ffd166") if c.state in ["mine", "free"] else Color("8aa2b8"))
+        # KES-C-62: free copies per quality after the head ("空闲 白2 蓝1"), each in its quality's
+        # colour; one size for the whole line so it shrinks together when it runs long.
+        var k := fit(c.line, 20, room)
+        var x := r.position.x + 12.0
+        var col := Color("ffd166") if c.state in ["mine", "free"] else Color("8aa2b8")
+        var gap := font.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, k).x
+        dstr(Vector2(x, r.position.y + 78), c.head, HORIZONTAL_ALIGNMENT_LEFT, -1, k, col)
+        x += font.get_string_size(c.head, HORIZONTAL_ALIGNMENT_LEFT, -1, k).x
+        for cn in c.counts:
+            x += gap
+            dstr(Vector2(x, r.position.y + 78), cn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, k, quality_color(int(cn.q)))
+            x += font.get_string_size(cn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, k).x
     if m.detail != "":
         dmstr(BattleFlow.rect(L.hero_detail).position + Vector2(0, 22), m.detail,
             HORIZONTAL_ALIGNMENT_LEFT, BattleFlow.rect(L.hero_detail).size.x, 20, 3, Color("cfe3f5"))

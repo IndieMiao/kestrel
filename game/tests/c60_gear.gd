@@ -280,7 +280,7 @@ func test_hero_page():
     var m: Dictionary = f.hero_model()
     check(m.tabs.size() == 4 and m.tabs[0].selected and m.tabs[0].role == "主将" and m.tabs[1].role == "左援" and m.tabs[3].role == "",
         "tabs with the slot each fights in")
-    check(m.slots.all(func(x): return x.name == "空") and m.cards[0].line == "空闲 3 件" and m.cards[0].name == "锋刃·蓝", "empty slots; cards offer the best copy")
+    check(m.slots.all(func(x): return x.name == "空") and m.cards[0].line == "空闲 白2 蓝1" and m.cards[0].name == "锋刃·蓝", "empty slots; cards offer the best copy")
     check(m.stats == "生命 160 · 普攻 +0% · 技能 +0% · 技能冷却 ×1.00 · 移速 +0%", "Bruno's numbers: %s" % m.stats)
     # 一键换装 before / after.
     check(f.press(center(L.hero_auto), 0) == "auto" and f.grow_notice == "布鲁诺换上了锋刃·蓝、重甲·白、双翼徽记，下一局生效", "一键换装: %s" % f.grow_notice)
