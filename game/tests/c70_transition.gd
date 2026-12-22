@@ -174,7 +174,7 @@ func rules():
         check(PT.pick(c[0], c[1]) == c[2], "pick %s -> %s is '%s' (got '%s')" % [c[0], c[1], c[2], PT.pick(c[0], c[1])])
     for o in ["", "pause", "confirm", "choice", "levelup", "falling"]:
         check(PT.scene_of(o) == "battle", "'%s' is the battle" % o)
-    for o in ["map", "prepare", "grow", "hero", "tree", "workshop", "tavern", "settings", "notice"]:
+    for o in ["map", "prepare", "hero", "tree", "workshop", "tavern", "codex", "settings", "level", "notice"]:
         check(PT.scene_of(o) == "menu", o + " is a menu")
     check(PT.scene_of("result") == "result" and PT.scene_of("home") == "home", "result and home are their own screens")
 
@@ -254,18 +254,21 @@ func view_flow(cfg: Dictionary):
     check(f.overlay == "result" and view.trans.kind == "result_in", "quit from the pause panel -> result: result_in")
     finish()
     # 回主页.
-    check(tap("result_home") == "home" and view.trans.kind == "home_in", "回主页: home_in (got '%s')" % view.trans.kind)
+    check(view.press(f.result_buttons().home.get_center(), 1) == "home" and view.trans.kind == "home_in", "回据点: home_in (got '%s')" % view.trans.kind)
     finish()
-    # Menus stay cuts.
-    for k in [["home_map", "map_back"], ["home_team", "prepare_back"], ["home_grow", "grow_back"], ["home_talent", "tree_back"]]:
-        tap(k[0])
-        check(not view.trans.active(), k[0] + " opens without a transition")
-        tap(k[1])
-        check(f.overlay == "home" and not view.trans.active(), k[1] + " back home without a transition")
+    # Menus stay cuts (KES-C-79: pages open from 据点 and close with the header's 返回).
+    var L: Dictionary = f.ui.layout
+    for r in [f.layout("home_chapter"), f.layout("home_team"), f.rect(L.home_tabs.hero), f.rect(L.home_tabs.talent),
+            f.layout("home_level")]:
+        view.press(r.get_center(), 1)
+        check(f.overlay != "home" and not view.trans.active(), f.overlay + " opens without a transition")
+        view.back()
+        check(f.overlay == "home" and not view.trans.active(), "back home without a transition")
     # A stage from the map (a menu): battle_in.
-    tap("home_map")
+    tap("home_chapter")
     var node: Dictionary = f.map_model().filter(func(n): return n.unlocked)[0]
-    check(view.press(node.rect.get_center(), 1).begins_with("stage:") and view.trans.kind == "battle_in", "a stage from the map: battle_in")
+    view.press(node.rect.get_center(), 1)
+    check(tap("map_go").begins_with("stage:") and view.trans.kind == "battle_in", "a stage from the map: battle_in")
     finish()
     f.pause()
     f.quit()

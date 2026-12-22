@@ -166,6 +166,7 @@ func test_prepare_cards():
     Slots.open_all(f)
     view.ui_probe = true
     f.quit()
+    f.open_home()
     f.open_prepare()
     # Every hero the page can show, lead and assist text, at the card's description width.
     var font: Font = view.font

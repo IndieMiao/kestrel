@@ -276,7 +276,7 @@ func test_hero_page():
     var f = setup_flow()
     var L: Dictionary = f.ui.layout
     check(f.hero_ids() == ["bruno", "penny", "nick", "astra"], "tabs: the four heroes the profile can field")
-    check(f.press(center(L.home_gear.lead), 0) == "hero" and f.overlay == "hero" and f.hero_sel == "bruno", "home: the lead's gear opens Bruno's page")
+    check(f.press(center(L.home_heroes.lead), 0) == "hero" and f.overlay == "hero" and f.hero_sel == "bruno", "home: the lead's card opens Bruno's page")
     var m: Dictionary = f.hero_model()
     check(m.tabs.size() == 4 and m.tabs[0].selected and m.tabs[0].role == "主将" and m.tabs[1].role == "左援" and m.tabs[3].role == "",
         "tabs with the slot each fights in")
@@ -295,23 +295,27 @@ func test_hero_page():
     # A card worn by a teammate: tap takes it off them and says so.
     m = f.hero_model()
     check(m.cards[2].state == "others" and m.cards[2].line == "布鲁诺穿着", "重甲 card: Bruno wears it")
-    check(f.press(center(L.hero_gear[2]), 0) == "equip" and f.grow_notice == "尼克装上了重甲·白（从布鲁诺身上取下），下一局生效"
-        and f.hero_slots("bruno")[1].name == "空", "tap: Nick takes 重甲 from Bruno (%s)" % f.grow_notice)
-    check(f.press(center(L.hero_slots.armor), 0) == "unequip" and f.hero_slots("nick")[1].name == "空", "tap the slot: off again")
+    # KES-C-79: a bag cell picks the template; the detail area's button does its one action.
+    # No free 重甲 (Bruno wears the only one): the action is 锻造 when it can be forged (KES-C-79
+    # review V-263), otherwise 穿上 takes it off Bruno; the flow call takes it off him either way.
+    var can_forge: bool = Progression.craft_block(f.profile, data, "plate").code in ["", "scrap"]
+    check(f.press(center(L.hero_bag[2]), 0) == "focus" and f.hero_model().act.kind == ("craft" if can_forge else "equip"),
+        "no free copy: %s (got %s)" % ["锻造" if can_forge else "穿上", f.hero_model().act.kind])
+    check(f.hero_gear_tap("plate") == "equip" and f.grow_notice == "尼克装上了重甲·白（从布鲁诺身上取下），下一局生效"
+        and f.hero_slots("bruno")[1].name == "空", "Nick takes 重甲 from Bruno (%s)" % f.grow_notice)
+    check(f.press(center(L.hero_slots.armor), 0) == "focus" and f.press(center(L.hero_act), 0) == "unequip" and f.hero_slots("nick")[1].name == "空",
+        "the slot, then 卸下: off again")
     check(f.press(center(L.hero_slots.armor), 0) == "empty" and f.grow_notice == "护甲槽是空的", "an empty slot says so")
-    check(f.press(center(L.hero_gear[0]), 0) == "unequip" and f.hero_slots("nick")[0].name == "空", "tap the card Nick wears: off")
-    # Home shows each hero's own; the growth screen's hero cards open the page.
+    check(f.press(center(L.hero_bag[0]), 0) == "focus" and f.press(center(L.hero_act), 0) == "unequip" and f.hero_slots("nick")[0].name == "空",
+        "the card Nick wears, then 卸下: off")
+    # Home shows each hero's own on its card; a card opens its hero page.
     check(f.back() == "back" and f.overlay == "home", "device back: home")
     var hm: Dictionary = f.home_model()
-    check(hm.gear.map(func(g): return g.hero) == ["penny", "bruno", "nick"] and hm.gear[1].slots.map(func(x): return x.name) == ["锋刃·蓝", "空", "双翼徽记"]
-        and hm.gear[0].slots.map(func(x): return x.name) == ["锋刃·白", "疾行靴·白", "延时引信"], "home: each hero's own gear")
-    f.press(center(L.home_grow), 0)
-    var gm: Dictionary = f.grow_model()
-    check(gm.heroes.map(func(h): return h.line) == ["装备 3/3", "装备 2/3", "装备 1/3"], "growth screen: gear count per hero %s" % [gm.heroes.map(func(h): return h.line)])
-    check(f.press(center(L.grow_heroes.right), 0) == "hero" and f.hero_sel == "nick" and f.press(center(L.hero_back), 0) == "back" and f.overlay == "grow",
-        "growth screen: Nick's card opens his page, back returns")
+    check(hm.team.map(func(g): return g.hero) == ["penny", "bruno", "nick"] and hm.team[1].slots.map(func(x): return x.name) == ["锋刃·蓝", "空", "双翼徽记"]
+        and hm.team[0].slots.map(func(x): return x.name) == ["锋刃·白", "疾行靴·白", "延时引信"], "home: each hero's own gear")
+    check(f.press(center(L.home_heroes.right), 0) == "hero" and f.hero_sel == "nick" and f.press(center(L.page_back), 0) == "back" and f.overlay == "home",
+        "home: Nick's card opens his page, 返回 comes home")
     # The next battle carries it.
-    f.press(center(L.grow_back), 0)
     f.home_go()
     check(f.sim.gear.penny == {"edge": 0, "boots": 0, "fuse": 0} and f.sim.gear.bruno == {"edge": 2, "twin": 0} and f.sim.gear.nick == {"coil": 0}
         and hero(f.sim, "bruno").max_hp == 160, "next battle: each hero's own gear")
@@ -323,19 +327,17 @@ func test_layout():
         taps.append(BattleFlow.rect(a))
     for k in L.hero_slots:
         taps.append(BattleFlow.rect(L.hero_slots[k]))
-    for a in L.hero_gear:
+    for a in L.hero_bag:
         taps.append(BattleFlow.rect(a))
-    taps.append(BattleFlow.rect(L.hero_back))
-    taps.append(BattleFlow.rect(L.hero_auto))
-    check(L.hero_tabs.size() >= data.team.selectable.size() and L.hero_gear.size() == data.progression.gear.size(), "a tab per hero, a card per template")
+    for k in ["page_back", "hero_act", "hero_ws", "hero_auto"]:
+        taps.append(BattleFlow.rect(L[k]))
+    check(L.hero_tabs.size() >= data.team.selectable.size() and L.hero_bag.size() == data.progression.gear.size(), "a tab per hero, a bag cell per template")
     for i in range(taps.size()):
         check(SCREEN.encloses(taps[i]) and taps[i].size.x >= 96 and taps[i].size.y >= 96, "hero page target %s inside, 48 dp" % taps[i])
         for j in range(i + 1, taps.size()):
             check(not taps[i].intersects(taps[j]), "hero page targets apart: %s %s" % [taps[i], taps[j]])
-    for k in ["hero_title", "hero_stats", "hero_detail", "hero_notice"]:
+    for k in ["hero_overview", "hero_notice"]:
         check(SCREEN.encloses(BattleFlow.rect(L[k])) and taps.all(func(r): return not r.intersects(BattleFlow.rect(L[k]))), k + " clear of the targets")
-    for k in L.grow_heroes:
-        check(BattleFlow.rect(L.grow_heroes[k]).size.y >= 96, "growth hero card %s 48 dp" % k)
 
 # Every text and icon inside the frame it sits in (as c52_ui.gd), worst-case names; only
 # what lies inside area (the whole screen by default).
@@ -394,8 +396,8 @@ func test_probe():
     await frame(view)
     check(view.layer_log.size() == view.LAYERS.size() and f.overlay == "home", "home drawn")
     var L: Dictionary = f.ui.layout
-    var band := BattleFlow.rect(L.home_gear_title).merge(BattleFlow.rect(L.home_gear.left)).merge(BattleFlow.rect(L.home_gear.right))
-    check_inside(view, "home gear band (gold gear on everyone)", 24, band)
+    var band := BattleFlow.rect(L.home_heroes.left).merge(BattleFlow.rect(L.home_heroes.right))
+    check_inside(view, "home hero cards (gold gear on everyone)", 24, band)
     for id in f.hero_ids():
         f.open_hero(id)
         await frame(view)
@@ -410,9 +412,6 @@ func test_probe():
     await frame(view)
     check_inside(view, "hero page (badge detail)")
     f.back()
-    f.open_grow()
-    await frame(view)
-    check_inside(view, "grow (hero cards)")
     root.remove_child(view)
     view.free()
 
