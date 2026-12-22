@@ -12,7 +12,8 @@ extends RefCounted
 #   boss_land  a boss skill landing: two shockwave rings, dust rolling out of the area,
 #              rocks, hitstop and a strong shake; a sweep line throws dust along it
 #   boss_phase / boss_death: rings, bursts, the longest stops and shakes
-#   team_hit   the squad is hit: a shake and a red tint on the heroes
+#   team_hit   the squad is hit: a shake; KES-C-65: the hero that was hit flashes white, then
+#              red, and jolts sideways by whole art pixels (hero_hit), with a small red burst
 # Hitstop holds the battle a few frames (the view skips the sim while hold > 0) within
 # budget_sec per window_sec of real time, so a full screen never turns into slow motion; the
 # rare boss phase and death stops (hitstop.unbudgeted) are never cut short.
@@ -29,7 +30,8 @@ var hold := 0.0               # hitstop seconds left
 var trauma := 0.0
 var offset := Vector2.ZERO    # current shake, whole art pixels
 var clock := 0.0              # real seconds while fighting
-var team_tick := -100000      # sim tick of the last squad hit (hero tint)
+var team_tick := -100000      # sim tick of the last squad hit
+var hero_ticks := {}          # KES-C-65: hero id -> sim tick of its last hit (flash, tint, jolt)
 var _stops: Array = []        # [clock, sec] granted inside the window
 var _cool := {}               # shake kind -> clock of its last raise
 var _next_sample := 0.0
@@ -57,6 +59,7 @@ func clear():
     trauma = 0.0
     offset = Vector2.ZERO
     team_tick = -100000
+    hero_ticks.clear()
     _cool.clear()
 
 # ---- per frame (real time) ----
@@ -235,17 +238,47 @@ func consume(sim, events: Array, last_pos: Dictionary, low_fx: bool):
                 _stop("boss_death", low_fx)
                 _shake("boss_death", low_fx)
             "team_damage":
+                # KES-C-65: a hit the shield soaked whole still flashes the hero (it was hit).
+                if int(e.damage) + int(e.get("absorbed", 0)) <= 0:
+                    continue
+                if e.has("hero"):
+                    hero_ticks[str(e.hero)] = int(e.tick)
+                    if deco:
+                        _burst("hero_hit", e.get("pos", Vector2.ZERO), t, -30.0)
                 if int(e.damage) > 0:
                     team_tick = int(e.tick)
                     _shake("team_hit", low_fx)
     sparks.prune(clock)
 
-# Hero tint while the squad was just hit (both effect modes: it is feedback, not decoration).
-func team_mod(now: int) -> Color:
-    if float(now - team_tick) / hz < float(cfg.flash.team_sec):
+# KES-C-65: seconds since hero `id` was last hit (on the view's effect clock), INF if never.
+func hero_hit_age(id: String, now: int) -> float:
+    if not hero_ticks.has(id):
+        return INF
+    var a := float(now - int(hero_ticks[id])) / hz
+    return a if a >= 0.0 else INF
+
+# Sprite modulate of a hero just hit (both effect modes: it is feedback, not decoration): white
+# (flash.white_mod) for hero_hit.white_sec, then the red flash.team_mod until hero_hit.tint_sec.
+func hero_mod(id: String, now: int) -> Color:
+    var a := hero_hit_age(id, now)
+    if a < float(cfg.hero_hit.white_sec):
+        var w := float(cfg.flash.white_mod)
+        return Color(w, w, w)
+    if a < float(cfg.hero_hit.tint_sec):
         var m: Array = cfg.flash.team_mod
         return Color(float(m[0]), float(m[1]), float(m[2]))
     return Color.WHITE
+
+# Sideways jolt of a hero just hit, in whole art pixels: jolt_art_px at first, easing to one,
+# flipping side jolt_hz times a second, for jolt_sec. None in low effects mode.
+func hero_jolt(id: String, now: int, low_fx: bool) -> Vector2:
+    var a := hero_hit_age(id, now)
+    var sec := float(cfg.hero_hit.jolt_sec)
+    if low_fx or a >= sec:
+        return Vector2.ZERO
+    var n := maxi(1, ceili(float(cfg.hero_hit.jolt_art_px) * (1.0 - a / sec)))
+    var side := 1.0 if int(a * float(cfg.hero_hit.jolt_hz)) % 2 == 0 else -1.0
+    return Vector2(side * n * px, 0)
 
 # Hit flash level of an enemy hit at tick `at`: white_mod for white_sec, then bright_mod
 # until the hit flash ends (BattleFx.flashing), else 1.
