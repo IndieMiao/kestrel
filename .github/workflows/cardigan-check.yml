@@ -90,13 +90,6 @@ jobs:
       - name: test
         run: |
           set -euo pipefail
-          godot_run() {
-            local token="$1"; shift
-            local log="$RUNNER_TEMP/godot-run.log"
-            "$GODOT_BIN" "$@" 2>&1 | tee "$log"
-            if grep -q 'ERROR:' "$log"; then echo "::error::Godot reported ERROR"; exit 1; fi
-            if ! grep -qF "$token" "$log"; then echo "::error::missing '$token'"; exit 1; fi
-          }
           python3 tools/verify.py
           python3 tools/test_assets.py
           python3 tools/test_pixelart.py
@@ -105,41 +98,10 @@ jobs:
           python3 tools/test_record_tour.py
           python3 tools/test_elevenlabs.py
           python3 tools/test_status_union.py
+          python3 tools/test_engine_tests.py
           python3 tools/elevenlabs.py install --check
-          godot_run 'SQUAD_LAB failures=0' --headless --path game --script res://tests/smoke.gd
-          godot_run 'INPUT_LAB failures=0' --headless --path game --script res://tests/input_smoke.gd
-          godot_run 'K02_FOLLOW failures=0' --headless --path game --script res://tests/k02_follow.gd
-          godot_run 'K02_REPLAY failures=0' --headless --path game --script res://tests/k02_replay.gd
-          godot_run 'K03_BATTLE failures=0' --headless --path game --script res://tests/k03_battle.gd
-          godot_run 'K03_RUNS failures=0' --headless --path game --script res://tests/k03_runs.gd
-          godot_run 'K03B_UI failures=0' --headless --path game --script res://tests/k03b_ui.gd
-          godot_run 'K03B_AUTOPLAY failures=0' --headless --path game --script res://tests/k03b_autoplay.gd
-          godot_run 'K05_BATTLE failures=0' --headless --path game --script res://tests/k05_battle.gd
-          godot_run 'K05_RUNS failures=0' --headless --path game --script res://tests/k05_runs.gd
-          godot_run 'K03D_AV failures=0' --headless --path game --script res://tests/k03d_av.gd
-          godot_run 'K05B_BATTLE failures=0' --headless --path game --script res://tests/k05b_battle.gd
-          godot_run 'K05B_RUNS failures=0' --headless --path game --script res://tests/k05b_runs.gd
-          godot_run 'K08_SPRITES failures=0' --headless --path game --script res://tests/k08_sprites.gd
-          godot_run 'K06A_SAVE failures=0' --headless --path game --script res://tests/k06a_save.gd
-          godot_run 'K07_TAVERN failures=0' --headless --path game --script res://tests/k07_tavern.gd
-          godot_run 'K07B_RECRUIT failures=0' --headless --path game --script res://tests/k07b_recruit.gd
-          godot_run 'K06B_GROWTH failures=0' --headless --path game --script res://tests/k06b_growth.gd
-          godot_run 'TALENT_TREE failures=0' --headless --path game --script res://tests/talent_tree.gd
-          godot_run 'C30_FIELD failures=0' --headless --path game --script res://tests/c30_field.gd
-          godot_run 'C31_BOSS failures=0' --headless --path game --script res://tests/c31_boss.gd
-          godot_run 'C32_UPGRADES failures=0' --headless --path game --script res://tests/c32_upgrades.gd
-          godot_run 'C32_PERF failures=0' --headless --path game --script res://tests/c32_perf.gd
-          godot_run 'C39_BALANCE failures=0' --headless --path game --script res://tests/c39_balance.gd
-          godot_run 'C45_PACE failures=0' --headless --path game --script res://tests/c45_pace.gd
-          godot_run 'C47_SLOTS failures=0' --headless --path game --script res://tests/c47_slots.gd
-          godot_run 'C59_HEROES failures=0' --headless --path game --script res://tests/c59_heroes.gd
-          godot_run 'C60_GEAR failures=0' --headless --path game --script res://tests/c60_gear.gd
-          godot_run 'C61_STARS failures=0' --headless --path game --script res://tests/c61_stars.gd
-          godot_run 'C62_HERO_PAGE failures=0' --headless --path game --script res://tests/c62_hero_page.gd
-          godot_run 'C70_TRANSITION failures=0' --headless --path game --script res://tests/c70_transition.gd
-          godot_run 'C52_UI failures=0' --headless --path game --script res://tests/c52_ui.gd
-          godot_run 'C57_TEXT_FIT failures=0' --headless --path game --script res://tests/c57_text_fit.gd
-          godot_run 'TOUR_RECORD failures=0' --headless --path game --script res://tests/tour_record.gd
+          # KES-C-81: every engine test in game/tests, the same list as tools/check.py (tools/engine_tests.py).
+          python3 tools/engine_tests.py run
       - name: lint
         run: |
           set -euo pipefail
