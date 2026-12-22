@@ -331,7 +331,7 @@ func test_damaged():
 func test_newer():
     var dir := fresh_dir("newer")
     var b := Profile.fresh(data, SaveStore.load_config(), "p-future")
-    b.schema = 9
+    b.schema = Profile.SCHEMA + 1
     b.wallet.coins = 777
     var raw := SaveStore.new("").encode(b)
     var w := FileAccess.open(dir.path_join("profile.sav"), FileAccess.WRITE)

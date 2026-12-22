@@ -99,6 +99,7 @@ static func can_level(s, id: String) -> bool:
     return defs(s).has(id) and level_of(s, id) < max_level(s)
 
 # offer.count different upgrades for this level (weighted, no repeats), fallback padded.
+# KES-C-77 博闻: the talent snapshot's offer_add cards more.
 static func roll(s, level: int) -> Array:
     var oc: Dictionary = cfg(s).get("offer", {})
     var pool: Array = []
@@ -116,7 +117,7 @@ static func roll(s, level: int) -> Array:
     var rng := RandomNumberGenerator.new()
     rng.seed = hash("%d/%s/up/%d" % [int(s.opts.get("seed", 0)), str(s.stage.id), level])
     var out: Array = []
-    var n := int(oc.get("count", 3))
+    var n := int(oc.get("count", 3)) + int(s.mods.get("offer_add", 0))
     while out.size() < n and not pool.is_empty():
         var total := 0.0
         for w in weights:

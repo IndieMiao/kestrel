@@ -466,7 +466,8 @@ func test_migration_v3():
     var m7 := Profile.migrate(k7, data, "p")
     check(m7.ok and m7.body.wallet == {"coins": 333, "scrap": 37, "blue": 17} and m7.body.tavern == k7.tavern
         and m7.body.ledger == k7.ledger and Profile.check(m7.body) == "", "3 -> 5 keeps the tickets, the tavern state and old receipts")
-    # A KES-C-34 schema 4 body (talent tree lit, refund points) -> 5: talents untouched.
+    # A KES-C-34 schema 4 body (talent tree lit, refund points) -> 5: talents untouched; KES-C-77
+    # (schema 8) then moves the old tree aside, so it ends dark with the refund points kept.
     var v4 := v3.duplicate(true)
     v4.schema = 4
     v4.talents = {"strike": 1, "cast": 1}
@@ -475,9 +476,9 @@ func test_migration_v3():
     v4.tavern = k7.tavern.duplicate(true)
     var m4 := Profile.migrate(v4, data, "p")
     var b4: Dictionary = m4.body
-    check(m4.ok and m4.from == 4 and b4.schema == Profile.SCHEMA and b4.talents == v4.talents and int(b4.talent_refund) == 2
-        and b4.wallet == {"coins": 333, "scrap": 37, "blue": 9} and b4.tavern == v4.tavern, "4 -> 5: talents, refund points, tickets, tavern untouched")
-    check(b4.gear.stock == b.gear.stock and b4.gear.worn == b.gear.worn and Profile.check(b4) == "", "4 -> 7: the same white copies and slots")
+    check(m4.ok and m4.from == 4 and b4.schema == Profile.SCHEMA and b4.talents_v7 == v4.talents and b4.talents.is_empty() and int(b4.talent_refund) == 2
+        and b4.wallet == {"coins": 333, "scrap": 37, "blue": 9} and b4.tavern == v4.tavern, "4 -> 8: refund points, tickets, tavern untouched")
+    check(b4.gear.stock == b.gear.stock and b4.gear.worn == b.gear.worn and Profile.check(b4) == "", "4 -> 8: the same white copies and slots")
     var bad := v3.duplicate(true)
     bad.gear.equipped.weapon = "spring"
     check(not Profile.migrate(bad, data, "p").body.gear.worn[lead].has("weapon"), "an equipped template not owned is taken off, not invented")
@@ -517,7 +518,7 @@ func test_migration_v3():
     w4.store_string(raw4)
     w4.close()
     var f4 = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir4)
-    check(f4.save_notice == "" and f4.profile.schema == Profile.SCHEMA and f4.profile.talents == v4.talents and Progression.count(f4.profile, "edge", 0) == 1
+    check(f4.save_notice == "" and f4.profile.schema == Profile.SCHEMA and f4.profile.talents_v7 == v4.talents and Progression.count(f4.profile, "edge", 0) == 1
         and FileAccess.get_file_as_string(dir4.path_join("profile.schema4")) == raw4, "the game opens a schema 4 file, original kept")
 
 # ---- view ----

@@ -45,13 +45,13 @@ func _initialize():
 # ---- growth reference ----
 
 # 成长后 reference profile (docs/plans/C-39.md): team level 8, blue 锋刃 and 重甲, 感应线圈,
-# offence branch to 急袭 and the first two defence nodes (7 of 8 talent points). KES-C-60: the
+# 锋利 3/3, 急袭 2/2, 强攻 1/2 and 强健 1/3 (7 of 8 talent points; KES-C-77 tree). KES-C-60: the
 # three pieces are worn by Bruno, the lead (where the schema 7 migration puts a team's set).
 func grown_body() -> Dictionary:
     var b := {"level": 8, "xp": 0, "wallet": {"coins": 0, "scrap": 0}, "talent_refund": 0,
         "gear": {"stock": {"edge": [0, 0, 1, 0, 0], "plate": [0, 0, 1, 0, 0], "coil": [1, 0, 0, 0, 0]},
             "worn": {"bruno": {"weapon": {"id": "edge", "q": 2}, "armor": {"id": "plate", "q": 2}, "badge": {"id": "coil", "q": 0}}}},
-        "talents": {"strike": 1, "cast": 1, "sunder": 1, "haste": 1, "vigor": 1, "rescue": 1}}
+        "talents": {"strike": 3, "haste": 2, "cast": 1, "vigor": 1}}
     return b
 
 func grown_opts() -> Dictionary:
