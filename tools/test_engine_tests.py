@@ -98,6 +98,8 @@ class RealTree(unittest.TestCase):
     def test_check_py_and_workflow_name_no_test(self):
         check=(root/'tools'/'check.py').read_text(encoding='utf-8')
         self.assertIn('engine_tests.run_all(engine,run)',check)
+        # The limit run_all reports each test's time against is check.py's own timeout too.
+        self.assertIn('timeout=%d)'%engine_tests.LIMIT,check)
         # Only the SEPARATE scripts are named (export_pack_probe as res://export_pack_probe.gd in its scratch project).
         self.assertEqual(sorted(set(re.findall(r'res://(?:tests/)?(\w+)\.gd',check))),['asset_pack_smoke','export_pack_probe'])
         self.assertNotIn('K02_FOLLOW',check)
@@ -212,9 +214,12 @@ class FailuresStillFail(unittest.TestCase):
         for mode in ('failures','no_token','error','script_error','exit'):
             for name,runner in self.runners():
                 with self.subTest(mode=mode,runner=name):
-                    code,last,_=self.outcome(mode,runner)
+                    code,last,out=self.outcome(mode,runner)
                     print('FAKE %-12s %-45s exit=%r stopped at %s'%(mode,name,code,last))
                     self.assertNotIn(code,(0,None)); self.assertEqual(last,self.TARGET)
+                    # KES-C-83: the failed test is named with its time; the ones before it passed.
+                    self.assertRegex(out,r'(?m)^ENGINE_TEST_TIME %s [\d.]+s of %ds \(\d+%%\) FAILED$'%(self.TARGET,engine_tests.LIMIT))
+                    self.assertNotRegex(out,r'(?m)^ENGINE_TEST_TIME (?!%s ).* FAILED$'%self.TARGET)
 
     def test_control_reaches_the_tour_log_check(self):
         # With every test passing, both runners get to tour_record, whose fake output fails the recorder log check.
@@ -225,6 +230,7 @@ class FailuresStillFail(unittest.TestCase):
                 self.assertEqual(last,'tour_record'); self.assertNotIn(code,(0,None))
                 self.assertEqual(len(re.findall(r'^\w+ failures=0$',out,re.M)),len(engine_tests.tests())+1)
                 self.assertIn('unexpected stage runs',str(code)+out)
+                self.assertEqual(len(re.findall(r'(?m)^ENGINE_TEST_TIME \w+ [\d.]+s of \d+s \(\d+%\)$',out)),len(engine_tests.tests())+1)   # each test and tour_record timed
 
 class ParallelMerge(unittest.TestCase):
     """Two cards add a test each onto the same main; the merge host merges A, then B onto it."""
