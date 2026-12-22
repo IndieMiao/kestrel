@@ -222,10 +222,19 @@ func tap(r: Rect2, settle := STEP_SEC) -> String:
 # with policy (sim -> ground goal or null). Notes the deepest boss phase and the death show.
 # KES-C-45: each run's seed (level-up offers, loot) is pinned before its first tick, so the
 # tour plays the same every time (a fresh run_id draws a new seed).
+# KES-C-85 (as KES-C-82 k03b_autoplay, KES-C-84 c39_balance): the KES-C-67 cover rocks of a boss
+# stage draw from a stream the sim seeds once at reset, from the run_id seed, before the pin;
+# it is seeded again here with the sim's own formula, else the 1-3 rocks (and the boss fight
+# with them) change from tour to tour.
 const RUN_SEED := 3
+func pin_seed():
+    check(flow.sim.tick_count == 0 and flow.sim.covers.is_empty(), "%s: no tick and no cover rocks before the seed pin" % flow.sim.stage.id)
+    flow.sim.opts["seed"] = RUN_SEED
+    flow.sim._cover_rng.seed = hash("%d/%s/cover" % [RUN_SEED, str(flow.sim.stage.get("id", ""))])
+
 func play(policy: Callable = ScreenPolicy.pick) -> Dictionary:
     if flow.sim.tick_count == 0:
-        flow.sim.opts["seed"] = RUN_SEED
+        pin_seed()
     var n := 0
     var phase := -1
     var death_show := false
@@ -314,6 +323,7 @@ func showy_card() -> int:
 # set-up, not a normal run; the caption says so.
 func showcase():
     flow.new_run("pine_02")
+    pin_seed()   # KES-C-85: the showcase repeats too (loot stream; pine_02 has no rocks)
     var s = flow.sim
     s.field.cap = 26
     s.field.initial = 26
