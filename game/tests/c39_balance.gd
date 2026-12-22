@@ -120,12 +120,15 @@ func test_flow():
     for id in ["pine_01", "pine_02", "pine_03"]:
         f.new_run(id)
         shortcut_win(f)
-    f.press(f.result_buttons().map.get_center(), 1)
+    # KES-C-79: 回据点, the chapter card opens 选关; a tap picks a stage, 出战 starts it.
+    f.press(f.result_buttons().home.get_center(), 1)
+    f.press(f.layout("home_chapter").get_center(), 1)
     nodes = f.map_model()
     check(nodes.map(func(n): return n.id) == STAGES, "map lists five stages")
     check(nodes[3].unlocked and not nodes[3].cleared and not nodes[4].unlocked, "after 1-3: 1-4 open, 1-5 locked")
     check(f.press(nodes[4].rect.get_center(), 1) == "locked", "1-5 locked until 1-4 is won")
-    check(f.press(nodes[3].rect.get_center(), 1) == "stage:pine_04" and f.sim.stage.id == "pine_04", "map starts 1-4")
+    check(f.press(nodes[3].rect.get_center(), 1) == "pick:pine_04" and f.press(f.layout("map_go").get_center(), 1) == "stage:pine_04"
+        and f.sim.stage.id == "pine_04", "map starts 1-4")
     var coins0: int = f.coins()
     var m4: Dictionary = play_flow(f)
     check(m4.outcome == "victory" and m4.reason_text == "伐木场肃清" and m4.kills >= 55 and m4.total == 55, "1-4 played to a kill victory")

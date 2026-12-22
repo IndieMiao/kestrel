@@ -76,8 +76,9 @@ func run():
     fight(3000)
     check(f.overlay == "result" and f.result_model().outcome == "victory", "1-1 won")
     await shot("result")
-    f.open_grow()
-    check(f.overlay == "grow", "growth open")
+    f.open_home()                       # KES-C-79: the growth screen is gone; the hero page shows the stars
+    f.open_hero("bruno")
+    check(f.overlay == "hero", "hero page open")
     await shot("grow")
     print("C61_SHOTS failures=", failures)
     quit(1 if failures else 0)

@@ -320,24 +320,22 @@ func test_equip_changes_battle():
     f.retry()
     check(f.sim.max_hp == 355, "nothing worn: 355 HP (KES-C-59: 160 + 100 + 95)")
     f.quit()
-    f.open_grow()
-    check(f.overlay == "grow" and f.open_hero("bruno") == "hero" and f.overlay == "hero", "成长 -> Bruno's hero page")
+    f.open_home()
+    check(f.overlay == "home" and f.open_hero("bruno") == "hero" and f.overlay == "hero", "据点 -> Bruno's hero page")
     check(f.hero_gear_tap("plate") == "equip" and f.profile.gear.worn.bruno.armor == {"id": "plate", "q": 0}, "重甲 on Bruno")
     check(f.hero_gear_tap("edge") == "equip" and f.profile.gear.worn.bruno.weapon == {"id": "edge", "q": 0}, "锋刃 on Bruno")
     check(f.hero_gear_tap("twin") == "equip" and f.profile.gear.worn.bruno.badge == {"id": "twin", "q": 0}, "双翼徽记 on Bruno")
     check(f.hero_model().stats.begins_with("生命 208 · 普攻 +15%"), "hero page shows Bruno's change: %s" % f.hero_model().stats)
-    check(f.back() == "back" and f.grow_model().stats.begins_with("生命 403 · 普攻 +0%"), "growth screen: team HP 403, talents 0%%: %s" % f.grow_model().stats)
-    f.back()
+    check(f.back() == "back" and f.overlay == "home" and f.home_model().team[1].slots.all(func(x): return x.gear != ""), "home: Bruno's three slots filled")
     f.retry()
     check(f.sim.max_hp == 403 and f.sim.team_hp == 403 and f.hud().max_hp == 403 and hero(f.sim, "bruno").max_hp == 208,
         "next battle: 403 HP, full, Bruno 160 x 1.3 = 208")
     check(f.sim.opts.gear == {"bruno": {"edge": 0, "plate": 0, "twin": 0}} and f.sim.hmod("bruno", "twin", false), "next battle carries Bruno's gear")
     # Taking it off again restores the plain battle.
     f.quit()
-    f.open_grow()
+    f.open_home()
     f.open_hero("bruno")
     check(f.hero_unequip("armor") == "unequip" and not f.profile.gear.worn.bruno.has("armor"), "take off 重甲")
-    f.back()
     f.back()
     f.retry()
     check(f.sim.max_hp == 355, "without 重甲 back to 355")
@@ -492,18 +490,22 @@ func test_eco02():
     f.quit()
     var rev: int = f.profile.rev
     var before: Dictionary = f.profile.duplicate(true)
-    f.open_grow()
+    f.open_home()
     var L: Dictionary = f.ui.layout
-    check(f.press(BattleFlow.rect(L.grow_gear[0]).get_center(), 0) == "focus" and f.grow_focus == "edge", "first tap on a card: its effect")
-    check(f.press(BattleFlow.rect(L.grow_gear[0]).get_center(), 0) == "rejected" and f.grow_notice == "锻材不足：需要 24，现有 5", "forge refused: %s" % f.grow_notice)
-    check(f.press(BattleFlow.rect(L.grow_level).get_center(), 0) == "rejected" and f.grow_notice == "经验不足：需要 100，现有 30", "level refused: %s" % f.grow_notice)
-    f.press(BattleFlow.rect(L.grow_gear[5]).get_center(), 0)
-    check(f.press(BattleFlow.rect(L.grow_gear[5]).get_center(), 0) == "rejected" and f.grow_notice == "延时引信 需先首通 1-2 突破盾墙 才能锻造", "badge refused: %s" % f.grow_notice)
+    f.open_hero("bruno")
+    check(f.press(BattleFlow.rect(L.hero_bag[0]).get_center(), 0) == "focus" and f.hero_focus == "edge" and f.hero_model().detail.begins_with("锋刃"),
+        "a bag cell: its effect")
+    check(f.hero_model().act.kind == "craft" and not f.hero_model().act.can, "short of scrap: 锻造 offered but greyed")
+    check(f.press(f.layout("hero_act").get_center(), 0) == "rejected" and f.grow_notice == "锻材不足：需要 24，现有 5", "forge refused: %s" % f.grow_notice)
+    f.back()
+    f.open_level()
+    check(f.press(f.layout("level_up").get_center(), 0) == "rejected" and f.grow_notice == "经验不足：需要 100，现有 30", "level refused: %s" % f.grow_notice)
+    check(f.grow_craft("fuse") == "rejected" and f.grow_notice == "延时引信 需先首通 1-2 突破盾墙 才能锻造", "badge refused: %s" % f.grow_notice)
     check(not f.grow_notice_ok and f.profile == before and f.profile.rev == rev and open(dir).body == before, "refusals: profile and file unchanged")
     var g = BattleFlow.new(WaveContent.load_all())
     g.profile = Profile.normalize(fresh_scrap(30))
     g.quit()
-    g.open_grow()
+    g.open_home()
     check(g.grow_craft("edge") == "rejected" and g.grow_notice == "锋刃 需先通关 1-1 冲出营道 才能锻造", "locked refused: %s" % g.grow_notice)
 
 func fresh_scrap(n: int) -> Dictionary:
@@ -570,13 +572,13 @@ func boots13() -> Array:
         a.append("boots")
     return a
 
-# ---- the growth screen ----
+# ---- the hero page and the level popup (KES-C-79: the growth screen's spends) ----
 
 func test_grow_screen():
     var f = BattleFlow.new(WaveContent.load_all())
     f.profile = Profile.normalize(rich(500, 30, 250))
     var m := play(f)
-    check(f.press(f.layout("result_grow").get_center(), 0) == "grow" and f.overlay == "grow", "result: 成长 button")
+    check(f.press(f.result_buttons().home.get_center(), 0) == "home" and f.overlay == "home", "result: 回据点")
     var L: Dictionary = f.ui.layout
     var before_scrap: int = f.scrap()
     # A normal template this run did not drop (the run's loot is random).
@@ -585,28 +587,29 @@ func test_grow_screen():
         if pick == "" and not Progression.owns(f.profile, id):
             pick = id
     var gt := Progression.gear_table(data)
+    check(f.press(BattleFlow.rect(L.home_heroes.lead).get_center(), 0) == "hero" and f.hero_sel == str(f.roster.team.lead), "lead card: hero page")
     if pick != "":   # "" only if the run dropped all four (rare); the forge taps are then skipped
         var gi: int = gt[pick].index
         var slot: String = gt[pick].slot
-        check(f.press(BattleFlow.rect(L.grow_gear[gi]).get_center(), 0) == "focus" and not Progression.owns(f.profile, pick), "tap %s: read first" % pick)
-        check(f.press(BattleFlow.rect(L.grow_gear[gi]).get_center(), 0) == "craft" and Progression.owns(f.profile, pick) and f.scrap() == before_scrap - 24,
-            "tap again: forged (%s)" % f.grow_notice)
+        check(f.press(BattleFlow.rect(L.hero_bag[gi]).get_center(), 0) == "focus" and f.hero_model().act.kind == "craft"
+            and f.hero_model().act.price == 24, "tap %s: picked, none to put on: 锻造 24" % pick)
+        check(f.press(f.layout("hero_act").get_center(), 0) == "craft" and Progression.owns(f.profile, pick) and f.scrap() == before_scrap - 24,
+            "锻造: forged (%s)" % f.grow_notice)
         check(f.grow_notice == "已锻造%s，锻材 -24" % gt[pick].name and f.grow_notice_ok, "forge notice")
-        # KES-C-60: wearing is on the hero page (the lead's card in the hero row).
-        check(f.press(BattleFlow.rect(L.grow_heroes.lead).get_center(), 0) == "hero" and f.hero_sel == str(f.roster.team.lead), "lead card: hero page")
-        var hl: Array = f.ui.layout.hero_gear
-        check(f.press(BattleFlow.rect(hl[gi]).get_center(), 0) == "equip" and f.profile.gear.worn[f.hero_sel][slot] == {"id": pick, "q": 0}, "tap the card: put on")
-        check(f.press(BattleFlow.rect(f.ui.layout.hero_slots[slot]).get_center(), 0) == "unequip" and not f.profile.gear.worn.has(f.hero_sel),
-            "tap the slot: taken off")
-        check(f.press(f.layout("hero_back").get_center(), 0) == "back" and f.overlay == "grow", "hero page back: growth screen")
-    check(f.press(BattleFlow.rect(L.grow_level).get_center(), 0) == "level" and f.profile.level == 2, "升级: level 2")
-    var gm: Dictionary = f.grow_model()
-    check(gm.gear.size() == 7 and gm.branches.size() == 3 and gm.heroes.size() == 3 and (pick == "" or gm.detail.begins_with(Progression.item_name(data, pick, 0) + "：")),
-        "model: 7 gear, 3 talent branches, 3 hero cards, detail")
-    check(gm.gear[5].action == "首通 1-2 后可锻造" and gm.tree_text == "天赋树 · 2 点", "badge source and free talent points shown: %s" % gm.gear[5].action)
-    check(f.press(Vector2(700, 1270), 0) == "blocked", "a miss on the panel is swallowed")
-    check(f.back() == "back" and f.overlay == "result", "back returns to the result")
-    ledger_consistent(f.profile, "growth screen", {"coins": 500, "scrap": 30, "xp": 250}, ["twin"])
+        check(f.hero_model().act.kind == "equip" and f.press(f.layout("hero_act").get_center(), 0) == "equip"
+            and f.profile.gear.worn[f.hero_sel][slot] == {"id": pick, "q": 0}, "穿上: put on")
+        check(f.hero_model().act.kind == "unequip" and f.hero_model().cards[gi].mine, "worn: the cell ticked, the action is 卸下")
+        check(f.press(BattleFlow.rect(L.hero_slots[slot]).get_center(), 0) == "focus" and f.hero_focus == pick, "tap the slot: picks what it wears")
+        check(f.press(f.layout("hero_act").get_center(), 0) == "unequip" and not f.profile.gear.worn.has(f.hero_sel), "卸下: taken off")
+    var hm: Dictionary = f.hero_model()
+    check(hm.cards.size() == 7 and hm.cards[5].locked and hm.cards[5].lock_code == "1-2" and hm.chips.size() == 5, "bag: 7 cells, 延时引信 locked until 1-2, five numbers")
+    check(f.press(f.layout("page_back").get_center(), 0) == "back" and f.overlay == "home", "hero page 返回: home")
+    check(f.home_model().tabs[1].dot, "free talent points: red dot on 天赋")
+    check(f.press(f.layout("home_level").get_center(), 0) == "level" and f.press(f.layout("level_up").get_center(), 0) == "level"
+        and f.profile.level == 2, "the level badge, 升级: level 2")
+    check(f.press(Vector2(700, 1270), 0) == "blocked", "a miss on the popup is swallowed")
+    check(f.back() == "back" and f.overlay == "home", "back closes the popup")
+    ledger_consistent(f.profile, "hero page", {"coins": 500, "scrap": 30, "xp": 250}, ["twin"])
     f.retry()
     check(f.sim.opts.level == 2, "next battle at level 2")
 
@@ -699,8 +702,9 @@ func test_twenty_retries():
             m = f.receipt
             var waves := int(f.sim.result().waves_cleared)
             check(m.coins == f.sim.kills * 2 + waves * (15 + 6 * purse) + 50, "retry %d: coins %d = kills, waves at 赏金 %d, win" % [i, m.coins, purse])
-            # Opening the result again or the map does not book twice.
+            # Opening the result again, home or the map does not book twice.
             f._open_result()
+            f.open_home()
             f.open_map()
             f.back()
         rev += 1
@@ -709,13 +713,13 @@ func test_twenty_retries():
         for d in m.drops:
             check(d.new == (not owned_before.has(d.gear) and m.drops.filter(func(x): return x.gear == d.gear).find(d) == 0),
                 "retry %d: a drop is new exactly when it is the first copy" % i)
-        if f.overlay != "result":
+        if i % 5 == 4:
             # Retried from the pause panel: already in the next run.
             ledger_consistent(f.profile, "retry %d" % i)
             check(open(dir, false).body == f.profile, "retry %d: the file equals the live profile" % i)
             continue
-        # Spend between runs like a player would.
-        f.open_grow()
+        # Spend between runs like a player would (KES-C-79: from home).
+        f.open_home()
         if Progression.craft_block(f.profile, data, "plate").code == "":
             check(f.grow_craft("plate") == "craft", "retry %d: forge 重甲" % i)
             rev += 1
@@ -758,12 +762,20 @@ func test_view():
     play(f)
     view.tick(1.0 / 60)
     await process_frame
-    check(view.layer_log.size() == view.LAYERS.size(), "result with drops and 成长 drawn")
-    f.open_grow()
+    check(view.layer_log.size() == view.LAYERS.size(), "result with drops drawn")
+    f.open_home()
+    f.open_hero("bruno")
+    f.hero_pick("edge")
     f.grow_craft("edge")
     view.tick(1.0 / 60)
     await process_frame
-    check(view.layer_log.size() == view.LAYERS.size() and f.overlay == "grow", "growth screen drawn")
+    check(view.layer_log.size() == view.LAYERS.size() and f.overlay == "hero", "hero page drawn")
+    f.back()
+    f.open_level()
+    view.tick(1.0 / 60)
+    await process_frame
+    check(view.layer_log.size() == view.LAYERS.size() and f.overlay == "level", "level popup drawn")
+    f.back()
     f.open_tree("offense")
     f.tree_tap("strike")
     view.tick(1.0 / 60)

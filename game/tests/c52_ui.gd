@@ -27,7 +27,7 @@ func run():
     test_no_wait()
     test_delay_config()
     await test_result_layout()
-    await test_grow_layout()
+    await test_grow_layout()   # KES-C-79: the hero page and the level popup
     await test_workshop_layout()
     print("C52_UI failures=", failures)
     quit(1 if failures else 0)
@@ -66,7 +66,7 @@ func test_wipe_waits():
     # The wait swallows everything: result buttons, the pause button, the field, back, focus loss.
     var runs: int = f.runs
     var L: Dictionary = f.ui.layout
-    for p in [BattleFlow.rect(L.result_retry).get_center(), BattleFlow.rect(L.pause).get_center(), f.layout("field").get_center()]:
+    for p in [BattleFlow.rect(L.result_main).get_center(), BattleFlow.rect(L.pause).get_center(), f.layout("field").get_center()]:
         check(f.press(p, 0) == "blocked", "press at %s blocked while the team falls" % p)
     check(f.back() == "none" and f.overlay == "falling", "back does nothing while the team falls")
     f.focus_lost()
@@ -93,7 +93,7 @@ func test_wipe_waits():
     boxes = await frame(view)
     check(boxes.any(func(b): return b.kind == "frame" and b.name == "panel"), "the result panel draws after the wait")
     check(f.result_model().reason == "hp" and f.result_model().reason_text == "全队倒下", "the defeat result names the wipe")
-    check(f.press(BattleFlow.rect(L.result_retry).get_center(), 0) == "retry" and f.overlay == "" and f.falling_left == 0.0, "retry from the result")
+    check(f.press(BattleFlow.rect(L.result_main).get_center(), 0) == "retry" and f.overlay == "" and f.falling_left == 0.0, "retry from the result")
     view.queue_free()
 
 # KES-C-59: each hero has its own bar and the finger dodges, so nothing wipes the squad on its
@@ -229,7 +229,17 @@ func test_result_layout():
     m.xp = 9999
     m.first_clear_name = longest
     m.tickets = 99
-    m.drops_line = f.text("drops") % "、".join([f.text("drop_new") % (longest + "·金"), f.text("drop_scrap") % [longest + "·紫", 999]])
+    # KES-C-79: the rewards are cells; the most there can be, the longest names, big numbers.
+    var long_id := ""
+    for id in Progression.gear_ids(f.data):
+        if str(Progression.gear_table(f.data)[id].name) == longest:
+            long_id = str(id)
+    var drops: Array = []
+    for id in Progression.normal_pool(f.data):
+        drops.append({"gear": id, "q": 4, "new": true})
+        drops.append({"gear": id, "q": 4, "new": false})
+    m.cells = f.result_cells(long_id, 99999, 9999, 99, drops, 999)
+    check(m.cells.size() == int(f.ui.layout.result_cells.per_row) * int(f.ui.layout.result_cells.rows), "worst case fills every reward cell")
     m.slot_line = f.text("slot_join_line") % [3, "阿斯特拉", f.text("slot_right")]   # KES-C-47: a slot opened too
     await frame(view)
     check_inside(view, "result (worst-case rewards)")
@@ -241,7 +251,8 @@ func test_result_layout():
     fight(view, func(): return f.overlay == "result")
     check(f.overlay == "result" and f.result_model().reason == "hp", "defeat result (%s %s %s %s hp %d)" % [f.overlay, f.result_model().get("reason"), f.sim.outcome, f.sim.end_reason, f.sim.team_hp])
     f._result.save_failed = true
-    f._result.drops_line = f.text("drops") % "、".join([f.text("drop_new") % "疾行靴·紫", f.text("drop_scrap") % ["发条·白", 4], "重甲·绿"])
+    f._result.cells = f.result_cells("", 10, 0, 0, [{"gear": "boots", "q": 3, "new": true}, {"gear": "spring", "q": 0, "new": false},
+        {"gear": "plate", "q": 1, "new": false}], 4)
     await frame(view)
     check_inside(view, "result (defeat)")
     for u in f.ui.hints:
@@ -251,27 +262,35 @@ func test_result_layout():
         check_above_buttons(view, "result (hint %s)" % u)
     view.queue_free()
 
+# KES-C-79: the hero page (the growth screen's spends) on a new and a rich profile, every
+# template picked once (its detail and action), and the level popup.
 func test_grow_layout():
     var view = new_view()
     var f = view.flow
     view.ui_probe = true
     f.quit()
-    f.open_grow()
+    f.open_home()
+    f.open_hero("bruno")
     await frame(view)
-    check_inside(view, "grow (new profile)")
-    # Rich profile: high level (the dearest level-up price), lots of coins, scrap and points.
+    check_inside(view, "hero page (new profile)")
     var p: Dictionary = f.data.progression
     f.profile.level = int(p.max_level) - 1
     f.profile.wallet.coins = 9999999
     f.profile.xp = 9999999
     f.profile.wallet.scrap = 99999
     for id in Progression.gear_ids(f.data):
-        f.grow_focus = str(id)
+        f.hero_pick(str(id))
         await frame(view)
-        check_inside(view, "grow (rich, focus %s)" % id)
+        check_inside(view, "hero page (rich, focus %s)" % id)
+    f.back()
+    f.open_level()
+    await frame(view)
+    view.ui_overlay_from = view.ui_popup_from      # only the popup, not home under it
+    check_inside(view, "level popup (rich)")
     f.profile.level = int(p.max_level)
     await frame(view)
-    check_inside(view, "grow (max level)")
+    view.ui_overlay_from = view.ui_popup_from
+    check_inside(view, "level popup (max level)")
     view.queue_free()
 
 func test_workshop_layout():
@@ -279,7 +298,8 @@ func test_workshop_layout():
     var f = view.flow
     view.ui_probe = true
     f.quit()
-    f.open_grow()
+    f.open_home()
+    f.open_hero("bruno")
     f.open_workshop()
     await frame(view)
     check_inside(view, "workshop (empty)")

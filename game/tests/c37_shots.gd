@@ -125,21 +125,22 @@ func run():
             break
         play(1)
     await shot("result")
+    # KES-C-79: every page opens from 据点; the growth screen became the hero page.
+    f.open_home()
     f.open_map()
     await shot("map")
-    f.overlay = "result"
+    f.overlay = "home"
     f.open_prepare()
     await shot("prepare")
-    f.overlay = "result"
-    f.open_grow()
+    f.overlay = "home"
+    f.open_hero("bruno")
     await shot("grow")
     f.open_workshop()
     await shot("workshop")
-    f.overlay = "grow"
+    f.overlay = "home"
     f.open_tree()
     await shot("tree")
-    f.overlay = "result"
-    f.open_map()
+    f.overlay = "home"
     f.open_tavern()
     await shot("tavern")
     check(view.art.warnings.is_empty() and view.sprites.warnings.is_empty(), "every piece of art loaded")

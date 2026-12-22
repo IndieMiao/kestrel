@@ -147,7 +147,7 @@ func probe_no_dev():
         check(ResourceLoader.exists(f) or FileAccess.file_exists(f), "formal pack has " + f)
     probe_tavern()
 
-# The packed game's own flow: win 1-1, map, 酒馆, a ten pull on the tickets it paid.
+# The packed game's own flow: win 1-1, 回据点, the 酒馆 tab (KES-C-79), a ten pull on the tickets it paid.
 func probe_tavern():
     var flow_script = load("res://src/ui/battle_flow.gd")
     if flow_script == null:
@@ -161,8 +161,8 @@ func probe_tavern():
     var paid: int = f.result_model().get("tickets", 0)
     check(f.overlay == "result" and paid >= 10, "packed 1-1 win pays recruitment tickets (%d)" % paid)
     var L: Dictionary = f.ui.layout
-    f.press(f.result_buttons().map.get_center(), 1)
-    check(f.press(f.rect(L.map_tavern).get_center(), 1) == "tavern" and f.tavern != null, "packed map 酒馆 opens the tavern")
+    f.press(f.result_buttons().home.get_center(), 1)
+    check(f.press(f.rect(L.home_tabs.tavern).get_center(), 1) == "tavern" and f.tavern != null, "packed 酒馆 tab opens the tavern")
     if f.tavern == null:
         return
     var m: Dictionary = f.tavern.main_model()

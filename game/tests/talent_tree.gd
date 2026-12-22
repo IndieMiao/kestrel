@@ -249,46 +249,60 @@ func test_screen():
     var f = BattleFlow.new()
     f.profile = Profile.normalize(body(3, 10))
     f.quit()
-    check(f.overlay == "result" and f.press(f.layout("result_grow").get_center(), 0) == "grow", "result: 成长")
     var L: Dictionary = f.ui.layout
-    var gm: Dictionary = f.grow_model()
-    check(gm.branches.size() == 3 and gm.branches[0].name == "进攻" and gm.branches[0].next_line == "下一格：锋利" and gm.tree_text == "天赋树 · 3 点",
-        "grow panel: three branch cards and the free points")
-    check(f.press(BattleFlow.rect(L.grow_branches[1]).get_center(), 0) == "tree" and f.overlay == "tree" and f.tree_focus == "vigor",
-        "tap 守备: the tree opens on 强健")
+    # KES-C-79: 回据点, the 天赋 tab (red dot: points to spend).
+    check(f.overlay == "result" and f.press(f.result_buttons().home.get_center(), 0) == "home", "result: 回据点")
+    check(f.home_model().tabs[1].key == "talent" and f.home_model().tabs[1].dot, "天赋 tab has the red dot (3 free points)")
+    check(f.press(BattleFlow.rect(L.home_tabs.talent).get_center(), 0) == "tree" and f.overlay == "tree" and f.tree_focus == "",
+        "tap 天赋: the tree opens")
     var m: Dictionary = f.tree_model()
-    check(m.nodes.size() == 18 and m.heads.map(func(h): return h.name) == ["进攻", "守备", "技艺"] and m.info == "天赋点 3/3 · 等级 3 · 金币 10",
-        "tree model: 18 nodes, 3 heads, points line")
+    check(m.nodes.size() == 18 and m.heads.map(func(h): return h.name) == ["进攻", "守备", "技艺"] and m.free == 3 and m.info == "天赋点 3/3 · 等级 3 · 金币 10",
+        "tree model: 18 nodes, 3 heads, free points")
     check(m.nodes[0].state == "open" and m.nodes[1].state == "locked" and m.nodes[1].status == "需先点亮上一格" and not m.nodes[1].prev_lit
         and m.nodes[5].capstone and m.nodes[0].status == "1 点", "node states: first open, the rest behind it, capstone marked")
     check(f.tree_ids() == Progression.branches(data)[0].nodes + Progression.branches(data)[1].nodes + Progression.branches(data)[2].nodes,
         "layout order: branch by branch")
+    check(not m.can_light and f.press(f.layout("tree_light").get_center(), 0) == "blocked", "点亮 with nothing picked does nothing")
     var rev: int = f.profile.rev
     var before: Dictionary = f.profile.duplicate(true)
-    check(f.press(BattleFlow.rect(L.tree_nodes[1]).get_center(), 0) == "rejected" and f.grow_notice == "需先点亮锋利" and not f.grow_notice_ok,
-        "tap 强攻 first: %s" % f.grow_notice)
+    # A tap picks a node (its description and price); 点亮 lights it if the rules allow.
+    check(f.press(BattleFlow.rect(L.tree_nodes[1]).get_center(), 0) == "focus" and f.tree_focus == "cast" and not f.tree_model().can_light,
+        "tap 强攻: picked, not lightable yet")
+    check(f.press(f.layout("tree_light").get_center(), 0) == "rejected" and f.grow_notice == "需先点亮锋利" and not f.grow_notice_ok,
+        "点亮 强攻 first: %s" % f.grow_notice)
     check(f.profile == before and f.profile.rev == rev, "refusal: nothing written")
-    check(f.press(BattleFlow.rect(L.tree_nodes[0]).get_center(), 0) == "unlock" and Progression.lit(f.profile, "strike")
-        and f.grow_notice == "已点亮锋利，天赋点 -1，下一局生效" and f.tree_model().detail == "锋利：普攻伤害 +10%", "tap 锋利: lit (%s)" % f.grow_notice)
-    check(f.press(BattleFlow.rect(L.tree_nodes[1]).get_center(), 0) == "unlock", "then 强攻")
-    check(f.press(BattleFlow.rect(L.tree_nodes[2]).get_center(), 0) == "unlock" and Progression.points_free(f.profile, data) == 0, "then 破盾: no points left")
-    check(f.press(BattleFlow.rect(L.tree_nodes[6]).get_center(), 0) == "rejected" and f.grow_notice == "天赋点不足：需要 1，现有 0",
+    check(f.press(BattleFlow.rect(L.tree_nodes[0]).get_center(), 0) == "focus" and f.tree_model().can_light and f.tree_model().light_cost == 1
+        and f.tree_model().detail == "锋利：普攻伤害 +10%", "tap 锋利: picked, 点亮 1")
+    check(f.press(f.layout("tree_light").get_center(), 0) == "unlock" and Progression.lit(f.profile, "strike")
+        and f.grow_notice == "已点亮锋利，天赋点 -1，下一局生效", "点亮 锋利: lit (%s)" % f.grow_notice)
+    check(f.tree_tap("cast") == "unlock", "then 强攻")
+    check(f.tree_tap("sunder") == "unlock" and Progression.points_free(f.profile, data) == 0, "then 破盾: no points left")
+    f.press(BattleFlow.rect(L.tree_nodes[6]).get_center(), 0)
+    check(f.press(f.layout("tree_light").get_center(), 0) == "rejected" and f.grow_notice == "天赋点不足：需要 1，现有 0",
         "强健 with no points: %s" % f.grow_notice)
-    check(f.press(BattleFlow.rect(L.tree_nodes[0]).get_center(), 0) == "focus" and f.grow_notice == "", "tap a lit node: only its description")
+    check(f.press(BattleFlow.rect(L.tree_nodes[0]).get_center(), 0) == "focus" and f.grow_notice == "" and not f.tree_model().can_light,
+        "tap a lit node: only its description")
     m = f.tree_model()
     check(m.nodes[2].lit and m.nodes[3].state == "short" and m.heads[0].lit == 3 and not m.can_reset, "lit nodes, 急袭 short of points, reset needs coins")
-    check(f.press(f.layout("tree_reset").get_center(), 0) == "rejected" and f.grow_notice == "金币不足：需要 60，现有 10", "reset refused: %s" % f.grow_notice)
+    # 重置 is red: it asks first (L3), 取消 keeps everything.
+    check(f.press(f.layout("page_side").get_center(), 0) == "ask_reset" and f.overlay == "tree_reset", "重置 asks first")
+    check(f.tree_model().reset_note == "返还 3 天赋点，花 60 金币", "the popup says what it gives back and costs: %s" % f.tree_model().reset_note)
+    check(f.press(BattleFlow.rect(L.confirm_buttons.no).get_center(), 0) == "cancel" and f.overlay == "tree" and Progression.lit(f.profile, "strike"), "取消")
+    f.press(f.layout("page_side").get_center(), 0)
+    check(f.press(BattleFlow.rect(L.confirm_buttons.yes).get_center(), 0) == "rejected" and f.overlay == "tree"
+        and f.grow_notice == "金币不足：需要 60，现有 10", "reset refused: %s" % f.grow_notice)
     f.profile.wallet.coins = 70
-    check(f.press(f.layout("tree_reset").get_center(), 0) == "reset" and f.profile.talents.is_empty() and f.coins() == 10
+    f.press(f.layout("page_side").get_center(), 0)
+    check(f.back() == "cancel" and f.overlay == "tree", "device back closes the popup")
+    f.press(f.layout("page_side").get_center(), 0)
+    check(f.press(BattleFlow.rect(L.confirm_buttons.yes).get_center(), 0) == "reset" and f.profile.talents.is_empty() and f.coins() == 10
         and f.grow_notice == "天赋已重置，返还 3 天赋点，金币 -60", "reset: %s" % f.grow_notice)
     check(f.press(Vector2(700, 1270), 0) == "blocked", "a miss on the tree is swallowed")
-    check(f.press(f.layout("tree_back").get_center(), 0) == "back" and f.overlay == "grow", "返回: the grow panel")
-    check(f.press(f.layout("grow_tree").get_center(), 0) == "tree" and f.back() == "back" and f.overlay == "grow" and f.back() == "back"
-        and f.overlay == "result", "天赋树 button; device back goes up one layer each")
-    f.open_grow()
+    check(f.press(f.layout("page_back").get_center(), 0) == "back" and f.overlay == "home", "返回: home")
+    f.open_tree()
+    check(f.back() == "back" and f.overlay == "home", "device back goes up one layer")
     f.open_tree()
     f.tree_tap("vigor")
-    f.back()
     f.back()
     f.retry()
     # KES-C-61: level 3 adds 2 x 3% max HP first: 160 x 1.06 x 1.10 = 186.6.
@@ -556,12 +570,11 @@ func test_migration_file():
     check(g.profile.talent_refund == 12 and g.profile == f.profile, "reopened: refunded once, not twice")
     # The game plays on: light a branch, win 1-1, the profile saved.
     g.quit()
-    g.open_grow()
+    g.open_home()
     g.open_tree()
     for id in Progression.branches(data)[0].nodes:
         check(g.tree_tap(id) == "unlock", "migrated profile: light " + id)
     check(Progression.points_free(g.profile, data) == 6 and open(dir, false).body == g.profile, "10 points spent and saved")
-    g.back()
     g.back()
     g.retry()
     for i in range(int(g.sim.limit_ticks) + 10):
@@ -630,10 +643,10 @@ func test_view():
     var f = view.flow
     f.profile = Profile.normalize(body(20, 300))
     f.quit()
-    f.open_grow()
+    f.open_home()
     view.tick(1.0 / 60)
     await process_frame
-    check(view.layer_log.size() == view.LAYERS.size() and f.overlay == "grow", "grow panel with branch cards drawn")
+    check(view.layer_log.size() == view.LAYERS.size() and f.overlay == "home", "home with the talent dot drawn")
     f.open_tree("craft")
     for id in Progression.branches(data)[2].nodes:
         f.tree_tap(id)
@@ -641,8 +654,12 @@ func test_view():
     view.tick(1.0 / 60)
     await process_frame
     check(view.layer_log.size() == view.LAYERS.size() and f.overlay == "tree" and f.tree_model().heads[2].lit == 6, "tree drawn with a full branch")
-    # Skirmish in battle: the outer ring follows the rally point state.
+    f.ask_tree_reset()
+    view.tick(1.0 / 60)
+    await process_frame
+    check(view.layer_log.size() == view.LAYERS.size() and f.overlay == "tree_reset", "reset popup drawn")
     f.back()
+    # Skirmish in battle: the outer ring follows the rally point state.
     f.back()
     f.retry()
     f.sim.set_goal(f.sim.center + Vector2(0, -200))

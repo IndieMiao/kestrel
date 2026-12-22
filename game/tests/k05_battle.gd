@@ -251,9 +251,9 @@ func test_flow_next_stage():
     check(f.stage_id == "pine_01" and f.first_clear_open("pine_01") and f.first_clear_open("pine_02"), "starts at 1-1")
     var L: Dictionary = f.ui.layout
     var panel := BattleFlow.rect(L.result_panel)
-    var pr := BattleFlow.rect(L.result_retry_pair)
-    var nx := BattleFlow.rect(L.result_next)
-    check(panel.encloses(pr) and panel.encloses(nx) and not pr.intersects(nx), "retry + next fit the result panel side by side")
+    var pr := BattleFlow.rect(L.result_sub.left)
+    var nx := BattleFlow.rect(L.result_main)
+    check(panel.encloses(pr) and panel.encloses(nx) and not pr.intersects(nx), "next (main) and retry fit the result panel (KES-C-79)")
     check(pr.size.y >= 96 and nx.size.y >= 96 and pr.size.x >= 96 and nx.size.x >= 96, "result buttons at least 48 dp")
     # Defeat on 1-1: retry only.
     f.quit()
@@ -270,7 +270,7 @@ func test_flow_next_stage():
     check(f.stage_id == "pine_02" and f.sim.stage.id == "pine_02" and f.overlay == "" and f.sim.tick_count == 0 and f.runs == 3,
         "1-2 starts fresh")
     check(not f.first_clear_open("pine_01") and f.first_clear_open("pine_02"), "first clear tracked per stage")
-    check(f.hud().wave_label == "击杀 0/40" and f.hud().hp == 160, "1-2 HUD (KES-C-30: kills toward the goal; KES-C-47: 40; KES-C-59: Bruno alone, 160)")
+    check(f.hud().wave_label == "0/40" and f.hud().hp == 160, "1-2 HUD (KES-C-30: kills toward the goal; KES-C-47: 40; KES-C-59: Bruno alone, 160)")
     # Pause -> retry inside 1-2 stays on 1-2.
     f.press(center(BattleFlow.rect(L.pause)), 1)
     f.press(center(BattleFlow.rect(L.panel_buttons.retry)), 1)

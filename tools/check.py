@@ -23,6 +23,10 @@ run(sys.executable,'tools/test_export_release.py')  # C-27 three-platform releas
 run(sys.executable,'tools/test_record_tour.py')  # KES-C-28 tour recorder (no Godot or Xvfb needed)
 run(sys.executable,'tools/test_elevenlabs.py')  # KES-C-38 ElevenLabs generator (fake transport) + committed audio cache
 run(sys.executable,'tools/test_status_union.py')  # KES-C-56 STATUS.md union merge (.gitattributes), git merge and merge-tree
+run(sys.executable,'tools/test_ui_icons.py')  # KES-C-79 procedural UI icons (tools/ui_icons.py)
+report=json.loads(run(sys.executable,'tools/ui_icons.py','check'))
+assert report['ok'] and report['provider_requests']==0 and report['icons']==20,report
+print('UI_ICONS game/assets/pixel/icons matches tools/ui_icons.py OK')
 report=json.loads(run(sys.executable,'tools/elevenlabs.py','install','--check'))
 assert report['ok'] and report['provider_requests']==0,report
 print('AUDIO_INSTALL game/assets/audio matches art/source/elevenlabs OK')
@@ -57,7 +61,7 @@ try:
                      ('k04_default','K04_DEFAULT'),('k04_skills','K04_SKILLS'),('k04_hits','K04_HITS'),('k04_team','K04_TEAM'),('k03d_av','K03D_AV'),
                      ('k05b_battle','K05B_BATTLE'),('k05b_runs','K05B_RUNS'),('k08_sprites','K08_SPRITES'),('k08_pixel','K08_PIXEL'),
                      ('k06a_save','K06A_SAVE'),('k07_tavern','K07_TAVERN'),('k07b_recruit','K07B_RECRUIT'),('k06b_growth','K06B_GROWTH'),('k06c_merge','K06C_MERGE'),('c30_field','C30_FIELD'),('c31_boss','C31_BOSS'),
-                     ('talent_tree','TALENT_TREE'),('c32_upgrades','C32_UPGRADES'),('c32_perf','C32_PERF'),('c39_balance','C39_BALANCE'),('c45_pace','C45_PACE'),('c47_slots','C47_SLOTS'),('c59_heroes','C59_HEROES'),('c60_gear','C60_GEAR'),('c61_stars','C61_STARS'),('c62_hero_page','C62_HERO_PAGE'),('c52_ui','C52_UI'),('c57_text_fit','C57_TEXT_FIT'),('c50_impact','C50_IMPACT')]:
+                     ('talent_tree','TALENT_TREE'),('c32_upgrades','C32_UPGRADES'),('c32_perf','C32_PERF'),('c39_balance','C39_BALANCE'),('c45_pace','C45_PACE'),('c47_slots','C47_SLOTS'),('c59_heroes','C59_HEROES'),('c60_gear','C60_GEAR'),('c61_stars','C61_STARS'),('c62_hero_page','C62_HERO_PAGE'),('c52_ui','C52_UI'),('c57_text_fit','C57_TEXT_FIT'),('c50_impact','C50_IMPACT'),('c79_ui','C79_UI')]:
         run(engine,'--headless','--path','game','--script','res://tests/'+s+'.gd',expected=token+' failures=0')
     # KES-C-28: the recorded tour, headless (flow only); its output must satisfy the recorder's log check.
     sys.path.insert(0,str(root/'tools'))

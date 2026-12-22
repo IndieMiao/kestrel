@@ -143,12 +143,13 @@ func test_eco01():
         and copies == 1 + f.receipt.drops.size(), "booked into the profile")
     check(f.receipt.run == f.run_id and f.receipt.first_key.ends_with("/pine_01/first"), "receipt keyed by run_id, first by profile/stage/first")
     var rev: int = f.profile.rev
-    # Reopening the result in any way books nothing more.
-    f._open_result()
-    f.overlay = "map"
-    f.back()
+    # Reopening the result, or going home from it, books nothing more.
     f._open_result()
     check(f.result_model() == m and f.coins() == 164 and f.profile.ledger.size() == 1, "result reopened: same receipt, no second booking")
+    f.open_home()
+    f.open_map()
+    f.back()
+    check(f.overlay == "home" and f.coins() == 164 and f.profile.ledger.size() == 1, "home and the map book nothing more")
     var again: Dictionary = Profile.settle(f.profile, f.run_id, f.sim.result(), "twin", f.store.cfg)
     check(again.duplicate and again.receipt == f.receipt and again.body == f.profile, "same run_id settled again: duplicate, body unchanged")
     check(f.profile.rev == rev, "no extra write for a reopened result")
@@ -204,7 +205,8 @@ func test_restart():
     check(not g.first_clear_open("pine_01") and g.first_clear_open("pine_02") and g.sim.opts.first_clear == false, "restart: first clear remembered")
     check(g.campaign.stars_of("pine_01") == {"clear": true, "hp": true, "time": true} and g.campaign.unlocked("pine_02"), "restart: best stars and unlock back")
     check(g.map_model()[1].unlocked and g.map_model()[0].count == 3, "restart: map shows them")
-    check(g.wallet_line() == "等级 1 · 经验 20 · 金币 50 · 锻材 %d" % g.scrap(), "map wallet line")
+    var hm: Dictionary = g.home_model()
+    check(hm.level == 1 and hm.xp == 20 and hm.coins == 50 and hm.scrap == g.scrap(), "home top bar: level, XP, coins, scrap (KES-C-79)")
     check(g.version_line() == "版本 0.3.1", "map corner shows the build version (C-27): " + g.version_line())
     check(g.profile.profile_id == f.profile.profile_id and g.profile.rev == f.profile.rev, "same profile, same rev")
     win(g, 100, 6000)
@@ -443,10 +445,11 @@ func test_view_restart():
         "new scene opens on home with the saved coins and tickets, 出战 offers 1-2")
     f.home_go()
     win(f)
+    f.open_home()
     f.open_map()
     again.tick(1.0 / 60)
     await process_frame
-    check(again.layer_log.size() == again.LAYERS.size(), "map with the wallet line drawn")
+    check(f.overlay == "map" and again.layer_log.size() == again.LAYERS.size(), "map drawn")
     # The notice overlay draws too.
     f.save_notice = "recovered"
     f.overlay = "notice"

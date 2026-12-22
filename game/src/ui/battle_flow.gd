@@ -68,8 +68,8 @@ extends RefCounted
 # with 出战 (the first unlocked stage not yet won), 选关, 编队, 成长和装备, 天赋, 酒馆 and
 # 设置 (the "settings" overlay: the pause panel's switches). The view opens it at start
 # (open_home()); every result has 回主页, and device back on a result goes home as well. The
-# map, prepare and grow screens return to where they were opened from (hub: "result" or
-# "home"); the talent tree and the tavern likewise (tree_back, tavern_back).
+# map, prepare and grow screens return to where they were opened from (KES-C-79: replaced by
+# one layer up, see below; the growth screen is gone).
 # KES-C-60 each hero's own gear: the "hero" overlay (hero_model()) is the hero page, opened
 # from a hero's gear on home or from a hero card on the growth screen. Tabs pick one of the
 # heroes the profile can field; its three slots (tap: take off), the seven templates (tap:
@@ -78,6 +78,17 @@ extends RefCounted
 # outside the team). Changes are saved at once and apply from the next run. Home shows each
 # fielded hero's three slots under its card; the growth screen's gear cards only forge (tap
 # once to read, again to forge another copy).
+# KES-C-79 UI framework (C-72 plan A, docs/05 "KES-C-79"): four layers. L0 "home" (据点):
+# resources, the chapter card (选关), the team (hero card: its hero page; 编队), 出战 and the
+# fixed tab bar 英雄 / 天赋 / 据点 / 酒馆 / 图鉴. L1 pages, each with the same header (返回, icon
+# and name, the resources the page spends): "map" (pick a stage, 出战), "hero" (stars, stats,
+# three slots, the bag; the detail area's one action puts on, takes off or forges; 工坊 and
+# 一键换装; replaces the growth screen), "tree" (tap a node to read it, 点亮 lights it, 重置 asks
+# first), "tavern", "codex" and "prepare". L2: "workshop" (from the hero page) and the tavern's
+# records. L3 popups: "level" (expedition level up, from the level badge), "settings" and
+# "tree_reset". 返回 and device back always go one layer up (L1 -> home, L2 -> its L1), never
+# by where a page was opened from. The result has one main button (下一关, else 重试), 重试 and
+# 回据点. A slot the result opened puts a red dot on 编队 until the prepare screen is opened.
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const Upgrades = preload("res://src/battle/upgrades.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
@@ -122,7 +133,6 @@ var notice := ""                  # last rejection reason shown on the prepare s
 var campaign                      # session stars and unlocks (K05b)
 var grow_notice := ""             # last growth result or rejection reason (K06b)
 var grow_notice_ok := true
-var grow_focus := ""              # gear or talent ID whose description the grow panel shows
 var ws_sel := {}                  # C-33 workshop: selected {id, q} cell, {} for none
 var tree_focus := ""              # talent node whose description the tree panel shows
 var last_op := {}                 # last Progression result, for tests
@@ -132,12 +142,10 @@ var formal_tavern = null          # formal tavern flow once opened (K07b)
 var dev_tavern = null             # dev test pool flow once opened (K07)
 var trial := false                # this run is a tavern trial: nothing is booked
 var trial_team := {}
-var hub := "result"               # KES-C-48: where map, prepare and grow go back to ("result" | "home")
-var tree_back := "grow"           # ... the talent tree ("grow" | "home")
-var hero_back := "home"           # ... the hero page ("grow" | "home")
 var hero_sel := ""                # KES-C-60 hero page: the hero whose gear is shown
 var hero_focus := ""              # ... the template whose effect the page describes
-var tavern_back := "map"          # ... the tavern ("map" | "home")
+var map_sel := ""                 # KES-C-79 stage the map has picked for 出战
+var team_hint := false            # KES-C-79 a result opened a slot: red dot on 编队 until the prepare screen opens
 var after_notice := ""            # overlay under the start notice once it is closed ("" | "home")
 var _result := {}
 var guide_moved := 0.0            # KES-C-45: rally point travel this run (drag guide)
@@ -337,6 +345,7 @@ func _settle() -> Dictionary:
         profile = s.body
         roster.open_slots = int(profile.team_slots)
         roster.set_team(profile.team)      # KES-C-47: a hero may have joined the new slot
+        team_hint = team_hint or new_slot() >= 0
         save()
     return receipt
 
@@ -400,22 +409,16 @@ func press(p: Vector2, id: int) -> String:
             return "blocked"
         "result":
             var buttons := result_buttons()
-            if buttons.has("next") and buttons.next.has_point(p):
-                next_stage()
-                return "next"
+            if buttons.main.has_point(p):
+                if buttons.main_kind == "next":
+                    next_stage()
+                    return "next"
+                retry()
+                return "retry"
             if buttons.retry.has_point(p):
                 retry()
                 return "retry"
-            if buttons.map.has_point(p):
-                open_map()
-                return "map"
-            if rect(ui.layout.result_team).has_point(p):
-                open_prepare()
-                return "team"
-            if layout("result_grow").has_point(p):
-                open_grow()
-                return "grow"
-            if layout("result_home").has_point(p):
+            if buttons.home.has_point(p):
                 open_home()
                 return "home"
             return "blocked"
@@ -428,34 +431,35 @@ func press(p: Vector2, id: int) -> String:
             return _press_home(p)
         "settings":
             return _press_settings(p)
+        "level":
+            return _press_level(p)
+        "codex":
+            if layout("page_back").has_point(p):
+                overlay = "home"
+                return "back"
+            return "blocked"
         "tavern":
             var what: String = tavern.press(p)
             if what == "close":
-                overlay = tavern_back
+                overlay = "home"
             elif what == "trial" and tavern == dev_tavern:
                 start_trial()
             return "tavern:" + what
         "map":
-            if layout("map_back").has_point(p):
-                overlay = hub
+            if layout("page_back").has_point(p):
+                overlay = "home"
                 return "back"
-            if layout("map_tavern").has_point(p):
-                open_tavern()
-                return "tavern"
-            if dev_tavern_available() and layout("map_dev_tavern").has_point(p):
-                open_dev_tavern()
-                return "dev_tavern"
+            if layout("map_go").has_point(p):
+                return map_go()
             for n in map_model():
                 if n.rect.has_point(p):
                     if not n.unlocked:
                         return "locked"
-                    new_run(n.id)
-                    return "stage:" + n.id
+                    map_sel = n.id
+                    return "pick:" + n.id
             return "blocked"
         "prepare":
             return _press_prepare(p)
-        "grow":
-            return _press_grow(p)
         "hero":
             return _press_hero(p)
         "levelup":
@@ -470,6 +474,14 @@ func press(p: Vector2, id: int) -> String:
             return _press_workshop(p)
         "tree":
             return _press_tree(p)
+        "tree_reset":
+            if rect(ui.layout.confirm_buttons.yes).has_point(p):
+                overlay = "tree"
+                return tree_reset()
+            if rect(ui.layout.confirm_buttons.no).has_point(p):
+                overlay = "tree"
+                return "cancel"
+            return "blocked"
         "choice":
             for key in ui.layout.choice_cards:
                 if rect(ui.layout.choice_cards[key]).has_point(p) and sim.choose(key):
@@ -535,7 +547,8 @@ func focus_lost():
     if overlay == "":
         pause()
 
-# Device back goes up one layer only; on a result it goes home (docs/05).
+# Device back goes up one layer only; on a result it goes home (docs/05). KES-C-79: an L1
+# page goes home, the workshop to the hero page, a popup closes.
 func back() -> String:
     match overlay:
         "":
@@ -544,23 +557,17 @@ func back() -> String:
         "result":
             open_home()
             return "home"
-        "prepare", "map", "grow":
-            overlay = hub
-            return "back"
-        "settings":
+        "prepare", "map", "hero", "tree", "codex", "settings", "level":
             overlay = "home"
             return "back"
         "workshop":
             return close_workshop()
-        "tree":
-            overlay = tree_back
-            return "back"
-        "hero":
-            overlay = hero_back
-            return "back"
+        "tree_reset":
+            overlay = "tree"
+            return "cancel"
         "tavern":
             if tavern.back() == "close":
-                overlay = tavern_back
+                overlay = "home"
             return "back"
         "notice":
             close_notice()
@@ -634,27 +641,31 @@ func next_stage() -> bool:
     new_run(id)
     return true
 
-# Campaign map (stage select), opened from the result panel or the home screen.
+# Campaign map (stage select), opened from home (KES-C-79: the chapter card); it starts on
+# home's 出战 stage.
 func open_map() -> bool:
-    if not _open_from_hub():
+    if overlay != "home":
         return false
     overlay = "map"
+    map_sel = home_stage()
     input.clear()
     return true
 
-# KES-C-48: map, prepare and grow open from a result or from home and remember which.
-func _open_from_hub() -> bool:
-    if overlay not in ["result", "home"]:
-        return false
-    hub = overlay
-    return true
+# 出战 on the map: the picked stage.
+func map_go() -> String:
+    if not campaign.unlocked(map_sel):
+        return "locked"
+    new_run(map_sel)
+    return "stage:" + map_sel
 
-# Result panel buttons: "重试" + "选关", or "重试" + "选关" + "下一关" after a victory with a
-# later stage.
+# KES-C-79 result buttons: one main button ("next": 下一关 after a victory with a later stage,
+# else "retry": 重试) and the smaller ones under it, 重试 (only when 下一关 is the main one)
+# and 回据点. "retry" and "next" name the rect that does it whichever size it has.
 func result_buttons() -> Dictionary:
+    var S: Dictionary = ui.layout.result_sub
     if next_stage_id() != "":
-        return {"retry": layout("result_retry_pair"), "map": layout("result_map_pair"), "next": layout("result_next")}
-    return {"retry": layout("result_retry"), "map": layout("result_map")}
+        return {"main": layout("result_main"), "main_kind": "next", "next": layout("result_main"), "retry": rect(S.left), "home": rect(S.right)}
+    return {"main": layout("result_main"), "main_kind": "retry", "retry": layout("result_main"), "home": rect(S.mid)}
 
 # "1-2 突破盾墙": chapter 1, stage index from battle.json order.
 func stage_label(id := "") -> String:
@@ -673,22 +684,38 @@ func star_labels() -> Dictionary:
         "time": text("star_time") % roundi(sim.star_time())}
 
 # One node per stage_order entry: best stars this session, unlocked, cleared, button rect.
+# KES-C-79: picked (the stage 出战 starts), boss stage, and for a locked one the stage that
+# opens it ("通关 1-4").
 func map_model() -> Array:
     var out: Array = []
-    for id in ui.stage_order:
+    var order: Array = ui.stage_order
+    for i in range(order.size()):
+        var id := str(order[i])
+        var lock := "" if campaign.unlocked(id) or i == 0 else text("stage_need") % stage_code(str(order[i - 1]))
         out.append({"id": id, "label": stage_label(id), "stars": campaign.stars_of(id),
             "count": Campaign.count(campaign.stars_of(id)), "unlocked": campaign.unlocked(id),
-            "cleared": campaign.cleared(id), "current": id == stage_id, "rect": rect(ui.layout.map_nodes[id])})
+            "cleared": campaign.cleared(id), "current": id == map_sel, "boss": is_boss_stage(id), "lock_text": lock,
+            "rect": rect(ui.layout.map_nodes[id])})
     return out
+
+func is_boss_stage(id: String) -> bool:
+    for st in data.battle.stages:
+        if st.id == id:
+            return st.get("goal", {}).has("boss")
+    return false
+
+# KES-C-79 map: the chapter tab and 出战 with the picked stage.
+func map_page() -> Dictionary:
+    return {"chapter": text("map_chapter") % text("map_title"), "nodes": map_model(),
+        "go": text("go_stage") % stage_code(map_sel), "can_go": campaign.unlocked(map_sel)}
 
 # ---- formal tavern (K07b) ----
 
-# Opens the formal tavern from the map or home on the live profile (tickets booked since the
-# last visit included); closing it goes back there.
+# Opens the formal tavern from home (KES-C-79: its tab) on the live profile (tickets booked
+# since the last visit included); closing it goes home.
 func open_tavern() -> bool:
-    if overlay not in ["map", "home"]:
+    if overlay != "home":
         return false
-    tavern_back = overlay
     if formal_tavern == null:
         formal_tavern = TavernFlow.new(data, Content.read("tavern"), {}, profile, _tavern_commit)
     else:
@@ -719,16 +746,16 @@ func tickets() -> int:
 func dev_tavern_available() -> bool:
     return dev_tavern_path != "" and ResourceLoader.exists(dev_tavern_path)
 
-# Opens the dev test pool from the map; the test profile lives next to the formal one under
-# the same save folder, in its own file ("" keeps it in memory as well).
+# Opens the dev test pool from the settings popup (KES-C-79: development builds only); the
+# test profile lives next to the formal one under the same save folder, in its own file (""
+# keeps it in memory as well). Closing it goes home.
 func open_dev_tavern() -> bool:
-    if overlay != "map" or not dev_tavern_available():
+    if overlay != "settings" or not dev_tavern_available():
         return false
     if dev_tavern == null:
         dev_tavern = load(dev_tavern_path).new(data, store.dir, Content.read("tavern"), store.cfg)
     else:
         dev_tavern.state = "main"
-    tavern_back = "map"
     tavern = dev_tavern
     overlay = "tavern"
     input.clear()
@@ -750,11 +777,7 @@ func quit():
     overlay = ""
     _open_result()
 
-# Map footer: the profile's level, XP, coins and scrap.
-func wallet_line() -> String:
-    return text("map_wallet") % [Progression.level(profile), xp_total(), coins(), scrap()]
-
-# Map corner: the build's version (project.godot application/config/version).
+# Settings corner: the build's version (project.godot application/config/version).
 func version_line() -> String:
     return text("map_version") % str(ProjectSettings.get_setting("application/config/version", ""))
 
@@ -768,7 +791,7 @@ func close_notice():
     overlay = after_notice
     after_notice = ""
 
-# ---- home (KES-C-48) ----
+# ---- home (KES-C-48; KES-C-79 据点 with the tab bar) ----
 
 # Opens home from a result, a menu or the start of the game. A battle under way is never left
 # this way (false); the start notice stays on top and home comes up once it is closed.
@@ -779,7 +802,6 @@ func open_home() -> bool:
     if overlay in ["", "pause", "confirm", "choice", "levelup"] and sim.outcome == "" and sim.tick_count > 0:
         return false
     overlay = "home"
-    hub = "home"
     confirm_action = ""
     input.clear()
     return true
@@ -796,34 +818,60 @@ func home_go() -> String:
     new_run(home_stage())
     return "go"
 
+# Home taps: the level badge (popup), 设置, the chapter card (选关), 编队, a hero card (its hero
+# page; an empty open slot: 编队; a locked one only says so), 出战 and the five tabs.
 func _press_home(p: Vector2) -> String:
     var L: Dictionary = ui.layout
     if layout("home_go").has_point(p):
         return home_go()
-    if layout("home_map").has_point(p):
-        open_map()
-        return "map"
-    if layout("home_team").has_point(p) or L.home_heroes.values().any(func(r): return rect(r).has_point(p)):
-        open_prepare()
-        return "team"
-    for key in L.home_gear:
-        if rect(L.home_gear[key]).has_point(p):
-            var id = TeamRules.slots(roster.team)[SLOT_KEYS.find(key)]
-            return open_hero(str(id)) if id != null else "blocked"
-    if layout("home_grow").has_point(p):
-        open_grow()
-        return "grow"
-    if layout("home_talent").has_point(p):
-        return open_tree()
-    if layout("home_tavern").has_point(p):
-        open_tavern()
-        return "tavern"
+    if layout("home_level").has_point(p):
+        return open_level()
     if layout("home_settings").has_point(p):
         overlay = "settings"
         return "settings"
+    if layout("home_chapter").has_point(p):
+        open_map()
+        return "map"
+    if layout("home_team").has_point(p):
+        open_prepare()
+        return "team"
+    var ids := TeamRules.slots(roster.team)
+    for key in L.home_heroes:
+        if rect(L.home_heroes[key]).has_point(p):
+            var i := SLOT_KEYS.find(key)
+            if not roster.slot_open(i):
+                return "locked"
+            if ids[i] == null:
+                open_prepare()
+                return "team"
+            return open_hero(str(ids[i]))
+    for key in L.home_tabs:
+        if rect(L.home_tabs[key]).has_point(p):
+            return open_tab(str(key))
     return "blocked"
 
-# 设置: the pause panel's switches (finger lift, sound, effects), saved the same way.
+# One of the five tabs: 英雄 (the lead's hero page), 天赋, 据点 (already here), 酒馆, 图鉴.
+func open_tab(key: String) -> String:
+    match key:
+        "hero":
+            return open_hero(str(roster.team.lead))
+        "talent":
+            return open_tree()
+        "tavern":
+            return "tavern" if open_tavern() else "blocked"
+        "codex":
+            return open_codex()
+    return "home"
+
+# 图鉴 (KES-C-71 fills it): an L1 page with the shared header.
+func open_codex() -> String:
+    if overlay != "home":
+        return "blocked"
+    overlay = "codex"
+    return "codex"
+
+# 设置 popup: the pause panel's switches (finger lift, sound, effects), saved the same way;
+# development builds add the dev test pool; 关闭.
 func _press_settings(p: Vector2) -> String:
     var b: Dictionary = ui.layout.settings_buttons
     if rect(b.lift).has_point(p):
@@ -835,14 +883,23 @@ func _press_settings(p: Vector2) -> String:
     if rect(b.fx).has_point(p):
         set_low_fx(not low_fx)
         return "fx"
+    if dev_tavern_available() and rect(b.dev).has_point(p):
+        open_dev_tavern()
+        return "dev_tavern"
     if rect(b.back).has_point(p):
         overlay = "home"
         return "back"
     return "blocked"
 
-# Home screen: the team in battle order (left aid, lead, right aid) with tap rects, each
-# fielded hero's three gear slots under its card (KES-C-60), level, coins, tickets and the
-# 出战 stage.
+# Red dots (docs/05 "红点只表示现在有事可做"): 天赋 while talent points are free; 编队 after a
+# result opened a slot, until the prepare screen is opened.
+func dots() -> Dictionary:
+    return {"talent": Progression.points_free(profile, data) > 0, "team": team_hint}
+
+# Home: the level badge (level, XP toward the next), coins / tickets / scrap, the chapter card
+# with 出战's stage and its best stars, the team in battle order (left aid, lead, right aid)
+# with portrait, name, stars and its three slots (KES-C-60; icon and quality per slot), 出战,
+# the tabs with their red dots.
 func home_model() -> Dictionary:
     var L: Dictionary = ui.layout
     var ids := TeamRules.slots(roster.team)
@@ -851,31 +908,70 @@ func home_model() -> Dictionary:
         var id = ids[i]
         var key: String = SLOT_KEYS[i]
         var h := {"key": key, "label": text("slot_" + key), "hero": "", "name": text("slot_empty"), "tier": "",
-            "skill": "", "loan": false, "rect": rect(L.home_heroes[key]),
-            "locked": not roster.slot_open(i), "lock_text": slot_lock_text(i)}    # KES-C-47
+            "skill": "", "loan": false, "lead": i == 0, "rect": rect(L.home_heroes[key]), "star": 0, "slots": [],
+            "locked": not roster.slot_open(i), "lock_text": slot_lock_text(i), "lock_code": stage_code(TeamRules.unlock_stage(data, i)) if not roster.slot_open(i) else ""}
         if id != null:
             h.merge({"hero": id, "name": hero_names[id], "tier": str(heroes_info[id].tier),
                 "skill": str(_skill_entry(id, "lead" if i == 0 else "assist").get("name", "")),
-                "loan": roster.status(id) not in ["owned", ""]}, true)
+                "loan": roster.status(id) not in ["owned", ""], "star": Progression.hero_star(profile, str(id), data),
+                "slots": hero_slots(str(id))}, true)
         team.append(h)
-    var gear: Array = []
-    for h in team:
-        gear.append({"key": h.key, "hero": h.hero, "rect": rect(L.home_gear[h.key]), "locked": h.locked,
-            "slots": hero_slots(h.hero) if h.hero != "" else []})
     var go := home_stage()
-    return {"level": Progression.level(profile), "coins": coins(), "tickets": tickets(), "team": team, "gear": gear,
-        "go": go, "go_label": stage_label(go), "version": version_line()}
+    var lv := Progression.level(profile)
+    var tabs: Array = []
+    var d := dots()
+    for k in ui.tabs:
+        tabs.append({"key": k, "label": text("tab_" + k), "icon": str(ui.tab_icons[k]), "rect": rect(L.home_tabs[k]),
+            "current": k == "home", "dot": bool(d.get(k, false))})
+    return {"level": lv, "level_text": text("home_level") % lv, "xp": xp_total(), "xp_need": int(data.progression.xp_per_level),
+        "coins": coins(), "tickets": tickets(), "scrap": scrap(), "team": team, "team_dot": bool(d.team),
+        "chapter": text("home_chapter") % text("map_title"), "map": text("home_map"),
+        "go": go, "go_label": stage_label(go), "go_stars": campaign.stars_of(go), "star_max": Progression.max_star(data), "tabs": tabs}
+
+# ---- expedition level popup (KES-C-79: from home's level badge; was on the growth screen) ----
+
+func open_level() -> String:
+    if overlay != "home":
+        return "blocked"
+    overlay = "level"
+    grow_notice = ""
+    grow_notice_ok = true
+    return "level"
+
+func _press_level(p: Vector2) -> String:
+    if layout("level_up").has_point(p):
+        return grow_level_up()
+    if layout("level_close").has_point(p):
+        overlay = "home"
+        return "back"
+    return "blocked"
+
+# Level, XP toward the next level, what the level gives the team, the price (XP and coins)
+# for the 升级 button, the last result or rejection.
+func level_model() -> Dictionary:
+    var p: Dictionary = data.progression
+    var lv := Progression.level(profile)
+    var maxed := lv >= int(p.max_level)
+    return {"title": text("level_title") % lv, "xp": xp_total(), "xp_need": int(p.xp_per_level),
+        "xp_text": text("level_xp") % [xp_total(), int(p.xp_per_level)],
+        "effect": text("level_effect") % [Progression.level_damage(data, lv), Progression.level_hp(data, lv)],
+        "maxed": maxed, "price_xp": int(p.xp_per_level), "price_coins": Progression.level_coins(profile, data),
+        "can": not maxed and xp_total() >= int(p.xp_per_level) and coins() >= Progression.level_coins(profile, data),
+        "notice": grow_notice, "notice_ok": grow_notice_ok}
+
 
 # ---- prepare screen (K04): pick lead and two aids from the selectable heroes ----
 
 func open_prepare():
-    if not _open_from_hub():
+    if overlay != "home":
         return
     overlay = "prepare"
     draft = roster.team.duplicate(true)
     notice = ""
-    # KES-C-47: right after a slot opened, that slot is picked so the next hero tap fills it.
-    pick_slot = new_slot()
+    # KES-C-47: right after a slot opened, that slot is picked so the next hero tap fills it
+    # (KES-C-79: the first visit after the result; the red dot on 编队 goes with it).
+    pick_slot = new_slot() if team_hint else -1
+    team_hint = false
 
 func selectable() -> Array:
     return data.team.selectable
@@ -891,8 +987,8 @@ func _press_prepare(p: Vector2) -> String:
             return tap_hero(str(selectable()[i]))
     if rect(L.prepare_start).has_point(p):
         return start_team()
-    if rect(L.prepare_back).has_point(p):
-        overlay = hub
+    if layout("page_back").has_point(p):
+        overlay = "home"
         return "back"
     return "blocked"
 
@@ -940,8 +1036,8 @@ func tap_hero(id: String) -> String:
     pick_slot = -1
     return "hero:" + id
 
-# Fields the draft if the roster accepts it; otherwise shows why and changes nothing. From a
-# result it replays that stage, from home it starts home's 出战 stage.
+# Fields the draft if the roster accepts it; otherwise shows why and changes nothing, then
+# starts home's 出战 stage.
 func start_team() -> String:
     var r: Dictionary = roster.set_team(draft)
     if not r.ok:
@@ -949,7 +1045,7 @@ func start_team() -> String:
         return "rejected"
     profile = Profile.with_team(profile, roster.team)
     save()
-    new_run(home_stage() if hub == "home" else "")
+    new_run(home_stage())
     return "start"
 
 # KES-C-47: "通关 1-2 解锁" for a locked slot ("" for an open one).
@@ -1053,14 +1149,17 @@ func hud() -> Dictionary:
     var left := maxf(0.0, float(sim.limit_ticks - sim.tick_count) / sim.hz)
     var secs := int(ceil(left - 0.0001))
     var wave_label: String = text("wave") % [maxi(1, started), sim.waves.size()]
+    var wave_icon := "icon_wave"
     if not sim.field.is_empty():
         # KES-C-30 field stages: progress is kills toward the goal, or the boss's HP.
         if sim.goal_cfg.has("boss"):
             wave_label = text("goal_boss") % boss_percent()
+            wave_icon = ""
         else:
             wave_label = text("goal_kills") % [sim.kills, int(sim.goal_cfg.kills)]
+            wave_icon = "icon_skull"
     return {
-        "waves": waves, "wave_label": wave_label,
+        "waves": waves, "wave_label": wave_label, "wave_icon": wave_icon,
         "hp": sim.team_hp, "max_hp": sim.max_hp, "shield": sim.shield,
         "time_left": left, "timer": "%d:%02d" % [floori(secs / 60.0), secs % 60],
         "next_wave": overlay == "" and sim.can_call_next_wave(),
@@ -1189,7 +1288,41 @@ func _build_result() -> Dictionary:
         "drops_line": text("drops") % "、".join(drop_parts) if not drop_parts.is_empty() else "",
         "slot_line": slot_line(),
         "star_row": star_rows(),
+        "boss": not sim.field.is_empty() and sim.goal_cfg.has("boss"),
+        "cells": result_cells(first, int(receipt.get("coins", r.gold)), int(receipt.get("xp", r.xp)), int(receipt.get("tickets", 0)),
+            receipt.get("drops", []), int(receipt.get("scrap", 0))),
     }
+
+# KES-C-79 result rewards as a row of cells (icon + number or name): the first clear item
+# (tag 首通), coins, XP, tickets, then the drops with one cell per template and quality
+# (border in its quality colour, n copies, tag 新 for a first copy) and scrap from old receipts.
+# At most result_cells per_row × rows cells.
+func result_cells(first: String, gold: int, xp: int, tix: int, drops: Array, scrap_gain: int) -> Array:
+    var cells: Array = []
+    var table := Progression.gear_table(data)
+    if table.has(first):
+        cells.append({"icon": str(ui.slot_icons.get(str(table[first].slot), "icon_chest")), "text": str(table[first].name), "q": -1,
+            "tag": text("first_tag"), "gear": true})
+    cells.append({"icon": "icon_gold", "text": text("plus") % gold, "q": -1, "tag": "", "gear": false})
+    if xp > 0:
+        cells.append({"icon": "icon_xp", "text": text("plus") % xp, "q": -1, "tag": "", "gear": false})
+    if tix > 0:
+        cells.append({"icon": "icon_ticket", "text": text("plus") % tix, "q": -1, "tag": "", "gear": false})
+    var by := {}
+    for d in drops:
+        var key := "%s|%d" % [d.gear, int(d.get("q", -1))]
+        if not by.has(key):
+            var g: Dictionary = table.get(str(d.gear), {"slot": "", "name": str(d.gear)})
+            by[key] = {"icon": str(ui.slot_icons.get(str(g.slot), "icon_chest")), "text": str(g.name), "q": int(d.get("q", -1)),
+                "n": 0, "tag": "", "gear": true}
+            cells.append(by[key])
+        by[key].n += 1
+        if d.new:
+            by[key].tag = text("levelup_new")
+    if scrap_gain > 0:
+        cells.append({"icon": "icon_scrap", "text": text("plus") % scrap_gain, "q": -1, "tag": "", "gear": false})
+    var cap: int = int(ui.layout.result_cells.per_row) * int(ui.layout.result_cells.rows)
+    return cells.slice(0, cap)
 
 # KES-C-61: the star bonus each fielded hero fought with, in slot order: {hero, name, star,
 # damage, hp} (whole percents). Empty outside a battle.
@@ -1232,49 +1365,7 @@ func levelup_model() -> Dictionary:
     return {"title": text("levelup_title") % int(sim.up.get("level", 1)), "cards": cards, "owned": owned,
         "owned_line": text("levelup_owned") % "、".join(parts) if not parts.is_empty() else ""}
 
-# ---- growth screen (K06b): level, forge, three gear slots, talents ----
-
-func open_grow():
-    if not _open_from_hub():
-        return
-    overlay = "grow"
-    grow_notice = ""
-    grow_notice_ok = true
-    grow_focus = ""
-
-func _press_grow(p: Vector2) -> String:
-    var L: Dictionary = ui.layout
-    for key in L.grow_heroes:
-        if rect(L.grow_heroes[key]).has_point(p):
-            var id = TeamRules.slots(roster.team)[SLOT_KEYS.find(key)]
-            return open_hero(str(id)) if id != null else "empty"
-    var ids := Progression.gear_ids(data)
-    for i in range(mini(ids.size(), L.grow_gear.size())):
-        if rect(L.grow_gear[i]).has_point(p):
-            return grow_gear(str(ids[i]))
-    var brs := Progression.branches(data)
-    for i in range(mini(brs.size(), L.grow_branches.size())):
-        if rect(L.grow_branches[i]).has_point(p):
-            return open_tree(str(brs[i].id))
-    if layout("grow_level").has_point(p):
-        return grow_level_up()
-    if layout("grow_ws").has_point(p):
-        return open_workshop()
-    if layout("grow_tree").has_point(p):
-        return open_tree()
-    if layout("grow_back").has_point(p):
-        overlay = hub
-        return "back"
-    return "blocked"
-
-# A gear card (KES-C-60: wearing is on the hero page): the first tap shows what it does, a tap
-# on the card already shown forges one more copy.
-func grow_gear(id: String) -> String:
-    if grow_focus != id:
-        grow_focus = id
-        grow_notice = ""
-        return "focus"
-    return grow_craft(id)
+# ---- spends (K06b; KES-C-79: forging on the hero page, the level in its popup) ----
 
 func grow_craft(id: String) -> String:
     var r := Progression.craft(profile, new_id("req"), id, data)
@@ -1304,12 +1395,11 @@ func _apply_op(r: Dictionary, what: String, ok_text: String) -> String:
 
 # ---- talent tree (KES-C-34) ----
 
-# From the grow panel or home (KES-C-48 天赋); branch "" or a branch ID (its first dark node
-# gets the focus). Back returns to where it was opened.
+# From home (KES-C-79: the 天赋 tab); branch "" or a branch ID (its first dark node gets the
+# focus). Back returns home.
 func open_tree(branch := "") -> String:
-    if overlay not in ["grow", "home"]:
+    if overlay != "home":
         return "blocked"
-    tree_back = overlay
     overlay = "tree"
     grow_notice = ""
     grow_notice_ok = true
@@ -1327,11 +1417,13 @@ func _press_tree(p: Vector2) -> String:
     var ids := tree_ids()
     for i in range(mini(ids.size(), L.tree_nodes.size())):
         if rect(L.tree_nodes[i]).has_point(p):
-            return tree_tap(str(ids[i]))
-    if layout("tree_reset").has_point(p):
-        return tree_reset()
-    if layout("tree_back").has_point(p):
-        overlay = tree_back
+            return tree_select(str(ids[i]))
+    if layout("tree_light").has_point(p):
+        return tree_light()
+    if layout("page_side").has_point(p):
+        return ask_tree_reset()
+    if layout("page_back").has_point(p):
+        overlay = "home"
         return "back"
     return "blocked"
 
@@ -1341,6 +1433,25 @@ func tree_ids() -> Array:
     for br in Progression.branches(data):
         out.append_array(br.nodes)
     return out
+
+# KES-C-79: a tap on a node only picks it (its description and price show); 点亮 lights the
+# picked node if the rules allow it.
+func tree_select(id: String) -> String:
+    tree_focus = id
+    grow_notice = ""
+    return "focus"
+
+func tree_light() -> String:
+    if tree_focus == "":
+        return "blocked"
+    return tree_tap(tree_focus)
+
+# 重置 (red: it asks first, the "tree_reset" popup).
+func ask_tree_reset() -> String:
+    if overlay != "tree":
+        return "blocked"
+    overlay = "tree_reset"
+    return "ask_reset"
 
 # A lit node only shows its description; a dark one is lit if the rules allow it.
 func tree_tap(id: String) -> String:
@@ -1385,6 +1496,10 @@ func tree_model() -> Dictionary:
         "notice": grow_notice, "notice_ok": grow_notice_ok,
         "reset_text": text("tree_reset") % price,
         "can_reset": not Progression.talent_ranks(profile, data).is_empty() and coins() >= price,
+        # KES-C-79: 点亮 with the picked node's price; the reset popup's note.
+        "light_cost": int(table[tree_focus].cost) if table.has(tree_focus) else 0,
+        "can_light": table.has(tree_focus) and Progression.talent_block(profile, data, tree_focus).code == "" and not Progression.lit(profile, tree_focus),
+        "reset_note": text("reset_note") % [Progression.points_total(profile, data) - free, price],
     }
 
 func op_reason(r: Dictionary) -> String:
@@ -1420,81 +1535,6 @@ func team_max_hp(m: Dictionary) -> int:
         n += int(hp[id])
     return n
 
-func grow_model() -> Dictionary:
-    var p: Dictionary = data.progression
-    var lv := Progression.level(profile)
-    var table := Progression.gear_table(data)
-    var lo := Progression.loadout(profile, data)
-    var m := Progression.battle_mods(lo.gear, lo.talents, roster.team, data)
-    var level_coef := Progression.level_damage(data, lv)
-    # KES-C-60: one card per fielded hero (tap: its hero page), in battle order.
-    var heroes: Array = []
-    var ids := TeamRules.slots(roster.team)
-    for i in [1, 0, 2]:
-        var key: String = SLOT_KEYS[i]
-        var h := {"key": key, "label": text("slot_" + key), "hero": "", "name": text("slot_empty"), "line": ""}
-        if ids[i] != null:
-            var worn := Progression.hero_gear(profile, str(ids[i]), data).size()
-            h.merge({"hero": str(ids[i]), "name": hero_names[ids[i]],
-                "line": text("grow_hero_gear") % [worn, data.progression.slots.size()]}, true)
-        heroes.append(h)
-    var gear: Array = []
-    for id in Progression.gear_ids(data):
-        var g: Dictionary = table[id]
-        var owned := Progression.owns(profile, id)
-        var why := Progression.craft_block(profile, data, id)
-        var state := "craft" if why.code in ["", "scrap"] else str(why.code)
-        var action := text("grow_craft") % Progression.craft_price(data, id)
-        match state:
-            "badge":
-                action = text("grow_badge_from") % stage_code(Progression.badge_stage(data, id))
-            "locked":
-                action = text("grow_locked") % stage_label(str(p.craft_unlock_stage))
-        var bq := Progression.best_quality(profile, id)
-        var copies := Progression.total(profile, id)
-        gear.append({"id": id, "name": _gear_name(id, bq if Progression.normal_pool(data).has(id) else -1) if owned else g.name,
-            "slot": g.slot, "slot_label": text("slot_" + g.slot) + (text("ws_count") % copies if copies > 0 else ""),
-            "desc": g.desc, "q": bq, "copies": copies, "owned": owned, "state": state, "action": action,
-            "focus": grow_focus == id})
-    # KES-C-34: one card per talent branch (lit count, next dark node); tap opens the tree.
-    var branches: Array = []
-    var ttable := Progression.talent_table(data)
-    for br in Progression.branches(data):
-        var n := 0
-        var nxt := ""
-        for id in br.nodes:
-            if Progression.lit(profile, id):
-                n += 1
-            elif nxt == "":
-                nxt = id
-        branches.append({"id": br.id, "name": br.name, "lit": n, "size": br.nodes.size(),
-            "next": str(ttable[nxt].name) if nxt != "" else "", "line": text("grow_branch") % [n, br.nodes.size()],
-            "next_line": text("grow_branch_next") % ttable[nxt].name if nxt != "" else text("grow_branch_full")})
-    var focus_desc := ""
-    if table.has(grow_focus):
-        var fq := Progression.best_quality(profile, grow_focus)
-        if fq >= 0 and Progression.normal_pool(data).has(grow_focus):
-            focus_desc = "%s：%s" % [Progression.item_name(data, grow_focus, fq), fx_text(grow_focus, fq)]
-        else:
-            focus_desc = "%s：%s" % [table[grow_focus].name, table[grow_focus].desc]
-    var maxed := lv >= int(p.max_level)
-    return {
-        "info": text("grow_info") % [lv, xp_total(), int(p.xp_per_level), coins(), scrap()],
-        "stats": text("grow_stats") % [team_max_hp(m), roundi(float(m.normal_add) * 100),
-            roundi(float(m.skill_add) * 100), roundi(float(m.speed_add) * 100), roundi(float(data.follow.radius) + float(m.radius_add) + float(m.heroes.get(str(roster.team.lead), {}).get("radius_add", 0.0))), level_coef,
-            Progression.level_hp(data, lv)],
-        "mods": m, "level": lv, "level_text": text("grow_level_max") if maxed else text("grow_level_up") % int(p.xp_per_level),
-        # KES-C-39: the level's coin price on a second line ("" when free or maxed).
-        "level_coins_text": "" if maxed or Progression.level_coins(profile, data) <= 0 else text("grow_level_coins") % Progression.level_coins(profile, data),
-        "can_level": not maxed and xp_total() >= int(p.xp_per_level) and coins() >= Progression.level_coins(profile, data),
-        "heroes": heroes, "gear": gear, "branches": branches, "detail": focus_desc,
-        "notice": grow_notice, "notice_ok": grow_notice_ok,
-        "points": Progression.points_free(profile, data),
-        "tree_text": text("grow_tree") % Progression.points_free(profile, data),
-        # KES-C-52: the 天赋树 button on two lines (name, free points) so neither runs over its rim.
-        "tree_lines": [text("grow_tree_title"), text("grow_tree_points") % Progression.points_free(profile, data)],
-    }
-
 # ---- hero page (KES-C-60): each hero's own three slots ----
 
 # Heroes the page has tabs for: team.json selectable, those the profile can field (owned or
@@ -1502,12 +1542,11 @@ func grow_model() -> Dictionary:
 func hero_ids() -> Array:
     return selectable().filter(func(id): return roster.can_field(str(id))).map(func(id): return str(id))
 
-# From home (a hero's gear) or the growth screen (a hero card); hero "" or one without a tab
-# opens on the lead. Back returns to where it was opened.
+# From home (KES-C-79: a hero card or the 英雄 tab); hero "" or one without a tab opens on the
+# lead. Back returns home.
 func open_hero(hero := "") -> String:
-    if overlay not in ["grow", "home"]:
+    if overlay != "home":
         return "blocked"
-    hero_back = overlay
     overlay = "hero"
     hero_sel = hero if hero_ids().has(hero) else str(roster.team.lead)
     hero_focus = ""
@@ -1515,6 +1554,8 @@ func open_hero(hero := "") -> String:
     grow_notice_ok = true
     return "hero"
 
+# KES-C-79: a tab picks the hero, a slot or a bag cell picks the item (the detail area shows it
+# with its one action), the detail button does that action, 工坊 opens the workshop (L2).
 func _press_hero(p: Vector2) -> String:
     var L: Dictionary = ui.layout
     var ids := hero_ids()
@@ -1523,16 +1564,56 @@ func _press_hero(p: Vector2) -> String:
             return hero_tab(ids[i])
     for slot in L.hero_slots:
         if rect(L.hero_slots[slot]).has_point(p):
-            return hero_unequip(slot)
+            return hero_slot_pick(slot)
     var gear := Progression.gear_ids(data)
-    for i in range(mini(gear.size(), L.hero_gear.size())):
-        if rect(L.hero_gear[i]).has_point(p):
-            return hero_gear_tap(str(gear[i]))
+    for i in range(mini(gear.size(), L.hero_bag.size())):
+        if rect(L.hero_bag[i]).has_point(p):
+            return hero_pick(str(gear[i]))
+    if hero_focus != "" and layout("hero_act").has_point(p):
+        return hero_act()
+    if layout("hero_ws").has_point(p):
+        return open_workshop()
     if layout("hero_auto").has_point(p):
         return hero_auto()
-    if layout("hero_back").has_point(p):
-        overlay = hero_back
+    if layout("page_back").has_point(p):
+        overlay = "home"
         return "back"
+    return "blocked"
+
+# Picks a template (bag cell) for the detail area.
+func hero_pick(id: String) -> String:
+    hero_focus = id
+    grow_notice = ""
+    return "focus"
+
+# Picks what the hero wears in a slot ("empty" when nothing).
+func hero_slot_pick(slot: String) -> String:
+    var it := Progression.slot_item(profile, hero_sel, slot, data)
+    if it.is_empty():
+        grow_notice = text("grow_slot_empty") % text("slot_" + slot)
+        grow_notice_ok = false
+        return "empty"
+    return hero_pick(str(it.id))
+
+# The detail area's one action for the picked template: "unequip" (the hero wears it), "equip"
+# (a copy it can put on: free, else worn by another hero), "craft" (none to put on and it can be
+# forged; short of scrap it is still offered and says why), or "" (a badge before its first clear).
+func hero_action(id: String) -> String:
+    var table := Progression.gear_table(data)
+    if not table.has(id):
+        return ""
+    if Progression.slot_item(profile, hero_sel, str(table[id].slot), data).get("id", "") == id:
+        return "unequip"
+    if Progression.pick_quality(profile, hero_sel, id, data) >= 0:
+        return "equip"
+    return "craft" if Progression.craft_block(profile, data, id).code in ["", "scrap"] else ""
+
+func hero_act() -> String:
+    match hero_action(hero_focus):
+        "unequip", "equip":
+            return hero_gear_tap(hero_focus)
+        "craft":
+            return grow_craft(hero_focus)
     return "blocked"
 
 func hero_tab(id: String) -> String:
@@ -1603,7 +1684,7 @@ func hero_model() -> Dictionary:
         var star := Progression.hero_star(profile, id, data)
         tabs.append({"hero": id, "name": hero_names[id], "selected": id == hero_sel, "loan": roster.status(id) != "owned",
             "role": text("slot_" + SLOT_KEYS[i]) if i >= 0 else "", "worn": Progression.hero_gear(profile, id, data).size(),
-            "star": star, "star_text": text("hero_star") % star})
+            "star": star, "star_text": text("hero_star") % star, "lead": i == 0})
     var cards: Array = []
     for id in Progression.gear_ids(data):
         var g: Dictionary = table[id]
@@ -1638,12 +1719,20 @@ func hero_model() -> Dictionary:
         if state not in ["mine", "free"]:
             counts = []
         var line := " ".join([head] + counts.map(func(c): return c.text))
+        # KES-C-79 bag cell: the slot's icon, the template's name, a badge not yet won locked with
+        # the stage that gives it.
+        var why := str(Progression.craft_block(profile, data, id).code)
+        var locked: bool = state == "none" and why in ["badge", "locked"]
+        var from := Progression.badge_stage(data, id) if why == "badge" else str(data.progression.craft_unlock_stage)
         cards.append({"id": id, "slot": g.slot, "slot_label": text("slot_" + g.slot), "q": q if normal and q >= 0 else -1,
             "name": _gear_name(id, q if normal else -1) if q >= 0 else str(g.name), "state": state, "line": line,
-            "head": head, "counts": counts, "focus": hero_focus == id})
+            "head": head, "counts": counts, "focus": hero_focus == id, "icon": str(ui.slot_icons.get(str(g.slot), "icon_chest")),
+            "base": str(g.name), "mine": mine, "locked": locked, "lock_code": stage_code(from) if locked else ""})
     var st := hero_stats(hero_sel)
     var hm: Dictionary = st.mods
     var detail := ""
+    var act := {"kind": "", "text": "", "price": 0, "can": false}
+    var detail_q := -1
     if table.has(hero_focus):
         var fq := Progression.pick_quality(profile, hero_sel, hero_focus, data)
         var on := Progression.slot_item(profile, hero_sel, str(table[hero_focus].slot), data)
@@ -1651,16 +1740,40 @@ func hero_model() -> Dictionary:
             fq = int(on.q)
         if fq >= 0 and Progression.normal_pool(data).has(hero_focus):
             detail = "%s：%s" % [Progression.item_name(data, hero_focus, fq), fx_text(hero_focus, fq)]
+            detail_q = fq
         else:
             detail = "%s：%s" % [table[hero_focus].name, table[hero_focus].desc]
+        # KES-C-79: the detail area's one action (穿上 / 卸下 / 锻造 with its scrap price).
+        var k := hero_action(hero_focus)
+        act = {"kind": k, "text": text(k) if k != "" else "", "price": Progression.craft_price(data, hero_focus) if k == "craft" else 0,
+            "can": k in ["equip", "unequip"] or (k == "craft" and Progression.craft_block(profile, data, hero_focus).code == "")}
     # KES-C-62: the shown hero's star and the damage / max HP it adds (Progression.star_bonus,
     # the same numbers as the formation cards and the result screen; loaned heroes fight at 1).
     var sb := Progression.star_bonus(data, Progression.hero_star(profile, hero_sel, data))
     var stats_lines: Array = [text("hero_stats") % [int(st.hp), roundi(float(hm.normal_add) * 100), roundi(float(hm.skill_add) * 100)],
         text("hero_stats_2") % [float(hm.cd_mult), roundi(float(hm.speed_add) * 100)]]
+    # KES-C-79 overview: rarity, the skill it fights with, shards toward the next star, the five
+    # numbers as icon chips.
+    var ti := team.find(hero_sel)
+    var owned: Dictionary = profile.heroes.owned.get(hero_sel, {})
+    var costs: Array = tavern_cfg().get("rank_up_cost", [])
+    var shard := text("shard_full")
+    if sb.star < Progression.max_star(data) and sb.star - 1 < costs.size():
+        shard = "%d/%d" % [int(owned.get("shards", 0)), int(costs[sb.star - 1])]
+    var chips: Array = [{"icon": "icon_heart", "text": str(int(st.hp))},
+        {"icon": "icon_attack", "text": text("pct") % roundi(float(hm.normal_add) * 100)},
+        {"icon": "icon_bolt", "text": text("pct") % roundi(float(hm.skill_add) * 100)},
+        {"icon": "icon_cooldown", "text": text("mult") % float(hm.cd_mult)},
+        {"icon": "icon_speed", "text": text("pct") % roundi(float(hm.speed_add) * 100)}]
     return {"hero": hero_sel, "name": hero_names.get(hero_sel, hero_sel), "tabs": tabs, "slots": hero_slots(hero_sel),
+        "tier": str(heroes_info.get(hero_sel, {}).get("tier", "")), "lead": ti == 0,
+        "skill": str(_skill_entry(hero_sel, "assist" if ti > 0 else "lead").get("name", "")),
+        "shard": shard, "chips": chips, "act": act, "detail_q": detail_q,
+        "coins": coins(), "scrap": scrap(),
         "star": sb.star, "star_damage": sb.damage, "star_hp": sb.hp,
         "star_line": text("hero_star_line") % [text("hero_star") % sb.star, text("star_damage") % sb.damage, text("star_hp_bonus") % sb.hp],
+        # KES-C-79: the same line after the star icon ("5 · 星级加成 ...").
+        "star_text": text("hero_star_line") % ["%d" % sb.star, text("star_damage") % sb.damage, text("star_hp_bonus") % sb.hp],
         "cards": cards, "detail": detail, "notice": grow_notice, "notice_ok": grow_notice_ok,
         "stats": " · ".join(stats_lines), "stats_lines": stats_lines}
 
@@ -1691,8 +1804,16 @@ func _fx_part(k: String, v) -> String:
         return t % float(v)
     return t % roundi(float(v))
 
+# tavern.json (star costs for the hero page's shards), read once.
+var _tavern_cfg := {}
+func tavern_cfg() -> Dictionary:
+    if _tavern_cfg.is_empty():
+        _tavern_cfg = Content.read("tavern")
+    return _tavern_cfg
+
+# The workshop is the hero page's L2 (KES-C-79); back returns there.
 func open_workshop() -> String:
-    if overlay != "grow":
+    if overlay != "hero":
         return "blocked"
     overlay = "workshop"
     grow_notice = ""
@@ -1722,12 +1843,12 @@ func _press_workshop(p: Vector2) -> String:
         return ws_merge()
     if layout("ws_dismantle").has_point(p):
         return ws_dismantle()
-    if layout("ws_back").has_point(p):
+    if layout("page_back").has_point(p):
         return close_workshop()
     return "blocked"
 
 func close_workshop() -> String:
-    overlay = "grow"
+    overlay = "hero"
     grow_notice = ""
     grow_notice_ok = true
     return "back"
@@ -1778,6 +1899,7 @@ func workshop_model() -> Dictionary:
     var can_merge := false
     var can_dismantle := false
     var merge_text := text("ws_merge")
+    var merge_fee := 0
     if not ws_sel.is_empty():
         var id := str(ws_sel.id)
         var q := int(ws_sel.q)
@@ -1785,11 +1907,12 @@ func workshop_model() -> Dictionary:
         if q < Progression.max_quality(data):
             detail += "\n" + text("ws_next") % [int(p.merge_count), Progression.item_name(data, id, q + 1), fx_text(id, q + 1)]
             merge_text = text("ws_merge_cost") % Progression.merge_fee(data, q)
+            merge_fee = Progression.merge_fee(data, q)
         else:
             detail += "\n" + text("ws_top")
         can_merge = Progression.merge_block(profile, data, id, q).code == ""
         can_dismantle = Progression.dismantle_block(profile, data, id, q).code == ""
     return {"info": text("ws_info") % scrap(), "cells": cells, "detail": detail, "can_merge": can_merge,
-        "can_dismantle": can_dismantle, "merge_text": merge_text,
+        "can_dismantle": can_dismantle, "merge_text": merge_text, "merge_fee": merge_fee,
         "dismantle_text": text("ws_dismantle_gain") % Progression.salvage_value(profile, data, int(ws_sel.q)) if not ws_sel.is_empty() else text("ws_dismantle"),
         "qualities": data.progression.qualities.map(func(x): return str(x[1])), "notice": grow_notice, "notice_ok": grow_notice_ok}

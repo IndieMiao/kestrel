@@ -119,8 +119,16 @@ func run():
     caption = "1-2 首通：开第二个英雄位，佩妮加入"
     await hold(RESULT_SEC + 1.0)
     var lead: String = flow.roster.team.lead
-    check(await tap(rect(flow.ui.layout.result_team)) == "team" and flow.overlay == "prepare" and flow.pick_slot == 1,
-        "team opens the prepare screen on the new slot")
+    # KES-C-79: 回据点 (编队 has its red dot), a look at 选关, then 编队 on the new slot.
+    check(await tap(flow.result_buttons().home) == "home" and flow.overlay == "home" and flow.home_model().team_dot, "回据点, 编队 lit")
+    caption = "据点：底部五个页签，编队亮红点"
+    await hold(STEP_SEC)
+    check(await tap(rect(flow.ui.layout.home_chapter)) == "map" and flow.map_sel == "pine_03", "选关 opens on 1-3")
+    caption = "选关：1-3 已开放，1-4、1-5 锁着"
+    await hold(STEP_SEC)
+    check(await tap(rect(flow.ui.layout.page_back)) == "back" and flow.overlay == "home", "返回: 据点")
+    check(await tap(rect(flow.ui.layout.home_team)) == "team" and flow.overlay == "prepare" and flow.pick_slot == 1,
+        "编队 opens the prepare screen on the new slot")
     caption = "编队：新开的左援位换上阿斯特拉"
     await hold(STEP_SEC)
     var left_slot = flow.roster.team.aids[0]
@@ -129,17 +137,9 @@ func run():
     check(flow.draft.aids[0] == "astra" and flow.draft.lead == lead, "draft: Astra in the new slot (was %s)" % left_slot)
     await hold(STEP_SEC)
     check(await tap(rect(flow.ui.layout.prepare_start)) == "start", "start")
-    check(flow.roster.team.aids[0] == "astra" and flow.sim.stage.id == "pine_02" and flow.overlay == "" and flow.sim.heroes.size() == 2,
-        "1-2 with the new team")
+    check(flow.roster.team.aids[0] == "astra" and flow.sim.stage.id == "pine_03" and flow.overlay == "" and flow.sim.heroes.size() == 2,
+        "出战: 1-3 with the new team")
     log_steps.append("team %s,%s->%s" % [lead, left_slot, ",".join(flow.roster.team.aids.map(func(x): return str(x)))])
-    # 出战 restarts 1-2; it is left at once and 选关 opens 1-3 for the pair.
-    caption = "两人出战；退出本局，从选关进入 1-3"
-    await hold(STEP_SEC)
-    check(await tap(rect(flow.ui.layout.pause)) == "pause", "pause")
-    check(await tap(rect(flow.ui.layout.panel_buttons.quit)) == "confirm_quit", "quit asks")
-    check(await tap(rect(flow.ui.layout.confirm_buttons.yes)) == "quit" and flow.overlay == "result", "quit to the result")
-    check(await tap(flow.result_buttons().map) == "map" and flow.overlay == "map", "map")
-    check(await tap(flow.map_model()[2].rect) == "stage:pine_03" and flow.sim.stage.id == "pine_03", "map: 1-3")
     # KES-C-40: 1-3 first without dodging (the squad is wiped out), then "重试" and dodge.
     caption = "1-3 首领站在场地中间；先硬打不躲技能"
     var m3: Dictionary = await play(BossFinger.tank)
@@ -154,8 +154,8 @@ func run():
     check(m4.boss_moves >= 1, "1-3 shows the boss walking its route (KES-C-51)")
     caption = "1-3 结算：本局金币 +%d" % m4.gold
     await hold(RESULT_SEC + 1.0)
-    check(await tap(rect(flow.ui.layout.result_home)) == "home" and flow.overlay == "home", "回主页")
-    caption = "回主页：金币、招募券和装备已更新"
+    check(await tap(flow.result_buttons().home) == "home" and flow.overlay == "home", "回据点")
+    caption = "回据点：金币、招募券和装备已更新"
     await hold(RESULT_SEC)
     await showcase()
     print("TOUR steps ", " | ".join(log_steps))

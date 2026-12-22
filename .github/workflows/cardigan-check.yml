@@ -105,6 +105,8 @@ jobs:
           python3 tools/test_record_tour.py
           python3 tools/test_elevenlabs.py
           python3 tools/test_status_union.py
+          python3 tools/test_ui_icons.py
+          python3 tools/ui_icons.py check
           python3 tools/elevenlabs.py install --check
           godot_run 'SQUAD_LAB failures=0' --headless --path game --script res://tests/smoke.gd
           godot_run 'INPUT_LAB failures=0' --headless --path game --script res://tests/input_smoke.gd
@@ -138,6 +140,7 @@ jobs:
           godot_run 'C62_HERO_PAGE failures=0' --headless --path game --script res://tests/c62_hero_page.gd
           godot_run 'C52_UI failures=0' --headless --path game --script res://tests/c52_ui.gd
           godot_run 'C57_TEXT_FIT failures=0' --headless --path game --script res://tests/c57_text_fit.gd
+          godot_run 'C79_UI failures=0' --headless --path game --script res://tests/c79_ui.gd
           godot_run 'TOUR_RECORD failures=0' --headless --path game --script res://tests/tour_record.gd
       - name: lint
         run: |

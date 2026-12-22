@@ -244,7 +244,7 @@ func test_view_audio():
     view.tick(1.0 / 60.0)
     view.press(Vector2(10, 10), 1)
     check(cue_names(view).count("defeat") == d, "result cue plays once")
-    view.press(center(f.ui.layout.result_retry), 1)
+    view.press(f.result_buttons().main.get_center(), 1)
     check(f.overlay == "" and cue_names(view).all(func(c): return c == "ui_click"), "retry clears the cue log")
     view.free()
 
@@ -359,7 +359,7 @@ func test_music_scenes():
     var s = Sfx.new(tones_cfg())
     for o in ["", "pause", "confirm", "choice", "levelup"]:
         check(s.music_scene(o, false) == "stage" and s.music_scene(o, true) == "boss", "battle overlay '%s': stage / boss" % o)
-    for o in ["home", "settings", "map", "prepare", "grow", "hero", "tree", "workshop", "tavern", "notice"]:
+    for o in ["home", "settings", "level", "map", "prepare", "hero", "tree", "tree_reset", "workshop", "tavern", "codex", "notice"]:
         check(s.music_scene(o, false) == "home" and s.music_scene(o, true) == "home", "menu overlay %s: home theme" % o)
     check(s.music_scene("result", false) == "" and s.music_scene("result", true) == "", "result panel: no track")
     check(s.music_scene("falling", false) == "" and s.music_scene("falling", true) == "", "KES-C-52 wipe fall: the track fades out")
@@ -442,7 +442,7 @@ func test_view_music_scenes():
     view.tick(1.0 / 60.0)
     check(f.overlay == "result" and view.music_scene == "" and view.music_player.stream == null and view.music_out.stream == boss,
         "result panel: the boss track fades out")
-    check(f.open_map(), "result opens the map")
+    check(f.open_home() and f.open_map(), "result, home, then the map")
     view.tick(1.0 / 60.0)
     check(view.music_scene == "home" and view.music_player.stream == home, "map plays the home theme")
     # Leaving the map mid-fade: the home theme fades out from where it had got to, never louder.
@@ -453,7 +453,7 @@ func test_view_music_scenes():
         "a swap mid-fade does not jump the outgoing track back up (%.1f -> %.1f dB)" % [level, view.music_out.volume_db])
     f.quit()
     view.tick(1.0 / 60.0)
-    check(f.open_map(), "back to the map")
+    check(f.open_home() and f.open_map(), "back to the map")
     for i in range(60):
         view.tick(1.0 / 60.0)
     f.set_sfx(false)
@@ -475,9 +475,19 @@ func test_view_home_music():
     var home_track = view.sfx.music("home")
     check(f.overlay == "home" and view.music_scene == "home" and home_track is AudioStreamWAV
         and view.music_player.stream == home_track and view.music_wanted, "home screen plays the home theme")
-    view.press(center(f.ui.layout.home_map), 1)
+    view.press(center(f.ui.layout.home_chapter), 1)
     check(f.overlay == "map" and view.music_player.stream == home_track and view.music_wanted, "home theme goes on over the map")
-    view.press(center(f.ui.layout.map_back), 1)
+    view.press(center(f.ui.layout.page_back), 1)
+    # KES-C-79: every L1 page and popup keeps the home theme.
+    for k in ["hero", "talent", "codex"]:
+        view.press(center(f.ui.layout.home_tabs[k]), 1)
+        view.tick(1.0 / 60.0)
+        check(view.music_scene == "home" and view.music_player.stream == home_track, "%s keeps the home theme" % f.overlay)
+        view.press(center(f.ui.layout.page_back), 1)
+    view.press(center(f.ui.layout.home_level), 1)
+    view.tick(1.0 / 60.0)
+    check(f.overlay == "level" and view.music_scene == "home", "the level popup keeps the home theme")
+    view.press(center(f.ui.layout.level_close), 1)
     view.press(center(f.ui.layout.home_settings), 1)
     check(f.overlay == "settings" and view.music_scene == "home" and view.music_player.stream == home_track, "设置 keeps the home theme")
     view.press(center(f.ui.layout.settings_buttons.sfx), 1)
@@ -493,6 +503,6 @@ func test_view_home_music():
     f.quit()
     view.tick(1.0 / 60.0)
     check(not view.music_wanted, "result: no music")
-    view.press(center(f.ui.layout.result_home), 1)
-    check(view.music_scene == "home" and view.music_player.stream == home_track and view.music_wanted, "回主页 brings the home theme back")
+    view.press(f.result_buttons().home.get_center(), 1)
+    check(view.music_scene == "home" and view.music_player.stream == home_track and view.music_wanted, "回据点 brings the home theme back")
     view.free()
