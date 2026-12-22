@@ -8,6 +8,7 @@ extends SceneTree
 #   wipe     everyone down, the result panel (全队倒下)
 #   xvfb-run -a -s "-screen 0 720x1280x24" godot --path game --resolution 720x1280 \
 #     --script res://tests/c59_shots.gd -- <out dir>
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const Slots = preload("res://tests/lib/slots.gd")
 const HZ := 60.0
@@ -17,6 +18,7 @@ var f
 var failures := 0
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (c80_shots.gd shows the opening)
     run.call_deferred()
 
 func check(ok: bool, what: String):

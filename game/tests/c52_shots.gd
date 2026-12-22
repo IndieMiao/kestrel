@@ -9,6 +9,7 @@ extends SceneTree
 # long first clear, ticket and drop lines), grow, grow_focus (a three-line description),
 # workshop (stock in every cell, one selected). Uses only the public flow, so it also runs on
 # the build before KES-C-52 for the "before" shots.
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
 const Progression = preload("res://src/meta/progression.gd")
@@ -19,6 +20,7 @@ var f
 var failures := 0
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (c80_shots.gd shows the opening)
     run.call_deferred()
 
 func check(ok: bool, what: String):

@@ -12,6 +12,7 @@ extends SceneTree
 #     --script res://tests/c65_shots.gd -- <out dir>
 # Prints one C65_SHOTS line per picture (warning, its progress, the heroes: id@foot-damage taken) and
 # C65_SHOTS failures=0. Without a display, "-- --dry" walks the same steps and saves nothing.
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const Slots = preload("res://tests/lib/slots.gd")
 const HZ := 60.0
 var out := ""
@@ -21,6 +22,7 @@ var failures := 0
 var dry := false
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (c80_shots.gd shows the opening)
     run.call_deferred()
 
 func check(ok: bool, what: String):

@@ -8,6 +8,7 @@ extends SceneTree
 # level 1: the new level price) and map_data_ch2 (the same ui.json with a test chapter 2 of
 # three stages added in the data only, 1-5 won: chapter 2 open and shown). PNG, 720x1280.
 # The profile lives in memory only.
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const HZ := 60.0
@@ -17,6 +18,7 @@ var f
 var failures := 0
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (tests/c80_unlocks.gd checks the opening)
     run.call_deferred()
 
 func check(ok: bool, what: String):

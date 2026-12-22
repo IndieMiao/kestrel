@@ -1474,6 +1474,76 @@ class Validation(unittest.TestCase):
         for f in ('game/src/meta/tavern_flow.gd','game/src/ui/tavern_view.gd','game/data/recruit.json'):
             self.assertTrue((base/f).is_file(),f)
         self.assertFalse((base/'game'/'src'/'dev'/'tavern_view.gd').exists())
+    def test_unlocks(self):
+        # KES-C-80 unlocks.json: features opened by a stage's first clear (C-72 plan A order), their
+        # first-time intros and the chapter 2 placeholder.
+        c=read('unlocks')
+        u=read('ui')
+        b=read('battle')
+        L=u['layout']
+        self.assertEqual(set(c),{'note','features','tabs','intros','chapter2'})
+        ids=[f['id'] for f in c['features']]
+        self.assertEqual(len(set(ids)),len(ids),'feature IDs unique')
+        order=stage_order(b)
+        concepts=set(v for k,v in u['icon_concepts'].items() if k!='note')
+        for f in c['features']:
+            self.assertEqual(set(f),{'id','stage','name','icon'},f)
+            self.assertRegex(f['id'],r'^[a-z][a-z0-9_]*$')
+            self.assertIn(f['stage'],order,'%s opens on a stage of the order'%f['id'])
+            self.assertTrue(f['name'].strip(),f)
+            self.assertIn(f['icon'],concepts,'%s icon in the one-icon-one-concept table'%f['id'])
+        at=[order.index(f['stage']) for f in c['features']]
+        self.assertEqual(at,sorted(at),'features listed in the order they open')
+        self.assertEqual({f['id']:f['stage'] for f in c['features']},{'hero':'pine_01','level':'pine_01','team':'pine_02','stars':'pine_02',
+            'talent':'pine_03','codex':'pine_03','tavern':'pine_04','hero_star':'pine_04','workshop':'pine_05','chapter2':'pine_05'},
+            'C-72 plan A: 1-1 英雄 → 1-2 编队和星章 → 1-3 天赋和图鉴 → 1-4 酒馆和星级 → 1-5 工坊')
+        # 编队's slot opens on the same stage (team.json slot_unlock), so 编队 never shows a team of one.
+        self.assertEqual(read('team')['slot_unlock'][1],{f['id']:f['stage'] for f in c['features']}['team'])
+        self.assertTrue(set(c['tabs'])<=set(u['tabs'])-{'home'} and set(c['tabs'].values())<=set(ids),'tabs name a tab and a feature')
+        gear=[g[0] for g in read('progression')['gear']]
+        pages={'home','hero','prepare','tree','tavern','map','codex','workshop'}
+        texts=[]
+        for k,it in c['intros'].items():
+            self.assertIn(k,ids,'an intro belongs to a feature')
+            if 'dot' in it:
+                self.assertEqual(set(it),{'dot'})
+                self.assertIn(it['dot'],c['tabs'],'a dot intro sits on a tab')
+                continue
+            self.assertEqual(set(it),{'result','steps'},k)
+            self.assertTrue(it['result'].startswith(u['text']['to_home']),'the result button goes home: '+it['result'])
+            texts.append(it['result'])
+            self.assertTrue(it['steps'] and it['steps'][0]['at']=='home','an intro starts on 据点')
+            for st in it['steps']:
+                self.assertEqual(set(st),{'at','target','text'},st)
+                self.assertIn(st['at'],pages)
+                self.assertTrue(st['text'].strip())
+                texts.append(st['text'])
+                kind,_,arg=st['target'].partition(':')
+                if kind=='tab':
+                    self.assertIn(arg,u['tabs'])
+                elif kind=='bag':
+                    self.assertIn(arg,gear)
+                elif kind in ('card','node'):
+                    self.assertIn(arg,('free','open'))
+                elif kind=='tavern':
+                    self.assertIn(arg,read('recruit')['layout'])
+                elif kind!='act':
+                    self.assertIn(st['target'],L,'a layout rect')
+            self.assertLessEqual(len(max((s['text'] for s in it['steps']),key=len)),16,'one bubble line')
+        c2=c['chapter2']
+        self.assertEqual(set(c2),{'opens','rows'})
+        self.assertIn(c2['opens'],ids)
+        for code,name in c2['rows']:
+            self.assertRegex(code,r'^2-\d$')
+            self.assertTrue(name.strip())
+        texts+=[f['name'] for f in c['features']]
+        # KES-C-74 chapters: the preview names a chapter that has no stages yet.
+        self.assertTrue(any(not ch['stages'] for ch in b['chapters']),'a chapter without stages for 下一轮开放')
+        missing=json.loads((base/'art'/'source'/'pixelart'/'font'/'font.json').read_text(encoding='utf-8'))['missing_in_source']
+        self.assertEqual([ch for ch in missing if ch in ''.join(texts)],[],'unlocks.json texts only use characters the pixel font has')
+        for k in ('unlock_new','unlock_banked'):
+            self.assertTrue(u['text'][k])
+        self.assertIn('%d',u['text']['unlock_banked'])
     def test_first_event(self):
         draws=t['weekly']['gold']*(t['event_days']//7)+t['first_event_gold']
         self.assertEqual(draws,20)

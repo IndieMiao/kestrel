@@ -5,6 +5,7 @@ extends SceneTree
 # on a (virtual) display. Not a physical screen: Xvfb + Mesa llvmpipe.
 #   xvfb-run -a -s "-screen 0 720x1280x24" godot --path game --resolution 720x1280 \
 #     --script res://tests/c45_shots.gd -- <out dir>
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const HZ := 60.0
 var out := ""
 var view
@@ -12,6 +13,7 @@ var f
 var failures := 0
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (c80_shots.gd shows the opening)
     run.call_deferred()
 
 func check(ok: bool, what: String):

@@ -13,6 +13,7 @@ extends SceneTree
 #    script (formal build) the map has no 测试池 entry (the formal 酒馆 stays, K07b:
 #    tests/k07b_recruit.gd).
 #   godot --headless --path game --script res://tests/k07_tavern.gd
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const Tavern = preload("res://src/meta/tavern.gd")
@@ -33,6 +34,7 @@ func check(ok: bool, what: String):
         printerr("FAIL ", what)
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (tests/c80_unlocks.gd checks the opening)
     run.call_deferred()
 
 func run():

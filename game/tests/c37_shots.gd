@@ -8,6 +8,7 @@ extends SceneTree
 # map, prepare, grow, workshop, tree, tavern (PNG, 720x1280). --missing loads
 # tests/fixtures/pixel_art_missing.json (the background pack, one icon and the goblin set
 # point nowhere) and writes missing_battle / missing_map: the game runs and prints the warnings.
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
 const Upgrades = preload("res://src/battle/upgrades.gd")
@@ -18,6 +19,7 @@ var f
 var failures := 0
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (c80_shots.gd shows the opening)
     run.call_deferred()
 
 func check(ok: bool, what: String):

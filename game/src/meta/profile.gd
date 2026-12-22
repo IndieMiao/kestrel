@@ -4,7 +4,7 @@ extends RefCounted
 # access (SaveStore does the writing). Every change returns a modified deep copy, so a
 # failed save leaves the caller's state as it was.
 #
-# Schema 8 (current, KES-C-77 talent tree plan A):
+# Schema 9 (current, KES-C-80 features opened stage by stage):
 #   {schema, rev, content, profile_id,
 #    team: {lead, aids:[a, b]}, team_slots (open slots, 1..3: lead, left aid, right aid),
 #    level, xp (unspent), wallet: {coins, scrap, ...},
@@ -20,7 +20,15 @@ extends RefCounted
 #    ledger: [{run, stage, outcome, coins, xp, first, first_key, drops: [{gear, new, scrap}], scrap}],
 #    ops: [{req, op, coins, scrap, xp, ...}] (spending receipts, Progression),
 #    tavern: {pity, universal, orders, placed} (optional, K07b: added by the first pull,
-#            src/meta/tavern.gd; checked by Tavern.check when present)}
+#            src/meta/tavern.gd; checked by Tavern.check when present),
+#    intros: [feature id] (first-time intros still to show, oldest first)}
+# KES-C-80: which features are open is not stored; src/meta/unlocks.gd reads it from the won
+# stages (data/unlocks.json), so a migrated profile has every feature of the stages it won.
+# settle() queues the intros of the features a first clear opens; the flow removes one once it
+# was shown. Before 关卡星章 opens (data/unlocks.json "stars") a run only books the clear
+# star (the stage's clear record, which opens the next stage): no 用时 / 无人倒下 stars and no
+# star tickets. Migrating 8 -> 9 adds intros [] and changes nothing else: an old profile never
+# replays the intros of what it already used.
 # KES-C-77: schema 7 had the KES-C-34 tree (three branches of six nodes, talents {id: 1}).
 # Migrating to 8 moves that table to talents_v7 untouched and lights nothing, so every point
 # the old tree held is free again (talent_refund stays as it is); talent_free_reset gets
@@ -51,7 +59,8 @@ extends RefCounted
 const TeamRules = preload("res://src/meta/team_rules.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const Tavern = preload("res://src/meta/tavern.gd")
-const SCHEMA := 8
+const Unlocks = preload("res://src/meta/unlocks.gd")
+const SCHEMA := 9
 # KES-C-77: points each node of the schema 7 (KES-C-34) tree cost, for the migration notice.
 const V7_COSTS := {"strike": 1, "cast": 1, "sunder": 1, "haste": 2, "focus": 2, "overkill": 3,
     "vigor": 1, "rescue": 1, "bulwark": 1, "tough": 2, "hardy": 2, "thorns": 3,
@@ -75,7 +84,7 @@ static func fresh(data: Dictionary, cfg: Dictionary, profile_id: String) -> Dict
         "level": 1, "xp": 0, "wallet": {"coins": 0, "scrap": 0},
         "heroes": {"owned": start.get("owned", {}).duplicate(true), "loans": start.get("loans", {}).duplicate(true)},
         "gear": {"stock": {}, "worn": {}}, "talents": {}, "talent_refund": 0, "talent_free_reset": 0,
-        "stages": {}, "settled": [], "ledger": [], "ops": [],
+        "stages": {}, "settled": [], "ledger": [], "ops": [], "intros": [],
     })
 
 # ---- migration ----
@@ -107,6 +116,8 @@ static func migrate(body: Dictionary, data: Dictionary, profile_id: String) -> D
                 b = _v6_to_v7(b, data)
             7:
                 b = _v7_to_v8(b, data)
+            8:
+                b = _v8_to_v9(b)
         at += 1
     b.schema = SCHEMA
     return {"ok": true, "code": "", "from": from, "body": b}
@@ -317,6 +328,13 @@ static func _v7_to_v8(b: Dictionary, data: Dictionary) -> Dictionary:
     out.talent_notice = held
     return out
 
+# Schema 8 -> 9 (KES-C-80): no intros queued; the features of the won stages are open as they
+# were (Unlocks reads them from the stages). Nothing else changes.
+static func _v8_to_v9(b: Dictionary) -> Dictionary:
+    var out: Dictionary = b.duplicate(true)
+    out.intros = []
+    return out
+
 # Schema 1 stored a stage's best either as {clear, hp, time} or as a star count. A count
 # only proves the clear (1+) or all three (3); two stars cannot say which, so only the
 # clear is kept rather than guessing an item.
@@ -412,6 +430,9 @@ static func check(b: Dictionary) -> String:
         return "talent_free_reset"
     if b.has("talent_notice") and not _count(b.talent_notice):
         return "talent_notice"
+    var it = b.get("intros")
+    if not (it is Array) or not it.all(func(x): return x is String):
+        return "intros"
     if not (b.get("ops") is Array):
         return "ops"
     for e in b.ops:
@@ -478,6 +499,9 @@ static func receipt(b: Dictionary, run_id: String) -> Dictionary:
 # if empty, takes the first hero of team.json selectable the profile can field and has not
 # fielded (owned before loaned; receipt "slot_hero", "" when there is none), so the next
 # stage is not fought short-handed; the player changes it on the prepare screen.
+# KES-C-80 (also only with data): before 关卡星章 opens only the clear star is booked and no star
+# tickets (receipt "rated" false); the receipt's "unlocks" lists the features this settlement
+# opened (data/unlocks.json order) and their intros join the body's queue.
 # Returns {body, receipt, duplicate}. A run_id already booked returns the stored receipt
 # and the body unchanged.
 static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: String, cfg: Dictionary,
@@ -503,6 +527,9 @@ static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: Strin
             if not Progression.owns(n, reward):
                 Progression._add(n, reward, 0, 1, data)
     var got: Dictionary = run.get("stars", {})
+    var rated := data.is_empty() or Unlocks.is_open(b, "stars", data)
+    if not rated:
+        got = {"clear": bool(got.get("clear", false))}
     var new_stars := 0
     for k in STAR_KEYS:
         if bool(got.get(k, false)) and not bool(st.stars[k]):
@@ -524,13 +551,21 @@ static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: Strin
             slots = open
             slot_hero = _fill_slot(n, open - 1, data)
         loot = Progression.book_drops(n, run.get("drops", []), data)
-        tickets = earned_tickets(data, win, first_win, new_stars)
+        tickets = earned_tickets(data, win, first_win, new_stars if rated else 0)
         if tickets > 0:
             var kind := str(data.progression.recruit_tickets.ticket)
             n.wallet[kind] = int(n.wallet.get(kind, 0)) + tickets
+    var unlocked: Array = []
+    if not data.is_empty():
+        unlocked = Unlocks.opened(b, n, data)
+        var queue: Array = n.get("intros", []).duplicate()
+        for id in Unlocks.with_intro(unlocked, data):
+            if not queue.has(id):
+                queue.append(id)
+        n.intros = queue
     var e := {"run": run_id, "stage": stage, "outcome": str(run.outcome), "coins": coins, "xp": xp,
         "first": first, "first_key": first_key, "drops": loot.drops, "scrap": int(loot.scrap), "tickets": tickets,
-        "slots": slots, "slot_hero": slot_hero}
+        "slots": slots, "slot_hero": slot_hero, "rated": rated, "unlocks": unlocked}
     n.ledger.append(e)
     n.settled.append(run_id)
     _trim(n.ledger, int(cfg.ledger_keep))
