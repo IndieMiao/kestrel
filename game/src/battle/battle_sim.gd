@@ -120,6 +120,7 @@ var shield: int:
     set(v): _spread_shield(v)
 var revive := {}             # battle.json revive (empty or on false: a downed hero stays down)
 var downs := 0               # heroes fallen this run (a revived hero that falls again counts again)
+var met := {}                # KES-C-71: units that appeared on the field this run {unit: 1} (bestiary)
 var limit_ticks := 0
 var waves: Array = []        # {index, at_tick, units, spawned, alive, cleared, has_guard}
 var pending: Array = []      # enemies behind a spawn safety warning
@@ -236,6 +237,7 @@ func reset():
     field_cursor = 0
     boss_id = -1
     boss_dead = false
+    met = {}
     boss_death = {}
     goal_tick = -1
     var bk := str(field.get("boss", {}).get("kit", ""))
@@ -1929,8 +1931,14 @@ func fight_ticks() -> int:
 func star_time() -> float:
     return float(stage.get("star_time", data.progression.stage_stars.time_sec))
 
+# KES-C-71: every enemy that comes onto the field (field, wave, boss, summons) goes into met.
+func emit(type: String, d := {}):
+    if type == "spawn":
+        met[str(d.get("unit", ""))] = 1
+    super.emit(type, d)
+
 func result() -> Dictionary:
-    return {"stage": stage.id, "team": team.duplicate(true), "outcome": outcome, "reason": end_reason, "ticks": fight_ticks(),
+    return {"stage": stage.id, "met": met.keys(), "team": team.duplicate(true), "outcome": outcome, "reason": end_reason, "ticks": fight_ticks(),
         "time": float(fight_ticks()) / hz, "hp": team_hp, "kills": kills, "gold": gold(), "xp": xp,
         "waves_cleared": waves.filter(func(w): return w.cleared).size(), "first_clear": first_clear_reward,
         "choice": choice, "stars": stars(), "drops": drops(), "level": int(up.get("level", 1)),

@@ -424,7 +424,7 @@ func test_migration():
     v.schema = 6
     v.gear = {"stock": {}, "equipped": Progression.empty_slots(data)}
     var m := Profile.migrate(v, data, "p")
-    check(m.ok and m.from == 6 and m.body.schema == 7 and m.body.gear == {"stock": {}, "worn": {}} and m.body.team == v.team
+    check(m.ok and m.from == 6 and m.body.schema == Profile.SCHEMA and m.body.gear == {"stock": {}, "worn": {}} and m.body.team == v.team
         and Profile.check(m.body) == "", "6 -> 7 new save: nothing worn, Bruno alone")
     # Four heroes, the whole set, one copy each: the set on the lead.
     var stock := {"edge": [1, 0, 0, 0, 0], "plate": [1, 0, 0, 0, 0], "twin": [1, 0, 0, 0, 0], "fuse": [1, 0, 0, 0, 0], "coil": [1, 0, 0, 0, 0]}
@@ -473,7 +473,7 @@ func write_raw(dir: String, raw: String):
 
 func migrated_ok(b: Dictionary, what: String):
     var v6 := V6.body(data, cfg, V6.copies(), V6.full_set(), V6.team3())
-    check(b.schema == 7 and b.gear.worn == V6.copies_worn() and b.gear.stock == v6.gear.stock and b.heroes == v6.heroes
+    check(b.schema == Profile.SCHEMA and b.gear.worn == V6.copies_worn() and b.gear.stock == v6.gear.stock and b.heroes == v6.heroes
         and b.wallet == v6.wallet and b.talents == v6.talents and b.level == v6.level and b.stages == v6.stages and b.team == v6.team,
         "%s: migrated, nothing lost (schema %s, rev %s)" % [what, b.get("schema"), b.get("rev")])
 

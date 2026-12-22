@@ -78,6 +78,11 @@ extends RefCounted
 # outside the team). Changes are saved at once and apply from the next run. Home shows each
 # fielded hero's three slots under its card; the growth screen's gear cards only forge (tap
 # once to read, again to forge another copy).
+# KES-C-71: home's 图鉴 opens the "bestiary" overlay (bestiary_model()): one tile per
+# data/bestiary.json entry, the enemies the profile has met (Profile bestiary) with their
+# sprite and name, the others as a silhouette and "？？？"; tapping a tile shows it in the detail
+# panel (sprite, name, 小怪 / 首领, the stages it appears in, description, how to beat it).
+# Back and device back return home.
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const Upgrades = preload("res://src/battle/upgrades.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
@@ -89,6 +94,7 @@ const Profile = preload("res://src/meta/profile.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const TavernFlow = preload("res://src/meta/tavern_flow.gd")
+const Bestiary = preload("res://src/meta/bestiary.gd")
 const SLOT_KEYS := ["lead", "left", "right"]
 const SETTINGS_PATH := "user://settings.cfg"
 const SAVE_DIR := "user://save"
@@ -138,6 +144,7 @@ var hero_back := "home"           # ... the hero page ("grow" | "home")
 var hero_sel := ""                # KES-C-60 hero page: the hero whose gear is shown
 var hero_focus := ""              # ... the template whose effect the page describes
 var tavern_back := "map"          # ... the tavern ("map" | "home")
+var beast_sel := ""               # KES-C-71 bestiary: the entry the detail panel shows
 var after_notice := ""            # overlay under the start notice once it is closed ("" | "home")
 var _result := {}
 var guide_moved := 0.0            # KES-C-45: rally point travel this run (drag guide)
@@ -428,6 +435,8 @@ func press(p: Vector2, id: int) -> String:
             return _press_home(p)
         "settings":
             return _press_settings(p)
+        "bestiary":
+            return _press_bestiary(p)
         "tavern":
             var what: String = tavern.press(p)
             if what == "close":
@@ -547,7 +556,7 @@ func back() -> String:
         "prepare", "map", "grow":
             overlay = hub
             return "back"
-        "settings":
+        "settings", "bestiary":
             overlay = "home"
             return "back"
         "workshop":
@@ -821,6 +830,8 @@ func _press_home(p: Vector2) -> String:
     if layout("home_settings").has_point(p):
         overlay = "settings"
         return "settings"
+    if ui.layout.has("home_bestiary") and layout("home_bestiary").has_point(p):
+        return open_bestiary()
     return "blocked"
 
 # 设置: the pause panel's switches (finger lift, sound, effects), saved the same way.
@@ -839,6 +850,69 @@ func _press_settings(p: Vector2) -> String:
         overlay = "home"
         return "back"
     return "blocked"
+
+# ---- bestiary (KES-C-71) ----
+
+# From home. The detail panel starts on the entry shown last, else the first one met, else
+# the first one.
+func open_bestiary() -> String:
+    if overlay != "home":
+        return "blocked"
+    overlay = "bestiary"
+    var all := Bestiary.ids(data)
+    if not all.has(beast_sel):
+        beast_sel = ""
+        for u in all:
+            if Bestiary.has_met(profile, u):
+                beast_sel = u
+                break
+        if beast_sel == "" and not all.is_empty():
+            beast_sel = str(all[0])
+    return "bestiary"
+
+func _press_bestiary(p: Vector2) -> String:
+    if layout("bestiary_back").has_point(p):
+        overlay = "home"
+        return "back"
+    var tiles: Array = ui.layout.bestiary_tiles
+    var all := Bestiary.ids(data)
+    for i in range(mini(tiles.size(), all.size())):
+        if rect(tiles[i]).has_point(p):
+            beast_sel = str(all[i])
+            return "beast:" + beast_sel
+    return "blocked"
+
+# One entry as the page shows it: met or not, name ("？？？" when not met), kind label, the
+# stage codes it appears in, description and tip (both "" when not met but the unknown line).
+func beast_entry(e: Dictionary) -> Dictionary:
+    var id := str(e.id)
+    var met := Bestiary.has_met(profile, id)
+    var boss := str(e.get("kind", "mob")) == "boss"
+    var out := {"id": id, "met": met, "boss": boss, "name": text("beast_unknown_name"), "kind": "", "where": "",
+        "desc": text("beast_unknown"), "tip": ""}
+    if met:
+        var codes: Array = Bestiary.stages_of(id, data).map(func(st): return stage_code(st))
+        out.merge({"name": str(ui.unit_names.get(id, id)), "kind": text("beast_boss" if boss else "beast_mob"),
+            "where": text("beast_where") % "、".join(codes) if not codes.is_empty() else "",
+            "desc": str(e.get("desc", "")),
+            "tip": text("beast_tip") % str(ui.hints[id]) if ui.hints.has(id) else ""}, true)
+    return out
+
+# Tiles in data order with their rects (selected: the detail panel's), the count of entries
+# met, and the detail of the selected one.
+func bestiary_model() -> Dictionary:
+    var tiles: Array = []
+    var rects: Array = ui.layout.bestiary_tiles
+    var detail := {}
+    var es: Array = Bestiary.entries(data)
+    for i in range(mini(rects.size(), es.size())):
+        var t := beast_entry(es[i])
+        t.merge({"rect": rect(rects[i]), "selected": t.id == beast_sel}, true)
+        tiles.append(t)
+        if t.selected:
+            detail = t
+    var c := Bestiary.count(profile, data)
+    return {"tiles": tiles, "detail": detail, "count": text("beast_count") % [c.x, c.y], "met": c.x, "total": c.y}
 
 # Home screen: the team in battle order (left aid, lead, right aid) with tap rects, each
 # fielded hero's three gear slots under its card (KES-C-60), level, coins, tickets and the

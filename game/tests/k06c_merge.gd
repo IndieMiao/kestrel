@@ -443,7 +443,7 @@ func test_migration_v3():
     v3.ops = [{"req": "old-1", "op": "craft", "gear": "edge", "scrap": 24, "coins": 0, "xp": 0}]
     var m := Profile.migrate(v3, data, "p-new")
     var b: Dictionary = m.body
-    check(m.ok and m.from == 3 and b.schema == 7, "3 -> 7")
+    check(m.ok and m.from == 3 and b.schema == Profile.SCHEMA, "3 -> 8")
     check(b.gear.stock == {"twin": [1, 0, 0, 0, 0], "edge": [1, 0, 0, 0, 0], "plate": [1, 0, 0, 0, 0], "retired_gear": [1, 0, 0, 0, 0]}
         and not b.gear.has("owned"), "every owned template one white copy, an unknown one too")
     var lead := str(b.team.lead)
@@ -475,7 +475,7 @@ func test_migration_v3():
     v4.tavern = k7.tavern.duplicate(true)
     var m4 := Profile.migrate(v4, data, "p")
     var b4: Dictionary = m4.body
-    check(m4.ok and m4.from == 4 and b4.schema == 7 and b4.talents == v4.talents and int(b4.talent_refund) == 2
+    check(m4.ok and m4.from == 4 and b4.schema == Profile.SCHEMA and b4.talents == v4.talents and int(b4.talent_refund) == 2
         and b4.wallet == {"coins": 333, "scrap": 37, "blue": 9} and b4.tavern == v4.tavern, "4 -> 5: talents, refund points, tickets, tavern untouched")
     check(b4.gear.stock == b.gear.stock and b4.gear.worn == b.gear.worn and Profile.check(b4) == "", "4 -> 7: the same white copies and slots")
     var bad := v3.duplicate(true)
@@ -489,7 +489,7 @@ func test_migration_v3():
     w.store_string(raw)
     w.close()
     var f = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
-    check(f.save_notice == "" and f.profile.schema == 7 and f.profile.rev == 13 and f.scrap() == 37, "the game opens the old file (rev 13, 37 scrap)")
+    check(f.save_notice == "" and f.profile.schema == Profile.SCHEMA and f.profile.rev == 13 and f.scrap() == 37, "the game opens the old file (rev 13, 37 scrap)")
     check(FileAccess.get_file_as_string(dir.path_join("profile.schema3")) == raw, "original schema 3 file kept once")
     # KES-C-61: level 3 is +6% max HP on each hero (170 + 106 + 101); KES-C-60: 重甲 +30% on the lead (160 x 1.06 x 1.3 = 220).
     check(f.sim.opts.gear == {lead: {"edge": 0, "plate": 0, "twin": 0}} and f.sim.opts.level == 3 and f.sim.max_hp == 427,
@@ -517,7 +517,7 @@ func test_migration_v3():
     w4.store_string(raw4)
     w4.close()
     var f4 = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir4)
-    check(f4.save_notice == "" and f4.profile.schema == 7 and f4.profile.talents == v4.talents and Progression.count(f4.profile, "edge", 0) == 1
+    check(f4.save_notice == "" and f4.profile.schema == Profile.SCHEMA and f4.profile.talents == v4.talents and Progression.count(f4.profile, "edge", 0) == 1
         and FileAccess.get_file_as_string(dir4.path_join("profile.schema4")) == raw4, "the game opens a schema 4 file, original kept")
 
 # ---- view ----

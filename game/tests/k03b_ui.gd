@@ -537,7 +537,7 @@ func test_home_layout():
     var L: Dictionary = BattleFlow.load_ui().layout
     var screen := Rect2(0, 0, 720, 1280)
     var taps: Array = []
-    for k in ["home_go", "home_map", "home_team", "home_grow", "home_talent", "home_tavern", "home_settings"]:
+    for k in ["home_go", "home_map", "home_team", "home_grow", "home_talent", "home_tavern", "home_settings", "home_bestiary"]:
         taps.append(BattleFlow.rect(L[k]))
     for k in L.home_heroes:
         taps.append(BattleFlow.rect(L.home_heroes[k]))

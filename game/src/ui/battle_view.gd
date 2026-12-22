@@ -1838,6 +1838,8 @@ func _layer_overlay():
             _home()
             _dim()
             _settings_panel()
+        "bestiary":
+            _bestiary_panel()
         "notice":
             if flow.after_notice == "home":
                 _home()
@@ -2194,8 +2196,9 @@ func _home():
     button(go, "", 40, C_GO)
     center_label(go, flow.text("home_go"), 48, Color.WHITE, -20)
     center_label(go, m.go_label, 26, Color("ffe9a8"), 32)
-    for k in ["map", "team", "grow", "talent", "tavern", "settings"]:
-        button(flow.layout("home_" + k), flow.text("home_" + k), 30)
+    for k in ["map", "team", "grow", "talent", "tavern", "settings", "bestiary"]:
+        if flow.ui.layout.has("home_" + k):
+            button(flow.layout("home_" + k), flow.text("home_" + k), 30)
     var vr: Rect2 = flow.layout("home_version")
     label(vr.position + Vector2(0, 26), m.version, 22, Color("8aa2b8"), vr.size.x, HORIZONTAL_ALIGNMENT_RIGHT)
 
@@ -2222,6 +2225,68 @@ func _settings_panel():
     button(BattleFlow.rect(b.fx), flow.text("fx_low") if flow.low_fx else flow.text("fx_full"))
     center_label(Rect2(r.position.x, BattleFlow.rect(b.fx).end.y + 40, r.size.x, 40), flow.version_line(), 22, Color("8aa2b8"))
     button(BattleFlow.rect(b.back), flow.text("back"))
+
+# KES-C-71 bestiary: the detail of the selected entry on top (its sprite, name, 小怪 / 首领,
+# stages, description, tip), the tiles below (sprite and name; not met yet: a dark silhouette
+# and "？？？"; the selected tile outlined gold, a boss tile tagged), 返回 at the bottom.
+func _bestiary_panel():
+    var m: Dictionary = flow.bestiary_model()
+    screen_bg()
+    var tr: Rect2 = flow.layout("bestiary_title")
+    art.nine(self, "banner", tr)
+    center_label(tr, flow.text("bestiary_title"), 44, Color("ffc865"))
+    center_label(flow.layout("bestiary_count"), m.count, 26, Color("7bead3"))
+    var d: Dictionary = m.detail
+    box(flow.layout("bestiary_detail"), Color("13283f"))
+    if not d.is_empty():
+        var pr: Rect2 = flow.layout("bestiary_portrait")
+        box(pr, Color("172a3f"))
+        beast_sprite(box_inner(pr), d.id, d.met, true)
+        center_label(flow.layout("bestiary_name"), d.name, 36, Color("ffd166") if d.met else Color("8aa2b8"))
+        var kr: Rect2 = flow.layout("bestiary_kind")
+        if d.kind != "":
+            center_label(kr, d.kind, 24, Color("f2c84b") if d.boss else Color("7bead3"))
+        if d.where != "":
+            center_label(flow.layout("bestiary_where"), d.where, 22, Color("cfe3f5"))
+        var dr: Rect2 = flow.layout("bestiary_desc")
+        dmstr(dr.position + Vector2(0, 26), d.desc, HORIZONTAL_ALIGNMENT_LEFT if d.met else HORIZONTAL_ALIGNMENT_CENTER,
+            dr.size.x, 24, int(dr.size.y / 30.0), Color.WHITE if d.met else Color("8aa2b8"))
+        if d.tip != "":
+            var tp: Rect2 = flow.layout("bestiary_tip")
+            box(tp, Color("1c3652"))
+            var ti := box_inner(tp)
+            dmstr(ti.position + Vector2(8, 28), d.tip, HORIZONTAL_ALIGNMENT_LEFT, ti.size.x - 16, 22, 2, Color("ffe9a8"))
+    for t in m.tiles:
+        var r: Rect2 = t.rect
+        card(r, Color("f2c84b") if t.selected else Color(0, 0, 0, 0), 6.0)
+        var inner := frame_inner("card", r)
+        beast_sprite(Rect2(inner.position, Vector2(inner.size.x, inner.size.y - 44)), t.id, t.met, false)
+        center_label(Rect2(inner.position.x, inner.end.y - 44, inner.size.x, 40), t.name, 24,
+            Color.WHITE if t.met else Color("8aa2b8"))
+        if t.boss and t.met:
+            _tag(inner.position + Vector2(4, 4), flow.text("beast_boss"))
+    button(flow.layout("bestiary_back"), flow.text("back"), 30)
+
+# The unit's idle sprite (W row, foot on the bottom middle of r) at the largest whole-number
+# scale that fits r (twice the art scale at most), the idle animation playing in the detail
+# panel only. Not met: the same shape in one dark colour.
+# Without the sprite set: a question mark.
+func beast_sprite(r: Rect2, unit: String, met: bool, animate: bool):
+    if not mob_sprites.has(unit):
+        center_label(r, "?", 64, Color("8aa2b8"))
+        return
+    var at = art.mobs[unit].atlas
+    var cell: Vector2 = Vector2(at.cell())
+    var k := clampi(int(floorf(minf(r.size.x / cell.x, r.size.y / cell.y))), 1, art.scale * 2)
+    var t := float(Time.get_ticks_msec()) / 1000.0 if animate and met else 0.0
+    var frame: int = at.frame_at("idle", t)
+    var region := Rect2(at.frame_rect("idle", "W", frame))
+    var size := region.size * k
+    var pos := Vector2(r.get_center().x - size.x * 0.5, r.end.y - size.y).round()
+    var mod := Color.WHITE if met else Color(0.04, 0.06, 0.1, 0.92)
+    draw_texture_rect_region(art.mobs[unit].tex.idle, Rect2(pos, size), region, mod)
+    if ui_probe:
+        ui_boxes.append({"kind": "sprite", "name": unit, "rect": Rect2(pos, size), "met": met})
 
 # K07 / K07b tavern (src/ui/tavern_view.gd): the formal tavern or the dev test pool.
 func _tavern_panel():

@@ -4,7 +4,7 @@ extends RefCounted
 # access (SaveStore does the writing). Every change returns a modified deep copy, so a
 # failed save leaves the caller's state as it was.
 #
-# Schema 7 (current, KES-C-60 each hero's own gear):
+# Schema 8 (current, KES-C-71 bestiary; otherwise schema 7, KES-C-60 each hero's own gear):
 #   {schema, rev, content, profile_id,
 #    team: {lead, aids:[a, b]}, team_slots (open slots, 1..3: lead, left aid, right aid),
 #    level, xp (unspent), wallet: {coins, scrap, ...},
@@ -18,7 +18,11 @@ extends RefCounted
 #    ledger: [{run, stage, outcome, coins, xp, first, first_key, drops: [{gear, new, scrap}], scrap}],
 #    ops: [{req, op, coins, scrap, xp, ...}] (spending receipts, Progression),
 #    tavern: {pity, universal, orders, placed} (optional, K07b: added by the first pull,
-#            src/meta/tavern.gd; checked by Tavern.check when present)}
+#            src/meta/tavern.gd; checked by Tavern.check when present),
+#    bestiary: {unit: 1} (KES-C-71: enemies met, src/meta/bestiary.gd)}
+# KES-C-71: schema 7 had no bestiary. Migrating to 8 fills it with the units of every stage
+# the save has already won (first clear booked or the clear star held: field order, field boss
+# and what its kit summons); settle() adds the units each booked run met. Nothing else changes.
 # KES-C-60: schema 6 had one set of three slots for the whole team, gear.equipped {slot: id}
 # (each slot used the best copy of its template). Migrating to 7 puts that set on the team's
 # lead (the best copy of each template), then gives each aid, in order, the best copy still
@@ -44,7 +48,8 @@ extends RefCounted
 const TeamRules = preload("res://src/meta/team_rules.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const Tavern = preload("res://src/meta/tavern.gd")
-const SCHEMA := 7
+const Bestiary = preload("res://src/meta/bestiary.gd")
+const SCHEMA := 8
 # The K06b talents a schema 1 or 2 body may carry into schema 3, and their rank cap then.
 const V3_TALENTS := ["strike", "cast", "sunder", "vigor", "march", "rescue", "purse", "forge", "scout"]
 const V3_MAX_RANK := 3
@@ -63,7 +68,7 @@ static func fresh(data: Dictionary, cfg: Dictionary, profile_id: String) -> Dict
         "level": 1, "xp": 0, "wallet": {"coins": 0, "scrap": 0},
         "heroes": {"owned": start.get("owned", {}).duplicate(true), "loans": start.get("loans", {}).duplicate(true)},
         "gear": {"stock": {}, "worn": {}}, "talents": {}, "talent_refund": 0,
-        "stages": {}, "settled": [], "ledger": [], "ops": [],
+        "stages": {}, "settled": [], "ledger": [], "ops": [], "bestiary": {},
     })
 
 # ---- migration ----
@@ -93,6 +98,8 @@ static func migrate(body: Dictionary, data: Dictionary, profile_id: String) -> D
                 b = _v5_to_v6(b, data)
             6:
                 b = _v6_to_v7(b, data)
+            7:
+                b = _v7_to_v8(b, data)
         at += 1
     b.schema = SCHEMA
     return {"ok": true, "code": "", "from": from, "body": b}
@@ -285,6 +292,26 @@ static func _v6_to_v7(b: Dictionary, data: Dictionary) -> Dictionary:
                 g.worn[hero] = slots
     return out
 
+# Schema 7 -> 8 (KES-C-71): the bestiary from the stages already won (see the header). A
+# bestiary table the body somehow carries already is kept and topped up, never shrunk.
+static func _v7_to_v8(b: Dictionary, data: Dictionary) -> Dictionary:
+    var out: Dictionary = b.duplicate(true)
+    var st = out.get("stages", {})
+    st = st if st is Dictionary else {}
+    var won := func(id): return st.get(id) is Dictionary and (bool(st[id].get("first", false)) \
+        or (st[id].get("stars") is Dictionary and bool(st[id].stars.get("clear", false))))
+    var have = out.get("bestiary", {})
+    var book: Dictionary = {}
+    if have is Dictionary:
+        for u in have:
+            book[str(u)] = 1
+    elif have != null:
+        out.bestiary_v7 = have
+    if data.has("battle"):
+        book.merge(Bestiary.from_stages(data, won), true)
+    out.bestiary = book
+    return out
+
 # Schema 1 stored a stage's best either as {clear, hp, time} or as a star count. A count
 # only proves the clear (1+) or all three (3); two stars cannot say which, so only the
 # clear is kept rather than guessing an item.
@@ -402,6 +429,12 @@ static func check(b: Dictionary) -> String:
         return "team"
     if not _count(b.get("team_slots")) or int(b.team_slots) < 1 or int(b.team_slots) > TeamRules.MAX_SLOTS:
         return "team_slots"
+    var bs = b.get("bestiary")
+    if not (bs is Dictionary):
+        return "bestiary"
+    for u in bs:
+        if not _count(bs[u]) or int(bs[u]) != 1:
+            return "bestiary." + str(u)
     if b.has("tavern"):
         return Tavern.check(b)
     return ""
@@ -495,6 +528,8 @@ static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: Strin
     var e := {"run": run_id, "stage": stage, "outcome": str(run.outcome), "coins": coins, "xp": xp,
         "first": first, "first_key": first_key, "drops": loot.drops, "scrap": int(loot.scrap), "tickets": tickets,
         "slots": slots, "slot_hero": slot_hero}
+    # KES-C-71: enemies this run met join the bestiary ("met_new": the ones met for the first time).
+    e["met_new"] = Bestiary.record(n, run.get("met", []))
     n.ledger.append(e)
     n.settled.append(run_id)
     _trim(n.ledger, int(cfg.ledger_keep))

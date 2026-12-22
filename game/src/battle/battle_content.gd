@@ -23,6 +23,7 @@ static func load_all() -> Dictionary:
         "team": read("team"),
         "roster": read_any("roster"),
         "upgrades": read("upgrades"),
+        "bestiary": read("bestiary"),     # KES-C-71
     }
 
 static func find_stage(battle: Dictionary, stage_id: String) -> Dictionary:

@@ -514,7 +514,7 @@ func v3_body(talents) -> Dictionary:
 func test_migration():
     var m := Profile.migrate(v3_body({"strike": 3, "purse": 2, "forge": 1}), data, "p-new")
     var b: Dictionary = m.body
-    check(m.ok and m.from == 3 and b.schema == Profile.SCHEMA and b.schema == 7, "3 -> 4 -> 5 -> 6 -> 7 (KES-C-33 gear stock after the tree, KES-C-47 slots, KES-C-60 worn gear)")
+    check(m.ok and m.from == 3 and b.schema == Profile.SCHEMA and b.schema == 8, "3 -> 4 -> 5 -> 6 -> 7 -> 8 (KES-C-33 gear stock after the tree, KES-C-47 slots, KES-C-60 worn gear, KES-C-71 bestiary)")
     check(b.talents.is_empty() and b.talent_refund == 6 and b.talents_v3 == {"strike": 3, "purse": 2, "forge": 1}, "six ranks back as six points, no node lit")
     check(b.wallet == {"coins": 123, "scrap": 6} and b.level == 4 and b.xp == 40 and b.gear.worn.bruno.badge == {"id": "twin", "q": 0} and b.ops.size() == 1
         and b.rev == 7, "coins, level, gear and receipts as they were")
