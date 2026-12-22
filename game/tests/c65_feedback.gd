@@ -210,7 +210,10 @@ func test_sound():
         ev("team_damage", 100, "astra")]) == ["hurt"], "four heroes hit on one tick: one hurt")
     check(s.cues([ev("team_damage", 100 + w - 1, "penny")]).is_empty(), "another hero hit inside the window: merged")
     check(s.cues([ev("team_damage", 100 + w, "penny")]) == ["hurt"], "after the window: hurt again")
-    check(s.cues([ev("damage", 300), ev("team_damage", 300, "bruno")]) == ["hit", "hurt"], "a hit and a hurt on one tick both play")
+    # KES-C-69: a batch lists its cues by priority (hurt before hit).
+    var both: Array = s.cues([ev("damage", 300), ev("team_damage", 300, "bruno")])
+    both.sort()
+    check(both == ["hit", "hurt"], "a hit and a hurt on one tick both play")
     # The view: hurt on its own player, restarted, never on the shared voices.
     var view = new_view()
     check(view.solo_voices.has("hurt") and view.solo_voices.hurt is AudioStreamPlayer, "hurt has its own player")

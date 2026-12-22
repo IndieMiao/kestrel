@@ -115,6 +115,7 @@ class Offline(Base):
         self.assertEqual(out['cues'], len(p['cues']) + len(p['music']))
         self.assertNotIn('budget_ok', out)            # KES-C-76: no card cap; the limit is the account at --live
         self.assertIn('account_reserve_credits', out['spend_limit'])
+        self.assertEqual(len([c for c, v in p['cues'].items() if v.get('layer')]), 10)   # KES-C-69 impact layers
         out = el.plan(profile())
         self.assertAlmostEqual(out['usd_per_credit'], 5 / 30000)
         self.assertEqual(out['ceiling_credits_min'], 50 + 120 + 500)   # hit (min 50), victory (3 s x 40), 10 s music (3000/min)
@@ -175,7 +176,7 @@ class Offline(Base):
         for j in el.jobs(p):
             if j['kind'] == 'sfx':
                 self.assertTrue(0.5 <= j['body']['duration_seconds'] <= 30, j['cue'])
-                self.assertIn(p['style'], j['body']['text'])
+                self.assertIn(p['layer_style'] if p['cues'][j['cue']].get('layer') else p['style'], j['body']['text'])
                 self.assertEqual(j['body']['model_id'], p['sfx_model'])
             else:
                 self.assertTrue(3000 <= j['body']['music_length_ms'] <= 600000)
@@ -425,6 +426,7 @@ class Committed(unittest.TestCase):
             self.assertNotIn(gone, p)
         self.assertEqual(p['rounds']['KES-C-38'], {'budget_usd': 15, 'approval': 'Q-34'})
         self.assertEqual(p['rounds']['KES-C-49'], {'budget_usd': 10, 'approval': 'Q-59'})
+        self.assertEqual(p['rounds']['KES-C-69'], {'budget_usd': 3, 'approval': 'Q-92'})   # generated before KES-C-76
         self.assertIsInstance(p['account_reserve_credits'], int)
         self.assertTrue(0 < p['account_reserve_credits'] < p['plan']['credits_per_month'],
                         'leave the shared account room for sensen-godot')

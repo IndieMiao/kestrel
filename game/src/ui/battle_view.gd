@@ -17,6 +17,8 @@ extends Node2D
 # KES-C-38: recorded clips where there are any, UI cues (button click, choice pick, tavern
 # draw, result gold) and the looping battle track on its own player; the pause panel's
 # sound switch silences all of it.
+# KES-C-69: voices play on the Sfx bus and music on the Music bus, each with a hard limiter
+# (sfx.json buses); each cue takes its next variant clip and pitch step (sfx.voice).
 # KES-C-32: XP bar and run level under the top bar, the level-up panel (three cards), and
 # the upgrade effects: orbit blades, hawks, fire patches, meteor marks, frozen enemies,
 # bounce / pierce / blast / nova / chain strokes, crit numbers and pick banners.
@@ -105,6 +107,7 @@ var font: Font
 var sfx
 var sprites
 var voices: Array = []         # AudioStreamPlayer pool, round robin
+var buses := {}                # KES-C-69: {sfx, music} bus names (Sfx.setup_buses)
 var solo_voices := {}          # KES-C-65: cue -> its own player (sfx.json solo: one at a time, never stacked)
 var music_player: AudioStreamPlayer   # the current track, fading in
 var music_out: AudioStreamPlayer      # KES-C-49: the previous track, fading out
@@ -193,19 +196,23 @@ func _ready():
     trans_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     add_child(trans_layer)
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    buses = Sfx.setup_buses(sfx.cfg)     # KES-C-69: Sfx and Music buses with hard limiters
     for i in range(int(sfx.cfg.voices)):
         var v := AudioStreamPlayer.new()
         v.volume_db = float(sfx.cfg.volume_db)
+        v.bus = buses.sfx
         add_child(v)
         voices.append(v)
     for id in sfx.cfg.get("solo", []):
         var v := AudioStreamPlayer.new()
+        v.bus = buses.sfx
         add_child(v)
         solo_voices[id] = v
     music_player = AudioStreamPlayer.new()
     music_out = AudioStreamPlayer.new()
     for m in [music_player, music_out]:
         m.volume_db = float(sfx.cfg.get("music_volume_db", -14))
+        m.bus = buses.music
         add_child(m)
     for scene in sfx.cfg.get("music", {}):
         sfx.music(scene)        # KES-C-49: load every track now, not at the moment the scene changes
@@ -380,10 +387,12 @@ func _cue(ev: Array, extra: Array = [], delta := 0.0):
             v = voices[_voice]
             _voice = (_voice + 1) % voices.size()
         v.stop()
-        v.stream = sfx.stream(id)
-        # Recorded clips peak near full scale, the K03d tones near -8 dBFS: clip_volume_db evens them out.
-        v.volume_db = float(sfx.cfg.volume_db) + (float(sfx.cfg.get("clip_volume_db", 0)) if v.stream is AudioStreamMP3 else 0.0) \
-            + sfx.gain_db(id)
+        # KES-C-69: the cue's next variant and pitch step at the sfx volume, its clip gain (levelled WAVs: 0)
+        # and its cue_gain_db (KES-C-65).
+        var vo: Dictionary = sfx.voice(id)
+        v.stream = vo.stream
+        v.volume_db = vo.volume_db
+        v.pitch_scale = vo.pitch
         if audible:
             v.play()
 
