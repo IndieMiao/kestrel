@@ -11,6 +11,7 @@ extends SceneTree
 #      frame, no smaller than 24 px in a box, nothing overlapping; the per-quality counts and
 #      the tab stars are drawn; the star row and both stats lines keep 24 px.
 #   godot --headless --path game --script res://tests/c62_hero_page.gd
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const Progression = preload("res://src/meta/progression.gd")
@@ -28,6 +29,7 @@ func check(ok: bool, what: String):
         printerr("FAIL ", what)
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (tests/c80_unlocks.gd checks the opening)
     run.call_deferred()
 
 func run():

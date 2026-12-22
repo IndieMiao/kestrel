@@ -7,6 +7,7 @@ extends SceneTree
 # K03d: the bundled Noto Sans SC subset comes first and by itself covers every character
 # in game/data and game/src, so machines without a Chinese system font show no boxes.
 #   godot --headless --path game --script res://tests/k03b_ui.gd
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const BattleFx = preload("res://src/ui/battle_fx.gd")
 const Shapes = preload("res://src/ui/shapes.gd")
@@ -25,6 +26,7 @@ func check(ok: bool, what: String):
         printerr("FAIL ", what)
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (tests/c80_unlocks.gd checks the opening)
     run.call_deferred()
 
 func run():

@@ -5,6 +5,7 @@ extends SceneTree
 # every screen (new and rich profile, worst-case numbers) every text and icon inside its
 # frame, clear of each other, at 24 px or more (layout probe, as KES-C-52).
 #   godot --headless --path game --script res://tests/c79_ui.gd
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const Slots = preload("res://tests/lib/slots.gd")
@@ -21,6 +22,7 @@ func check(ok: bool, what: String):
         printerr("FAIL ", what)
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (tests/c80_unlocks.gd checks the opening)
     run.call_deferred()
 
 func run():
@@ -53,7 +55,7 @@ func test_tabs_and_layers():
     var m: Dictionary = f.home_model()
     check(m.tabs.map(func(t): return [t.label, t.icon]) == [["英雄", "icon_hero"], ["天赋", "icon_talent"], ["据点", "icon_fort"],
         ["酒馆", "icon_tavern"], ["图鉴", "icon_codex"]], "five tabs, icon and name, fixed order: %s" % [m.tabs.map(func(t): return t.label)])
-    # KES-C-79 (no unlocks yet, card 2): every tab opens on a new profile.
+    # Every tab opens (Unlocks.all_open; the stage-by-stage opening is tests/c80_unlocks.gd).
     var pages := {"hero": "hero", "talent": "tree", "home": "home", "tavern": "tavern", "codex": "codex"}
     for k in pages:
         check(f.press(center(L.home_tabs[k]), 0) != "blocked" and f.overlay == pages[k], "tab %s opens %s" % [k, pages[k]])

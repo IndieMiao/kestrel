@@ -7,6 +7,7 @@ extends SceneTree
 # <kind>_hold.png (fully covered) and <kind>_reveal.png (half way through the reveal, over the
 # new screen), PNG 720x1280. The profile lives in memory only. With `-- --dry` (no display)
 # it runs the same steps without saving.
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
 const HZ := 60.0
@@ -17,6 +18,7 @@ var f
 var failures := 0
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (c80_shots.gd shows the opening)
     run.call_deferred()
 
 func check(ok: bool, what: String):

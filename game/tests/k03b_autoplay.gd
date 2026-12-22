@@ -22,6 +22,7 @@ extends SceneTree
 #   godot --headless --path game --script res://tests/k03b_autoplay.gd
 # Screenshots (needs a display, not --headless; e.g. xvfb-run):
 #   godot --path game --script res://tests/k03b_autoplay.gd -- --shots /tmp/k03b
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
 const Ground = preload("res://src/battle/ground.gd")
 const Campaign = preload("res://src/meta/campaign.gd")
@@ -42,6 +43,7 @@ func check(ok: bool, what: String):
         printerr("FAIL ", what)
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (tests/c80_unlocks.gd checks the opening)
     var args := OS.get_cmdline_user_args()
     var i := args.find("--shots")
     if i >= 0 and i + 1 < args.size():

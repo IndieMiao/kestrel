@@ -9,6 +9,7 @@ extends SceneTree
 #   xvfb-run -a -s "-screen 0 720x1280x24" godot --path game --resolution 720x1280 \
 #     --script res://tests/c77_shots.gd -- <out dir>
 # Without a display, "-- --dry" walks the same steps headless and saves nothing.
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const Profile = preload("res://src/meta/profile.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
@@ -30,6 +31,7 @@ var failures := 0
 var dry := false
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (c80_shots.gd shows the opening)
     run.call_deferred()
 
 func check(ok: bool, what: String):

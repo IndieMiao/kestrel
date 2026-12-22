@@ -158,6 +158,9 @@ func probe_tavern():
     if flow_script == null:
         check(false, "battle flow loads from the pack")
         return
+    # KES-C-80: 酒馆 opens with 1-4 (data/unlocks.json); this probe is about the packed tavern, so
+    # every feature is open (the test seam, as in the engine tests).
+    load("res://src/meta/unlocks.gd").all_open = true
     var f = flow_script.new({}, {}, "user://probe_settings.cfg", "")
     check(not f.dev_tavern_available(), "packed game offers no 测试池")
     f.sim.tick_count = 3000

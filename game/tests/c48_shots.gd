@@ -8,6 +8,7 @@ extends SceneTree
 # with 回主页), home_after (after the wins: coins, tickets, the first clear badge equipped,
 # 出战 on the next stage), settings, map (with 返回, opened from home), prepare, grow, tree and
 # tavern opened from home (PNG, 720x1280). The profile lives in memory only.
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
 const HZ := 60.0
@@ -17,6 +18,7 @@ var f
 var failures := 0
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (c80_shots.gd shows the opening)
     run.call_deferred()
 
 func check(ok: bool, what: String):

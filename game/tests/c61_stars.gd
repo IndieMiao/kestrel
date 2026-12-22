@@ -19,6 +19,7 @@ extends SceneTree
 #      delays of docs/plans/C-61.md, `-- --quick` skips the runs. Stars never
 #      make standing still clear. Scripted fingers do not stand for a real hand.
 #   godot --headless --path game --script res://tests/c61_stars.gd [-- --full | -- --quick]
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const BattleView = preload("res://src/ui/battle_view.gd")
@@ -45,6 +46,7 @@ func check(ok: bool, what: String):
         printerr("FAIL ", what)
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (tests/c80_unlocks.gd checks the opening)
     run.call_deferred()
 
 func run():

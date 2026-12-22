@@ -14,6 +14,7 @@ extends SceneTree
 # at once when sound is switched off; mixing each installed track across its loop point shows
 # no gap and no step larger than the music's own.
 #   godot --headless --path game --script res://tests/k03d_av.gd
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
@@ -31,6 +32,7 @@ func check(ok: bool, what: String):
         printerr("FAIL ", what)
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (tests/c80_unlocks.gd checks the opening)
     run.call_deferred()
 
 func run():

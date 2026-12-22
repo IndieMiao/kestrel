@@ -13,7 +13,8 @@ static func read_any(name: String):
     assert(parsed != null, "cannot parse " + path)
     return parsed
 
-# Everything a battle needs, keyed by file name. roster is the roster.json array.
+# Everything a battle needs, keyed by file name. roster is the roster.json array. KES-C-80:
+# unlocks (which stage's first clear opens which feature) is read by the profile and the menus.
 static func load_all() -> Dictionary:
     return {
         "follow": read("follow"),
@@ -23,6 +24,7 @@ static func load_all() -> Dictionary:
         "team": read("team"),
         "roster": read_any("roster"),
         "upgrades": read("upgrades"),
+        "unlocks": read("unlocks"),
     }
 
 static func find_stage(battle: Dictionary, stage_id: String) -> Dictionary:

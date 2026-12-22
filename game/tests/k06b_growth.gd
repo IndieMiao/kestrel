@@ -18,6 +18,7 @@ extends SceneTree
 #    the pause panel and growth spending: every receipt booked once, wallet, scrap, gear
 #    and level always match the receipts, the file always equals the live profile.
 #   godot --headless --path game --script res://tests/k06b_growth.gd
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
@@ -40,6 +41,7 @@ func check(ok: bool, what: String):
         printerr("FAIL ", what)
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (tests/c80_unlocks.gd checks the opening)
     run.call_deferred()
 
 func run():

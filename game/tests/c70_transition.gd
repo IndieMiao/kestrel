@@ -9,6 +9,7 @@ extends SceneTree
 #    map, 重试 on a result, a battle ending on its result, 回主页 and device back on a result;
 #    menus opening and closing stay cuts; presses are dropped and the battle clock holds
 #    while the blocks cover; the view is not redrawn while it is frozen; low effects mode.
+const Unlocks = preload("res://src/meta/unlocks.gd")
 const PT = preload("res://src/ui/pixel_transition.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
@@ -19,6 +20,7 @@ var view
 var f
 
 func _initialize():
+    Unlocks.all_open = true      # KES-C-80: every feature open, no intros (tests/c80_unlocks.gd checks the opening)
     run.call_deferred()
 
 func check(ok: bool, what: String):
