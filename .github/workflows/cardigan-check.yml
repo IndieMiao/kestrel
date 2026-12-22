@@ -131,6 +131,7 @@ jobs:
           godot_run 'C32_PERF failures=0' --headless --path game --script res://tests/c32_perf.gd
           godot_run 'C39_BALANCE failures=0' --headless --path game --script res://tests/c39_balance.gd
           godot_run 'C45_PACE failures=0' --headless --path game --script res://tests/c45_pace.gd
+          godot_run 'C68_LEVELUP failures=0' --headless --path game --script res://tests/c68_levelup.gd
           godot_run 'C47_SLOTS failures=0' --headless --path game --script res://tests/c47_slots.gd
           godot_run 'C59_HEROES failures=0' --headless --path game --script res://tests/c59_heroes.gd
           godot_run 'C60_GEAR failures=0' --headless --path game --script res://tests/c60_gear.gd

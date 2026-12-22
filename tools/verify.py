@@ -105,9 +105,10 @@ class Validation(unittest.TestCase):
         self.assertEqual((len(b['stages']),len(p['gear']),len(p['talents'])),(5,7,18))
         # KES-C-30 field stages: static enemies kept at a density, kill or boss goal; KES-C-39
         # five stages; KES-C-45 slower pace: limits 60/65/110/80/125 s (were 45/50/90/65/100);
-        # KES-C-47: 1-2 is played by Bruno alone, 70 s for 40 kills.
+        # KES-C-47: 1-2 is played by Bruno alone, 70 s for 40 kills. KES-C-68 slower in-run
+        # leveling: 1-4 85 s (was 80).
         self.assertEqual([(x['id'],x['limit']) for x in b['stages']],
-            [('pine_01',60),('pine_02',70),('pine_03',110),('pine_04',80),('pine_05',125)])
+            [('pine_01',60),('pine_02',70),('pine_03',110),('pine_04',85),('pine_05',125)])
         # KES-C-59: one HP bar per hero (no shared pool), every selectable hero has one; revive
         # (rally point next to a downed hero) with its time, HP ratio, count and radius.
         self.assertNotIn('team_hp',b); self.assertNotIn('team_hp_by_heroes',b)
@@ -1013,6 +1014,9 @@ class Validation(unittest.TestCase):
             self.assertNotEqual(x['lv'][-1],x['lv'][-2],x['id']+' evolved form is stronger')
         self.assertTrue(set(b['units'])<=set(u['xp']['units']),'every unit gives XP')
         xp=u['xp']; self.assertTrue(xp['base']>=1 and xp['step']>=0 and xp['cap']>=xp['base'])
+        # KES-C-68: no level-up in the first first_sec seconds (about 20), XP banks up to first_bank levels.
+        self.assertTrue(15<=xp['first_sec']<=30 and isinstance(xp['first_bank'],int) and xp['first_bank']>=1,'first level-up wait')
+        self.assertLess(xp['first_sec'],min(x['limit'] for x in b['stages'] if 'field' in x),'the wait ends before any field stage does')
         oc=u['offer']; self.assertEqual(oc['count'],3,'three cards'); self.assertTrue(oc['owned_weight']>=1 and oc['evolve_weight']>=1)
         self.assertEqual(len(L['levelup_cards']),oc['count'])
         panel=L['levelup_panel']

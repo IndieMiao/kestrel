@@ -60,7 +60,7 @@
    "pay":{"win":80,"xp":30},
    "field":{"initial":8,"cap":10,"respawn_sec":0.6,"order":["goblin","guard","archer","goblin","runner"],"milestones":[10,20,30],"scale":{"hit":2.6},
     "boss":{"unit":"ogre","pos":[360,670],"path":[[360,670],[230,780],[490,780]],"hp":2600,"hit":1.0,"kit":"pine_ogre"}}},
-  {"id":"pine_04","name":"夜袭伐木场","limit":80,"reward":"","barrels":[[200,520],[520,640],[360,900]],"goal":{"kills":55},"star_time":58,
+  {"id":"pine_04","name":"夜袭伐木场","limit":85,"reward":"","barrels":[[200,520],[520,640],[360,900]],"goal":{"kills":55},"star_time":58,
    "pay":{"wave":20,"win":90,"xp":30},
    "field":{"initial":9,"cap":9,"respawn_sec":0.4,"order":["guard","archer","goblin","runner","archer","guard","goblin","runner"],
     "milestones":[18,36,55],"scale":{"hp":1.25,"hit":1.6}}},

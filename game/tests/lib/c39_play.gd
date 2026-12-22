@@ -21,13 +21,16 @@ const MAX_TICKS := 9000
 const PARK := Vector2(360, 690)
 
 # Plays one run to its end. o: {style, seed (finger and sim), seen (ticks), build (prefs),
-# opts (BattleSim options: gear, gear_q, talents, level, upgrades...)}.
+# opts (BattleSim options: gear, gear_q, talents, level, upgrades...), content (optional
+# Content.load_all() dictionary, e.g. with other upgrades.json numbers)}.
+# KES-C-68: the result also carries first_up_tick / first_up_kills (-1 when no level-up
+# opened) and levelups (offers opened).
 static func play(stage: String, o: Dictionary) -> Dictionary:
     var opts: Dictionary = o.get("opts", {}).duplicate(true)
     opts["seed"] = int(o.get("seed", 1))
     if not opts.has("team"):
         opts["team"] = stage_team(stage)
-    var s = BattleSim.new({}, stage, opts)
+    var s = BattleSim.new(o.get("content", {}), stage, opts)
     var rng := RandomNumberGenerator.new()
     rng.seed = hash("c39:%s:%d" % [stage, int(o.get("seed", 1))])
     var style := str(o.get("style", "active"))
@@ -36,6 +39,9 @@ static func play(stage: String, o: Dictionary) -> Dictionary:
     var next_swipe := 0
     var hits := 0
     var taken := 0
+    var first_up := -1
+    var first_kills := -1
+    var levelups := 0
     while s.outcome == "" and s.tick_count < MAX_TICKS:
         LevelUp.sim(s, prefs)
         match style:
@@ -63,6 +69,11 @@ static func play(stage: String, o: Dictionary) -> Dictionary:
                     next_swipe = s.tick_count + rng.randi_range(24, 54)
         s.step()
         for e in s.drain_events():
+            if e.type == "level_up":
+                levelups += 1
+                if first_up < 0:
+                    first_up = s.tick_count
+                    first_kills = s.kills
             if e.type == "team_damage":
                 hits += 1
                 taken += int(e.damage) + int(e.get("absorbed", 0))
@@ -70,6 +81,9 @@ static func play(stage: String, o: Dictionary) -> Dictionary:
     r["max_hp"] = s.max_hp
     r["hits"] = hits
     r["taken"] = taken
+    r["first_up_tick"] = first_up
+    r["first_up_kills"] = first_kills
+    r["levelups"] = levelups
     r["boss_left"] = 0.0
     if s.boss_id >= 0:
         var b = s.find_mob(s.boss_id)
