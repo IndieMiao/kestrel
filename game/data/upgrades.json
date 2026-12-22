@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "note": "KES-C-32 in-run upgrades. Field stages only. Kills give run XP (xp.units); level L -> L+1 needs base + step * (L - 1), at most cap. Each level-up pauses the battle and offers offer.count different upgrades. Each upgrade has max_level levels: lv[0..max_level-2] stack, lv[max_level-1] is the evolved form (evolve name). Every lv entry holds the full values for that level (not increments). Weights: weight, x owned_weight once owned, x evolve_weight when the next pick evolves it. When fewer than offer.count can still level, the fallback card fills the rest.",
-  "xp": {"units": {"goblin": 1, "runner": 1, "archer": 2, "guard": 2, "ogre": 0}, "base": 2, "step": 1, "cap": 12},
+  "note": "KES-C-32 in-run upgrades. Field stages only. Kills give run XP (xp.units); level L -> L+1 needs base + step * (L - 1), at most cap. KES-C-68: no level-up before first_sec seconds of battle time; XP earned before then banks up to first_bank levels (the rest is lost), so the first offer opens at first_sec at the earliest. Each level-up pauses the battle and offers offer.count different upgrades. Each upgrade has max_level levels: lv[0..max_level-2] stack, lv[max_level-1] is the evolved form (evolve name). Every lv entry holds the full values for that level (not increments). Weights: weight, x owned_weight once owned, x evolve_weight when the next pick evolves it. When fewer than offer.count can still level, the fallback card fills the rest.",
+  "xp": {"units": {"goblin": 1, "runner": 1, "archer": 2, "guard": 2, "ogre": 0}, "base": 2, "step": 1, "cap": 12, "first_sec": 20, "first_bank": 1},
   "offer": {"count": 3, "owned_weight": 2.0, "evolve_weight": 3.0},
   "max_level": 4,
   "freeze_boss": false,
