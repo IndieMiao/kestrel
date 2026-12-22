@@ -416,7 +416,7 @@ func play(f, stats: Dictionary):
 func test_all_stages():
     var f = BattleFlow.new({}, {}, settings, "")
     var line: Array = []
-    for id in f.ui.stage_order:
+    for id in f.stage_order():
         f.new_run(id)
         f.sim.opts["seed"] = 3
         var stats := {"stick_ticks": 0}

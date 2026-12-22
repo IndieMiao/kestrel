@@ -25,6 +25,7 @@ const Tavern = preload("res://src/meta/tavern.gd")
 const Profile = preload("res://src/meta/profile.gd")
 const RosterState = preload("res://src/meta/roster_state.gd")
 const TeamRules = preload("res://src/meta/team_rules.gd")
+const Campaign = preload("res://src/meta/campaign.gd")
 const CONFIG_PATH := "res://data/recruit.json"
 
 var cfg: Dictionary               # recruit.json (or dev_tavern.json for the dev pool)
@@ -204,13 +205,10 @@ func place(where: String) -> String:
     state = detail_from
     return "placed_" + where
 
-# "1-2" for a stage ID (its place in battle.json, chapter 1 as everywhere in the UI).
+# "1-2" for a stage ID: its chapter and place in it (KES-C-74 battle.json chapters).
 func stage_code(id: String) -> String:
-    var stages: Array = data.battle.stages
-    for k in range(stages.size()):
-        if stages[k].id == id:
-            return "1-%d" % (k + 1)
-    return id
+    var at: Array = Campaign.locate(data.battle, id)
+    return "%d-%d" % [at[0] + 1, at[1] + 1] if at[0] >= 0 else id
 
 # ---- input ----
 

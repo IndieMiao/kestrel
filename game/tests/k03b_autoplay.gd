@@ -82,8 +82,8 @@ func run():
     check(m1.gold == flow.sim.gold() and m1.gold > 0, "reward preview shows the ledger gold")
     if m1.outcome == "victory":
         var w1: int = flow.sim.result().waves_cleared
-        check(m1.total == 30 and m1.kills >= 30 and w1 == 3 and m1.gold == m1.kills * 3 + w1 * 15 + 50 and m1.xp == 20
-            and m1.first_clear_name == "双翼徽记", "1-1 victory: 30 kills, kill (3 each, KES-C-45) + milestone + win gold, 20 xp, first clear badge")
+        check(m1.total == 30 and m1.kills >= 30 and w1 == 3 and m1.gold == m1.kills * 2 + w1 * 10 + 40 and m1.xp == 20
+            and m1.first_clear_name == "双翼徽记", "1-1 victory: 30 kills, kill (2 each) + milestone (10) + win gold (40, KES-C-74), 20 xp, first clear badge")
         check(m1.gold == flow.coins(), "1-1 gold booked into the wallet")
     print("K03B_RUN scripted outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d xp=%d first=%s presses=%d next_wave=%d draws=%d" % [
         m1.outcome, m1.reason, m1.time, m1.hp, m1.max_hp, m1.kills, m1.total, m1.gold, m1.xp,
@@ -119,7 +119,7 @@ func run():
     var m3: Dictionary = flow.result_model()
     check(r3.outcome == "victory" and flow.overlay == "result", "scripted finger clears 1-2")
     check(m3.stage_label == "1-2 突破盾墙" and m3.total == 40 and m3.kills >= 40, "1-2 result names the stage and the 40 kill goal (KES-C-47)")
-    check(m3.first_clear_name == "延时引信" and m3.gold == m3.kills * 2 + 3 * 15 + 70 and m3.xp == 20, "1-2 victory preview (win 70, KES-C-47)")
+    check(m3.first_clear_name == "延时引信" and m3.gold == m3.kills * 1 + 3 * 10 + 65 and m3.xp == 20, "1-2 victory preview (KES-C-74: 1 a kill, 10 a milestone, win 65)")
     check(m3.slot_line == "解锁第 2 个英雄位：佩妮 加入左援！回据点点「编队」调整" and flow.profile.team_slots == 2
         and flow.roster.team.aids == ["penny", null], "1-2 first clear opens the second slot, Penny joins")
     check(m3.next == "pine_03" and flow.result_buttons().main_kind == "next", "1-2 win offers 1-3")
@@ -169,7 +169,7 @@ func run():
     var m5: Dictionary = flow.result_model()
     check(r5.outcome == "victory" and m5.stage_label == "1-3 攻陷松林要塞" and m5.reason_text == "要塞攻陷", "scripted finger clears 1-3")
     var w5: int = flow.sim.result().waves_cleared
-    check(m5.total == 0 and flow.sim.boss_dead and m5.gold == m5.kills * 2 + w5 * 15 + 80 and m5.xp == 30   # KES-C-39 1-3 pay
+    check(m5.total == 0 and flow.sim.boss_dead and m5.gold == m5.kills * 1 + w5 * 10 + 65 and m5.xp == 30   # KES-C-74 1-3 pay
         and m5.first_clear_name == "感应线圈", "1-3 victory: boss down, kill + milestone + win gold")
     var trial_fail := trials_broken(stats5)
     check(trial_fail == "", "rivet trial met and broken: " + trial_fail)

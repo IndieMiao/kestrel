@@ -7,6 +7,24 @@ def read(name):
     return json.loads((base/'game'/'data'/(name+'.json')).read_text(encoding='utf-8'))
 t=read('tavern')
 roster=read('roster')
+# KES-C-74: stage play order from battle.json chapters (chapter after chapter).
+def stage_order(b):
+    return [i for c in b.get('chapters',[{'stages':[x['id'] for x in b['stages']]}]) for i in c['stages']]
+# KES-C-74: the stage select's laid-out areas (stage rows, chapter tabs).
+def map_rects(L):
+    return [L['map_stages'],L['map_chapters']]
+# KES-C-74: rows of a chapter of n stages as battle_flow.map_node_rect lays them out (1st lowest).
+def stage_rects(L,n):
+    x,y,w,hh=L['map_stages']
+    gap=L['map_stage_gap']
+    h=min(L['map_stage_h'],(hh-gap*(n-1))/max(1,n))
+    return [[x,y+hh-(k+1)*h-k*gap,w,h] for k in range(n)]
+# KES-C-74: one tab per chapter across map_chapters (battle_flow.chapter_model).
+def chapter_rects(L,n):
+    x,y,w,h=L['map_chapters']
+    gap=L['map_chapter_gap']
+    tw=(w-gap*(n-1))/max(1,n)
+    return [[x+i*(tw+gap),y,tw,h] for i in range(n)]
 def pick(counts,roll):
     """Input is integer in [0,9999]. counts = (consecutive SR, consecutive non-UR)."""
     a,b=counts
@@ -450,12 +468,11 @@ class Validation(unittest.TestCase):
         st={x['id']:x for x in b['stages']}
         pay=lambda s,k,g:s.get('pay',{}).get(k,p[g])
         win=lambda s:s['goal']['kills']*pay(s,'kill','kill_gold')+len(s['field']['milestones'])*pay(s,'wave','wave_gold')+pay(s,'win','win_gold')
-        self.assertEqual((win(st['pine_01']),win(st['pine_02']),p['stage_xp']),(185,195,20))
-        # KES-C-47: 1-2 for Bruno alone, 40 kills x 2 + 45 + 70: still 195.
-        self.assertEqual((st['pine_02']['goal']['kills'],st['pine_02']['pay']['win']),(40,70))
-        # KES-C-39: 1-4 pays 260 gold and 30 XP for a win (KES-C-45: 55 x 2 + 3 x 20 + 90; 1-1
-        # 30 x 3 + 45 + 50, 1-2 45 x 2 + 45 + 60: the same win gold as before the pace change).
-        self.assertEqual((win(st['pine_04']),pay(st['pine_04'],'xp','stage_xp')),(260,30))
+        # KES-C-74 slower coins (about a third less): 1-1 30 x 2 + 3 x 10 + 40 = 130 (was 185),
+        # 1-2 40 x 1 + 3 x 10 + 65 = 135 (was 195), 1-4 55 x 1 + 3 x 15 + 70 = 170 (was 260).
+        self.assertEqual((win(st['pine_01']),win(st['pine_02']),p['stage_xp']),(130,135,20))
+        self.assertEqual((st['pine_02']['goal']['kills'],st['pine_02']['pay']['win']),(40,65))
+        self.assertEqual((win(st['pine_04']),pay(st['pine_04'],'xp','stage_xp')),(170,30))
         self.assertTrue(0<p['defeat_gold']<p['win_gold'])
         b={'stages':json.loads((base/'game'/'tests'/'fixtures'/'wave_stages.json').read_text(encoding='utf-8'))['stages']}
         def count(s):
@@ -489,7 +506,7 @@ class Validation(unittest.TestCase):
                 self.assertNotIn(w,t,'%s shows or reads the frame rate (%s)'%(f.relative_to(base),w))
         ui=read('ui')
         g=ui['drag_guide']
-        self.assertIn(g['stage'],ui['stage_order'])
+        self.assertIn(g['stage'],stage_order(read('battle')))
         self.assertTrue(g['drag_px']>0 and g['idle_sec']>0 and g['reach']>0 ); self.assertNotIn('countdown_sec',ui)
         self.assertNotIn('headline_time',ui['text']); self.assertNotIn('reason_time',ui['text']); self.assertNotIn('time',ui['hints'])
         for k in ('guide_drag','confirm_win','headline_hp','headline_quit','defeat_line'):
@@ -501,10 +518,21 @@ class Validation(unittest.TestCase):
         ids=[s['id'] for s in b['stages']]
         self.assertIn(u['stage'],ids)
         # K05a: playable stage order starts at the launch stage, follows battle.json order.
-        order=u['stage_order']
+        # KES-C-74: the order comes from battle.json chapters, chapter after chapter; every stage
+        # in exactly one chapter; a chapter without stages (下一轮开放) only after the real ones.
+        order=stage_order(b)
         self.assertEqual(order[0],u['stage'])
         self.assertEqual(order,[i for i in ids if i in order],'stage_order follows battle.json')
         self.assertEqual(len(set(order)),len(order))
+        ch=b['chapters']
+        self.assertEqual(len({c['id'] for c in ch}),len(ch))
+        filled=[bool(c['stages']) for c in ch]
+        self.assertEqual(filled,sorted(filled,reverse=True),'placeholder chapters come last')
+        self.assertTrue(all(c['name'] for c in ch if c['stages']),'a chapter with stages has a name')
+        self.assertEqual(ch[0]['stages'],['pine_01','pine_02','pine_03','pine_04','pine_05'])
+        self.assertEqual(len(ch),2); self.assertEqual(ch[1]['stages'],[])
+        self.assertGreaterEqual(len(u['text']['chapter_nums']),len(ch))
+        self.assertIn('%s',u['text']['chapter_tab']); self.assertTrue(u['text']['chapter_soon'])
         self.assertTrue(set(u['stage_clear'])<=set(ids) and all(u['stage_clear'].values()))
         L=u['layout']
         def inside(r):
@@ -524,7 +552,15 @@ class Validation(unittest.TestCase):
                     self.assertFalse(overlap(L[k],r),'%s over a %s target'%(k,name))
         rects=[L[k] for k in ('field','top_bar','bottom_bar','pause','next_wave','waves','hp','timer','panel','result_panel','result_main',
                               'boss_bar','prepare_faction','prepare_notice','prepare_start','page_bar','page_back','page_title','page_side')]
-        rects+=list(L['map_nodes'].values())+list(L['result_sub'].values())
+        rects+=map_rects(L)+list(L['result_sub'].values())
+        # KES-C-74: stage rows are laid out from the data (the tallest chapter fits at full
+        # height), the chapter tabs sit between the page header and the rows, each tab at least
+        # 48 dp wide and the C-79 chip height high.
+        ms,mc=L['map_stages'],L['map_chapters']
+        most=max(len(c['stages']) for c in ch)
+        self.assertTrue(L['map_stage_h']>=96 and most*L['map_stage_h']+(most-1)*L['map_stage_gap']<=ms[3])
+        self.assertTrue(L['page_bar'][1]+L['page_bar'][3]<=mc[1] and mc[1]+mc[3]<=ms[1])
+        self.assertGreaterEqual((mc[2]-L['map_chapter_gap']*(len(ch)-1))/len(ch),96); self.assertGreaterEqual(mc[3],96)
         rects+=list(L['panel_buttons'].values())+list(L['confirm_buttons'].values())+list(L['choice_cards'].values())
         rects+=list(L['prepare_slots'].values())+L['prepare_cards']
         self.assertEqual(set(L['prepare_slots']),{s['id'] for s in f['slots']})
@@ -594,11 +630,10 @@ class Validation(unittest.TestCase):
         t=u['text']
         # K05b: every stage playable in order (five since KES-C-39); one map node per stage; star labels.
         self.assertEqual(order,ids)
-        self.assertEqual(set(L['map_nodes']),set(order))
         self.assertEqual(len(L['result_star_x']),3)
         self.assertEqual(t['star_hp'],'无人倒下'); self.assertIn('%d',t['star_time']); self.assertIn('%d',t['best'])
         for k in ('pause','resume','retry','quit','next_wave','victory','defeat','reward','gold','xp','first_clear','yes','no','next_stage','stage_label',
-                  'map','map_title','star_clear','sfx_on','sfx_off'):
+                  'map','chapter_tab','chapter_soon','star_clear','sfx_on','sfx_off'):
             self.assertTrue(t[k],k)
         for k in b['wave_choice']['options']:
             self.assertTrue(t[k] and t[k+'_desc'],k)
@@ -637,9 +672,12 @@ class Validation(unittest.TestCase):
         self.assertTrue(inside(np) and ok[2]>=96 and ok[3]>=96,'notice button at least 48 dp')
         self.assertTrue(np[0]<=ok[0] and ok[0]+ok[2]<=np[0]+np[2] and np[1]<=ok[1] and ok[1]+ok[3]<=np[1]+np[3],'知道了 inside the notice panel')
         # KES-C-79 选关 (L1): the header, the chapter tab, one row per stage, 出战.
-        targets('map',list(L['map_nodes'].values())+[L['map_go']]+head,('map_chapter',))
-        self.assertTrue(all(below(r) for r in list(L['map_nodes'].values())+[L['map_chapter']]),'map below the header')
-        for k in ('map_chapter','go_stage','boss_tag','stage_need'):
+        # KES-C-74: the rows of the tallest chapter and one tab per chapter instead of fixed rects.
+        nodes=stage_rects(L,max(len(c['stages']) for c in ch))
+        tabs=chapter_rects(L,len(ch))
+        targets('map',nodes+tabs+[L['map_go']]+head)
+        self.assertTrue(all(below(r) for r in nodes+tabs),'map below the header')
+        for k in ('go_stage','boss_tag','stage_need'):
             self.assertTrue(t[k],k)
         p=read('progression')
         for k in ('coins','scrap','xp','max_level','points','prereq','maxed','pair','badge','locked','not_owned','unknown','nothing',
@@ -802,10 +840,13 @@ class Validation(unittest.TestCase):
         self.assertEqual((p['craft_cost'],p['salvage'],p['xp_per_level'],p['max_level']),(24,6,100,20))
         # KES-C-60: a badge can be forged once its stage is won, dearer than a normal copy.
         self.assertTrue(p['badge_craft_cost']>p['craft_cost'] and p['badge_craft_cost']>p['salvage']*len(p['qualities']))
-        # KES-C-39: a team level also costs base + step x (level - 1) coins: 150 .. 1950, 19950 in all.
+        # KES-C-39: a team level also costs base + step x (level - 1) coins; KES-C-74 slower:
+        # 300 .. 3900, 39900 in all, and XP xp_per_level + xp_step x (level - 1): 100 .. 1180.
         lc=p['level_coins']
-        self.assertEqual((lc['base'],lc['step']),(150,100))
-        self.assertEqual(sum(lc['base']+lc['step']*k for k in range(p['max_level']-1)),19950)
+        self.assertEqual((lc['base'],lc['step']),(300,200))
+        self.assertEqual(sum(lc['base']+lc['step']*k for k in range(p['max_level']-1)),39900)
+        self.assertEqual(p['xp_step'],60)
+        self.assertEqual(sum(p['xp_per_level']+p['xp_step']*k for k in range(p['max_level']-1)),12160)
         self.assertNotIn('cost_per_rank',p)
         self.assertTrue(0<p['gear_drop_per_wave']<1 and p['win_random_gear']>=0)
         # C-33 qualities and merging: five qualities white..gold, rising multipliers from 1.0,
@@ -830,10 +871,11 @@ class Validation(unittest.TestCase):
             self.assertLess(p['salvage']*(q+2),3*p['salvage']*(q+1)+p['merge_scrap'][q])
         self.assertGreater(p['craft_cost'],(p['salvage']+2)*1)
         self.assertEqual(p['merge_scrap'],[3,6,12,24])
-        # KES-C-60 (nine slots instead of three): 1-1 expects 3 milestones x 0.45 + 2 = 3.35
-        # normal templates a victory (KES-C-30 had 3 x 0.3 + 1 = 1.9).
+        # KES-C-60 (nine slots instead of three): 1-1 expected 3 milestones x 0.45 + 2 = 3.35
+        # normal templates a victory (KES-C-30 had 3 x 0.3 + 1 = 1.9); KES-C-74 slower gear:
+        # 3 x 0.25 + 1 = 1.75.
         s1=next(x for x in b['stages'] if x['id']=='pine_01')
-        self.assertAlmostEqual(len(s1['field']['milestones'])*p['gear_drop_per_wave']+p['win_random_gear'],3.35)
+        self.assertAlmostEqual(len(s1['field']['milestones'])*p['gear_drop_per_wave']+p['win_random_gear'],1.75)
     def test_talent_tree(self):
         # KES-C-77 (KES-C-73 plan A 三翼星盘): the root and 24 nodes, three wings of seven (entry
         # stat with three ranks, two side stats with two, two mechanics, a pair of capstones)

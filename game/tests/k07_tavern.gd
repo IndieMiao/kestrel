@@ -509,7 +509,7 @@ func test_isolated_and_trial():
     f.quit()
     f.press(f.result_buttons().home.get_center(), 1)
     f.press(center(f.ui.layout.home_chapter), 1)
-    f.press(center(f.ui.layout.map_nodes.pine_01), 1)
+    f.press(f.map_model()[0].rect.get_center(), 1)
     check(f.press(center(f.ui.layout.map_go), 1) == "stage:pine_01" and not f.trial
         and f.sim.team == f.roster.team, "a stage from the map is a normal run again")
     check(f.campaign.stars_of("pine_01") == Profile.stars(f.profile, "pine_01"), "trial runs record no stars")

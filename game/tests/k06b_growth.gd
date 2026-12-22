@@ -251,7 +251,7 @@ func test_loot_stream():
             drops += 1
             counts[s.loot["wave:0"]] = int(counts.get(s.loot["wave:0"], 0)) + 1
     var rate := float(drops) / n
-    check(rate > 0.42 and rate < 0.48, "wave drop rate %.3f ~ 0.45 (KES-C-60)" % rate)
+    check(rate > 0.22 and rate < 0.28, "wave drop rate %.3f ~ 0.25 (KES-C-74, was 0.45)" % rate)
     check(counts.keys().all(func(id): return Progression.normal_pool(data).has(id)) and counts.size() == 4, "only normal templates drop: %s" % [counts])
     for id in counts:
         var share := float(counts[id]) / drops
@@ -448,9 +448,9 @@ func test_eco02():
     var snap: Dictionary = b.duplicate(true)
     rejected(Progression.craft(b, "r1", "edge", data), snap, "scrap", "forge with 23 scrap")
     rejected(Progression.level_up(b, "r3", data), snap, "xp", "level up with 99 XP")
-    # KES-C-39: a level also costs level_coins (150 + 100 per level above 1).
-    var poor := rich(149, 0, 100)
-    rejected(Progression.level_up(poor, "r3c", data), poor.duplicate(true), "coins", "level up with 149 coins")
+    # KES-C-39: a level also costs level_coins (KES-C-74: 300 + 200 per level above 1).
+    var poor := rich(299, 0, 100)
+    rejected(Progression.level_up(poor, "r3c", data), poor.duplicate(true), "coins", "level up with 299 coins")
     rejected(Progression.craft(b, "r4", "twin", data), snap, "scrap", "forge a second 双翼徽记 (1-1 won) with 23 scrap")
     rejected(Progression.craft(b, "r5", "fuse", data), snap, "badge", "forge a badge before its stage is won")
     rejected(Progression.craft(fresh_scrap(40), "r6", "edge", data), fresh_scrap(40), "locked", "forge before 1-1 is cleared")
@@ -459,12 +459,16 @@ func test_eco02():
     rejected(Progression.equip(b, "ghost", "twin", 0, data), snap, "unknown", "equip on an unknown hero")
     check(b == snap and b.ops.is_empty(), "refusals leave no receipt")
     # With the balance: exact costs, one receipt each, a replay changes nothing.
+    # KES-C-74: XP 100 + 60 per level above 1 (12160 to level 20), coins 300 + 200 (39900).
     var lv_coins := 0
+    var lv_xp := 0
     for k in range(19):
-        lv_coins += 150 + 100 * k
-    check(lv_coins == 19950 and int(data.progression.level_coins.base) == 150 and int(data.progression.level_coins.step) == 100,
-        "level 1 to 20 costs 19950 coins")
-    var c := rich(480 + lv_coins, 24 + 24, 100 * 19 + 50)
+        lv_coins += 300 + 200 * k
+        lv_xp += 100 + 60 * k
+    check(lv_coins == 39900 and int(data.progression.level_coins.base) == 300 and int(data.progression.level_coins.step) == 200,
+        "level 1 to 20 costs 39900 coins")
+    check(lv_xp == 12160 and int(data.progression.xp_per_level) == 100 and int(data.progression.xp_step) == 60, "level 1 to 20 costs 12160 XP")
+    var c := rich(480 + lv_coins, 24 + 24, lv_xp + 50)
     var r := Progression.craft(c, "q1", "edge", data)
     check(r.ok and r.body.wallet.scrap == 24 and Progression.owns(r.body, "edge") and r.receipt.scrap == 24, "forge: -24 scrap, 锋刃 owned")
     var again := Progression.craft(r.body, "q1", "edge", data)
@@ -480,7 +484,7 @@ func test_eco02():
         c = r.body
     check(c.level == 20 and c.xp == 50 and c.wallet.coins == 480, "19 level ups: level 20, 50 XP and 480 coins left")
     rejected(Progression.level_up(c, "l99", data), c, "max_level", "level past 20")
-    ledger_consistent(c, "ECO-02 spending", {"coins": 480 + lv_coins, "scrap": 48, "xp": 1950}, ["twin"])
+    ledger_consistent(c, "ECO-02 spending", {"coins": 480 + lv_coins, "scrap": 48, "xp": lv_xp + 50}, ["twin"])
     # The level reaches the battle: damage x(1 + 0.02 x 19).
     check(Progression.loadout(c, data).level == 20 and first_hit({"level": 20}, "bruno", "normal") == roundi(24 * 1.38), "level 20: 24 -> 33")
     # Through the growth screen: the reason is shown, nothing is written.
@@ -735,7 +739,7 @@ func test_twenty_retries():
             check(f.open_hero(lead) == "hero" and f.hero_gear_tap("edge") == "equip", "retry %d: 锋刃 on the lead" % i)
             f.back()
             rev += 1
-        if f.xp_total() >= 100:
+        if f.level_model().can:     # KES-C-74: the XP and coin price grow with the level
             check(f.grow_level_up() == "level", "retry %d: level up" % i)
             rev += 1
         # The next rank of 机动 (行军, 探路, 赏金...) whenever the points allow it.
