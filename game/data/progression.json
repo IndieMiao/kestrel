@@ -30,7 +30,7 @@
   "reset_coins":60
  },
  "craft_cost":24,"badge_craft_cost":60,"salvage":6,
- "kill_gold":2,"wave_gold":15,"win_gold":50,"defeat_gold":10,"stage_xp":20,"damage_per_level":0.02,"star_damage":[1.0],
+ "kill_gold":2,"wave_gold":15,"win_gold":50,"defeat_gold":10,"stage_xp":20,"damage_per_level":0.02,"hp_per_level":0.03,"star_damage":[1.0,1.03,1.06,1.09,1.12],"star_hp":[1.0,1.03,1.06,1.09,1.12],
  "stage_stars":{"time_sec":75},"xp_per_level":100,"level_coins":{"base":150,"step":100},"max_level":20,
  "gear_drop_per_wave":0.45,"win_random_gear":2,"drop_quality":0,
  "qualities":[["white","白"],["green","绿"],["blue","蓝"],["purple","紫"],["gold","金"]],

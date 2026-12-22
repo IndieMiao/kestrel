@@ -487,7 +487,7 @@ func test_on_disk():
     check(FileAccess.get_file_as_string(dir.path_join("profile.schema6")) == raw and not FileAccess.file_exists(dir.path_join("profile.schema6.part")),
         "the old file kept once as profile.schema6")
     check(f.sim.gear == {"bruno": {"edge": 2, "plate": 1, "twin": 0}, "penny": {"edge": 0, "plate": 1}, "nick": {"edge": 0, "plate": 1}}
-        and hero(f.sim, "bruno").max_hp == roundi(160 * (1 + 0.1 + 0.42)), "the first battle: each hero's gear (Bruno %d HP)" % hero(f.sim, "bruno").max_hp)
+        and hero(f.sim, "bruno").max_hp == roundi(160 * Progression.level_hp(data, 6) * (1 + 0.1 + 0.42)), "the first battle: each hero's gear (Bruno %d HP: level 6 +15%% KES-C-61, 强健 +10%%, 重甲·绿 +42%%)" % hero(f.sim, "bruno").max_hp)
     var g = BattleFlow.new(data, {}, ROOT.path_join("settings.cfg"), dir)
     check(g.profile == f.profile and g.save_notice == "", "second open: no migration, the same profile")
 

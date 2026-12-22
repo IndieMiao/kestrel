@@ -367,6 +367,15 @@ class Validation(unittest.TestCase):
         af=sk['skills']['astra_aftershock']
         self.assertEqual((af['min_hits'],af['targets'],af['damage'],af['cd'],af['needs_lead_tag']),(2,2,20,3.0,'blast'))
         self.assertEqual(p['star_damage'][0],1.0)
+        # KES-C-61: one damage and one max HP factor per star (tavern rank_up_cost + 1 stars), rising,
+        # at most +12% (docs/04); the team level adds hp_per_level max HP to every hero.
+        tv=read('tavern')
+        for key in ('star_damage','star_hp'):
+            t=p[key]
+            self.assertEqual(len(t),len(tv['rank_up_cost'])+1,key)
+            self.assertEqual(t[0],1.0,key)
+            self.assertTrue(all(b>a for a,b in zip(t,t[1:])) and t[-1]<=1.12+1e-9,key)
+        self.assertTrue(0<=p['hp_per_level']<=0.05)
         # K05b stage stars: clear, nobody down (KES-C-59, was HP ratio left), battle time.
         st=p['stage_stars']
         self.assertEqual(set(st),{'time_sec'})

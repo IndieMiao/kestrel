@@ -1947,6 +1947,8 @@ func _result_panel():
         cy += icon_row(Rect2(ix, cy, iw, 40), "icon_chest", m.drops_line, 24, Color("ffe9a8")) + 4.0
     if m.slot_line != "":
         cy += icon_row(Rect2(ix, cy, iw, 40), "", m.slot_line, 26, Color("7bead3")) + 4.0   # KES-C-47
+    if not m.get("star_row", []).is_empty():
+        cy += _star_row(Rect2(ix, cy, iw, 30), m.star_row) + 2.0      # KES-C-61
     cy = maxf(cy + 13.0, y + 580)
     if m.worst_unit != "":
         cy += icon_row(Rect2(ix, cy, iw, 36), "", flow.text("worst") % [m.worst_name, m.worst_damage], 22, Color("cfe3f5")) + 4.0
@@ -1968,6 +1970,46 @@ func _result_panel():
         draw_rect(team_r.grow(6), Color(1.0, 0.82, 0.4, 0.4 + 0.6 * _ring()), false, 4.0)
     button(flow.layout("result_grow"), flow.text("grow"), 34)
     button(flow.layout("result_home"), flow.text("to_home"), 34)
+
+# KES-C-61 result: "星级加成" then each fielded hero's portrait and its star bonus
+# ("3★ +6%"; "+6%/+3%" when the damage and HP bonuses differ), centred in r. Returns r's height.
+func _star_row(r: Rect2, rows: Array) -> float:
+    var head: String = flow.text("star_head")
+    var parts: Array = []
+    for row in rows:
+        parts.append(flow.text("star_part") % [row.star, row.damage] if row.damage == row.hp
+            else flow.text("star_part_split") % [row.star, row.damage, row.hp])
+    # Whole row at 24 px; one grid step smaller only if it would leave r.
+    var k := fs(22)
+    var w := _star_row_width(head, parts, k)
+    while font_grid > 0 and k > font_grid and w > r.size.x:
+        k -= font_grid
+        w = _star_row_width(head, parts, k)
+    var x := r.position.x + maxf(0.0, (r.size.x - w) * 0.5)
+    var base := r.position.y + r.size.y * 0.5 + k * 0.36
+    dstr(Vector2(x, base), head, HORIZONTAL_ALIGNMENT_LEFT, -1, k, Color("7bead3"))
+    x += font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, k).x + STAR_GAP
+    for i in range(rows.size()):
+        _hero_dot(Vector2(x + STAR_ICON * 0.5, r.position.y + r.size.y * 0.5), str(rows[i].hero), str(rows[i].name).left(1))
+        x += STAR_ICON
+        dstr(Vector2(x, base), parts[i], HORIZONTAL_ALIGNMENT_LEFT, -1, k, Color("cfe3f5"))
+        x += font.get_string_size(parts[i], HORIZONTAL_ALIGNMENT_LEFT, -1, k).x + STAR_GAP
+    return r.size.y
+const STAR_ICON := 38.0
+const STAR_GAP := 10.0
+
+func _star_row_width(head: String, parts: Array, k: int) -> float:
+    var w := font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, k).x
+    for s in parts:
+        w += STAR_GAP + STAR_ICON + font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, k).x
+    return w
+
+# A small round hero marker for one line of text: the hero's colour and the first character
+# of its name.
+func _hero_dot(c: Vector2, id: String, ch: String):
+    draw_circle(c, 18, C_INK)
+    draw_circle(c, 16, HERO_COLORS.get(id, Color.WHITE))
+    center_label(Rect2(c - Vector2(16, 16), Vector2(32, 32)), ch, 22, Color.WHITE)
 
 # KES-C-52: an optional pixel icon and a line of text centred together in r; the text gets the
 # width the icon leaves, so the two never overlap. Too long for 24 px on one line, it wraps onto
@@ -2247,12 +2289,18 @@ func _prepare_panel():
         var cd: Dictionary = m.cards[i]
         var r: Rect2 = BattleFlow.rect(L.prepare_cards[i])
         box(r, Color("1c3652"), Color("f2c84b") if cd.slot >= 0 else C_BTN_EDGE)
-        _hero_icon(r.position + Vector2(62, r.size.y * 0.5), cd.hero, 40)
-        label(r.position + Vector2(124, 34), "%s  %s · %s" % [cd.name, cd.tier, cd.faction], 26)
+        # KES-C-61: the hero's star after the name and its own damage / HP bonus on the right of
+        # the name row; the 借用 / 已上阵 tags moved under the icon to make room.
+        _hero_icon(r.position + Vector2(62, 60), cd.hero, 40)
+        var title: String = "%s %s %s · %s" % [cd.name, cd.star_text, cd.tier, cd.faction]
+        label(r.position + Vector2(124, 34), title, 26)
+        var bonus: String = "%s %s" % [cd.star_damage, cd.star_hp]
+        var room: float = r.size.x - 138.0 - font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs(26)).x - 16.0
+        dstr(r.position + Vector2(124, 34), bonus, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 138.0, fit(bonus, 22, room), Color("ffe9a8"))
         if cd.loan:
-            _tag(r.position + Vector2(r.size.x - 150, 14), flow.text("loan"))
+            _tag(r.position + Vector2(6, 112), flow.text("loan"))
         if cd.slot >= 0:
-            _tag(r.position + Vector2(r.size.x - 84, 14), flow.text("in_team"))
+            _tag(r.position + Vector2(66, 112), flow.text("in_team"))
         # KES-C-57: three lines (阿斯特拉's 雷锤, 尼克's 破甲补雷 need them) inside the 150 high card.
         dmstr(r.position + Vector2(124, 64), cd.desc, HORIZONTAL_ALIGNMENT_LEFT,
             r.size.x - 140, 20, 3, Color("cfe3f5"))

@@ -1009,10 +1009,12 @@ func prepare_model() -> Dictionary:
     for id in selectable():
         var info: Dictionary = heroes_info[id]
         var f := str(info.faction)
+        var sb := Progression.star_bonus(data, Progression.hero_star(profile, id, data))   # KES-C-61
         cards.append({"hero": id, "name": hero_names[id], "tier": str(info.tier),
             "faction": str(data.team.factions[f].name), "loan": roster.status(id) not in ["owned", ""],
             "slot": ids.find(id), "role": desc_key, "skill": str(_skill_entry(id, desc_key).get("name", "")),
-            "desc": str(info[desc_key])})
+            "desc": str(info[desc_key]), "star": sb.star, "star_text": text("hero_star") % sb.star,
+            "star_damage": text("star_damage") % sb.damage, "star_hp": text("star_hp_bonus") % sb.hp})
     var lines: Array = []
     var fx := TeamRules.factions(draft, data)
     for f in fx.active:
@@ -1186,7 +1188,21 @@ func _build_result() -> Dictionary:
         "drops": receipt.get("drops", []).duplicate(true), "scrap": int(receipt.get("scrap", 0)),
         "drops_line": text("drops") % "、".join(drop_parts) if not drop_parts.is_empty() else "",
         "slot_line": slot_line(),
+        "star_row": star_rows(),
     }
+
+# KES-C-61: the star bonus each fielded hero fought with, in slot order: {hero, name, star,
+# damage, hp} (whole percents). Empty outside a battle.
+func star_rows() -> Array:
+    var rows: Array = []
+    if sim == null:
+        return rows
+    for id in TeamRules.slots(sim.team):
+        if id != null:
+            var sb := Progression.star_bonus(data, sim.hero_star(str(id)))
+            sb.merge({"hero": str(id), "name": hero_names[id]}, true)
+            rows.append(sb)
+    return rows
 
 # Wave choice panel title (timed-wave stages only; KES-C-32 field stages level up instead).
 func choice_title() -> String:
@@ -1399,7 +1415,7 @@ func _gear_name(id: String, q: int) -> String:
 func team_max_hp(m: Dictionary) -> int:
     var ids: Array = TeamRules.slots(roster.team).filter(func(x): return x != null).map(func(x): return str(x))
     var n := 0
-    var hp: Dictionary = BattleSim.hero_max_hp(data, ids, m)
+    var hp: Dictionary = BattleSim.hero_max_hp(data, ids, m, Progression.loadout(profile, data))
     for id in hp:
         n += int(hp[id])
     return n
@@ -1410,7 +1426,7 @@ func grow_model() -> Dictionary:
     var table := Progression.gear_table(data)
     var lo := Progression.loadout(profile, data)
     var m := Progression.battle_mods(lo.gear, lo.talents, roster.team, data)
-    var level_coef := 1.0 + float(p.damage_per_level) * (lv - 1)
+    var level_coef := Progression.level_damage(data, lv)
     # KES-C-60: one card per fielded hero (tap: its hero page), in battle order.
     var heroes: Array = []
     var ids := TeamRules.slots(roster.team)
@@ -1465,7 +1481,8 @@ func grow_model() -> Dictionary:
     return {
         "info": text("grow_info") % [lv, xp_total(), int(p.xp_per_level), coins(), scrap()],
         "stats": text("grow_stats") % [team_max_hp(m), roundi(float(m.normal_add) * 100),
-            roundi(float(m.skill_add) * 100), roundi(float(m.speed_add) * 100), roundi(float(data.follow.radius) + float(m.radius_add) + float(m.heroes.get(str(roster.team.lead), {}).get("radius_add", 0.0))), level_coef],
+            roundi(float(m.skill_add) * 100), roundi(float(m.speed_add) * 100), roundi(float(data.follow.radius) + float(m.radius_add) + float(m.heroes.get(str(roster.team.lead), {}).get("radius_add", 0.0))), level_coef,
+            Progression.level_hp(data, lv)],
         "mods": m, "level": lv, "level_text": text("grow_level_max") if maxed else text("grow_level_up") % int(p.xp_per_level),
         # KES-C-39: the level's coin price on a second line ("" when free or maxed).
         "level_coins_text": "" if maxed or Progression.level_coins(profile, data) <= 0 else text("grow_level_coins") % Progression.level_coins(profile, data),
@@ -1575,7 +1592,7 @@ func hero_stats(hero: String) -> Dictionary:
         t = {"lead": hero, "aids": [null, null]}      # benched: as it would fight leading
     var m := Progression.battle_mods(lo.gear, lo.talents, t, data)
     var hm: Dictionary = m.heroes.get(hero, Progression.hero_mods({}, "", data))
-    return {"hp": int(BattleSim.hero_max_hp(data, [hero], m)[hero]), "mods": hm}
+    return {"hp": int(BattleSim.hero_max_hp(data, [hero], m, lo)[hero]), "mods": hm}
 
 func hero_model() -> Dictionary:
     var table := Progression.gear_table(data)
