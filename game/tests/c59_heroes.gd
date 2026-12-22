@@ -380,9 +380,9 @@ func test_upgrades():
     l._apply([l._hit(0, "penny", m, "normal", 5.0, m.p)])
     l._cleanup()
     check(hero(l, "penny").hp == 53 and hero(l, "bruno").hp == 50 and hero(l, "nick").hp == 50, "汲取: the killer (Penny) heals 3")
-    # Talents: 强健 and 坚盾 on every bar.
-    var t = BattleSim.new(data, "pine_01", {"talents": {"vigor": 1, "bulwark": 1}})
-    check(t.heroes.map(func(h): return [h.max_hp, h.shield]) == [[176, 12], [110, 12], [105, 12]], "强健 +10% and 坚盾 12 on each hero")
+    # Talents: 强健 and 坚盾 on every bar (KES-C-77: 强健 2/3 +10%, 坚盾 2/2 16).
+    var t = BattleSim.new(data, "pine_01", {"talents": {"vigor": 2, "bulwark": 2}})
+    check(t.heroes.map(func(h): return [h.max_hp, h.shield]) == [[176, 16], [110, 16], [105, 16]], "强健 +10% and 坚盾 16 on each hero")
 
 # ---- 7. view ----
 
