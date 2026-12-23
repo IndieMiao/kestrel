@@ -2115,7 +2115,8 @@ func _hero_chip(box: Rect2, a: Dictionary):
     if a.down:
         var s: String = flow.text("hero_down_revive" if a.revivable else "hero_down")
         var col := Color(str(flow.ui.hero_bar.revive)) if a.revivable else Color("ff8a7a")
-        var kd := fit(s, 18, hb.size.x)
+        # V-304: the font's own 12 px, so the line keeps to the bar's row under the name.
+        var kd := fit(s, int(hc.status_px), hb.size.x)
         dstr(Vector2(hb.position.x, hb.end.y), s, HORIZONTAL_ALIGNMENT_LEFT, hb.size.x, kd, col)
         return
     draw_rect(hb.grow(2), C_INK)

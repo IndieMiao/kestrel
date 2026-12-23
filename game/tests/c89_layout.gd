@@ -168,6 +168,14 @@ func chip_items(view, i: int) -> Array:
 func texts(items: Array) -> Array:
     return items.filter(func(b): return b.kind == "text").map(func(b): return str(b.s))
 
+# No text of chip i touches another text or icon of it.
+func apart(view, i: int, what: String):
+    var items := chip_items(view, i)
+    for a in items:
+        for b in items:
+            if a != b and a.kind == "text" and a.rect.grow(-0.5).intersects(b.rect.grow(-0.5)):
+                check(false, "%s: '%s' %s overlaps '%s' %s" % [what, a.s, a.rect, b.get("s", b.get("name", "")), b.rect])
+
 func test_chips():
     var view = new_view()
     var f = view.flow
@@ -218,15 +226,19 @@ func test_chips():
         var nb: Array = items.filter(func(x): return x.kind == "text" and x.s == name)
         check(nb.size() == 1 and int(nb[0].k) == view.fs(18), "chip %d: %s at the chip's name size (%s)" % [i, name, nb.map(func(x): return x.k)])
     check(f.sim.find_mob(f.sim.boss_id) != null, "the boss is on the field (its bar drawn)")
-    # A downed hero: 倒下 · 可扶起 while it can be revived, 倒下 once it cannot.
-    var nick: Dictionary = f.sim.heroes.filter(func(h): return h.stats.id == "astra")[0]
-    var m: Dictionary = f.sim._make_enemy("goblin", Vector2(360, 260), -1)
-    f.sim._strike(m, {"attack_id": "c89:down", "damage": 99999}, [nick])
-    await frame(view)
-    var ni: int = avs.map(func(a): return a.hero).find("astra")
-    check(nick.down and texts(chip_items(view, ni)).has(f.text("hero_down_revive")), "a downed hero that can be revived: %s" % [texts(chip_items(view, ni))])
-    nick.revives = 99
-    await frame(view)
-    check(not f.sim.can_revive(nick) and texts(chip_items(view, ni)).has(f.text("hero_down")), "a downed hero past its revives: %s" % [texts(chip_items(view, ni))])
+    # A downed hero: 倒下 · 可扶起 while it can be revived, 倒下 once it cannot; the status line
+    # stays clear of the name and the 试用 tag (V-304), for the lead (·主) and a borrowed aid.
+    for id in ["astra", "bruno"]:
+        var h: Dictionary = f.sim.heroes.filter(func(x): return x.stats.id == id)[0]
+        var m: Dictionary = f.sim._make_enemy("goblin", Vector2(360, 260), -1)
+        f.sim._strike(m, {"attack_id": "c89:down:" + id, "damage": 99999}, [h])
+        await frame(view)
+        var ni: int = avs.map(func(a): return a.hero).find(id)
+        check(h.down and texts(chip_items(view, ni)).has(f.text("hero_down_revive")), "%s down, can be revived: %s" % [id, texts(chip_items(view, ni))])
+        apart(view, ni, id + " down, can be revived")
+        h.revives = 99
+        await frame(view)
+        check(not f.sim.can_revive(h) and texts(chip_items(view, ni)).has(f.text("hero_down")), "%s down past its revives: %s" % [id, texts(chip_items(view, ni))])
+        apart(view, ni, id + " down for good")
     root.remove_child(view)
     view.free()

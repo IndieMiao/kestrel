@@ -629,6 +629,7 @@ class Validation(unittest.TestCase):
             for d in chips[i+1:]:
                 self.assertFalse(overlap(c,d),'hero chips overlap')
         self.assertTrue(2*hc['r']<=hc['h'] and hc['tag_h']+hc['bar_h']<=hc['h'] and hc['crop'][2]*2<=2*hc['r']+4)
+        self.assertTrue(0<hc['status_px']<=hc['bar_h']+4,'倒下 line keeps to the bar row (V-304)')
         self.assertGreaterEqual(hc['tag_h'],30,'试用 tag as tall as the other tags (V-301: 24 swallowed its 18 px text)')
         for k in ('boss_bar','next_wave'):
             self.assertGreaterEqual(L[k][1],field[1],k+' below the HUD band')
