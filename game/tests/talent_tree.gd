@@ -108,6 +108,7 @@ func content() -> Dictionary:
     for id in c.battle.units:
         c.battle.units[id].speed = 0
         c.battle.units[id].cd = 999
+        c.battle.units[id].erase("basic")      # KES-C-90: no normal attacks either
     return c
 
 # A sim with every stage wave already done and an empty test wave to fill by hand.

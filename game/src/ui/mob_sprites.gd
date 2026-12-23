@@ -8,6 +8,8 @@ extends RefCounted
 # Animation from sim events, view-only (never writes the sim):
 #   warn (its own telegraph)  -> attack, timed so the contact frame shows on the tick the
 #                                 telegraph lands (idle until then)
+#   mob_basic (KES-C-90)      -> attack the same way, the contact frame on the tick the normal
+#                                 attack lands (physical) or the bolt leaves (magic)
 #   damage on it              -> hit, unless it is attacking
 #   boss_summon / boss_phase  -> cast (boss sets that have it), else attack
 #   kill                      -> a corpse plays down where it fell, then fades over corpse_linger_sec
@@ -49,7 +51,7 @@ func observe(sim, events: Array):
     for e in events:
         var t := int(e.tick)
         match str(e.type):
-            "warn":
+            "warn", "mob_basic":
                 var tr = tracks.get(e.get("target", -1))
                 if tr != null and has(tr.unit):
                     var c: float = _atlas(tr.unit).contact_time("attack")

@@ -10,6 +10,8 @@ extends RefCounted
 # KES-C-67 also a rock rising or crumbling).
 # KES-C-32 upgrades: up_<fx> items (bounce, pierce, blast, nova, chain, meteor, pulse,
 # thorns, spirit), frost marks, crit numbers and a banner for each pick and evolution.
+# KES-C-90: mob_physical / mob_magic on a hero hit by an enemy normal attack; its number
+# (team_hit with basic) is drawn smaller and in the attack's colour.
 const Impact = preload("res://src/ui/impact.gd")
 var fx: Dictionary
 var hz := 60
@@ -79,8 +81,15 @@ func consume(sim, events: Array):
             "team_damage":
                 # KES-C-59: the number rises from the hero that was hit.
                 team_hit_tick = t
+                var basic := str(e.get("basic", ""))
                 items.append({"kind": "team_hit", "t0": t, "dur": ticks(fx.team_hit_sec), "pos": e.get("pos", sim.center),
-                    "text": "-%d" % int(e.damage) if int(e.damage) > 0 else "盾 -%d" % int(e.absorbed)})
+                    "text": "-%d" % int(e.damage) if int(e.damage) > 0 else "盾 -%d" % int(e.absorbed), "basic": basic})
+                if basic != "":
+                    # KES-C-90: an enemy normal attack marks the hero it hit: claw marks (physical) or
+                    # a violet burst (magic), unlike the red-warned skills.
+                    var from = last_pos.get(e.target, e.get("pos", sim.center))
+                    items.append({"kind": "mob_" + basic, "t0": t, "dur": ticks(float(fx.get("mob_hit_sec", 0.3))),
+                        "pos": e.get("pos", sim.center), "from": from, "hero": str(e.get("hero", ""))})
             "hero_down":
                 items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec) * 2, "pos": e.pos + Vector2(0, -50),
                     "text": "倒下", "color": "ff8a7a"})

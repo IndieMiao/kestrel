@@ -98,6 +98,19 @@ extends "res://src/battle/squad_sim.gd"
 #
 # KES-C-47 slot unlocks: a team may field one, two or three heroes.
 #
+# KES-C-90 enemy normal attacks (battle.json units[u].basic, field_rules.basic): on field stages
+# a rank-and-file enemy with a basic entry also hits the nearest living hero within basic.range,
+# with no red warning and no dodge, every basic.cd seconds (x the enemy_cd pace), apart from its
+# warned skill. "physical" (melee) winds up for windup seconds ("mob_basic") and lands if that
+# hero is still within range + field_rules.basic.slack; "magic" (ranged, casters) winds up, then
+# looses a bolt ("mob_bolt", sim.bolts) that flies speed u/s to the hero it was aimed at and
+# lands on arrival unless that hero is down by then. A mob winding up starts no skill and a mob
+# with a warning, charge or trial open starts no normal attack; freezing cancels the wind-up.
+# The hit goes through the same hurt path as a skill (shield, talents, thorns), its team_damage
+# carries "basic": the kind. Hits scale by field.scale.basic (else field.scale.hit), the interval
+# by field.scale.basic_cd. Bosses have no basic entry. Off the field (timed-wave fixtures) and
+# with options.basic false: none.
+#
 # KES-C-59 one HP bar per hero (docs/design/heroes-growth-gear.html sections 3, 4, 7): each
 # fielded hero has its own max HP (battle.json hero_hp, talents' hp_pct and, KES-C-60, its own
 # plate on top), its own shield and its own HP. An enemy attack hurts every
@@ -201,6 +214,9 @@ var cover_next := -1         # tick to place the next set of rocks (-1: none due
 var _cover_rng := RandomNumberGenerator.new()
 var _cover_id := 0
 var goal_tick := -1          # tick the stage goal was met (the fight time; the show runs after)
+var basic_on := false        # KES-C-90 enemy normal attacks in this battle
+var basic_rules := {}        # ... battle.json field_rules.basic
+var bolts: Array = []        # ... magic bolts in flight: {attack_id, basic, mob, hero, from, start_tick, end_tick, damage}
 var up := {}                 # KES-C-32 run upgrades state (Upgrades.reset)
 var _cfg_base := {}          # follow config before upgrades changed radius or speed
 
@@ -294,6 +310,9 @@ func reset():
     _cover_id = 0
     _cover_rng.seed = hash("%d/%s/cover" % [int(opts.get("seed", 0)), str(stage.get("id", ""))])
     _setup_pace()
+    basic_rules = bcfg.get("field_rules", {}).get("basic", {})
+    basic_on = not field.is_empty() and bool(opts.get("basic", true)) and bool(basic_rules.get("on", false))
+    bolts = []
     for i in range(field.get("milestones", []).size()):
         # Field mode: wave i is the i-th kill milestone (no timed spawn of its own).
         waves.append({"index": i, "at_tick": 0, "units": {}, "pattern": "field", "src": {}, "spawned": false,
@@ -556,8 +575,11 @@ func _fall(h: Dictionary, m: Dictionary, tell: Dictionary):
     h.windup = 0
     h.windup_target = NO_TARGET
     _drop_target(h, "down")
-    emit("hero_down", {"hero": h.stats.id, "pos": h.p, "unit": m.unit, "attack_id": tell.attack_id,
-        "skill": str(tell.get("skill", "")), "revivable": can_revive(h)})
+    var e := {"hero": h.stats.id, "pos": h.p, "unit": m.unit, "attack_id": tell.attack_id,
+        "skill": str(tell.get("skill", "")), "revivable": can_revive(h)}
+    if tell.has("basic"):
+        e["basic"] = str(tell.basic)
+    emit("hero_down", e)
 
 # ---- commands ----
 
@@ -747,13 +769,16 @@ func _make_enemy(uid: String, p: Vector2, wave: int) -> Dictionary:
     var u: Dictionary = bcfg.units[uid]
     var m := {"id": _next_id, "unit": uid, "p": p, "hp": float(u.hp), "max_hp": float(u.hp), "wave": wave, "cd": 0,
         "tell": null, "charge": null, "facing": Vector2.DOWN, "face_lock": 0, "broken": 0,
-        "shield": bool(u.get("shield", false)), "shots": 0, "trial": null, "stun": 0, "frozen": 0, "hit_mult": 1.0}
+        "shield": bool(u.get("shield", false)), "shots": 0, "trial": null, "stun": 0, "frozen": 0, "hit_mult": 1.0,
+        "swing": null, "bcd": 0, "basic_mult": 1.0, "basic_cd": 1.0}
     if wave < 0 and not field.is_empty():
         # KES-C-39: the stage's field scale (the field boss resets its HP from field.boss.hp).
         var sc: Dictionary = field.get("scale", {})
         m.hp = float(u.hp) * float(sc.get("hp", 1.0))
         m.max_hp = m.hp
         m.hit_mult = float(sc.get("hit", 1.0))
+        m.basic_mult = float(sc.get("basic", sc.get("hit", 1.0)))     # KES-C-90 normal attack hit and interval
+        m.basic_cd = float(sc.get("basic_cd", 1.0))
     _next_id += 1
     return m
 
@@ -799,6 +824,8 @@ func _move_mobs():
             continue
         if m.cd > 0:
             m.cd -= 1
+        if m.bcd > 0:
+            m.bcd -= 1
         if m.stun > 0:
             # K05b boss stun: no movement, no attacks; the attack cycle restarts afterwards.
             m.stun -= 1
@@ -809,7 +836,7 @@ func _move_mobs():
         if m.id == boss_id and not kit.is_empty():
             _boss_think(m)
             continue
-        if m.tell != null or m.charge != null or m.trial != null:
+        if m.tell != null or m.charge != null or m.trial != null or m.swing != null:
             continue
         var h := _nearest_hero(m.p)
         if m.shield:
@@ -833,6 +860,60 @@ func _move_mobs():
                 _start_trial(m, u)
             else:
                 _start_tell(m, u, h)
+        elif basic_on and u.has("basic") and m.bcd == 0 and not h.down and d <= float(u.basic.range) + 0.001:
+            _start_basic(m, u.basic, h)
+
+# ---- KES-C-90 enemy normal attacks ----
+
+# Wind-up toward hero h; the attack cycle (cd) runs from here.
+func _start_basic(m: Dictionary, b: Dictionary, h: Dictionary):
+    m.bcd = ticks(float(b.cd) * float(m.basic_cd) * pace_of("enemy_cd"))
+    m.swing = {"attack_id": "%d:%d:basic" % [m.id, tick_count], "basic": str(b.kind), "hero": h,
+        "start_tick": tick_count, "end_tick": tick_count + ticks(float(b.windup)), "damage": maxi(1, roundi(float(b.hit) * float(m.basic_mult)))}
+    emit("mob_basic", {"target": m.id, "unit": m.unit, "kind": str(b.kind), "hero": h.stats.id, "attack_id": m.swing.attack_id,
+        "from": m.p, "to": h.p, "end_tick": m.swing.end_tick})
+
+# Freeze (or anything else that stops the enemy) drops the wind-up; the cooldown keeps running.
+func cancel_basic(m: Dictionary):
+    if m.get("swing") == null:
+        return
+    emit("mob_basic_cancel", {"target": m.id, "attack_id": m.swing.attack_id})
+    m.swing = null
+
+# The wind-up ends: a physical blow lands on its hero if still close enough, a magic bolt sets off.
+func _release_basic(m: Dictionary, b: Dictionary):
+    var sw: Dictionary = m.swing
+    m.swing = null
+    var h: Dictionary = sw.hero
+    if sw.basic == "magic":
+        var dist: float = m.p.distance_to(h.p)
+        var bolt := {"attack_id": sw.attack_id, "basic": "magic", "mob": m, "hero": h, "from": m.p, "start_tick": tick_count,
+            "end_tick": tick_count + maxi(1, ceili(dist / float(b.speed) * hz)), "damage": sw.damage}
+        bolts.append(bolt)
+        emit("mob_bolt", {"target": m.id, "unit": m.unit, "hero": h.stats.id, "attack_id": sw.attack_id, "from": m.p,
+            "to": h.p, "end_tick": bolt.end_tick})
+        return
+    if h.down or m.p.distance_to(h.p) > float(b.range) + float(basic_rules.get("slack", 0.0)) + 0.001:
+        emit("mob_basic_miss", {"target": m.id, "attack_id": sw.attack_id, "hero": h.stats.id})
+        return
+    _strike(m, sw, [h])
+
+# Bolts that arrive this tick hit the hero they were aimed at (none if it is down by then).
+func _advance_bolts():
+    for bolt in bolts.duplicate():
+        if tick_count < int(bolt.end_tick):
+            continue
+        bolts.erase(bolt)
+        var h: Dictionary = bolt.hero
+        if h.down:
+            emit("mob_basic_miss", {"target": bolt.mob.id, "attack_id": bolt.attack_id, "hero": h.stats.id})
+            continue
+        _strike(bolt.mob, bolt, [h])
+
+# Where a bolt is now: from its start toward the hero (it follows the hero), for the view.
+func bolt_pos(bolt: Dictionary) -> Vector2:
+    var k := clampf(float(tick_count - int(bolt.start_tick)) / maxf(1.0, float(bolt.end_tick) - float(bolt.start_tick)), 0.0, 1.0)
+    return (bolt.from as Vector2).lerp(bolt.hero.p, k)
 
 func _start_tell(m: Dictionary, u: Dictionary, h: Dictionary):
     var tell := {"attack_id": "%d:%d" % [m.id, tick_count], "shape": u.shape, "end_tick": tick_count + ticks(float(u.tell) * pace_of("enemy_tell")),
@@ -1294,6 +1375,7 @@ func _scatter():
     for p in pending:
         emit("scatter", {"target": p.enemy.id, "unit": p.enemy.unit, "pos": p.enemy.p})
     pending.clear()
+    bolts.clear()      # KES-C-90: nothing in flight hurts the team after the boss falls
 
 # Active telegraphs for the view: copies of each enemy tell (fixed landing spots).
 func warnings() -> Array:
@@ -1380,6 +1462,7 @@ func _attacks():
     _advance_shots(hits)
     _due_effects(hits)
     _enemy_attacks()
+    _advance_bolts()
     hits.append_array(thorn_hits)
     thorn_hits = []
     Upgrades.tick(self, hits)
@@ -1687,6 +1770,10 @@ func _enemy_attacks():
         if m.hp <= 0:
             continue
         var u := unit(m)
+        if m.swing != null:
+            if tick_count >= int(m.swing.end_tick):
+                _release_basic(m, u.basic)
+            continue
         if m.trial != null:
             _advance_trial(m, u)
             continue
@@ -1801,6 +1888,8 @@ func _lose(h: Dictionary, m: Dictionary, tell: Dictionary, dmg: int, warded := f
     var e := {"target": m.id, "attack_id": tell.attack_id, "hero": h.stats.id, "pos": h.p,
         "damage": dmg - absorbed, "absorbed": absorbed, "hp": h.hp, "max_hp": h.max_hp, "team_hp": team_hp,
         "unit": m.unit, "skill": str(tell.get("skill", ""))}
+    if tell.has("basic"):
+        e["basic"] = str(tell.basic)     # KES-C-90: a normal attack, "physical" or "magic"
     if warded:
         e["ward"] = true
     emit("team_damage", e)

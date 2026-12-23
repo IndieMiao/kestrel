@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "note": "KES-C-50 hit feel (src/ui/impact.gd, pixel_sparks.gd; drawn by battle_view.gd). Presentation only, never read by the simulation. Tiers from sim events: hit (normal attack), heavy (hero skill, barrel, back or armour-breaking hit), crit, kill (big = the units in kill.big), boss_land (a boss skill landing), boss_phase, boss_death. Hitstop holds the battle for a few frames (the finger still moves), within budget_sec per window_sec of real time; the rare boss moments in unbudgeted are never cut short. KES-C-65 hero_hit: the hero that was hit flashes white (flash.white_mod) for white_sec, then red (flash.team_mod) until tint_sec, in both effect modes, and jolts sideways jolt_art_px whole art pixels (easing to one) flipping jolt_hz times a second for jolt_sec (not in low effects mode), with the hero_hit burst. Shake is a trauma value (0..1) per event, drawn as offset = max_px * trauma^2 sampled at hz and snapped to whole art pixels (pixel_art.json scale), so the pixel grid stays aligned; procs (upgrade blasts, meteors, novas) only raise it up to proc_cap. Particles are whole-art-pixel squares from the kestrel32 palette (art/pixelart.json): sparks (fast, short), chunks (debris with gravity and one bounce), embers (rising), dust (outward on the ground) and pixel rings (shockwaves); at most particles.max live, the oldest go first. Low effects mode (pause panel) draws no shake, no particles and no rings; hitstop stays (hitstop.low_fx). Change docs/05 (KES-C-50), docs/plans/C-50.md and tools/verify.py test_impact together.",
+ "note": "KES-C-50 hit feel (src/ui/impact.gd, pixel_sparks.gd; drawn by battle_view.gd). Presentation only, never read by the simulation. Tiers from sim events: hit (normal attack), heavy (hero skill, barrel, back or armour-breaking hit), crit, kill (big = the units in kill.big), boss_land (a boss skill landing), boss_phase, boss_death. Hitstop holds the battle for a few frames (the finger still moves), within budget_sec per window_sec of real time; the rare boss moments in unbudgeted are never cut short. KES-C-65 hero_hit: the hero that was hit flashes white (flash.white_mod) for white_sec, then red (flash.team_mod) until tint_sec, in both effect modes, and jolts sideways jolt_art_px whole art pixels (easing to one) flipping jolt_hz times a second for jolt_sec (not in low effects mode), with the hero_hit burst. Shake is a trauma value (0..1) per event, drawn as offset = max_px * trauma^2 sampled at hz and snapped to whole art pixels (pixel_art.json scale), so the pixel grid stays aligned; procs (upgrade blasts, meteors, novas) only raise it up to proc_cap. Particles are whole-art-pixel squares from the kestrel32 palette (art/pixelart.json): sparks (fast, short), chunks (debris with gravity and one bounce), embers (rising), dust (outward on the ground) and pixel rings (shockwaves); at most particles.max live, the oldest go first. Low effects mode (pause panel) draws no shake, no particles and no rings; hitstop stays (hitstop.low_fx). KES-C-90: a hero hit by an enemy normal attack (team_damage with basic) gets the basic_physical or basic_magic burst (arcane: violet sparks) instead of hero_hit, and the smaller basic_hit shake. Change docs/05 (KES-C-50), docs/plans/C-50.md and tools/verify.py test_impact together.",
  "hitstop": {
   "on": true,
   "low_fx": true,
@@ -23,11 +23,12 @@
    "blast": 0.45,
    "proc": 0.12,
    "team_hit": 0.3,
+   "basic_hit": 0.1,
    "boss_land": 0.7,
    "boss_phase": 0.8,
    "boss_death": 1.0
   },
-  "cooldown_sec": {"heavy": 0.15, "crit": 0.15, "proc": 0.2}
+  "cooldown_sec": {"heavy": 0.15, "crit": 0.15, "proc": 0.2, "basic_hit": 0.2}
  },
  "kill": {"big": ["guard", "ogre"]},
  "heavy_tags": ["shield", "hammer", "bounce_bomb", "barrel", "stick_bomb", "fuse", "overkill"],
@@ -55,7 +56,8 @@
     "rise": [70, 140],
     "colors": ["fff07a", "f5b331", "e07a1c", "e8503c"]
    },
-   "dust": {"life": [0.4, 0.7], "speed": [140, 260], "size": 2, "colors": ["eab486", "ffe0b8", "a89aa6"]}
+   "dust": {"life": [0.4, 0.7], "speed": [140, 260], "size": 2, "colors": ["eab486", "ffe0b8", "a89aa6"]},
+   "arcane": {"life": [0.16, 0.3], "speed": [180, 340], "size": 1, "colors": ["d68ae0", "8a4ab8", "f2ece4"]}
   },
   "unit_colors": {
    "goblin": ["2f6b3a", "5aa83c", "a8dc54"],
@@ -117,6 +119,15 @@
    "hero_hit": {
     "spark": 5,
     "star": {"r": 4, "sec": 0.08, "color": "e8503c"}
+   },
+   "basic_physical": {
+    "spark": 4,
+    "star": {"r": 4, "sec": 0.09, "color": "e07a1c"}
+   },
+   "basic_magic": {
+    "arcane": 6,
+    "ring": {"from": 6, "to": 26, "sec": 0.18, "color": "d68ae0", "rel": false},
+    "star": {"r": 4, "sec": 0.09, "color": "d68ae0"}
    },
    "boss_phase": {
     "spark": 14,

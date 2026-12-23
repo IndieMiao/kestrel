@@ -47,6 +47,7 @@ static func play(stage: String, o: Dictionary) -> Dictionary:
     var next_swipe := 0
     var hits := 0
     var taken := 0
+    var taken_basic := 0
     var first_up := -1
     var first_kills := -1
     var levelups := 0
@@ -87,10 +88,13 @@ static func play(stage: String, o: Dictionary) -> Dictionary:
             if e.type == "team_damage":
                 hits += 1
                 taken += int(e.damage) + int(e.get("absorbed", 0))
+                if e.has("basic"):
+                    taken_basic += int(e.damage) + int(e.get("absorbed", 0))    # KES-C-90 enemy normal attacks
     var r: Dictionary = s.result()
     r["max_hp"] = s.max_hp
     r["hits"] = hits
     r["taken"] = taken
+    r["taken_basic"] = taken_basic
     r["first_up_tick"] = first_up
     r["first_up_kills"] = first_kills
     r["levelups"] = levelups
