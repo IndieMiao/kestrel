@@ -210,7 +210,7 @@ func test_restart():
     check(g.map_model()[1].unlocked and g.map_model()[0].count == 3, "restart: map shows them")
     var hm: Dictionary = g.home_model()
     check(hm.level == 1 and hm.xp == 20 and hm.coins == 50 and hm.scrap == g.scrap(), "home top bar: level, XP, coins, scrap (KES-C-79)")
-    check(g.version_line() == "版本 0.3.2", "map corner shows the build version (C-27): " + g.version_line())
+    check(g.version_line() == "版本 0.3.3", "map corner shows the build version (C-27): " + g.version_line())
     check(g.profile.profile_id == f.profile.profile_id and g.profile.rev == f.profile.rev, "same profile, same rev")
     win(g, 100, 6000)
     check(g.result_model().first_clear == "" and g.coins() == 2 * WIN, "second win after restart: no badge, normal reward")

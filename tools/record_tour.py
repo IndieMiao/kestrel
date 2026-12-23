@@ -4,6 +4,8 @@ phase to the boss's death show, then a labelled full-field effects showcase. KES
 home, unlocks the second hero slot, and the winning 1-3 must show the boss walking (boss_moves >= 1). KES-C-87 (0.3.2):
 every run steers with the floating stick drawn (stick >= 1, KES-C-64), and the winning 1-3 shows the warning countdown
 (fronts >= 1, KES-C-65), the cover rocks (rocks >= 1) and a barrage cast while they stand (cover_barrages >= 1, KES-C-67).
+KES-C-91 (0.3.3): 1-1 opens with the squad walked to the left, bottom and right edges (edges = 3, KES-C-89) and shows
+a physical normal attack hit (basic_phys >= 1), 1-2 an archer's magic hit (basic_magic >= 1, KES-C-90).
 
     python3 tools/record_tour.py                 # -> build/tour/kestrel-tour.mp4 and a JSON report
     python3 tools/record_tour.py --check         # preflight only, list what this machine is missing
@@ -122,6 +124,13 @@ def parse_log(text):
     for k in ('fronts','rocks','cover_barrages'):
         if int(field(runs[3],k) or 0)<1:
             raise SystemExit('the second 1-3 run must show %s >= 1: %r'%(k,runs[3]))
+    # KES-C-91: the 0.3.3 tour walks to the edges in 1-1 and shows both kinds of normal attack hit.
+    if int(field(runs[0],'edges') or 0)!=3:
+        raise SystemExit('the 1-1 run must reach the left, bottom and right edges (edges = 3): %r'%runs[0])
+    if int(field(runs[0],'basic_phys') or 0)<1:
+        raise SystemExit('the 1-1 run must show a physical normal attack hit (basic_phys >= 1): %r'%runs[0])
+    if int(field(runs[1],'basic_magic') or 0)<1:
+        raise SystemExit('the 1-2 run must show a magic normal attack hit (basic_magic >= 1): %r'%runs[1])
     if not re.search(r'^TOUR steps .*\bteam\b.*\bstart\b.*\bretry\b.*\bshowcase$',text,re.M):
         raise SystemExit('tour steps miss the team change, the 1-3 retry or the showcase')
     show=re.search(r'^TOUR_SHOWCASE .*\bfx_max=(\d+)',text,re.M)

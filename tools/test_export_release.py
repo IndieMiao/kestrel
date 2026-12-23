@@ -10,7 +10,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 import export_android as ea
 import export_release as er
 
-V='0.3.2'   # KES-C-87 (0.3.1 was KES-C-58, 0.3.0 KES-C-53, 0.2.0 KES-C-40, 0.1.0 KES-C-27)
+V='0.3.3'   # KES-C-91 (0.3.2 was KES-C-87, 0.3.1 KES-C-58, 0.3.0 KES-C-53, 0.2.0 KES-C-40, 0.1.0 KES-C-27)
 ELF=b'\x7fELF\x02\x01\x01'+b'\0'*11+struct.pack('<H',0x3E)+b'\0'*44
 MACHO_ARM64=b'\xcf\xfa\xed\xfe'+struct.pack('<I',er.ARM64)+b'\0'*56
 MACHO_X86=b'\xcf\xfa\xed\xfe'+struct.pack('<I',0x01000007)+b'\0'*56
@@ -65,13 +65,13 @@ class ExportRelease(unittest.TestCase):
         self.assertEqual(apk['package/unique_name'],'dev.kestrel.debug')
         # KES-C-40: 0.2.0 installs over 0.1.0 (versionCode 1) as an upgrade, same package and debug signature;
         # KES-C-53: 0.3.0 over 0.2.0 (versionCode 2); KES-C-58: 0.3.1 over 0.3.0 (versionCode 3);
-        # KES-C-87: 0.3.2 over 0.3.1 (versionCode 4).
-        self.assertGreaterEqual(int(apk['version/code']),5)
+        # KES-C-87: 0.3.2 over 0.3.1 (versionCode 4); KES-C-91: 0.3.3 over 0.3.2 (versionCode 5).
+        self.assertGreaterEqual(int(apk['version/code']),6)
 
     def test_ui_shows_version(self):
         import json
         ui=json.loads((ea.game/'data'/'ui.json').read_text(encoding='utf-8'))
-        self.assertEqual(ui['text']['map_version']%V,'版本 0.3.2')
+        self.assertEqual(ui['text']['map_version']%V,'版本 0.3.3')
 
     def test_notes(self):
         # 0.1.0 (KES-C-27) keeps its codename notes.
@@ -111,7 +111,7 @@ class ExportRelease(unittest.TestCase):
         self.assertIn(er.package_names('0.3.1')['android'],text)
         # KES-C-87: 0.3.2, no codename, Android only; every card merged since 0.3.1, the save and talent
         # points after installing over 0.3.1, known problems and what was not tested.
-        notes,code=er.release_notes(V)
+        notes,code=er.release_notes('0.3.2')
         self.assertEqual((notes.name,code),('0.3.2.md',''))
         text=notes.read_text(encoding='utf-8')
         for s in ('0.3.2','和 0.3.1 比','已知问题','没测的项目','本轮不出桌面包','允许安装未知来源应用','dev.kestrel.debug',
@@ -119,6 +119,15 @@ class ExportRelease(unittest.TestCase):
             self.assertIn(s,text)
         for c in (64,65,66,67,68,69,70,71,74,77,79,80):
             self.assertIn('KES-C-%d'%c,text)
+        self.assertIn(er.package_names('0.3.2')['android'],text)
+        # KES-C-91: 0.3.3, no codename, Android only; the battle screen layout (KES-C-89) and the enemy
+        # normal attacks (KES-C-90) merged since 0.3.2, installing over 0.3.2, known problems, not tested.
+        notes,code=er.release_notes(V)
+        self.assertEqual((notes.name,code),('0.3.3.md',''))
+        text=notes.read_text(encoding='utf-8')
+        for s in ('0.3.3','和 0.3.2 比','已知问题','没测的项目','本轮不出桌面包','允许安装未知来源应用','dev.kestrel.debug',
+                  'versionCode 6','KES-C-91','KES-C-89','KES-C-90','覆盖升级','头像','屏幕边','底栏','普通攻击','物理','法术'):
+            self.assertIn(s,text)
         self.assertIn(er.package_names(V)['android'],text)
 
     def test_release_notes_lookup(self):
