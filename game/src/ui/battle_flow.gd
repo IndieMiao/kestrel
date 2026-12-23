@@ -1540,7 +1540,7 @@ func boss_percent() -> int:
             return ceili(100.0 * float(m.hp) / float(m.max_hp))
     return 0
 
-# Bottom row: left assist, lead, right assist (docs/02). progress 0..1 fills the ring;
+# Hero chips in the top band (KES-C-89; was the bottom row): left assist, lead, right assist (docs/02). progress 0..1 fills the ring;
 # pips counts a passive's hits toward its trigger. An empty aid slot shows hero "".
 # loan marks a borrowed hero ("试用", docs/03); an empty slot still locked (KES-C-47) is "locked".
 func avatars() -> Array:

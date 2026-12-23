@@ -7,12 +7,16 @@ extends RefCounted
 # KES-C-47: those tests predate slot unlocks and field the full follow.json team, so this
 # content opens every slot from the start (start team = follow.json team) unless
 # keep_slots is true; tests/c47_slots.gd covers the shipped unlocks.
+# KES-C-89: the timed-wave stages were laid out on the K02 map (gate rows up to its top edge,
+# 1380 deep, the old 140 px band) and keep it: follow.json battle_map (the shipped battle
+# screen's taller map and edge margins) is left out here.
 const Content = preload("res://src/battle/battle_content.gd")
 
 static func load_all(keep_slots := false) -> Dictionary:
     var c: Dictionary = Content.load_all().duplicate(true)
     var f = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/wave_stages.json"))
     c.battle.stages = f.stages
+    c.follow.erase("battle_map")
     if not keep_slots:
         open_slots(c)
     return c

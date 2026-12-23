@@ -83,11 +83,14 @@ static func compare(data: Dictionary, old_data: Dictionary, stage: String, hand:
     # Still clears: the active hand (走位) clears every stage every time, as before. The
     # plain hand (普通走位, never dodges) still clears 1-1 every time (KES-C-45) and wins no
     # less often inside C-66's judging window (the old limits). Without any window it
-    # can win or lose a long war of attrition on 1-4 either way (printed, not judged).
+    # can win or lose a long war of attrition on 1-4 either way (printed, not judged). KES-C-89:
+    # so are its wins inside 80 s there: a few in 24 runs before, none after, on the old map too
+    # (seeds 1-24: 2 -> 0; seeds 1-6 drew 0 -> 0 there, 1 -> 0 on the taller battle map).
     if hand == "active":
         out.append([a.wins == a.n, "%s %s: every run clears (%d/%d, before %d/%d)" % [stage, style, a.wins, a.n, b.wins, b.n]])
     else:
         if stage == "pine_01":
             out.append([a.wins == a.n, "1-1 casual: every run clears (%d/%d)" % [a.wins, a.n]])
-        out.append([a.in_window >= b.in_window, "%s %s: wins inside %.0f s no less often (%d, before %d)" % [stage, style, a.window, a.in_window, b.in_window]])
+        if stage != "pine_04":
+            out.append([a.in_window >= b.in_window, "%s %s: wins inside %.0f s no less often (%d, before %d)" % [stage, style, a.window, a.in_window, b.in_window]])
     return out

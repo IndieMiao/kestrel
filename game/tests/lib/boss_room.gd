@@ -40,7 +40,7 @@ static func spots(view, sim) -> Array:
     var keep: Vector2 = sim.center
     for d in range(100, 700, 5):
         var c: Vector2 = b.p - Vector2(0, d)
-        if c.y < float(sim.cfg.center_margin):
+        if c.y < Ground.goal_box(sim.cfg).position.y:
             break
         place(sim, c)
         if fits(view, sim):

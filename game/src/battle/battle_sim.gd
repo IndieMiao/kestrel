@@ -217,14 +217,25 @@ func _init(content: Dictionary = {}, stage_id := "pine_01", options := {}):
     team = TeamRules.from_slots(TeamRules.slots(opts.get("team", data.follow.team)))
     assert(TeamRules.validate(team, null, data).ok, "invalid team %s" % team)
     mods = Progression.battle_mods(opts.get("gear", {}), opts.get("talents", {}), team, data, opts.get("gear_q", {}))
-    var fcfg: Dictionary = data.follow
+    var fcfg: Dictionary = battle_follow(data.follow)
     var radius_add := float(mods.radius_add) + float(hmod(team.lead, "radius_add", 0.0))
     var anchor_add := float(mods.anchor_add) + float(hmod(team.lead, "anchor_add", 0.0))
     if radius_add != 0.0 or anchor_add != 0.0:
-        fcfg = data.follow.duplicate(true)      # never change the shared content
+        fcfg = fcfg.duplicate(true) if is_same(fcfg, data.follow) else fcfg   # never change the shared content
         fcfg.radius = float(fcfg.radius) + radius_add
         fcfg.anchor_speed = float(fcfg.anchor_speed) * (1.0 + anchor_add)
     super(fcfg)
+
+# KES-C-89: follow.json with its "battle_map" (the battle screen's map size, projection and
+# margins) merged over a copy; the squad lab uses follow.json as it is.
+static func battle_follow(follow: Dictionary) -> Dictionary:
+    if not follow.has("battle_map"):
+        return follow
+    var c := follow.duplicate(true)
+    for k in follow.battle_map:
+        if k != "note":
+            c[k] = follow.battle_map[k]
+    return c
 
 # KES-C-60: one of hero's own gear modifiers (Progression.hero_mods), fallback when it has none.
 func hmod(hero, key: String, fallback = 0.0):

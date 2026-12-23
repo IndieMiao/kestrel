@@ -195,24 +195,24 @@ func _think_and_move(h: Dictionary):
     var speed: float = h.stats.speed
     if h.returning:
         h.intent = "RETURN"
-        h.p = _clamp_edge(h.p.move_toward(slot, speed * cfg.return_multiplier * dt))
+        h.p = _clamp_hero(h.p.move_toward(slot, speed * cfg.return_multiplier * dt))
         return
     var target = _update_target(h)
     if target == null:
         h.intent = "IDLE" if h.p.distance_to(slot) <= cfg.slot_settle else "FOLLOW"
-        h.p = _clamp_edge(h.p.move_toward(slot, speed * dt))
+        h.p = _clamp_hero(h.p.move_toward(slot, speed * dt))
         return
     var rng: float = h.stats.range
     if h.p.distance_to(target.p) > rng:
         h.intent = "CHASE"
-        h.p = _clamp_edge(h.p.move_toward(target.p, speed * dt))
+        h.p = _clamp_hero(h.p.move_toward(target.p, speed * dt))
     else:
         h.intent = "ATTACK"
         if not h.stats.melee:
             # Ranged heroes drift back toward their slot while staying in range.
             var next: Vector2 = h.p.move_toward(slot, speed * dt)
             if next.distance_to(target.p) <= rng:
-                h.p = _clamp_edge(next)
+                h.p = _clamp_hero(next)
 
 # Keeps a lock inside R, or inside R+lock_extra for at most lock_grace_sec; else reselects
 # the nearest mob (by hero distance, ties by id) whose distance to the center is <= R.
@@ -280,11 +280,15 @@ func apply_separation():
     for i in range(heroes.size()):
         var v: Vector2 = push[i]
         if v != Vector2.ZERO:
-            heroes[i].p = _clamp_edge(heroes[i].p + v.limit_length(cfg.separation_max_step))
+            heroes[i].p = _clamp_hero(heroes[i].p + v.limit_length(cfg.separation_max_step))
 
 func _clamp_edge(p: Vector2) -> Vector2:
     var e := Vector2.ONE * float(cfg.edge_margin)
     return p.clamp(e, size - e)
+
+# Hero feet (KES-C-89: hero_margin on the battle map, see Ground.clamp_hero).
+func _clamp_hero(p: Vector2) -> Vector2:
+    return Ground.clamp_hero(cfg, p)
 
 # ---- attacks: windup then hit; hits resolved in one batch ----
 

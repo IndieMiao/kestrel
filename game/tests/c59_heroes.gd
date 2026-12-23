@@ -310,9 +310,10 @@ func test_revive():
     var e = empty_field()
     steps(e, 10)
     var left := hero(e, "penny")
-    left.p = Vector2(40, 1100)
+    left.p = Vector2(40, 100)
     lay_down(e, left)
-    check(e.revive_spot(left) == Vector2(130, 1100), "revive spot pulled in to the rally point's reach")
+    # KES-C-89: the battle's rally point goes where hero feet go (hero_margin [side, top, bottom]).
+    check(e.revive_spot(left) == Vector2(e.cfg.hero_margin[0], e.cfg.hero_margin[1]), "revive spot pulled in to the rally point's reach")
     var ev2 := hold(e, left.p, 400)
     check(not left.down and of(ev2, "hero_revive").size() == 1, "a hero downed at the edge can be revived")
 
