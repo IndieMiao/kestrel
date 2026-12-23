@@ -121,8 +121,8 @@
     "star": {"r": 4, "sec": 0.08, "color": "e8503c"}
    },
    "basic_physical": {
-    "spark": 3,
-    "star": {"r": 3, "sec": 0.07, "color": "f2ece4"}
+    "spark": 4,
+    "star": {"r": 4, "sec": 0.09, "color": "e07a1c"}
    },
    "basic_magic": {
     "arcane": 6,

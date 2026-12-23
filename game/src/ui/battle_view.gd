@@ -67,9 +67,9 @@ extends Node2D
 # last frame stays under them; presses are dropped and the battle clock holds until the new
 # screen shows. On in the game, off for manual (headless) views unless a test turns it on.
 # KES-C-90 enemy normal attacks (ui.json mob_attack): no red warning; the enemy plays its attack
-# animation, a caster holds a growing violet orb and looses a hex-orb bolt that follows its hero;
-# a hit draws claw marks (physical, light with a gold rim) or a violet ring and star (magic) on
-# the hero, with a smaller number in that colour, apart from the red skill hits.
+# animation, a caster holds a growing violet orb and looses a violet bolt that follows its hero;
+# a hit draws orange claw marks (physical) or a violet disc, ring and star (magic) on the hero,
+# over the warnings, with a smaller number in that colour, apart from the red skill hits.
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const BattleFx = preload("res://src/ui/battle_fx.gd")
 const Shapes = preload("res://src/ui/shapes.gd")
@@ -1439,7 +1439,6 @@ func _layer_skills():
             draw_colored_polygon(Shapes.kite(scr(s.pos) + Vector2(0, -20), spin, 7), Color("2f6fe0"))
     _draw_rivets()
     _upgrade_state()
-    _mob_attacks()
     _pixel_fx()
     _sparks()
     for it in fx.items:
@@ -1516,15 +1515,13 @@ func _layer_skills():
                 var p := scr(it.pos) + Vector2(0, -30 - 40 * a)
                 draw_circle(p, 8, Color(1, 0.82, 0.25, 1 - a * 0.5))
                 draw_circle(p, 5, Color(1, 0.93, 0.55, 1 - a * 0.5))
-            "mob_physical":
-                _claw_marks(it, a)
-            "mob_magic":
-                _magic_burst(it, a)
 
 # ---- KES-C-90 enemy normal attacks (ui.json mob_attack) ----
 
-# A caster winding up holds a growing violet orb on its hand; magic bolts fly as the hex orb
-# with a short violet trail. Both are what is about to hit, so they draw in low effects too.
+# Drawn at the start of the numbers layer, over the units, the effects and the red warning
+# outlines, in both effect modes (they say what hit a hero, or what is about to): a caster
+# winding up holds a growing violet orb on its hand; magic bolts fly as a violet orb with a
+# halo and a trail; hits mark the hero with orange claws (physical) or a violet burst (magic).
 func _mob_attacks():
     mob_marks = {"charge": 0, "bolt": 0, "physical": 0, "magic": 0}
     var sim = flow.sim
@@ -1542,45 +1539,66 @@ func _mob_attacks():
         draw_circle(hand, r, violet)
         draw_circle(hand, r * 0.5, core)
         mob_marks.charge += 1
+    var br := float(ma.bolt_px)
     for bolt in sim.bolts:
-        var p := scr(sim.bolt_pos(bolt)) + Vector2(0, -26)
+        var p := scr(sim.bolt_pos(bolt)) + Vector2(0, -30)
         var back := (scr(bolt.from) + Vector2(0, -44) - p).normalized()
         for i in range(int(ma.bolt_trail), 0, -1):
-            draw_circle(p + back * 9.0 * i, 6.0 - i, Color(violet, 0.55 - 0.1 * i))
-        if not art.draw_center(self, "proj.hex_orb", p):
-            draw_circle(p, 10, Color(C_INK, 0.7))
-            draw_circle(p, 8, violet)
-            draw_circle(p, 4, core)
+            draw_circle(p + back * br * 0.9 * i, br * (1.0 - 0.14 * i), Color(violet, 0.75 - 0.12 * i))
+        draw_circle(p, br * 1.7, Color(core, 0.3))          # halo
+        draw_circle(p, br + 3.0, C_INK)
+        draw_circle(p, br, violet)
+        draw_circle(p, br * 0.5, core)
         mob_marks.bolt += 1
+    var now: int = fx_now()
+    for it in fx.items:
+        if it.kind == "mob_physical":
+            _claw_marks(it, BattleFx.age(it, now))
+        elif it.kind == "mob_magic":
+            _magic_burst(it, BattleFx.age(it, now))
 
 # Physical: mob_attack.claws parallel slashes across the hero (across the line of the blow),
-# light with a gold rim, drawn in over the first 35% of the mark, then fading.
+# orange with a dark outline and a gold core so they read over the white hit flash, drawn in
+# over the first 30% of the mark, then held and faded.
 func _claw_marks(it: Dictionary, a: float):
     var ma: Dictionary = flow.ui.mob_attack
-    var c := scr(it.pos) + Vector2(0, -30)
-    var dir := (c - scr(it.from) - Vector2(0, -30)).normalized()
+    var c := scr(it.pos) + Vector2(0, -34)
+    var dir := (c - scr(it.from) - Vector2(0, -34)).normalized()
     if dir == Vector2.ZERO:
         dir = Vector2.RIGHT
     var cut := dir.rotated(-PI * 0.3)          # the stroke runs across the line of the blow
     var side := cut.orthogonal()
-    var reach := float(ma.claw_px) * minf(1.0, a / 0.35)
+    var size := float(ma.claw_px)
+    var reach := size * minf(1.0, a / 0.3)
     var n := int(ma.claws)
-    var fade := 1.0 - maxf(0.0, a - 0.35) / 0.65
+    var fade := 1.0 - maxf(0.0, a - 0.6) / 0.4
+    var w := float(ma.claw_width)
     for i in range(n):
-        var o := side * 9.0 * (i - (n - 1) * 0.5)
-        var p0 := c + o - cut * float(ma.claw_px) * 0.5
-        draw_line(p0, p0 + cut * reach, Color(Color(str(ma.physical_edge)), fade), 7)
-        draw_line(p0, p0 + cut * reach, Color(Color(str(ma.physical)), fade), 3)
+        var o := side * w * 1.6 * (i - (n - 1) * 0.5)
+        var p0 := c + o - cut * size * 0.5
+        var p1 := p0 + cut * reach
+        draw_line(p0, p1, Color(C_INK, 0.8 * fade), w + 4.0)
+        draw_line(p0, p1, Color(Color(str(ma.physical_edge)), fade), w)
+        draw_line(p0 + cut * 2.0, p1 - cut * 2.0, Color(Color(str(ma.physical)), fade), maxf(2.0, w * 0.4))
     mob_marks.physical += 1
 
-# Magic: a violet ring opening round the hero and a pale four-point star in it.
+# Magic: a violet disc on the ground and a thick violet ring opening round the hero (dark
+# outline, light inner edge) with a pale four-point star in it.
 func _magic_burst(it: Dictionary, a: float):
     var ma: Dictionary = flow.ui.mob_attack
+    var violet := Color(str(ma.magic))
+    var core := Color(str(ma.magic_core))
     var c := scr(it.pos) + Vector2(0, -30)
-    var r := float(ma.burst_px) * (0.3 + 0.7 * a)
-    draw_arc(c, r, 0, TAU, 32, Color(C_INK, 0.5 * (1 - a)), 7)
-    draw_arc(c, r, 0, TAU, 32, Color(Color(str(ma.magic)), 1 - a), 4)
-    draw_colored_polygon(Shapes.star(c, 16.0 * (1.0 - 0.5 * a)), Color(Color(str(ma.magic_core)), 1 - a))
+    var fade := 1.0 - maxf(0.0, a - 0.5) / 0.5
+    var r := float(ma.burst_px) * (0.35 + 0.65 * minf(1.0, a / 0.5))
+    _xf(scr(it.pos), Vector2(1, flow.sim.cfg.y_scale))
+    draw_circle(Vector2.ZERO, r, Color(violet, 0.35 * fade))
+    _xf0()
+    draw_arc(c, r, 0, TAU, 40, Color(C_INK, 0.8 * fade), 10)
+    draw_arc(c, r, 0, TAU, 40, Color(violet, fade), 6)
+    draw_arc(c, r - 4.0, 0, TAU, 40, Color(core, fade), 2)
+    draw_colored_polygon(Shapes.star(c, 22.0 * (1.0 - 0.4 * a) + 3.0), Color(C_INK, 0.7 * fade))
+    draw_colored_polygon(Shapes.star(c, 22.0 * (1.0 - 0.4 * a)), Color(core, fade))
     mob_marks.magic += 1
 
 # KES-C-37 decorative pixel effects (pixel_fx.gd); none in low effects mode. An effect whose
@@ -1805,6 +1823,7 @@ func _layer_warn_outline():
             draw_polyline(closed(Shapes.scaled(warn_poly(w), 0.86)), Color(1, 0.85, 0.3, 0.95), 3, true)
 
 func _layer_numbers():
+    _mob_attacks()      # KES-C-90: over the warning outlines, under the numbers
     var now: int = fx_now()
     var count := 0
     for it in fx.items:
@@ -1827,7 +1846,7 @@ func _layer_numbers():
                 if str(it.get("basic", "")) != "":
                     # KES-C-90: a normal attack's number is smaller, in its kind's colour.
                     var ma: Dictionary = flow.ui.mob_attack
-                    var col := Color(str(ma.physical_edge if it.basic == "physical" else ma.magic_core))
+                    var col := Color(str(ma.physical if it.basic == "physical" else ma.magic_core))
                     label(scr(it.pos) + Vector2(16, -76 - 30 * a), it.text, int(ma.number_size), Color(col, 1 - a))
                 else:
                     label(scr(it.pos) + Vector2(-20, -90 - 30 * a), it.text, 30, Color(1, 0.3, 0.25, 1 - a))

@@ -135,11 +135,11 @@
   "hit_flash_sec":0.1,"number_sec":0.8,"number_merge_sec":0.1,"blast_sec":0.35,"ray_sec":0.12,
   "spark_sec":0.2,"coin_sec":0.7,"dodge_sec":0.7,"team_hit_sec":0.5,
   "circle_dim_after_sec":0.8,"circle_dim_alpha":0.5,
-  "boss_flash_sec":0.35,"mob_hit_sec":0.3
+  "boss_flash_sec":0.35,"mob_hit_sec":0.45
  },
  "warn":{"area_alpha":0.12,"fill_alpha":0.24,"front_color":"ffe7a3","front_width":3,"final_sec":0.3,"final_width":6},
- "mob_attack":{"physical":"f2ece4","physical_edge":"f5b331","magic":"8a4ab8","magic_core":"d68ae0","number_size":24,
-  "claw_px":26,"claws":3,"burst_px":34,"bolt_trail":4,"charge_px":12},
+ "mob_attack":{"physical":"f5b331","physical_edge":"e07a1c","magic":"8a4ab8","magic_core":"d68ae0","number_size":24,
+  "claw_px":44,"claw_width":8,"claws":3,"burst_px":52,"bolt_px":10,"bolt_trail":5,"charge_px":12},
  "hero_bar":{"color":"5fd068","shield":"bfe6ff","revive":"f2c84b"},
  "boss":{"move_color":"ffe7a3","cover_hint_color":"ffd166","cover_color":"9a94a8","cover_dark":"5e5770","cover_lit":"d3cde0","cover_rise_sec":0.25,"phase_colors":["8c5c40","b8452f","7d3bb8"],"phase_names":["第一阶段","第二阶段 · 狂怒","第三阶段 · 死斗"]},
  "text":{

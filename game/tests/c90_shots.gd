@@ -3,10 +3,10 @@ extends SceneTree
 # (virtual) display, not a physical screen. Each picture is a real battle moment found by
 # playing 1-2 (goblins, guards, runners and archers) with the scripted finger:
 #   physical_windup  a melee enemy in its attack animation, about to land on a hero
-#   physical_hit     claw marks and the gold number on the hero it hit
+#   physical_hit     orange claw marks and the gold number on the hero it hit
 #   magic_charge     an archer holding its violet orb
-#   magic_bolt       a bolt flying to its hero
-#   magic_hit        the violet ring, star and number on the hero hit
+#   magic_bolt       a violet bolt flying to its hero
+#   magic_hit        the violet disc, ring, star and number on the hero hit
 #   skill_hit        a red-warned skill landing (the red number and the plain hit burst), for comparison
 #   xvfb-run -a -s "-screen 0 720x1280x24" godot --path game --resolution 720x1280 \
 #     --script res://tests/c90_shots.gd -- <out dir>
@@ -95,10 +95,9 @@ func run():
             var name := "physical_hit" if kind == "physical" else ("magic_hit" if kind == "magic" else "skill_hit")
             if taken.has(name):
                 continue
-            # A few frames after the hit, while the marks are up.
-            view.tick(1.0 / HZ)
-            view.tick(1.0 / HZ)
-            view.tick(1.0 / HZ)
+            # A few frames after the hit, once the marks are fully drawn in (KES-C-90 V-300).
+            for k in range(9):
+                view.tick(1.0 / HZ)
             await shot(name, "%s %s on %s" % [e.unit, kind if kind != "" else "skill", e.hero])
             break
     for n in WANT:

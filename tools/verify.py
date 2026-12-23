@@ -642,10 +642,13 @@ class Validation(unittest.TestCase):
         self.assertTrue(0<u['fx']['circle_dim_alpha']<=1)
         # KES-C-90 enemy normal attack marks: physical (light claws, gold rim) and magic (violet) colours.
         ma=u['mob_attack']
-        self.assertEqual(set(ma),{'physical','physical_edge','magic','magic_core','number_size','claw_px','claws','burst_px','bolt_trail','charge_px'})
+        self.assertEqual(set(ma),{'physical','physical_edge','magic','magic_core','number_size','claw_px','claw_width','claws','burst_px','bolt_px','bolt_trail','charge_px'})
         for k in ('physical','physical_edge','magic','magic_core'): self.assertRegex(ma[k],r'^[0-9a-f]{6}$')
         self.assertNotEqual(ma['physical'],ma['magic'])
-        self.assertTrue(all(isinstance(ma[k],int) and ma[k]>0 for k in ('number_size','claw_px','claws','burst_px','bolt_trail','charge_px')))
+        self.assertTrue(all(isinstance(ma[k],int) and ma[k]>0 for k in ('number_size','claw_px','claw_width','claws','burst_px','bolt_px','bolt_trail','charge_px')))
+        # PM V-300: neither hit mark is white (the KES-C-65 hit flash is) and both are big enough to read at full size.
+        self.assertFalse({'f2ece4','ffffff'}&{ma['physical'],ma['physical_edge'],ma['magic']})
+        self.assertTrue(ma['claw_px']>=40 and ma['burst_px']>=48 and ma['bolt_px']>=8 and u['fx']['mob_hit_sec']>=0.4)
         self.assertTrue(set(b['units'])<=set(u['unit_names']))
         self.assertTrue(set(u['hints'])<=set(b['units'])|{'time'})
         t=u['text']
