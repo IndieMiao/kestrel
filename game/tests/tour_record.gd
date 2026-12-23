@@ -1,7 +1,9 @@
 extends SceneTree
 # Tour recording (KES-C-28; KES-C-30 field gameplay captions and gold; KES-C-40 the 0.2.0 final
 # cut; KES-C-48 home; KES-C-47 slot unlocks; KES-C-53 the 0.3.0 cut: slower pace, boss walk,
-# hit feel and the wipe-out fall in the captions, boss walks counted in the log): the main scene played at real speed by synthetic
+# hit feel and the wipe-out fall in the captions, boss walks counted in the log; KES-C-87 the 0.3.2
+# cut: the floating stick (KES-C-64), the warning countdown (KES-C-65) and the boss stage cover
+# rocks (KES-C-67) in the captions and counted in the log): the main scene played at real speed by synthetic
 # touches only, one rendered frame at a time: the home screen and its "出战", Bruno alone plays
 # 1-1 to its result, "下一关", 1-2 to its result, whose first clear opens the second hero slot
 # (Penny joins it); "换队" opens the prepare screen on that slot, Astra takes it, "出战" restarts
@@ -99,25 +101,25 @@ func run():
     await hold(TITLE_SEC)
     title = false
     # KES-C-48: home first, then 出战.
-    caption = "主页：当前队伍、全队装备、金币和招募券"
+    caption = "据点：队伍、每人装备、金币和招募券"
     await hold(RESULT_SEC)
     # KES-C-53: the version shows on the 设置 panel (the home corner sits under the strip).
     check(await tap(rect(flow.ui.layout.home_settings)) == "settings" and flow.overlay == "settings", "home: 设置")
     caption = "设置：%s，没有帧率数字" % flow.version_line()
     await hold(RESULT_SEC)
     check(await tap(rect(flow.ui.layout.settings_buttons.back)) == "back" and flow.overlay == "home", "设置: back home")
-    caption = "主页：出战开下一关 1-1"
+    caption = "据点：出战开下一关 1-1"
     await hold(STEP_SEC)
     check(await tap(rect(flow.ui.layout.home_go)) == "go" and flow.sim.stage.id == "pine_01" and flow.overlay == "", "出战: 1-1")
     # 1-1: a new profile fields Bruno alone (KES-C-47).
     check(flow.sim.heroes.size() == 1, "1-1 with Bruno alone")
-    caption = "1-1 节奏放慢，新档只有布鲁诺一人"
+    caption = "1-1 轮盘：按住空白处出轮盘，往哪拖往哪走"
     var m1: Dictionary = await play()
     check(m1.stage == "pine_01" and m1.outcome == "victory", "1-1 won")
     caption = "1-1 结算：本局金币 +%d" % m1.gold
     await hold(RESULT_SEC)
     check(await tap(flow.result_buttons().next) == "next" and flow.sim.stage.id == "pine_02", "next: 1-2")
-    caption = "1-2 击杀 %d：打击停顿、震动、闪白、粒子" % int(flow.sim.goal_cfg.kills)
+    caption = "1-2 击杀 %d：松手队伍停住，照样自动打" % int(flow.sim.goal_cfg.kills)
     var m2: Dictionary = await play()
     check(m2.stage == "pine_02" and m2.outcome == "victory", "1-2 won by Bruno alone")
     check(flow.result_model().slot_line != "", "the 1-2 result announces the second slot")
@@ -146,17 +148,19 @@ func run():
         "出战: 1-3 with the new team")
     log_steps.append("team %s,%s->%s" % [lead, left_slot, ",".join(flow.roster.team.aids.map(func(x): return str(x)))])
     # KES-C-40: 1-3 first without dodging (the squad is wiped out), then "重试" and dodge.
-    caption = "1-3 首领站在场地中间；先硬打不躲技能"
+    caption = "1-3 先硬打不躲：预警圈填满就落下"
     var m3: Dictionary = await play(BossFinger.tank)
     check(m3.stage == "pine_03" and m3.outcome == "defeat" and m3.reason == "hp", "1-3 lost by standing still (wiped out)")
     caption = "全队倒下：倒地动画播完才出结算"
     await hold(RESULT_SEC)
     check(await tap(flow.result_buttons().retry) == "retry" and flow.sim.stage.id == "pine_03" and flow.overlay == "", "retry 1-3")
-    caption = "1-3 重试：走位躲开红区、进安全圈、踩碎铆钉"
+    caption = "1-3 重试：看倒计时走位，躲到岩石背后"
     var m4: Dictionary = await play()
     check(m4.stage == "pine_03" and m4.outcome == "victory", "1-3 won by dodging")
     check(m4.phases >= 3 and m4.death_show, "1-3 shows every boss phase and the death show")
     check(m4.boss_moves >= 1, "1-3 shows the boss walking its route (KES-C-51)")
+    check(m4.fronts >= 1 and m4.rocks >= 1 and m4.cover_barrages >= 1,
+        "1-3 shows the warning countdown, the cover rocks and a barrage with rocks standing (KES-C-65, KES-C-67)")
     caption = "1-3 结算：本局金币 +%d" % m4.gold
     await hold(RESULT_SEC + 1.0)
     check(await tap(flow.result_buttons().home) == "home" and flow.overlay == "home", "回据点")
@@ -241,6 +245,15 @@ func play(policy: Callable = ScreenPolicy.pick) -> Dictionary:
     var boss_moves := 0
     var walking := false
     var base_caption := caption
+    # KES-C-87: frames with the floating stick drawn and with a countdown front drawn, the most
+    # rocks standing at once, barrages cast while rocks stood; the caption names the rocks and
+    # the barrage while they are on screen (the boss walk caption first).
+    var stick0: int = view.stick_drawn
+    var fronts := 0
+    var rocks := 0
+    var cover_barrages := 0
+    var barrage_on := false
+    var special := ""
     finger_down = false
     while flow.overlay != "result" and n < MAX_TICKS:
         if flow.overlay == "choice":
@@ -264,11 +277,25 @@ func play(policy: Callable = ScreenPolicy.pick) -> Dictionary:
         var walk_now: bool = b != null and b.get("move") != null
         if walk_now and not walking:
             boss_moves += 1
-            base_caption = caption
-            caption = "首领走位：先画路线和落点，走时不出招"
-        elif walking and not walk_now:
-            caption = base_caption
         walking = walk_now
+        var up: Array = flow.sim.covers_up()
+        rocks = maxi(rocks, up.size())
+        var barrage_now: bool = flow.sim.warnings().any(func(w): return w.shape == "field" and not w.get("covers", []).is_empty())
+        if barrage_now and not barrage_on:
+            cover_barrages += 1
+        barrage_on = barrage_now
+        var want := ""
+        if walk_now:
+            want = "首领走位：先画路线和落点，走时不出招"
+        elif barrage_now:
+            want = "全屏弹幕：躲进岩石背后的淡绿区域"
+        elif flow.sim.covers.any(func(c): return c.state == "hint"):
+            want = "首领关岩石：金圈提示后立起巨石"
+        if want != special:
+            if special == "":
+                base_caption = caption
+            caption = want if want != "" else base_caption
+            special = want
         var goal = policy.call(flow.sim)
         if goal == null:
             lift_finger()
@@ -283,8 +310,10 @@ func play(policy: Callable = ScreenPolicy.pick) -> Dictionary:
         n += 1
         if n % (HZ / fps) == 0:
             await frame()
+            if view.warn_fronts > 0:
+                fronts += 1
     lift_finger()
-    if walking:
+    if special != "":
         caption = base_caption
     check(flow.overlay == "result", "%s reaches a result within %d ticks" % [flow.sim.stage.id, MAX_TICKS])
     var m: Dictionary = flow.result_model()
@@ -292,9 +321,14 @@ func play(policy: Callable = ScreenPolicy.pick) -> Dictionary:
     m["phases"] = phase + 1
     m["death_show"] = death_show
     m["boss_moves"] = boss_moves
-    print("TOUR_RUN stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d phases=%d death_show=%s boss_moves=%d team=%s" % [
+    m["stick"] = view.stick_drawn - stick0
+    m["fronts"] = fronts
+    m["rocks"] = rocks
+    m["cover_barrages"] = cover_barrages
+    check(m.stick >= 1, "%s: the floating stick is drawn (KES-C-64)" % m.stage)
+    print("TOUR_RUN stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d phases=%d death_show=%s boss_moves=%d stick=%d fronts=%d rocks=%d cover_barrages=%d team=%s" % [
         m.stage, m.outcome, m.reason, m.time, m.hp, m.max_hp, m.kills, m.total, m.gold, m.phases,
-        "yes" if death_show else "no", boss_moves, ",".join(flow.sim.heroes.map(func(h): return str(h.stats.id)))])   # KES-C-47: who fought (a slot may open after)
+        "yes" if death_show else "no", boss_moves, m.stick, fronts, rocks, cover_barrages, ",".join(flow.sim.heroes.map(func(h): return str(h.stats.id)))])   # KES-C-47: who fought (a slot may open after)
     log_steps.append("%s %s" % [m.stage, m.outcome])
     return m
 
@@ -373,10 +407,10 @@ func _draw_overlay():
         var lines := [["红隼 %s 自动对局录屏" % version, 44, Color.WHITE], ["非实体屏幕", 64, Color("ffd166")],
             [screen, 28, Color.WHITE], [RenderingServer.get_video_adapter_name(), 22, Color("9fb4c8")],
             ["提交 " + commit, 26, Color.WHITE], ["录制机器 " + machine, 26, Color.WHITE],
-            ["主页 → 1-1 → 1-2 开第二个英雄位 → 编队 → 1-3", 28, Color.WHITE],
-            ["新节奏、首领走位、打击感特效", 26, Color.WHITE],
-            ["1-3 先不躲技能全队倒下，再走位打过三个阶段", 26, Color.WHITE],
-            ["回主页，最后是满场特效演示（测试布置）", 26, Color.WHITE],
+            ["据点 → 1-1 → 1-2 开第二个英雄位 → 编队 → 1-3", 28, Color.WHITE],
+            ["全屏轮盘操控、预警圈倒计时、首领关岩石", 26, Color.WHITE],
+            ["1-3 先不躲技能全队倒下，再躲到岩石后打过三个阶段", 26, Color.WHITE],
+            ["回据点，最后是满场特效演示（测试布置）", 26, Color.WHITE],
             ["合成触摸自动操作，" + ("游戏音效为录制混音" if sound else "无声音"), 26, Color("9fb4c8")]]
         var y := 330.0
         for l in lines:
