@@ -241,13 +241,16 @@ func consume(sim, events: Array, last_pos: Dictionary, low_fx: bool):
                 # KES-C-65: a hit the shield soaked whole still flashes the hero (it was hit).
                 if int(e.damage) + int(e.get("absorbed", 0)) <= 0:
                     continue
+                # KES-C-90: an enemy normal attack bursts in its own colours (basic_physical /
+                # basic_magic) and shakes less than a red-warned skill (basic_hit).
+                var basic := str(e.get("basic", ""))
                 if e.has("hero"):
                     hero_ticks[str(e.hero)] = int(e.tick)
                     if deco:
-                        _burst("hero_hit", e.get("pos", Vector2.ZERO), t, -30.0)
+                        _burst("basic_" + basic if basic != "" else "hero_hit", e.get("pos", Vector2.ZERO), t, -30.0)
                 if int(e.damage) > 0:
                     team_tick = int(e.tick)
-                    _shake("team_hit", low_fx)
+                    _shake("basic_hit" if basic != "" else "team_hit", low_fx)
     sparks.prune(clock)
 
 # KES-C-65: seconds since hero `id` was last hit (on the view's effect clock), INF if never.

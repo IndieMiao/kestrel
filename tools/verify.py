@@ -140,7 +140,8 @@ class Validation(unittest.TestCase):
             # KES-C-39: 1-4 and 1-5 give no badge (reward ""), only gold, XP and tickets.
             self.assertIn(stage['reward'],[v[0] for v in p['gear']]+[''])
             sc=stage['field'].get('scale',{})
-            self.assertTrue(set(sc)<={'hp','hit'} and all(0<v<=3 for v in sc.values()),stage['id']+' field scale')
+            # KES-C-90: basic / basic_cd scale the enemies' normal attack hit and interval.
+            self.assertTrue(set(sc)<={'hp','hit','basic','basic_cd'} and all(0<v<=3 for v in sc.values()),stage['id']+' field scale')
             pay=stage.get('pay',{})
             self.assertTrue(set(pay)<={'kill','wave','win','xp'} and all(isinstance(v,int) and v>=0 for v in pay.values()),stage['id']+' pay')
             if 'boss' in stage['field']:
@@ -203,6 +204,20 @@ class Validation(unittest.TestCase):
             else:
                 self.assertTrue(u['length']>0 and u['width']>0 and u['charge_speed']>0,uid)
         self.assertTrue(b['units']['guard'].get('shield'))
+        # KES-C-90 enemy normal attacks: every rank-and-file unit has one (melee physical, the ranged
+        # archer magic with a bolt speed), the boss none; it reaches the melee hero's attack range.
+        kinds={uid:u['basic']['kind'] for uid,u in b['units'].items() if 'basic' in u}
+        self.assertEqual(kinds,{'goblin':'physical','guard':'physical','runner':'physical','archer':'magic'})
+        for uid,u in b['units'].items():
+            if 'basic' not in u: continue
+            ba=u['basic']
+            self.assertEqual(set(ba)-{'speed'},{'kind','range','hit','cd','windup'},uid)
+            self.assertTrue(ba['range']>0 and ba['hit']>0 and ba['cd']>ba['windup']>0,uid)
+            self.assertEqual('speed' in ba,ba['kind']=='magic',uid)
+            if ba['kind']=='magic': self.assertGreater(ba['speed'],0,uid)
+            else: self.assertGreater(ba['range'],max(h['range'] for h in f['heroes'].values() if h['melee']),uid+' reaches a melee hero')
+        rules=b['field_rules']['basic']
+        self.assertEqual(set(rules),{'on','slack'}); self.assertIsInstance(rules['on'],bool); self.assertTrue(rules['slack']>=0)
         self.assertTrue(0<b['guard_factor']<1<b['broken_multiplier'] and 0<b['guard_front_deg']<360)
         self.assertTrue(b['guard_face_lock']>0 and b['guard_time']>0 and b['leader_cd']>0)
         self.assertTrue(b['next_wave_min_gap']>0 and b['spawn_safe_dist']>0 and b['spawn_safe_sec']>0)
@@ -625,6 +640,12 @@ class Validation(unittest.TestCase):
         self.assertTrue(u['text']['boss_down'])
         self.assertRegex(u['boss']['move_color'],'^[0-9a-f]{6}$','KES-C-51 boss walk hint colour')
         self.assertTrue(0<u['fx']['circle_dim_alpha']<=1)
+        # KES-C-90 enemy normal attack marks: physical (light claws, gold rim) and magic (violet) colours.
+        ma=u['mob_attack']
+        self.assertEqual(set(ma),{'physical','physical_edge','magic','magic_core','number_size','claw_px','claws','burst_px','bolt_trail','charge_px'})
+        for k in ('physical','physical_edge','magic','magic_core'): self.assertRegex(ma[k],r'^[0-9a-f]{6}$')
+        self.assertNotEqual(ma['physical'],ma['magic'])
+        self.assertTrue(all(isinstance(ma[k],int) and ma[k]>0 for k in ('number_size','claw_px','claws','burst_px','bolt_trail','charge_px')))
         self.assertTrue(set(b['units'])<=set(u['unit_names']))
         self.assertTrue(set(u['hints'])<=set(b['units'])|{'time'})
         t=u['text']
@@ -1295,6 +1316,13 @@ class Validation(unittest.TestCase):
         self.assertTrue(b['sfx_limit_db']<=b['master_limit_db']<=-0.5)
         # KES-C-65: heroes hit together play one hurt (its limits gap), on its own player, a little over the clips.
         self.assertIn('hurt',s['solo']); self.assertTrue(0<s['limits']['hurt']['gap_sec']<=0.3)
+        # KES-C-90: an enemy normal attack on a hero has its own cue per kind (else hurt), each solo with one voice,
+        # so many enemies hitting at once give one sound; a skill hit or a fall in the same batch keeps its own.
+        td=s['events']['team_damage']
+        self.assertEqual((td['by'],td['map'],td['else']),('basic',{'physical':'mob_hit_phys','magic':'mob_hit_magic'},'hurt'))
+        for cue in td['map'].values():
+            self.assertIn(cue,s['solo']); self.assertEqual(s['limits'][cue]['max_live'],1)
+            self.assertIn(cue,s['replaces']['hurt']); self.assertIn(cue,s['replaces']['hero_down'])
         self.assertTrue(all(-6<=v<=6 for v in s['cue_gain_db'].values()))
         # KES-C-69: levelled WAVs peak at art/sfx_mix.json peak_db, so a solo voice stays under -6 dBFS.
         peak=json.loads((base/'art/sfx_mix.json').read_text(encoding='utf-8'))['peak_db']

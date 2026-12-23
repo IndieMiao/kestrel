@@ -192,6 +192,20 @@
    "sec": 0.5,
    "loop": false
   },
+  "mob_hit_magic": {
+   "file": "res://assets/audio/sfx/mob_hit_magic.wav",
+   "sha256": "935ebef94253a8688d215791851dae3a61639259e47ac3257c06987e576a881b",
+   "bytes": 30060,
+   "sec": 0.34,
+   "loop": false
+  },
+  "mob_hit_phys": {
+   "file": "res://assets/audio/sfx/mob_hit_phys.wav",
+   "sha256": "c4dc7af06de272630c0c6cdf970500f2559af9a3f42ae467908997dd0caa8456",
+   "bytes": 10628,
+   "sec": 0.12,
+   "loop": false
+  },
   "nova": {
    "file": "res://assets/audio/sfx/nova.wav",
    "sha256": "d7241899451ee53187f26ae9095ad3d13f3b0067e8ff615cee1cff76b115a3d3",

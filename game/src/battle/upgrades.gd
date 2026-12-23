@@ -237,7 +237,7 @@ static func on_normal(s, hit: Dictionary):
         hit["crit"] = true
 
 # Freezes an enemy for sec (not the boss unless freeze_boss, never during a rivet trial or
-# a charge). Cancels its telegraph.
+# a charge). Cancels its telegraph and (KES-C-90) the normal attack it is winding up.
 static func freeze(s, m: Dictionary, sec: float) -> bool:
     if m.hp <= 0 or sec <= 0.0 or m.trial != null or m.charge != null:
         return false
@@ -247,6 +247,7 @@ static func freeze(s, m: Dictionary, sec: float) -> bool:
     if m.tell != null:
         s.emit("warn_cancel", {"target": m.id, "attack_id": m.tell.attack_id})
         m.tell = null
+    s.cancel_basic(m)       # KES-C-90: a normal attack being wound up stops too
     s.emit("freeze", {"target": m.id, "pos": m.p, "end_tick": s.tick_count + int(m.frozen)})
     return true
 

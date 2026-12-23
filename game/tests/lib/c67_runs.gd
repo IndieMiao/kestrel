@@ -2,7 +2,8 @@ extends RefCounted
 # KES-C-67 scripted 1-3 runs of a new profile's team without level-ups, gear or team levels
 # (Bruno + Penny), moved out of tests/c67_cover.gd by KES-C-83 so each half is its own engine
 # test: tests/c67_hide.gd (hide behind rocks) and tests/c67_open.gd (stand in the open during
-# barrages). Same seeds, delays and printed lines as before the split.
+# barrages). Same seeds, delays and printed lines as before the split. KES-C-90: basic false
+# turns the enemies' normal attacks off (the KES-C-67 numbers), the mode then prints as hide_nobasic.
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BossFinger = preload("res://tests/lib/boss_finger.gd")
 const Play = preload("res://tests/lib/c39_play.gd")
@@ -11,8 +12,8 @@ const DELAYS := [0, 9, 18]
 
 # One run. hide: dodge with tests/lib/boss_finger.gd (hide behind rocks); open: the same finger
 # that ignores whole-field warnings (stays in the open during barrages and trial time-outs).
-static func play(seed: int, seen: int, hide: bool) -> Dictionary:
-    var s = BattleSim.new({}, "pine_03", {"seed": seed, "upgrades": false, "team": Play.stage_team("pine_03")})
+static func play(seed: int, seen: int, hide: bool, basic := true) -> Dictionary:
+    var s = BattleSim.new({}, "pine_03", {"seed": seed, "upgrades": false, "basic": basic, "team": Play.stage_team("pine_03")})
     var st := {"barrages": 0, "barrage_hits": 0, "spared": 0}
     var queue: Array = []
     while s.outcome == "" and s.tick_count < 9000:
@@ -44,13 +45,13 @@ static func play(seed: int, seen: int, hide: bool) -> Dictionary:
 
 # Every seed at every delay in one mode; prints C67_RUN per run and the C67_RATE line.
 # Returns {runs, wins, barrages, hits}.
-static func rate(hide: bool) -> Dictionary:
+static func rate(hide: bool, basic := true) -> Dictionary:
     var team := Play.stage_team("pine_03")
-    var mode := "hide" if hide else "open"
+    var mode := ("hide" if hide else "open") + ("" if basic else "_nobasic")
     var rows: Array = []
     for seen in DELAYS:
         for seed in range(1, RUN_SEEDS + 1):
-            var r := play(seed, seen, hide)
+            var r := play(seed, seen, hide, basic)
             rows.append(r)
             print("C67_RUN %s delay=%.2fs seed=%d outcome=%s reason=%s time=%.2fs hp=%d/%d barrages=%d barrage_hits=%d" % [
                 mode, seen / 60.0, seed, r.outcome, r.reason, r.time, r.hp, r.max_hp, r.barrages, r.barrage_hits])
