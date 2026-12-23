@@ -41,9 +41,10 @@ static func point_hit(ws: Array, p: Vector2) -> bool:
 # Where a hero ends up if the rally point goes to c: a hero locked on an enemy that stays
 # inside the circle (R + lock_extra) keeps fighting: a melee hero where it stands, a ranged
 # one drifts toward its slot as far as its range allows (KES-C-51, squad_sim ATTACK); the
-# others fall back to their slots around c.
+# others fall back to their slots around c (KES-C-89: held inside the map, the rally point
+# now reaches the edge where a slot can lie past it).
 static func predict(s, h: Dictionary, c: Vector2) -> Vector2:
-    var slot: Vector2 = c + s.pair(h.stats.offset)
+    var slot: Vector2 = s._clamp_hero(c + s.pair(h.stats.offset))
     if h.target != s.NO_TARGET and not h.returning:
         var m = s.find_mob(h.target)
         if m != null and m.p.distance_to(c) <= float(s.cfg.radius) + float(s.cfg.lock_extra):

@@ -890,7 +890,9 @@ func _layer_ground():
             draw_rect(Rect2(o, Vector2(720, _shake.y)), C_INK)
         elif _shake.y < 0:
             draw_rect(Rect2(o + Vector2(0, 1280 + _shake.y), Vector2(720, -_shake.y)), C_INK)
-    if art.draw(self, art.stage_bg(str(flow.sim.stage.id)), Vector2.ZERO):
+    # KES-C-89: the art keeps its place on the map (layout stage_bg_y: the map top moved down
+    # with the taller HUD band); its bottom now shows where the bottom bar was.
+    if art.draw(self, art.stage_bg(str(flow.sim.stage.id)), Vector2(0, float(flow.ui.layout.get("stage_bg_y", 0)))):
         return
     draw_rect(field, C_GRASS)
     var tile := 90.0
@@ -1929,7 +1931,6 @@ func _layer_hud():
     var L: Dictionary = flow.ui.layout
     _drag_guide(h.guide)
     _bar_band(BattleFlow.rect(L.top_bar), false)
-    _bar_band(BattleFlow.rect(L.bottom_bar), true)
     # Wave progress: one segment per wave.
     var wr: Rect2 = BattleFlow.rect(L.waves)
     var n: int = h.waves.size()
@@ -1988,7 +1989,7 @@ func _layer_hud():
         dstr(Vector2(24, xr.end.y + 1), flow.text("level") % h.level, HORIZONTAL_ALIGNMENT_LEFT, 70, 18, Color("9fe8ff"))
     _boss_bar()
     for i in range(h.avatars.size()):
-        _avatar(Vector2(L.avatar_x[i], L.avatar_y), float(L.avatar_r), h.avatars[i])
+        _hero_chip(hero_chip_rect(i), h.avatars[i])
     _boss_banner()
     var now: int = fx_now()
     for it in fx.items:
@@ -2153,60 +2154,87 @@ func _draw_boss_death(d: Dictionary):
         draw_circle(Vector2.ZERO, 33, body)
         _xf0()
 
-func _avatar(c: Vector2, r: float, a: Dictionary):
-    draw_circle(c, r + 8, Color("1a2f47"))
-    draw_arc(c, r + 4, 0, TAU, 48, Color("33506d"), 6)
+# KES-C-89: hero i's chip in the top HUD band (layout hero_chips: left aid, lead, right aid).
+func hero_chip_rect(i: int) -> Rect2:
+    var hc: Dictionary = flow.ui.layout.hero_chips
+    return Rect2(float(hc.x[i]), float(hc.y), float(hc.w), float(hc.h))
+
+# KES-C-89 hero chip (was the bottom bar's avatar): a small round portrait (the upper half of
+# the hero's south idle frame at 2x) with the skill ring (teal ready, gold charging), passive
+# pips, the gold return ring and the red hit flash; to its right the name ("·主" on the lead)
+# with 试用, and the hero's own HP and shield. Downed: the portrait darkens and the bar's place
+# says 倒下 (倒下 · 可扶起 with a gold ring while a revive is open). An empty slot: 空; a slot
+# not unlocked yet: the lock.
+func _hero_chip(box: Rect2, a: Dictionary):
+    var hc: Dictionary = flow.ui.layout.hero_chips
+    var r := float(hc.r)
+    var c := Vector2(box.position.x + r + 2, box.get_center().y)
+    draw_circle(c, r + 3, Color("1a2f47"))
+    draw_arc(c, r + 2, 0, TAU, 40, Color("33506d"), 3)
     if a.get("empty", false):
-        draw_arc(c, r, 0, TAU, 48, Color("33506d"), 3)
         if a.get("locked", false):
-            _lock(c)        # KES-C-47: a slot not unlocked yet
+            _lock(c, 1)        # KES-C-47: a slot not unlocked yet
         else:
-            center_label(Rect2(c - Vector2(r, r), Vector2(r * 2, r * 2)), flow.text("slot_empty"), 26, Color("6f8aa5"))
+            center_label(Rect2(c - Vector2(r, r), Vector2(r * 2, r * 2)), flow.text("slot_empty"), 18, Color("6f8aa5"))
         return
-    draw_arc(c, r + 4, -PI * 0.5, -PI * 0.5 + TAU * clampf(a.progress, 0, 1), 48,
-        Color("7bead3") if a.ready else Color("f2c84b"), 6)
-    # KES-C-37: the item slot with the hero's own sprite (south idle) in it.
-    if not (icon("slot", c) and portrait(c + Vector2(0, -4), a.hero)):
-        draw_circle(c, r, HERO_COLORS.get(a.hero, Color.WHITE).darkened(0.35))
-        match a.hero:
-            "bruno":
-                draw_rect(Rect2(c - Vector2(20, 20), Vector2(40, 40)), HERO_COLORS.bruno)
-            "penny":
-                draw_circle(c, 22, HERO_COLORS.penny)
-            "nick":
-                draw_colored_polygon(Shapes.regular(c, 26, 4, 0), HERO_COLORS.nick)
-            "astra":
-                draw_colored_polygon(Shapes.regular(c, 26, 5, -PI * 0.5), HERO_COLORS.astra)
-        center_label(Rect2(c - Vector2(r, r), Vector2(r * 2, r * 2)), HERO_LETTER.get(a.hero, "?"), 30)
-    # KES-C-59: the hero's own HP across the bottom of the slot (the bar over its head, larger);
-    # downed: the slot darkens and says so.
-    var hb := Rect2(c + Vector2(-r * 0.8, r * 0.5), Vector2(r * 1.6, 10))
-    draw_rect(hb.grow(3), C_INK)
+    draw_arc(c, r + 2, -PI * 0.5, -PI * 0.5 + TAU * clampf(a.progress, 0, 1), 40,
+        Color("7bead3") if a.ready else Color("f2c84b"), 4)
+    if not _chip_portrait(c, r, a.hero):
+        draw_circle(c, r - 2, HERO_COLORS.get(a.hero, Color.WHITE).darkened(0.35))
+        center_label(Rect2(c - Vector2(r, r), Vector2(r * 2, r * 2)), HERO_LETTER.get(a.hero, "?"), 22)
+    if not a.down and impact.hero_hit_age(str(a.hero), fx_now()) < float(impact.cfg.hero_hit.tint_sec):
+        # KES-C-65: the chip of the hero just hit flashes red around its rim.
+        draw_arc(c, r + 2, 0, TAU, 40, Color(C_DANGER, 0.95), 4)
+    if a.down:
+        draw_circle(c, r, Color(C_INK, 0.62))
+        if a.revivable:
+            draw_arc(c, r + 2, 0, TAU, 40, Color(str(flow.ui.hero_bar.revive)), 3)
+    if a.returning:
+        draw_arc(c, r + 5, 0, TAU, 40, Color("ffc768"), 2)
+    if a.pips_max > 0:
+        for k in range(a.pips_max):
+            var q := Rect2(c + Vector2(r - 4, -r + k * 11), Vector2(9, 9))
+            draw_rect(q, C_INK)
+            draw_rect(q.grow(-2), Color("ffd166") if k < a.pips else Color("33506d"))
+    var x0 := c.x + r + 8
+    var room := box.end.x - x0
+    var tag_h := float(hc.tag_h)
+    var tw := 0.0
+    if a.get("loan", false):
+        tw = tag_width(flow.text("loan"))
+        _tag(Vector2(box.end.x - tw, box.position.y), flow.text("loan"), "trial", tag_h)
+        tw += 4
+    var name: String = flow.hero_names.get(a.hero, a.hero) + (" ·主" if a.role == "lead" else "")
+    var ny := box.position.y + tag_h * 0.5
+    var k := fit(name, 18, room - tw)
+    dstr(Vector2(x0, ny + k * 0.36), name, HORIZONTAL_ALIGNMENT_LEFT, room - tw, k, Color("cfe3f5"))
+    var hb := Rect2(x0, box.end.y - float(hc.bar_h) - 2, room - 2, float(hc.bar_h))
+    if a.down:
+        var s: String = flow.text("hero_down_revive" if a.revivable else "hero_down")
+        var col := Color(str(flow.ui.hero_bar.revive)) if a.revivable else Color("ff8a7a")
+        # V-304: the font's own 12 px, so the line keeps to the bar's row under the name.
+        var kd := fit(s, int(hc.status_px), hb.size.x)
+        dstr(Vector2(hb.position.x, hb.end.y), s, HORIZONTAL_ALIGNMENT_LEFT, hb.size.x, kd, col)
+        return
+    draw_rect(hb.grow(2), C_INK)
     draw_rect(hb, Color("3a1e24"))
     draw_rect(Rect2(hb.position, Vector2(roundf(hb.size.x * clampf(float(a.hp) / maxf(1.0, a.max_hp), 0.0, 1.0)), hb.size.y)),
         Color(str(flow.ui.hero_bar.color)))
     if int(a.shield) > 0:
         draw_rect(Rect2(hb.position, Vector2(roundf(hb.size.x * minf(1.0, float(a.shield) / maxf(1.0, a.max_hp))), 3)),
             Color(str(flow.ui.hero_bar.shield)))
-    if not a.down and impact.hero_hit_age(str(a.hero), fx_now()) < float(impact.cfg.hero_hit.tint_sec):
-        # KES-C-65: the slot of the hero just hit flashes red around its rim.
-        draw_arc(c, r + 4, 0, TAU, 48, Color(C_DANGER, 0.95), 6)
-    if a.down:
-        draw_circle(c, r + 2, Color(C_INK, 0.62))
-        _tag(c + Vector2(-r * 0.55, -14), flow.text("hero_down"), "plain")
-        if a.revivable:
-            draw_arc(c, r + 4, 0, TAU, 48, Color(str(flow.ui.hero_bar.revive)), 3)
-    if a.get("loan", false):
-        _tag(c + Vector2(-r - 6, -r - 10), flow.text("loan"), "trial")
-    var name: String = flow.hero_names.get(a.hero, a.hero)
-    dstr(c + Vector2(-r - 20, r + 34), name + (" ·主" if a.role == "lead" else ""),
-        HORIZONTAL_ALIGNMENT_CENTER, r * 2 + 40, 20, Color("cfe3f5"))
-    if a.pips_max > 0:
-        for k in range(a.pips_max):
-            draw_rect(Rect2(c + Vector2(r - 6, -r + 1 + k * 15), Vector2(12, 12)), C_INK)
-            draw_rect(Rect2(c + Vector2(r - 3, -r + 4 + k * 15), Vector2(6, 6)), Color("ffd166") if k < a.pips else Color("33506d"))
-    if a.returning:
-        draw_arc(c, r + 12, 0, TAU, 48, Color("ffc768"), 2)
+
+# The upper body of the hero's south idle frame at 2x (hero_chips crop, art pixels inside the
+# cell), centred in the chip's circle; false when the set is missing.
+func _chip_portrait(c: Vector2, r: float, id: String) -> bool:
+    if not sprites.has(id):
+        return false
+    var fr := Rect2(sprites.atlas(id).frame_rect("idle", "S", 0))
+    var cr: Array = flow.ui.layout.hero_chips.crop
+    var region := Rect2(fr.position + Vector2(cr[0], cr[1]), Vector2(cr[2], cr[3]))
+    var size := region.size * 2.0
+    draw_texture_rect_region(sprites.sets[id].tex.idle, Rect2((c - size * 0.5).round(), size), region)
+    return true
 
 func _layer_overlay():
     match flow.overlay:
@@ -2870,8 +2898,8 @@ func tag_width(s: String) -> float:
 
 # Small corner tag. KES-C-79 colour group "remind": "trial" cyan (试用), "new" yellow (新,
 # 首通); "boss" red (首领) and "plain" dark (a state such as 倒下) are not reminders.
-func _tag(p: Vector2, s: String, kind := "plain"):
-    var r := Rect2(p.round(), Vector2(tag_width(s), 30))
+func _tag(p: Vector2, s: String, kind := "plain", h := 30.0):
+    var r := Rect2(p.round(), Vector2(tag_width(s), h))
     var fill := Color(C_INK, 0.9)
     var ink := Color.WHITE
     match kind:

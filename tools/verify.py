@@ -8,6 +8,10 @@ def read(name):
 t=read('tavern')
 roster=read('roster')
 # KES-C-74: stage play order from battle.json chapters (chapter after chapter).
+def battle_map(f):
+    # KES-C-89: the battle's follow config (follow.json with its battle_map over it; the squad lab keeps follow.json).
+    out=dict(f); out.update({k:v for k,v in f.get('battle_map',{}).items() if k!='note'}); return out
+
 def stage_order(b):
     return [i for c in b.get('chapters',[{'stages':[x['id'] for x in b['stages']]}]) for i in c['stages']]
 # KES-C-74: the stage select's laid-out areas (stage rows, chapter tabs).
@@ -91,6 +95,16 @@ class Validation(unittest.TestCase):
         self.assertTrue(f['separation_radius']>0 and 0<f['separation_max_step']<=f['separation_radius'])
         self.assertTrue(0<=f['lock_extra']<f['leash']-f['radius'] and 0<f['lock_grace_sec']<=1)
         self.assertTrue(0<f['edge_margin']<f['center_margin'] and f['slot_settle']>0 and f['goal_line_min']>=0)
+        # KES-C-89 battle map: the rally centre reaches the side and bottom edges (as far as hero
+        # feet go); at the top it stops where the heroes stop, within return_at of them, so a
+        # returning hero can always end its return.
+        bm=battle_map(f)
+        self.assertEqual(set(f['battle_map']),{'note','screen_origin_y','world_size','hero_margin'})
+        side,top,bottom=bm['hero_margin']
+        self.assertTrue(bm['edge_margin']<=side<bm['world_size'][0]/4 and bm['edge_margin']<=top<bm['world_size'][1]/4 and bm['edge_margin']<=bottom<bm['world_size'][1]/4)
+        self.assertEqual(bm['world_size'][0],f['world_size'][0])
+        self.assertGreaterEqual(bm['world_size'][1],f['world_size'][1],'the battle map only grows')
+        self.assertTrue(top<f['start'][1]<bm['world_size'][1]-bottom,'start inside')
         self.assertEqual([s['id'] for s in f['slots']],['lead','left','right'])
         offsets=[tuple(s['offset']) for s in f['slots']]
         self.assertEqual(len(set(offsets)),3)
@@ -194,7 +208,7 @@ class Validation(unittest.TestCase):
         b=read('battle')
         p=read('progression')
         sk=read('skills')
-        f=read('follow')
+        f=battle_map(read('follow'))
         self.assertEqual(set(b['spawn_order']),set(b['units']))
         for uid,u in b['units'].items():
             self.assertTrue(u['hp']>0 and u['speed']>=0 and u['hit']>0 and u['reach']>0 and u['cd']>0 and u['tell']>0,uid)
@@ -263,9 +277,11 @@ class Validation(unittest.TestCase):
         self.assertTrue(tr['sec']>0 and 0<tr['taken']<1<tr['stun_taken'] and tr['stun_sec']>0,'trial: reduced, then stunned and exposed')
         self.assertTrue(tr['fail_tell']>0 and tr['fail_hit']>0 and tr['rivet_radius']>0 and 0<tr['rivet_hold']<tr['sec'])
         self.assertEqual(len(tr['rivets']),2)
-        lo,hi=f['center_margin'],[f['world_size'][0]-f['center_margin'],f['world_size'][1]-f['center_margin']]
+        # KES-C-89: the battle map's rally centre goes where hero feet go (hero_margin [side, top, bottom]).
+        side,top,bottom=f['hero_margin']
+        lo,hi=side,[f['world_size'][0]-side,f['world_size'][1]-bottom]
         for x,y in tr['rivets']:
-            self.assertTrue(lo<=x<=hi[0] and lo<=y<=hi[1],'rally point can reach rivet (%s,%s)'%(x,y))
+            self.assertTrue(lo<=x<=hi[0] and top<=y<=hi[1],'rally point can reach rivet (%s,%s)'%(x,y))
         (x1,y1),(x2,y2)=tr['rivets']
         gap=((x1-x2)**2+(y1-y2)**2)**.5
         self.assertGreaterEqual(gap,300,'rivets on both sides (two-side transition)')
@@ -565,7 +581,7 @@ class Validation(unittest.TestCase):
                 self.assertTrue(inside(L[k]),k)
                 for r in taps:
                     self.assertFalse(overlap(L[k],r),'%s over a %s target'%(k,name))
-        rects=[L[k] for k in ('field','top_bar','bottom_bar','pause','next_wave','waves','hp','timer','panel','result_panel','result_main',
+        rects=[L[k] for k in ('field','top_bar','pause','next_wave','waves','hp','timer','panel','result_panel','result_main',
                               'boss_bar','prepare_faction','prepare_notice','prepare_start','page_bar','page_back','page_title','page_side')]
         rects+=map_rects(L)+list(L['result_sub'].values())
         # KES-C-74: stage rows are laid out from the data (the tallest chapter fits at full
@@ -607,10 +623,37 @@ class Validation(unittest.TestCase):
         for r in rects:
             self.assertTrue(inside(r),r)
         field=L['field']
-        self.assertEqual(field[1],f['screen_origin_y'],'field starts where the ground projection starts')
-        self.assertAlmostEqual(field[3],f['world_size'][1]*f['y_scale'],msg='field height is the projected map depth')
+        bm=battle_map(f)
+        self.assertEqual(field[1],bm['screen_origin_y'],'field starts where the ground projection starts')
+        self.assertAlmostEqual(field[3],bm['world_size'][1]*bm['y_scale'],msg='field height is the projected map depth')
         self.assertEqual(L['top_bar'][1]+L['top_bar'][3],field[1])
-        self.assertEqual(L['bottom_bar'][1],field[1]+field[3])
+        # KES-C-89: no bottom bar; the battle map runs to the screen bottom and the stage art keeps
+        # its place on the map (painted with the map top at y 140 of the 720x1280 image).
+        self.assertNotIn('bottom_bar',L)
+        self.assertEqual(field[1]+field[3],1280,'the battle field reaches the screen bottom')
+        self.assertEqual(L['stage_bg_y'],bm['screen_origin_y']-140,'stage art moves with the map top')
+        # Hero chips: three in the top band, inside the screen, apart, clear of the HUD rows,
+        # pause and timer (the boss bar and next wave sit below the band).
+        hc=L['hero_chips']; band=L['top_bar']
+        chips=[[x,hc['y'],hc['w'],hc['h']] for x in hc['x']]
+        self.assertEqual(len(chips),3)
+        for i,c in enumerate(chips):
+            self.assertTrue(inside(c) and c[1]>=band[1] and c[1]+c[3]<=band[1]+band[3],'hero chip in the top band: %s'%c)
+            for k in ('waves','hp','timer','pause','xp_bar','boss_bar','next_wave'):
+                self.assertFalse(overlap(c,L[k]),'hero chip over %s'%k)
+            for d in chips[i+1:]:
+                self.assertFalse(overlap(c,d),'hero chips overlap')
+        self.assertTrue(2*hc['r']<=hc['h'] and hc['tag_h']+hc['bar_h']<=hc['h'] and hc['crop'][2]*2<=2*hc['r']+4)
+        self.assertTrue(0<hc['status_px']<=hc['bar_h']+4,'倒下 line keeps to the bar row (V-304)')
+        self.assertGreaterEqual(hc['tag_h'],30,'试用 tag as tall as the other tags (V-301: 24 swallowed its 18 px text)')
+        for k in ('boss_bar','next_wave'):
+            self.assertGreaterEqual(L[k][1],field[1],k+' below the HUD band')
+        # A hero at the hero_margin edges: its 32 px sprite at x3 (15 art px left of the foot pivot at
+        # most, 4 below it) and the HP bar over it (about 102 px up) stay on screen and below the band.
+        side,top,bottom=bm['hero_margin']
+        self.assertGreaterEqual(bm['screen_origin_y']+top*bm['y_scale']-102,band[1]+band[3],'hero below the band at the top edge')
+        self.assertGreaterEqual(side,45,'hero sprite on screen at the side edges')
+        self.assertLessEqual(bm['screen_origin_y']+(bm['world_size'][1]-bottom)*bm['y_scale']+12,1280,'hero on screen at the bottom edge')
         self.assertTrue(L['pause'][2]>=96 and L['pause'][3]>=96,'pause button at least 48 dp')
         self.assertEqual(set(L['panel_buttons']),{'resume','control','lift','sfx','fx','retry','quit'})
         for r in L['panel_buttons'].values():
@@ -632,7 +675,7 @@ class Validation(unittest.TestCase):
         self.assertTrue(u['text']['fx_full'] and u['text']['fx_low'])
         self.assertEqual(set(L['confirm_buttons']),{'yes','no'})
         self.assertEqual(set(L['choice_cards']),set(b['wave_choice']['options']))
-        self.assertEqual(len(L['avatar_x']),len(f['slots']))
+        self.assertEqual(len(L['hero_chips']['x']),len(f['slots']))
         self.assertTrue(all(v>0 for v in u['fx'].values()))
         # KES-C-31: one colour and one banner name per boss kit phase.
         nph=max(len(k['phases']) for k in b['boss_kits'].values())

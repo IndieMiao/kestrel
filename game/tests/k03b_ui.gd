@@ -116,7 +116,7 @@ func test_layout():
     var screen := Rect2(0, 0, 720, 1280)
     var L: Dictionary = ui.layout
     var rects := {}
-    for k in ["field", "top_bar", "bottom_bar", "pause", "next_wave", "waves", "hp", "timer", "panel", "result_panel", "result_main"]:
+    for k in ["field", "top_bar", "pause", "next_wave", "waves", "hp", "timer", "panel", "result_panel", "result_main"]:
         rects[k] = BattleFlow.rect(L[k])
     for k in L.panel_buttons:
         rects["pb_" + k] = BattleFlow.rect(L.panel_buttons[k])
@@ -136,10 +136,11 @@ func test_layout():
         for j in range(i + 1, pb.size()):
             check(not rects[pb[i]].intersects(rects[pb[j]]), "%s and %s do not overlap" % [pb[i], pb[j]])
     check(not rects.cb_yes.intersects(rects.cb_no) and not rects.cc_rush.intersects(rects.cc_regroup), "confirm and choice buttons apart")
-    check(rects.field.end.y == rects.bottom_bar.position.y and rects.field.position.y == rects.top_bar.end.y, "bars frame the field")
-    for x in L.avatar_x:
-        var a := Rect2(x - L.avatar_r, L.avatar_y - L.avatar_r, L.avatar_r * 2, L.avatar_r * 2)
-        check(rects.bottom_bar.encloses(a), "avatar inside the bottom bar")
+    # KES-C-89: no bottom bar; the field runs from the top band to the screen bottom and the hero
+    # chips sit in the band.
+    check(rects.field.end.y == screen.end.y and rects.field.position.y == rects.top_bar.end.y, "the top band and the screen bottom frame the field")
+    for x in L.hero_chips.x:
+        check(rects.top_bar.encloses(Rect2(x, L.hero_chips.y, L.hero_chips.w, L.hero_chips.h)), "hero chip inside the top band")
 
 func test_pause_intercepts():
     var f = BattleFlow.new(WaveContent.load_all())

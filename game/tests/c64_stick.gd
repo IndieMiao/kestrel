@@ -119,8 +119,8 @@ func test_stick():
     f.press(FAR, 0)
     f.move(0, FAR + Vector2(-r, -r))
     steps(f, 400)
-    var lo := float(f.sim.cfg.center_margin)
-    check(is_equal_approx(f.sim.center.x, lo) and is_equal_approx(f.sim.center.y, lo), "the circle stops at the map's margin and slides into the corner")
+    var lo: Vector2 = Ground.goal_box(f.sim.cfg).position     # KES-C-89: the battle map's hero box
+    check(f.sim.center.is_equal_approx(lo), "the circle stops at the map's margin and slides into the corner")
     f.release(0)
     # Touch cancel stops it too.
     f.press(FAR, 0)
@@ -147,7 +147,9 @@ func test_stick():
 func test_not_on_buttons():
     var f = flow()
     var L: Dictionary = f.ui.layout
-    for p in [Vector2(100, 60), Vector2(360, 70), at(L.top_bar), at(L.bottom_bar), Vector2(f.ui.layout.avatar_x[0], L.avatar_y)]:
+    # KES-C-89: the hero chips sit in the top band; there is no bottom bar any more (c89_layout).
+    var chip := Vector2(float(L.hero_chips.x[0]) + float(L.hero_chips.r), float(L.hero_chips.y) + float(L.hero_chips.h) * 0.5)
+    for p in [Vector2(100, 60), Vector2(360, 70), at(L.top_bar), chip]:
         check(f.press(p, 0) == "none" and f.input.pointer == RallyInput.NONE and f.input.stick_model().is_empty(), "no stick on the bars (%s)" % p)
     check(f.press(at(L.pause), 0) == "pause" and f.input.stick_model().is_empty(), "the pause button pauses, no stick")
     for k in L.panel_buttons:

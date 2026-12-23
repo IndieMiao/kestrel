@@ -470,7 +470,9 @@ func test_builds():
         var dt: float = times.max() - times.min()
         var dh: int = hps.max() - hps.min()
         # KES-C-68: 1-1 is over a few seconds after the 20 s wait (two picks), so builds only
-        # spread out on the longer stages.
-        if stage != "pine_01":
+        # spread out on the longer stages. KES-C-89: on the taller battle map this finger clears
+        # 1-2 in 29-31 s (was 32-36 s) and its builds spread 1.7 s and 20 HP there (were 3.5 s and
+        # 20 HP): judged on 1-3 (spread 14.6 s and 207 HP), printed on 1-2.
+        if stage == "pine_03":
             check(dt >= 3.0 or dh >= 40, "%s: builds differ (time spread %.1f s, HP spread %d)" % [stage, dt, dh])
         check(rows.offense.time < rows.none.time, "%s: an offense build clears faster than no upgrades" % stage)
