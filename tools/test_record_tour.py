@@ -11,10 +11,10 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 import record_tour as rt
 
 LOG='''TOUR start fps=30 commit=abc machine=ci screen=Xvfb movie=/tmp/t.avi adapter=llvmpipe (LLVM 15.0.7, 256 bits)
-TOUR_RUN stage=pine_01 outcome=victory reason=clear time=24.37s hp=260/300 kills=45/45 gold=185 phases=0 death_show=no team=bruno,penny,nick
-TOUR_RUN stage=pine_02 outcome=victory reason=clear time=34.18s hp=221/300 kills=50/50 gold=195 phases=0 death_show=no team=bruno,astra,nick
-TOUR_RUN stage=pine_03 outcome=defeat reason=hp time=13.52s hp=0/300 kills=3/0 gold=16 phases=1 death_show=no boss_moves=0 team=bruno,astra,nick
-TOUR_RUN stage=pine_03 outcome=victory reason=clear time=47.33s hp=183/300 kills=23/0 gold=156 phases=3 death_show=yes boss_moves=2 team=bruno,astra,nick
+TOUR_RUN stage=pine_01 outcome=victory reason=clear time=24.37s hp=260/300 kills=45/45 gold=185 phases=0 death_show=no stick=900 fronts=0 rocks=0 cover_barrages=0 team=bruno,penny,nick
+TOUR_RUN stage=pine_02 outcome=victory reason=clear time=34.18s hp=221/300 kills=50/50 gold=195 phases=0 death_show=no stick=1500 fronts=400 rocks=0 cover_barrages=0 team=bruno,astra,nick
+TOUR_RUN stage=pine_03 outcome=defeat reason=hp time=13.52s hp=0/300 kills=3/0 gold=16 phases=1 death_show=no boss_moves=0 stick=600 fronts=250 rocks=3 cover_barrages=1 team=bruno,astra,nick
+TOUR_RUN stage=pine_03 outcome=victory reason=clear time=47.33s hp=183/300 kills=23/0 gold=156 phases=3 death_show=yes boss_moves=2 stick=2000 fronts=1000 rocks=3 cover_barrages=2 team=bruno,astra,nick
 TOUR_SHOWCASE stage=pine_02 seconds=10.0 mobs=18 upgrades=21 fx_max=73
 TOUR steps pine_01 victory | next | pause | confirm_quit | quit | team | slot:1 | hero:astra | start | pine_02 victory | next | pine_03 defeat | retry | pine_03 victory | showcase
 TOUR_RECORD failures=0
@@ -106,6 +106,10 @@ class RecordTour(unittest.TestCase):
                     LOG.replace('outcome=defeat','outcome=victory'),
                     LOG.replace('phases=3','phases=2'),LOG.replace('death_show=yes','death_show=no'),
                     LOG.replace('boss_moves=2','boss_moves=0'),LOG.replace(' boss_moves=2',''),
+                    # KES-C-87: the stick in every run; the countdown, rocks and a barrage with rocks in the winning 1-3.
+                    LOG.replace('stick=900','stick=0'),LOG.replace(' stick=1500',''),
+                    LOG.replace('fronts=1000','fronts=0'),LOG.replace('rocks=3 cover_barrages=2','rocks=0 cover_barrages=2'),
+                    LOG.replace('cover_barrages=2','cover_barrages=0'),LOG.replace(' cover_barrages=2',''),
                     LOG.replace(' | retry',''),LOG.replace(' | showcase',''),LOG.replace('fx_max=73','fx_max=4'),
                     '\n'.join(l for l in LOG.splitlines() if not l.startswith('TOUR_SHOWCASE'))+'\n',
                     LOG.replace(' team | ',' | '),LOG+'SCRIPT ERROR: x\n'):

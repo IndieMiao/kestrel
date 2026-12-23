@@ -1,7 +1,9 @@
 """KES-C-28: record the tour (1-1, a pre-battle team change, 1-2, 1-3) on a virtual screen; KES-C-30 field gameplay;
 KES-C-40 final cut: 1-3 lost once without dodging (the squad's death), retried with dodging through every boss
 phase to the boss's death show, then a labelled full-field effects showcase. KES-C-53 (0.3.0): the tour starts on
-home, unlocks the second hero slot, and the winning 1-3 must show the boss walking (boss_moves >= 1).
+home, unlocks the second hero slot, and the winning 1-3 must show the boss walking (boss_moves >= 1). KES-C-87 (0.3.2):
+every run steers with the floating stick drawn (stick >= 1, KES-C-64), and the winning 1-3 shows the warning countdown
+(fronts >= 1, KES-C-65), the cover rocks (rocks >= 1) and a barrage cast while they stand (cover_barrages >= 1, KES-C-67).
 
     python3 tools/record_tour.py                 # -> build/tour/kestrel-tour.mp4 and a JSON report
     python3 tools/record_tour.py --check         # preflight only, list what this machine is missing
@@ -113,6 +115,13 @@ def parse_log(text):
     # KES-C-53: the 0.3.0 tour must show the boss walking its route (KES-C-51) in the winning 1-3.
     if int(field(runs[3],'boss_moves') or 0)<1:
         raise SystemExit('the second 1-3 run must show the boss walking (boss_moves >= 1): %r'%runs[3])
+    # KES-C-87: the 0.3.2 tour shows the floating stick in every run, and the countdown, the rocks and a barrage with rocks in the winning 1-3.
+    for r in runs:
+        if int(field(r,'stick') or 0)<1:
+            raise SystemExit('every run must show the floating stick (stick >= 1): %r'%r)
+    for k in ('fronts','rocks','cover_barrages'):
+        if int(field(runs[3],k) or 0)<1:
+            raise SystemExit('the second 1-3 run must show %s >= 1: %r'%(k,runs[3]))
     if not re.search(r'^TOUR steps .*\bteam\b.*\bstart\b.*\bretry\b.*\bshowcase$',text,re.M):
         raise SystemExit('tour steps miss the team change, the 1-3 retry or the showcase')
     show=re.search(r'^TOUR_SHOWCASE .*\bfx_max=(\d+)',text,re.M)
