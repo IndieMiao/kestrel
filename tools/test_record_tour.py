@@ -11,8 +11,8 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 import record_tour as rt
 
 LOG='''TOUR start fps=30 commit=abc machine=ci screen=Xvfb movie=/tmp/t.avi adapter=llvmpipe (LLVM 15.0.7, 256 bits)
-TOUR_RUN stage=pine_01 outcome=victory reason=clear time=24.37s hp=260/300 kills=45/45 gold=185 phases=0 death_show=no stick=900 fronts=0 rocks=0 cover_barrages=0 team=bruno,penny,nick
-TOUR_RUN stage=pine_02 outcome=victory reason=clear time=34.18s hp=221/300 kills=50/50 gold=195 phases=0 death_show=no stick=1500 fronts=400 rocks=0 cover_barrages=0 team=bruno,astra,nick
+TOUR_RUN stage=pine_01 outcome=victory reason=clear time=24.37s hp=260/300 kills=45/45 gold=185 phases=0 death_show=no stick=900 fronts=0 rocks=0 cover_barrages=0 edges=3 basic_phys=250 basic_magic=0 team=bruno,penny,nick
+TOUR_RUN stage=pine_02 outcome=victory reason=clear time=34.18s hp=221/300 kills=50/50 gold=195 phases=0 death_show=no stick=1500 fronts=400 rocks=0 cover_barrages=0 edges=0 basic_phys=240 basic_magic=80 team=bruno,astra,nick
 TOUR_RUN stage=pine_03 outcome=defeat reason=hp time=13.52s hp=0/300 kills=3/0 gold=16 phases=1 death_show=no boss_moves=0 stick=600 fronts=250 rocks=3 cover_barrages=1 team=bruno,astra,nick
 TOUR_RUN stage=pine_03 outcome=victory reason=clear time=47.33s hp=183/300 kills=23/0 gold=156 phases=3 death_show=yes boss_moves=2 stick=2000 fronts=1000 rocks=3 cover_barrages=2 team=bruno,astra,nick
 TOUR_SHOWCASE stage=pine_02 seconds=10.0 mobs=18 upgrades=21 fx_max=73
@@ -110,6 +110,9 @@ class RecordTour(unittest.TestCase):
                     LOG.replace('stick=900','stick=0'),LOG.replace(' stick=1500',''),
                     LOG.replace('fronts=1000','fronts=0'),LOG.replace('rocks=3 cover_barrages=2','rocks=0 cover_barrages=2'),
                     LOG.replace('cover_barrages=2','cover_barrages=0'),LOG.replace(' cover_barrages=2',''),
+                    # KES-C-91: the edges in 1-1, a physical hit in 1-1 and a magic hit in 1-2.
+                    LOG.replace('edges=3','edges=2'),LOG.replace(' edges=3',''),LOG.replace('basic_phys=250','basic_phys=0'),
+                    LOG.replace(' basic_phys=250',''),LOG.replace('basic_magic=80','basic_magic=0'),LOG.replace(' basic_magic=80',''),
                     LOG.replace(' | retry',''),LOG.replace(' | showcase',''),LOG.replace('fx_max=73','fx_max=4'),
                     '\n'.join(l for l in LOG.splitlines() if not l.startswith('TOUR_SHOWCASE'))+'\n',
                     LOG.replace(' team | ',' | '),LOG+'SCRIPT ERROR: x\n'):

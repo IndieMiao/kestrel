@@ -3,7 +3,10 @@ extends SceneTree
 # cut; KES-C-48 home; KES-C-47 slot unlocks; KES-C-53 the 0.3.0 cut: slower pace, boss walk,
 # hit feel and the wipe-out fall in the captions, boss walks counted in the log; KES-C-87 the 0.3.2
 # cut: the floating stick (KES-C-64), the warning countdown (KES-C-65) and the boss stage cover
-# rocks (KES-C-67) in the captions and counted in the log): the main scene played at real speed by synthetic
+# rocks (KES-C-67) in the captions and counted in the log; KES-C-91 the 0.3.3 cut: the thumb goes
+# down where the old bottom bar was (KES-C-89), 1-1 opens by walking the squad into the bottom
+# left and bottom right corners, the top hero chips and the enemy normal attacks (KES-C-90) in
+# the captions, edges reached and physical / magic hit marks counted in the log): the main scene played at real speed by synthetic
 # touches only, one rendered frame at a time: the home screen and its "出战", Bruno alone plays
 # 1-1 to its result, "下一关", 1-2 to its result, whose first clear opens the second hero slot
 # (Penny joins it); "换队" opens the prepare screen on that slot, Astra takes it, "出战" restarts
@@ -24,6 +27,16 @@ const Unlocks = preload("res://src/meta/unlocks.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
 const ScreenPolicy = preload("res://tests/lib/screen_policy.gd")
 const StickHand = preload("res://tests/lib/stick_hand.gd")   # KES-C-64: steering is the floating stick
+const Ground = preload("res://src/battle/ground.gd")
+# KES-C-91: the tour's thumb goes down here, in the strip the old bottom bar covered (below
+# OLD_BAR_Y, before KES-C-89 the field ended there) and above the recording strip; the knob
+# (stick radius 110) stays above the strip too. Only the press point differs from
+# StickHand.BASE: the knob is placed relative to it, so the squad walks the same.
+const THUMB := Vector2(220, 1130)
+const OLD_BAR_Y := 1106.0
+const EDGE_LEG_SEC := 4.0     # KES-C-91: longest walk into one corner of the 1-1 opening
+const EDGE_HOLD_SEC := 0.6    # and how long the squad stays there
+const BASIC_CAPTION_SEC := 2.5   # KES-C-91: a run's first physical / magic hit mark names itself this long
 const SETTINGS := "user://tour_record_settings.cfg"
 const BossFinger = preload("res://tests/lib/boss_finger.gd")
 const Upgrades = preload("res://src/battle/upgrades.gd")
@@ -74,6 +87,7 @@ func _initialize():
     if version == "":
         version = str(ProjectSettings.get_setting("application/config/version", ""))
     check(fps > 0 and HZ % fps == 0, "--fps divides %d (got %d)" % [HZ, fps])
+    check(THUMB.y > OLD_BAR_Y and THUMB.y + 110.0 < STRIP.position.y, "the thumb is in the old bottom bar strip, its knob above the recording strip")
     if failures:
         quit(1)
         return
@@ -113,15 +127,18 @@ func run():
     check(await tap(rect(flow.ui.layout.home_go)) == "go" and flow.sim.stage.id == "pine_01" and flow.overlay == "", "出战: 1-1")
     # 1-1: a new profile fields Bruno alone (KES-C-47).
     check(flow.sim.heroes.size() == 1, "1-1 with Bruno alone")
-    caption = "1-1 轮盘：按住空白处出轮盘，往哪拖往哪走"
-    var m1: Dictionary = await play()
+    caption = "1-1 轮盘：原底栏处也能按出，往哪拖往哪走"
+    var m1: Dictionary = await play(ScreenPolicy.pick, true)
     check(m1.stage == "pine_01" and m1.outcome == "victory", "1-1 won")
+    check(m1.edges == 3, "1-1 opens with the squad at the left, bottom and right edges (KES-C-89): %d" % m1.edges)
+    check(m1.basic_phys >= 1, "1-1 shows a physical normal attack mark (KES-C-90)")
     caption = "1-1 结算：本局金币 +%d" % m1.gold
     await hold(RESULT_SEC)
     check(await tap(flow.result_buttons().next) == "next" and flow.sim.stage.id == "pine_02", "next: 1-2")
     caption = "1-2 击杀 %d：松手队伍停住，照样自动打" % int(flow.sim.goal_cfg.kills)
     var m2: Dictionary = await play()
     check(m2.stage == "pine_02" and m2.outcome == "victory", "1-2 won by Bruno alone")
+    check(m2.basic_magic >= 1, "1-2 shows an archer's magic hit mark (KES-C-90)")
     check(flow.result_model().slot_line != "", "the 1-2 result announces the second slot")
     caption = "1-2 首通：开第二个英雄位，佩妮加入"
     await hold(RESULT_SEC + 1.0)
@@ -148,7 +165,7 @@ func run():
         "出战: 1-3 with the new team")
     log_steps.append("team %s,%s->%s" % [lead, left_slot, ",".join(flow.roster.team.aids.map(func(x): return str(x)))])
     # KES-C-40: 1-3 first without dodging (the squad is wiped out), then "重试" and dodge.
-    caption = "1-3 先硬打不躲：预警圈填满就落下"
+    caption = "1-3 硬打不躲：顶部头像条看每人血和倒下"
     var m3: Dictionary = await play(BossFinger.tank)
     check(m3.stage == "pine_03" and m3.outcome == "defeat" and m3.reason == "hp", "1-3 lost by standing still (wiped out)")
     caption = "全队倒下：倒地动画播完才出结算"
@@ -236,7 +253,7 @@ func pin_seed():
     flow.sim.opts["seed"] = RUN_SEED
     flow.sim._cover_rng.seed = hash("%d/%s/cover" % [RUN_SEED, str(flow.sim.stage.get("id", ""))])
 
-func play(policy: Callable = ScreenPolicy.pick) -> Dictionary:
+func play(policy: Callable = ScreenPolicy.pick, edge_walk := false) -> Dictionary:
     if flow.sim.tick_count == 0:
         pin_seed()
     var n := 0
@@ -254,6 +271,23 @@ func play(policy: Callable = ScreenPolicy.pick) -> Dictionary:
     var cover_barrages := 0
     var barrage_on := false
     var special := ""
+    # KES-C-91: with edge_walk the run opens by holding the stick past the bottom left, then the
+    # bottom right corner of the rally box (the centre stops on the edge), each until the centre
+    # is there plus EDGE_HOLD_SEC or EDGE_LEG_SEC at most; edges counts left, bottom, right reached.
+    var box := Ground.goal_box(flow.sim.cfg)
+    var legs: Array = []
+    if edge_walk:
+        legs = [Vector2(box.position.x - 200, box.end.y + 200), Vector2(box.end.x + 200, box.end.y + 200)]
+    var leg_ticks := 0
+    var held := 0
+    var reached := {}
+    var edge_caption := "走到屏幕边：左下角、右下角都能到"
+    # KES-C-91: frames with a physical / magic normal attack hit mark drawn; the first of each
+    # kind in a run names itself for BASIC_CAPTION_SEC (below the boss, barrage and rock captions).
+    var basic_phys := 0
+    var basic_magic := 0
+    var basic_text := ""
+    var basic_left := 0
     finger_down = false
     while flow.overlay != "result" and n < MAX_TICKS:
         if flow.overlay == "choice":
@@ -285,23 +319,41 @@ func play(policy: Callable = ScreenPolicy.pick) -> Dictionary:
             cover_barrages += 1
         barrage_on = barrage_now
         var want := ""
-        if walk_now:
+        if not legs.is_empty():
+            want = edge_caption
+        elif walk_now:
             want = "首领走位：先画路线和落点，走时不出招"
         elif barrage_now:
             want = "全屏弹幕：躲进岩石背后的淡绿区域"
         elif flow.sim.covers.any(func(c): return c.state == "hint"):
             want = "首领关岩石：金圈提示后立起巨石"
+        elif basic_left > 0:
+            want = basic_text
         if want != special:
             if special == "":
                 base_caption = caption
             caption = want if want != "" else base_caption
             special = want
         var goal = policy.call(flow.sim)
+        if not legs.is_empty():
+            goal = legs[0]
+            var c: Vector2 = flow.sim.center
+            var at_x: float = box.position.x if legs.size() == 2 else box.end.x
+            var there: bool = absf(c.x - at_x) < 0.5 and absf(c.y - box.end.y) < 0.5
+            if there:
+                reached["left" if legs.size() == 2 else "right"] = true
+                reached["bottom"] = true
+                held += 1
+            leg_ticks += 1
+            if held >= roundi(EDGE_HOLD_SEC * HZ) or leg_ticks >= roundi(EDGE_LEG_SEC * HZ):
+                legs.pop_front()
+                leg_ticks = 0
+                held = 0
         if goal == null:
             lift_finger()
         elif not finger_down:
             # KES-C-64: thumb down on a blank spot, then the stick's knob toward the goal.
-            if view.press(StickHand.BASE, 0) == "rally":
+            if view.press(THUMB, 0) == "rally":
                 finger_down = true
                 drag(0, StickHand.knob_for(flow, goal))
         else:
@@ -312,6 +364,18 @@ func play(policy: Callable = ScreenPolicy.pick) -> Dictionary:
             await frame()
             if view.warn_fronts > 0:
                 fronts += 1
+            basic_left -= 1
+            for k in ["physical", "magic"]:
+                if int(view.mob_marks.get(k, 0)) <= 0:
+                    continue
+                var first: bool = (basic_phys if k == "physical" else basic_magic) == 0
+                if k == "physical":
+                    basic_phys += 1
+                else:
+                    basic_magic += 1
+                if first:
+                    basic_text = "小怪普攻：贴身挥砍，橙色爪痕" if k == "physical" else "弓手普攻：紫色法球，命中开紫环"
+                    basic_left = roundi(BASIC_CAPTION_SEC * fps)
     lift_finger()
     if special != "":
         caption = base_caption
@@ -325,10 +389,13 @@ func play(policy: Callable = ScreenPolicy.pick) -> Dictionary:
     m["fronts"] = fronts
     m["rocks"] = rocks
     m["cover_barrages"] = cover_barrages
+    m["edges"] = reached.size()
+    m["basic_phys"] = basic_phys
+    m["basic_magic"] = basic_magic
     check(m.stick >= 1, "%s: the floating stick is drawn (KES-C-64)" % m.stage)
-    print("TOUR_RUN stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d phases=%d death_show=%s boss_moves=%d stick=%d fronts=%d rocks=%d cover_barrages=%d team=%s" % [
+    print("TOUR_RUN stage=%s outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d phases=%d death_show=%s boss_moves=%d stick=%d fronts=%d rocks=%d cover_barrages=%d edges=%d basic_phys=%d basic_magic=%d team=%s" % [
         m.stage, m.outcome, m.reason, m.time, m.hp, m.max_hp, m.kills, m.total, m.gold, m.phases,
-        "yes" if death_show else "no", boss_moves, m.stick, fronts, rocks, cover_barrages, ",".join(flow.sim.heroes.map(func(h): return str(h.stats.id)))])   # KES-C-47: who fought (a slot may open after)
+        "yes" if death_show else "no", boss_moves, m.stick, fronts, rocks, cover_barrages, m.edges, basic_phys, basic_magic, ",".join(flow.sim.heroes.map(func(h): return str(h.stats.id)))])   # KES-C-47: who fought (a slot may open after)
     log_steps.append("%s %s" % [m.stage, m.outcome])
     return m
 
@@ -377,7 +444,7 @@ func showcase():
         if goal == null:
             lift_finger()
         elif not finger_down:
-            if view.press(StickHand.BASE, 0) == "rally":
+            if view.press(THUMB, 0) == "rally":
                 finger_down = true
                 drag(0, StickHand.knob_for(flow, goal))
         else:
@@ -408,7 +475,8 @@ func _draw_overlay():
             [screen, 28, Color.WHITE], [RenderingServer.get_video_adapter_name(), 22, Color("9fb4c8")],
             ["提交 " + commit, 26, Color.WHITE], ["录制机器 " + machine, 26, Color.WHITE],
             ["据点 → 1-1 → 1-2 开第二个英雄位 → 编队 → 1-3", 28, Color.WHITE],
-            ["全屏轮盘操控、预警圈倒计时、首领关岩石", 26, Color.WHITE],
+            ["顶部头像条、走到屏幕边、原底栏处按出轮盘", 26, Color.WHITE],
+            ["小怪普攻：近身物理爪痕、弓手紫色法球", 26, Color.WHITE],
             ["1-3 先不躲技能全队倒下，再躲到岩石后打过三个阶段", 26, Color.WHITE],
             ["回据点，最后是满场特效演示（测试布置）", 26, Color.WHITE],
             ["合成触摸自动操作，" + ("游戏音效为录制混音" if sound else "无声音"), 26, Color("9fb4c8")]]
