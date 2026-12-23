@@ -185,7 +185,7 @@ func test_chips():
     # Three heroes, two of them borrowed (试用), on the boss stage: the chips stay in the band,
     # apart from each other and clear of the boss bar, the timer and pause.
     f.roster.open_slots = 3
-    f.roster.set_team({"lead": "bruno", "aids": ["penny", "nick"]})
+    f.roster.set_team({"lead": "bruno", "aids": ["penny", "astra"]})
     f.new_run("pine_03")
     f.sim.up.on = false
     for i in range(240):
@@ -209,13 +209,21 @@ func test_chips():
                     check(false, "chip %d: '%s' overlaps %s" % [i, a.s, b.get("s", b.get("name", ""))])
         if avs[i].loan:
             check(texts(items).has(f.text("loan")), "chip %d of a borrowed hero says %s" % [i, f.text("loan")])
+        # V-301: the 试用 text fits inside its tag (the probe's inner rect, as UiProbe), and the name next to it keeps the
+        # chip's name size (阿斯特拉, the longest aid name, with the tag).
+        for fr in view.ui_boxes.filter(func(b): return b.kind == "frame" and b.name == "tag" and r.grow(1).encloses(b.rect)):
+            for b in items.filter(func(x): return x.kind == "text" and fr.rect.has_point(x.rect.get_center())):
+                check(fr.inner.encloses(b.rect), "chip %d: '%s' %s inside its tag %s" % [i, b.s, b.rect, fr.inner])
+        var name: String = f.hero_names[avs[i].hero] + (" ·主" if avs[i].role == "lead" else "")
+        var nb: Array = items.filter(func(x): return x.kind == "text" and x.s == name)
+        check(nb.size() == 1 and int(nb[0].k) == view.fs(18), "chip %d: %s at the chip's name size (%s)" % [i, name, nb.map(func(x): return x.k)])
     check(f.sim.find_mob(f.sim.boss_id) != null, "the boss is on the field (its bar drawn)")
     # A downed hero: 倒下 · 可扶起 while it can be revived, 倒下 once it cannot.
-    var nick: Dictionary = f.sim.heroes.filter(func(h): return h.stats.id == "nick")[0]
+    var nick: Dictionary = f.sim.heroes.filter(func(h): return h.stats.id == "astra")[0]
     var m: Dictionary = f.sim._make_enemy("goblin", Vector2(360, 260), -1)
     f.sim._strike(m, {"attack_id": "c89:down", "damage": 99999}, [nick])
     await frame(view)
-    var ni: int = avs.map(func(a): return a.hero).find("nick")
+    var ni: int = avs.map(func(a): return a.hero).find("astra")
     check(nick.down and texts(chip_items(view, ni)).has(f.text("hero_down_revive")), "a downed hero that can be revived: %s" % [texts(chip_items(view, ni))])
     nick.revives = 99
     await frame(view)
