@@ -336,29 +336,31 @@ func test_page():
     check(f.press(BattleFlow.rect(L.home_tabs.talent).get_center(), 0) == "tree" and f.overlay == "tree" and f.tree_hero == "bruno",
         "天赋 tab: Bruno's tree")
     var m: Dictionary = f.tree_model()
-    check(m.free == 3 and m.points_line == "已投 0 / 3 点" and m.hero_line.begins_with("布鲁诺 · 战士 Lv3"), "header: 3 free points, Bruno 战士 Lv3")
-    check(m.nodes.size() == 11 and m.hubs.size() == 1 and m.tabs.size() == 3, "page 1: hub 1's 11 nodes")
+    check(m.free == 3 and m.points_line == "已投 0 / 3 点" and m.hero_line == "布鲁诺 · 战士", "header: 3 free points, 布鲁诺 · 战士")
+    # KES-C-102: one canvas for the whole tree (no page tabs); it opens on hub 1, the only lit one.
     var ids: Array = m.nodes.map(func(n): return n.id)
-    check(ids.has("w_charge") and m.nodes.filter(func(n): return n.id == "w_whirlwind")[0].state == "more", "旋风斩 lit (more), 冲锋 on the page")
+    var hub1: Array = Heroes.tree_ids(data, "bruno").filter(func(id): return int(Heroes.node(data, id).hub) == 1)
+    check(m.hubs.size() == 4 and not m.has("tabs") and hub1.all(func(id): return ids.has(id)), "hub 1's %d nodes on the canvas" % hub1.size())
+    check(ids.has("w_charge") and m.nodes.filter(func(n): return n.id == "w_whirlwind")[0].state == "more", "旋风斩 lit (more), 冲锋 on the canvas")
     var cr: Rect2 = f.tree_node_rect("w_charge")
     check(f.press(cr.get_center(), 0) == "focus" and f.tree_focus == "w_charge" and f.tree_model().detail.button == "学会 ◆1", "tap 冲锋: 学会 ◆1")
+    f.release(0)
     check(f.press(f.layout("tree_act").get_center(), 0) == "unlock" and Heroes.rank(entry(f.profile, "bruno"), "w_charge") == 1
         and entry(f.profile, "bruno").slots == ["whirlwind", "charge", null], "学会: 冲锋 learned, into slot 2")
     check(f.tree_model().detail.extra == "第 2 格", "the detail names its slot")
     f.tree_tap("w_war_cry")
-    check(f.tree_page == 1 and f.tree_model().detail.button == "未开放" and f.press(f.layout("tree_act").get_center(), 0) == "rejected"
+    check(f.tree_model().detail.button == "未开放" and f.press(f.layout("tree_act").get_center(), 0) == "rejected"
         and f.grow_notice == "要前面合计投 5 点（已投 1）", "hub 2 shut: refused with the reason")
-    check(f.press(f.tree_tab_rect(0).get_center(), 0) == "page" and f.tree_page == 0, "page tabs")
     check(f.press(f.layout("page_side").get_center(), 0) == "confirm" and f.tree_model().confirm and f.tree_model().confirm_note == "布鲁诺 · 返还 ◆1",
         "重置 asks first")
-    check(f.press(BattleFlow.rect(L.confirm_buttons.yes).get_center(), 0) == "reset" and entry(f.profile, "bruno").nodes == {"w_whirlwind": 1},
+    check(f.press(BattleFlow.rect(L.tree_confirm.yes).get_center(), 0) == "reset" and entry(f.profile, "bruno").nodes == {"w_whirlwind": 1},
         "重置: back to the starter")
-    # Two heroes: the hero line switches.
+    # Two heroes: the header's hero switches.
     var b2 := body_with("penny", 2)
     var f2 = flow_at(b2)
     f2.open_tree()
-    check(f2.tree_heroes() == ["bruno", "penny"] and f2.press(f2.layout("tree_notice").get_center(), 0) == "hero" and f2.tree_hero == "penny"
-        and f2.tree_model().hero_line.begins_with("佩妮 · 祭祀 Lv2"), "a tap on the hero line shows the next hero")
+    check(f2.tree_heroes() == ["bruno", "penny"] and f2.press(f2.layout("tree_hero").get_center(), 0) == "hero" and f2.tree_hero == "penny"
+        and f2.tree_model().hero_line == "佩妮 · 祭祀", "a tap on the header's hero shows the next hero")
     check(f2.dots().talent, "free points: red dot on 天赋")
 
 func test_kill():

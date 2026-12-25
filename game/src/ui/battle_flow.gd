@@ -533,7 +533,7 @@ func press(p: Vector2, id: int) -> String:
         "prepare":
             return _press_prepare(p)
         "hero":
-            return _press_hero(p)
+            return _press_hero(p, id)
         "levelup":
             var offer: Array = sim.up.offer
             var cards := levelup_rects()
@@ -546,7 +546,7 @@ func press(p: Vector2, id: int) -> String:
         "workshop":
             return _press_workshop(p)
         "tree":
-            return _press_tree(p)
+            return _press_tree(p, id)
         "choice":
             for key in ui.layout.choice_cards:
                 if rect(ui.layout.choice_cards[key]).has_point(p) and sim.choose(key):
@@ -609,9 +609,20 @@ func press(p: Vector2, id: int) -> String:
 func move(id: int, p: Vector2):
     if overlay == "":
         input.move(id, p)
+    elif overlay == "hero" and not slot_drag.is_empty() and int(slot_drag.id) == id:
+        _drag_slot(p)          # KES-C-102: a skill slot dragged by its handle
+    elif overlay == "tree":
+        tree_move(id, p)       # KES-C-102: the tree canvas drags and pinches
 
 func release(id: int, canceled := false):
     input.up(id, canceled)
+    if not slot_drag.is_empty() and int(slot_drag.id) == id:
+        var d := slot_drag
+        slot_drag = {}
+        if not canceled and overlay == "hero" and bool(d.moved) and int(d.to) != int(d.from):
+            skill_move(int(d.from), int(d.to))
+    if overlay == "tree" or not _tptr.is_empty():
+        tree_release(id)
 
 # KES-C-64: held arrow keys / WASD as a screen direction (the view calls this every tick).
 # Ignored while a panel is open; the panel's input.clear() forgets the keys, so the next
@@ -1373,10 +1384,13 @@ func intro_target(t: String) -> Rect2:
         "tab":
             return rect(L.home_tabs[parts[1]]) if L.home_tabs.has(parts[1]) and tab_open(parts[1]) else Rect2()
         "act":
-            return layout("hero_act") if hero_focus != "" and hero_action(hero_focus) != "" else Rect2()
+            return layout("hero_act") if hero_seg == "gear" and hero_focus != "" and hero_action(hero_focus) != "" else Rect2()
         "bag":
             var i := Progression.gear_ids(data).find(parts[1])
-            return rect(L.hero_bag[i]) if i >= 0 and i < L.hero_bag.size() else Rect2()
+            return rect(L.hero_bag[i]) if hero_seg == "gear" and i >= 0 and i < L.hero_bag.size() else Rect2()
+        "seg":
+            # KES-C-102: a tab of the hero page switch, until it is the shown one.
+            return rect(L.hero_seg[parts[1]]) if L.hero_seg.has(parts[1]) and hero_seg != parts[1] else Rect2()
         "card":
             var team := TeamRules.slots(draft)
             for i in range(mini(selectable().size(), L.prepare_cards.size())):
@@ -1385,8 +1399,9 @@ func intro_target(t: String) -> Rect2:
                     return rect(L.prepare_cards[i])
             return Rect2()
         "node":
+            var cv := layout("tree_canvas")
             for id in tree_ids():
-                if tree_state(str(id)) == "open":
+                if tree_state(str(id)) == "open" and cv.encloses(tree_node_rect(str(id))):
                     return tree_node_rect(str(id))
             return Rect2()
         "tavern":
@@ -1669,14 +1684,24 @@ func avatars() -> Array:
             "loan": trial or roster.status(id) not in ["owned", ""], "empty": false,
             "hp": int(h.hp), "max_hp": int(h.max_hp), "shield": int(h.shield), "down": bool(h.down),
             "revivable": sim.can_revive(h)}
-        # KES-C-101: the ring shows the first slot's cooldown (KES-C-102 draws all three skills and mana).
+        # KES-C-102 (design KES-C-94 9.4): the hero's level, its mana and each slotted skill in cast
+        # order: its glyph and school, the whole seconds of cooldown left (dimmed with the number),
+        # short of mana when ready but the mana is under its cost (dimmed with 蓝). progress / ready:
+        # the first slot's cooldown (the old ring; tests).
         var c: Dictionary = h.combat
-        if not c.slots.is_empty():
-            var ab: Dictionary = c.slots[0]
+        var skills: Array = []
+        for ab in c.slots:
             var full := maxi(1, roundi(float(ab.get("cooldown", 1.0)) * sim.hz))
             var left := maxi(0, int(c.ready.get(ab.id, 0)) - sim.tick_count)
-            a.progress = 1.0 - float(mini(left, full)) / full
-            a.ready = left == 0
+            var cost := float(ab.get("mana_cost", 0.0)) * float(c.get("cost_mult", 1.0))
+            skills.append({"id": str(ab.id), "glyph": skill_glyph(str(ab.id)), "school": str(ab.get("school", "")),
+                "left": float(left) / sim.hz, "secs": ceili(float(left) / sim.hz), "cooling": left > 0,
+                "no_mana": left == 0 and float(c.mana) < cost - 0.000001, "progress": 1.0 - float(mini(left, full)) / full})
+        if not skills.is_empty():
+            a.progress = skills[0].progress
+            a.ready = not skills[0].cooling
+        a.merge({"skills": skills, "slots": Heroes.slot_count(data), "mana": float(c.get("mana", 0.0)),
+            "mana_max": float(c.get("mana_max", 0.0)), "level": int(h.get("lo", {}).get("level", 1))}, true)
         out.append(a)
     return out
 
@@ -1864,24 +1889,28 @@ func _apply_op(r: Dictionary, what: String, ok_text: String) -> String:
     grow_notice_ok = true
     return what
 
-# ---- skill talent tree (KES-C-101; the KES-C-77 三翼星盘 is gone) ----
+# ---- skill talent tree page (KES-C-101 rules; KES-C-102 the big tree, design KES-C-94 9.2 plan A) ----
 #
-# One hero's class tree (Heroes, data/talent_trees.json). Interim page until KES-C-102 draws the
-# draggable big tree: the tree is shown one page at a time (TREE_PAGES: hub 1, hub 2, hubs 3 and
-# 4) at the data table's big-tree coordinates, shifted so the page's lowest hub sits at
-# TREE_BASE_Y; the hub markers sit on the gold trunk. A tap on the hero line (tree_notice) shows
-# the next owned hero, a page tab its hubs, a node selects it; the button under its description
-# invests a point (学会 / 升级 / 点亮) or switches a group (改选). 重置 asks first, then gives every
-# point back for free (design KES-C-94 section 3). tree_hero: the hero shown.
-const TREE_PAGES := [[1], [2], [3, 4]]
-const TREE_BASE_Y := 950.0
-const TREE_TAB_Y := 176.0
-const TREE_NODE := 88.0
+# One hero's class tree (Heroes, data/talent_trees.json) at its big-tree coordinates on a canvas
+# (ui.json tree_canvas) that drags up and down (sideways too once zoomed wider than the screen)
+# and pinches to zoom (tree_view.zoom; a mouse wheel zooms on desktop). The mini map on the left
+# (tree_map) shows the whole tree and the part in view; a press on it jumps there. The page opens
+# on the highest lit hub. A press on a node selects it (nothing is spent): the detail area under
+# the canvas shows it (a skill: its numbers now and at the next level, mana, cooldown, the next
+# milestone, the variant chosen) and why it cannot take a point now; the one main button invests
+# (学会 / 升级 / 点亮) or switches a group (改选, no cost). 重置 asks first (L3 popup: 取消 / 重置),
+# then gives every point back for free (design 3). The header's portrait and name show the next
+# owned hero. tree_hero: the hero shown; tree_scroll the tree y at the canvas centre line, tree_pan
+# the sideways offset in screen px, tree_zoom on top of tree_view.base.
 var tree_hero := ""
-var tree_page := 0
+var tree_scroll := 0.0
+var tree_pan := 0.0
+var tree_zoom := 1.0
+var _tptr := {}                # canvas pointers: id -> {start, last, moved}
+var _pinch := {}               # {d0, z0, anchor (tree point)} while two pointers are down
 
 func open_tree(hero := "") -> String:
-    if overlay != "home":
+    if overlay not in ["home", "hero"]:
         return "blocked"
     var ids := tree_heroes()
     if ids.is_empty():
@@ -1891,15 +1920,18 @@ func open_tree(hero := "") -> String:
     grow_notice_ok = true
     tree_confirm = false
     tree_hero = hero if ids.has(hero) else (str(roster.team.lead) if ids.has(str(roster.team.lead)) else str(ids[0]))
-    tree_page = 0
     tree_focus = ""
     for id in Heroes.tree_ids(data, tree_hero):
         if Heroes.block(tree_entry(), data, tree_hero, id).code == "":
             tree_focus = id
-            tree_page = _page_of(int(Heroes.node(data, id).hub))
             break
     if tree_focus == "":
         tree_focus = Heroes.skill_node(data, tree_hero, Heroes.starter(data, tree_hero))
+    tree_zoom = 1.0
+    tree_pan = 0.0
+    _tptr = {}
+    _pinch = {}
+    tree_home()
     return "tree"
 
 # Owned heroes with a class, in team.json selectable order.
@@ -1909,62 +1941,235 @@ func tree_heroes() -> Array:
 func tree_entry() -> Dictionary:
     return Heroes.entry(profile, tree_hero, data)
 
-func _page_of(hub: int) -> int:
-    for k in range(TREE_PAGES.size()):
-        if TREE_PAGES[k].has(hub):
-            return k
-    return 0
+func tcfg() -> Dictionary:
+    return ui.layout.tree_view
 
-func tree_tab_rect(k: int) -> Rect2:
-    var w := 688.0 / TREE_PAGES.size()
-    return Rect2(16 + k * w, TREE_TAB_Y, w - 8, 56)
+func tree_scale() -> float:
+    return float(tcfg().base) * tree_zoom
 
-# Screen position of a big-tree point on the current page.
-func _tree_xy(pos: Array) -> Vector2:
-    var low: int = TREE_PAGES[tree_page][0]
-    var hy := 0.0
+func _trunk_x() -> float:
+    return float(data.talent_trees.get("trunk_x", 360))
+
+# Screen position of a big-tree point.
+func tree_xy(pos) -> Vector2:
+    var c := layout("tree_canvas")
+    var s := tree_scale()
+    return Vector2(float(tcfg().trunk_x) + tree_pan + (float(pos[0]) - _trunk_x()) * s,
+        c.position.y + c.size.y * 0.5 + (float(pos[1]) - tree_scroll) * s)
+
+# The big-tree point under screen position p.
+func tree_at(p: Vector2) -> Vector2:
+    var c := layout("tree_canvas")
+    var s := tree_scale()
+    return Vector2(_trunk_x() + (p.x - float(tcfg().trunk_x) - tree_pan) / s, tree_scroll + (p.y - c.position.y - c.size.y * 0.5) / s)
+
+# The tree's extent in tree coordinates: x [min, max] and y [top, bottom], padded (tree_view.pad).
+func tree_bounds() -> Rect2:
+    var pad: Array = tcfg().pad
+    var lo := Vector2(INF, INF)
+    var hi := Vector2(-INF, -INF)
+    var pts: Array = []
+    for id in Heroes.tree_ids(data, tree_hero):
+        pts.append(Heroes.node(data, id).pos)
     for h in Heroes.hubs(data):
-        if int(h.id) == low:
-            hy = float(h.pos[1])
-    return Vector2(float(pos[0]), float(pos[1]) - hy + TREE_BASE_Y)
+        pts.append(h.pos)
+    for q in pts:
+        lo = Vector2(minf(lo.x, float(q[0])), minf(lo.y, float(q[1])))
+        hi = Vector2(maxf(hi.x, float(q[0])), maxf(hi.y, float(q[1])))
+    if pts.is_empty():
+        return Rect2(0, 0, 720, 720)
+    return Rect2(lo - Vector2(float(pad[0]), float(pad[1])), hi - lo + Vector2(float(pad[0]), float(pad[1])) * 2.0)
+
+# Keeps the view on the tree: the canvas never scrolls past the padded tree (a tree shorter than
+# the canvas sits in its middle), and sideways only as far as a zoomed tree is wider than the screen.
+func _tree_clamp():
+    var zr: Array = tcfg().zoom
+    tree_zoom = clampf(tree_zoom, float(zr[0]), float(zr[1]))
+    var c := layout("tree_canvas")
+    var b := tree_bounds()
+    var s := tree_scale()
+    var half := c.size.y * 0.5 / s
+    if b.size.y <= half * 2.0:
+        tree_scroll = b.get_center().y
+    else:
+        tree_scroll = clampf(tree_scroll, b.position.y + half, b.end.y - half)
+    var wide := maxf(0.0, (b.size.x * s - c.size.x) * 0.5)
+    tree_pan = clampf(tree_pan, -wide, wide) if wide > 0.0 else 0.0
+
+# The highest lit hub at tree_view.lit_at of the canvas height (its nodes above it in view).
+func tree_home():
+    var c := layout("tree_canvas")
+    var e := tree_entry()
+    var y := 0.0
+    var found := false
+    for h in Heroes.hubs(data):
+        if Heroes.hub_lit(e, data, tree_hero, int(h.id)) and (not found or float(h.pos[1]) < y):
+            y = float(h.pos[1])
+            found = true
+    tree_scroll = y - c.size.y * (float(tcfg().lit_at) - 0.5) / tree_scale()
+    tree_pan = 0.0
+    _tree_clamp()
+
+func tree_node_size(id: String) -> float:
+    return float(tcfg().sizes.get(str(Heroes.node(data, id).get("kind", "")), 52)) * tree_scale()
 
 func tree_node_rect(id: String) -> Rect2:
-    var c := _tree_xy(Heroes.node(data, id).pos)
-    return Rect2(c - Vector2(TREE_NODE, TREE_NODE) * 0.5, Vector2(TREE_NODE, TREE_NODE))
+    var c := tree_xy(Heroes.node(data, id).pos)
+    var w := tree_node_size(id)
+    return Rect2(c - Vector2(w, w) * 0.5, Vector2(w, w))
 
-# Node IDs on the current page.
+# A node's rect for taps: at least 64 px across, inside the canvas.
+func _tap_rect(id: String) -> Rect2:
+    var r := tree_node_rect(id)
+    var g := maxf(0.0, (64.0 - r.size.x) * 0.5)
+    return r.grow(g)
+
+# Every node of the hero's tree (all hubs: the canvas shows them as it scrolls).
 func tree_ids() -> Array:
-    var hubs: Array = TREE_PAGES[tree_page]
-    return Heroes.tree_ids(data, tree_hero).filter(func(id): return hubs.has(int(Heroes.node(data, id).hub)))
+    return Heroes.tree_ids(data, tree_hero)
 
-func _press_tree(p: Vector2) -> String:
-    var L: Dictionary = ui.layout
+# Node IDs with a part on the canvas now.
+func tree_visible() -> Array:
+    var c := layout("tree_canvas")
+    return tree_ids().filter(func(id): return c.intersects(tree_node_rect(str(id))))
+
+# The node under p ("" none).
+func tree_hit(p: Vector2) -> String:
+    if not layout("tree_canvas").has_point(p):
+        return ""
+    for id in tree_ids():
+        if _tap_rect(str(id)).has_point(p):
+            return str(id)
+    return ""
+
+func _press_tree(p: Vector2, id := -1) -> String:
     if tree_confirm:
-        if rect(L.confirm_buttons.yes).has_point(p):
+        var C: Dictionary = ui.layout.tree_confirm
+        if rect(C.yes).has_point(p):
             tree_confirm = false
             return tree_reset()
-        if rect(L.confirm_buttons.no).has_point(p):
+        if rect(C.no).has_point(p):
             tree_confirm = false
             return "cancel"
         return "blocked"
-    for id in tree_ids():
-        if tree_node_rect(str(id)).has_point(p):
-            return tree_tap(str(id))
-    for k in range(TREE_PAGES.size()):
-        if tree_tab_rect(k).has_point(p):
-            tree_page = k
-            return "page"
-    if layout("tree_notice").has_point(p):
-        return tree_next_hero()
-    if layout("tree_act").has_point(p):
-        return tree_act()
     # KES-C-79: 重置 is the header's red side button, 返回 the header's.
-    if layout("page_side").has_point(p):
-        return tree_ask_reset()
     if layout("page_back").has_point(p):
         overlay = "home"
         return "back"
+    if layout("page_side").has_point(p):
+        return tree_ask_reset()
+    if layout("tree_hero").has_point(p):
+        return tree_next_hero()
+    if layout("tree_act").has_point(p):
+        return tree_act()
+    if layout("tree_map").has_point(p):
+        return tree_map_jump(p)
+    if layout("tree_canvas").has_point(p):
+        _tptr[id] = {"start": p, "last": p, "moved": false}
+        if _tptr.size() == 2:
+            _pinch_begin()
+            return "pinch"
+        var hit := tree_hit(p)
+        if hit != "" and _tptr.size() == 1:
+            return tree_tap(hit)
+        return "canvas"
     return "blocked"
+
+# A canvas finger moved: one finger drags the tree (after tree_view.slop px), two pinch.
+func tree_move(id: int, p: Vector2):
+    if not _tptr.has(id):
+        return
+    var t: Dictionary = _tptr[id]
+    var last: Vector2 = t.last
+    t.last = p
+    if not bool(t.moved) and p.distance_to(t.start) < float(tcfg().slop):
+        return
+    t.moved = true
+    if _tptr.size() >= 2:
+        if _pinch.is_empty():
+            _pinch_begin()
+        _pinch_update()
+        return
+    var s := tree_scale()
+    tree_scroll -= (p.y - last.y) / s
+    tree_pan += p.x - last.x
+    _tree_clamp()
+
+func tree_release(id: int):
+    _tptr.erase(id)
+    if _tptr.size() < 2:
+        _pinch = {}
+
+func _two() -> Array:
+    var keys: Array = _tptr.keys()
+    keys.sort()
+    return [_tptr[keys[0]].last, _tptr[keys[1]].last]
+
+func _pinch_begin():
+    var ps := _two()
+    _pinch = {"d0": maxf(1.0, (ps[0] as Vector2).distance_to(ps[1])), "z0": tree_zoom, "anchor": tree_at((ps[0] + ps[1]) * 0.5)}
+
+# Zoom by the fingers' spread since the pinch began, the tree point first under their midpoint kept there.
+func _pinch_update():
+    var ps := _two()
+    tree_zoom_at((ps[0] + ps[1]) * 0.5, float(_pinch.z0) * (ps[0] as Vector2).distance_to(ps[1]) / float(_pinch.d0), _pinch.anchor)
+
+# Zoom to z (clamped) with tree point anchor (default: the one under p) at screen p.
+func tree_zoom_at(p: Vector2, z: float, anchor = null):
+    var a: Vector2 = anchor if anchor != null else tree_at(p)
+    var zr: Array = tcfg().zoom
+    tree_zoom = clampf(z, float(zr[0]), float(zr[1]))
+    var c := layout("tree_canvas")
+    var s := tree_scale()
+    tree_scroll = a.y - (p.y - c.position.y - c.size.y * 0.5) / s
+    tree_pan = p.x - float(tcfg().trunk_x) - (a.x - _trunk_x()) * s
+    _tree_clamp()
+
+# Desktop: the mouse wheel over the canvas zooms by tree_view.wheel a notch.
+func tree_wheel(p: Vector2, notches: float) -> bool:
+    if overlay != "tree" or tree_confirm or not layout("tree_canvas").has_point(p):
+        return false
+    tree_zoom_at(p, tree_zoom * pow(float(tcfg().wheel), notches))
+    return true
+
+# The mini map: the padded tree scaled uniformly into tree_map, centred. {rect, scale, origin}.
+func _map_fit() -> Dictionary:
+    var m := layout("tree_map")
+    var b := tree_bounds()
+    var k := minf((m.size.x - 8.0) / b.size.x, (m.size.y - 8.0) / b.size.y)
+    var o := m.get_center() - b.get_center() * k
+    return {"rect": m, "k": k, "o": o}
+
+func _map_xy(pos, f: Dictionary) -> Vector2:
+    return Vector2(float(pos[0]), float(pos[1])) * float(f.k) + (f.o as Vector2)
+
+# A press on the mini map centres the canvas on that height of the tree.
+func tree_map_jump(p: Vector2) -> String:
+    var f := _map_fit()
+    tree_scroll = (p.y - (f.o as Vector2).y) / float(f.k)
+    _tree_clamp()
+    return "map"
+
+func tree_map_model() -> Dictionary:
+    var f := _map_fit()
+    var e := tree_entry()
+    var c := layout("tree_canvas")
+    var tl := tree_at(c.position)
+    var br := tree_at(c.end)
+    var hubs: Array = []
+    for h in Heroes.hubs(data):
+        hubs.append({"pos": _map_xy(h.pos, f), "lit": Heroes.hub_lit(e, data, tree_hero, int(h.id))})
+    var dots: Array = []
+    for id in tree_ids():
+        dots.append({"pos": _map_xy(Heroes.node(data, id).pos, f), "lit": Heroes.rank(e, id) > 0})
+    var v0 := _map_xy([tl.x, tl.y], f)
+    var v1 := _map_xy([br.x, br.y], f)
+    var m: Rect2 = f.rect
+    var view := Rect2(v0, v1 - v0).intersection(m.grow(-2))
+    var trunk: Array = []
+    if not hubs.is_empty():
+        trunk = [hubs[0].pos + Vector2(0, 60.0 * float(f.k)), hubs[hubs.size() - 1].pos]
+    return {"rect": m, "hubs": hubs, "dots": dots, "view": view, "trunk": trunk}
 
 func tree_next_hero() -> String:
     var ids := tree_heroes()
@@ -1979,12 +2184,11 @@ func tree_tap(id: String) -> String:
     if not Heroes.tree_ids(data, tree_hero).has(id):
         return "blocked"
     tree_focus = id
-    tree_page = _page_of(int(Heroes.node(data, id).hub))
     grow_notice = ""
     return "focus"
 
-# The button under the description: one point into the selected node (or its group switch);
-# any other state is refused with the reason (nothing changes).
+# The main button: one point into the selected node (or its group switch); any other state is
+# refused with the reason (nothing changes).
 func tree_act() -> String:
     var nd := Heroes.node(data, tree_focus)
     if nd.is_empty():
@@ -2040,65 +2244,86 @@ func talent_icon(id: String) -> String:
     var icons: Dictionary = ui.get("talent_icons", {})
     return str(icons.get(id, icons.get("_" + str(Heroes.node(data, id).get("kind", "")), icons.get("_default", "icon_talent"))))
 
+# What a node shows inside its shape: a skill its glyph, an enhance "+", a passive "points/max",
+# a key or legend the first character of its name, a variant nothing (a small diamond).
+func node_glyph(id: String) -> String:
+    var nd := Heroes.node(data, id)
+    match str(nd.get("kind", "")):
+        "skill":
+            return skill_glyph(str(nd.skill))
+        "enhance":
+            return "+"
+        "passive":
+            return "%d/%d" % [Heroes.rank(tree_entry(), id), int(nd.max)]
+        "variant":
+            return ""
+    return str(nd.get("name", "")).left(1)
+
 func tree_model() -> Dictionary:
     var e := tree_entry()
-    var hubs: Array = TREE_PAGES[tree_page]
+    var c := layout("tree_canvas")
+    var s := tree_scale()
+    var show := tree_visible()
     var nodes: Array = []
-    for id in tree_ids():
+    for id in show:
         var nd := Heroes.node(data, id)
         var st := tree_state(id)
         var rk := Heroes.rank(e, id)
         nodes.append({"id": id, "name": str(nd.name), "kind": str(nd.kind), "state": st, "lit": LIT_STATES.has(st),
             "focus": tree_focus == id, "badge": "%d/%d" % [rk, int(nd.max)] if int(nd.max) > 1 else "",
-            "rect": tree_node_rect(id), "icon": talent_icon(id)})
-    var links: Array = []
+            "rank": rk, "max": int(nd.max), "glyph": node_glyph(id), "pips": int(nd.max) if str(nd.kind) == "skill" else 0,
+            "rect": tree_node_rect(id), "center": tree_node_rect(id).get_center(), "size": tree_node_size(id),
+            "school": str(data.abilities.abilities.get(str(nd.get("skill", "")), {}).get("school", "")), "icon": talent_icon(id)})
     var hub_marks: Array = []
     for h in Heroes.hubs(data):
-        if not hubs.has(int(h.id)):
-            continue
         var lit := Heroes.hub_lit(e, data, tree_hero, int(h.id))
-        var c := _tree_xy(h.pos)
-        hub_marks.append({"id": int(h.id), "pos": c, "lit": lit,
-            "text": text("tree_hub") % [int(h.id), int(h.need)], "rect": Rect2(c + Vector2(-150, 34), Vector2(300, 30))})
+        var hc := tree_xy(h.pos)
+        var t := text("tree_hub") % [int(h.id), int(h.need)] if int(h.need) > 0 else text("tree_hub_first")
+        hub_marks.append({"id": int(h.id), "pos": hc, "lit": lit, "text": t,
+            "rect": Rect2(hc + Vector2(-150, 30 * s + 12), Vector2(300, 30))})
+    # Links: a branch root hangs on its hub (out sideways by tree_view.hook, then up to the node);
+    # every prerequisite links to its node. lit: both ends have points; open: the near end is
+    # met (the node can be taken once points allow); dark: not yet.
+    var links: Array = []
     for id in tree_ids():
         var nd := Heroes.node(data, id)
         var a := tree_node_rect(id).get_center()
         var reqs: Array = nd.get("req", [])
+        var rk := Heroes.rank(e, id)
         if reqs.is_empty():
-            # Branch roots hang on their hub (先横后斜 is KES-C-102's drawing; here a straight line).
             for hm in hub_marks:
                 if int(hm.id) == int(nd.hub):
-                    links.append({"from": hm.pos, "to": a, "state": "lit" if Heroes.rank(e, id) > 0 else ("open" if hm.lit else "dark")})
+                    var hp: Vector2 = hm.pos
+                    var bend := hp + Vector2(signf(a.x - hp.x) * float(tcfg().hook) * s, 0)
+                    links.append({"points": [hp, bend, a], "state": "lit" if rk > 0 else ("open" if hm.lit else "dark")})
         for r in reqs:
             var b := tree_node_rect(str(r[0])).get_center()
-            var st := "lit" if Heroes.rank(e, id) > 0 else ("open" if Heroes.rank(e, str(r[0])) >= int(r[1]) else "dark")
-            links.append({"from": b, "to": a, "state": st})
+            var met := Heroes.rank(e, str(r[0])) >= int(r[1])
+            links.append({"points": [b, a], "state": "lit" if rk > 0 and met else ("open" if met else "dark")})
+    # The trunk: below the first hub, then hub to hub; a segment is gold once the hub above it is lit.
     var trunk: Array = []
+    if not hub_marks.is_empty():
+        trunk.append({"from": hub_marks[0].pos + Vector2(0, 90 * s), "to": hub_marks[0].pos, "lit": true})
     for k in range(hub_marks.size() - 1):
         trunk.append({"from": hub_marks[k].pos, "to": hub_marks[k + 1].pos, "lit": hub_marks[k + 1].lit})
-    if not hub_marks.is_empty():
-        trunk.append({"from": hub_marks[0].pos + Vector2(0, 60), "to": hub_marks[0].pos, "lit": hub_marks[0].lit})
-    var tabs: Array = []
-    for k in range(TREE_PAGES.size()):
-        var hs: Array = TREE_PAGES[k]
-        tabs.append({"rect": tree_tab_rect(k), "text": text("tree_page") % "、".join(hs.map(func(x): return str(x))),
-            "selected": k == tree_page, "lit": Heroes.hub_lit(e, data, tree_hero, int(hs[0]))})
     var spent := Heroes.points_spent(e, data, tree_hero)
     var total := Heroes.points_total(e)
     var cls := Heroes.cls(data, tree_hero)
     return {"title": text("tab_talent"), "free": Heroes.points_free(e, data, tree_hero), "spent": spent, "total": total,
-        "hero": tree_hero, "hero_line": text("tree_hero") % [hero_names.get(tree_hero, tree_hero), str(cls.get("name", "")), int(e.level)],
-        "switch": tree_heroes().size() > 1,
+        "hero": tree_hero, "hero_line": "%s · %s" % [hero_names.get(tree_hero, tree_hero), str(cls.get("name", ""))],
+        "rarity": Heroes.rarity(data, tree_hero), "switch": tree_heroes().size() > 1,
         "points_line": text("tree_points") % [spent, total], "notice": grow_notice, "notice_ok": grow_notice_ok,
-        "nodes": nodes, "links": links, "trunk": trunk, "hubs": hub_marks, "tabs": tabs, "pairs": [], "wings": [],
+        "canvas": c, "scale": s, "zoom": tree_zoom, "names": tree_zoom >= float(tcfg().name_zoom),
+        "nodes": nodes, "links": links, "trunk": trunk, "hubs": hub_marks, "map": tree_map_model(),
         "detail": tree_detail(), "can_reset": spent > 0, "confirm": tree_confirm, "confirm_title": text("tree_confirm"),
         "confirm_note": text("tree_confirm_note") % [hero_names.get(tree_hero, tree_hero), spent]}
 
 const KIND_TEXT := {"skill": "tree_kind_skill", "enhance": "tree_kind_enhance", "variant": "tree_kind_variant",
     "passive": "tree_kind_passive", "key": "tree_kind_key", "legend": "tree_kind_legend"}
 
-# The selected node for the panel under the tree: name, kind tag, points, what it does (a
-# skill: its row now), why it cannot take a point and the button.
+# The selected node for the detail area: name, kind tag (a skill: its school and shape), the rank
+# now and after the next point, what it does (a skill: skill_card lines now -> next level, the next
+# milestone, the variant chosen), why it cannot take a point and the main button.
 func tree_detail() -> Dictionary:
     var nd := Heroes.node(data, tree_focus)
     if nd.is_empty():
@@ -2106,10 +2331,27 @@ func tree_detail() -> Dictionary:
     var e := tree_entry()
     var st := tree_state(tree_focus)
     var rk := Heroes.rank(e, tree_focus)
-    var meta := text("tree_meta") % [rk, int(nd.max)]
-    var desc := str(nd.get("desc", ""))
-    if str(nd.kind) == "skill":
-        desc = skill_line(tree_hero, str(nd.skill))
+    var mx := int(nd.max)
+    var can := st in ["open", "more", "swap"]
+    var kind := str(nd.kind)
+    var tags: Array = [text(KIND_TEXT.get(kind, "tree_kind_passive"))]
+    var lines: Array = []
+    var level := text("tree_rank") % [rk, mx]
+    var school := ""
+    var school_name := ""
+    var shape := ""
+    if kind == "skill":
+        var card := skill_card(tree_hero, str(nd.skill), can and rk > 0)
+        tags = [card.school_name, card.shape] if card.school_name != "" else [card.shape]
+        lines = card.lines
+        school = card.school
+        school_name = card.school_name
+        shape = card.shape
+        level = text("sk_lv_new") if rk == 0 else (text("sk_lv_up") % [rk, rk + 1] if can and rk < mx else text("sk_lv") % rk)
+    else:
+        lines.append({"label": "", "value": str(nd.get("desc", "")), "wrap": true})
+        if can and mx > 1 and rk < mx:
+            level = text("tree_rank_up") % [rk, mx, rk + 1, mx]
     var why: Dictionary = Heroes.block(e, data, tree_hero, tree_focus)
     var extra := ""
     var extra_bad := false
@@ -2118,14 +2360,15 @@ func tree_detail() -> Dictionary:
         extra_bad = true
     elif nd.has("needs_skill") and not Heroes.equipped(e, data, tree_hero).has(str(nd.needs_skill)):
         extra = text("tree_needs_skill") % skill_name(str(nd.needs_skill))
-    elif str(nd.kind) == "skill" and rk > 0:
+        extra_bad = true
+    elif kind == "skill" and rk > 0:
         var at := Heroes.clean_slots(e, data, tree_hero).find(str(nd.skill))
         extra = text("tree_slot") % (at + 1) if at >= 0 else text("tree_slot_none")
     var btn := ""
     var look := "off"
     match st:
         "open", "more":
-            btn = text("tree_btn_learn") if str(nd.kind) == "skill" and rk == 0 else (text("tree_btn_up") if rk > 0 else text("tree_btn_light"))
+            btn = text("tree_btn_learn") if kind == "skill" and rk == 0 else (text("tree_btn_up") if rk > 0 else text("tree_btn_light"))
             look = "go"
         "swap":
             btn = text("tree_btn_swap")
@@ -2138,12 +2381,124 @@ func tree_detail() -> Dictionary:
             btn = text("tree_btn_locked")
         _:
             btn = text("tree_btn_dark")
-    return {"id": tree_focus, "name": str(nd.name), "kind": str(nd.kind), "tag": text(KIND_TEXT.get(str(nd.kind), "tree_kind_passive")),
-        "meta": meta, "desc": desc, "extra": extra, "extra_bad": extra_bad, "state": st, "button": btn, "look": look,
+    var desc := str(nd.get("desc", "")) if kind != "skill" else skill_line(tree_hero, str(nd.skill))
+    return {"id": tree_focus, "name": str(nd.name), "kind": kind, "tag": tags[0], "tags": tags, "level": level,
+        "meta": text("tree_meta") % [rk, mx], "desc": desc, "lines": lines, "school": school, "school_name": school_name, "shape": shape,
+        "glyph": node_glyph(tree_focus),
+        "extra": extra, "extra_bad": extra_bad, "state": st, "button": btn, "look": look,
         "cost": 0 if st == "swap" else 1, "icon": talent_icon(tree_focus)}
 
 func skill_name(sk: String) -> String:
     return str(data.abilities.abilities.get(sk, {}).get("name", sk))
+
+func skill_info(sk: String) -> Dictionary:
+    return ui.get("skill_info", {}).get(sk, {})
+
+# The character in a skill's icon square (ui.json skill_info glyph; placeholder for pixel icons).
+func skill_glyph(sk: String) -> String:
+    return str(skill_info(sk).get("glyph", skill_name(sk).left(1)))
+
+# "{radius}" -> the row's number (whole numbers without decimals), "{buff_add%}" -> a whole percent.
+func fill_row(t: String, row: Dictionary) -> String:
+    var out := t
+    var re := RegEx.create_from_string("\\{([a-z_]+)(%?)\\}")
+    for m in re.search_all(t):
+        var v := float(row.get(m.get_string(1), 0.0))
+        out = out.replace(m.get_string(0), "%d%%" % roundi(v * 100.0) if m.get_string(2) == "%" else num_text(v))
+    return out
+
+static func num_text(v: float) -> String:
+    if absf(v - roundf(v)) < 0.001:
+        return str(roundi(v))
+    return "%.1f" % v if absf(v * 10.0 - roundf(v * 10.0)) < 0.001 else "%.2f" % v
+
+# The lit variant of a skill node's enhance ("" none).
+func chosen_variant(hero: String, sn: String) -> String:
+    var e := Heroes.entry(profile, hero, data)
+    for id in Heroes.tree_ids(data, hero):
+        var nd := Heroes.node(data, id)
+        if str(nd.kind) != "variant" or Heroes.rank(e, id) == 0 or nd.get("req", []).is_empty():
+            continue
+        var up := Heroes.node(data, str(nd.req[0][0]))
+        if not up.get("req", []).is_empty() and str(up.req[0][0]) == sn:
+            return str(nd.name)
+    return ""
+
+# One class skill as the hero page and the tree's detail area show it (design KES-C-94 9.1, 9.2):
+# school and shape, the level, and lines {kind, label, value, accent, pair}: value (base x level
+# factor + attack or spell power; a buff skill its effect; with up the next level's after "→"),
+# target, extra rows, cond, cost (mana, and the cooldown with gear as its pair), ms (the next
+# milestone not reached, accent; or the last one, reached) with the chosen variant as its pair.
+# An unlearned skill reads at level 1.
+func skill_card(hero: String, sk: String, up := false) -> Dictionary:
+    var lo := Heroes.loadout_of(profile, hero, data)
+    var sn := Heroes.skill_node(data, hero, sk)
+    var lv := Heroes.skill_level({"nodes": lo.nodes}, data, hero, sk)
+    var mx := int(Heroes.node(data, sn).get("max", 5))
+    var shown: Dictionary = lo.duplicate(true)
+    if lv == 0:
+        shown.nodes[sn] = 1
+    var row := Heroes.skill_row(data, hero, sk, shown)
+    var nxt := {}
+    if up and lv > 0 and lv < mx:
+        var n2: Dictionary = lo.duplicate(true)
+        n2.nodes[sn] = lv + 1
+        nxt = Heroes.skill_row(data, hero, sk, n2)
+    var info := skill_info(sk)
+    var school := str(row.get("school", ""))
+    var lines: Array = []
+    var eff := str(row.get("effect", ""))
+    if info.has("effect"):
+        var a := fill_row(str(info.effect), row)
+        var b := fill_row(str(info.effect), nxt) if not nxt.is_empty() else a
+        lines.append({"kind": "value", "label": text("sk_effect"), "value": a if a == b else "%s → %s" % [a, b]})
+    elif eff in ["damage", "heal"]:
+        var power := text("power_atk") if school == "physical" else text("power_spell")
+        var base := num_text(float(row.get("base", 0)))
+        var lm := "%.2f" % float(row.get("lm", 1.0))
+        var v := text("sk_value") % [base, lm, power]
+        if not nxt.is_empty():
+            v = text("sk_value_up") % [base, lm, "%.2f" % float(nxt.get("lm", 1.0)), power]
+        lines.append({"kind": "value", "label": text("sk_heal" if eff == "heal" else "sk_dmg"), "value": v})
+    if info.has("target"):
+        lines.append({"kind": "target", "label": text("sk_target"), "value": fill_row(str(info.target), row)})
+    for x in info.get("extra", []):
+        lines.append({"kind": "extra", "label": str(x[0]), "value": fill_row(str(x[1]), row)})
+    if info.has("cond"):
+        lines.append({"kind": "cond", "label": text("sk_cond"), "value": str(info.cond)})
+    var cd := float(row.get("cooldown", 0)) * float(hero_stats(hero).mods.get("cd_mult", 1.0))
+    var mana := roundi(float(row.get("mana_cost", 0)))
+    lines.append({"kind": "cost", "label": text("sk_mana"), "value": str(mana),
+        "pair": {"label": text("sk_cd"), "value": text("sk_secs") % num_text(cd)}})
+    var ms: Dictionary = info.get("ms", {})
+    var keys: Array = ms.keys()
+    keys.sort_custom(func(a, b): return int(a) < int(b))
+    var ml := {}
+    for k in keys:
+        if int(k) > lv:
+            ml = {"kind": "ms", "label": text("sk_ms") % int(k), "value": str(ms[k]), "accent": true}
+            break
+    if ml.is_empty() and not keys.is_empty():
+        var k = keys[keys.size() - 1]
+        ml = {"kind": "ms", "label": text("sk_ms") % int(k), "value": str(ms[k]) + " · " + text("sk_reached")}
+    var vn := chosen_variant(hero, sn)
+    if not ml.is_empty():
+        if vn != "":
+            ml["pair"] = {"label": vn, "value": text("sk_chosen")}
+        lines.append(ml)
+    elif vn != "":
+        lines.append({"kind": "ms", "label": vn, "value": text("sk_chosen")})
+    var shape := "shape_single"
+    if str(row.get("target", "")) == "team":
+        shape = "shape_team"
+    elif str(row.get("shape", "")) == "circle":
+        shape = "shape_circle"
+    elif str(row.get("target", "")) == "self":
+        shape = "shape_self"
+    var sname := str(data.combat.schools.get(school, {}).get("name", "")) if eff != "buff" else ""
+    return {"id": sk, "name": skill_name(sk), "glyph": skill_glyph(sk), "school": school, "school_name": sname,
+        "shape": text(shape), "level": lv, "max": mx, "lines": lines, "mana": mana, "cd": cd,
+        "cost_line": text("sk_cost") % [mana, num_text(cd)]}
 
 # A skill's row for the hero now: "蓝 20 · 冷却 6 秒 · 基础 18" (KES-C-102 draws the full detail).
 func skill_line(hero: String, sk: String) -> String:
@@ -2188,33 +2543,88 @@ func team_max_hp(m: Dictionary) -> int:
         n += int(hp[id])
     return n
 
-# ---- hero page (KES-C-60): each hero's own three slots ----
+# ---- hero page (KES-C-60 each hero's own gear; KES-C-102 0.4.0 page, design KES-C-94 9.1) ----
+#
+# Hero cards on top (rarity rim, class, level, stars, a red dot while talent points are free; the
+# picked one lifts 2 px, lighter, a white triangle under it), then 概览 / 技能 / 装备:
+#   概览 (overview): name, rarity, class, stars and shards, level and XP, the ten battle numbers,
+#        the talent points spent and free and whether the legend hub is open;
+#   技能 (skills): the three slots in auto-cast order; a slot row selects it (its numbers below),
+#        its handle drags it to another place (the others close up); the learned skill not in a
+#        slot is listed under them, a tap on it (换上) then on a slot puts it there;
+#   装备 (gear): the KES-C-79 three slots, bag, detail action and 一键换装 until KES-C-100.
+# Bottom: 工坊 (0.5.0: 市场) and 技能天赋 with the free points (the tree page of this hero).
+const HERO_SEGS := ["overview", "skills", "gear"]
+var hero_seg := "overview"
+var skill_sel := 0             # slot whose numbers 技能 shows
+var skill_swap := ""           # spare skill picked with 换上: the next slot tap puts it there
+var slot_drag := {}            # {id (pointer), from, to, y0, moved} while a slot is dragged by its handle
 
-# Heroes the page has tabs for: team.json selectable, those the profile can field (owned or
+# Heroes the page has cards for: team.json selectable, those the profile can field (owned or
 # loaned), in that order.
 func hero_ids() -> Array:
     return selectable().filter(func(id): return roster.can_field(str(id))).map(func(id): return str(id))
 
-# From home (KES-C-79: a hero card or the 英雄 tab); hero "" or one without a tab opens on the
-# lead. Back returns home.
+# From home (KES-C-79: a hero card or the 英雄 tab); hero "" or one without a card opens on the
+# lead, on 概览. Back returns home.
 func open_hero(hero := "") -> String:
     if overlay != "home":
         return "blocked"
     overlay = "hero"
     hero_sel = hero if hero_ids().has(hero) else str(roster.team.lead)
     hero_focus = ""
+    hero_seg = "overview"
+    skill_sel = 0
+    skill_swap = ""
+    slot_drag = {}
     grow_notice = ""
     grow_notice_ok = true
     return "hero"
 
-# KES-C-79: a tab picks the hero, a slot or a bag cell picks the item (the detail area shows it
-# with its one action), the detail button does that action, 工坊 opens the workshop (L2).
-func _press_hero(p: Vector2) -> String:
+func _press_hero(p: Vector2, id := -1) -> String:
     var L: Dictionary = ui.layout
     var ids := hero_ids()
     for i in range(mini(ids.size(), L.hero_tabs.size())):
         if rect(L.hero_tabs[i]).has_point(p):
             return hero_tab(ids[i])
+    for k in HERO_SEGS:
+        if rect(L.hero_seg[k]).has_point(p):
+            return hero_segment(k)
+    if layout("hero_talent").has_point(p):
+        return hero_talent()
+    if layout("hero_ws").has_point(p):
+        return open_workshop() if feature_open("workshop") else "locked"
+    if layout("page_back").has_point(p):
+        overlay = "home"
+        return "back"
+    match hero_seg:
+        "skills":
+            return _press_skills(p, id)
+        "gear":
+            return _press_gear(p)
+    return "blocked"
+
+func hero_segment(k: String) -> String:
+    if not HERO_SEGS.has(k):
+        return "blocked"
+    hero_seg = k
+    skill_swap = ""
+    slot_drag = {}
+    grow_notice = ""
+    return "seg:" + k
+
+# 技能天赋: the tree page of the shown hero (KES-C-80: open with 1-1); back from it goes home.
+func hero_talent() -> String:
+    if not feature_open("talent"):
+        return "locked"
+    if not tree_heroes().has(hero_sel):
+        return "blocked"
+    return open_tree(hero_sel)
+
+# KES-C-79 装备: a slot or a bag cell picks the item (the detail area shows it with its one
+# action), the detail button does that action, 一键换装.
+func _press_gear(p: Vector2) -> String:
+    var L: Dictionary = ui.layout
     for slot in L.hero_slots:
         if rect(L.hero_slots[slot]).has_point(p):
             return hero_slot_pick(slot)
@@ -2224,14 +2634,95 @@ func _press_hero(p: Vector2) -> String:
             return hero_pick(str(gear[i]))
     if hero_focus != "" and layout("hero_act").has_point(p):
         return hero_act()
-    if layout("hero_ws").has_point(p):
-        return open_workshop() if feature_open("workshop") else "locked"
     if layout("hero_auto").has_point(p):
         return hero_auto()
-    if layout("page_back").has_point(p):
-        overlay = "home"
-        return "back"
     return "blocked"
+
+# The shown hero's slots, cleaned (unlearned skills empty).
+func hero_skill_slots(hero := "") -> Array:
+    var h := hero if hero != "" else hero_sel
+    return Heroes.clean_slots(Heroes.entry(profile, h, data), data, h)
+
+# Learned skills not in a slot, in class order.
+func hero_spare(hero := "") -> Array:
+    var h := hero if hero != "" else hero_sel
+    var e := Heroes.entry(profile, h, data)
+    var on := Heroes.equipped(e, data, h)
+    return Heroes.learned(e, data, h).filter(func(sk): return not on.has(sk))
+
+func _press_skills(p: Vector2, id: int) -> String:
+    var rows: Array = ui.layout.hero_sk_rows
+    var slots := hero_skill_slots()
+    for i in range(rows.size()):
+        var r := rect(rows[i])
+        if not r.has_point(p):
+            continue
+        if skill_swap != "":
+            return skill_put(i)
+        skill_sel = i
+        if p.x < r.position.x + float(ui.layout.hero_sk_handle) and slots[i] != null:
+            slot_drag = {"id": id, "from": i, "to": i, "y0": p.y, "moved": false}
+            return "drag"
+        return "slot:%d" % i
+    var spare := hero_spare()
+    var srows: Array = ui.layout.hero_sk_spare
+    for i in range(mini(spare.size(), srows.size())):
+        if rect(srows[i]).has_point(p):
+            skill_swap = "" if skill_swap == str(spare[i]) else str(spare[i])
+            return "swap" if skill_swap != "" else "swap_off"
+    if skill_swap != "":
+        skill_swap = ""
+        return "swap_off"
+    return "blocked"
+
+# 换上: the picked spare skill into slot i (what was there becomes the spare). Free, saved at once.
+func skill_put(i: int) -> String:
+    var sk := skill_swap
+    skill_swap = ""
+    if sk == "":
+        return "blocked"
+    var r := Heroes.set_slot(profile, hero_sel, i, sk, data)
+    if not r.ok:
+        grow_notice = op_reason(r)
+        grow_notice_ok = false
+        return "rejected"
+    profile = r.body
+    save()
+    skill_sel = i
+    return "put"
+
+# Moves the skill in slot from to slot to; the ones between close up (a list drag, not a swap).
+func skill_move(from: int, to: int) -> String:
+    var s := hero_skill_slots()
+    if from == to or from < 0 or to < 0 or from >= s.size() or to >= s.size() or s[from] == null:
+        return "blocked"
+    var sk := str(s[from])
+    var body := profile
+    var at := from
+    var step := 1 if to > from else -1
+    while at != to:
+        var r := Heroes.set_slot(body, hero_sel, at + step, sk, data)
+        if not r.ok:
+            return "rejected"
+        body = r.body
+        at += step
+    profile = body
+    save()
+    skill_sel = to
+    return "moved"
+
+# A dragged slot follows the finger: the row under it (clamped to the slots) is where it lands.
+func _drag_slot(p: Vector2):
+    var rows: Array = ui.layout.hero_sk_rows
+    if absf(p.y - float(slot_drag.y0)) >= float(tcfg().slop):
+        slot_drag.moved = true
+    if not bool(slot_drag.moved):
+        return
+    var to := 0
+    for i in range(rows.size()):
+        if p.y >= rect(rows[i]).position.y:
+            to = i
+    slot_drag.to = to
 
 # Picks a template (bag cell) for the detail area.
 func hero_pick(id: String) -> String:
@@ -2279,6 +2770,9 @@ func hero_tab(id: String) -> String:
         return "blocked"
     hero_sel = id
     hero_focus = ""
+    skill_sel = 0
+    skill_swap = ""
+    slot_drag = {}
     grow_notice = ""
     return "tab:" + id
 
@@ -2330,6 +2824,85 @@ func hero_stats(hero: String) -> Dictionary:
     var hm: Dictionary = m.heroes.get(hero, Progression.hero_mods({}, data))
     return {"hp": int(BattleSim.hero_max_hp(data, [hero], m, lo)[hero]), "mods": hm}
 
+# The ten numbers of 概览 (design 9.1) as {key, label, value, color}: max HP (level, stars, tree,
+# its own gear), attack and spell power with the star's damage share (rounded), armor, crit, crit
+# factor, mana a second and per normal hit (the mana plan's class share plus its own), attack
+# speed, resist (the lowest of the four schools).
+const STAT_COLORS := {"hp": "e8503c", "atk": "ffd23f", "spell": "b98cff", "armor": "a89aa6", "crit": "f2ece4",
+    "crit_mult": "f2ece4", "regen": "5a8ae8", "on_hit": "5a8ae8", "speed": "a89aa6", "res": "a89aa6"}
+func hero_numbers(hero: String) -> Array:
+    var lo := Heroes.loadout_of(profile, hero, data)
+    var st := Heroes.stats(data, hero, lo)
+    var dm := Progression.star_damage(data, int(lo.stars))
+    var plan: Dictionary = data.combat.mana.plans[str(data.combat.mana.plan)]
+    var role := str(Heroes.cls(data, hero).get("role", "caster"))
+    var res := INF
+    for k in ["res_frost", "res_fire", "res_arcane", "res_nature"]:
+        res = minf(res, float(st.get(k, 0.0)))
+    var vals := {"hp": str(int(hero_stats(hero).hp)), "atk": str(roundi(float(st.get("atk", 0)) * dm)),
+        "spell": str(roundi(float(st.get("spell", 0)) * dm)), "armor": str(roundi(float(st.get("armor", 0)))),
+        "crit": "%d%%" % roundi(float(st.get("crit", 0)) * 100.0), "crit_mult": "×%.1f" % float(st.get("crit_mult", 1.5)),
+        "regen": num_text(float(st.get("mana_regen", 0.0)) + float(plan.regen.get(role, 0.0))),
+        "on_hit": num_text(float(st.get("mana_on_hit", 0.0)) + float(plan.on_hit.get(role, 0.0))),
+        "speed": "×%.1f" % float(st.get("atk_speed", 1.0)), "res": str(roundi(res))}
+    var out: Array = []
+    for k in ["hp", "atk", "spell", "armor", "crit", "crit_mult", "regen", "on_hit", "speed", "res"]:
+        out.append({"key": k, "label": text("stat_" + k), "value": vals[k], "color": STAT_COLORS[k]})
+    return out
+
+# The legend hub (the last one) for 概览: the legend lit, else 可选 once the hub is lit, else 未开放.
+func legend_line(hero: String) -> String:
+    var e := Heroes.entry(profile, hero, data)
+    var hs := Heroes.hubs(data)
+    if hs.is_empty():
+        return text("ov_legend_off")
+    var top := int(hs[hs.size() - 1].id)
+    for id in Heroes.tree_ids(data, hero):
+        var nd := Heroes.node(data, id)
+        if int(nd.hub) == top and Heroes.rank(e, id) > 0:
+            return str(nd.name)
+    return text("ov_legend_open") if Heroes.hub_lit(e, data, hero, top) else text("ov_legend_off")
+
+func hero_overview(hero: String) -> Dictionary:
+    var e := Heroes.entry(profile, hero, data)
+    var cls := str(Heroes.cls(data, hero).get("name", ""))
+    var maxed := int(e.level) >= Heroes.max_level(data)
+    var need := Heroes.need(data, int(e.level))
+    return {"name": hero_names.get(hero, hero), "rarity": Heroes.rarity(data, hero), "cls": cls, "cls_glyph": cls.left(1),
+        "level": int(e.level), "xp": int(e.xp), "need": need, "maxed": maxed,
+        "level_text": text("ov_level") % int(e.level), "xp_text": text("ov_xp_max") if maxed else text("ov_xp") % [int(e.xp), need],
+        "stats": hero_numbers(hero), "spent": Heroes.points_spent(e, data, hero), "free": Heroes.points_free(e, data, hero),
+        "legend": legend_line(hero)}
+
+# 技能: the slot rows (skill, level, glyph, school, mana · cooldown; the picked one; the one dragged
+# and where it would land), the spare skills (换上; the one picked for a slot), the picked slot's card.
+func hero_skills_model(hero: String) -> Dictionary:
+    var e := Heroes.entry(profile, hero, data)
+    var slots := hero_skill_slots(hero)
+    var L: Dictionary = ui.layout
+    var rows: Array = []
+    for i in range(slots.size()):
+        var sk = slots[i]
+        var r := {"slot": i, "skill": "", "name": text("sk_empty"), "level": 0, "glyph": "", "school": "", "cost": "",
+            "selected": i == skill_sel, "empty": sk == null, "rect": rect(L.hero_sk_rows[i]) if i < L.hero_sk_rows.size() else Rect2(),
+            "dragging": not slot_drag.is_empty() and int(slot_drag.from) == i and bool(slot_drag.moved),
+            "target": skill_swap != "" or (not slot_drag.is_empty() and bool(slot_drag.moved) and int(slot_drag.to) == i and int(slot_drag.from) != i)}
+        if sk != null:
+            var card := skill_card(hero, str(sk))
+            r.merge({"skill": str(sk), "name": card.name, "level": Heroes.skill_level(e, data, hero, str(sk)), "glyph": card.glyph,
+                "school": card.school, "cost": card.cost_line}, true)
+        rows.append(r)
+    var spare: Array = []
+    var sp := hero_spare(hero)
+    for i in range(sp.size()):
+        var sk := str(sp[i])
+        spare.append({"skill": sk, "name": skill_name(sk), "level": Heroes.skill_level(e, data, hero, sk), "glyph": skill_glyph(sk),
+            "school": str(data.abilities.abilities.get(sk, {}).get("school", "")), "picked": skill_swap == sk,
+            "rect": rect(L.hero_sk_spare[i]) if i < L.hero_sk_spare.size() else Rect2()})
+    var sel = slots[skill_sel] if skill_sel < slots.size() else null
+    return {"rows": rows, "spare": spare, "swap": skill_swap, "detail": skill_card(hero, str(sel)) if sel != null else {},
+        "drag": slot_drag.duplicate()}
+
 func hero_model() -> Dictionary:
     var table := Progression.gear_table(data)
     var team := TeamRules.slots(roster.team)
@@ -2337,9 +2910,14 @@ func hero_model() -> Dictionary:
     for id in hero_ids():
         var i := team.find(id)
         var star := Progression.hero_star(profile, id, data)
+        var he := Heroes.entry(profile, id, data)
+        var cname := str(Heroes.cls(data, id).get("name", ""))
         tabs.append({"hero": id, "name": hero_names[id], "selected": id == hero_sel, "loan": roster.status(id) != "owned",
             "role": text("slot_" + SLOT_KEYS[i]) if i >= 0 else "", "worn": Progression.hero_gear(profile, id, data).size(),
-            "star": star, "star_text": text("hero_star") % star, "lead": false})
+            "star": star, "star_text": text("hero_star") % star, "lead": false, "level": int(he.level),
+            "level_text": text("ov_level") % int(he.level), "cls_glyph": cname.left(1), "rarity": Heroes.rarity(data, id),
+            # KES-C-102: a red dot while the hero has a free talent point (once 技能天赋 is open).
+            "dot": tab_open("talent") and Heroes.owned(profile, id) and Heroes.points_free(he, data, id) > 0})
     var cards: Array = []
     for id in Progression.gear_ids(data):
         var g: Dictionary = table[id]
@@ -2432,7 +3010,12 @@ func hero_model() -> Dictionary:
         "cards": cards, "detail": detail, "notice": grow_notice, "notice_ok": grow_notice_ok,
         "stats": " · ".join(stats_lines), "stats_lines": stats_lines,
         # KES-C-80: hero stars and shards show once 英雄星级 is open; 工坊 is grey with its stage before.
-        "stars_on": feature_open("hero_star"), "ws_open": feature_open("workshop"), "ws_code": feature_code("workshop")}
+        "stars_on": feature_open("hero_star"), "ws_open": feature_open("workshop"), "ws_code": feature_code("workshop"),
+        # KES-C-102: the 概览 / 技能 / 装备 switch and the two tabs of this card.
+        "seg": hero_seg, "segs": HERO_SEGS.map(func(k): return {"key": k, "label": text("seg_" + k), "rect": rect(ui.layout.hero_seg[k]), "selected": k == hero_seg}),
+        "overview": hero_overview(hero_sel), "skills": hero_skills_model(hero_sel),
+        "talent_open": feature_open("talent") and tree_heroes().has(hero_sel), "talent_code": feature_code("talent"),
+        "talent_free": Heroes.points_free(Heroes.entry(profile, hero_sel, data), data, hero_sel), "talent_text": text("hero_talent_btn")}
 
 # ---- workshop (C-33): merge three copies of one template and quality into one higher ----
 
