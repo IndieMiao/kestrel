@@ -305,7 +305,16 @@ func test_screens():
     f.open_home()
     f.open_hero("bruno")
     texts = await texts_on(view)
-    check(texts.has("3 · 星级加成 伤害+6% · 生命+6%"), "the hero page shows Bruno's 3 stars and his bonus %s" % [texts.filter(func(t): return t.contains("星级"))])
+    # KES-C-102 (design KES-C-94 9.1): 概览 shows the stars as icons with the shards; the bonus is in its numbers
+    # (生命 x star_hp, 攻击力 x star_damage).
+    var head := BattleFlow.rect(f.ui.layout.hero_overview)
+    var stars := 0
+    for b in view.ui_boxes.slice(view.ui_overlay_from):
+        if b.kind == "icon" and b.name == "icon_star" and head.has_point(b.rect.get_center()):
+            stars += 1
+    var ov: Dictionary = f.hero_model().overview
+    check(stars == 5 and texts.has(str(ov.stats[0].value)) and int(ov.stats[0].value) == int(f.hero_stats("bruno").hp),
+        "the hero page shows Bruno's stars (%d icons) and his max HP with the star in (%s)" % [stars, ov.stats[0].value])
     f.back()
     # Every hero at 5 stars (the longest texts): still 24 px and inside the card / the panel.
     for id in ["bruno", "penny", "nick", "astra"]:
@@ -336,9 +345,10 @@ func test_screens():
     for id in f.hero_ids():
         f.open_hero(id)
         await texts_on(view)
-        var row: Array = view.ui_boxes.slice(view.ui_overlay_from).filter(func(b): return str(b.get("s", "")) == "5 · 星级加成 伤害+12% · 生命+12%")
+        var shard: String = f.text("ov_shards") % f.hero_model().shard
+        var row: Array = view.ui_boxes.slice(view.ui_overlay_from).filter(func(b): return str(b.get("s", "")) == shard)
         check(row.size() == 1 and row[0].rect.size.y >= 24.0 and row[0].rect.position.x >= 44.0 and row[0].rect.end.x <= 676.0,
-            "5★ star row of %s at 24 px inside the overview %s" % [id, row.map(func(b): return b.rect)])
+            "5★ shards line of %s at 24 px inside the overview %s" % [id, row.map(func(b): return b.rect)])
         f.back()
     view.queue_free()
 

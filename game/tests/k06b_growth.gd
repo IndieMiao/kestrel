@@ -333,6 +333,7 @@ func test_equip_changes_battle():
     f.quit()
     f.open_home()
     check(f.overlay == "home" and f.open_hero("bruno") == "hero" and f.overlay == "hero", "据点 -> Bruno's hero page")
+    f.hero_segment("gear")     # KES-C-102: the slots, bag and their action are on 装备
     check(f.hero_gear_tap("plate") == "equip" and f.profile.gear.worn.bruno.armor == {"id": "plate", "q": 0}, "重甲 on Bruno")
     check(f.hero_gear_tap("edge") == "equip" and f.profile.gear.worn.bruno.weapon == {"id": "edge", "q": 0}, "锋刃 on Bruno")
     check(f.hero_gear_tap("twin") == "equip" and f.profile.gear.worn.bruno.badge == {"id": "twin", "q": 0}, "双翼徽记 on Bruno")
@@ -465,6 +466,7 @@ func test_eco02():
     f.open_home()
     var L: Dictionary = f.ui.layout
     f.open_hero("bruno")
+    f.hero_segment("gear")
     check(f.press(BattleFlow.rect(L.hero_bag[0]).get_center(), 0) == "focus" and f.hero_focus == "edge" and f.hero_model().detail.begins_with("锋刃"),
         "a bag cell: its effect")
     check(f.hero_model().act.kind == "craft" and not f.hero_model().act.can, "short of scrap: 锻造 offered but greyed")
@@ -547,6 +549,7 @@ func test_grow_screen():
             pick = id
     var gt := Progression.gear_table(data)
     check(f.press(BattleFlow.rect(L.home_heroes.lead).get_center(), 0) == "hero" and f.hero_sel == str(f.roster.team.lead), "lead card: hero page")
+    f.hero_segment("gear")
     if pick != "":   # "" only if the run dropped all four (rare); the forge taps are then skipped
         var gi: int = gt[pick].index
         var slot: String = gt[pick].slot

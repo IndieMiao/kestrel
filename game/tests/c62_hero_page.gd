@@ -6,10 +6,11 @@ extends SceneTree
 #      and the page's 生命 equals the max HP that hero gets in the next battle;
 #   2. counts: a gear card lists its free copies per quality ("空闲 白2 蓝1"), not one total;
 #      after putting one on, the counts drop for that quality only; badges keep "空闲 n 件";
-#   3. layout: the star row inside the screen, clear of every target and of the stats line;
+#   3. layout: the overview (KES-C-102: 概览's head with the stars and shards) inside the screen,
+#      clear of every target of the page;
 #   4. probe: worst case (5 stars, every quality free, long names worn) every text inside its
-#      frame, no smaller than 24 px in a box, nothing overlapping; the per-quality counts and
-#      the tab stars are drawn; the star row and both stats lines keep 24 px.
+#      frame, no smaller than 24 px in a box, nothing overlapping, on 概览, 技能 and 装备; the
+#      per-quality counts (装备), the card stars, 概览's stars, shards and ten numbers at 24 px.
 #   godot --headless --path game --script res://tests/c62_hero_page.gd
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
@@ -171,16 +172,14 @@ func test_layout():
     var taps: Array = []
     for a in L.hero_tabs:
         taps.append(BattleFlow.rect(a))
-    for k in L.hero_slots:
-        taps.append(BattleFlow.rect(L.hero_slots[k]))
-    for a in L.hero_bag:
-        taps.append(BattleFlow.rect(a))
+    for k in L.hero_seg:
+        taps.append(BattleFlow.rect(L.hero_seg[k]))
     taps.append(BattleFlow.rect(L.hero_ws))
-    taps.append(BattleFlow.rect(L.hero_auto))
-    # KES-C-79: the star row is a line of the overview block, clear of every target.
+    taps.append(BattleFlow.rect(L.hero_talent))
+    # KES-C-102: the stars and shards are in 概览's head block, clear of every target 概览 has.
     var row := BattleFlow.rect(L.hero_overview)
-    check(SCREEN.encloses(row) and taps.all(func(r): return not r.intersects(row)), "overview (star row) inside, clear of the targets")
-    for k in ["hero_detail", "hero_notice"]:
+    check(SCREEN.encloses(row) and taps.all(func(r): return not r.intersects(row)), "overview (stars, shards) inside, clear of the targets")
+    for k in ["hero_stats_box", "hero_talent_box"]:
         check(not row.intersects(BattleFlow.rect(L[k])), "overview clear of " + k)
 
 # ---- 4. probe ----
@@ -243,17 +242,22 @@ func test_probe():
         await frame(view)
         var items: Array = check_inside(view, "hero page %s" % id)
         var texts: Array = items.filter(func(b): return b.kind == "text").map(func(b): return b.s)
-        # KES-C-79: the star row is the star icon and "5 · 星级加成 伤害+12% · 生命+12%"; every tab
-        # shows its stars as icons; the five numbers are icon chips; spare copies per quality are
-        # quality-coloured squares with their counts.
+        # KES-C-102 概览: every card shows its stars as icons and 概览 the shown hero's (5) with its
+        # shards line; the ten numbers at 24 px.
         var hm: Dictionary = f.hero_model()
-        check(texts.has(hm.star_text) and hm.star_text == "5 · 星级加成 伤害+12% · 生命+12%", "%s: the star row is drawn" % id)
+        check(texts.has(f.text("ov_shards") % hm.shard), "%s: the shards line is drawn" % id)
         var stars: int = items.filter(func(b): return b.kind == "icon" and b.name == "icon_star").size()
-        check(stars >= 5 * f.hero_ids().size() + 1, "%s: every tab shows its five stars (%d star icons)" % [id, stars])
-        for c in hm.chips:
-            var at: Array = items.filter(func(b): return b.kind == "text" and b.s == c.text)
-            check(not at.is_empty() and at.all(func(b): return int(b.k) >= 24), "%s: '%s' drawn at 24 px or more" % [id, c.text])
-            check(items.any(func(b): return b.kind == "icon" and b.name == c.icon), "%s: the %s chip has its icon" % [id, c.icon])
+        check(stars >= 5 * f.hero_ids().size() + 5, "%s: every card and 概览 show five stars (%d star icons)" % [id, stars])
+        for st in hm.overview.stats:
+            var at: Array = items.filter(func(b): return b.kind == "text" and b.s == st.value)
+            check(not at.is_empty() and at.all(func(b): return int(b.k) >= 24), "%s: %s '%s' drawn at 24 px or more" % [id, st.label, st.value])
+        f.hero_segment("skills")
+        await frame(view)
+        check_inside(view, "hero page %s · 技能" % id)
+        f.hero_segment("gear")
+        await frame(view)
+        items = check_inside(view, "hero page %s · 装备" % id)
+        hm = f.hero_model()
         var want := 0
         for cd in hm.cards:
             want += (cd.counts as Array).size()

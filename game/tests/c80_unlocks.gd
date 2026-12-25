@@ -161,16 +161,19 @@ func test_chapter_one():
     check(f.press(center(b.main), 0) == "home" and f.overlay == "home", "回据点")
     check(tab_state(f).hero == "open" and tab_state(f).talent == "open" and not f.home_model().level_on
         and f.home_model().chips.map(func(c): return c.icon) == ["icon_gold", "icon_scrap"], "据点: 英雄 and 天赋 lit, no level badge, coins and scrap")
-    # The intro: the 英雄 tab glows, the bag's badge, 穿上.
+    # The intro: the 英雄 tab glows, KES-C-102 the 装备 tab of the page switch, the bag's badge, 穿上.
     var it: Dictionary = f.intro_model()
     check(it.get("id", "") == "hero" and it.rect == BattleFlow.rect(f.ui.layout.home_tabs.hero) and it.text == "新功能：英雄", "intro step 1: the 英雄 tab")
-    check(f.press(tab(f, "hero"), 0) == "hero" and f.overlay == "hero", "the tab opens the hero page")
+    check(f.press(tab(f, "hero"), 0) == "hero" and f.overlay == "hero" and f.hero_seg == "overview", "the tab opens the hero page on 概览")
+    it = f.intro_model()
+    check(it.get("step", -1) == 1 and it.rect == BattleFlow.rect(f.ui.layout.hero_seg.gear) and it.text == "点装备", "intro step 2: the 装备 tab")
+    check(f.press(it.rect.get_center(), 0) == "seg:gear" and f.hero_seg == "gear", "the press shows 装备")
     it = f.intro_model()
     var twin := Progression.gear_ids(data).find("twin")
-    check(it.get("step", -1) == 1 and it.rect == BattleFlow.rect(f.ui.layout.hero_bag[twin]), "intro step 2: the badge in the bag")
+    check(it.get("step", -1) == 2 and it.rect == BattleFlow.rect(f.ui.layout.hero_bag[twin]), "intro step 3: the badge in the bag")
     check(f.press(it.rect.get_center(), 0) == "focus" and f.hero_focus == "twin", "the press picks the badge")
     it = f.intro_model()
-    check(it.get("step", -1) == 2 and it.rect == f.layout("hero_act") and it.text == "穿上它", "intro step 3: 穿上")
+    check(it.get("step", -1) == 3 and it.rect == f.layout("hero_act") and it.text == "穿上它", "intro step 4: 穿上")
     check(f.press(it.rect.get_center(), 0) == "equip" and Progression.slot_item(f.profile, "bruno", "badge", data).get("id", "") == "twin",
         "the press puts the badge on")
     check(f.intro_id == "" and f.intro_model().is_empty() and f.profile.intros == ["talent"], "the hero intro is over")

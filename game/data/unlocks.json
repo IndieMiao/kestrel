@@ -15,6 +15,7 @@
  "intros":{
   "hero":{"result":"回据点穿上徽记","steps":[
    {"at":"home","target":"tab:hero","text":"新功能：英雄"},
+   {"at":"hero","target":"seg:gear","text":"点装备"},
    {"at":"hero","target":"bag:twin","text":"点徽记，看看它"},
    {"at":"hero","target":"act","text":"穿上它"}]},
   "team":{"result":"回据点编队","steps":[
