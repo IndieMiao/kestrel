@@ -14,6 +14,7 @@ const BattleSim = preload("res://src/battle/battle_sim.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const Shapes = preload("res://src/ui/shapes.gd")
 const Ground = preload("res://src/battle/ground.gd")
+const NoSkills = preload("res://tests/lib/no_skills.gd")   # KES-C-101: skills off for mechanics checks
 const NEVER := 1000000
 const SEEDS := 40
 var failures := 0
@@ -197,7 +198,7 @@ func boss_only(rotation: Array, seed := 3):
     for ph in s.kit.phases:
         ph.rotation = rotation
     s.step()
-    s.lead_cd = NEVER
+    NoSkills.legacy(s)
     for h in s.heroes:
         h.cd = NEVER
     return s
@@ -381,7 +382,7 @@ func test_view():
     s.kit = s.kit.duplicate(true)
     for ph in s.kit.phases:
         ph.rotation = ["barrage"]
-    s.lead_cd = NEVER
+    NoSkills.legacy(s)
     for h in s.heroes:
         h.cd = NEVER
     s.team_hp = 99999

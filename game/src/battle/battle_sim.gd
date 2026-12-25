@@ -643,7 +643,7 @@ func step():
     for h in heroes:
         if not h.down and h.dash == null:
             # KES-C-101: blessing's move_pct; a charging warrior moves with its dash (HeroSkills).
-            h.stats.speed = float(h.base_speed) * (1.0 + Combat.stat(data, h.combat, "move_pct"))
+            h.stats.speed = float(h.base_speed) * (1.0 + Upgrades.speed_add(self) + Combat.stat(data, h.combat, "move_pct"))
             _think_and_move(h)
     apply_separation()
     _revive_tick()

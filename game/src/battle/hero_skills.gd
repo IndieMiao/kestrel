@@ -117,6 +117,7 @@ static func hit(s, h: Dictionary, m: Dictionary, tag: String, value: float, kind
 static func normal(s, h: Dictionary, m: Dictionary, hits: Array):
     var p: Dictionary = out(s, h, h.basic)[0]
     var nh := hit(s, h, m, "normal", float(p.value), "normal", {"normal": true, "crit": p.crit})
+    nh.ignore_front = Upgrades.ignore_front(s)      # KES-C-32 破军
     Upgrades.on_normal(s, nh)
     if str(h.basic.get("delivery", "melee")) == "projectile":
         _fly(s, h, m, nh, float(h.basic.get("speed", 500.0)))

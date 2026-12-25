@@ -190,7 +190,7 @@ static func _refresh(s, id: String, _before: int):
     var sw := p(s, "swift")
     s.cfg.radius = float(s.up.base_radius) + float(w.get("add", 0))
     s.cfg.anchor_speed = float(s.up.base_anchor) * (1.0 + float(sw.get("anchor", 0)) / 100.0)
-    var spd := (float(w.get("speed", 0)) + float(sw.get("speed", 0))) / 100.0
+    var spd := speed_add(s)
     for h in s.heroes:
         h.stats.speed = float(h.get("base_speed", h.stats.speed)) * (1.0 + spd)
     if id == "vigor":
@@ -208,6 +208,11 @@ static func _refresh(s, id: String, _before: int):
                 h.hp = h.max_hp
 
 # ---- stat hooks read by BattleSim ----
+
+# Hero move speed the wide (evolved) and swift upgrades add (KES-C-101: BattleSim adds blessing's
+# move_pct on top each tick).
+static func speed_add(s) -> float:
+    return (float(p(s, "wide").get("speed", 0)) + float(p(s, "swift").get("speed", 0))) / 100.0
 
 static func interval_mult(s) -> float:
     return 1.0 - float(p(s, "haste").get("pct", 0)) / 100.0

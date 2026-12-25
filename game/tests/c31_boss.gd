@@ -16,6 +16,7 @@ const BossFinger = preload("res://tests/lib/boss_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
 const BossRoom = preload("res://tests/lib/boss_room.gd")
 const Slots = preload("res://tests/lib/slots.gd")
+const NoSkills = preload("res://tests/lib/no_skills.gd")   # KES-C-101: skills off for mechanics checks
 const MAX_TICKS := 6900   # KES-C-51: past the 1-3 limit (110 s); the walking boss makes the fight longer
 const DELAYS := [0, 9, 18]
 const CHOICES := ["first", "defense"]   # KES-C-32 level-up picks (tests/lib/levelup.gd), was the wave choice
@@ -83,7 +84,7 @@ func boss_only(rotation: Array = [], attack := false):
             ph.rotation = rotation
     s.step()
     if not attack:
-        s.lead_cd = NEVER
+        NoSkills.legacy(s)
         for h in s.heroes:
             h.cd = NEVER
     place(s, under(s))
@@ -116,9 +117,13 @@ func wait_warn(s, sid: String, limit := 600) -> Dictionary:
 # Steps until attack_id resolves; returns "team_damage", "enemy_miss" or "". KES-C-59:
 # resolved_hits counts the heroes it hurt (one team_damage each, all on that tick).
 var resolved_hits := 0
+var resolved_damage := 0
+var resolved_capped := true
 
 func resolve(s, attack_id: String, dodge: bool, limit := 400) -> String:
     resolved_hits = 0
+    resolved_damage = 0
+    resolved_capped = true
     for i in range(limit):
         if dodge:
             var ws := BossFinger.threats(s, 0)
@@ -130,6 +135,9 @@ func resolve(s, attack_id: String, dodge: bool, limit := 400) -> String:
             if e.get("attack_id", "") == attack_id and e.type in ["team_damage", "enemy_miss"]:
                 got = e.type
                 resolved_hits += 1 if e.type == "team_damage" else 0
+                if e.type == "team_damage":
+                    resolved_capped = resolved_capped and int(e.damage) + int(e.absorbed) <= int(e.max_hp)
+                    resolved_damage += int(e.max_hp) - int(e.hp)     # the HP it cost (heroes start full here)
         if got != "":
             return got
     return ""
@@ -158,9 +166,12 @@ func test_skill(sid: String):
             # KES-C-59: every hero inside takes it once (a summon circle sits under each hero;
             # a barrage spares whoever happens to stand behind a rock).
             var want := {"slam": -1, "summon": s.heroes.size(), "barrage": -1, "sweep": -1}
-            check(got == "team_damage" and hp_left == s.max_hp - int(w.damage) * resolved_hits
-                and (want[sid] < 0 or resolved_hits == want[sid]),
-                "%s: standing still takes %d on each of %d heroes (%s)" % [sid, int(w.damage), resolved_hits, got])
+            # KES-C-101: a hero with less HP left than the hit loses only what it has (1-3's boss hits
+            # harder since the recalibration, so 100 HP Nick falls to a 104 barrage).
+            var each: Array = s.heroes.map(func(h): return mini(int(h.max_hp), int(w.damage)))
+            check(got == "team_damage" and hp_left == s.max_hp - resolved_damage and resolved_damage <= int(w.damage) * resolved_hits
+                and resolved_damage >= each.min() * resolved_hits and (want[sid] < 0 or resolved_hits == want[sid]),
+                "%s: standing still takes %d on each of %d heroes (%s; lost %d of %d, %s)" % [sid, int(w.damage), resolved_hits, got, s.max_hp - hp_left, resolved_damage, each])
         check(boss_of(s).p == at and at == s.boss_path[0], "%s: the boss stands on its spot while the warning is up" % sid)
 
 func test_summon_minions():
@@ -272,7 +283,7 @@ func test_walk(stage_id: String):
         s.barrels = []
         s.team_hp = 99999
         s.step()
-        s.lead_cd = NEVER
+        NoSkills.legacy(s)
         for h in s.heroes:
             h.cd = NEVER
         var b := boss_of(s)
@@ -422,7 +433,7 @@ func test_view():
     var s = f.sim
     s.up.on = false    # KES-C-32: drawing the boss skills only, no level-up panel
     s.kit = s.kit.duplicate(true)
-    s.lead_cd = NEVER
+    NoSkills.legacy(s)
     for h in s.heroes:
         h.cd = NEVER
     place(s, under(s))

@@ -22,11 +22,12 @@ static func load_all(keep_slots := false) -> Dictionary:
     return c
 
 # Every slot open from the start and the follow.json team as the start team (in place).
-# KES-C-101: the trial loans that used to field Penny and Nick are gone, so they start owned.
+# KES-C-101: the tutorial and trial loans that used to field Penny, Nick and Astra are gone, so
+# every selectable hero starts owned here (1 star, level 1).
 static func open_slots(c: Dictionary) -> Dictionary:
     c.team.slot_unlock = ["", "", ""]
     c.team.start.team = c.follow.team.duplicate(true)
-    for id in [c.follow.team.lead] + Array(c.follow.team.aids):
-        if id != null and not c.team.start.owned.has(id):
+    for id in c.team.selectable:
+        if not c.team.start.owned.has(id):
             c.team.start.owned[id] = {"stars": 1}
     return c

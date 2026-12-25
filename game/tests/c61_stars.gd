@@ -28,6 +28,7 @@ const Progression = preload("res://src/meta/progression.gd")
 const Tavern = preload("res://src/meta/tavern.gd")
 const Play = preload("res://tests/lib/c39_play.gd")
 const Slots = preload("res://tests/lib/slots.gd")
+const NoSkills = preload("res://tests/lib/no_skills.gd")   # KES-C-101: skills off for mechanics checks
 const STAGES := ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"]
 const FULL_SEEDS := [1, 2]
 const FULL_DELAYS := [0, 9, 18]
@@ -91,13 +92,13 @@ func empty_field(opts := {}) -> Object:
     s.field.cap = 0
     s.barrels = []
     s.mobs.clear()
-    s.lead_cd = NEVER
+    NoSkills.legacy(s)
     return s
 
 # A tough goblin right in front of hero id that never attacks; returns the first normal hit.
 func first_normal(opts: Dictionary, id: String) -> int:
     var s = empty_field(opts)
-    s.lead_cd = NEVER
+    NoSkills.legacy(s)
     for a in s.assists.values():
         a.cd = NEVER
     var h := hero(s, id)
