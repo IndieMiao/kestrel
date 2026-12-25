@@ -260,8 +260,9 @@ func view_flow(cfg: Dictionary):
     finish()
     # Menus stay cuts (KES-C-79: pages open from 据点 and close with the header's 返回).
     var L: Dictionary = f.ui.layout
+    # KES-C-101: no level badge any more, 设置 instead.
     for r in [f.layout("home_chapter"), f.layout("home_team"), f.rect(L.home_tabs.hero), f.rect(L.home_tabs.talent),
-            f.layout("home_level")]:
+            f.layout("home_settings")]:
         view.press(r.get_center(), 1)
         check(f.overlay != "home" and not view.trans.active(), f.overlay + " opens without a transition")
         view.back()

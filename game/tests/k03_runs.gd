@@ -21,16 +21,17 @@ func _initialize():
     var active := play("active", active_policy)
     # Same finger without the "下一波" button, to separate movement from wave calls.
     var no_call := play("active_no_call", func(x): active_policy(x, false))
-    check([no_call.ticks, no_call.hp, no_call.gold, no_call.xp] == [3300, 355, 164, 20], "1-1 no-call run unchanged (55.00s 355/355)")
+    # KES-C-101 re-recorded (docs/plans/C-101.md): the heroes fight with their class attacks and
+    # first skills, Penny and Nick have SSR HP (105 / 100, 365 in all), the run XP is each hero's
+    # (1-1 replay: 40); the lead skill and the assists that broke shields and set bombs are gone.
+    check([no_call.ticks, no_call.hp, no_call.gold, no_call.xp] == [3463, 365, 164, 40], "1-1 no-call run unchanged (57.72s 365/365) %s" % [[no_call.ticks, no_call.hp, no_call.gold, no_call.xp]])
     # Same build and input -> same result.
     check(play("still", func(_s): pass, false) == still, "still run is deterministic")
     check(play("active", active_policy, false) == active, "active run is deterministic")
     check(still.outcome != "" and active.outcome != "", "both runs reach an outcome")
     # K05a regression lock: 1-2 work must not move the recorded 1-1 numbers (K03a/K03b).
-    # KES-C-59: time, gold and XP as before; HP is now the three heroes' own bars added up
-    # (355), and a circle over two heroes hurts both (still: 34 of 300 before, 34 + 15 now).
-    check([still.ticks, still.hp, still.gold, still.xp] == [3976, 321, 164, 20], "1-1 still run unchanged (66.27s 321/355)")
-    check([active.ticks, active.hp, active.gold, active.xp] == [1182, 346, 164, 20], "1-1 active run unchanged (19.70s 346/355)")
+    check([still.ticks, still.hp, still.gold, still.xp] == [4065, 329, 164, 40], "1-1 still run unchanged (67.75s 329/365) %s" % [[still.ticks, still.hp, still.gold, still.xp]])
+    check([active.ticks, active.hp, active.gold, active.xp] == [1549, 361, 164, 40], "1-1 active run unchanged (25.82s 361/365) %s" % [[active.ticks, active.hp, active.gold, active.xp]])
     print("K03_RUNS failures=", failures)
     quit(1 if failures else 0)
 

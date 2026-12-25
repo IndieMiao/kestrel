@@ -7,6 +7,7 @@ extends SceneTree
 # and below the band.
 #   godot --headless --path game --script res://tests/c89_layout.gd
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
+const Slots = preload("res://tests/lib/slots.gd")
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
 const Ground = preload("res://src/battle/ground.gd")
@@ -190,10 +191,9 @@ func test_chips():
     for b in view.ui_boxes.slice(0, view.ui_overlay_from):
         if b.kind in ["text", "icon"] and b.rect.end.y > OLD_BAR_Y:
             check(false, "no HUD where the bottom bar was: %s '%s' %s" % [b.kind, b.get("s", b.get("name", "")), b.rect])
-    # Three heroes, two of them borrowed (试用), on the boss stage: the chips stay in the band,
-    # apart from each other and clear of the boss bar, the timer and pause.
-    f.roster.open_slots = 3
-    f.roster.set_team({"lead": "bruno", "aids": ["penny", "astra"]})
+    # Three heroes on the boss stage (KES-C-101: no trial loans, Penny and Astra joined): the chips
+    # stay in the band, apart from each other and clear of the boss bar, the timer and pause.
+    Slots.open_all(f, {"lead": "bruno", "aids": ["penny", "astra"]})
     f.new_run("pine_03")
     f.sim.up.on = false
     for i in range(240):
