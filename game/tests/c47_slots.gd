@@ -11,10 +11,7 @@ extends SceneTree
 #      prepare screen on it; the tavern's 放入援军 says the slot is locked. Drawn by the battle
 #      scene with the layout probe (KES-C-52): the lock texts and the slot line stay inside
 #      their frames.
-#   5. Scripted runs (no hand stands for a real player): Bruno alone clears 1-1 and 1-2 with
-#      走位 and 普通走位, standing still and parking never do, random swiping rarely does; the
-#      pair on 1-3 / 1-4 and the three on 1-5 as players reach them. Prints C47_* lines for
-#      docs/plans/C-47.md.
+#   5. The scripted runs are tests/c47_runs.gd (KES-C-101: split out for the 90 s engine test limit).
 #   godot --headless --path game --script res://tests/c47_slots.gd
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
@@ -26,10 +23,7 @@ const Profile = preload("res://src/meta/profile.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
 const Tavern = preload("res://src/meta/tavern.gd")
 const TavernFlow = preload("res://src/meta/tavern_flow.gd")
-const Play = preload("res://tests/lib/c39_play.gd")
 const ROOT := "user://c47_test"
-const SEEDS := [1, 2, 3, 4, 5, 6]
-const DELAYS := [0, 9, 18]
 var failures := 0
 var data: Dictionary
 var cfg: Dictionary
@@ -52,7 +46,6 @@ func run():
     test_flow()
     test_tavern()
     await test_view()
-    test_runs()
     wipe(ROOT)
     print("C47_SLOTS failures=", failures)
     quit(1 if failures else 0)
@@ -321,67 +314,3 @@ func test_tavern():
     check(t2.place("aid") == "placed_aid" and t2.body.team == team("bruno", "astra"), "two slots, left full: the left aid is replaced")
     check(Tavern.place(team("bruno"), "astra", "aid", 2) == team("bruno", "astra"), "two slots, left empty: into the left")
     check(Tavern.place(team("bruno", "penny", "nick"), "astra", "aid") == team("bruno", "penny", "astra"), "three slots: right aid replaced as before")
-
-# ---- 5. scripted runs ----
-
-func rate(rows: Array) -> float:
-    return float(rows.filter(func(r): return r.outcome == "victory").size()) / maxf(1.0, rows.size())
-
-func mean(rows: Array, key: String) -> float:
-    var xs := rows.filter(func(r): return r.outcome == "victory")
-    var t := 0.0
-    for r in xs:
-        t += float(r[key]) if key != "hp" else float(r.hp) / float(r.max_hp)
-    return t / maxf(1.0, xs.size())
-
-func runs(stage: String, style: String, seeds: Array, delays: Array = [0], t: Dictionary = {}) -> Array:
-    var out: Array = []
-    for sd in seeds:
-        for d in delays:
-            var o := {"style": style, "seed": sd, "seen": d}
-            if not t.is_empty():
-                o["opts"] = {"team": t}
-            out.append(Play.play(stage, o))
-    return out
-
-func line(stage: String, n: int, style: String, rows: Array):
-    var lost := {}
-    for r in rows:
-        if r.outcome != "victory":
-            lost[r.reason] = int(lost.get(r.reason, 0)) + 1
-    print("C47_RUN %s heroes=%d %s wins=%d/%d avg_win_time=%.1fs avg_win_hp=%.0f%% avg_kills=%.1f losses=%s" % [stage, n, style,
-        rows.filter(func(r): return r.outcome == "victory").size(), rows.size(), mean(rows, "time"), mean(rows, "hp") * 100,
-        rows.reduce(func(a, r): return a + float(r.kills), 0.0) / maxf(1.0, rows.size()), lost])
-
-func test_runs():
-    for id in ["pine_01", "pine_02"]:
-        var st: Dictionary = Content.find_stage(data.battle, id)
-        check(Play.team_size(Play.stage_team(id, data)) == 1, "%s is reached with Bruno alone" % id)
-        var still := runs(id, "still", [1])
-        var park := runs(id, "park", [1])
-        var rnd := runs(id, "random", SEEDS)
-        var cas := runs(id, "casual", SEEDS)
-        var act := runs(id, "active", [1, 2], DELAYS)
-        for k in [["still", still], ["park", park], ["random", rnd], ["casual", cas], ["active", act]]:
-            line(id, 1, k[0], k[1])
-        check(rate(still) == 0.0 and rate(park) == 0.0, "%s alone: standing still and parking never clear" % id)
-        check(rate(act) == 1.0, "%s alone: walking the squad clears it every time (%.2f)" % [id, rate(act)])
-        check(rate(cas) >= 0.83, "%s alone: plain walking clears it (%.2f)" % [id, rate(cas)])
-        # KES-C-101: inside the longer judging windows random swiping may get there too; never
-        # more often, and later, than plain walking.
-        var rw := rnd.filter(func(r): return r.outcome == "victory")
-        var cw := cas.filter(func(r): return r.outcome == "victory")
-        check(rate(rnd) <= rate(cas) and (rw.is_empty() or mean(rw, "time") > mean(cw, "time")),
-            "%s alone: random swiping no better than plain walking (%.2f, %.1f s vs %.1f s)" % [id, rate(rnd), mean(rw, "time") if not rw.is_empty() else 0.0, mean(cw, "time")])
-        check(mean(act, "time") < float(Play.JUDGE_SEC[id]) * 0.8, "%s alone: walking has time to spare (%.1f of %d s)" % [id, mean(act, "time"), int(Play.JUDGE_SEC[id])])
-        # The same stage replayed with the full team once the slots are open: easier, as growth should be.
-        var full := runs(id, "active", [1, 2], DELAYS, data.follow.team)
-        line(id, 3, "active", full)
-        check(mean(full, "time") < mean(act, "time"), "%s: three heroes clear it faster than one" % id)
-    # Later stages with the team a player has on reaching them (pair on 1-3 / 1-4, three on 1-5).
-    for id in ["pine_03", "pine_04", "pine_05"]:
-        var t: Dictionary = Play.stage_team(id, data)
-        var act := runs(id, "active", [1, 2], DELAYS)
-        line(id, Play.team_size(t), "active", act)
-        check(Play.team_size(t) == (3 if id == "pine_05" else 2), "%s is reached with %d heroes" % [id, Play.team_size(t)])
-        check(rate(act) >= 0.5, "%s: the team a player has can clear it (%.2f)" % [id, rate(act)])

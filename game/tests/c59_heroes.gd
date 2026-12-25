@@ -15,9 +15,7 @@ extends SceneTree
 #   6. upgrades and talents on each hero (vigor, regen, pulse, leech, the guard shield).
 #   7. view: head bars, the revive ring, the bottom row and the hero sprites (down, up again)
 #      draw without script errors; the HUD and avatar models carry each hero's HP.
-#   8. five stages with the scripted fingers on a fresh profile (KES-C-47 teams: 1-1 and 1-2
-#      Bruno alone): standing still never wins (KES-C-66: no time-out), walking clears; downs and revives are printed as
-#      C59_RUN lines for docs/plans/C-59.md. Scripted fingers do not stand for a real hand.
+#   8. the five stage runs are tests/c59_runs.gd (KES-C-101: split out for the 90 s engine test limit).
 #   godot --headless --path game --script res://tests/c59_heroes.gd
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
@@ -51,7 +49,6 @@ func run():
     test_stars()
     test_upgrades()
     await test_view()
-    test_runs()
     print("C59_HEROES failures=", failures)
     quit(1 if failures else 0)
 
@@ -438,39 +435,3 @@ func frame(view) -> void:
     view.queue_redraw()
     await process_frame
     await process_frame
-
-# ---- 8. five stages ----
-
-func test_runs():
-    check(Play.team_size(Play.stage_team("pine_01")) == 1 and Play.team_size(Play.stage_team("pine_02")) == 1,
-        "1-1 and 1-2 are played by Bruno alone (KES-C-47)")
-    var revives := 0
-    var downs_all := 0
-    for id in STAGES:
-        var still := Play.play(id, {"style": "still", "seed": 1})
-        var rows: Array = []
-        for sd in [1, 2]:
-            for d in [0, 9, 18]:
-                rows.append(Play.play(id, {"style": "active", "seed": sd, "seen": d}))
-        var wins := rows.filter(func(x): return x.outcome == "victory")
-        var downs := 0
-        var rv := 0
-        for x in rows:
-            downs += int(x.downs)
-            for h in x.heroes:
-                rv += int(h.revives)
-        revives += rv
-        downs_all += downs
-        var t := 0.0
-        var hp := 0.0
-        for x in wins:
-            t += float(x.time)
-            hp += float(x.hp) / float(x.max_hp)
-        print("C59_RUN %s team=%d still=%s/%s active wins=%d/%d avg_time=%.1fs avg_hp=%.0f%% downs=%d revives=%d no_down_wins=%d" % [
-            id, Play.team_size(Play.stage_team(id)), still.outcome, still.reason, wins.size(), rows.size(),
-            t / maxf(1, wins.size()), 100.0 * hp / maxf(1, wins.size()), downs, rv,
-            wins.filter(func(x): return int(x.downs) == 0).size()])
-        # KES-C-66: no time-out; inside Play's judging window standing still never wins.
-        check(still.outcome != "victory" and still.reason != "time", "%s: standing still never wins (%s %s)" % [id, still.outcome, still.reason])
-        check(wins.size() >= 5, "%s: walking the squad clears (%d/6)" % [id, wins.size()])
-    check(revives > 0 or downs_all == 0, "the walking finger revives downed heroes on the hard stages (%d revives, %d downs)" % [revives, downs_all])
