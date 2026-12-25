@@ -136,6 +136,8 @@ func run():
     f.overlay = "home"
     f.open_hero("bruno")
     await shot("grow")
+    f.open_workshop()
+    await shot("workshop")
     f.overlay = "home"
     f.open_tree()
     await shot("tree")

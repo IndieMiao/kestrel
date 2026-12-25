@@ -203,7 +203,7 @@ func test_old_saves():
     var b8 := Profile.fresh(data, cfg, "p-8")
     b8.schema = 8
     b8.level = 9
-    b8.wallet = {"coins": 2400, "scrap": 30, "blue": 7}     # (schema 8 still had scrap)
+    b8.wallet = {"coins": 2400, "scrap": 30, "blue": 7}
     for id in CH1:
         b8.stages[id] = {"stars": {"clear": true, "hp": id != "pine_05", "time": false}, "first": true}
     var raw := SaveStore.new("").encode(b8)
@@ -254,7 +254,5 @@ func test_growth():
         TAIL, before.tail_level, after.tail_level])
     check(end_z <= end_a and after.tail_level <= before.tail_level, "not faster: chapter 1 ends at level %d (was %d), +%d runs %d (was %d)" % [
         end_z, end_a, TAIL, after.tail_level, before.tail_level])
-    # KES-C-99: gear comes from one chest a victory in both economies now (the fixture's old drop
-    # rates are gone with the old gear), so only the coins are compared; the chest items are printed.
-    check(after.coins < before.coins * 0.8 and after.drops > 0, "fewer coins (%d / %d); chest items %d / %d" % [
+    check(after.coins < before.coins * 0.8 and after.drops < before.drops * 0.7, "fewer coins (%d / %d) and drops (%d / %d)" % [
         after.coins, before.coins, after.drops, before.drops])

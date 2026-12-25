@@ -1,21 +1,21 @@
 {
- "note":"KES-C-80 功能按关开放（C-72 方案 A；KES-C-101 去掉远征团等级，技能天赋改为首通 1-1 开放，C-94#37；KES-C-99 去掉工坊，市场打通 1-2 开放，界面由 KES-C-100 做，先不带引导）：features 按顺序写每个功能由哪一关首通打开（stage 为该关 ID）；没写的功能从新档起就开着。intros 是开放时的首次引导：steps 依次在 at 页面聚光 target，点中目标进下一步，点别处结束；dot 只在页签上亮红点，进一次就灭。chapter2 是第二章留位：选关里没有关卡的章节页签（KES-C-74）在 opens 打开前写“通关 1-5”，打开后写“下一轮开放”；rows 是第二章将来往 features 里加的行（只作预告，不生效）。",
+ "note":"KES-C-80 功能按关开放（C-72 方案 A；KES-C-101 去掉远征团等级，技能天赋改为首通 1-1 开放，C-94#37）：features 按顺序写每个功能由哪一关首通打开（stage 为该关 ID）；没写的功能从新档起就开着。intros 是开放时的首次引导：steps 依次在 at 页面聚光 target，点中目标进下一步，点别处结束；dot 只在页签上亮红点，进一次就灭。chapter2 是第二章留位：选关里没有关卡的章节页签（KES-C-74）在 opens 打开前写“通关 1-5”，打开后写“下一轮开放”；rows 是第二章将来往 features 里加的行（只作预告，不生效）。",
  "features":[
   {"id":"hero","stage":"pine_01","name":"英雄","icon":"icon_hero"},
   {"id":"talent","stage":"pine_01","name":"技能天赋","icon":"icon_talent"},
   {"id":"team","stage":"pine_02","name":"编队","icon":"icon_team"},
   {"id":"stars","stage":"pine_02","name":"关卡星章","icon":"icon_star"},
-  {"id":"market","stage":"pine_02","name":"市场","icon":"icon_anvil"},
   {"id":"codex","stage":"pine_03","name":"图鉴","icon":"icon_codex"},
   {"id":"tavern","stage":"pine_04","name":"酒馆","icon":"icon_tavern"},
   {"id":"hero_star","stage":"pine_04","name":"英雄星级","icon":"icon_star"},
+  {"id":"workshop","stage":"pine_05","name":"工坊","icon":"icon_anvil"},
   {"id":"chapter2","stage":"pine_05","name":"第二章预告","icon":"icon_stage"}
  ],
  "tabs":{"hero":"hero","talent":"talent","tavern":"tavern","codex":"codex"},
  "intros":{
-  "hero":{"result":"回据点穿上装备","steps":[
+  "hero":{"result":"回据点穿上徽记","steps":[
    {"at":"home","target":"tab:hero","text":"新功能：英雄"},
-   {"at":"hero","target":"bag:0","text":"点宝箱里的装备，看看它"},
+   {"at":"hero","target":"bag:twin","text":"点徽记，看看它"},
    {"at":"hero","target":"act","text":"穿上它"}]},
   "team":{"result":"回据点编队","steps":[
    {"at":"home","target":"home_team","text":"新功能：编队"}]},
@@ -26,8 +26,11 @@
   "codex":{"dot":"codex"},
   "tavern":{"result":"回据点去酒馆","steps":[
    {"at":"home","target":"tab:tavern","text":"新功能：酒馆"},
-   {"at":"tavern","target":"tavern:multi","text":"已攒下 %d 张招募券，试试十连"}]}
+   {"at":"tavern","target":"tavern:multi","text":"已攒下 %d 张招募券，试试十连"}]},
+  "workshop":{"result":"回据点看工坊","steps":[
+   {"at":"home","target":"tab:hero","text":"新功能：工坊"},
+   {"at":"hero","target":"hero_ws","text":"三件合成一件，品质升一级"}]}
  },
  "chapter2":{"opens":"chapter2",
-  "rows":[["2-1","金券活动池"],["2-2","市场活动"],["2-3","天赋后段"],["2-5","困难模式"]]}
+  "rows":[["2-1","金券活动池"],["2-2","紫、金合成"],["2-3","天赋后段"],["2-5","困难模式"]]}
 }

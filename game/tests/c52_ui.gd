@@ -2,12 +2,11 @@ extends SceneTree
 # KES-C-52 UI finish: a team wipe holds the result panel back until every hero's down
 # animation has played out (the run is booked at once; the wait swallows touches, back and
 # focus loss), time-outs / quitting / victories still open it at once; and on the result,
-# hero screens every text and icon stays inside the frame it sits in (panel
+# growth and workshop screens every text and icon stays inside the frame it sits in (panel
 # rim, button rim, cell outline), clear of the icons, under worst-case strings.
 #   godot --headless --path game --script res://tests/c52_ui.gd
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Progression = preload("res://src/meta/progression.gd")
-const Gear = preload("res://src/meta/gear.gd")
 const Heroes = preload("res://src/meta/heroes.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
@@ -30,7 +29,7 @@ func run():
     test_delay_config()
     await test_result_layout()
     await test_grow_layout()   # KES-C-79: the hero page and the level popup
-    # KES-C-99: the workshop is gone.
+    await test_workshop_layout()
     print("C52_UI failures=", failures)
     quit(1 if failures else 0)
 
@@ -218,17 +217,26 @@ func test_result_layout():
     await frame(view)
     check_inside(view, "result (long gold line)")
     check_above_buttons(view, "result (long gold line)")
-    # Worst case: big numbers, tickets, a long chest line (KES-C-99: no first clear badge).
+    # Worst case: big numbers, the longest first clear badge with tickets, a long drop line.
+    var longest := ""
+    for g in Progression.gear_table(f.data).values():
+        if str(g.name).length() > longest.length():
+            longest = str(g.name)
     m.gold = 99999
     m.coins_total = 9999999
     m.xp = 9999
+    m.first_clear_name = longest
     m.tickets = 99
-    # KES-C-79: the rewards are cells; the most there can be, big numbers (KES-C-99: chest items,
-    # level 20, in the stash).
+    # KES-C-79: the rewards are cells; the most there can be, the longest names, big numbers.
+    var long_id := ""
+    for id in Progression.gear_ids(f.data):
+        if str(Progression.gear_table(f.data)[id].name) == longest:
+            long_id = str(id)
     var drops: Array = []
-    for s in Gear.cfg(f.data).slots:
-        drops.append({"name": "霜咬 · 法杖", "q": 4, "level": 20, "slot": s, "to": "stash"})
-    m.cells = f.result_cells("", 99999, 9999, 99, drops)
+    for id in Progression.normal_pool(f.data):
+        drops.append({"gear": id, "q": 4, "new": true})
+        drops.append({"gear": id, "q": 4, "new": false})
+    m.cells = f.result_cells(long_id, 99999, 9999, 99, drops, 999)
     check(m.cells.size() == int(f.ui.layout.result_cells.per_row) * int(f.ui.layout.result_cells.rows), "worst case fills every reward cell")
     m.slot_line = f.text("slot_join_line") % [3, "阿斯特拉", f.text("slot_right")]   # KES-C-47: a slot opened too
     await frame(view)
@@ -241,8 +249,8 @@ func test_result_layout():
     fight(view, func(): return f.overlay == "result")
     check(f.overlay == "result" and f.result_model().reason == "hp", "defeat result (%s %s %s %s hp %d)" % [f.overlay, f.result_model().get("reason"), f.sim.outcome, f.sim.end_reason, f.sim.team_hp])
     f._result.save_failed = true
-    f._result.cells = f.result_cells("", 10, 0, 0, [{"name": "靴子", "q": 3, "level": 9, "slot": "feet", "to": "bag"},
-        {"name": "戒指", "q": 0, "level": 1, "slot": "ring", "to": "sold", "coins": 36}])
+    f._result.cells = f.result_cells("", 10, 0, 0, [{"gear": "boots", "q": 3, "new": true}, {"gear": "spring", "q": 0, "new": false},
+        {"gear": "plate", "q": 1, "new": false}], 4)
     await frame(view)
     check_inside(view, "result (defeat)")
     for u in f.ui.hints:
@@ -266,24 +274,32 @@ func test_grow_layout():
     check_inside(view, "hero page (new profile)")
     f.profile.heroes.owned.bruno.level = Heroes.max_level(f.data) - 1
     f.profile.wallet.coins = 9999999
-    # KES-C-99: a bag of level 20 yellow and orange items (the longest names, four affixes), every
-    # cell picked once, then worn; the eight slots full.
-    var rng := RandomNumberGenerator.new()
-    rng.seed = 52
-    for i in range(12):
-        var q := Gear.ORANGE if i % 3 == 0 else Gear.YELLOW
-        Gear.give(f.profile, Gear.roll_item(rng, f.data, {"level": 20, "q": q, "slot": Gear.cfg(f.data).slots[i % 8]}), f.data)
-    for uid in f.hero_bag():
-        f.hero_pick(str(uid))
+    f.profile.wallet.scrap = 99999
+    for id in Progression.gear_ids(f.data):
+        f.hero_pick(str(id))
         await frame(view)
-        check_inside(view, "hero page (rich, focus %s)" % uid)
-    f.hero_auto()
-    for s in Gear.cfg(f.data).slots:
-        f.hero_slot_pick(s)
-        await frame(view)
-        check_inside(view, "hero page (worn %s)" % s)
+        check_inside(view, "hero page (rich, focus %s)" % id)
     f.profile.heroes.owned.bruno.level = Heroes.max_level(f.data)
     await frame(view)
     check_inside(view, "hero page (max level)")
     f.back()
+    view.queue_free()
+
+func test_workshop_layout():
+    var view = new_view()
+    var f = view.flow
+    view.ui_probe = true
+    f.quit()
+    f.open_home()
+    f.open_hero("bruno")
+    f.open_workshop()
+    await frame(view)
+    check_inside(view, "workshop (empty)")
+    f.profile.wallet.scrap = 99999
+    for c in f.ws_cells():
+        Progression._add(f.profile, str(c.id), int(c.q), 99, f.data)
+    var cells: Array = f.ws_cells()
+    f.ws_select(str(cells[cells.size() - 1].id), int(cells[cells.size() - 1].q))
+    await frame(view)
+    check_inside(view, "workshop (selected)")
     view.queue_free()

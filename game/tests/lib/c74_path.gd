@@ -4,10 +4,10 @@ extends RefCounted
 #   - each stage is played (tests/lib/c39_play.gd "active" finger, 0.15 s reaction, first
 #     level-up card) until its first victory, then REPLAYS more runs on it (a player going
 #     back for stars and coins) before moving on;
-#   - every run is booked with Profile.settle (coins, XP, the chest, first clear, slots);
-#   - after each run every fielded hero takes its best gear (Gear.auto_equip), the white and
-#     blue left in the bag are sold (一键卖出, KES-C-99: merging and dismantling are gone) and
-#     every owned hero's free talent points go along tests/lib/hero_path.gd PATH.
+#   - every run is booked with Profile.settle (coins, XP, drops, first clear, slots);
+#   - after each run spare white / green copies are merged up (a spare copy of the same piece
+#     is dismantled when the fee is short), every fielded hero takes its best gear (auto_equip),
+#     and every owned hero's free talent points go along tests/lib/hero_path.gd PATH.
 # KES-C-101: the team level is gone; settle books the run's XP on each fielded hero (its own
 # level). The level here is the highest hero level (Heroes.top_level): the one a player has on
 # entering each stage and on its first clear is the stage's expected level (每关预期等级). Nothing here is a real hand: it is a fixed yardstick to
@@ -15,7 +15,6 @@ extends RefCounted
 const Content = preload("res://src/battle/battle_content.gd")
 const Profile = preload("res://src/meta/profile.gd")
 const Progression = preload("res://src/meta/progression.gd")
-const Gear = preload("res://src/meta/gear.gd")
 const TeamRules = preload("res://src/meta/team_rules.gd")
 const Heroes = preload("res://src/meta/heroes.gd")
 const HeroPath = preload("res://tests/lib/hero_path.gd")
@@ -28,7 +27,7 @@ const CAP_SEC := 150.0           # a scripted run not done by then is quit (no t
 # data: game data (Content.load_all(), possibly with overrides). stages: the order to walk.
 # tail: more runs on the last stage after the walk (a player farming before the next chapter).
 # Returns {rows: [{stage, enter_level, clear_level, after_level, tries, runs, won}], body,
-# runs, wins, coins (earned in all), drops (chest items, KES-C-99), tail_level}.
+# runs, wins, coins (earned in all), drops (gear copies dropped), tail_level}.
 static func walk(data: Dictionary, stages: Array, tail := 0) -> Dictionary:
     var cfg: Dictionary = Content.read("save")
     var st := {"b": Profile.fresh(data, cfg, "c74"), "n": 0, "wins": 0, "coins": 0, "drops": 0}
@@ -66,28 +65,38 @@ static func _run(st: Dictionary, data: Dictionary, cfg: Dictionary, stage: Strin
     if r.outcome == "":
         r.outcome = "defeat"     # quit by the player: kill and milestone coins only
     var info: Dictionary = Content.find_stage(data.battle, stage)
-    var s: Dictionary = Profile.settle(st.b, "c74-%d" % st.n, r, str(info.get("reward", "")), cfg, data)
-    st.b = s.body
+    st.b = Profile.settle(st.b, "c74-%d" % st.n, r, str(info.get("reward", "")), cfg, data).body
     st.coins += int(r.gold)
-    st.drops += s.receipt.get("drops", []).size()
+    st.drops += r.get("drops", []).size()
     var win: bool = r.outcome == "victory"
     if win:
         st.wins += 1
     st.b = spend(st.b, data, st.n)
     return win
 
-# Best gear on every fielded hero, the white and blue left over sold, free points along
-# HeroPath.PATH.
+# Spare copies merged, best gear on every fielded hero, free points along HeroPath.PATH.
 static func spend(b: Dictionary, data: Dictionary, n: int) -> Dictionary:
+    for id in Progression.normal_pool(data):
+        for q in range(Progression.max_quality(data)):
+            var j := 0
+            while j < 40:
+                j += 1
+                var m: Dictionary = Progression.merge(b, "mg-%d-%s-%d-%d" % [n, id, q, j], str(id), q, data)
+                if m.ok:
+                    b = m.body
+                    continue
+                if m.code == "scrap" and Progression.free_count(b, str(id), q) > int(data.progression.merge_count):
+                    var d: Dictionary = Progression.dismantle(b, "dm-%d-%s-%d-%d" % [n, id, q, j], str(id), q, data)
+                    if d.ok:
+                        b = d.body
+                        continue
+                break
     for id in TeamRules.slots(b.team):
         if id == null:
             continue
-        var e: Dictionary = Gear.auto_equip(b, str(id), data)
+        var e: Dictionary = Progression.auto_equip(b, str(id), data)
         if e.ok:
             b = e.body
-    var sold: Dictionary = Gear.quick_sell(b, "sell-%d" % n, [Gear.WHITE, Gear.BLUE], data)
-    if sold.ok:
-        b = sold.body
     for id in b.heroes.owned:
         var k := 0
         for node in HeroPath.PATH.get(Heroes.class_id(data, str(id)), []):

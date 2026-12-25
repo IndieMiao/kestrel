@@ -443,8 +443,8 @@ static func stats(data: Dictionary, hero: String, lo: Dictionary) -> Dictionary:
     st["hp_base"] = grown * Progression.star_hp(data, int(lo.get("stars", 1)))
     return st
 
-# Max HP of the stat table: hp_base with the tree's hp_pct (and extra_pct), then the flat hp_add
-# of the hero's gear (KES-C-99 Gear.apply_stats: 生命 is a flat number).
+# Max HP of the stat table with extra (gear) hp_pct, then the flat hp_add of the new gear (KES-C-99
+# Gear.apply_stats: 生命 is a flat number; 0 with the switch off).
 static func max_hp(st: Dictionary, extra_pct := 0.0) -> int:
     return maxi(1, roundi(float(st.hp_base) * (1.0 + float(st.get("hp_pct", 0.0)) + extra_pct) + float(st.get("hp_add", 0.0))))
 

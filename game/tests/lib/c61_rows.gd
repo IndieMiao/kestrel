@@ -55,10 +55,12 @@ static func all_stars(n: int) -> Dictionary:
         out[id] = n
     return out
 
-# The C-39 grown reference (KES-C-101: every fielded hero at level 8 with its points; KES-C-99:
-# Bruno in the three blue level-6 items of tests/lib/c39_rows.gd) at stars.
+# The C-39 grown reference (KES-C-101: every fielded hero at level 8 with its points, Bruno in
+# blue 锋刃, blue 重甲 and 线圈) at stars.
 static func grown(data: Dictionary, stars: int) -> Dictionary:
-    var b: Dictionary = preload("res://tests/lib/c39_rows.gd").grown_body()
+    var b := {"gear": {"stock": {"edge": [0, 0, 1, 0, 0], "plate": [0, 0, 1, 0, 0], "coil": [1, 0, 0, 0, 0]},
+            "worn": {"bruno": {"weapon": {"id": "edge", "q": 2}, "armor": {"id": "plate", "q": 2}, "badge": {"id": "coil", "q": 0}}}},
+        "heroes": {"owned": {}}}
     var lo: Dictionary = Progression.loadout(b, data)
     lo["stars"] = all_stars(stars)
     lo["level"] = 8

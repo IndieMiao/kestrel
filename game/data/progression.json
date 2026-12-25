@@ -1,49 +1,58 @@
 {
- "schema": 4,
- "hero_levels": {
-  "note": "KES-C-101 每个英雄各自的等级（设计稿 KES-C-94 v2.1 第 6 节）：升到下一级要 base + lin × 等级 + sq × 等级 × 等级；打完一关上阵的每人各拿一份：首通 first，重刷 replay 倍，失败按进度 × defeat_max 倍；比本档最高英雄等级低的 × catch_up。",
-  "max": 30,
-  "curve": {
-   "base": 20,
-   "lin": 10,
-   "sq": 2
-  },
-  "first": {
-   "pine_01": 80,
-   "pine_02": 120,
-   "pine_03": 220,
-   "pine_04": 200,
-   "pine_05": 320
-  },
-  "replay": 0.5,
-  "defeat_max": 0.3,
-  "catch_up": 2.0
+ "schema":3,
+ "hero_levels":{
+  "note":"KES-C-101 每个英雄各自的等级（设计稿 KES-C-94 v2.1 第 6 节）：升到下一级要 base + lin × 等级 + sq × 等级 × 等级；打完一关上阵的每人各拿一份：首通 first，重刷 replay 倍，失败按进度 × defeat_max 倍；比本档最高英雄等级低的 × catch_up。",
+  "max":30,
+  "curve":{"base":20,"lin":10,"sq":2},
+  "first":{"pine_01":80,"pine_02":120,"pine_03":220,"pine_04":200,"pine_05":320},
+  "replay":0.5,
+  "defeat_max":0.3,
+  "catch_up":2.0
  },
- "kill_gold": 2,
- "wave_gold": 15,
- "win_gold": 50,
- "defeat_gold": 10,
- "star_damage": [
-  1.0,
-  1.03,
-  1.06,
-  1.09,
-  1.12
+ "gear":[
+  ["edge","锋刃","weapon","穿戴者普攻伤害 +15%"],
+  ["spring","发条","weapon","穿戴者自己的技能冷却乘 0.85"],
+  ["plate","重甲","armor","穿戴者生命上限 +30%"],
+  ["boots","疾行靴","armor","穿戴者移速 +10%；穿在主将身上时集结点速度也 +10%"],
+  ["twin","双翼徽记","badge","穿戴者自己的技能范围 +15%"],
+  ["fuse","延时引信","badge","穿戴者自己的技能伤害 +10%"],
+  ["coil","感应线圈","badge","穿戴者自己的普攻间隔乘 0.92"]
  ],
- "star_hp": [
-  1.0,
-  1.03,
-  1.06,
-  1.09,
-  1.12
- ],
- "stage_stars": {
-  "time_sec": 75
+ "craft_cost":24,
+ "badge_craft_cost":60,
+ "salvage":6,
+ "kill_gold":2,
+ "wave_gold":15,
+ "win_gold":50,
+ "defeat_gold":10,
+ "star_damage":[1.0,1.03,1.06,1.09,1.12],
+ "star_hp":[1.0,1.03,1.06,1.09,1.12],
+ "stage_stars":{"time_sec":75},
+ "gear_drop_per_wave":0.25,
+ "win_random_gear":1,
+ "drop_quality":0,
+ "qualities":[["white","白"],["green","绿"],["blue","蓝"],["purple","紫"],["gold","金"]],
+ "quality_mult":[1.0,1.4,1.8,2.3,3.0],
+ "merge_count":3,
+ "merge_scrap":[3,6,12,24],
+ "extra_from":3,
+ "recruit_tickets":{"ticket":"blue","victory":1,"first_clear":10,"star":2},
+ "slots":["weapon","armor","badge"],
+ "normal_slots":["weapon","armor"],
+ "craft_unlock_stage":"pine_01",
+ "gear_fx":{
+  "edge":{"normal_add":0.15},
+  "spring":{"cd_mult":0.85},
+  "plate":{"hp_pct":0.3},
+  "boots":{"speed_add":0.1,"anchor_add":0.1},
+  "twin":{"range_add":0.15},
+  "fuse":{"skill_add":0.1},
+  "coil":{"interval_mult":0.92}
  },
- "recruit_tickets": {
-  "ticket": "blue",
-  "victory": 1,
-  "first_clear": 10,
-  "star": 2
+ "gear_extra":{
+  "edge":{"interval_mult":0.92},
+  "spring":{"skill_add":0.1},
+  "plate":{"wave_heal_pct":0.05},
+  "boots":{"radius_add":6}
  }
 }

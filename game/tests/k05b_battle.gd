@@ -398,7 +398,7 @@ func test_com05_boss_flow():
     setup_com05(s)
     f.step()
     var m: Dictionary = f.result_model()
-    check(f.overlay == "result" and m.outcome == "victory" and m.chest == "boss" and m.drops.size() == 2, "flow: 1-3 victory with the boss chest (KES-C-99)")
+    check(f.overlay == "result" and m.outcome == "victory" and m.first_clear_name == "感应线圈", "flow: 1-3 victory with first clear")
     check(m.gold == 67 and m.stars.clear and m.best_count == 1, "flow: one reward, clear star")
     check(f.step().is_empty() and f.result_model() == m, "flow: nothing more after the result")
     check(not f.first_clear_open("pine_03") and f.campaign.cleared("pine_03"), "flow: first clear used, stage won")

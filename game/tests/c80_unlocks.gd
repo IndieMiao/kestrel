@@ -1,8 +1,8 @@
 extends SceneTree
 # KES-C-80 功能按关开放与首次引导 (C-72 plan A, data/unlocks.json) on the real content:
 #   - a new profile: 英雄 / 天赋 / 酒馆 / 图鉴 tabs grey with the stage that opens them, a press
-#     does nothing; no level badge, tickets, 编队, stage or hero stars; the hero card does not
-#     open (KES-C-99: no scrap and no 工坊 any more);
+#     does nothing; no level badge, tickets, scrap, 编队, stage or hero stars; the hero card and
+#     工坊 do not open;
 #   - 1-1 → 英雄 and (KES-C-101, C-94#37) 技能天赋, 1-2 → 编队 and 关卡星章, 1-3 → 图鉴, 1-4 → 酒馆
 #     and hero stars, 1-5 → 工坊 and the chapter 2 preview (KES-C-74's tab: "通关 1-5" → "下一轮开放"),
 #     each on its first clear only; no 远征团等级 any more;
@@ -17,7 +17,6 @@ const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Profile = preload("res://src/meta/profile.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
 const Progression = preload("res://src/meta/progression.gd")
-const Gear = preload("res://src/meta/gear.gd")
 const Heroes = preload("res://src/meta/heroes.gd")
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const Content = preload("res://src/battle/battle_content.gd")
@@ -97,15 +96,15 @@ func ticket_kind() -> String:
 # ---- the table ----
 
 func test_table():
-    var order := ["hero", "talent", "team", "stars", "market", "codex", "tavern", "hero_star", "chapter2"]
+    var order := ["hero", "talent", "team", "stars", "codex", "tavern", "hero_star", "workshop", "chapter2"]
     check(data.unlocks.features.map(func(x): return str(x.id)) == order, "the opening order of C-72 plan A (KES-C-101: 技能天赋 with 英雄)")
     var at := {}
     for x in data.unlocks.features:
         at[str(x.id)] = str(x.stage)
-    check(at == {"hero": "pine_01", "talent": "pine_01", "team": "pine_02", "stars": "pine_02", "market": "pine_02", "codex": "pine_03",
-        "tavern": "pine_04", "hero_star": "pine_04", "chapter2": "pine_05"},
-        "1-1 英雄和技能天赋 → 1-2 编队、星章和市场 (KES-C-99) → 1-3 图鉴 → 1-4 酒馆和星级 (%s)" % [at])
-    check(Unlocks.with_intro(order, data) == ["hero", "talent", "team", "codex", "tavern"], "the features with an intro (市场: KES-C-100)")
+    check(at == {"hero": "pine_01", "talent": "pine_01", "team": "pine_02", "stars": "pine_02", "codex": "pine_03",
+        "tavern": "pine_04", "hero_star": "pine_04", "workshop": "pine_05", "chapter2": "pine_05"},
+        "1-1 英雄和技能天赋 → 1-2 编队和星章 → 1-3 图鉴 → 1-4 酒馆和星级 → 1-5 工坊 (%s)" % [at])
+    check(Unlocks.with_intro(order, data) == ["hero", "talent", "team", "codex", "tavern", "workshop"], "the features with an intro")
     var b := Profile.fresh(data, SaveStore.load_config(), "p")
     check(Unlocks.open_ids(b, data).is_empty() and Unlocks.is_open(b, "map", data), "new profile: nothing of the table open, the rest is")
     check(not Unlocks.all_open, "the seam is off here")
@@ -132,7 +131,8 @@ func test_new_profile():
     check(not mp.stars_on and mp.chapters[1].soon and mp.chapters[1].name == "通关 1-5", "the map: no stars, chapter 2 says 通关 1-5 (%s)" % mp.chapters[1].name)
     f.back()
     f.open_hero("bruno")
-    check(f.overlay == "hero" and not f.hero_model().stars_on and not f.ui.layout.has("hero_ws"), "no hero stars; no 工坊 (KES-C-99)")
+    check(f.press(center(f.ui.layout.hero_ws), 0) == "locked" and f.overlay == "hero" and not f.hero_model().ws_open
+        and f.hero_model().ws_code == "1-5" and not f.hero_model().stars_on, "工坊 grey until 1-5, no hero stars")
     var p: Dictionary = f.prepare_model()
     check(p.cards.all(func(c): return c.star_text == "" and c.star_damage == ""), "formation cards: no hero stars")
 
@@ -143,7 +143,7 @@ func test_chapter_one():
     var f = BattleFlow.new({}, {}, SETTINGS, dir)
     f.quit()
     f.open_home()
-    # 1-1: not rated, tickets booked but hidden, 英雄 and 技能天赋 open, 回据点穿上装备 (KES-C-99: the chest's item).
+    # 1-1: not rated, tickets booked but hidden, 英雄 and 技能天赋 open, 回据点穿上徽记.
     win(f, "pine_01")
     var r: Dictionary = f.result_model()
     check(not f.receipt.rated and f.receipt.unlocks == ["hero", "talent"], "1-1 receipt: not rated, opens 英雄 and 技能天赋 %s" % [f.receipt.unlocks])
@@ -152,27 +152,27 @@ func test_chapter_one():
         "the run earned three stars, only the clear is booked (1-2 opens)")
     check(int(f.receipt.tickets) == 11 and int(f.profile.wallet[ticket_kind()]) == 11, "11 tickets booked (victory 1, first clear 10, no star tickets)")
     check(not r.rated and r.unlocks.line == "英雄、技能天赋" and r.unlocks.banked == "", "result: no star row, 新功能 英雄、技能天赋")
-    check(not r.cells.any(func(c): return c.icon == "icon_ticket") and r.cells.filter(func(c): return c.gear).size() == 1 and f.receipt.chest == "normal",
-        "result cells: the chest's item, no ticket cell")
+    check(not r.cells.any(func(c): return c.icon == "icon_ticket") and r.cells[0].text == "双翼徽记", "result cells: the badge, no ticket cell")
     var b: Dictionary = f.result_buttons()
-    check(b.main_kind == "home" and f.result_intro_text() == "回据点穿上装备" and b.retry == BattleFlow.rect(f.ui.layout.result_sub.left)
-        and b.next == BattleFlow.rect(f.ui.layout.result_sub.right), "回据点穿上装备 leads, 重试 and 下一关 under it")
+    check(b.main_kind == "home" and f.result_intro_text() == "回据点穿上徽记" and b.retry == BattleFlow.rect(f.ui.layout.result_sub.left)
+        and b.next == BattleFlow.rect(f.ui.layout.result_sub.right), "回据点穿上徽记 leads, 重试 and 下一关 under it")
     check(f.profile.intros == ["hero", "talent"], "the hero and tree intros are queued (%s)" % [f.profile.intros])
     check(Heroes.level(f.profile, "bruno", data) == 3, "80 XP: Bruno 3 级 (design section 6)")
     check(f.press(center(b.main), 0) == "home" and f.overlay == "home", "回据点")
     check(tab_state(f).hero == "open" and tab_state(f).talent == "open" and not f.home_model().level_on
-        and f.home_model().chips.map(func(c): return c.icon) == ["icon_gold"], "据点: 英雄 and 天赋 lit, no level badge, coins (no scrap)")
-    # The intro: the 英雄 tab glows, the chest's item in the bag, 穿上.
+        and f.home_model().chips.map(func(c): return c.icon) == ["icon_gold", "icon_scrap"], "据点: 英雄 and 天赋 lit, no level badge, coins and scrap")
+    # The intro: the 英雄 tab glows, the bag's badge, 穿上.
     var it: Dictionary = f.intro_model()
     check(it.get("id", "") == "hero" and it.rect == BattleFlow.rect(f.ui.layout.home_tabs.hero) and it.text == "新功能：英雄", "intro step 1: the 英雄 tab")
     check(f.press(tab(f, "hero"), 0) == "hero" and f.overlay == "hero", "the tab opens the hero page")
     it = f.intro_model()
-    var uid := str(f.profile.gear.bag[0])
-    check(it.get("step", -1) == 1 and it.rect == BattleFlow.rect(f.ui.layout.hero_bag[0]), "intro step 2: the first bag cell")
-    check(f.press(it.rect.get_center(), 0) == "focus" and f.hero_focus == uid, "the press picks the chest's item")
+    var twin := Progression.gear_ids(data).find("twin")
+    check(it.get("step", -1) == 1 and it.rect == BattleFlow.rect(f.ui.layout.hero_bag[twin]), "intro step 2: the badge in the bag")
+    check(f.press(it.rect.get_center(), 0) == "focus" and f.hero_focus == "twin", "the press picks the badge")
     it = f.intro_model()
     check(it.get("step", -1) == 2 and it.rect == f.layout("hero_act") and it.text == "穿上它", "intro step 3: 穿上")
-    check(f.press(it.rect.get_center(), 0) == "equip" and Gear.wearer(f.profile, uid) == "bruno", "the press puts it on Bruno")
+    check(f.press(it.rect.get_center(), 0) == "equip" and Progression.slot_item(f.profile, "bruno", "badge", data).get("id", "") == "twin",
+        "the press puts the badge on")
     check(f.intro_id == "" and f.intro_model().is_empty() and f.profile.intros == ["talent"], "the hero intro is over")
     f.back()
     # KES-C-101: then the tree's: the 天赋 tab, a node that takes a point, 学会.
@@ -192,8 +192,8 @@ func test_chapter_one():
     check(f.intro_model().is_empty(), "and nothing comes back on home")
     # 1-2: still not rated (星章 opens with it), 编队 and 星章 open.
     win(f, "pine_02")
-    check(not f.receipt.rated and f.receipt.unlocks == ["team", "stars", "market"] and f.profile.stages.pine_02.stars.hp == false,
-        "1-2: not rated yet, opens 编队, 关卡星章 and 市场 %s" % [f.receipt.unlocks])
+    check(not f.receipt.rated and f.receipt.unlocks == ["team", "stars"] and f.profile.stages.pine_02.stars.hp == false,
+        "1-2: not rated yet, opens 编队 and 关卡星章")
     check(f.result_buttons().main_kind == "home" and f.result_intro_text() == "回据点编队" and f.profile.intros == ["team"], "回据点编队")
     f.open_home()
     check(f.home_model().team_on and f.home_model().stars_on, "据点: 编队 and the chapter card's stars")
@@ -226,7 +226,7 @@ func test_chapter_one():
         "1-4 opens 酒馆 and hero stars, the result says 已攒下 56 张招募券 (%s)" % r.unlocks.banked)
     check(r.cells.any(func(c): return c.icon == "icon_ticket"), "the ticket cell shows from now on")
     f.open_home()
-    check(f.home_model().chips.map(func(c): return c.icon) == ["icon_gold", "icon_ticket"] and f.home_model().hero_star_on,
+    check(f.home_model().chips.map(func(c): return c.icon) == ["icon_gold", "icon_ticket", "icon_scrap"] and f.home_model().hero_star_on,
         "据点: tickets and hero stars")
     it = f.intro_model()
     check(it.get("id", "") == "tavern", "intro: the 酒馆 tab")
@@ -237,14 +237,19 @@ func test_chapter_one():
     check(f.press(it.rect.get_center(), 0) == "tavern:multi" and f.profile.intros.is_empty(), "十连 pulls, the intro is over")
     f.tavern.state = "main"
     f.back()
-    # 1-5: the chapter 2 tab (KES-C-99: no 工坊); nothing comes again on a replay.
+    # 1-5: 工坊 and the chapter 2 tab; nothing comes again on a replay.
     win(f, "pine_05")
-    check(f.receipt.unlocks == ["chapter2"] and f.result_buttons().main_kind == "retry" and not f.result_buttons().has("next")
-        and f.result_buttons().home == BattleFlow.rect(f.ui.layout.result_sub.mid), "1-5 opens the chapter 2 preview (no intro: 重试, 回据点 under it)")
+    check(f.receipt.unlocks == ["workshop", "chapter2"] and f.result_buttons().main_kind == "home" and not f.result_buttons().has("next")
+        and f.result_buttons().retry == BattleFlow.rect(f.ui.layout.result_sub.mid), "1-5 opens 工坊 and the chapter 2 preview; 回据点, 重试")
     f.open_home()
     var mp: Dictionary = f.map_page()
     check(mp.chapters[1].title == "第二章" and mp.chapters[1].name == "下一轮开放" and mp.chapters[1].soon, "the map's chapter 2 tab: 下一轮开放")
-    check(f.intro_model().is_empty() and f.profile.intros.is_empty(), "every intro ran once")
+    it = f.intro_model()
+    check(it.get("id", "") == "workshop" and it.rect == BattleFlow.rect(f.ui.layout.home_tabs.hero), "intro: the 英雄 tab for 工坊")
+    f.press(tab(f, "hero"), 0)
+    it = f.intro_model()
+    check(it.rect == f.layout("hero_ws") and f.press(it.rect.get_center(), 0) == "workshop" and f.overlay == "workshop", "intro: 工坊 opens")
+    check(f.profile.intros.is_empty(), "every intro ran once")
     win(f, "pine_01")
     check(f.receipt.unlocks.is_empty() and f.receipt.rated and f.result_buttons().main_kind == "next" and f.profile.intros.is_empty(),
         "a replay of 1-1 opens nothing, is rated now (旧关可重打补星), 下一关 again")
@@ -325,7 +330,7 @@ func test_old_saves():
     w.close()
     var g = BattleFlow.new({}, {}, SETTINGS, dir1)
     check(g.save_notice == "wiped" and g.profile.schema == Profile.SCHEMA and g.profile.intros == [] and Profile.check(g.profile) == "", "schema 1: a new profile")
-    for v in range(1, Profile.CONVERT_FROM):
+    for v in range(1, Profile.SCHEMA):
         check(Profile.migrate({"schema": v, "profile_id": "p"}, data, "p").code == "old", "%d: old, not converted" % v)
     var bad := Profile.fresh(data, SaveStore.load_config(), "p")
     bad.intros = [3]
@@ -378,19 +383,20 @@ func test_screens():
     await screen(view, "map (new)")
     f.back()
     f.open_hero("bruno")
-    await screen(view, "hero page (new)")
+    await screen(view, "hero page (new: 工坊 grey with 1-5)")
+    check(UiProbe.texts(view).has("1-5"), "工坊's lock tag says 1-5")
     f.back()
     f.new_run("pine_01")
     f.sim.tick_count = 1200
     f.sim._finish("victory", "clear")
     f.step()
     await screen(view, "result 1-1 (新功能, no stars)")
-    check(UiProbe.texts(view).has("新功能") and UiProbe.texts(view).has("回据点穿上装备"), "the 新功能 strip and 回据点穿上装备")
+    check(UiProbe.texts(view).has("新功能") and UiProbe.texts(view).has("回据点穿上徽记"), "the 新功能 strip and 回据点穿上徽记")
     f.press(f.result_buttons().main.get_center(), 0)
     await screen(view, "home after 1-1")
     await intro_screen(view, "intro: the 英雄 tab")
     f.press(tab(f, "hero"), 0)
-    await intro_screen(view, "intro: the chest's item")
+    await intro_screen(view, "intro: the badge")
     f.press(f.intro_model().rect.get_center(), 0)
     await intro_screen(view, "intro: 穿上")
     f.press(f.intro_model().rect.get_center(), 0)

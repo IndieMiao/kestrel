@@ -7,8 +7,13 @@ extends RefCounted
 #    (phys / spell), base {stat: value}, affixes [[affix, value]] (the random ones), fixed
 #    [[affix, value]] (a set piece's set affix, a legend's main stats), set / part (green),
 #    legend (orange), name, lock, new}
-# Percentages are fractions (0.031 = 3.1 %). The profile keeps (schema 12, profile.gd):
-#   gear: {items {uid: item}, bag [uid] (at most bag.size), stash [uid] (the 暂存, bag.stash; yellow+
+# The switch (PM, C-99#6): gear.json "enabled" (on()), false by default until the screens of
+# KES-C-100 are in. Off, the game is as before: the three slots, forging, merging, dismantling,
+# scrap, the drops in battle and the first clear badges (progression.gd); nothing here is used and
+# the kit stays empty. On: chests, bag, market and the eight slots below; the old forge, merge and
+# dismantle refuse ("off"); a profile's old gear and scrap turn into coins once (convert()).
+# Percentages are fractions (0.031 = 3.1 %). The profile keeps (profile.gd, next to the old gear):
+#   kit: {items {uid: item}, bag [uid] (at most bag.size), stash [uid] (the 暂存, bag.stash; yellow+
 #          may go over it), worn {hero: {slot: uid}}, next (the next uid number), pity {stage:
 #          boss replays in a row without yellow+}, market {level, seq, free, shelf [{item, price,
 #          sold}]}}
@@ -25,7 +30,6 @@ extends RefCounted
 # percentages join the existing sums; 范围 / 单体 / 持续伤害 and the frost set's 冰系 are tag
 # bonuses HeroSkills adds to the cast's dmg_bonus; sets and legends add rules HeroSkills reads.
 
-const Unlocks = preload("res://src/meta/unlocks.gd")
 const OPS_KEEP := 64
 const WHITE := 0
 const BLUE := 1
@@ -35,6 +39,10 @@ const ORANGE := 4
 
 static func cfg(data: Dictionary) -> Dictionary:
     return data.get("gear", {})
+
+# The switch: the new gear is in play (gear.json enabled).
+static func on(data: Dictionary) -> bool:
+    return bool(cfg(data).get("enabled", false))
 
 static func q_count(data: Dictionary) -> int:
     return cfg(data).get("qualities", []).size()
@@ -357,7 +365,7 @@ static func is_single(ab: Dictionary) -> bool:
 # ---- profile reads ----
 
 static func g(b: Dictionary) -> Dictionary:
-    return b.get("gear", {})
+    return b.get("kit", {})
 
 static func item(b: Dictionary, uid: String) -> Dictionary:
     return g(b).get("items", {}).get(uid, {})
@@ -433,7 +441,7 @@ static func refresh_price(data: Dictionary, level: int) -> int:
 # blue drop (sell_full) turns into its sell price in coins, yellow and up stay in the stash over
 # its size. Returns {uid, to ("bag", "stash", "sold"), coins, name, q, level, slot, type}.
 static func give(n: Dictionary, it: Dictionary, data: Dictionary, sell_full := true) -> Dictionary:
-    var gr: Dictionary = n.gear
+    var gr: Dictionary = n.kit
     var uid := "g%d" % int(gr.get("next", 1))
     gr.next = int(gr.get("next", 1)) + 1
     var x: Dictionary = it.duplicate(true)
@@ -456,9 +464,9 @@ static func give(n: Dictionary, it: Dictionary, data: Dictionary, sell_full := t
         "slot": str(x.slot), "type": str(x.type)}
 
 static func _take_out(n: Dictionary, uid: String):
-    n.gear.bag.erase(uid)
-    n.gear.stash.erase(uid)
-    var w: Dictionary = n.gear.worn
+    n.kit.bag.erase(uid)
+    n.kit.stash.erase(uid)
+    var w: Dictionary = n.kit.worn
     for h in w.keys():
         for s in w[h].keys():
             if str(w[h][s]) == uid:
@@ -515,11 +523,11 @@ static func book_chest(n: Dictionary, run_id: String, stage: String, win: bool, 
     elif is_boss_stage(data, stage):
         kind = "replay"
         var q := _pick(rng, ch.replay.odds)
-        var miss := int(n.gear.pity.get(stage, 0))
+        var miss := int(n.kit.pity.get(stage, 0))
         var pq := int(ch.replay.get("pity_quality", YELLOW))
         if q < pq and miss + 1 >= int(ch.replay.get("pity", 0)) and int(ch.replay.get("pity", 0)) > 0:
             q = pq
-        n.gear.pity[stage] = 0 if q >= pq else miss + 1
+        n.kit.pity[stage] = 0 if q >= pq else miss + 1
         specs.append({"level": drop_level(rng, data, cap), "q": q})
     else:
         specs.append({"level": drop_level(rng, data, cap), "q": _pick(rng, ch.normal.odds)})
@@ -576,7 +584,7 @@ static func sell(b: Dictionary, req: String, uids: Array, data: Dictionary) -> D
     var n: Dictionary = b.duplicate(true)
     for u in uids:
         _take_out(n, str(u))
-        n.gear.items.erase(str(u))
+        n.kit.items.erase(str(u))
     n.wallet.coins = int(n.wallet.coins) + coins
     return _done(n, {"req": req, "op": "sell", "coins": coins, "items": uids.map(func(u): return str(u))})
 
@@ -614,8 +622,8 @@ static func take_stash(b: Dictionary, data: Dictionary) -> Dictionary:
     if g(b).get("stash", []).is_empty() or bag_free(b, data) <= 0:
         return b
     var n: Dictionary = b.duplicate(true)
-    while not n.gear.stash.is_empty() and n.gear.bag.size() < bag_size(data):
-        n.gear.bag.append(n.gear.stash.pop_front())
+    while not n.kit.stash.is_empty() and n.kit.bag.size() < bag_size(data):
+        n.kit.bag.append(n.kit.stash.pop_front())
     return n
 
 static func seen(b: Dictionary, uids: Array) -> Dictionary:
@@ -625,7 +633,7 @@ static func seen(b: Dictionary, uids: Array) -> Dictionary:
         if bool(it.get("new", false)):
             if is_same(n, b):
                 n = b.duplicate(true)
-            n.gear.items[str(u)].new = false
+            n.kit.items[str(u)].new = false
     return n
 
 static func set_lock(b: Dictionary, uid: String, on: bool) -> Dictionary:
@@ -633,7 +641,7 @@ static func set_lock(b: Dictionary, uid: String, on: bool) -> Dictionary:
     if it.is_empty() or bool(it.get("lock", false)) == on:
         return b
     var n: Dictionary = b.duplicate(true)
-    n.gear.items[uid].lock = on
+    n.kit.items[uid].lock = on
     return n
 
 # ---- wearing (free) ----
@@ -677,11 +685,11 @@ static func equip(b: Dictionary, hero: String, uid: String, data: Dictionary) ->
     _take_out(n, uid)
     for u in back:
         _take_out(n, u)
-        n.gear.bag.append(u)
-    if not n.gear.worn.has(hero):
-        n.gear.worn[hero] = {}
-    n.gear.worn[hero][slot] = uid
-    n.gear.items[uid].new = false
+        n.kit.bag.append(u)
+    if not n.kit.worn.has(hero):
+        n.kit.worn[hero] = {}
+    n.kit.worn[hero][slot] = uid
+    n.kit.items[uid].new = false
     return _res(true, n, "", [], {"from": from, "back": back})
 
 static func unequip(b: Dictionary, hero: String, slot: String, data: Dictionary) -> Dictionary:
@@ -692,7 +700,7 @@ static func unequip(b: Dictionary, hero: String, slot: String, data: Dictionary)
         return _res(false, b, "bag_full")
     var n: Dictionary = b.duplicate(true)
     _take_out(n, uid)
-    n.gear.bag.append(uid)
+    n.kit.bag.append(uid)
     return _res(true, n, "", [], {"back": [uid]})
 
 # A simple ranking for 一键换装: quality, then level, then the number of affixes.
@@ -733,8 +741,10 @@ static func auto_equip(b: Dictionary, hero: String, data: Dictionary) -> Diction
 
 # ---- market (plan A) ----
 
+# Open with the switch on once gear.json market.stage (1-2) is cleared.
 static func market_open(b: Dictionary, data: Dictionary) -> bool:
-    return Unlocks.is_open(b, "market", data)
+    var st := str(cfg(data).get("market", {}).get("stage", ""))
+    return on(data) and (st == "" or bool(b.get("stages", {}).get(st, {}).get("first", false)))
 
 # The shelf level: the highest stage cap among the stages cleared (1-5 cleared: 10).
 static func market_level(b: Dictionary, data: Dictionary) -> int:
@@ -750,7 +760,7 @@ static func market_level(b: Dictionary, data: Dictionary) -> int:
 # public odds hold). Random from profile_id and the shelf number.
 static func _new_shelf(n: Dictionary, data: Dictionary):
     var m: Dictionary = cfg(data).market
-    var mk: Dictionary = n.gear.market
+    var mk: Dictionary = n.kit.market
     mk.seq = int(mk.get("seq", 0)) + 1
     mk.level = market_level(n, data)
     var rng := RandomNumberGenerator.new()
@@ -808,7 +818,7 @@ static func refresh(b: Dictionary, req: String, data: Dictionary) -> Dictionary:
         return _reject(b, "coins", [price])
     var n: Dictionary = b.duplicate(true)
     n.wallet.coins = int(n.wallet.coins) - price
-    n.gear.market.free = false
+    n.kit.market.free = false
     _new_shelf(n, data)
     return _done(n, {"req": req, "op": "refresh", "coins": -price, "free": free})
 
@@ -830,11 +840,37 @@ static func buy(b: Dictionary, req: String, i: int, data: Dictionary) -> Diction
         return _reject(b, "coins", [price])
     var n: Dictionary = b.duplicate(true)
     n.wallet.coins = int(n.wallet.coins) - price
-    var got := give(n, n.gear.market.shelf[i].item, data, false)
-    n.gear.market.shelf[i].sold = true
+    var got := give(n, n.kit.market.shelf[i].item, data, false)
+    n.kit.market.shelf[i].sold = true
     return _done(n, {"req": req, "op": "buy", "coins": -price, "index": i, "item": got})
 
-# ---- schema 11 -> 12 (KES-C-99) ----
+# ---- the old gear into coins (KES-C-99, with the switch on) ----
+
+const CONVERT_REQ := "convert-gear"
+
+# True when the body still has old gear or scrap to turn into coins and has not been converted.
+static func needs_convert(b: Dictionary, data: Dictionary) -> bool:
+    if not on(data) or not find_op(b, CONVERT_REQ).is_empty():
+        return false
+    var v := old_value(b, data)
+    return int(v.copies) > 0 or int(v.scrap) > 0
+
+# The old gear (every copy of gear.stock, worn or not) and the scrap become coins (old_value) in a
+# copy of b: gear {stock, worn} and scrap emptied, the kit kept, receipt convert-gear {coins,
+# scrap, copies} in ops. Once per profile (the receipt).
+static func convert(b: Dictionary, data: Dictionary) -> Dictionary:
+    var n: Dictionary = b.duplicate(true)
+    var v := old_value(b, data)
+    n.wallet.coins = int(n.wallet.get("coins", 0)) + int(v.coins)
+    if n.wallet.has("scrap"):
+        n.wallet.scrap = 0
+    n.gear = {"stock": {}, "worn": {}}
+    if not (n.get("kit") is Dictionary):
+        n.kit = fresh_gear()
+    if not (n.get("ops") is Array):
+        n.ops = []
+    n.ops.append({"req": CONVERT_REQ, "op": "convert", "coins": int(v.coins), "scrap": int(v.scrap), "copies": int(v.copies)})
+    return n
 
 # The coins the old gear and scrap are worth (gear.json convert): scrap x convert.scrap, plus
 # every old copy (worn or not) by its old quality (white, green, blue, purple, gold).
@@ -884,44 +920,44 @@ static func _item_bad(it) -> String:
         return ".lock"
     return ""
 
-# Shape check of a schema 12 gear body; "" or the first bad field.
+# Shape check of the body's kit; "" or the first bad field.
 static func check(b: Dictionary) -> String:
-    var gr = b.get("gear")
+    var gr = b.get("kit")
     if not (gr is Dictionary) or not (gr.get("items") is Dictionary):
-        return "gear"
+        return "kit"
     for k in ["bag", "stash"]:
         if not (gr.get(k) is Array) or not gr[k].all(func(u): return u is String):
-            return "gear." + k
+            return "kit." + k
     if not (gr.get("worn") is Dictionary) or not _count(gr.get("next")) or not (gr.get("pity") is Dictionary):
-        return "gear.worn"
+        return "kit.worn"
     var seen_u := {}
     for u in gr.bag + gr.stash:
         if seen_u.has(u) or not gr.items.has(u):
-            return "gear.bag." + str(u)
+            return "kit.bag." + str(u)
         seen_u[u] = true
     for h in gr.worn:
         if not (gr.worn[h] is Dictionary):
-            return "gear.worn." + str(h)
+            return "kit.worn." + str(h)
         for s in gr.worn[h]:
             var u = gr.worn[h][s]
             if not (u is String) or seen_u.has(u) or not gr.items.has(u) or str(gr.items[u].get("slot", "")) != str(s):
-                return "gear.worn.%s.%s" % [h, s]
+                return "kit.worn.%s.%s" % [h, s]
             seen_u[u] = true
     for u in gr.items:
         if not seen_u.has(u):
-            return "gear.items." + str(u)
+            return "kit.items." + str(u)
         var bad := _item_bad(gr.items[u])
         if bad != "":
-            return "gear.items.%s%s" % [u, bad]
+            return "kit.items.%s%s" % [u, bad]
     for s in gr.pity:
         if not _count(gr.pity[s]):
-            return "gear.pity"
+            return "kit.pity"
     var mk = gr.get("market")
     if not (mk is Dictionary) or not _count(mk.get("level")) or not _count(mk.get("seq")) or not (mk.get("free") is bool) \
             or not (mk.get("shelf") is Array):
-        return "gear.market"
+        return "kit.market"
     for e in mk.shelf:
         if not (e is Dictionary) or _item_bad(e.get("item")) != "" or not (e.get("item") is Dictionary) or not _count(e.get("price")) \
                 or not (e.get("sold") is bool):
-            return "gear.market.shelf"
+            return "kit.market.shelf"
     return ""

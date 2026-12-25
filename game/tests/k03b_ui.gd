@@ -571,10 +571,11 @@ func test_home():
     check(lead.hero == f.roster.team.lead and lead.name == f.hero_names[lead.hero] and lead.tier != "" and lead.skill != "" and not lead.lead,
         "first slot with name, tier and skills")
     check(m.team.all(func(h): return h.hero == "" or f.hero_names.has(h.hero)), "aids from the saved team")
-    # KES-C-99: the eight gear slots are on the hero page; the card shows none until KES-C-100.
-    check(lead.slots.is_empty(), "no gear slots on the home card")
-    check(lead.level == 1 and not m.level_on and m.coins == f.coins() and m.tickets == f.tickets() and not m.has("scrap"),
-        "Bruno's own level 1 (no expedition level), coins and tickets (no scrap)")
+    # KES-C-60 / 79: each fielded hero's own three slots on its card, empty on a new profile.
+    check(lead.slots.map(func(x): return x.slot) == f.data.progression.slots and lead.slots.all(func(x): return x.gear == ""),
+        "each hero's three gear slots, empty on a new profile")
+    check(lead.level == 1 and not m.level_on and m.coins == f.coins() and m.tickets == f.tickets() and m.scrap == f.scrap(),
+        "Bruno's own level 1 (no expedition level), coins, tickets and scrap")
     check(m.go == "pine_01" and m.go_label.begins_with("1-1"), "出战 offers 1-1 on a new profile")
     check(m.tabs.map(func(t): return t.key) == ["hero", "talent", "home", "tavern", "codex"]
         and m.tabs.map(func(t): return t.label) == ["英雄", "天赋", "据点", "酒馆", "图鉴"], "the five tabs, icon and name each")
@@ -596,8 +597,11 @@ func test_home():
     check(f.back() == "back" and f.overlay == "home", "device back from the tavern returns home")
     check(f.press(center(L.home_heroes.lead), 0) == "hero" and f.overlay == "hero" and f.hero_sel == f.roster.team.lead,
         "the lead's card opens its hero page")
-    # KES-C-99: no workshop any more; device back from the hero page goes home.
-    check(not L.has("hero_ws") and f.back() == "back" and f.overlay == "home", "device back: hero page, home")
+    # The workshop is the hero page's L2: back returns to the hero page, then home.
+    check(f.press(center(L.hero_ws), 0) == "workshop" and f.overlay == "workshop", "工坊 from the hero page")
+    check(f.press(center(L.page_back), 0) == "back" and f.overlay == "hero", "workshop 返回 returns to the hero page")
+    f.open_workshop()
+    check(f.back() == "back" and f.overlay == "hero" and f.back() == "back" and f.overlay == "home", "device back: workshop, hero page, home")
     # KES-C-101: no expedition level badge (each hero has its own level).
     check(f.press(center(L.home_level), 0) == "blocked" and f.overlay == "home", "no level popup")
     # 设置: the three switches, saved, and 关闭.

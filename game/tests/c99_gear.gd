@@ -1,5 +1,6 @@
 extends SceneTree
-# KES-C-99 0.5.0 gear, plan A (design KES-C-95 v2, Q-145) on the real content (data/gear.json):
+# KES-C-99 0.5.0 gear, plan A (design KES-C-95 v2, Q-145) on the real content (data/gear.json)
+# with the switch on (and its off state in test_switch):
 #   - the tables: eight slots, the types and their base formula (two-handed x1.8), the 28 affixes
 #     and the slots they may roll on (section 2's table), five qualities and their affix counts;
 #   - rolled items: slot, two-hand share, base value and affix ranges at the level, affix count by
@@ -15,8 +16,11 @@ extends SceneTree
 #     一键卖出 only the picked qualities (never green, orange or locked), sell prices;
 #   - market: price table (section 10), refresh price and the free refresh per victory, buy in one
 #     body, closed before 1-2, a weapon and a jewel on every shelf, the published odds;
-#   - the old forge, merge and dismantle are gone; a schema 11 save turns its old gear and scrap
-#     into coins (gear.json convert) and is written back at once;
+#   - the switch (gear.json enabled, PM C-99#6) ships off: off, the old three slots, forging,
+#     merging, dismantling, scrap, drops in battle and badges as before and the kit empty; on,
+#     forge / merge / dismantle refuse, no drops in battle, the chest, the kit hero page; a
+#     profile's old gear and scrap become coins once with the switch on (gear.json convert),
+#     written back at once; off they stay;
 #   - a flow that wins and is closed before the chest is opened finds the items in the bag (new),
 #     and a child process SIGKILLed while it keeps settling victories leaves whole states only.
 #   godot --headless --path game --script res://tests/c99_gear.gd
@@ -55,6 +59,7 @@ func _initialize():
 
 func run():
     data = Content.load_all()
+    data.gear.enabled = true     # the switch on (gear.json ships it off; test_switch checks both)
     cfg = data.gear
     wipe(ROOT)
     DirAccess.make_dir_recursive_absolute(ROOT)
@@ -74,9 +79,10 @@ func run():
     test_settle()
     test_bag()
     test_market()
-    test_old_gone()
+    test_switch()
     test_convert()
     test_flow_keeps_chest()
+    await test_view()
     test_kill()
     print("C99_GEAR failures=%d checks=%d" % [failures, checks])
     quit(1 if failures else 0)
@@ -151,7 +157,7 @@ func lo(c: Dictionary, hero: String, lvl: int, skills: Dictionary, slots: Array)
     return {"level": lvl, "stars": 1, "nodes": nodes, "slots": s}
 
 func bare(c: Dictionary, t: Dictionary, heroes := {}, gear := {}):
-    var s = BattleSim.new(c, "pine_01", {"team": t, "heroes": heroes, "seed": 7, "gear": gear})
+    var s = BattleSim.new(c, "pine_01", {"team": t, "heroes": heroes, "seed": 7, "kit": gear})
     for w in s.waves:
         w.spawned = true
         w.cleared = true
@@ -364,13 +370,13 @@ func test_wear():
     var r := Gear.equip(b, "bruno", wand, data)
     r = Gear.equip(r.body, "bruno", focus, data)
     b = r.body
-    check(Gear.worn_of(b, "bruno") == {"main": wand, "off": focus} and not b.gear.bag.has(wand), "one-handed + off hand: both worn")
+    check(Gear.worn_of(b, "bruno") == {"main": wand, "off": focus} and not b.kit.bag.has(wand), "one-handed + off hand: both worn")
     r = Gear.equip(b, "bruno", staff, data)
-    check(r.ok and Gear.worn_of(r.body, "bruno") == {"main": staff} and r.body.gear.bag.has(wand) and r.body.gear.bag.has(focus) and r.back.size() == 2,
+    check(r.ok and Gear.worn_of(r.body, "bruno") == {"main": staff} and r.body.kit.bag.has(wand) and r.body.kit.bag.has(focus) and r.back.size() == 2,
         "two-handed: the wand and the off hand go back to the bag")
     b = r.body
     r = Gear.equip(b, "bruno", focus, data)
-    check(r.ok and Gear.worn_of(r.body, "bruno") == {"off": focus} and r.body.gear.bag.has(staff), "an off hand under a two-hander puts the two-hander back")
+    check(r.ok and Gear.worn_of(r.body, "bruno") == {"off": focus} and r.body.kit.bag.has(staff), "an off hand under a two-hander puts the two-hander back")
     b = r.body
     r = Gear.equip(b, "penny", focus, data)
     check(r.ok and r.from == "bruno" and Gear.worn_of(r.body, "penny") == {"off": focus} and Gear.worn_of(r.body, "bruno").is_empty(),
@@ -383,10 +389,10 @@ func test_wear():
     var w1 := give(f, make("wand", 1))
     var s1 := give(f, make("shield", 1))
     f = Gear.equip(Gear.equip(f, "bruno", w1, data).body, "bruno", s1, data).body
-    while f.gear.bag.size() < Gear.bag_size(data):
+    while f.kit.bag.size() < Gear.bag_size(data):
         give(f, make("ring", 1))
     var st := give(f, make("staff", 1))
-    check(f.gear.stash.has(st), "the 41st item goes to the stash")
+    check(f.kit.stash.has(st), "the 41st item goes to the stash")
     var rr := Gear.equip(f, "bruno", st, data)
     check(not rr.ok and rr.code == "bag_full" and is_same(rr.body, f), "a two-hander from the stash with a full bag: refused, nothing changes")
     check(not Gear.unequip(f, "bruno", "main", data).ok, "unequip with a full bag: refused")
@@ -404,7 +410,7 @@ func test_wear():
     var e2 := give(u, legend("ember_heart"))
     u = Gear.equip(u, "bruno", e1, data).body
     var re := Gear.equip(u, "bruno", e2, data)
-    check(re.ok and Gear.worn_of(re.body, "bruno").neck == e2 and re.body.gear.bag.has(e1), "the same legend in its slot swaps (never two at once)")
+    check(re.ok and Gear.worn_of(re.body, "bruno").neck == e2 and re.body.kit.bag.has(e1), "the same legend in its slot swaps (never two at once)")
 
 # ---- stats and caps ----
 
@@ -461,9 +467,9 @@ func test_battle_stats():
     var t1 := int(Combat.incoming(c, hit, "physical", h1.combat, {"shields": false}).total)
     check(t1 < t0, "an enemy hit takes less through the armor: %d -> %d" % [t0, t1])
     var s2 = bare(c, team("bruno", "penny"), {}, {"penny": [plate]})
-    check(int(hero(s2, "bruno").max_hp) == int(h0.max_hp) and s2.gear.keys() == ["penny"], "gear only on its wearer")
+    check(int(hero(s2, "bruno").max_hp) == int(h0.max_hp) and s2.mods.kit.keys() == ["penny"], "gear only on its wearer")
     var s3 = bare(c, team("bruno"), {}, {"penny": [plate]})
-    check(s3.gear.is_empty(), "a hero not fielded brings nothing")
+    check(s3.mods.kit.is_empty(), "a hero not fielded brings nothing")
     var fast := make("ring", 10, 1, [["atk_speed", 0.08]], {"crit": 0.02})
     var s4 = bare(c, team("bruno"), {}, {"bruno": [fast]})
     check(s4.normal_cd(hero(s4, "bruno")) < s0.normal_cd(h0), "攻击速度 shortens the normal attack: %d < %d" % [s4.normal_cd(hero(s4, "bruno")), s0.normal_cd(h0)])
@@ -599,7 +605,7 @@ func test_dawn():
 func test_chests():
     var b := body()
     var r := Gear.book_chest(b, "r1", "pine_01", true, true, ["bruno"], data)
-    check(r.kind == "normal" and r.items.size() == 1 and b.gear.bag.size() == 1, "1-1 win: one item in the bag")
+    check(r.kind == "normal" and r.items.size() == 1 and b.kit.bag.size() == 1, "1-1 win: one item in the bag")
     check(int(r.items[0].level) >= 1 and int(r.items[0].level) <= 2, "1-1 cap 2: level 1~2")
     var r2 := Gear.book_chest(b, "r2", "pine_01", false, false, ["bruno"], data)
     check(r2.kind == "" and r2.items.is_empty(), "a defeat: no chest")
@@ -627,8 +633,8 @@ func test_chests():
     for i in range(80):
         qs.append(int(Gear.book_chest(p, "p%d" % i, "pine_05", true, false, ["bruno"], c2).items[0].q))
     check(qs[38] == 0 and qs[39] == 2 and qs[78] == 0 and qs[79] == 2 and qs.count(2) == 2, "pity: the 40th and 80th replay are yellow")
-    check(int(p.gear.pity.pine_05) == 0, "the counter starts over")
-    check(p.gear.pity.get("pine_03", 0) == 0, "pity per boss stage")
+    check(int(p.kit.pity.pine_05) == 0, "the counter starts over")
+    check(p.kit.pity.get("pine_03", 0) == 0, "pity per boss stage")
     # The same run_id rolls the same chest.
     var x := body()
     var y := body()
@@ -654,10 +660,10 @@ func test_chest_spread():
         var q := int(Gear.book_chest(b, "s%d" % i, "pine_05", true, false, ["bruno"], data).items[0].q)
         if q >= Gear.YELLOW:
             high += 1
-        if b.gear.bag.size() >= 40:
-            b.gear.bag.clear()
-            b.gear.stash.clear()
-            b.gear.items.clear()
+        if b.kit.bag.size() >= 40:
+            b.kit.bag.clear()
+            b.kit.stash.clear()
+            b.kit.items.clear()
     var rate := float(high) / runs
     var p := 0.03
     var expect := p / (1.0 - pow(1.0 - p, 40))
@@ -670,22 +676,22 @@ func test_settle():
     var run := {"stage": "pine_01", "outcome": "victory", "gold": 50, "xp": 80, "stars": {"clear": true}, "team": {"lead": "bruno", "aids": [null, null]}}
     var s := Profile.settle(b, "run-1", run, "", cfg_s, data)
     var n: Dictionary = s.body
-    check(s.receipt.chest == "normal" and s.receipt.drops.size() == 1 and n.gear.bag.size() == 1 and int(n.wallet.coins) == 50,
+    check(s.receipt.chest == "normal" and s.receipt.drops.size() == 1 and n.kit.bag.size() == 1 and int(n.wallet.coins) == 50,
         "settle: coins and the chest in one body")
     check(Profile.check(n) == "", "settled body checks: %s" % Profile.check(n))
     var again := Profile.settle(n, "run-1", run, "", cfg_s, data)
-    check(again.duplicate and again.body.gear.bag.size() == 1 and int(again.body.wallet.coins) == 50, "the same run again: nothing twice")
+    check(again.duplicate and again.body.kit.bag.size() == 1 and int(again.body.wallet.coins) == 50, "the same run again: nothing twice")
     var boss := {"stage": "pine_03", "outcome": "victory", "gold": 50, "xp": 0, "stars": {"clear": true}, "team": {"lead": "bruno", "aids": [null, null]}}
     var s2 := Profile.settle(n, "run-2", boss, "", cfg_s, data)
     check(s2.receipt.chest == "boss" and s2.receipt.drops.size() == 2 and int(s2.receipt.drops[0].q) >= 2, "1-3 first win: the boss chest")
     var s3 := Profile.settle(s2.body, "run-3", boss, "", cfg_s, data)
-    check(s3.receipt.chest == "replay" and s3.receipt.drops.size() == 1 and int(s3.body.gear.pity.get("pine_03", 0)) + (1 if int(s3.receipt.drops[0].q) >= 2 else 0) >= 1,
+    check(s3.receipt.chest == "replay" and s3.receipt.drops.size() == 1 and int(s3.body.kit.pity.get("pine_03", 0)) + (1 if int(s3.receipt.drops[0].q) >= 2 else 0) >= 1,
         "1-3 again: the replay chest, the pity counted")
     var lose := run.duplicate()
     lose.outcome = "defeat"
     var s4 := Profile.settle(s3.body, "run-4", lose, "", cfg_s, data)
     check(s4.receipt.chest == "" and s4.receipt.drops.is_empty(), "a defeat: no chest")
-    check(bool(s3.body.gear.market.free) and not bool(Profile.fresh(data, cfg_s, "q").gear.market.free), "a victory gives the free refresh back")
+    check(bool(s3.body.kit.market.free) and not bool(Profile.fresh(data, cfg_s, "q").kit.market.free), "a victory gives the free refresh back")
 
 # ---- bag ----
 
@@ -693,24 +699,24 @@ func test_bag():
     var b := body()
     for i in range(40):
         give(b, make("ring", 1, i % 2))
-    check(b.gear.bag.size() == 40 and b.gear.stash.is_empty(), "40 cells")
+    check(b.kit.bag.size() == 40 and b.kit.stash.is_empty(), "40 cells")
     var to_stash := 0
     for i in range(10):
         if Gear.give(b, make("boots", 1, 0), data).to == "stash":
             to_stash += 1
     check(to_stash == 10, "full bag: the next ten go to the stash")
-    check(b.gear.stash.size() == 10, "stash holds 10")
+    check(b.kit.stash.size() == 10, "stash holds 10")
     var coins := int(b.wallet.coins)
     var w := Gear.give(b, make("boots", 1, 0), data)
-    check(w.to == "sold" and int(b.wallet.coins) == coins + 28 and int(w.coins) == 28 and not b.gear.items.has(w.uid), "stash full: a white sold for 28 (1 级鞋子 140 / 5)")
+    check(w.to == "sold" and int(b.wallet.coins) == coins + 28 and int(w.coins) == 28 and not b.kit.items.has(w.uid), "stash full: a white sold for 28 (1 级鞋子 140 / 5)")
     var y := Gear.give(b, make("boots", 1, 2, [["hp", 3], ["armor", 1], ["cc_resist", 0.03]]), data)
-    check(y.to == "stash" and b.gear.stash.size() == 11, "a yellow stays in the stash over 10")
+    check(y.to == "stash" and b.kit.stash.size() == 11, "a yellow stays in the stash over 10")
     check(Profile.check(b) == "", "full bag body checks")
     # 收进背包.
-    var sold := Gear.sell(b, "req-s", b.gear.bag.slice(0, 5), data)
-    check(sold.ok and sold.body.gear.bag.size() == 35 and int(sold.receipt.coins) == 5 * 36, "sold 5 rings for 5 x 36 (1 级戒指 180 / 5)")
+    var sold := Gear.sell(b, "req-s", b.kit.bag.slice(0, 5), data)
+    check(sold.ok and sold.body.kit.bag.size() == 35 and int(sold.receipt.coins) == 5 * 36, "sold 5 rings for 5 x 36 (1 级戒指 180 / 5)")
     var t := Gear.take_stash(sold.body, data)
-    check(t.gear.bag.size() == 40 and t.gear.stash.size() == 6, "收进背包: five into the free cells, oldest first")
+    check(t.kit.bag.size() == 40 and t.kit.stash.size() == 6, "收进背包: five into the free cells, oldest first")
     check(Gear.sell(sold.body, "req-s", [], data).duplicate, "a request ID again: the stored receipt")
     # 一键卖出 only the picked qualities; never green, orange or locked.
     var q := body()
@@ -724,7 +730,7 @@ func test_bag():
     check(Gear.quick_list(q, [0, 1], data) == [wh, bl], "默认白蓝: the unlocked white and blue")
     check(Gear.quick_list(q, [0, 1, 2, 3, 4], data) == [wh, bl, ye], "green and orange never in 一键卖出")
     var qs := Gear.quick_sell(q, "req-q", [0, 1], data)
-    check(qs.ok and int(qs.receipt.coins) == 2 * 60 and qs.body.gear.items.has(ye) and qs.body.gear.items.has(gr) and qs.body.gear.items.has(orng) and qs.body.gear.items.has(lk),
+    check(qs.ok and int(qs.receipt.coins) == 2 * 60 and qs.body.kit.items.has(ye) and qs.body.kit.items.has(gr) and qs.body.kit.items.has(orng) and qs.body.kit.items.has(lk),
         "一键卖出 white + blue: 2 x 60 (5 级头 300 / 5); yellow, green, orange, locked kept")
     check(not Gear.sell(q, "req-l", [lk], data).ok and Gear.sell(q, "req-l", [lk], data).code == "locked", "a locked item does not sell")
     var worn: Dictionary = Gear.equip(q, "bruno", gr, data).body
@@ -756,19 +762,19 @@ func test_market():
     check(is_same(Gear.ensure_shelf(n, data), n), "the shelf stays until a refresh")
     var pr := int(shelf[0].price)
     var r := Gear.buy(n, "buy-1", 0, data)
-    check(r.ok and int(r.body.wallet.coins) == 2000 - pr and r.body.gear.bag.size() == 1 and r.body.gear.market.shelf[0].sold, "buy: coins and the item in one body")
+    check(r.ok and int(r.body.wallet.coins) == 2000 - pr and r.body.kit.bag.size() == 1 and r.body.kit.market.shelf[0].sold, "buy: coins and the item in one body")
     check(int(r.receipt.item.q) >= Gear.BLUE, "never white from the market")
     check(Gear.buy(r.body, "buy-1", 0, data).duplicate and Gear.buy(r.body, "buy-2", 0, data).code == "sold", "the same request: once; the bought one: sold")
     var poor := n.duplicate(true)
     poor.wallet.coins = 10
     check(Gear.buy(poor, "buy-3", 1, data).code == "coins" and Gear.refresh(poor, "rf-0", data).code == "coins", "short of coins: nothing")
     var rf := Gear.refresh(r.body, "rf-1", data)
-    check(rf.ok and int(rf.receipt.coins) == -18 and int(rf.body.gear.market.seq) == int(r.body.gear.market.seq) + 1 and not rf.body.gear.market.shelf[0].sold,
+    check(rf.ok and int(rf.receipt.coins) == -18 and int(rf.body.kit.market.seq) == int(r.body.kit.market.seq) + 1 and not rf.body.kit.market.shelf[0].sold,
         "refresh at 4: 18 coins, a new shelf")
     var fr: Dictionary = rf.body.duplicate(true)
-    fr.gear.market.free = true
+    fr.kit.market.free = true
     var rf2 := Gear.refresh(fr, "rf-2", data)
-    check(rf2.ok and int(rf2.receipt.coins) == 0 and not rf2.body.gear.market.free and int(Gear.refresh(rf2.body, "rf-3", data).receipt.coins) == -18,
+    check(rf2.ok and int(rf2.receipt.coins) == 0 and not rf2.body.kit.market.free and int(Gear.refresh(rf2.body, "rf-3", data).receipt.coins) == -18,
         "the free refresh once, then paid again")
     # Odds over many shelves: no white; blue 72, yellow 24, green 2.5, orange 1.5.
     var q := [0, 0, 0, 0, 0]
@@ -779,7 +785,7 @@ func test_market():
     for i in range(shelves):
         m = Gear.refresh(m, "o%d" % i, data).body
         var has_w := false
-        for e in m.gear.market.shelf:
+        for e in m.kit.market.shelf:
             q[int(e.item.q)] += 1
             has_w = has_w or e.item.slot == "main"
         if has_w:
@@ -788,32 +794,56 @@ func test_market():
     check(q[0] == 0 and absf(q[1] / tot - 0.72) < 0.015 and absf(q[2] / tot - 0.24) < 0.015 and absf(q[3] / tot - 0.025) < 0.006 and absf(q[4] / tot - 0.015) < 0.005,
         "market odds as published: %s" % [q])
     check(weapons == shelves, "every shelf has a weapon")
-    check(int(m.gear.market.level) == 10, "1-5 cleared: shelf level 10")
+    check(int(m.kit.market.level) == 10, "1-5 cleared: shelf level 10")
 
 # ---- the old forge and the conversion ----
 
-func test_old_gone():
-    var p = Progression.new()
-    for f in ["craft", "merge", "dismantle", "book_drops", "battle_mods", "craft_block", "salvage_value"]:
-        check(not p.has_method(f), "Progression.%s is gone" % f)
-    for k in ["gear", "craft_cost", "salvage", "merge_count", "merge_scrap", "gear_fx", "qualities", "gear_drop_per_wave"]:
-        check(not data.progression.has(k), "progression.json %s is gone" % k)
-    check(data.battle.stages.all(func(s): return str(s.get("reward", "")) == ""), "no first clear badges")
-    check(not data.unlocks.features.any(func(f): return f.id == "workshop") and data.unlocks.features.any(func(f): return f.id == "market" and f.stage == "pine_02"),
-        "工坊 gone, 市场 opens with 1-2")
-    var f = BattleFlow.new(data, {}, SETTINGS, "")
-    for fn in ["open_workshop", "ws_merge", "ws_dismantle", "grow_craft", "workshop_model"]:
-        check(not f.has_method(fn), "BattleFlow.%s is gone" % fn)
-    check(not Profile.fresh(data, SaveStore.load_config(), "p").wallet.has("scrap"), "a new profile has no scrap")
-    var s = BattleSim.new(data, "pine_01", {"seed": 3})
-    s.tick_count = 1200
-    s._finish("victory", "clear")
-    check(s.result().drops.is_empty(), "no drops in battle (the chest comes with the settlement)")
-    f.quit()
+# The switch (gear.json enabled, PM C-99#6): shipped off; off, the old three slots, forging,
+# merging, dismantling, scrap, drops in battle and badges as before and nothing of the kit; on,
+# those refuse, no drops in battle, the chest instead.
+func test_switch():
+    var off: Dictionary = Content.load_all()
+    check(not Gear.on(off) and Gear.on(data), "gear.json ships the switch off")
+    var cfg_s := SaveStore.load_config()
+    var run := {"stage": "pine_01", "outcome": "victory", "gold": 50, "xp": 80, "stars": {"clear": true}, "drops": ["edge"],
+        "team": {"lead": "bruno", "aids": [null, null]}}
+    var so := Profile.settle(Profile.fresh(off, cfg_s, "p-off"), "r1", run, "twin", cfg_s, off)
+    check(so.body.kit.items.is_empty() and Progression.owns(so.body, "twin") and Progression.owns(so.body, "edge") and not so.receipt.has("chest"),
+        "off: the badge and the battle's drop as before, no chest")
+    var sn := Profile.settle(Profile.fresh(data, cfg_s, "p-on"), "r1", run, "twin", cfg_s, data)
+    check(sn.body.kit.items.size() == 1 and not Progression.owns(sn.body, "twin") and not Progression.owns(sn.body, "edge") and sn.receipt.chest == "normal",
+        "on: the chest's item, no badge and no old drop")
+    var rich := Profile.fresh(off, cfg_s, "p")
+    rich.stages["pine_01"] = {"stars": {"clear": true, "hp": false, "time": false}, "first": true}
+    rich.wallet.scrap = 100
+    rich.gear.stock = {"edge": [4, 0, 0, 0, 0]}
+    check(Progression.craft(rich, "c1", "plate", off).ok and Progression.merge(rich, "m1", "edge", 0, off).ok and Progression.dismantle(rich, "d1", "edge", 0, off).ok,
+        "off: forge, merge and dismantle work")
+    for r in [Progression.craft(rich, "c2", "plate", data), Progression.merge(rich, "m2", "edge", 0, data), Progression.dismantle(rich, "d2", "edge", 0, data)]:
+        check(not r.ok and r.code == "off" and is_same(r.body, rich), "on: refused (%s)" % r.code)
+    check(Progression.craft_block(rich, data, "plate").code == "off" and Progression.loadout(rich, data).has("kit") and not Progression.loadout(rich, off).has("kit"),
+        "on: nothing to forge; the loadout carries the kit")
+    for c in [off, data]:
+        var s = BattleSim.new(c, "pine_01", {"seed": 3})
+        s.tick_count = 1200
+        s._finish("victory", "clear")
+        check(s.result().drops.is_empty() == Gear.on(c), "%s: drops in battle %s" % ["on" if Gear.on(c) else "off", s.result().drops])
+    var fo = BattleFlow.new(off, {}, SETTINGS, "")
+    fo.quit()
+    fo.open_home()
+    fo.open_hero("bruno")
+    check(not fo.hero_model().has("kit") and fo.open_workshop() == "workshop", "off: the old hero page and the workshop")
+    var fn = BattleFlow.new(data, {}, SETTINGS, "")
+    fn.quit()
+    fn.open_home()
+    fn.open_hero("bruno")
+    check(fn.hero_model().get("kit", false) and fn.open_workshop() == "locked" and not fn.home_model().chips.any(func(x): return x.icon == "icon_scrap"),
+        "on: the kit page, no workshop, no scrap chip")
+    fo.quit()
+    fn.quit()
 
-func v11(stock: Dictionary, scrap: int, coins: int) -> Dictionary:
-    var b := Profile.fresh(data, SaveStore.load_config(), "p-v11")
-    b.schema = 11
+func old_body(c: Dictionary, stock: Dictionary, scrap: int, coins: int) -> Dictionary:
+    var b := Profile.fresh(c, SaveStore.load_config(), "p-old")
     b.wallet = {"coins": coins, "scrap": scrap, "blue": 3}
     b.gear = {"stock": stock, "worn": {"bruno": {"weapon": {"id": "edge", "q": 1}}}}
     b.stages = {"pine_01": {"stars": {"clear": true, "hp": false, "time": false}, "first": true}}
@@ -821,32 +851,38 @@ func v11(stock: Dictionary, scrap: int, coins: int) -> Dictionary:
 
 func test_convert():
     var cv: Dictionary = cfg.convert
-    var old := v11({"edge": [2, 1, 0, 0, 0], "twin": [1], "plate": [0, 0, 0, 1, 1]}, 30, 100)
+    var off: Dictionary = Content.load_all()
+    var old := old_body(off, {"edge": [2, 1, 0, 0, 0], "twin": [1], "plate": [0, 0, 0, 1, 1]}, 30, 100)
     var want := 100 + 30 * int(cv.scrap) + 3 * int(cv.copy[0]) + 1 * int(cv.copy[1]) + int(cv.copy[3]) + int(cv.copy[4])
+    var mo := Profile.migrate(old, off, "x")
+    check(mo.ok and not mo.converted and mo.body.gear == old.gear and int(mo.body.wallet.coins) == 100, "off: the old gear and scrap stay")
+    var nk := old.duplicate(true)
+    nk.erase("kit")
+    check(Profile.migrate(nk, off, "x").body.kit == Gear.fresh_gear(), "a file without a kit gets an empty one")
     var m := Profile.migrate(old, data, "x")
-    check(m.ok and m.from == 11 and Profile.check(m.body) == "", "schema 11: converted (%s)" % Profile.check(m.body))
-    check(int(m.body.wallet.coins) == want and not m.body.wallet.has("scrap") and int(m.body.wallet.blue) == 3, "coins %d = 100 + scrap x%d + each copy by quality" % [want, int(cv.scrap)])
-    check(m.body.gear.items.is_empty() and m.body.gear.worn.is_empty() and m.body.stages.has("pine_01"), "old gear gone, the rest kept")
-    var op := Gear.find_op(m.body, "convert-v12")
-    check(int(op.get("coins", 0)) == want - 100 and int(op.get("scrap", 0)) == 30 and int(op.get("copies", 0)) == 6, "receipt convert-v12: %s" % [op])
-    for v in range(1, 11):
-        check(Profile.migrate({"schema": v, "profile_id": "p"}, data, "p").code == "old", "%d: still old, not converted" % v)
+    check(m.ok and m.converted and Profile.check(m.body) == "", "on: converted (%s)" % Profile.check(m.body))
+    check(int(m.body.wallet.coins) == want and int(m.body.wallet.scrap) == 0 and int(m.body.wallet.blue) == 3, "coins %d = 100 + scrap x%d + each copy by quality" % [want, int(cv.scrap)])
+    check(m.body.gear.stock.is_empty() and m.body.gear.worn.is_empty() and m.body.stages.has("pine_01"), "old gear gone, the rest kept")
+    var op := Gear.find_op(m.body, "convert-gear")
+    check(int(op.get("coins", 0)) == want - 100 and int(op.get("scrap", 0)) == 30 and int(op.get("copies", 0)) == 6, "receipt convert-gear: %s" % [op])
+    check(not Profile.migrate(m.body, data, "x").converted, "once: not again")
+    check(not Profile.migrate(Profile.fresh(data, SaveStore.load_config(), "n"), data, "x").converted, "a new profile has nothing to convert")
     # Through the save file: converted and written back at once, once.
-    var dir := fresh_dir("v11")
+    var dir := fresh_dir("convert")
     var w := FileAccess.open(dir.path_join("profile.sav"), FileAccess.WRITE)
     w.store_string(SaveStore.new("").encode(old))
     w.close()
     var st = SaveStore.new(dir)
     var o: Dictionary = st.open_profile(data, func(): return "new")
-    check(o.migrated_from == 11 and int(o.body.schema) == 12 and int(o.body.wallet.coins) == want, "opened: converted (%s)" % [st.notes])
+    check(int(o.body.wallet.coins) == want and int(o.body.rev) == int(old.rev) + 1, "opened with the switch on: converted and written (%s)" % [st.notes])
     var o2: Dictionary = SaveStore.new(dir).open_profile(data, func(): return "new")
-    check(o2.migrated_from == 0 and int(o2.body.wallet.coins) == want and int(o2.body.rev) == int(old.rev) + 1, "written back once: opened again, the same coins")
+    check(int(o2.body.wallet.coins) == want and int(o2.body.rev) == int(o.body.rev), "opened again: the same coins, no second write")
 
 # ---- the chest survives leaving the result and a kill ----
 
 func test_flow_keeps_chest():
     var dir := fresh_dir("flow")
-    var f = BattleFlow.new({}, {}, SETTINGS, dir)
+    var f = BattleFlow.new(data, {}, SETTINGS, dir)
     f.quit()
     f.open_home()
     f.new_run("pine_01")
@@ -857,20 +893,66 @@ func test_flow_keeps_chest():
     check(got.size() == 1 and f.result_model().cells.any(func(c): return c.gear), "the result shows the chest's item")
     var uid := str(got[0].uid)
     # Closed on the result page, the chest never opened: the next start has the item, new.
-    var g = BattleFlow.new({}, {}, SETTINGS, dir)
-    check(g.profile.gear.bag.has(uid) and bool(Gear.item(g.profile, uid).new), "after a restart the item is in the bag, marked 新")
+    var g = BattleFlow.new(data, {}, SETTINGS, dir)
+    check(g.profile.kit.bag.has(uid) and bool(Gear.item(g.profile, uid).new), "after a restart the item is in the bag, marked 新")
     check(g.profile.ledger.filter(func(e): return e.run == f.run_id).size() == 1, "booked once: %s" % [g.profile.ledger.map(func(e): return e.run)])
     var again := Profile.settle(g.profile, f.run_id, f.sim.result(), "", g.store.cfg, g.data)
-    check(again.duplicate and again.body.gear.bag.size() == 1, "settling the same run again: nothing twice")
+    check(again.duplicate and again.body.kit.bag.size() == 1, "settling the same run again: nothing twice")
     g.open_home()
     g.open_hero("bruno")
-    check(g.hero_model().cards.size() == 1 and g.hero_pick(uid) == "focus" and not bool(Gear.item(g.profile, uid).new), "the hero page lists it; seen: not new")
-    check(g.hero_act() == "equip" and Gear.wearer(g.profile, uid) == "bruno", "穿上 from the hero page")
-    var h = BattleFlow.new({}, {}, SETTINGS, dir)
+    check(g.hero_model().cards.size() == 1 and g.kit_pick(uid) == "focus" and not bool(Gear.item(g.profile, uid).new), "the hero page lists it; seen: not new")
+    check(g.press(g.layout("hero_act").get_center(), 0) == "equip" and Gear.wearer(g.profile, uid) == "bruno", "穿上 from the hero page")
+    var h = BattleFlow.new(data, {}, SETTINGS, dir)
     check(Gear.wearer(h.profile, uid) == "bruno", "worn after a restart")
     f.quit()
     g.quit()
     h.quit()
+
+# The kit hero page and a result with the chest drawn (switch on), through the layout probe:
+# every text and icon inside its frame.
+func test_view():
+    var view = load("res://scenes/battle.tscn").instantiate()
+    view.manual = true
+    view.save_dir = ""
+    view.settings_path = SETTINGS
+    root.add_child(view)
+    var f = view.flow
+    f.data.gear.enabled = true
+    view.ui_probe = true
+    f.quit()
+    f.new_run("pine_03")
+    f.sim.tick_count = 1200
+    f.sim._finish("victory", "clear")
+    f.step()
+    view.tick(1.0 / 60)
+    await process_frame
+    check(view.layer_log.size() == view.LAYERS.size() and f.result_model().cells.filter(func(c): return c.get("kit", false)).size() == 2,
+        "the result with the boss chest's two items drawn")
+    var rng := rng_of(4)
+    for i in range(12):
+        Gear.give(f.profile, Gear.roll_item(rng, f.data, {"level": 20, "q": i % 5, "slot": cfg.slots[i % 8]}), f.data)
+    f.profile = Gear.auto_equip(f.profile, "bruno", f.data).body
+    f.open_home()
+    f.open_hero("bruno")
+    f.kit_pick(str(f.kit_bag()[0]))
+    view.queue_redraw()
+    await process_frame
+    await process_frame
+    check(view.layer_log.size() == view.LAYERS.size() and f.overlay == "hero" and f.hero_model().get("kit", false), "the kit hero page drawn")
+    var boxes: Array = view.ui_boxes.slice(view.ui_overlay_from)
+    var frames: Array = boxes.filter(func(x): return x.kind == "frame")
+    var bad := []
+    for it in boxes.filter(func(x): return x.kind != "frame"):
+        var best = null
+        for fr in frames:
+            if fr.rect.has_point(it.rect.get_center()) and (best == null or fr.rect.get_area() < best.rect.get_area()):
+                best = fr
+        var inner: Rect2 = best.inner if best != null else Rect2(0, 0, 720, 1280)
+        if not inner.grow(0.5).encloses(it.rect):
+            bad.append(str(it.get("s", it.get("name", ""))))
+    check(boxes.size() > 20 and bad.is_empty(), "kit hero page: everything inside its frame %s" % [bad])
+    root.remove_child(view)
+    view.free()
 
 # A child Godot keeps settling 1-1 victories in fresh sub-folders and is SIGKILLed at a random
 # moment, five times. Every folder must open as no profile, the opened one (rev 1) or the settled
@@ -904,13 +986,13 @@ func test_kill():
             var state := "none"
             if int(b.rev) == 2:
                 state = "settled"
-                check(b.ledger.size() == 1 and b.gear.bag.size() == 1 and int(b.wallet.coins) == 50 and b.ledger[0].drops[0].uid == b.gear.bag[0],
+                check(b.ledger.size() == 1 and b.kit.bag.size() == 1 and int(b.wallet.coins) == 50 and b.ledger[0].drops[0].uid == b.kit.bag[0],
                     "kill %d/%s: coins, ledger and the item together" % [i, d])
                 var again := Profile.settle(b, str(b.ledger[0].run), {"stage": "pine_01", "outcome": "victory", "gold": 50}, "", SaveStore.load_config(), data)
-                check(again.duplicate and again.body.gear.bag.size() == 1, "kill %d/%s: the run again books nothing" % [i, d])
+                check(again.duplicate and again.body.kit.bag.size() == 1, "kill %d/%s: the run again books nothing" % [i, d])
             elif int(b.rev) == 1:
                 state = "opened"
-                check(b.ledger.is_empty() and b.gear.bag.is_empty() and int(b.wallet.coins) == 0, "kill %d/%s: nothing booked" % [i, d])
+                check(b.ledger.is_empty() and b.kit.bag.is_empty() and int(b.wallet.coins) == 0, "kill %d/%s: nothing booked" % [i, d])
             else:
                 check(int(b.rev) == 0, "kill %d/%s: nothing committed yet" % [i, d])
             seen[state] += 1

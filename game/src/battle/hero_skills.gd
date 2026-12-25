@@ -23,7 +23,7 @@ extends RefCounted
 # the target is gone), ground (meteor: an ally-coloured hint for windup, then the circle) heal and
 # ring (heal over channel seconds in channel_tick parts).
 #
-# KES-C-99 gear (BattleSim.gear_of: Gear.hero_bonus): its stats join the hero's stats before the
+# KES-C-99 new gear (switch on; BattleSim.gear_of: Gear.hero_bonus): its stats join the hero's stats before the
 # caster is made; a skill cast adds the gear's tag bonus to its dmg_bonus (范围 / 单体 by shape,
 # 冰系 of the frost set; 持续伤害 on burn, poison and the healing ring); the set and legend rules
 # (h.gear_rules): frost_crit (冰冷 targets +crit for frost skills), pine_guard (shield under
@@ -67,10 +67,18 @@ static func setup(s, h: Dictionary):
     var lo := loadout(s, id)
     var c := Heroes.cls(s.data, id)
     var st := Heroes.stats(s.data, id, lo)
+    # KES-C-60 gear on the wearer: 发条 its skill cooldowns (cd_mult), 双翼 its skills' reach (range_add).
+    st.cd_mult = float(st.cd_mult) * float(s.hmod(id, "cd_mult", 1.0))
     var gb: Dictionary = s.gear_of(id)
-    Gear.apply_stats(st, gb)       # KES-C-99: the worn gear's stats on the KES-C-93 stats
+    Gear.apply_stats(st, gb)       # KES-C-99: the new gear's stats on the KES-C-93 stats (none with the switch off)
     var cast := Combat.caster(s.data, st, [], str(c.get("role", "caster")), "hero", s.hz)
     cast.slots = Heroes.slot_rows(s.data, id, lo)
+    var wide := 1.0 + float(s.hmod(id, "range_add", 0.0))
+    if wide != 1.0:
+        for row in cast.slots:
+            for k in ["range", "radius"]:
+                if row.has(k):
+                    row[k] = float(row[k]) * wide
     cast["side"] = "hero"
     cast["cd_scale"] = 1.0
     var rng := RandomNumberGenerator.new()
@@ -87,12 +95,12 @@ static func max_hp(s, id: String) -> int:
     var lo := loadout(s, id)
     var st := Heroes.stats(s.data, id, lo)
     Gear.apply_stats(st, s.gear_of(id))
-    return Heroes.max_hp(st)
+    return Heroes.max_hp(st, float(s.hmod(id, "hp_pct", 0.0)))
 
 static func rule(h: Dictionary, key: String) -> Dictionary:
     return h.get("rules", {}).get(key, {})
 
-# KES-C-99: a set or legend rule of h's gear ({} when it has none).
+# KES-C-99: a set or legend rule of h's new gear ({} when it has none).
 static func grule(h: Dictionary, key: String) -> Dictionary:
     return h.get("gear_rules", {}).get(key, {})
 

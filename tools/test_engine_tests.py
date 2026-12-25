@@ -38,12 +38,9 @@ OLD_CHECK_PY=[('smoke','SQUAD_LAB'),('input_smoke','INPUT_LAB'),('k02_follow','K
 OLD_WORKFLOW=['smoke','input_smoke','k02_follow','k02_replay','k03_battle','k03_runs','k03b_ui','k03b_autoplay','k05_battle','k05_runs','k03d_av',
     'k05b_battle','k05b_runs','k08_sprites','k06a_save','k07_tavern','k07b_recruit','k06b_growth','talent_tree','c30_field','c31_boss','c32_upgrades',
     'c32_perf','c39_balance','c45_pace','c47_slots','c59_heroes','c60_gear','c61_stars','c62_hero_page','c70_transition','c52_ui','c57_text_fit']
-# Tests of the old lists that were retired with the feature they tested (and why).
-RETIRED={'k06c_merge':'KES-C-99: merging, dismantling and the workshop are gone (gear is chests, bag and market: c99_gear)'}
 # Scripts that are not tests (evidence tools, writers, harnesses, report tools) or are run separately.
-# KES-C-99: k06b_writer (forging) and k06c_writer (merging) went with the old gear; c99_writer is the chest kill test's.
 NOT_TESTS={'asset_pack_smoke','export_pack_probe','tour_record','c50_feel','c57_device','c60_runs','font_sheet',
-    'k06a_writer','c99_writer','talent_writer','k08_sheet',
+    'k06a_writer','k06b_writer','k06c_writer','talent_writer','k08_sheet',
     'c37_shots','c45_shots','c47_shots','c48_shots','c51_shots','c52_shots','c57_shots','c59_shots','c60_shots','c61_shots','c62_shots','c65_shots','c70_shots'}
 
 def git(cwd,*args,check=True,show=True):
@@ -81,9 +78,6 @@ class RealTree(unittest.TestCase):
     def test_old_lists_kept(self):
         found=dict(engine_tests.tests())
         for stem,token in OLD_CHECK_PY:
-            if stem in RETIRED:
-                self.assertNotIn(stem,found,stem+' is retired: '+RETIRED[stem])
-                continue
             self.assertEqual(found.get(stem),token,stem)
         self.assertLessEqual(set(OLD_WORKFLOW),set(found))
         new=sorted(set(found)-{s for s,_ in OLD_CHECK_PY})

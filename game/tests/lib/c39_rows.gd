@@ -7,7 +7,6 @@ extends RefCounted
 # Same seeds, delays, opts, printed C39_* lines and judgements as before the split. Each check
 # function prints its lines and returns [[ok, what], ...] for the calling test.
 const Progression = preload("res://src/meta/progression.gd")
-const Gear = preload("res://src/meta/gear.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
 const Play = preload("res://tests/lib/c39_play.gd")
 const SEEDS := [1, 2]
@@ -18,27 +17,14 @@ const PRESSED := 0.2                # KES-C-101: the fresh team takes at least t
 
 # ---- growth reference ----
 
-# 成长后 reference profile (docs/plans/C-39.md). KES-C-101: the team level and the KES-C-77
-# talents are gone; every fielded hero is at level 8 with the plain point path of
-# tests/lib/hero_path.gd (grown_opts gives level, Play builds them). KES-C-99: the old blue 锋刃,
-# 重甲 and 感应线圈 became three blue level-6 items on Bruno (1-3's cap is 6): a sword (攻击力),
-# a mail (生命) and a ring (攻击速度), mid-range rolls (docs/plans/C-99.md).
-static func item(t: String, level: int, q: int, base: Dictionary, affixes: Array, uid: String) -> Dictionary:
-    return {"uid": uid, "type": t, "slot": "", "level": level, "q": q, "lean": "phys", "base": base, "affixes": affixes, "fixed": [],
-        "name": t, "lock": false, "new": false}
-
+# 成长后 reference profile (docs/plans/C-39.md): blue 锋刃 and 重甲, 感应线圈 on Bruno (KES-C-60).
+# KES-C-101: the team level and the KES-C-77 talents are gone; every fielded hero is at level 8
+# with the plain point path of tests/lib/hero_path.gd (grown_opts gives level, Play builds them).
 static func grown_body() -> Dictionary:
-    var g := Gear.fresh_gear()
-    var its := [item("sword", 6, 1, {"atk": 11}, [["atk", 4]], "g1"), item("mail", 6, 1, {"armor": 11, "hp": 18}, [["hp", 12]], "g2"),
-        item("ring", 6, 1, {"crit": 0.02}, [["atk_speed", 0.05]], "g3")]
-    var slots := {"g1": "main", "g2": "chest", "g3": "ring"}
-    g.worn = {"bruno": {}}
-    for it in its:
-        it.slot = slots[it.uid]
-        g.items[it.uid] = it
-        g.worn.bruno[it.slot] = it.uid
-    g.next = 4
-    var b := {"level": 8, "wallet": {"coins": 0}, "gear": g, "heroes": {"owned": {}}}
+    var b := {"level": 8, "wallet": {"coins": 0, "scrap": 0},
+        "gear": {"stock": {"edge": [0, 0, 1, 0, 0], "plate": [0, 0, 1, 0, 0], "coil": [1, 0, 0, 0, 0]},
+            "worn": {"bruno": {"weapon": {"id": "edge", "q": 2}, "armor": {"id": "plate", "q": 2}, "badge": {"id": "coil", "q": 0}}}},
+        "heroes": {"owned": {}}}
     return b
 
 static func grown_opts(data: Dictionary) -> Dictionary:
@@ -122,28 +108,17 @@ static func builds(id: String) -> Array:
         [rate(table["none"]) <= rate(table["first"]), "%s: no upgrades never beats taking them" % id],
     ]
 
-# KES-C-99: the old three-slot sets became new items on Bruno at the stage's cap level (8 for 1-4,
-# 6 for 1-3): an attack set (yellow two-handed hammer and a crit ring), a guard set (mail, shield
-# and helm with 生命 / 护甲) and the legend 断崖 with a ring.
-static func gear_sets() -> Dictionary:
-    var atk := [item("hammer", 8, 2, {"atk": 24}, [["atk", 9], ["dmg", 0.08], ["aoe", 0.12]], "a1"),
-        item("ring", 8, 1, {"crit": 0.024}, [["crit", 0.03]], "a2")]
-    var guard := [item("mail", 8, 1, {"armor": 14, "hp": 23}, [["hp", 14]], "d1"), item("shield", 8, 1, {"armor": 14, "hp": 18}, [["armor", 6]], "d2"),
-        item("helm", 8, 1, {"armor": 9, "hp": 14}, [["hp", 14]], "d3")]
-    var cliff := [item("hammer", 8, 4, {"atk": 28}, [["atk", 10], ["crit", 0.03]], "c1"), item("ring", 8, 1, {"crit": 0.024}, [["atk_speed", 0.06]], "c2")]
-    cliff[0]["legend"] = "cliff"
-    cliff[0]["fixed"] = [["aoe", 0.08]]
-    var slots := {"hammer": "main", "ring": "ring", "mail": "chest", "shield": "off", "helm": "head"}
-    for set in [atk, guard, cliff]:
-        for it in set:
-            it.slot = slots[it.type]
-    return {"none": {}, "attack": {"gear": {"bruno": atk}}, "guard": {"gear": {"bruno": guard}}, "cliff": {"gear": {"bruno": cliff}}}
+const GEAR_SETS := {
+    "none": {},
+    "edge+plate": {"gear": ["edge", "plate"], "gear_q": {"edge": 2, "plate": 2}},
+    "spring+boots": {"gear": ["spring", "boots"], "gear_q": {"spring": 2, "boots": 2}},
+    "edge+boots+coil": {"gear": ["edge", "boots", "coil"], "gear_q": {"edge": 2, "boots": 2, "coil": 0}},
+}
 
 static func gear(id: String) -> Array:
     var table := {}
-    var sets := gear_sets()
-    for name in sets:
-        table[name] = runs(id, "active", sets[name], SEEDS, [9])
+    for name in GEAR_SETS:
+        table[name] = runs(id, "active", GEAR_SETS[name], SEEDS, [9])
         line("GEAR", id, name, table[name])
     var sp := spread(table)
     return [[sp.time >= 4.0 or sp.hp >= 0.15, "%s: gear changes time or HP (%.1f s, %.0f%%)" % [id, sp.time, sp.hp * 100]]]

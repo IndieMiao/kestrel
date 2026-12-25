@@ -242,7 +242,7 @@ func test_profile():
     for id in hp:
         want += int(hp[id])
     check(int(hp.bruno) == roundi(160 * 1.16 * 1.09), "Bruno level 5, 4 stars: %d" % int(hp.bruno))
-    var mods: Dictionary = BattleSim.battle_mods(data, lo2.gear, f.roster.team)
+    var mods: Dictionary = Progression.battle_mods(lo2.gear, f.roster.team, data)
     check(f.team_max_hp(mods) == want, "team 生命 counts stars and levels: %d (want %d)" % [f.team_max_hp(mods), want])
 
 func team_ids(f) -> Array:

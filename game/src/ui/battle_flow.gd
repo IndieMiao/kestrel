@@ -28,11 +28,14 @@ extends RefCounted
 # equip into the three slots, talent ranks and their reset. Every spend is one Progression
 # transaction with its own request ID, applied and saved in one commit; a rejection keeps
 # the profile and shows why. Changes apply from the next run.
-# KES-C-99 (0.5.0 gear, design KES-C-95 v2 plan A): no loot in battle, no forging, merging,
-# dismantling, scrap or 工坊 any more. A victory's chest is booked with the settlement
-# (Profile.settle -> Gear.book_chest), so the items are in the bag whether or not the result is
-# left at once; the result lists them. The hero page shows the eight slots (src/meta/gear.gd); the
-# market, 一键卖出 and the chest opening have their logic in Gear and their screens in KES-C-100.
+# KES-C-99 (PM C-99#6): the new gear (design KES-C-95 v2, plan A) sits behind gear.json enabled,
+# off by default; off, everything here is as before. On (kit_on()): no loot in battle, no badge,
+# no forging, merging, dismantling or 工坊; a victory's chest is booked with the settlement, the
+# result lists its items, the hero page shows the kit (kit_hero_model(), at the end of this file).
+# C-33: drops keep every copy (white), repeats included. "工坊" on the growth screen opens
+# the "workshop" overlay: a grid of the four normal templates by the five qualities; tap a
+# cell, then 合成 (three copies -> one a quality higher, scrap fee) or 拆解 (one copy ->
+# scrap). Same transaction and save rules as the growth screen.
 # KES-C-34: the grow overlay shows one card per talent wing; a card or "天赋树" opens the
 # "tree" overlay (KES-C-79: from the 天赋 tab; the grow overlay is gone).
 # KES-C-77 (plan A 三翼星盘, KES-C-73 design): the tree is the root 远征旗 and 24 nodes laid out
@@ -76,18 +79,20 @@ extends RefCounted
 # map, prepare and grow screens return to where they were opened from (KES-C-79: replaced by
 # one layer up, see below; the growth screen is gone).
 # KES-C-60 each hero's own gear: the "hero" overlay (hero_model()) is the hero page, opened
-# from a hero card on home or the 英雄 tab. Tabs pick one of the heroes the profile can field;
-# KES-C-99: its eight slots (tap: list that slot's items, show what it wears), eight bag cells
-# (best first; tap: the item's detail with 穿上, from the bag or taken off another hero; 卸下 for
-# what it wears) and 一键换装 (Gear.auto_equip). Changes are saved at once and apply from the next
-# run.
+# from a hero's gear on home or from a hero card on the growth screen. Tabs pick one of the
+# heroes the profile can field; its three slots (tap: take off), the seven templates (tap:
+# put on the best copy there is, a free one first, else taken off another hero; tap what it
+# wears: take it off) and 一键换装 (Progression.auto_equip: free copies and those of heroes
+# outside the team). Changes are saved at once and apply from the next run. Home shows each
+# fielded hero's three slots under its card; the growth screen's gear cards only forge (tap
+# once to read, again to forge another copy).
 # KES-C-79 UI framework (C-72 plan A, docs/05 "KES-C-79"): four layers. L0 "home" (据点):
 # resources, the chapter card (选关), the team (hero card: its hero page; 编队), 出战 and the
 # fixed tab bar 英雄 / 天赋 / 据点 / 酒馆 / 图鉴. L1 pages, each with the same header (返回, icon
 # and name, the resources the page spends): "map" (pick a stage, 出战), "hero" (stars, stats,
-# eight slots, the bag; the detail area's one action puts on or takes off; 一键换装; replaces
-# the growth screen), "tree" (KES-C-77's tree: a tap selects, the button
-# under the description lights; 重置 in the header asks first), "tavern", "codex" and "prepare". L2: the tavern's
+# three slots, the bag; the detail area's one action puts on, takes off or forges; 工坊 and
+# 一键换装; replaces the growth screen), "tree" (KES-C-77's tree: a tap selects, the button
+# under the description lights; 重置 in the header asks first), "tavern", "codex" and "prepare". L2: "workshop" (from the hero page) and the tavern's
 # records. L3 popups: "level" (expedition level up, from the level badge), "settings" and
 # the tree's reset confirm (tree_confirm, KES-C-77). 返回 and device back always go one layer up (L1 -> home, L2 -> its L1), never
 # by where a page was opened from. The result has one main button (下一关, else 重试), 重试 and
@@ -121,7 +126,7 @@ const Campaign = preload("res://src/meta/campaign.gd")
 const Profile = preload("res://src/meta/profile.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
 const Progression = preload("res://src/meta/progression.gd")
-const Gear = preload("res://src/meta/gear.gd")      # KES-C-99
+const Gear = preload("res://src/meta/gear.gd")      # KES-C-99 new gear (behind gear.json enabled)
 const TavernFlow = preload("res://src/meta/tavern_flow.gd")
 const Bestiary = preload("res://src/meta/bestiary.gd")
 const Unlocks = preload("res://src/meta/unlocks.gd")
@@ -164,6 +169,7 @@ var notice := ""                  # last rejection reason shown on the prepare s
 var campaign                      # session stars and unlocks (K05b)
 var grow_notice := ""             # last growth result or rejection reason (K06b)
 var grow_notice_ok := true
+var ws_sel := {}                  # C-33 workshop: selected {id, q} cell, {} for none
 var tree_focus := ""              # tree cell whose description the tree panel shows (KES-C-77: tap selects)
 var tree_confirm := false         # KES-C-77: the reset confirm box is open over the tree
 var last_op := {}                 # last Progression result, for tests
@@ -175,8 +181,8 @@ var trial := false                # this run is a tavern trial: nothing is booke
 var trial_team := {}
 var map_chapter := 0              # KES-C-74: index of the chapter the map shows
 var hero_sel := ""                # KES-C-60 hero page: the hero whose gear is shown
-var hero_focus := ""              # ... KES-C-99: the uid of the item the detail area shows
-var hero_slot_sel := ""           # ... KES-C-99: the slot the bag cells are filtered to ("" all)
+var hero_focus := ""              # ... the template whose effect the page describes (KES-C-99 kit: an item's uid)
+var hero_slot_sel := ""           # ... KES-C-99 kit: the slot the bag cells are filtered to ("" all)
 var map_sel := ""                 # KES-C-79 stage the map has picked for 出战
 var team_hint := -1               # KES-C-79 the slot a result opened (red dot on 编队 until the prepare screen opens), -1 none
 var beast_sel := ""               # KES-C-71 codex: the entry the detail panel shows
@@ -543,6 +549,8 @@ func press(p: Vector2, id: int) -> String:
                     overlay = "levelup" if sim.levelup_pending() else ""
                     return "pick:" + up_id
             return "blocked"
+        "workshop":
+            return _press_workshop(p)
         "tree":
             return _press_tree(p)
         "choice":
@@ -625,7 +633,7 @@ func focus_lost():
         pause()
 
 # Device back goes up one layer only; on a result it goes home (docs/05). KES-C-79: an L1
-# page goes home, a popup closes.
+# page goes home, the workshop to the hero page, a popup closes.
 func back() -> String:
     _intro_begin()
     if intro_id != "":
@@ -652,6 +660,8 @@ func back() -> String:
         "prepare", "map", "hero", "codex", "settings":
             overlay = "home"
             return "back"
+        "workshop":
+            return close_workshop()
         "tavern":
             if tavern.back() == "close":
                 overlay = "home"
@@ -1022,6 +1032,9 @@ func quit():
 func version_line() -> String:
     return text("map_version") % str(ProjectSettings.get_setting("application/config/version", ""))
 
+func scrap() -> int:
+    return int(profile.wallet.get("scrap", 0))
+
 func notice_text() -> String:
     return text("save_" + save_notice) if save_notice != "" else ""
 
@@ -1235,7 +1248,7 @@ func home_model() -> Dictionary:
             h.merge({"hero": id, "name": hero_names[id], "tier": str(heroes_info[id].tier),
                 "skill": "、".join(slot_names(str(id))), "level": hero_level(str(id)),
                 "loan": roster.status(id) not in ["owned", ""], "star": Progression.hero_star(profile, str(id), data),
-                "slots": []}, true)     # KES-C-99: the eight slots are on the hero page (KES-C-100 redraws home)
+                "slots": hero_slots(str(id)) if feature_open("hero") and not kit_on() else []}, true)     # KES-C-80: gear from 1-1 on (KES-C-99: the kit's slots are on the hero page)
         team.append(h)
     var go := home_stage()
     var tabs: Array = []
@@ -1247,8 +1260,10 @@ func home_model() -> Dictionary:
     var chips: Array = [{"icon": "icon_gold", "n": coins()}]
     if feature_open("tavern"):
         chips.append({"icon": "icon_ticket", "n": tickets()})
+    if feature_open("hero") and not kit_on():
+        chips.append({"icon": "icon_scrap", "n": scrap()})      # KES-C-99: no scrap with the new gear
     # KES-C-101: no expedition level badge any more (level_on false); each hero has its own level.
-    return {"coins": coins(), "tickets": tickets(), "chips": chips, "level_on": false,
+    return {"coins": coins(), "tickets": tickets(), "scrap": scrap(), "chips": chips, "level_on": false,
         "team_on": feature_open("team"), "stars_on": feature_open("stars"), "hero_star_on": feature_open("hero_star"),
         "team": team, "team_dot": bool(d.team),
         "chapter": home_chapter(go), "map": text("home_map"),
@@ -1355,7 +1370,7 @@ func intro_model() -> Dictionary:
 
 # Where a step points (unlocks.json target): "tab:<key>", a ui.json layout key, "act" (the hero
 # page's action for the picked item), "bag:<gear>", "card:free" (the first prepare card not in
-# the team; KES-C-99: "bag:<i>" is the i-th bag cell), "node:open" (the first talent cell that can be lit now), "tavern:<key>" (a button
+# the team), "node:open" (the first talent cell that can be lit now), "tavern:<key>" (a button
 # on the formal tavern's main screen). An empty rect when it is not on the page.
 func intro_target(t: String) -> Rect2:
     var parts := t.split(":")
@@ -1364,11 +1379,11 @@ func intro_target(t: String) -> Rect2:
         "tab":
             return rect(L.home_tabs[parts[1]]) if L.home_tabs.has(parts[1]) and tab_open(parts[1]) else Rect2()
         "act":
-            return layout("hero_act") if hero_focus != "" and hero_action(hero_focus) != "" else Rect2()
+            var ak := kit_action(hero_focus) if kit_on() else hero_action(hero_focus)
+            return layout("hero_act") if hero_focus != "" and ak != "" else Rect2()
         "bag":
-            # KES-C-99: the i-th bag cell, when the page lists that many items.
-            var i := int(parts[1]) if parts[1].is_valid_int() else -1
-            return rect(L.hero_bag[i]) if i >= 0 and i < L.hero_bag.size() and i < hero_bag().size() else Rect2()
+            var i := Progression.gear_ids(data).find(parts[1])
+            return rect(L.hero_bag[i]) if i >= 0 and i < L.hero_bag.size() else Rect2()
         "card":
             var team := TeamRules.slots(draft)
             for i in range(mini(selectable().size(), L.prepare_cards.size())):
@@ -1711,19 +1726,31 @@ func _build_result() -> Dictionary:
         reason_text = str(ui.stage_clear[stage_id])
     # The first clear shown is what the profile booked, not the run's own preview.
     var first := str(receipt.get("first", ""))
-    var first_name := ""
-    # KES-C-99: the chest's items as booked (already in the bag or stash; a white or blue one
-    # over a full stash was sold: drop_sold).
+    var table := Progression.gear_table(data)
+    var first_name: String = table[first].name if table.has(first) else ""
+    # Drops as booked. C-33: every drop is a copy at its quality, a first copy marked new;
+    # receipts booked before C-33 may still list a repeat dismantled into scrap.
     var drop_parts: Array = []
     for d in receipt.get("drops", []):
-        var nm := str(d.get("name", ""))
-        match str(d.get("to", "bag")):
-            "stash":
-                drop_parts.append(text("drop_stash") % nm)
-            "sold":
-                drop_parts.append(text("drop_sold") % [nm, int(d.get("coins", 0))])
-            _:
-                drop_parts.append(nm)
+        if d.has("uid"):
+            # KES-C-99: a chest item (new gear on): in the bag, the stash, or sold over a full stash.
+            match str(d.get("to", "bag")):
+                "stash":
+                    drop_parts.append(text("drop_stash") % str(d.name))
+                "sold":
+                    drop_parts.append(text("drop_sold") % [str(d.name), int(d.get("coins", 0))])
+                _:
+                    drop_parts.append(str(d.name))
+            continue
+        var nm: String = table[d.gear].name if table.has(d.gear) else str(d.gear)
+        if d.has("q"):
+            nm = Progression.item_name(data, str(d.gear), int(d.q))
+        if d.new:
+            drop_parts.append(text("drop_new") % nm)
+        elif int(d.get("scrap", 0)) > 0:
+            drop_parts.append(text("drop_scrap") % [nm, int(d.scrap)])
+        else:
+            drop_parts.append(nm)
     return {
         "outcome": r.outcome, "reason": r.reason, "title": text(r.outcome), "reason_text": reason_text,
         "headline": text("headline_" + r.reason) if r.outcome == "defeat" else text(r.outcome),
@@ -1738,31 +1765,51 @@ func _build_result() -> Dictionary:
         "worst_name": str(ui.unit_names.get(worst, worst)), "hint": hint,
         "stars": r.stars, "star_labels": star_labels(), "trial": trial,
         "rated": bool(receipt.get("rated", true)), "unlocks": result_unlocks(),     # KES-C-80
-        "drops": receipt.get("drops", []).duplicate(true), "chest": str(receipt.get("chest", "")),
+        "drops": receipt.get("drops", []).duplicate(true), "scrap": int(receipt.get("scrap", 0)), "chest": str(receipt.get("chest", "")),
         "drops_line": text("drops") % "、".join(drop_parts) if not drop_parts.is_empty() else "",
         "slot_line": slot_line(),
         "star_row": star_rows(),
         "boss": not sim.field.is_empty() and sim.goal_cfg.has("boss"),
         "cells": result_cells(first, int(receipt.get("coins", r.gold)), int(receipt.get("xp", r.xp)), int(receipt.get("tickets", 0)),
-            receipt.get("drops", [])),
+            receipt.get("drops", []), int(receipt.get("scrap", 0))),
     }
 
-# KES-C-79 result rewards as a row of cells (icon + number or name): coins, XP, tickets, then
-# the chest's items (KES-C-99: one cell each, border in its quality colour, tag 新, 暂存 when it
-# went to the stash). At most result_cells per_row × rows cells. KES-C-80: tickets only once 酒馆
-# is open (before that they are booked but not shown).
-func result_cells(_first: String, gold: int, xp: int, tix: int, drops: Array) -> Array:
+# KES-C-79 result rewards as a row of cells (icon + number or name): the first clear item
+# (tag 首通), coins, XP, tickets, then the drops with one cell per template and quality
+# (border in its quality colour, n copies, tag 新 for a first copy) and scrap from old receipts.
+# At most result_cells per_row × rows cells. KES-C-80: tickets only once 酒馆 is open (before
+# that they are booked but not shown).
+func result_cells(first: String, gold: int, xp: int, tix: int, drops: Array, scrap_gain: int) -> Array:
     var cells: Array = []
+    var table := Progression.gear_table(data)
+    if table.has(first):
+        cells.append({"icon": str(ui.slot_icons.get(str(table[first].slot), "icon_chest")), "text": str(table[first].name), "q": -1,
+            "tag": text("first_tag"), "gear": true})
     cells.append({"icon": "icon_gold", "text": text("plus") % gold, "q": -1, "tag": "", "gear": false})
     if xp > 0:
         cells.append({"icon": "icon_xp", "text": text("plus") % xp, "q": -1, "tag": "", "gear": false})
     if tix > 0 and feature_open("tavern"):
         cells.append({"icon": "icon_ticket", "text": text("plus") % tix, "q": -1, "tag": "", "gear": false})
+    var by := {}
     for d in drops:
-        var to := str(d.get("to", "bag"))
-        cells.append({"icon": str(ui.slot_icons.get(str(d.get("slot", "")), "icon_chest")),
-            "text": "Lv%d" % int(d.get("level", 1)), "q": int(d.get("q", -1)), "n": 1,
-            "tag": text("drop_stash_tag") if to == "stash" else (text("levelup_new") if to == "bag" else ""), "gear": true})
+        if d.has("uid"):
+            # KES-C-99: one cell per chest item, its level, in the kit's quality colour; 新 or 暂存.
+            var to := str(d.get("to", "bag"))
+            cells.append({"icon": str(ui.kit_slot_icons.get(str(d.get("slot", "")), "icon_chest")), "text": "Lv%d" % int(d.get("level", 1)),
+                "q": int(d.get("q", -1)), "n": 1, "kit": true, "gear": true,
+                "tag": text("drop_stash_tag") if to == "stash" else (text("levelup_new") if to == "bag" else "")})
+            continue
+        var key := "%s|%d" % [d.gear, int(d.get("q", -1))]
+        if not by.has(key):
+            var g: Dictionary = table.get(str(d.gear), {"slot": "", "name": str(d.gear)})
+            by[key] = {"icon": str(ui.slot_icons.get(str(g.slot), "icon_chest")), "text": str(g.name), "q": int(d.get("q", -1)),
+                "n": 0, "tag": "", "gear": true}
+            cells.append(by[key])
+        by[key].n += 1
+        if d.new:
+            by[key].tag = text("levelup_new")
+    if scrap_gain > 0:
+        cells.append({"icon": "icon_scrap", "text": text("plus") % scrap_gain, "q": -1, "tag": "", "gear": false})
     var cap: int = int(ui.layout.result_cells.per_row) * int(ui.layout.result_cells.rows)
     return cells.slice(0, cap)
 
@@ -1818,6 +1865,11 @@ func levelup_model() -> Dictionary:
         "owned_line": text("levelup_owned") % "、".join(parts) if not parts.is_empty() else ""}
 
 # ---- spends (K06b; KES-C-79: forging on the hero page, the level in its popup) ----
+
+func grow_craft(id: String) -> String:
+    var r := Progression.craft(profile, new_id("req"), id, data)
+    var nm: String = Progression.gear_table(data).get(id, {}).get("name", id)
+    return _apply_op(r, "craft", text("grow_ok_craft") % [nm, int(r.receipt.get("scrap", 0))])
 
 
 # Accepted: the new body becomes the profile and is saved (a failed write keeps it and
@@ -2133,18 +2185,23 @@ func op_reason(r: Dictionary) -> String:
     var t := text("grow_err_" + str(r.code))
     return t % args if t.count("%") > 0 else t
 
-# KES-C-99: one hero's eight slots in gear.json order: what it wears (gear: the item's uid, ""
-# for none), its quality (-1 empty), name and level. Interim page until KES-C-100 draws the
-# paper doll, bag, market and chest screens.
+# KES-C-60: one hero's three slots in progression.json order: what it wears, the quality
+# (-1 for a badge or an empty slot) and the name ("锋刃·蓝", a badge's own name), or "空".
 func hero_slots(hero: String) -> Array:
     var out: Array = []
-    var w := Gear.worn_of(profile, hero)
-    for s in Gear.cfg(data).get("slots", []):
-        var it := Gear.item(profile, str(w.get(s, "")))
-        out.append({"slot": s, "label": str(Gear.cfg(data).slot_names.get(s, s)), "gear": str(it.get("uid", "")),
-            "q": int(it.get("q", -1)), "name": str(it.get("name", text("slot_empty"))), "base": str(it.get("name", "")),
-            "level": int(it.get("level", 0))})
+    for s in data.progression.slots:
+        var it := Progression.slot_item(profile, hero, s, data)
+        var id := str(it.get("id", ""))
+        var q := int(it.get("q", -1)) if id != "" and Progression.normal_pool(data).has(id) else -1
+        out.append({"slot": s, "label": text("slot_" + s), "gear": id, "q": q, "name": _gear_name(id, q),
+            "base": str(Progression.gear_table(data)[id].name) if Progression.gear_table(data).has(id) else ""})
     return out
+
+func _gear_name(id: String, q: int) -> String:
+    var table := Progression.gear_table(data)
+    if not table.has(id):
+        return text("slot_empty")
+    return Progression.item_name(data, id, q) if q >= 0 else str(table[id].name)
 
 # KES-C-59: the current team's max HP added up (each hero's own, with these modifiers).
 func team_max_hp(m: Dictionary) -> int:
@@ -2155,7 +2212,7 @@ func team_max_hp(m: Dictionary) -> int:
         n += int(hp[id])
     return n
 
-# ---- hero page (KES-C-60; KES-C-99: the eight slots of the new gear) ----
+# ---- hero page (KES-C-60): each hero's own three slots ----
 
 # Heroes the page has tabs for: team.json selectable, those the profile can field (owned or
 # loaned), in that order.
@@ -2175,10 +2232,11 @@ func open_hero(hero := "") -> String:
     grow_notice_ok = true
     return "hero"
 
-# A tab picks the hero; a slot picks that slot (the bag cells then show its items) and what the
-# hero wears there; a bag cell picks the item (the detail area shows it with its one action); the
-# detail button does that action; 一键换装.
+# KES-C-79: a tab picks the hero, a slot or a bag cell picks the item (the detail area shows it
+# with its one action), the detail button does that action, 工坊 opens the workshop (L2).
 func _press_hero(p: Vector2) -> String:
+    if kit_on():
+        return _press_kit_hero(p)       # KES-C-99
     var L: Dictionary = ui.layout
     var ids := hero_ids()
     for i in range(mini(ids.size(), L.hero_tabs.size())):
@@ -2187,12 +2245,14 @@ func _press_hero(p: Vector2) -> String:
     for slot in L.hero_slots:
         if rect(L.hero_slots[slot]).has_point(p):
             return hero_slot_pick(slot)
-    var bag := hero_bag()
-    for i in range(mini(bag.size(), L.hero_bag.size())):
+    var gear := Progression.gear_ids(data)
+    for i in range(mini(gear.size(), L.hero_bag.size())):
         if rect(L.hero_bag[i]).has_point(p):
-            return hero_pick(str(bag[i]))
+            return hero_pick(str(gear[i]))
     if hero_focus != "" and layout("hero_act").has_point(p):
         return hero_act()
+    if layout("hero_ws").has_point(p):
+        return open_workshop() if feature_open("workshop") else "locked"
     if layout("hero_auto").has_point(p):
         return hero_auto()
     if layout("page_back").has_point(p):
@@ -2200,50 +2260,45 @@ func _press_hero(p: Vector2) -> String:
         return "back"
     return "blocked"
 
-# The bag and stash items the page lists (the picked slot's only when a slot is picked), best
-# first (Gear.score).
-func hero_bag() -> Array:
-    var out: Array = []
-    for u in Gear.g(profile).get("bag", []) + Gear.g(profile).get("stash", []):
-        var it := Gear.item(profile, str(u))
-        if hero_slot_sel == "" or str(it.get("slot", "")) == hero_slot_sel:
-            out.append(str(u))
-    out.sort_custom(func(a, b): return Gear.score(Gear.item(profile, a)) > Gear.score(Gear.item(profile, b)))
-    return out
-
-# Picks an item (bag cell or worn) for the detail area; seeing it clears its 新.
-func hero_pick(uid: String) -> String:
-    hero_focus = uid
+# Picks a template (bag cell) for the detail area.
+func hero_pick(id: String) -> String:
+    hero_focus = id
     grow_notice = ""
-    if bool(Gear.item(profile, uid).get("new", false)):
-        profile = Gear.seen(profile, [uid])
-        save()
     return "focus"
 
-# Picks a slot: the bag shows that slot's items, and what the hero wears there ("empty": nothing).
+# Picks what the hero wears in a slot ("empty" when nothing).
 func hero_slot_pick(slot: String) -> String:
-    hero_slot_sel = "" if hero_slot_sel == slot else slot
-    var uid := str(Gear.worn_of(profile, hero_sel).get(slot, ""))
-    if uid == "":
-        hero_focus = ""
-        grow_notice = text("grow_slot_empty") % str(Gear.cfg(data).slot_names.get(slot, slot))
+    var it := Progression.slot_item(profile, hero_sel, slot, data)
+    if it.is_empty():
+        grow_notice = text("grow_slot_empty") % text("slot_" + slot)
         grow_notice_ok = false
         return "empty"
-    return hero_pick(uid)
+    return hero_pick(str(it.id))
 
-# The detail area's one action for the picked item: "unequip" (the shown hero wears it),
-# "equip" (loose, or worn by another hero), "" (nothing picked).
-func hero_action(uid: String) -> String:
-    if Gear.item(profile, uid).is_empty():
+# The detail area's one action for the picked template (KES-C-72 共用页面 1 第 5 条: "没有空闲件时
+# 按钮变成锻造"): "unequip" (the hero wears it), "equip" (a free copy to put on), "craft" (no
+# free copy and it can be forged; short of scrap it is still offered and says why), "equip"
+# again when it cannot be forged but another hero wears one (take it off them), or "" (a badge
+# before its first clear).
+func hero_action(id: String) -> String:
+    var table := Progression.gear_table(data)
+    if not table.has(id):
         return ""
-    return "unequip" if Gear.wearer(profile, uid) == hero_sel else "equip"
+    if Progression.slot_item(profile, hero_sel, str(table[id].slot), data).get("id", "") == id:
+        return "unequip"
+    for q in range(Progression.quality_count(data)):
+        if Progression.free_count(profile, id, q) > 0:
+            return "equip"
+    if Progression.craft_block(profile, data, id).code in ["", "scrap"]:
+        return "craft"
+    return "equip" if Progression.pick_quality(profile, hero_sel, id, data) >= 0 else ""
 
 func hero_act() -> String:
     match hero_action(hero_focus):
-        "unequip":
-            return hero_unequip(str(Gear.item(profile, hero_focus).slot))
-        "equip":
+        "unequip", "equip":
             return hero_gear_tap(hero_focus)
+        "craft":
+            return grow_craft(hero_focus)
     return "blocked"
 
 func hero_tab(id: String) -> String:
@@ -2254,8 +2309,401 @@ func hero_tab(id: String) -> String:
     grow_notice = ""
     return "tab:" + id
 
-# Puts the item on the shown hero (Gear.equip: from the bag, the stash or another hero).
-func hero_gear_tap(uid: String) -> String:
+# A template card: the hero wears it -> take it off; otherwise put on the best copy there is
+# (Progression.pick_quality: free first, else taken off another hero). Owning none says so.
+func hero_gear_tap(id: String) -> String:
+    hero_focus = id
+    var table := Progression.gear_table(data)
+    var slot := str(table[id].slot)
+    if Progression.slot_item(profile, hero_sel, slot, data).get("id", "") == id:
+        return hero_unequip(slot)
+    var q := Progression.pick_quality(profile, hero_sel, id, data)
+    if q < 0:
+        grow_notice = text("grow_err_not_owned") % table[id].name
+        grow_notice_ok = false
+        return "rejected"
+    var r := Progression.equip(profile, hero_sel, id, q, data)
+    var nm := _gear_name(id, q if Progression.normal_pool(data).has(id) else -1)
+    var who: String = hero_names.get(hero_sel, hero_sel)
+    var from := str(r.receipt.get("from", ""))
+    var ok := text("hero_ok_take") % [who, nm, hero_names.get(from, from)] if from != "" else text("hero_ok_equip") % [who, nm]
+    return _apply_op(r, "equip", ok)
+
+func hero_unequip(slot: String) -> String:
+    var it := Progression.slot_item(profile, hero_sel, slot, data)
+    if it.is_empty():
+        grow_notice = text("grow_slot_empty") % text("slot_" + slot)
+        grow_notice_ok = false
+        return "empty"
+    hero_focus = str(it.id)
+    var nm := _gear_name(str(it.id), int(it.q) if Progression.normal_pool(data).has(str(it.id)) else -1)
+    return _apply_op(Progression.unequip(profile, hero_sel, slot, data), "unequip",
+        text("hero_ok_unequip") % [hero_names.get(hero_sel, hero_sel), nm])
+
+# 一键换装 for the shown hero.
+func hero_auto() -> String:
+    var r := Progression.auto_equip(profile, hero_sel, data)
+    var parts: Array = []
+    for c in r.receipt.get("changes", []):
+        parts.append(_gear_name(str(c.gear), int(c.q) if Progression.normal_pool(data).has(str(c.gear)) else -1))
+    return _apply_op(r, "auto", text("hero_ok_auto") % [hero_names.get(hero_sel, hero_sel), "、".join(parts)])
+
+# What the shown hero brings to battle: its max HP (level, stars, tree, its own plate) and the
+# percentages its own gear adds.
+func hero_stats(hero: String) -> Dictionary:
+    var lo := Progression.loadout(profile, data)
+    var t := {"lead": hero, "aids": [null, null]}
+    var m := Progression.battle_mods(lo.gear, t, data)
+    var hm: Dictionary = m.heroes.get(hero, Progression.hero_mods({}, data))
+    return {"hp": int(BattleSim.hero_max_hp(data, [hero], m, lo)[hero]), "mods": hm}
+
+func hero_model() -> Dictionary:
+    if kit_on():
+        return kit_hero_model()          # KES-C-99
+    var table := Progression.gear_table(data)
+    var team := TeamRules.slots(roster.team)
+    var tabs: Array = []
+    for id in hero_ids():
+        var i := team.find(id)
+        var star := Progression.hero_star(profile, id, data)
+        tabs.append({"hero": id, "name": hero_names[id], "selected": id == hero_sel, "loan": roster.status(id) != "owned",
+            "role": text("slot_" + SLOT_KEYS[i]) if i >= 0 else "", "worn": Progression.hero_gear(profile, id, data).size(),
+            "star": star, "star_text": text("hero_star") % star, "lead": false})
+    var cards: Array = []
+    for id in Progression.gear_ids(data):
+        var g: Dictionary = table[id]
+        var normal := Progression.normal_pool(data).has(id)
+        var on := Progression.slot_item(profile, hero_sel, str(g.slot), data)
+        var mine: bool = on.get("id", "") == id
+        var q := int(on.q) if mine else Progression.pick_quality(profile, hero_sel, id, data)
+        var free := 0
+        var others: Array = []
+        # KES-C-62: free copies per quality ({q, n, text "白2"}), low to high, so 锋刃·蓝 with
+        # one blue and two white spare reads "空闲 白2 蓝1" rather than "空闲 3 件".
+        var counts: Array = []
+        for k in range(Progression.quality_count(data)):
+            var n := Progression.free_count(profile, id, k)
+            free += n
+            if n > 0 and normal:
+                counts.append({"q": k, "n": n, "text": text("hero_free_q") % [Progression.quality_name(data, k), n]})
+            for h in Progression.wearers(profile, id, k):
+                if h != hero_sel and not others.has(h):
+                    others.append(h)
+        var state := "mine" if mine else ("free" if free > 0 else ("others" if not others.is_empty() else "none"))
+        var head := ""
+        match state:
+            "mine":
+                head = text("grow_equipped") if counts.is_empty() else text("hero_free_head")
+            "free":
+                head = text("hero_free_head") if normal else text("hero_free") % free
+            "others":
+                head = text("hero_worn_by") % "、".join(others.map(func(h): return hero_names.get(h, h)))
+            _:
+                head = text("hero_none")
+        if state not in ["mine", "free"]:
+            counts = []
+        var line := " ".join([head] + counts.map(func(c): return c.text))
+        # KES-C-79 bag cell: the slot's icon, the template's name, a badge not yet won locked with
+        # the stage that gives it.
+        var why := str(Progression.craft_block(profile, data, id).code)
+        var locked: bool = state == "none" and why in ["badge", "locked"]
+        var from := Progression.badge_stage(data, id) if why == "badge" else str(data.progression.craft_unlock_stage)
+        cards.append({"id": id, "slot": g.slot, "slot_label": text("slot_" + g.slot), "q": q if normal and q >= 0 else -1,
+            "name": _gear_name(id, q if normal else -1) if q >= 0 else str(g.name), "state": state, "line": line,
+            "head": head, "counts": counts, "focus": hero_focus == id, "icon": str(ui.slot_icons.get(str(g.slot), "icon_chest")),
+            "base": str(g.name), "mine": mine, "locked": locked, "lock_code": stage_code(from) if locked else ""})
+    var st := hero_stats(hero_sel)
+    var hm: Dictionary = st.mods
+    var detail := ""
+    var act := {"kind": "", "text": "", "price": 0, "can": false}
+    var detail_q := -1
+    if table.has(hero_focus):
+        var fq := Progression.pick_quality(profile, hero_sel, hero_focus, data)
+        var on := Progression.slot_item(profile, hero_sel, str(table[hero_focus].slot), data)
+        if on.get("id", "") == hero_focus:
+            fq = int(on.q)
+        if fq >= 0 and Progression.normal_pool(data).has(hero_focus):
+            # KES-C-79: the name without "·白"; the detail draws in the quality's colour.
+            detail = "%s：%s" % [table[hero_focus].name, fx_text(hero_focus, fq)]
+            detail_q = fq
+        else:
+            detail = "%s：%s" % [table[hero_focus].name, table[hero_focus].desc]
+        # KES-C-79: the detail area's one action (穿上 / 卸下 / 锻造 with its scrap price).
+        var k := hero_action(hero_focus)
+        act = {"kind": k, "text": text(k) if k != "" else "", "price": Progression.craft_price(data, hero_focus) if k == "craft" else 0,
+            "can": k in ["equip", "unequip"] or (k == "craft" and Progression.craft_block(profile, data, hero_focus).code == "")}
+    # KES-C-62: the shown hero's star and the damage / max HP it adds (Progression.star_bonus,
+    # the same numbers as the formation cards and the result screen; loaned heroes fight at 1).
+    var sb := Progression.star_bonus(data, Progression.hero_star(profile, hero_sel, data))
+    var stats_lines: Array = [text("hero_stats") % [int(st.hp), roundi(float(hm.normal_add) * 100), roundi(float(hm.skill_add) * 100)],
+        text("hero_stats_2") % [float(hm.cd_mult), roundi(float(hm.speed_add) * 100)]]
+    # KES-C-79 overview: rarity, the skill it fights with, shards toward the next star, the five
+    # numbers as icon chips.
+    var owned: Dictionary = profile.heroes.owned.get(hero_sel, {})
+    var costs: Array = tavern_cfg().get("rank_up_cost", [])
+    var shard := text("shard_full")
+    if sb.star < Progression.max_star(data) and sb.star - 1 < costs.size():
+        shard = "%d/%d" % [int(owned.get("shards", 0)), int(costs[sb.star - 1])]
+    var chips: Array = [{"icon": "icon_heart", "text": str(int(st.hp))},
+        {"icon": "icon_attack", "text": text("pct") % roundi(float(hm.normal_add) * 100)},
+        {"icon": "icon_bolt", "text": text("pct") % roundi(float(hm.skill_add) * 100)},
+        {"icon": "icon_cooldown", "text": text("mult") % float(hm.cd_mult)},
+        {"icon": "icon_speed", "text": text("pct") % roundi(float(hm.speed_add) * 100)}]
+    return {"hero": hero_sel, "name": hero_names.get(hero_sel, hero_sel), "tabs": tabs, "slots": hero_slots(hero_sel),
+        "tier": str(heroes_info.get(hero_sel, {}).get("tier", "")), "lead": false,
+        "skill": hero_level_line(hero_sel),
+        "shard": shard, "chips": chips, "act": act, "detail_q": detail_q,
+        "coins": coins(), "scrap": scrap(),
+        "star": sb.star, "star_damage": sb.damage, "star_hp": sb.hp,
+        "star_line": text("hero_star_line") % [text("hero_star") % sb.star, text("star_damage") % sb.damage, text("star_hp_bonus") % sb.hp],
+        # KES-C-79: the same line after the star icon ("5 · 星级加成 ...").
+        "star_text": text("hero_star_line") % ["%d" % sb.star, text("star_damage") % sb.damage, text("star_hp_bonus") % sb.hp],
+        "cards": cards, "detail": detail, "notice": grow_notice, "notice_ok": grow_notice_ok,
+        "stats": " · ".join(stats_lines), "stats_lines": stats_lines,
+        # KES-C-80: hero stars and shards show once 英雄星级 is open; 工坊 is grey with its stage before.
+        "stars_on": feature_open("hero_star"), "ws_open": feature_open("workshop"), "ws_code": feature_code("workshop")}
+
+# ---- workshop (C-33): merge three copies of one template and quality into one higher ----
+
+# The effect of one template at quality q as a line ("普攻 +21%"; purple+ extras after
+# "特效"), built from Progression.gear_fx_at and the fx_* texts.
+func fx_text(id: String, q: int) -> String:
+    var at := Progression.gear_fx_at(data, id, q)
+    var parts: Array = []
+    for k in at.base:
+        parts.append(_fx_part(k, at.base[k]))
+    var line := "，".join(parts)
+    if not at.extra.is_empty():
+        var ex: Array = []
+        for k in at.extra:
+            ex.append(_fx_part(k, at.extra[k]))
+        line += text("fx_extra") % "，".join(ex)
+    return line
+
+func _fx_part(k: String, v) -> String:
+    var t := text("fx_" + k)
+    if Progression.MULT_KEYS.has(k):
+        return t % float(v)
+    if k in ["normal_add", "skill_add", "speed_add", "anchor_add", "hp_pct", "wave_heal_pct"]:
+        return t % roundi(float(v) * 100)
+    if k == "break_sec":
+        return t % float(v)
+    return t % roundi(float(v))
+
+# tavern.json (star costs for the hero page's shards), read once.
+var _tavern_cfg := {}
+func tavern_cfg() -> Dictionary:
+    if _tavern_cfg.is_empty():
+        _tavern_cfg = Content.read("tavern")
+    return _tavern_cfg
+
+# The workshop is the hero page's L2 (KES-C-79); back returns there.
+func open_workshop() -> String:
+    if overlay != "hero" or kit_on():
+        return "blocked" if overlay != "hero" else "locked"     # KES-C-99: no workshop with the new gear on
+    overlay = "workshop"
+    grow_notice = ""
+    grow_notice_ok = true
+    ws_sel = {}
+    return "workshop"
+
+# Workshop cells: one row per normal template, one column per quality (ui.json ws_cells
+# row-major).
+func ws_cells() -> Array:
+    var out: Array = []
+    var L: Dictionary = ui.layout
+    var pool := Progression.normal_pool(data)
+    var nq := Progression.quality_count(data)
+    for r in range(pool.size()):
+        for q in range(nq):
+            var i := r * nq + q
+            if i < L.ws_cells.size():
+                out.append({"id": str(pool[r]), "q": q, "rect": rect(L.ws_cells[i])})
+    return out
+
+func _press_workshop(p: Vector2) -> String:
+    for c in ws_cells():
+        if c.rect.has_point(p):
+            return ws_select(c.id, c.q)
+    if layout("ws_merge").has_point(p):
+        return ws_merge()
+    if layout("ws_dismantle").has_point(p):
+        return ws_dismantle()
+    if layout("page_back").has_point(p):
+        return close_workshop()
+    return "blocked"
+
+func close_workshop() -> String:
+    overlay = "hero"
+    grow_notice = ""
+    grow_notice_ok = true
+    return "back"
+
+func ws_select(id: String, q: int) -> String:
+    ws_sel = {"id": id, "q": q}
+    grow_notice = ""
+    return "select"
+
+func ws_merge() -> String:
+    if ws_sel.is_empty():
+        grow_notice = text("ws_pick")
+        grow_notice_ok = false
+        return "rejected"
+    var id := str(ws_sel.id)
+    var q := int(ws_sel.q)
+    var r := Progression.merge(profile, new_id("req"), id, q, data)
+    var onto := str(r.receipt.get("onto", ""))
+    var what := _apply_op(r, "merge", text("ws_ok_merge") % [int(r.receipt.get("used", 0)), Progression.item_name(data, id, q),
+        Progression.item_name(data, id, q + 1), int(r.receipt.get("scrap", 0))]
+        + (text("ws_ok_onto") % hero_names.get(onto, onto) if onto != "" else ""))
+    if r.ok:
+        ws_sel = {"id": id, "q": q + 1}
+    return what
+
+func ws_dismantle() -> String:
+    if ws_sel.is_empty():
+        grow_notice = text("ws_pick")
+        grow_notice_ok = false
+        return "rejected"
+    var id := str(ws_sel.id)
+    var q := int(ws_sel.q)
+    var r := Progression.dismantle(profile, new_id("req"), id, q, data)
+    return _apply_op(r, "dismantle", text("ws_ok_dismantle") % [Progression.item_name(data, id, q), int(r.receipt.get("gain", 0))])
+
+func workshop_model() -> Dictionary:
+    var p: Dictionary = data.progression
+    var cells: Array = []
+    for c in ws_cells():
+        var n := Progression.count(profile, c.id, c.q)
+        var used: bool = Progression.worn_count(profile, c.id, c.q) > 0     # KES-C-60: worn by a hero
+        # KES-C-52: the cell shows the template name on its own line and "<quality> ×n" below.
+        cells.append({"id": c.id, "q": c.q, "rect": c.rect, "name": Progression.item_name(data, c.id, c.q), "count": n,
+            "base": str(Progression.gear_table(data)[c.id].name), "q_name": Progression.quality_name(data, c.q),
+            "count_text": text("ws_count") % n, "mergeable": Progression.merge_block(profile, data, c.id, c.q).code == "",
+            "equipped": used, "selected": not ws_sel.is_empty() and ws_sel.id == c.id and int(ws_sel.q) == c.q,
+            "icon": str(ui.slot_icons.get(str(Progression.gear_table(data)[c.id].slot), "icon_chest"))})
+    var detail := ""
+    var can_merge := false
+    var can_dismantle := false
+    var merge_text := text("ws_merge")
+    var merge_fee := 0
+    # KES-C-79: the detail as lines in their quality's colour, the name without "·白" (quality
+    # only by colour, KES-C-72 规范 2 第 5 条).
+    var lines: Array = []
+    var gain := 0
+    if not ws_sel.is_empty():
+        var sid := str(ws_sel.id)
+        var sq := int(ws_sel.q)
+        var base := str(Progression.gear_table(data)[sid].name)
+        gain = Progression.salvage_value(profile, data, sq)
+        lines.append({"s": "%s ×%d：%s" % [base, Progression.count(profile, sid, sq), fx_text(sid, sq)], "q": sq})
+        if sq < Progression.max_quality(data):
+            lines.append({"s": text("ws_next_q") % [int(p.merge_count), fx_text(sid, sq + 1)], "q": sq + 1})
+        else:
+            lines.append({"s": text("ws_top"), "q": sq})
+    if not ws_sel.is_empty():
+        var id := str(ws_sel.id)
+        var q := int(ws_sel.q)
+        detail = "%s ×%d：%s" % [Progression.item_name(data, id, q), Progression.count(profile, id, q), fx_text(id, q)]
+        if q < Progression.max_quality(data):
+            detail += "\n" + text("ws_next") % [int(p.merge_count), Progression.item_name(data, id, q + 1), fx_text(id, q + 1)]
+            merge_text = text("ws_merge_cost") % Progression.merge_fee(data, q)
+            merge_fee = Progression.merge_fee(data, q)
+        else:
+            detail += "\n" + text("ws_top")
+        can_merge = Progression.merge_block(profile, data, id, q).code == ""
+        can_dismantle = Progression.dismantle_block(profile, data, id, q).code == ""
+    return {"info": text("ws_info") % scrap(), "cells": cells, "detail": detail, "can_merge": can_merge,
+        "can_dismantle": can_dismantle, "merge_text": merge_text, "merge_fee": merge_fee, "detail_lines": lines, "dismantle_gain": gain,
+        "dismantle_text": text("ws_dismantle_gain") % Progression.salvage_value(profile, data, int(ws_sel.q)) if not ws_sel.is_empty() else text("ws_dismantle"),
+        "qualities": data.progression.qualities.map(func(x): return str(x[1])), "notice": grow_notice, "notice_ok": grow_notice_ok}
+
+# ---- KES-C-99 new gear on the hero page (only with gear.json enabled on) ----
+# Interim until KES-C-100 draws the paper doll, bag, market and chest screens: the eight slots
+# (ui.json kit_slots; tap: list that slot's items, show what the hero wears there), eight bag cells
+# (kit_bag, best first; tap: the item's detail), the detail area's one action (穿上 from the bag
+# or taken off another hero, 卸下 for what the hero wears) and 一键换装 (Gear.auto_equip). The tabs,
+# overview, detail, notice and 一键换装 rects are the old page's. Changes are saved at once.
+
+func kit_on() -> bool:
+    return Gear.on(data)
+
+# The shown hero's eight slots in gear.json order: {slot, label, gear (uid or ""), q (-1 empty), name, level}.
+func kit_slots(hero: String) -> Array:
+    var out: Array = []
+    var w := Gear.worn_of(profile, hero)
+    for s in Gear.cfg(data).get("slots", []):
+        var it := Gear.item(profile, str(w.get(s, "")))
+        out.append({"slot": s, "label": str(Gear.cfg(data).slot_names.get(s, s)), "gear": str(it.get("uid", "")),
+            "q": int(it.get("q", -1)), "name": str(it.get("name", text("slot_empty"))), "level": int(it.get("level", 0))})
+    return out
+
+func _press_kit_hero(p: Vector2) -> String:
+    var L: Dictionary = ui.layout
+    var ids := hero_ids()
+    for i in range(mini(ids.size(), L.hero_tabs.size())):
+        if rect(L.hero_tabs[i]).has_point(p):
+            return hero_tab(ids[i])
+    for slot in L.kit_slots:
+        if rect(L.kit_slots[slot]).has_point(p):
+            return kit_slot_pick(slot)
+    var bag := kit_bag()
+    for i in range(mini(bag.size(), L.kit_bag.size())):
+        if rect(L.kit_bag[i]).has_point(p):
+            return kit_pick(str(bag[i]))
+    if hero_focus != "" and layout("hero_act").has_point(p):
+        return kit_act()
+    if layout("hero_auto").has_point(p):
+        return kit_auto()
+    if layout("page_back").has_point(p):
+        overlay = "home"
+        return "back"
+    return "blocked"
+
+# The bag and stash items the page lists (the picked slot's only when a slot is picked), best first.
+func kit_bag() -> Array:
+    var out: Array = []
+    for u in Gear.g(profile).get("bag", []) + Gear.g(profile).get("stash", []):
+        var it := Gear.item(profile, str(u))
+        if hero_slot_sel == "" or str(it.get("slot", "")) == hero_slot_sel:
+            out.append(str(u))
+    out.sort_custom(func(a, b): return Gear.score(Gear.item(profile, a)) > Gear.score(Gear.item(profile, b)))
+    return out
+
+# Picks an item for the detail area; seeing it clears its 新.
+func kit_pick(uid: String) -> String:
+    hero_focus = uid
+    grow_notice = ""
+    if bool(Gear.item(profile, uid).get("new", false)):
+        profile = Gear.seen(profile, [uid])
+        save()
+    return "focus"
+
+func kit_slot_pick(slot: String) -> String:
+    hero_slot_sel = "" if hero_slot_sel == slot else slot
+    var uid := str(Gear.worn_of(profile, hero_sel).get(slot, ""))
+    if uid == "":
+        hero_focus = ""
+        grow_notice = text("grow_slot_empty") % str(Gear.cfg(data).slot_names.get(slot, slot))
+        grow_notice_ok = false
+        return "empty"
+    return kit_pick(uid)
+
+# "unequip" (the shown hero wears it), "equip" (loose, or another hero's), "" (nothing picked).
+func kit_action(uid: String) -> String:
+    if Gear.item(profile, uid).is_empty():
+        return ""
+    return "unequip" if Gear.wearer(profile, uid) == hero_sel else "equip"
+
+func kit_act() -> String:
+    match kit_action(hero_focus):
+        "unequip":
+            return kit_unequip(str(Gear.item(profile, hero_focus).slot))
+        "equip":
+            return kit_tap(hero_focus)
+    return "blocked"
+
+func kit_tap(uid: String) -> String:
     hero_focus = uid
     var it := Gear.item(profile, uid)
     if it.is_empty():
@@ -2263,14 +2711,14 @@ func hero_gear_tap(uid: String) -> String:
         grow_notice_ok = false
         return "rejected"
     if Gear.wearer(profile, uid) == hero_sel:
-        return hero_unequip(str(it.slot))
+        return kit_unequip(str(it.slot))
     var r := Gear.equip(profile, hero_sel, uid, data)
     var who: String = hero_names.get(hero_sel, hero_sel)
     var from := str(r.get("from", ""))
     var ok := text("hero_ok_take") % [who, it.name, hero_names.get(from, from)] if from != "" else text("hero_ok_equip") % [who, it.name]
     return _apply_free(r, "equip", ok)
 
-func hero_unequip(slot: String) -> String:
+func kit_unequip(slot: String) -> String:
     var uid := str(Gear.worn_of(profile, hero_sel).get(slot, ""))
     if uid == "":
         grow_notice = text("grow_slot_empty") % str(Gear.cfg(data).slot_names.get(slot, slot))
@@ -2280,14 +2728,12 @@ func hero_unequip(slot: String) -> String:
     return _apply_free(Gear.unequip(profile, hero_sel, slot, data), "unequip",
         text("hero_ok_unequip") % [hero_names.get(hero_sel, hero_sel), Gear.item(profile, uid).name])
 
-# 一键换装 for the shown hero (Gear.auto_equip: per slot the best loose item).
-func hero_auto() -> String:
+func kit_auto() -> String:
     var r := Gear.auto_equip(profile, hero_sel, data)
     var parts: Array = r.get("changes", []).map(func(c): return str(c.name))
     return _apply_free(r, "auto", text("hero_ok_auto") % [hero_names.get(hero_sel, hero_sel), "、".join(parts)])
 
-# A free change (wearing): accepted, the body becomes the profile and is saved; rejected, the
-# reason is shown.
+# A free change (wearing): accepted, the body becomes the profile and is saved; rejected, the reason.
 func _apply_free(r: Dictionary, what: String, ok_text: String) -> String:
     last_op = r
     if not r.ok:
@@ -2302,26 +2748,23 @@ func _apply_free(r: Dictionary, what: String, ok_text: String) -> String:
     grow_notice_ok = true
     return what
 
-# What the shown hero brings to battle: its max HP and stat table (level, stars, tree and the
-# gear it wears, Gear.hero_bonus), and the bonus itself.
-func hero_stats(hero: String) -> Dictionary:
+# The shown hero's max HP and stat table with its level, stars, tree and the new gear it wears.
+func kit_stats(hero: String) -> Dictionary:
     var lo := Progression.loadout(profile, data)
-    var t := {"lead": hero, "aids": [null, null]}
-    var m := BattleSim.battle_mods(data, lo.gear, t)
-    var gb: Dictionary = m.heroes.get(hero, {})
+    var m := {"kit": BattleSim.kit_mods(data, lo.get("kit", {}), {"lead": hero, "aids": [null, null]})}
     var hl = lo.heroes.get(hero, null)
     if not (hl is Dictionary):
         hl = Heroes.fresh_entry(data, hero)
     var st := Heroes.stats(data, hero, hl)
-    Gear.apply_stats(st, gb)
-    return {"hp": int(BattleSim.hero_max_hp(data, [hero], m, lo)[hero]), "stats": st, "mods": gb}
+    Gear.apply_stats(st, m.kit.get(hero, {}))
+    return {"hp": int(BattleSim.hero_max_hp(data, [hero], m, lo)[hero]), "stats": st}
 
-# The detail lines of one item: name and level (the quality is its colour), then its stats ("护甲 +11").
+# One item's detail: name and level (the quality is its colour, KES-C-79), then its stats.
 func item_lines(it: Dictionary) -> String:
-    var lines: Array = ["%s  Lv%d" % [it.name, int(it.level)]]     # KES-C-79: the quality by colour only
+    var lines: Array = ["%s  Lv%d" % [it.name, int(it.level)]]
     var parts: Array = []
     for k in it.get("base", {}):
-        parts.append(_stat_part(str(k), float(it.base[k])))
+        parts.append(_affix_part(str(ui.text.get("stat_" + str(k), k)), float(it.base[k]), 3 if str(k) == "crit" else 0))
     for row in it.get("fixed", []) + it.get("affixes", []):
         var a := Gear.affix_def(data, str(row[0]))
         parts.append(_affix_part(str(a.get("name", row[0])), float(row[1]), int(a.get("dec", 0))))
@@ -2332,10 +2775,6 @@ func item_lines(it: Dictionary) -> String:
         lines.append(str(Gear.cfg(data).legends[str(it.legend)].text))
     return "\n".join(lines)
 
-func _stat_part(k: String, v: float) -> String:
-    var nm := str(ui.text.get("stat_" + k, k))
-    return _affix_part(nm, v, 3 if k == "crit" else 0)
-
 func _affix_part(nm: String, v: float, dec: int) -> String:
     if dec >= 3:
         return "%s %+.1f%%" % [nm, v * 100.0]
@@ -2343,7 +2782,7 @@ func _affix_part(nm: String, v: float, dec: int) -> String:
         return "%s %+.1f" % [nm, v]
     return "%s %+d" % [nm, roundi(v)]
 
-func hero_model() -> Dictionary:
+func kit_hero_model() -> Dictionary:
     var team := TeamRules.slots(roster.team)
     var tabs: Array = []
     for id in hero_ids():
@@ -2353,16 +2792,14 @@ func hero_model() -> Dictionary:
             "role": text("slot_" + SLOT_KEYS[i]) if i >= 0 else "", "worn": Gear.worn_of(profile, id).size(),
             "star": star, "star_text": text("hero_star") % star, "lead": false})
     var cards: Array = []
-    var bag := hero_bag()
-    for i in range(mini(bag.size(), ui.layout.hero_bag.size())):
+    var bag := kit_bag()
+    for i in range(mini(bag.size(), ui.layout.kit_bag.size())):
         var it := Gear.item(profile, str(bag[i]))
-        cards.append({"id": str(bag[i]), "slot": str(it.slot), "slot_label": str(Gear.cfg(data).slot_names.get(str(it.slot), "")),
-            "q": int(it.q), "name": str(it.name), "state": "free", "line": "", "head": "", "counts": [],
-            "focus": hero_focus == str(bag[i]), "icon": str(ui.slot_icons.get(str(it.slot), "icon_chest")),
-            "base": "Lv%d %s" % [int(it.level), Gear.type_def(data, str(it.type)).get("name", "")], "mine": false,
-            "locked": false, "lock_code": "", "new": bool(it.get("new", false)),
-            "stash": Gear.place(profile, str(bag[i])) == "stash"})
-    var st := hero_stats(hero_sel)
+        cards.append({"id": str(bag[i]), "slot": str(it.slot), "q": int(it.q), "name": str(it.name), "focus": hero_focus == str(bag[i]),
+            "icon": str(ui.kit_slot_icons.get(str(it.slot), "icon_chest")),
+            "base": "Lv%d %s" % [int(it.level), Gear.type_def(data, str(it.type)).get("name", "")],
+            "new": bool(it.get("new", false)), "stash": Gear.place(profile, str(bag[i])) == "stash"})
+    var st := kit_stats(hero_sel)
     var s: Dictionary = st.stats
     var detail := ""
     var act := {"kind": "", "text": "", "price": 0, "can": false}
@@ -2371,11 +2808,9 @@ func hero_model() -> Dictionary:
     if not fit.is_empty():
         detail = item_lines(fit)
         detail_q = int(fit.q)
-        var k := hero_action(hero_focus)
+        var k := kit_action(hero_focus)
         act = {"kind": k, "text": text(k) if k != "" else "", "price": 0, "can": k != ""}
     var sb := Progression.star_bonus(data, Progression.hero_star(profile, hero_sel, data))
-    var stats_lines: Array = [text("hero_stats") % [int(st.hp), roundi(float(s.get("atk", 0.0))), roundi(float(s.get("spell", 0.0)))],
-        text("hero_stats_2") % [float(s.get("crit", 0.0)) * 100.0, roundi(float(s.get("armor", 0.0)))]]
     var owned: Dictionary = profile.heroes.owned.get(hero_sel, {})
     var costs: Array = tavern_cfg().get("rank_up_cost", [])
     var shard := text("shard_full")
@@ -2386,24 +2821,13 @@ func hero_model() -> Dictionary:
         {"icon": "icon_bolt", "text": str(roundi(float(s.get("spell", 0.0))))},
         {"icon": "icon_armor", "text": str(roundi(float(s.get("armor", 0.0))))},
         {"icon": "icon_cooldown", "text": text("mult") % float(s.get("cd_mult", 1.0))}]
-    return {"hero": hero_sel, "name": hero_names.get(hero_sel, hero_sel), "tabs": tabs, "slots": hero_slots(hero_sel),
-        "tier": str(heroes_info.get(hero_sel, {}).get("tier", "")), "lead": false,
-        "skill": hero_level_line(hero_sel),
-        "shard": shard, "chips": chips, "act": act, "detail_q": detail_q,
-        "coins": coins(), "bag_line": text("bag_count") % [Gear.g(profile).get("bag", []).size(), Gear.bag_size(data)],
+    return {"kit": true, "hero": hero_sel, "name": hero_names.get(hero_sel, hero_sel), "tabs": tabs, "slots": kit_slots(hero_sel),
+        "tier": str(heroes_info.get(hero_sel, {}).get("tier", "")), "lead": false, "skill": hero_level_line(hero_sel),
+        "shard": shard, "chips": chips, "act": act, "detail_q": detail_q, "coins": coins(),
+        "bag_line": text("bag_count") % [Gear.g(profile).get("bag", []).size(), Gear.bag_size(data)],
         "stash": Gear.g(profile).get("stash", []).size(), "slot_sel": hero_slot_sel,
         "star": sb.star, "star_damage": sb.damage, "star_hp": sb.hp,
         "star_line": text("hero_star_line") % [text("hero_star") % sb.star, text("star_damage") % sb.damage, text("star_hp_bonus") % sb.hp],
-        # KES-C-79: the same line after the star icon ("5 · 星级加成 ...").
         "star_text": text("hero_star_line") % ["%d" % sb.star, text("star_damage") % sb.damage, text("star_hp_bonus") % sb.hp],
         "cards": cards, "detail": detail, "notice": grow_notice, "notice_ok": grow_notice_ok,
-        "stats": " · ".join(stats_lines), "stats_lines": stats_lines,
-        # KES-C-80: hero stars and shards show once 英雄星级 is open.
         "stars_on": feature_open("hero_star")}
-
-# tavern.json (star costs for the hero page's shards), read once.
-var _tavern_cfg := {}
-func tavern_cfg() -> Dictionary:
-    if _tavern_cfg.is_empty():
-        _tavern_cfg = Content.read("tavern")
-    return _tavern_cfg

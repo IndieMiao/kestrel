@@ -193,7 +193,7 @@ class Validation(unittest.TestCase):
     def test_stages(self):
         b=read('battle')
         p=read('progression')
-        self.assertEqual(len(b['stages']),5)
+        self.assertEqual((len(b['stages']),len(p['gear'])),(5,7))
         # KES-C-30 field stages: static enemies kept at a density, kill or boss goal; KES-C-39
         # five stages. KES-C-66: no stage has a time limit any more (a run never ends on time);
         # the time star stays as a bonus target.
@@ -211,8 +211,8 @@ class Validation(unittest.TestCase):
         self.assertEqual(set(rv),{'on','sec','ratio','per_hero','radius'})
         self.assertTrue(isinstance(rv['on'],bool) and 0<rv['sec']<=5 and 0<rv['ratio']<=1 and isinstance(rv['per_hero'],int) and rv['per_hero']>=0 and 20<=rv['radius']<=200,'revive')
         for stage in b['stages']:
-            # KES-C-99: no first clear badges any more (the chests give gear, gear.json).
-            self.assertEqual(stage['reward'],'')
+            # KES-C-39: 1-4 and 1-5 give no badge (reward ""), only gold, XP and tickets.
+            self.assertIn(stage['reward'],[v[0] for v in p['gear']]+[''])
             sc=stage['field'].get('scale',{})
             # KES-C-90: basic / basic_cd scale the enemies' normal attack hit and interval.
             # KES-C-101: the chapter 1 recalibration lifts 1-3's and 1-4's hits past 3 (up to 4).
@@ -876,41 +876,57 @@ class Validation(unittest.TestCase):
         for k in ('go_stage','boss_tag','stage_need'):
             self.assertTrue(t[k],k)
         p=read('progression')
-        for k in ('coins','xp','max_level','points','prereq','maxed','pair','locked','not_owned','unknown','nothing',
-                  'none','nothing_better','bag_full','unique'):
+        for k in ('coins','scrap','xp','max_level','points','prereq','maxed','pair','badge','locked','not_owned','unknown','nothing',
+                  'count','max_quality','merge_badge','keep_badge','none','equipped','worn','nothing_better'):
             self.assertTrue(t['grow_err_'+k],k)
-        for k in ('scrap','badge','count','max_quality','merge_badge','keep_badge','equipped','worn'):
-            self.assertNotIn('grow_err_'+k,t,'KES-C-99: forging, merging and dismantling are gone')
-        gc=read('gear')
         tm=read('team')
-        # KES-C-79 英雄 (L1, replaces the growth screen; KES-C-99: the eight gear slots): a tab per
-        # selectable hero, the overview, the eight slots, eight bag cells, the detail area with its
-        # one action and 一键换装 (工坊 is gone; the market's screen is KES-C-100's).
+        # KES-C-79 英雄 (L1, replaces the growth screen; KES-C-60 slots): a tab per selectable hero,
+        # the overview, the three slots, a bag cell per gear, the detail area with its one action,
+        # 工坊 and 一键换装.
         self.assertGreaterEqual(len(L['hero_tabs']),len(tm['selectable']))
-        self.assertEqual(set(L['hero_slots']),set(gc['slots']))
-        self.assertEqual(len(L['hero_bag']),8)
-        self.assertNotIn('hero_ws',L)
+        self.assertEqual(set(L['hero_slots']),set(p['slots']))
+        self.assertEqual(len(L['hero_bag']),len(p['gear']))
         ha=L['hero_act']
         self.assertTrue(L['hero_detail'][0]<=ha[0] and ha[0]+ha[2]<=L['hero_detail'][0]+L['hero_detail'][2]
                         and L['hero_detail'][1]<=ha[1] and ha[1]+ha[3]<=L['hero_detail'][1]+L['hero_detail'][3],'the action sits in the detail area')
-        htaps=L['hero_tabs']+list(L['hero_slots'].values())+L['hero_bag']+[ha,L['hero_auto']]+head
+        htaps=L['hero_tabs']+list(L['hero_slots'].values())+L['hero_bag']+[ha,L['hero_ws'],L['hero_auto']]+head
         targets('hero page',htaps,('hero_overview','hero_bag_title','hero_notice'))
         self.assertTrue(all(below(r) for r in L['hero_tabs']),'hero tabs below the header')
-        self.assertEqual(set(u['slot_icons']),set(gc['slots']))
+        self.assertEqual(set(u['slot_icons']),set(p['slots']))
         self.assertEqual((t['hero_star_line'].count('%s'),t['hero_free_q'].count('%s'),t['hero_free_q'].count('%d')),(3,1,1))
         for k in ('hero_free_head','hero_free','hero_worn_by','hero_none','hero_auto','hero_ok_equip','hero_ok_take',
-                  'hero_ok_unequip','hero_ok_auto','bag','bag_count','equip','unequip','shard_full'):
+                  'hero_ok_unequip','hero_ok_auto','ws_ok_onto','bag','equip','unequip','craft','shard_full'):
             self.assertTrue(t[k],k)
         self.assertEqual(t['hero_ok_take'].count('%s'),3)
-        for k in [k for k in L if k.startswith('ws_')]+[k for k in t if k.startswith('ws_') or (k.startswith('fx_') and k not in ('fx_full','fx_low'))]+[k for k in ('workshop','craft','grow_ok_craft') if k in t]:
-            self.fail('KES-C-99: the workshop is gone, %s left'%k)
-        # KES-C-99: five gear quality colours (white, blue, yellow, green set, orange #ff9b2f) and the
-        # hero rarity colours apart from them.
-        self.assertEqual(u['quality_colors'],['e8eef4','5aa9ff','ffd94a','6fdc6f','ff9b2f'])
-        self.assertEqual(len(u['quality_colors']),len(gc['qualities']))
-        self.assertEqual(set(u['tier_colors']),{'R','SR','SSR','UR'})
+        # C-33 workshop (KES-C-79: the hero page's L2): one cell per normal template and quality
+        # (row-major), 拆解 and 合成 at the bottom, the header's 返回.
+        normal=[g[0] for g in p['gear'] if g[2] in p['normal_slots']]
+        self.assertEqual(len(L['ws_cells']),len(normal)*len(p['qualities']))
+        targets('workshop',L['ws_cells']+[L['ws_merge'],L['ws_dismantle']]+head,('ws_detail','ws_notice'))
+        self.assertTrue(all(below(r) for r in L['ws_cells']),'workshop below the header')
+        for k in ('workshop','ws_info','ws_count','ws_merge','ws_merge_cost','ws_dismantle','ws_dismantle_gain','ws_next','ws_top','ws_pick',
+                  'ws_ok_merge','ws_ok_dismantle','fx_extra'):
+            self.assertTrue(t[k],k)
+        fxkeys={k for v in list(p['gear_fx'].values())+list(p['gear_extra'].values()) for k in v if not isinstance(v[k],(list,str))}
+        for k in fxkeys:
+            if k in ('twin_skill','bomb_skills','chain_kinds','delay','ratio','extra_jumps','last_decay','range_add'):
+                continue
+            self.assertIn('fx_'+k,t,'workshop text for effect key %s'%k)
+        self.assertEqual(len(u['quality_colors']),len(p['qualities']))
+        # KES-C-99 kit hero page (new gear switched on): eight slots, eight bag cells, its own colours.
+        gc=read('gear')
+        self.assertEqual(set(L['kit_slots']),set(gc['slots']))
+        self.assertEqual(set(u['kit_slot_icons']),set(gc['slots']))
+        self.assertEqual(len(L['kit_bag']),8)
+        self.assertEqual(u['kit_quality_colors'],['e8eef4','5aa9ff','ffd94a','6fdc6f','ff9b2f'])
+        targets('kit hero page',L['hero_tabs']+list(L['kit_slots'].values())+L['kit_bag']+[ha,L['hero_auto']]+head,('hero_overview','kit_bag_title','hero_notice'))
+        for k in ('bag_count','drop_stash','drop_sold','drop_stash_tag','grow_err_bag_full','grow_err_unique','grow_err_off'):
+            self.assertTrue(t[k],k)
+        self.assertTrue(t['grow_ok_craft'])
         self.assertNotIn('grow_ok_level',t)
-        for k in ('drops','drop_new','drop_stash','drop_sold','drop_stash_tag'):
+        for s in p['slots']:
+            self.assertTrue(t['slot_'+s],s)
+        for k in ('drops','drop_new','drop_scrap'):
             self.assertTrue(t[k],k)
         # KES-C-52: a team wipe holds the result panel back briefly (real seconds, at most 3).
         self.assertTrue(isinstance(u['wipe_result_delay_sec'],(int,float)) and 0<=u['wipe_result_delay_sec']<=3)
@@ -1010,15 +1026,29 @@ class Validation(unittest.TestCase):
         self.assertEqual({k for k in icons if k!='note'},{'_skill','_enhance','_variant','_passive','_key','_legend','_default'})
         self.assertTrue(all(v in u['icon_concepts'].values() for k,v in icons.items() if k!='note'),'tree icons from the icon table (KES-C-79)')
     def test_progression(self):
-        # K06b growth numbers that are left after KES-C-99 (the old gear, forging, merging, scrap
-        # and drops in battle are gone; gear is gear.json, test_gear).
+        # K06b: gear and talent effects are structured data dispatched by ID (docs/07), one
+        # entry per gear / talent, with the numbers docs/03 gives.
         p=read('progression')
         b=read('battle')
-        for k in ('gear','craft_cost','badge_craft_cost','salvage','gear_drop_per_wave','win_random_gear','drop_quality','qualities',
-                  'quality_mult','merge_count','merge_scrap','extra_from','slots','normal_slots','craft_unlock_stage','gear_fx','gear_extra'):
-            self.assertNotIn(k,p,'KES-C-99: %s (old gear) is gone'%k)
+        gear={g[0]:g for g in p['gear']}
+        self.assertEqual(len(gear),7)
+        self.assertTrue(all(len(g)==4 and g[2] in p['slots'] for g in p['gear']))
+        self.assertEqual(p['slots'],['weapon','armor','badge'])
+        self.assertEqual(set(gear),set(p['gear_fx']))
         for k in ('talents','talent_tree','talent_fx','stage_xp','xp_per_level','xp_step','level_coins','max_level'):
             self.assertNotIn(k,p,'KES-C-101: %s (team level, 三翼星盘) is gone'%k)
+        normal=[g[0] for g in p['gear'] if g[2] in p['normal_slots']]
+        self.assertEqual(normal,['edge','spring','plate','boots'])
+        badges=[g[0] for g in p['gear'] if g[2]=='badge']
+        self.assertEqual(sorted(badges),sorted(s['reward'] for s in b['stages'] if s['reward']),'each badge is one stage first clear')
+        self.assertIn(p['craft_unlock_stage'],[s['id'] for s in b['stages']])
+        fx=p['gear_fx']
+        # KES-C-60: every effect is the wearer's own (plate a share of its own bar, spring its own skill).
+        self.assertEqual((fx['edge'],fx['spring'],fx['plate'],fx['boots']),
+            ({'normal_add':0.15},{'cd_mult':0.85},{'hp_pct':0.30},{'speed_add':0.10,'anchor_add':0.10}))
+        # KES-C-101: the badges no longer hook the old lead skills; each one's general effect stays.
+        self.assertEqual((fx['twin'],fx['fuse'],fx['coil']),({'range_add':0.15},{'skill_add':0.10},{'interval_mult':0.92}))
+        self.assertEqual((p['craft_cost'],p['salvage']),(24,6))
         # KES-C-101 each hero's level (design KES-C-94 section 6): 20 + 10 L + 2 L^2 to the next
         # level, 1..30; first clears 80 / 120 / 220 / 200 / 320, replays half, a loss 30% x progress,
         # x2 under the highest hero level. First clears alone take Bruno to 9 级 at the end of 1-5.
@@ -1034,10 +1064,42 @@ class Validation(unittest.TestCase):
             xp+=hl['first'][st]
             while xp>=need(lv): xp-=need(lv); lv+=1
         self.assertEqual(lv,9)
+        # KES-C-60: a badge can be forged once its stage is won, dearer than a normal copy.
+        self.assertTrue(p['badge_craft_cost']>p['craft_cost'] and p['badge_craft_cost']>p['salvage']*len(p['qualities']))
         self.assertNotIn('cost_per_rank',p)
+        self.assertTrue(0<p['gear_drop_per_wave']<1 and p['win_random_gear']>=0)
+        # C-33 qualities and merging: five qualities white..gold, rising multipliers from 1.0,
+        # three copies per merge with a fee per step, purple+ extras for the normal templates
+        # only, using effect keys the battle snapshot knows; drops are white.
+        self.assertEqual([q[0] for q in p['qualities']],['white','green','blue','purple','gold'])  # profile.gd MAX_QUALITIES 5
+        m=p['quality_mult']
+        self.assertTrue(len(m)==5 and m[0]==1.0 and all(m[i]<m[i+1] for i in range(4)),m)
+        self.assertEqual(p['merge_count'],3)
+        self.assertTrue(len(p['merge_scrap'])==4 and all(x>=0 for x in p['merge_scrap']))
+        self.assertEqual(p['extra_from'],3)
+        self.assertEqual(p['drop_quality'],0)
+        self.assertEqual(set(p['gear_extra']),set(normal))
+        known={'normal_add','skill_add','speed_add','anchor_add','radius_add','hp_pct','wave_heal_pct','cd_mult','interval_mult','range_add'}
+        self.assertEqual(p['gear_extra']['plate'],{'wave_heal_pct':0.05})
+        for g in normal:
+            self.assertTrue(set(p['gear_fx'][g])<=known and set(p['gear_extra'][g])<=known,g)
+        self.assertTrue(all(1-(1-p['gear_fx'][g][k])*m[-1]>0 for g in normal for k in p['gear_fx'][g] if k.endswith('_mult')),'gold multipliers stay positive')
+        # No scrap loop: merging then dismantling (6 x (q + 1)) always gives back less; forging
+        # again costs more than dismantling the copy gives back (KES-C-60 repeat forging).
+        for q in range(4):
+            self.assertLess(p['salvage']*(q+2),3*p['salvage']*(q+1)+p['merge_scrap'][q])
+        self.assertGreater(p['craft_cost'],(p['salvage']+2)*1)
+        self.assertEqual(p['merge_scrap'],[3,6,12,24])
+        # KES-C-60 (nine slots instead of three): 1-1 expected 3 milestones x 0.45 + 2 = 3.35
+        # normal templates a victory (KES-C-30 had 3 x 0.3 + 1 = 1.9); KES-C-74 slower gear:
+        # 3 x 0.25 + 1 = 1.75.
+        s1=next(x for x in b['stages'] if x['id']=='pine_01')
+        self.assertAlmostEqual(len(s1['field']['milestones'])*p['gear_drop_per_wave']+p['win_random_gear'],1.75)
     def test_gear(self):
         # KES-C-99 (design KES-C-95 v2, plan A, Q-145), recomputed here from the design's tables.
         g=read('gear'); ab=read('abilities')['abilities']; cm=read('combat')
+        # The switch (PM C-99#6): shipped off until KES-C-100's screens are in.
+        self.assertIs(g['enabled'],False)
         S=['head','shoulder','chest','feet','neck','ring','main','off']
         self.assertEqual(g['slots'],S)
         self.assertEqual(set(g['slot_names']),set(S))
@@ -1117,7 +1179,7 @@ class Validation(unittest.TestCase):
             self.assertEqual(tuple(price(t,L) for L in (1,5,10)),row,t)
             self.assertEqual(tuple(price(t,L)//M['sell_div'] for L in (1,5,10)),tuple(x//5 for x in row),t)
         self.assertEqual([M['refresh_base']+M['refresh_per_level']*L for L in (1,5,10)],[12,20,30])
-        self.assertEqual({f['id']:f['stage'] for f in read('unlocks')['features']}['market'],M['stage'])
+        self.assertIn(M['stage'],{x['id'] for x in read('battle')['stages']})
         # The old gear's conversion (docs/plans/C-99.md): scrap and each old copy by its quality.
         self.assertEqual(g['convert'],{'scrap':2,'copy':[12,40,130,420,1300]})
     def test_classes(self):
@@ -1805,12 +1867,13 @@ class Validation(unittest.TestCase):
         at=[order.index(f['stage']) for f in c['features']]
         self.assertEqual(at,sorted(at),'features listed in the order they open')
         self.assertEqual({f['id']:f['stage'] for f in c['features']},{'hero':'pine_01','talent':'pine_01','team':'pine_02','stars':'pine_02',
-            'market':'pine_02','codex':'pine_03','tavern':'pine_04','hero_star':'pine_04','chapter2':'pine_05'},
-            'C-72 plan A with KES-C-101 (C-94#37) and KES-C-99: 1-1 英雄和技能天赋 → 1-2 编队、星章和市场 → 1-3 图鉴 → 1-4 酒馆和星级; no 远征团等级, no 工坊')
+            'codex':'pine_03','tavern':'pine_04','hero_star':'pine_04','workshop':'pine_05','chapter2':'pine_05'},
+            'C-72 plan A with KES-C-101 (C-94#37): 1-1 英雄和技能天赋 → 1-2 编队和星章 → 1-3 图鉴 → 1-4 酒馆和星级 → 1-5 工坊; no 远征团等级')
         # 编队's slot opens on the same stage (team.json slot_unlock), so 编队 never shows a team of one.
         self.assertEqual(read('team')['slot_unlock'][1],{f['id']:f['stage'] for f in c['features']}['team'])
         self.assertTrue(set(c['tabs'])<=set(u['tabs'])-{'home'} and set(c['tabs'].values())<=set(ids),'tabs name a tab and a feature')
-        pages={'home','hero','prepare','tree','tavern','map','codex'}
+        gear=[g[0] for g in read('progression')['gear']]
+        pages={'home','hero','prepare','tree','tavern','map','codex','workshop'}
         texts=[]
         for k,it in c['intros'].items():
             self.assertIn(k,ids,'an intro belongs to a feature')
@@ -1831,7 +1894,7 @@ class Validation(unittest.TestCase):
                 if kind=='tab':
                     self.assertIn(arg,u['tabs'])
                 elif kind=='bag':
-                    self.assertTrue(arg.isdigit(),'KES-C-99: bag:<cell index>')
+                    self.assertIn(arg,gear)
                 elif kind in ('card','node'):
                     self.assertIn(arg,('free','open'))
                 elif kind=='tavern':

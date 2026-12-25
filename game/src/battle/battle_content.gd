@@ -30,7 +30,7 @@ static func load_all() -> Dictionary:
         "buffs": read("buffs"),           # ... the buff table
         "classes": read("classes"),       # KES-C-101 three classes and the heroes' class
         "talent_trees": read("talent_trees"),   # ... the skill talent trees
-        "gear": read("gear"),             # KES-C-99 gear: slots, affixes, sets, legends, chests, bag, market
+        "gear": read("gear"),             # KES-C-99 new gear (behind gear.json enabled): slots, affixes, sets, chests, market
     }
 
 static func find_stage(battle: Dictionary, stage_id: String) -> Dictionary:
