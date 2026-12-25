@@ -60,8 +60,16 @@ static func setup(s, h: Dictionary):
     var lo := loadout(s, id)
     var c := Heroes.cls(s.data, id)
     var st := Heroes.stats(s.data, id, lo)
+    # KES-C-60 gear on the wearer: 发条 its skill cooldowns (cd_mult), 双翼 its skills' reach (range_add).
+    st.cd_mult = float(st.cd_mult) * float(s.hmod(id, "cd_mult", 1.0))
     var cast := Combat.caster(s.data, st, [], str(c.get("role", "caster")), "hero", s.hz)
     cast.slots = Heroes.slot_rows(s.data, id, lo)
+    var wide := 1.0 + float(s.hmod(id, "range_add", 0.0))
+    if wide != 1.0:
+        for row in cast.slots:
+            for k in ["range", "radius"]:
+                if row.has(k):
+                    row[k] = float(row[k]) * wide
     cast["side"] = "hero"
     cast["cd_scale"] = 1.0
     var rng := RandomNumberGenerator.new()

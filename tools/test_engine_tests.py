@@ -40,7 +40,7 @@ OLD_WORKFLOW=['smoke','input_smoke','k02_follow','k02_replay','k03_battle','k03_
     'c32_perf','c39_balance','c45_pace','c47_slots','c59_heroes','c60_gear','c61_stars','c62_hero_page','c70_transition','c52_ui','c57_text_fit']
 # Scripts that are not tests (evidence tools, writers, harnesses, report tools) or are run separately.
 NOT_TESTS={'asset_pack_smoke','export_pack_probe','tour_record','c50_feel','c57_device','c60_runs','font_sheet',
-    'k06a_writer','k06b_writer','k06c_writer','c60_writer','talent_writer','k08_sheet',
+    'k06a_writer','k06b_writer','k06c_writer','talent_writer','k08_sheet',
     'c37_shots','c45_shots','c47_shots','c48_shots','c51_shots','c52_shots','c57_shots','c59_shots','c60_shots','c61_shots','c62_shots','c65_shots','c70_shots'}
 
 def git(cwd,*args,check=True,show=True):
