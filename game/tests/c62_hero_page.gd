@@ -13,6 +13,7 @@ extends SceneTree
 #   godot --headless --path game --script res://tests/c62_hero_page.gd
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
+const Heroes = preload("res://src/meta/heroes.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const Slots = preload("res://tests/lib/slots.gd")
@@ -51,7 +52,7 @@ func w(id: String, q: int) -> Dictionary:
 func center(a: Array) -> Vector2:
     return BattleFlow.rect(a).get_center()
 
-# Bruno 5 stars, Penny 3, Nick 1 (all owned), Astra on loan; Bruno, Penny, Nick fielded.
+# Bruno 5 stars, Penny 3, Nick 1, Astra 1 (KES-C-101: no trial loans, all owned); Bruno, Penny, Nick fielded.
 func star_flow():
     var f = BattleFlow.new(data)
     f.profile.heroes.owned["bruno"] = {"stars": 5, "shards": 0}
@@ -59,6 +60,7 @@ func star_flow():
     f.profile.heroes.owned["nick"] = {"stars": 1, "shards": 0}
     f.profile.heroes.loans.erase("penny")
     f.profile.heroes.loans.erase("nick")
+    f.profile.heroes.owned["astra"] = Heroes.fresh_entry(data, "astra")
     Slots.open_all(f, team("bruno", "penny", "nick"))
     f.quit()
     f.open_home()

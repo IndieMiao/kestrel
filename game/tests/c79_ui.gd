@@ -8,6 +8,7 @@ extends SceneTree
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Progression = preload("res://src/meta/progression.gd")
+const Heroes = preload("res://src/meta/heroes.gd")
 const Slots = preload("res://tests/lib/slots.gd")
 const UiProbe = preload("res://tests/lib/ui_probe.gd")
 const SETTINGS := "user://c79_ui_settings.cfg"
@@ -62,14 +63,14 @@ func test_tabs_and_layers():
         if f.overlay != "home":
             check(f.press(center(L.page_back), 0) in ["back", "tavern:close"] and f.overlay == "home", "%s: the header's 返回 goes home" % k)
     # Every entry the old home had is still reachable: 英雄 (tab, card), 编队, 天赋, 图鉴, 酒馆,
-    # 工坊 (hero page), 选关 (chapter card), 设置, the expedition level (badge).
+    # 工坊 (hero page), 选关 (chapter card), 设置 (KES-C-101: the expedition level badge is gone).
     var entries := [[center(L.home_heroes.lead), "hero"], [center(L.home_team), "prepare"], [center(L.home_chapter), "map"],
-        [center(L.home_settings), "settings"], [center(L.home_level), "level"]]
+        [center(L.home_settings), "settings"]]
     for e in entries:
         check(f.press(e[0], 0) != "blocked" and f.overlay == e[1], "home reaches %s" % e[1])
         check(f.back() in ["back", "cancel"] and f.overlay == "home", "%s: back is one layer up (home)" % e[1])
     # One layer up from every page, never by where it was opened from.
-    var up := {"map": "home", "prepare": "home", "hero": "home", "tree": "home", "codex": "home", "level": "home",
+    var up := {"map": "home", "prepare": "home", "hero": "home", "tree": "home", "codex": "home",
         "settings": "home", "workshop": "hero"}
     for page in up:
         f.overlay = "home"
@@ -84,8 +85,6 @@ func test_tabs_and_layers():
                 f.open_tree()
             "codex":
                 f.open_codex()
-            "level":
-                f.open_level()
             "settings":
                 f.overlay = "settings"
             "workshop":
@@ -97,14 +96,14 @@ func test_tabs_and_layers():
     # 重置 on the tree (KES-C-77's confirm box, an L3 popup): back closes it, the tree stays.
     f.overlay = "home"
     f.profile.wallet.coins = 1000
-    f.open_tree()
-    f.tree_light("strike")
+    f.open_tree("bruno")
+    f.tree_light("w_charge")
     check(f.press(center(L.page_side), 0) == "confirm" and f.tree_confirm, "the header's red 重置 asks first")
     check(f.back() == "cancel" and f.overlay == "tree" and not f.tree_confirm, "back closes the confirm box, the tree stays")
     f.back()
     f.open_tree()
     f.press(center(L.page_side), 0)
-    check(f.press(center(L.confirm_buttons.yes), 0) == "reset" and f.profile.talents.is_empty(), "确认 resets")
+    check(f.press(center(L.confirm_buttons.yes), 0) == "reset" and Heroes.points_spent(Heroes.entry(f.profile, "bruno", f.data), f.data, "bruno") == 0, "确认 resets")
     f.back()
     # The tavern's records are its L2.
     f.overlay = "home"
@@ -115,11 +114,11 @@ func test_tabs_and_layers():
     # Red dots only for something to do now.
     check(f.home_model().tabs.filter(func(t): return t.dot).map(func(t): return t.key) == ["talent"] and not f.home_model().team_dot,
         "new profile: the starting talent point puts the only dot on 天赋")
-    f.open_tree()
-    f.tree_light("strike")
+    f.open_tree("bruno")
+    f.tree_light("w_charge")
     f.back()
     check(not f.home_model().tabs.any(func(t): return t.dot), "no free point: no dot")
-    f.profile.level = 3
+    f.profile.heroes.owned.bruno.level = 3
     check(f.home_model().tabs.filter(func(t): return t.dot).map(func(t): return t.key) == ["talent"], "free talent points: 天赋 dot")
 
 # The slot a result opened stays picked for 编队 (and its red dot stays) whatever runs since;
@@ -250,13 +249,11 @@ func test_screens(rich: bool):
     var tag := "rich" if rich else "new"
     if rich:
         Slots.open_all(f)
-        f.profile.level = int(f.data.progression.max_level) - 1
-        f.profile.xp = 99999
         f.profile.wallet.coins = 99999
         f.profile.wallet.scrap = 99999
         f.profile.wallet[str(f.data.progression.recruit_tickets.ticket)] = 99999
         for id in ["bruno", "penny", "nick", "astra"]:
-            f.profile.heroes.owned[id] = {"stars": 5, "shards": 0}
+            f.profile.heroes.owned[id] = {"stars": 5, "shards": 0, "level": Heroes.max_level(f.data) - 1, "xp": Heroes.need(f.data, Heroes.max_level(f.data) - 1) - 1}
             f.profile.heroes.loans.erase(id)
         var stock := {}
         for id in Progression.gear_ids(f.data):
@@ -274,9 +271,6 @@ func test_screens(rich: bool):
     await screen(view, "home (%s)" % tag)
     check(UiProbe.icons(view).filter(func(n): return n in ["icon_hero", "icon_talent", "icon_fort", "icon_tavern", "icon_codex"]).size() >= 5,
         "home (%s): the five tab icons" % tag)
-    f.open_level()
-    await screen(view, "level popup (%s)" % tag, false, true)
-    f.back()
     f.overlay = "settings"
     await screen(view, "settings popup (%s)" % tag, false, true)
     f.back()
@@ -305,7 +299,7 @@ func test_screens(rich: bool):
     f.back()
     f.open_tree()
     await screen(view, "talents (%s)" % tag, true)
-    f.tree_tap("strike")
+    f.tree_tap("w_charge")
     await screen(view, "talents, a node picked (%s)" % tag, true)
     f.profile.wallet.coins = maxi(f.coins(), 1000)
     f.tree_act()
