@@ -3,8 +3,9 @@ extends SceneTree
 # exactly as before K04. tests/replays/k04_default_baseline.json was recorded on the
 # K03 code (main fbca9cb) and holds, for the three scripted runs of tests/k03_runs.gd,
 # the result() dictionary and every event fingerprint. K06b loot events (drawn from their
-# own random stream, they never change the fight) are not in the baseline: they are left
-# out of the comparison and checked on their own (one per drop in result().drops).
+# own random stream, they never change the fight) are not in the baseline. KES-C-99: gear no
+# longer drops in battle (the chest comes with the settlement), so there are no loot events and
+# result().drops is empty; the baseline's recorded drops are left out of the comparison.
 # Re-recorded for KES-C-59 (one HP bar per hero): team_damage events name the hero hit, the
 # result HP is the three bars added up (355 at full) and the regroup shield is 25 on each
 # hero, so two hits in the active run soak more; every other event and the times are as before.
@@ -67,7 +68,7 @@ func play(policy: Callable) -> Dictionary:
                 continue
             events.append(Finger.signature(e))
     var r: Dictionary = s.result()
-    check(loot == r.drops and (r.outcome != "victory" or loot.size() >= 1), "loot events match result().drops %s" % [loot])
+    check(loot.is_empty() and r.drops.is_empty(), "KES-C-99: no loot in battle %s" % [loot])
     r.time = snappedf(r.time, 0.001)
     return {"result": r, "events": events}
 
@@ -78,6 +79,8 @@ static func canon(v) -> String:
 func compare(name: String, got: Dictionary, want: Dictionary):
     var wr: Dictionary = want.get("result", {})
     for key in wr:
+        if key == "drops":
+            continue     # KES-C-99: no drops in battle any more (checked in play())
         var a = got.result.get(key)
         var b = wr[key]
         var same: bool = canon(a) == canon(b) if not (a is float or a is int) else is_equal_approx(float(a), float(b))

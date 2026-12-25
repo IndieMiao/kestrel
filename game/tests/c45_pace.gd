@@ -130,12 +130,15 @@ func test_pace_numbers():
 func test_growth_speed():
     var fresh = BattleSim.new(data, "pine_01", {"upgrades": false})
     var lv20 = BattleSim.new(data, "pine_01", {"upgrades": false, "level": 20})
-    var gear = BattleSim.new(data, "pine_01", {"upgrades": true, "gear": {"bruno": {"coil": 0}}})
+    # KES-C-99: a ring with 攻击速度 +8% (the old 感应线圈 x0.92 is gone).
+    var ring := {"type": "ring", "slot": "ring", "level": 10, "q": 1, "lean": "phys", "base": {"crit": 0.028}, "affixes": [["atk_speed", 0.08]],
+        "fixed": [], "name": "迅捷的戒指", "lock": false, "new": false}
+    var gear = BattleSim.new(data, "pine_01", {"upgrades": true, "gear": {"bruno": [ring]}})
     var f := line("Lv1", fresh)
     var t := line("Lv20", lv20)
     var g := line("coil", gear)
     check(f == t, "a level adds power, not speed: the intervals stay (%s / %s)" % [f, t])
-    check(g.bruno < f.bruno and is_equal_approx(g.bruno, snappedf(1.2 * 0.92 * 60, 1) / 60.0), "感应线圈: Bruno's attack x0.92")
+    check(g.bruno < f.bruno and is_equal_approx(g.bruno, snappedf(1.2 / 1.08 * 60, 1) / 60.0), "攻击速度 +8%%: Bruno's attack 1.2 / 1.08 s (%.3f)" % g.bruno)
     Upgrades.grant(gear, "haste", 4)
     Upgrades.grant(gear, "horn", 4)
     var gh := line("coil+haste4+horn4", gear)

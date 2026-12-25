@@ -28,6 +28,7 @@ extends SceneTree
 #   codex           图鉴 (KES-C-71 content)
 #   home_full       据点 with three heroes (5★ lead, a trial hero, gold gear) and the 编队 dot
 #   hero_full       英雄 for the lead with spare copies in every quality
+const GearFill = preload("res://tests/lib/gear_fill.gd")      # KES-C-99
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
@@ -127,14 +128,10 @@ func run():
     await shot("prepare")
     tap("page_back")
     check(tap_rect(f.rect(f.ui.layout.home_tabs.hero)) == "hero", "英雄 tab")
-    check(tap_rect(f.rect(f.ui.layout.hero_bag[4])) == "focus" and f.hero_model().act.kind == "equip", "pick the first clear badge: 穿上")
+    check(tap_rect(f.rect(f.ui.layout.hero_bag[4])) == "focus" and f.hero_model().act.kind == "equip", "pick the chest's item: 穿上")
     await shot("hero_detail")
     check(tap("hero_act") == "equip", "穿上")
     await shot("hero")
-    check(tap("hero_ws") == "workshop", "工坊")
-    tap_rect(f.rect(f.ui.layout.ws_cells[0]))
-    await shot("workshop")
-    tap("page_back")
     tap("page_back")
     check(tap_rect(f.rect(f.ui.layout.home_tabs.talent)) == "tree", "天赋 tab")
     tap_rect(f.rect(f.ui.layout.tree_nodes.strike))
@@ -157,11 +154,7 @@ func run():
     # A fuller profile: three slots, the lead at 5 stars, a trial hero, gold gear, spare copies.
     Slots.open_all(f)
     f.profile.heroes.owned["bruno"] = {"stars": 5, "shards": 0}
-    f.profile.wallet.scrap = 120
-    f.profile.gear.stock = {"edge": [2, 1, 1, 0, 1], "spring": [1, 0, 0, 1, 0], "plate": [2, 2, 0, 0, 0], "boots": [1, 1, 0, 0, 0],
-        "twin": [1, 0, 0, 0, 0]}
-    f.profile.gear.worn = {"bruno": {"weapon": {"id": "edge", "q": 4}, "armor": {"id": "plate", "q": 1}, "badge": {"id": "twin", "q": 0}},
-        "penny": {"weapon": {"id": "spring", "q": 3}}}
+    GearFill.fill(f, 24, 10, ["bruno", "penny"])
     f.team_hint = 2
     f.open_home()
     await shot("home_full")

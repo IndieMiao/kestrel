@@ -2292,7 +2292,7 @@ func hero_auto() -> String:
 func _apply_free(r: Dictionary, what: String, ok_text: String) -> String:
     last_op = r
     if not r.ok:
-        grow_notice = text("grow_err_" + str(r.code)) if ui.texts.has("grow_err_" + str(r.code)) else str(r.code)
+        grow_notice = text("grow_err_" + str(r.code)) if ui.text.has("grow_err_" + str(r.code)) else str(r.code)
         if grow_notice.count("%") > 0:
             grow_notice = grow_notice % r.get("args", [])
         grow_notice_ok = false
@@ -2317,9 +2317,9 @@ func hero_stats(hero: String) -> Dictionary:
     Gear.apply_stats(st, gb)
     return {"hp": int(BattleSim.hero_max_hp(data, [hero], m, lo)[hero]), "stats": st, "mods": gb}
 
-# The detail lines of one item: name, level and quality, then its stats ("护甲 +11").
+# The detail lines of one item: name and level (the quality is its colour), then its stats ("护甲 +11").
 func item_lines(it: Dictionary) -> String:
-    var lines: Array = ["%s  Lv%d %s" % [it.name, int(it.level), Gear.quality_name(data, int(it.q))]]
+    var lines: Array = ["%s  Lv%d" % [it.name, int(it.level)]]     # KES-C-79: the quality by colour only
     var parts: Array = []
     for k in it.get("base", {}):
         parts.append(_stat_part(str(k), float(it.base[k])))
@@ -2334,7 +2334,7 @@ func item_lines(it: Dictionary) -> String:
     return "\n".join(lines)
 
 func _stat_part(k: String, v: float) -> String:
-    var nm := str(ui.texts.get("stat_" + k, k))
+    var nm := str(ui.text.get("stat_" + k, k))
     return _affix_part(nm, v, 3 if k == "crit" else 0)
 
 func _affix_part(nm: String, v: float, dec: int) -> String:

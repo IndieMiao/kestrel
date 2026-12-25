@@ -9,6 +9,7 @@ extends SceneTree
 # long first clear, ticket and drop lines), grow, grow_focus (a three-line description),
 # workshop (stock in every cell, one selected). Uses only the public flow, so it also runs on
 # the build before KES-C-52 for the "before" shots.
+const GearFill = preload("res://tests/lib/gear_fill.gd")      # KES-C-99
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
@@ -88,24 +89,16 @@ func run():
         play(1)
     var m: Dictionary = f.result_model()
     m.coins_total = 123456
-    m.first_clear_name = "双翼徽记"
     m.tickets = 17
-    m.drops_line = f.text("drops") % "、".join([f.text("drop_new") % "疾行靴·紫", f.text("drop_scrap") % ["发条·白", 4]])
+    m.drops_line = f.text("drops") % "、".join([f.text("drop_stash") % "霜咬 · 法杖", f.text("drop_sold") % ["戒指", 36]])
     await shot("result_victory")
-    # Growth and workshop with a richer profile.
+    # The hero page with a richer profile (KES-C-99: the workshop is gone).
     f.profile.wallet.coins = 12345
-    f.profile.xp = 4321
-    f.profile.wallet.scrap = 480
-    for c in f.ws_cells():
-        Progression._add(f.profile, str(c.id), int(c.q), 3 if int(c.q) < 2 else 1, f.data)
+    GearFill.fill(f, 20)
     f.open_home()                       # KES-C-79: the hero page has the growth screen's spends
     f.open_hero("bruno")
     await shot("grow")
-    f.hero_pick("twin")
+    f.hero_pick(str(f.hero_bag()[0]))
     await shot("grow_focus")
-    f.open_workshop()
-    var cells: Array = f.ws_cells()
-    f.ws_select(str(cells[15].id), int(cells[15].q))
-    await shot("workshop")
     print("C52_SHOTS failures=", failures)
     quit(1 if failures else 0)

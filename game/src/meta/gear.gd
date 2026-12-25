@@ -87,6 +87,11 @@ static func round_to(v: float, dec: int) -> float:
     var p := pow(10.0, dec)
     return roundf(v * p) / p
 
+# A rolled number as it is saved: whole numbers as int (so a reloaded item equals the one rolled),
+# the rest as float.
+static func _out(v: float, dec: int):
+    return roundi(v) if dec <= 0 else v
+
 # A value in [lo, hi]: integers between the rounded ends, decimals rounded to dec places. upper:
 # only the upper half (lo moves to the middle; hi is always the strong end, negatives included).
 static func roll_value(rng: RandomNumberGenerator, r: Array, dec: int, upper := false) -> float:
@@ -230,12 +235,13 @@ static func roll_item(rng: RandomNumberGenerator, data: Dictionary, spec: Dictio
     var base := {}
     var br: Array = c.get("base_roll", [1.0, 1.0])
     for st in td.get("base", {}):
-        base[str(st)] = base_value(data, td.base[st], level, rng.randf_range(float(br[0]), float(br[1])), q == ORANGE, str(st))
+        base[str(st)] = _out(base_value(data, td.base[st], level, rng.randf_range(float(br[0]), float(br[1])), q == ORANGE, str(st)),
+            int(c.get("base_dec", {}).get(str(st), 0)))
     it["base"] = base
     var taken: Array = []
     for fr in fixed_rows:
         var ad := affix_def(data, str(fr[0]))
-        it.fixed.append([str(fr[0]), roll_value(rng, fr[1], int(ad.get("dec", 0)))])
+        it.fixed.append([str(fr[0]), _out(roll_value(rng, fr[1], int(ad.get("dec", 0))), int(ad.get("dec", 0)))])
         taken.append(str(fr[0]))
     var qd: Dictionary = c.qualities[q]
     var n := int(_weighted(rng, qd.get("affixes", [[0, 1.0]])))
@@ -247,7 +253,7 @@ static func roll_item(rng: RandomNumberGenerator, data: Dictionary, spec: Dictio
         var aid := str(_weighted(rng, pool))
         taken.append(aid)
         var ad2 := affix_def(data, aid)
-        it.affixes.append([aid, roll_value(rng, affix_range(data, aid, level, hands), int(ad2.get("dec", 0)), upper)])
+        it.affixes.append([aid, _out(roll_value(rng, affix_range(data, aid, level, hands), int(ad2.get("dec", 0)), upper), int(ad2.get("dec", 0)))])
     if name == "":
         match q:
             BLUE:

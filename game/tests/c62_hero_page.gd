@@ -4,18 +4,20 @@ extends SceneTree
 #      Progression.star_bonus; each tab carries its hero's star; 1 star and 5 stars read
 #      differently; the numbers equal the formation card's and the result screen's (star_rows),
 #      and the page's 生命 equals the max HP that hero gets in the next battle;
-#   2. counts: a gear card lists its free copies per quality ("空闲 白2 蓝1"), not one total;
-#      after putting one on, the counts drop for that quality only; badges keep "空闲 n 件";
+#   2. bag (KES-C-99: the eight slots of the new gear replace the per-quality counts): the bag
+#      cells list the items best first, a slot tap lists only that slot, 穿上 moves an item from
+#      the bag onto the hero and another hero takes it off the first;
 #   3. layout: the star row inside the screen, clear of every target and of the stats line;
-#   4. probe: worst case (5 stars, every quality free, long names worn) every text inside its
-#      frame, no smaller than 24 px in a box, nothing overlapping; the per-quality counts and
-#      the tab stars are drawn; the star row and both stats lines keep 24 px.
+#   4. probe: worst case (5 stars, eight level 20 yellow and orange items worn, a full bag) every
+#      text inside its frame, no smaller than 24 px in a box, nothing overlapping; every bag cell
+#      and the tab stars are drawn; the star row and both stats lines keep 24 px.
 #   godot --headless --path game --script res://tests/c62_hero_page.gd
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Heroes = preload("res://src/meta/heroes.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const Progression = preload("res://src/meta/progression.gd")
+const Gear = preload("res://src/meta/gear.gd")
 const Slots = preload("res://tests/lib/slots.gd")
 const SCREEN := Rect2(0, 0, 720, 1280)
 var failures := 0
@@ -36,7 +38,7 @@ func _initialize():
 func run():
     data = Content.load_all()
     test_star()
-    test_counts()
+    test_bag()
     test_layout()
     await test_probe()
     check(probed == 4, "the probe drew all four hero pages (%d)" % probed)
@@ -117,52 +119,29 @@ func test_star():
         check(h != null and int(h.max_hp) == hp[id], "%s: page 生命 %d is the battle's max HP %s" % [id, hp[id], h.max_hp if h != null else "-"])
     check(hp.bruno == roundi(160 * 1.12), "Bruno 5 stars, level 1: 160 x 1.12 = %d" % hp.bruno)
 
-# ---- 2. counts ----
+# ---- 2. bag ----
 
-func card(m: Dictionary, id: String) -> Dictionary:
-    for c in m.cards:
-        if c.id == id:
-            return c
-    return {}
+func item(t: String, level: int, q: int) -> Dictionary:
+    var td: Dictionary = data.gear.types[t]
+    return {"type": t, "slot": str(td.slot), "level": level, "q": q, "lean": "phys", "base": {}, "affixes": [], "fixed": [],
+        "name": str(td.name), "lock": false, "new": true}
 
-func test_counts():
+func test_bag():
     var f = star_flow()
-    f.profile.gear.stock = {"edge": [2, 0, 1, 0, 0], "spring": [1, 0, 0, 1, 0], "plate": [2, 0, 1, 0, 0], "boots": [1, 1, 0, 0, 0],
-        "twin": [1, 0, 0, 0, 0], "fuse": [1, 0, 0, 0, 0], "coil": [2, 0, 0, 0, 0]}
+    var low := str(Gear.give(f.profile, item("helm", 2, 0), data).uid)
+    var top := str(Gear.give(f.profile, item("sword", 6, 2), data).uid)
+    var mid := str(Gear.give(f.profile, item("helm", 4, 1), data).uid)
     f.open_hero("bruno")
     var m: Dictionary = f.hero_model()
-    var c := card(m, "edge")
-    # The C-60 report: 锋刃·蓝 "空闲 3 件" was one blue and two white.
-    check(c.name == "锋刃·蓝" and c.line == "空闲 白2 蓝1" and c.counts.map(func(x): return [x.q, x.n]) == [[0, 2], [2, 1]],
-        "锋刃: %s %s" % [c.name, c.line])
-    check(card(m, "spring").line == "空闲 白1 紫1" and card(m, "spring").name == "发条·紫", "发条: %s" % card(m, "spring").line)
-    check(card(m, "boots").line == "空闲 白1 绿1", "疾行靴: %s" % card(m, "boots").line)
-    check(card(m, "coil").line == "空闲 2 件" and card(m, "coil").counts.is_empty(), "a badge has one quality: %s" % card(m, "coil").line)
-    for cd in m.cards:
-        if cd.counts.is_empty():
-            continue
-        var n := 0
-        for x in cd.counts:
-            n += int(x.n)
-            check(x.text == Progression.quality_name(data, int(x.q)) + str(x.n), "%s count text %s" % [cd.id, x.text])
-        var free := 0
-        for q in range(Progression.quality_count(data)):
-            free += Progression.free_count(f.profile, cd.id, q)
-        check(n == free, "%s: the per-quality counts add up to the free copies (%d / %d)" % [cd.id, n, free])
-    # Put on the blue: only the blue count drops; the card now says the rest.
-    check(f.hero_gear_tap("edge") == "equip", "Bruno puts on 锋刃·蓝")
-    c = card(f.hero_model(), "edge")
-    check(c.state == "mine" and c.name == "锋刃·蓝" and c.line == "空闲 白2", "worn, two white spare: %s" % c.line)
+    check(m.cards.map(func(c): return c.id) == [top, mid, low], "bag best first: %s" % [m.cards.map(func(c): return c.base)])
+    check(m.cards[0].base == "Lv6 长剑" and m.cards[0].q == 2 and m.bag_line == "背包 3/40", "a cell: level and type in its quality: %s" % m.cards[0].base)
+    check(f.hero_slot_pick("head") == "empty" and f.hero_model().cards.map(func(c): return c.id) == [mid, low], "a slot lists its items only")
+    check(f.hero_pick(mid) == "focus" and f.hero_act() == "equip" and Gear.worn_of(f.profile, "bruno").head == mid, "穿上: the blue helm on Bruno")
+    m = f.hero_model()
+    check(m.slots.filter(func(x): return x.slot == "head")[0].gear == mid and m.cards.map(func(c): return c.id) == [low], "the slot shows it, the bag no more")
     f.hero_tab("penny")
-    check(f.hero_gear_tap("edge") == "equip" and card(f.hero_model(), "edge").line == "空闲 白1", "Penny takes a white: one white left")
-    f.hero_tab("nick")
-    f.hero_gear_tap("edge")
-    c = card(f.hero_model(), "edge")
-    check(c.state == "mine" and c.line == f.text("grow_equipped") and c.counts.is_empty(), "the last white on Nick: %s" % c.line)
-    f.hero_tab("astra")
-    c = card(f.hero_model(), "edge")
-    check(c.state == "others" and c.line.ends_with("穿着") and ["布鲁诺", "佩妮", "尼克"].all(func(n): return c.line.find(n) >= 0) and c.counts.is_empty(), "all worn: %s" % c.line)
-    check(card(f.hero_model(), "twin").line == "空闲 1 件", "双翼 free: %s" % card(f.hero_model(), "twin").line)
+    check(f.hero_gear_tap(mid) == "equip" and Gear.wearer(f.profile, mid) == "penny" and f.grow_notice.find("布鲁诺") >= 0, "Penny takes it off Bruno: %s" % f.grow_notice)
+    check(f.hero_auto() == "auto" and Gear.worn_of(f.profile, "penny").has("main"), "一键换装 puts the sword on Penny")
 
 # ---- 3. layout ----
 
@@ -175,7 +154,6 @@ func test_layout():
         taps.append(BattleFlow.rect(L.hero_slots[k]))
     for a in L.hero_bag:
         taps.append(BattleFlow.rect(a))
-    taps.append(BattleFlow.rect(L.hero_ws))
     taps.append(BattleFlow.rect(L.hero_auto))
     # KES-C-79: the star row is a line of the overview block, clear of every target.
     var row := BattleFlow.rect(L.hero_overview)
@@ -230,13 +208,14 @@ func test_probe():
         f.profile.heroes.loans.erase(id)
     Slots.open_all(f, team("bruno", "astra", "penny"))
     f.quit()
-    # Worst case: every quality of every normal template free (four of each, one worn), the
-    # longest names in gold on the shown hero, 5 stars everywhere.
-    var stock := {}
-    for id in Progression.gear_ids(data):
-        stock[id] = [4, 4, 4, 4, 4] if Progression.normal_pool(data).has(id) else [3, 0, 0, 0, 0]
-    f.profile.gear.stock = stock
-    f.profile.gear.worn = {"nick": {"weapon": w("spring", 4), "armor": w("boots", 4), "badge": w("coil", 0)}}
+    # Worst case (KES-C-99): Nick in eight level 20 yellow and orange items, a full bag of them,
+    # 5 stars everywhere.
+    var rng := RandomNumberGenerator.new()
+    rng.seed = 62
+    for i in range(48):
+        var q := Gear.ORANGE if i % 4 == 0 else Gear.YELLOW
+        Gear.give(f.profile, Gear.roll_item(rng, data, {"level": 20, "q": q, "slot": data.gear.slots[i % 8]}), data)
+    f.profile = Gear.auto_equip(f.profile, "nick", data).body
     f.open_home()
     for id in f.hero_ids():
         f.open_hero(id)
@@ -254,14 +233,11 @@ func test_probe():
             var at: Array = items.filter(func(b): return b.kind == "text" and b.s == c.text)
             check(not at.is_empty() and at.all(func(b): return int(b.k) >= 24), "%s: '%s' drawn at 24 px or more" % [id, c.text])
             check(items.any(func(b): return b.kind == "icon" and b.name == c.icon), "%s: the %s chip has its icon" % [id, c.icon])
-        var want := 0
-        for cd in hm.cards:
-            want += (cd.counts as Array).size()
         var bag := BattleFlow.rect(f.ui.layout.hero_bag[0])
         for cell in f.ui.layout.hero_bag:
             bag = bag.merge(BattleFlow.rect(cell))
-        var drawn: int = items.filter(func(b): return b.kind == "text" and str(b.s).is_valid_int() and bag.has_point(b.rect.get_center())).size()
-        check(want > 0 and drawn == want, "%s: one count per quality with spare copies (%d / %d)" % [id, drawn, want])
+        var drawn: int = items.filter(func(b): return b.kind == "text" and str(b.s).begins_with("Lv") and bag.has_point(b.rect.get_center())).size()
+        check(hm.cards.size() == 8 and drawn == 8, "%s: every bag cell drawn (%d / 8)" % [id, drawn])
         probed += 1
         f.back()
     root.remove_child(view)

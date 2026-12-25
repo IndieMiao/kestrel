@@ -1,9 +1,10 @@
 extends SceneTree
 # K06a headless tests for the local profile and its settlement:
 #  - ECO-01: a 1-1 victory without gear books 164 coins and (KES-C-101) 80 XP on each fielded
-#    hero (40 on a replay, the stage's first clear XP); the first clear badge
-#    only on the first win; reopening the result, the map and back, or settling the same
-#    run_id again books nothing; a new run gets the normal reward again.
+#    hero (40 on a replay, the stage's first clear XP); the first clear only on the first win
+#    (KES-C-99: it gives no badge any more; each win's chest item goes into the bag); reopening
+#    the result, the map and back, or settling the same run_id again books nothing; a new run
+#    gets the normal reward again.
 #  - restart: coins, XP, first clears, best stars, unlocks and the team come back from the
 #    file in a new flow and in a new battle scene.
 #  - SAVE-01: a commit stopped at each step (half written temp, complete temp, backup
@@ -126,8 +127,11 @@ func consistent(b: Dictionary, what: String):
     check(int(b.wallet.coins) == coins and hero_xp(b, "bruno") == xp, "%s: wallet %d / Bruno's XP %d match the ledger %d / %d" % [what, b.wallet.coins, hero_xp(b, "bruno"), coins, xp])
     check(b.settled.slice(b.settled.size() - runs.size()) == runs, what + ": every receipt is in the dedup list")
     var firsts: Array = b.ledger.filter(func(e): return e.first != "")
-    check(firsts.size() == (1 if Profile.first_done(b, "pine_01") else 0) and Progression.total(b, "twin") <= 1,
-        what + ": first clear booked at most once")
+    check(firsts.size() == (1 if Profile.first_done(b, "pine_01") else 0), what + ": first clear booked at most once")
+    var items := 0
+    for e in b.ledger:
+        items += e.get("drops", []).filter(func(d): return str(d.to) != "sold").size()
+    check(b.gear.items.size() == items, what + ": one chest item per booked one (%d / %d)" % [b.gear.items.size(), items])
 
 # ---- tests ----
 
@@ -148,14 +152,10 @@ func test_eco01():
     check(f.sim.opts.get("gear", []).is_empty(), "no gear in the run")
     var m := play(f)
     check(m.outcome == "victory", "1-1 standing still is won (%s %s)" % [m.outcome, m.reason])
-    check(m.gold == 164 and m.xp == 80 and m.first_clear == "twin" and m.first_clear_name == "双翼徽记", "ECO-01: 164 coins, 80 XP, twin badge")
-    # K06b: the win also drops a normal template (booked after the badge).
-    # C-33: every drop is kept as a copy, repeats included.
-    var copies := 0
-    for id in f.profile.gear.stock:
-        copies += Progression.total(f.profile, id)
-    check(f.coins() == 164 and hero_xp(f.profile, "bruno") == 80 and hero_xp(f.profile, "penny") == 80 and Progression.count(f.profile, "twin", 0) == 1 and Progression.total(f.profile, "twin") == 1
-        and copies == 1 + f.receipt.drops.size(), "booked into the profile")
+    check(m.gold == 164 and m.xp == 80 and m.first_clear == "twin" and m.first_clear_name == "", "ECO-01: 164 coins, 80 XP, the first clear (no badge, KES-C-99)")
+    # KES-C-99: the win's chest gives one item, in the bag.
+    check(f.coins() == 164 and hero_xp(f.profile, "bruno") == 80 and hero_xp(f.profile, "penny") == 80 and f.profile.gear.bag.size() == 1
+        and f.receipt.drops.size() == 1 and str(f.receipt.drops[0].uid) == str(f.profile.gear.bag[0]), "booked into the profile")
     check(f.receipt.run == f.run_id and f.receipt.first_key.ends_with("/pine_01/first"), "receipt keyed by run_id, first by profile/stage/first")
     var rev: int = f.profile.rev
     # Reopening the result, or going home from it, books nothing more.
@@ -168,18 +168,18 @@ func test_eco01():
     var again: Dictionary = Profile.settle(f.profile, f.run_id, f.sim.result(), "twin", f.store.cfg)
     check(again.duplicate and again.receipt == f.receipt and again.body == f.profile, "same run_id settled again: duplicate, body unchanged")
     check(f.profile.rev == rev, "no extra write for a reopened result")
-    # A new run of the same stage: normal reward, no badge.
+    # A new run of the same stage: normal reward, not a first clear.
     f.retry()
     check(f.sim.opts.first_clear == false, "replay: first clear closed")
     m = play(f)
     check(m.outcome == "victory" and m.gold == 164 and m.xp == 40 and m.first_clear == "" and m.first_clear_name == "",
         "new run: 164 coins, 40 XP (replay half), no badge")
-    check(f.coins() == 328 and hero_xp(f.profile, "bruno") == 120 and Progression.total(f.profile, "twin") == 1 and f.profile.ledger.size() == 2, "two wins booked")
-    # The run's own preview cannot make a second badge either.
+    check(f.coins() == 328 and hero_xp(f.profile, "bruno") == 120 and f.profile.gear.bag.size() == 2 and f.profile.ledger.size() == 2, "two wins booked, two chest items")
+    # The run's own preview cannot make a second first clear either.
     var fake: Dictionary = f.sim.result()
     fake.first_clear = "twin"
     var s: Dictionary = Profile.settle(f.profile, "run-other", fake, "twin", f.store.cfg)
-    check(s.receipt.first == "" and Progression.total(s.body, "twin") == 1, "first clear decided by the profile, not the run")
+    check(s.receipt.first == "", "first clear decided by the profile, not the run")
     consistent(f.profile, "ECO-01")
     # Defeat: kill and wave gold only, XP for the progress made (none here), first clear not used up.
     var g = BattleFlow.new(WaveContent.load_all())
@@ -222,7 +222,7 @@ func test_restart():
     check(g.campaign.stars_of("pine_01") == {"clear": true, "hp": true, "time": true} and g.campaign.unlocked("pine_02"), "restart: best stars and unlock back")
     check(g.map_model()[1].unlocked and g.map_model()[0].count == 3, "restart: map shows them")
     var hm: Dictionary = g.home_model()
-    check(not hm.level_on and hm.coins == 50 and hm.scrap == g.scrap(), "home top bar: coins, scrap; no expedition level (KES-C-101)")
+    check(not hm.level_on and hm.coins == 50 and not hm.has("scrap"), "home top bar: coins; no expedition level (KES-C-101), no scrap (KES-C-99)")
     check(g.version_line() == "版本 0.3.3", "map corner shows the build version (C-27): " + g.version_line())
     check(g.profile.profile_id == f.profile.profile_id and g.profile.rev == f.profile.rev, "same profile, same rev")
     win(g, 100, 6000)
@@ -408,7 +408,7 @@ func test_wipe():
     check(files(dir).has("profile.sav.old-v10") and files(dir).has("profile.bak.old-v10"), "the old files renamed aside: %s" % [files(dir)])
     check(FileAccess.get_file_as_string(dir.path_join("profile.sav.old-v10")) == raw, "the old save kept byte for byte")
     check(b.schema == Profile.SCHEMA and b.profile_id != "p-old" and b.stages.is_empty() and int(b.wallet.coins) == 0
-        and not b.wallet.has("blue") and int(b.wallet.scrap) == 0 and b.gear.stock.is_empty() and b.bestiary.is_empty(),
+        and not b.wallet.has("blue") and not b.wallet.has("scrap") and b.gear.items.is_empty() and b.bestiary.is_empty(),
         "new profile: nothing of the old one (coins, stages, gear, bestiary)")
     check(b.heroes.owned.keys() == ["bruno"] and b.heroes.loans.is_empty() and b.team == {"lead": "bruno", "aids": [null, null]}
         and int(b.team_slots) == 1, "Bruno alone, one slot, no trial loans")
@@ -555,8 +555,8 @@ func test_kill():
         var n := int(b.wallet.coins) / 164
         check(int(b.wallet.coins) == 164 * n and b.ledger.all(func(e): return int(e.xp) == 20) and n == int(b.rev), "kill %d: %d wins, 164 coins and 20 XP each, one rev each" % [i, n])
         var firsts: int = b.ledger.filter(func(e): return e.first != "").size()
-        check(b.gear.stock.keys() == ["twin"] and Progression.total(b, "twin") == 1 and Profile.first_done(b, "pine_01") and firsts <= 1 and (firsts == 1 or n > b.ledger.size()),
-            "kill %d: badge once" % i)
+        check(b.gear.items.is_empty() and Profile.first_done(b, "pine_01") and firsts <= 1 and (firsts == 1 or n > b.ledger.size()),
+            "kill %d: first clear once (no gear without data, KES-C-99)" % i)
         check(b.settled.slice(b.settled.size() - b.ledger.size()) == b.ledger.map(func(e): return e.run), "kill %d: receipts deduplicated" % i)
         last_rev = int(b.rev)
         last_coins = int(b.wallet.coins)

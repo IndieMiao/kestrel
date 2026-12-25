@@ -8,6 +8,7 @@ extends SceneTree
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Progression = preload("res://src/meta/progression.gd")
+const Gear = preload("res://src/meta/gear.gd")
 const Heroes = preload("res://src/meta/heroes.gd")
 const Slots = preload("res://tests/lib/slots.gd")
 const UiProbe = preload("res://tests/lib/ui_probe.gd")
@@ -63,7 +64,7 @@ func test_tabs_and_layers():
         if f.overlay != "home":
             check(f.press(center(L.page_back), 0) in ["back", "tavern:close"] and f.overlay == "home", "%s: the header's 返回 goes home" % k)
     # Every entry the old home had is still reachable: 英雄 (tab, card), 编队, 天赋, 图鉴, 酒馆,
-    # 工坊 (hero page), 选关 (chapter card), 设置 (KES-C-101: the expedition level badge is gone).
+    # 选关 (chapter card), 设置 (KES-C-101: the expedition level badge is gone; KES-C-99: 工坊 too).
     var entries := [[center(L.home_heroes.lead), "hero"], [center(L.home_team), "prepare"], [center(L.home_chapter), "map"],
         [center(L.home_settings), "settings"]]
     for e in entries:
@@ -71,7 +72,7 @@ func test_tabs_and_layers():
         check(f.back() in ["back", "cancel"] and f.overlay == "home", "%s: back is one layer up (home)" % e[1])
     # One layer up from every page, never by where it was opened from.
     var up := {"map": "home", "prepare": "home", "hero": "home", "tree": "home", "codex": "home",
-        "settings": "home", "workshop": "hero"}
+        "settings": "home"}
     for page in up:
         f.overlay = "home"
         match page:
@@ -87,9 +88,6 @@ func test_tabs_and_layers():
                 f.open_codex()
             "settings":
                 f.overlay = "settings"
-            "workshop":
-                f.open_hero("bruno")
-                f.open_workshop()
         check(f.overlay == page, "%s opened" % page)
         f.back()
         check(f.overlay == up[page], "back from %s: %s (got %s)" % [page, up[page], f.overlay])
@@ -121,43 +119,29 @@ func test_tabs_and_layers():
     f.profile.heroes.owned.bruno.level = 3
     check(f.home_model().tabs.filter(func(t): return t.dot).map(func(t): return t.key) == ["talent"], "free talent points: 天赋 dot")
 
-# The slot a result opened stays picked for 编队 (and its red dot stays) whatever runs since;
-# an empty open hero card opens 编队 on that slot; a stage tap on the map is a plain click.
-# Review V-263: a template already owned can still be forged from the hero page. One 锋刃 is
-# forged and put on Bruno; with no free copy left the other heroes' pages offer 锻造 again, a
-# second copy is forged and put on Penny; with a free copy the action is 穿上; a badge before its
-# first clear has no action.
+# KES-C-99 (forging is gone): the detail area's one action is 穿上 for an item in the bag, 卸下
+# for one the shown hero wears, and 穿上 again on another hero's page (taken off the first).
 func test_forge_again():
     var f = BattleFlow.new({}, {}, SETTINGS, "")
     Slots.open_all(f)
-    for id in f.stage_order():
-        f.profile.stages[id] = {"first": true, "stars": {"clear": true, "hp": false, "time": false}}
-    f._apply_profile()
-    f.profile.wallet.scrap = 999
     f.quit()
     f.open_home()
+    var uid := str(Gear.give(f.profile, {"type": "sword", "slot": "main", "level": 3, "q": 1, "lean": "phys", "base": {"atk": 6},
+        "affixes": [["atk", 2]], "fixed": [], "name": "凶猛的长剑", "lock": false, "new": true}, f.data).uid)
     f.open_hero("bruno")
-    f.hero_pick("edge")
-    check(f.hero_model().act.kind == "craft" and f.hero_act() == "craft" and Progression.total(f.profile, "edge") == 1, "Bruno: 锻造 the first 锋刃")
-    check(f.hero_model().act.kind == "equip" and f.hero_act() == "equip", "a free copy: 穿上")
+    f.hero_pick(uid)
+    check(f.hero_model().act.kind == "equip" and f.hero_act() == "equip" and Gear.wearer(f.profile, uid) == "bruno", "in the bag: 穿上")
     check(f.hero_model().act.kind == "unequip", "worn: 卸下")
     f.hero_tab("penny")
-    f.hero_pick("edge")
-    check(f.hero_model().act.kind == "craft" and f.hero_model().act.price > 0, "Penny, no free copy: 锻造 again (%s)" % f.hero_model().act.kind)
-    check(f.press(f.layout("hero_act").get_center(), 0) == "craft" and Progression.total(f.profile, "edge") == 2, "the second 锋刃 forged from the page")
-    check(f.hero_act() == "equip" and Progression.slot_item(f.profile, "penny", "weapon", f.data).get("id", "") == "edge", "and put on Penny")
-    f.profile.wallet.scrap = 0
-    f.hero_tab("nick")
-    f.hero_pick("edge")
-    check(f.hero_model().act.kind == "craft" and not f.hero_model().act.can and f.hero_act() == "rejected" and f.grow_notice.begins_with("锻材不足"),
-        "short of scrap: 锻造 shown grey, refused with the reason (%s)" % f.grow_notice)
-    var g = BattleFlow.new({}, {}, SETTINGS, "")
-    g.quit()
-    g.open_home()
-    g.open_hero("bruno")
-    g.hero_pick("fuse")
-    check(g.hero_model().act.kind == "" and g.hero_act() == "blocked", "a badge before its first clear: no action")
+    f.hero_pick(uid)
+    check(f.hero_model().act.kind == "equip" and f.press(f.layout("hero_act").get_center(), 0) == "equip" and Gear.wearer(f.profile, uid) == "penny",
+        "on Bruno, from Penny's page: 穿上 takes it off him")
+    check(f.hero_act() == "unequip" and f.profile.gear.bag.has(uid), "卸下: back in the bag")
+    f.hero_focus = ""
+    check(f.hero_model().act.kind == "" and f.hero_act() == "blocked", "nothing picked: no action")
 
+# The slot a result opened stays picked for 编队 (and its red dot stays) whatever runs since;
+# an empty open hero card opens 编队 on that slot; a stage tap on the map is a plain click.
 func test_team_hint():
     var g = BattleFlow.new({}, {}, SETTINGS, "")
     g.new_run("pine_02")
@@ -238,7 +222,7 @@ func screen(view, what: String, page := false, popup := false):
 
 # Review V-264 (KES-C-72 规范 2 第 5 条): quality only by colour, never written ("白", "·绿").
 func no_quality_words(view, what: String):
-    var qs: Array = view.flow.data.progression.qualities.map(func(x): return str(x[1]))
+    var qs: Array = view.flow.data.gear.qualities.map(func(x): return str(x.name))
     for t in UiProbe.texts(view):
         for q in qs:
             check(t != q and not t.contains("·" + q) and not t.begins_with(q + " "), "%s: '%s' writes the quality %s" % [what, t, q])
@@ -250,18 +234,18 @@ func test_screens(rich: bool):
     if rich:
         Slots.open_all(f)
         f.profile.wallet.coins = 99999
-        f.profile.wallet.scrap = 99999
         f.profile.wallet[str(f.data.progression.recruit_tickets.ticket)] = 99999
         for id in ["bruno", "penny", "nick", "astra"]:
             f.profile.heroes.owned[id] = {"stars": 5, "shards": 0, "level": Heroes.max_level(f.data) - 1, "xp": Heroes.need(f.data, Heroes.max_level(f.data) - 1) - 1}
             f.profile.heroes.loans.erase(id)
-        var stock := {}
-        for id in Progression.gear_ids(f.data):
-            stock[id] = [4, 4, 4, 4, 4] if Progression.normal_pool(f.data).has(id) else [2, 0, 0, 0, 0]
-        f.profile.gear.stock = stock
-        f.profile.gear.worn = {"bruno": {"weapon": {"id": "spring", "q": 4}, "armor": {"id": "boots", "q": 4}, "badge": {"id": "twin", "q": 0}},
-            "penny": {"weapon": {"id": "edge", "q": 3}, "armor": {"id": "plate", "q": 2}, "badge": {"id": "fuse", "q": 0}},
-            "nick": {"weapon": {"id": "spring", "q": 1}, "armor": {"id": "boots", "q": 0}, "badge": {"id": "coil", "q": 0}}}
+        # KES-C-99: level 20 yellow and orange items, eight on each of three heroes, a full bag.
+        var rng := RandomNumberGenerator.new()
+        rng.seed = 79
+        for i in range(64):
+            var q := Gear.ORANGE if i % 4 == 0 else Gear.YELLOW
+            Gear.give(f.profile, Gear.roll_item(rng, f.data, {"level": 20, "q": q, "slot": f.data.gear.slots[i % 8]}), f.data)
+        for id in ["bruno", "penny", "nick"]:
+            f.profile = Gear.auto_equip(f.profile, id, f.data).body
         for id in f.stage_order():
             f.profile.stages[id] = {"first": true, "stars": {"clear": true, "hp": true, "time": true}}
         f._apply_profile()
@@ -285,18 +269,14 @@ func test_screens(rich: bool):
         await screen(view, "hero %s (%s)" % [id, tag], true)
         no_quality_words(view, "hero %s (%s)" % [id, tag])
         if rich or id == "bruno":
-            for g in Progression.gear_ids(f.data):
+            for g in f.hero_bag().slice(0, 8):
                 f.hero_pick(str(g))
                 await screen(view, "hero %s, %s picked (%s)" % [id, g, tag], true)
+                no_quality_words(view, "hero %s, %s picked (%s)" % [id, g, tag])
+            for s in f.data.gear.slots:
+                if f.hero_slot_pick(s) != "empty":
+                    await screen(view, "hero %s, %s worn picked (%s)" % [id, s, tag], true)
         f.back()
-    f.open_hero("bruno")
-    f.open_workshop()
-    await screen(view, "workshop (%s)" % tag, true)
-    f.ws_select("edge", 0)
-    await screen(view, "workshop, a cell picked (%s)" % tag, true)
-    no_quality_words(view, "workshop (%s)" % tag)
-    f.back()
-    f.back()
     f.open_tree()
     await screen(view, "talents (%s)" % tag, true)
     f.tree_tap("w_charge")
@@ -329,9 +309,9 @@ func test_screens(rich: bool):
     f.step()
     if rich:
         var drops: Array = []
-        for id in Progression.normal_pool(f.data):
-            drops.append({"gear": id, "q": 4, "new": true})
-        f._result.cells = f.result_cells("twin", 99999, 9999, 99, drops, 0)
+        for s in f.data.gear.slots:
+            drops.append({"name": "霜咬 · 法杖", "q": 4, "level": 20, "slot": s, "to": "bag"})
+        f._result.cells = f.result_cells("", 99999, 9999, 99, drops)
     await screen(view, "result victory (%s)" % tag)
     view.free()
 

@@ -10,6 +10,7 @@ extends SceneTree
 #   xvfb-run -a -s "-screen 0 720x1280x24" godot --path game --resolution 720x1280 \
 #     --script res://tests/c62_shots.gd -- <out dir>
 # Without a display, "-- --dry" walks the same steps headless and saves nothing.
+const GearFill = preload("res://tests/lib/gear_fill.gd")      # KES-C-99
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const Slots = preload("res://tests/lib/slots.gd")
 var out := ""
@@ -65,22 +66,18 @@ func run():
     f.profile.heroes.loans.erase("penny")
     f.profile.heroes.loans.erase("nick")
     Slots.open_all(f, {"lead": "bruno", "aids": ["penny", "nick"]})
-    f.profile.gear.stock = {"edge": [2, 1, 1, 0, 0], "spring": [1, 0, 0, 1, 0], "plate": [2, 0, 1, 0, 0], "boots": [1, 1, 0, 0, 0],
-        "twin": [1, 0, 0, 0, 0], "fuse": [1, 0, 0, 0, 0], "coil": [1, 0, 0, 0, 0]}
-    f.profile.gear.worn = {"bruno": {"weapon": {"id": "edge", "q": 2}, "armor": {"id": "plate", "q": 2}, "badge": {"id": "twin", "q": 0}}}
+    GearFill.fill(f, 16, 6, ["bruno"])
     f.quit()
     f.open_home()
     check(f.open_hero("bruno") == "hero", "Bruno's hero page")
-    f.hero_focus = "edge"
+    f.hero_focus = str(f.hero_bag()[0]) if not f.hero_bag().is_empty() else ""
     var m: Dictionary = f.hero_model()
     check(m.star_line == "5★ · 星级加成 伤害+12% · 生命+12%", "Bruno 5★: %s" % m.star_line)
-    check(m.cards[0].line == "空闲 白2 绿1", "Bruno 锋刃: %s" % m.cards[0].line)
     await shot("hero_high")
     check(f.hero_tab("nick") == "tab:nick", "Nick's tab")
-    f.hero_focus = "edge"
+    f.hero_focus = str(f.hero_bag()[0]) if not f.hero_bag().is_empty() else ""
     m = f.hero_model()
     check(m.star_line == "1★ · 星级加成 伤害+0% · 生命+0%", "Nick 1★: %s" % m.star_line)
-    check(m.cards[0].name == "锋刃·绿" and m.cards[0].line == "空闲 白2 绿1", "Nick 锋刃: %s %s" % [m.cards[0].name, m.cards[0].line])
     await shot("hero_low")
     check(f.hero_tab("penny") == "tab:penny", "Penny's tab")
     check(f.hero_model().star_line == "3★ · 星级加成 伤害+6% · 生命+6%", "Penny 3★")

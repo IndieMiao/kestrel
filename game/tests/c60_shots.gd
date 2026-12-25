@@ -11,6 +11,7 @@ extends SceneTree
 #   xvfb-run -a -s "-screen 0 720x1280x24" godot --path game --resolution 720x1280 \
 #     --script res://tests/c60_shots.gd -- <out dir>
 # Without a display, "-- --dry" walks the same steps headless and saves nothing.
+const GearFill = preload("res://tests/lib/gear_fill.gd")      # KES-C-99
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const Slots = preload("res://tests/lib/slots.gd")
 var out := ""
@@ -64,12 +65,11 @@ func run():
     root.add_child(view)
     f = view.flow
     Slots.open_all(f)
-    f.profile.gear.stock = {"edge": [2, 0, 1, 0, 0], "spring": [1, 0, 0, 0, 0], "plate": [1, 0, 0, 0, 0], "boots": [1, 0, 0, 0, 0],
-        "twin": [1, 0, 0, 0, 0], "fuse": [1, 0, 0, 0, 0], "coil": [1, 0, 0, 0, 0]}
+    GearFill.fill(f, 12)
     f.quit()
     f.open_home()
     check(f.open_hero("bruno") == "hero", "Bruno's hero page")
-    f.hero_focus = "edge"
+    f.hero_focus = str(f.hero_bag()[0])
     await shot("hero_bruno_before")
     check(f.hero_auto() == "auto", "一键换装 for Bruno")
     await shot("hero_bruno_after")
