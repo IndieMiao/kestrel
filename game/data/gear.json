@@ -1,0 +1,1350 @@
+{
+ "schema": 1,
+ "note": "KES-C-99 装备系统（设计稿 KES-C-95 v2，所有者在 Q-145 选方案甲·宝箱为主、市场补缺）。slots 八个槽位；types 装备类型（base 是基础属性 [1 级数值, 每级增量]，按 1 级 + 每级 ×（等级 − 1）再 × base_roll 随机、取整；hands 2 为双手，占住副手；price 是市场的部位系数；lean 是类型自带的倾向）；affixes 首批 28 条词条（l1／l10 是 1 级和 10 级的取值范围，按等级线性插值，超过 10 级沿同一条线；dec 是保留的小数位，百分比按小数写、保留到 0.1%；two_hand 的词条在双手武器上范围 × two_hand_mult；kind 是倾向修正：phys 词条在法术倾向装备上权重 × off_lean，spell 词条在物理倾向装备上权重 × off_lean；tag 的词条按技能标签加增伤）；qualities 五种品质和词条数；sets 套装；legends 橙装；stages 各关掉落等级上限和首领关；chests 宝箱品质概率（白、蓝、黄、绿、橙）；bag 背包；market 赌博市场；convert 旧装备和锻材折金币（KES-C-99 实现卡提出的默认值，见 docs/plans/C-99.md）。",
+ "slots": [
+  "head",
+  "shoulder",
+  "chest",
+  "feet",
+  "neck",
+  "ring",
+  "main",
+  "off"
+ ],
+ "slot_names": {
+  "head": "头",
+  "shoulder": "肩膀",
+  "chest": "衣服",
+  "feet": "鞋子",
+  "neck": "项链",
+  "ring": "戒指",
+  "main": "主手",
+  "off": "副手"
+ },
+ "types": {
+  "helm": {
+   "name": "铁盔",
+   "slot": "head",
+   "base": {
+    "armor": [
+     2,
+     1
+    ],
+    "hp": [
+     3,
+     1.5
+    ]
+   },
+   "price": 1.0,
+   "lean": "phys"
+  },
+  "hood": {
+   "name": "兜帽",
+   "slot": "head",
+   "base": {
+    "armor": [
+     2,
+     1
+    ],
+    "hp": [
+     3,
+     1.5
+    ]
+   },
+   "price": 1.0,
+   "lean": "spell"
+  },
+  "pauldron": {
+   "name": "肩甲",
+   "slot": "shoulder",
+   "base": {
+    "armor": [
+     2,
+     1
+    ],
+    "hp": [
+     2,
+     1
+    ]
+   },
+   "price": 1.0,
+   "lean": "phys"
+  },
+  "mantle": {
+   "name": "披肩",
+   "slot": "shoulder",
+   "base": {
+    "armor": [
+     2,
+     1
+    ],
+    "hp": [
+     2,
+     1
+    ]
+   },
+   "price": 1.0,
+   "lean": "spell"
+  },
+  "mail": {
+   "name": "铠甲",
+   "slot": "chest",
+   "base": {
+    "armor": [
+     3,
+     1.5
+    ],
+    "hp": [
+     5,
+     2.5
+    ]
+   },
+   "price": 1.2,
+   "lean": "phys"
+  },
+  "robe": {
+   "name": "法袍",
+   "slot": "chest",
+   "base": {
+    "armor": [
+     3,
+     1.5
+    ],
+    "hp": [
+     5,
+     2.5
+    ]
+   },
+   "price": 1.2,
+   "lean": "spell"
+  },
+  "boots": {
+   "name": "靴子",
+   "slot": "feet",
+   "base": {
+    "armor": [
+     1,
+     0.5
+    ],
+    "hp": [
+     2,
+     1
+    ]
+   },
+   "price": 1.0
+  },
+  "necklace": {
+   "name": "项链",
+   "slot": "neck",
+   "base": {
+    "res_frost": [
+     2,
+     1
+    ],
+    "res_fire": [
+     2,
+     1
+    ],
+    "res_arcane": [
+     2,
+     1
+    ],
+    "res_nature": [
+     2,
+     1
+    ]
+   },
+   "price": 1.3
+  },
+  "amulet": {
+   "name": "护符",
+   "slot": "neck",
+   "base": {
+    "res_frost": [
+     2,
+     1
+    ],
+    "res_fire": [
+     2,
+     1
+    ],
+    "res_arcane": [
+     2,
+     1
+    ],
+    "res_nature": [
+     2,
+     1
+    ]
+   },
+   "price": 1.3
+  },
+  "ring": {
+   "name": "戒指",
+   "slot": "ring",
+   "base": {
+    "crit": [
+     0.01,
+     0.002
+    ]
+   },
+   "price": 1.3
+  },
+  "sword": {
+   "name": "长剑",
+   "slot": "main",
+   "base": {
+    "atk": [
+     3,
+     1.5
+    ]
+   },
+   "price": 1.2,
+   "lean": "phys"
+  },
+  "axe": {
+   "name": "战斧",
+   "slot": "main",
+   "base": {
+    "atk": [
+     3,
+     1.5
+    ]
+   },
+   "price": 1.2,
+   "lean": "phys"
+  },
+  "wand": {
+   "name": "魔杖",
+   "slot": "main",
+   "base": {
+    "spell": [
+     3,
+     1.5
+    ]
+   },
+   "price": 1.2,
+   "lean": "spell"
+  },
+  "hammer": {
+   "name": "战锤",
+   "slot": "main",
+   "base": {
+    "atk": [
+     5.4,
+     2.7
+    ]
+   },
+   "price": 1.8,
+   "lean": "phys",
+   "hands": 2
+  },
+  "greatsword": {
+   "name": "巨剑",
+   "slot": "main",
+   "base": {
+    "atk": [
+     5.4,
+     2.7
+    ]
+   },
+   "price": 1.8,
+   "lean": "phys",
+   "hands": 2
+  },
+  "staff": {
+   "name": "法杖",
+   "slot": "main",
+   "base": {
+    "spell": [
+     5.4,
+     2.7
+    ]
+   },
+   "price": 1.8,
+   "lean": "spell",
+   "hands": 2
+  },
+  "shield": {
+   "name": "盾牌",
+   "slot": "off",
+   "base": {
+    "armor": [
+     3,
+     1.5
+    ],
+    "hp": [
+     4,
+     2
+    ]
+   },
+   "price": 1.0
+  },
+  "focus": {
+   "name": "法器",
+   "slot": "off",
+   "base": {
+    "spell": [
+     1.5,
+     0.75
+    ]
+   },
+   "price": 1.0,
+   "lean": "spell"
+  }
+ },
+ "main_one_hand": 0.6,
+ "base_roll": [
+  0.9,
+  1.1
+ ],
+ "base_dec": {
+  "crit": 3
+ },
+ "two_hand_mult": 1.6,
+ "legend_base_mult": 1.15,
+ "leans": [
+  "phys",
+  "spell"
+ ],
+ "lean_names": {
+  "phys": "物理",
+  "spell": "法术"
+ },
+ "class_lean": {
+  "warrior": "phys",
+  "mage": "spell",
+  "priest": "spell"
+ },
+ "team_lean": 0.6,
+ "off_lean": 0.25,
+ "affixes": {
+  "atk": {
+   "name": "攻击力",
+   "stat": "atk",
+   "l1": [
+    1,
+    2
+   ],
+   "l10": [
+    4,
+    7
+   ],
+   "slots": [
+    "main",
+    "off",
+    "neck",
+    "ring",
+    "head"
+   ],
+   "prefix": "凶猛的",
+   "weight": 1.0,
+   "two_hand": true,
+   "kind": "phys"
+  },
+  "spell": {
+   "name": "法术强度",
+   "stat": "spell",
+   "l1": [
+    1,
+    2
+   ],
+   "l10": [
+    4,
+    7
+   ],
+   "slots": [
+    "main",
+    "off",
+    "neck",
+    "ring",
+    "head"
+   ],
+   "prefix": "秘法的",
+   "weight": 1.0,
+   "two_hand": true,
+   "kind": "spell"
+  },
+  "spell_frost": {
+   "name": "冰系法强",
+   "stat": "spell_frost",
+   "l1": [
+    2,
+    3
+   ],
+   "l10": [
+    6,
+    10
+   ],
+   "slots": [
+    "main",
+    "off",
+    "neck",
+    "ring",
+    "shoulder"
+   ],
+   "prefix": "冰霜的",
+   "weight": 1.0,
+   "kind": "spell"
+  },
+  "spell_fire": {
+   "name": "火系法强",
+   "stat": "spell_fire",
+   "l1": [
+    2,
+    3
+   ],
+   "l10": [
+    6,
+    10
+   ],
+   "slots": [
+    "main",
+    "off",
+    "neck",
+    "ring",
+    "shoulder"
+   ],
+   "prefix": "燃烧的",
+   "weight": 1.0,
+   "kind": "spell"
+  },
+  "spell_arcane": {
+   "name": "奥术法强",
+   "stat": "spell_arcane",
+   "l1": [
+    2,
+    3
+   ],
+   "l10": [
+    6,
+    10
+   ],
+   "slots": [
+    "main",
+    "off",
+    "neck",
+    "ring",
+    "shoulder"
+   ],
+   "prefix": "奥秘的",
+   "weight": 1.0,
+   "kind": "spell"
+  },
+  "spell_nature": {
+   "name": "自然法强",
+   "stat": "spell_nature",
+   "l1": [
+    2,
+    3
+   ],
+   "l10": [
+    6,
+    10
+   ],
+   "slots": [
+    "main",
+    "off",
+    "neck",
+    "ring",
+    "shoulder"
+   ],
+   "prefix": "自然的",
+   "weight": 1.0,
+   "kind": "spell"
+  },
+  "spell_heal": {
+   "name": "治疗法强",
+   "stat": "spell_heal",
+   "l1": [
+    2,
+    3
+   ],
+   "l10": [
+    6,
+    10
+   ],
+   "slots": [
+    "main",
+    "off",
+    "neck",
+    "ring",
+    "shoulder"
+   ],
+   "prefix": "圣愈的",
+   "weight": 1.0,
+   "kind": "spell"
+  },
+  "crit": {
+   "name": "暴击率",
+   "stat": "crit",
+   "l1": [
+    0.01,
+    0.015
+   ],
+   "l10": [
+    0.025,
+    0.04
+   ],
+   "slots": [
+    "main",
+    "head",
+    "neck",
+    "ring"
+   ],
+   "prefix": "锋利的",
+   "weight": 1.0,
+   "dec": 3
+  },
+  "dmg": {
+   "name": "伤害提高",
+   "stat": "dmg_bonus",
+   "l1": [
+    0.01,
+    0.02
+   ],
+   "l10": [
+    0.04,
+    0.06
+   ],
+   "slots": [
+    "main",
+    "neck",
+    "ring"
+   ],
+   "prefix": "致命的",
+   "weight": 1.0,
+   "dec": 3,
+   "two_hand": true
+  },
+  "aoe": {
+   "name": "范围技能伤害",
+   "stat": "aoe",
+   "l1": [
+    0.02,
+    0.03
+   ],
+   "l10": [
+    0.06,
+    0.09
+   ],
+   "slots": [
+    "main",
+    "chest",
+    "shoulder"
+   ],
+   "prefix": "横扫的",
+   "weight": 1.0,
+   "dec": 3,
+   "two_hand": true,
+   "tag": true
+  },
+  "single": {
+   "name": "单体技能伤害",
+   "stat": "single",
+   "l1": [
+    0.02,
+    0.03
+   ],
+   "l10": [
+    0.06,
+    0.09
+   ],
+   "slots": [
+    "main",
+    "chest",
+    "shoulder"
+   ],
+   "prefix": "专注的",
+   "weight": 1.0,
+   "dec": 3,
+   "two_hand": true,
+   "tag": true
+  },
+  "dot": {
+   "name": "持续伤害增伤",
+   "stat": "dot",
+   "l1": [
+    0.03,
+    0.04
+   ],
+   "l10": [
+    0.08,
+    0.12
+   ],
+   "slots": [
+    "off",
+    "neck",
+    "shoulder"
+   ],
+   "prefix": "腐蚀的",
+   "weight": 1.0,
+   "dec": 3,
+   "tag": true
+  },
+  "atk_speed": {
+   "name": "攻击速度",
+   "stat": "atk_speed",
+   "l1": [
+    0.02,
+    0.03
+   ],
+   "l10": [
+    0.05,
+    0.08
+   ],
+   "slots": [
+    "main",
+    "ring"
+   ],
+   "prefix": "迅捷的",
+   "weight": 1.0,
+   "dec": 3,
+   "kind": "phys"
+  },
+  "cast_speed": {
+   "name": "出招更快",
+   "stat": "cd_mult",
+   "l1": [
+    -0.01,
+    -0.02
+   ],
+   "l10": [
+    -0.03,
+    -0.05
+   ],
+   "slots": [
+    "head",
+    "shoulder",
+    "off"
+   ],
+   "prefix": "敏思的",
+   "weight": 1.0,
+   "dec": 3
+  },
+  "hp": {
+   "name": "生命",
+   "stat": "hp",
+   "l1": [
+    3,
+    5
+   ],
+   "l10": [
+    12,
+    20
+   ],
+   "slots": [
+    "head",
+    "chest",
+    "shoulder",
+    "feet",
+    "off",
+    "neck"
+   ],
+   "prefix": "坚韧的",
+   "weight": 1.0
+  },
+  "armor": {
+   "name": "护甲",
+   "stat": "armor",
+   "l1": [
+    1,
+    2
+   ],
+   "l10": [
+    5,
+    8
+   ],
+   "slots": [
+    "head",
+    "chest",
+    "shoulder",
+    "feet",
+    "off"
+   ],
+   "prefix": "厚重的",
+   "weight": 1.0
+  },
+  "res_frost": {
+   "name": "冰抗",
+   "stat": "res_frost",
+   "l1": [
+    2,
+    3
+   ],
+   "l10": [
+    7,
+    11
+   ],
+   "slots": [
+    "head",
+    "shoulder",
+    "chest",
+    "feet",
+    "neck",
+    "ring",
+    "off"
+   ],
+   "prefix": "御寒的",
+   "weight": 1.0
+  },
+  "res_fire": {
+   "name": "火抗",
+   "stat": "res_fire",
+   "l1": [
+    2,
+    3
+   ],
+   "l10": [
+    7,
+    11
+   ],
+   "slots": [
+    "head",
+    "shoulder",
+    "chest",
+    "feet",
+    "neck",
+    "ring",
+    "off"
+   ],
+   "prefix": "防火的",
+   "weight": 1.0
+  },
+  "res_arcane": {
+   "name": "奥术抗性",
+   "stat": "res_arcane",
+   "l1": [
+    2,
+    3
+   ],
+   "l10": [
+    7,
+    11
+   ],
+   "slots": [
+    "head",
+    "shoulder",
+    "chest",
+    "feet",
+    "neck",
+    "ring",
+    "off"
+   ],
+   "prefix": "镇魔的",
+   "weight": 1.0
+  },
+  "res_nature": {
+   "name": "自然抗性",
+   "stat": "res_nature",
+   "l1": [
+    2,
+    3
+   ],
+   "l10": [
+    7,
+    11
+   ],
+   "slots": [
+    "head",
+    "shoulder",
+    "chest",
+    "feet",
+    "neck",
+    "ring",
+    "off"
+   ],
+   "prefix": "抗毒的",
+   "weight": 1.0
+  },
+  "res_all": {
+   "name": "全部抗性",
+   "stat": "res_all",
+   "l1": [
+    1,
+    1
+   ],
+   "l10": [
+    3,
+    5
+   ],
+   "slots": [
+    "neck",
+    "ring",
+    "off"
+   ],
+   "prefix": "庇护的",
+   "weight": 1.0
+  },
+  "dmg_taken": {
+   "name": "受到伤害降低",
+   "stat": "dmg_taken",
+   "l1": [
+    -0.01,
+    -0.01
+   ],
+   "l10": [
+    -0.02,
+    -0.04
+   ],
+   "slots": [
+    "chest",
+    "shoulder",
+    "off"
+   ],
+   "prefix": "坚毅的",
+   "weight": 1.0,
+   "dec": 3
+  },
+  "cc_resist": {
+   "name": "控制减免",
+   "stat": "cc_resist",
+   "l1": [
+    0.03,
+    0.04
+   ],
+   "l10": [
+    0.06,
+    0.1
+   ],
+   "slots": [
+    "head",
+    "feet"
+   ],
+   "prefix": "不屈的",
+   "weight": 1.0,
+   "dec": 3
+  },
+  "heal_taken": {
+   "name": "受治疗提高",
+   "stat": "heal_taken",
+   "l1": [
+    0.03,
+    0.04
+   ],
+   "l10": [
+    0.06,
+    0.1
+   ],
+   "slots": [
+    "chest",
+    "neck"
+   ],
+   "prefix": "蒙福的",
+   "weight": 1.0,
+   "dec": 3
+  },
+  "mana_regen": {
+   "name": "每秒回蓝",
+   "stat": "mana_regen",
+   "l1": [
+    0.2,
+    0.4
+   ],
+   "l10": [
+    0.8,
+    1.2
+   ],
+   "slots": [
+    "head",
+    "neck",
+    "off"
+   ],
+   "prefix": "沉静的",
+   "weight": 0.5,
+   "dec": 1
+  },
+  "mana_max": {
+   "name": "蓝上限",
+   "stat": "mana_max",
+   "l1": [
+    3,
+    5
+   ],
+   "l10": [
+    10,
+    15
+   ],
+   "slots": [
+    "head",
+    "chest",
+    "neck"
+   ],
+   "prefix": "深邃的",
+   "weight": 0.5
+  },
+  "mana_on_hit": {
+   "name": "命中回蓝",
+   "stat": "mana_on_hit",
+   "l1": [
+    1,
+    1
+   ],
+   "l10": [
+    1,
+    2
+   ],
+   "slots": [
+    "main",
+    "ring"
+   ],
+   "prefix": "汲能的",
+   "weight": 1.0,
+   "kind": "phys"
+  },
+  "move": {
+   "name": "移动速度",
+   "stat": "move_pct",
+   "l1": [
+    0.02,
+    0.03
+   ],
+   "l10": [
+    0.05,
+    0.08
+   ],
+   "slots": [
+    "feet"
+   ],
+   "prefix": "轻灵的",
+   "weight": 1.0,
+   "dec": 3
+  }
+ },
+ "caps": {
+  "cd_mult": -0.25,
+  "dmg_taken": -0.2
+ },
+ "res_all": [
+  "res_frost",
+  "res_fire",
+  "res_arcane",
+  "res_nature"
+ ],
+ "qualities": [
+  {
+   "id": "white",
+   "name": "白",
+   "title": "普通",
+   "affixes": [
+    [
+     0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "id": "blue",
+   "name": "蓝",
+   "title": "魔法",
+   "affixes": [
+    [
+     1,
+     0.6
+    ],
+    [
+     2,
+     0.4
+    ]
+   ]
+  },
+  {
+   "id": "yellow",
+   "name": "黄",
+   "title": "稀有",
+   "affixes": [
+    [
+     3,
+     0.65
+    ],
+    [
+     4,
+     0.35
+    ]
+   ]
+  },
+  {
+   "id": "green",
+   "name": "绿",
+   "title": "套装",
+   "affixes": [
+    [
+     2,
+     1.0
+    ]
+   ]
+  },
+  {
+   "id": "orange",
+   "name": "橙",
+   "title": "传奇",
+   "affixes": [
+    [
+     2,
+     1.0
+    ]
+   ],
+   "upper_half": true
+  }
+ ],
+ "rare_first": [
+  "霜",
+  "灰",
+  "鸦",
+  "裂",
+  "血",
+  "暮",
+  "星",
+  "风",
+  "铁",
+  "雷",
+  "影",
+  "狼",
+  "鹰",
+  "骨",
+  "炎",
+  "寒",
+  "夜",
+  "龙",
+  "荆",
+  "月"
+ ],
+ "rare_second": [
+  "咬",
+  "烬",
+  "羽",
+  "岩",
+  "誓",
+  "歌",
+  "痕",
+  "啸",
+  "牙",
+  "怒",
+  "刃",
+  "魂",
+  "爪",
+  "心",
+  "吼",
+  "息",
+  "火",
+  "鳞",
+  "棘",
+  "辉"
+ ],
+ "sets": {
+  "frost_rite": {
+   "name": "霜纹秘仪",
+   "lean": "spell",
+   "parts": [
+    {
+     "name": "霜纹兜帽",
+     "type": "hood",
+     "fixed": "spell_frost"
+    },
+    {
+     "name": "霜纹披肩",
+     "type": "mantle",
+     "fixed": "cast_speed"
+    },
+    {
+     "name": "霜纹法袍",
+     "type": "robe",
+     "fixed": "res_frost"
+    },
+    {
+     "name": "霜纹魔杖",
+     "type": "wand",
+     "fixed": "spell_frost"
+    }
+   ],
+   "bonus": {
+    "2": {
+     "text": "冰系技能伤害 +15%",
+     "tags": {
+      "school_frost": 0.15
+     }
+    },
+    "4": {
+     "text": "冰冷减速 35%，对冰冷目标冰系暴击率 +15%",
+     "stats": {
+      "chill_pct": 0.15
+     },
+     "rules": {
+      "frost_crit": {
+       "add": 0.15
+      }
+     }
+    }
+   }
+  },
+  "pine_watch": {
+   "name": "松林守望",
+   "lean": "phys",
+   "parts": [
+    {
+     "name": "松林战盔",
+     "type": "helm",
+     "fixed": "armor"
+    },
+    {
+     "name": "松林胸甲",
+     "type": "mail",
+     "fixed": "hp"
+    },
+    {
+     "name": "松林战靴",
+     "type": "boots",
+     "fixed": "cc_resist"
+    },
+    {
+     "name": "松林圆盾",
+     "type": "shield",
+     "fixed": "dmg_taken"
+    }
+   ],
+   "bonus": {
+    "2": {
+     "text": "受到伤害降低 8%",
+     "stats": {
+      "dmg_taken": -0.08
+     }
+    },
+    "4": {
+     "text": "生命降到 50% 以下时获得最大生命 20% 的护盾，6 秒，每 20 秒最多一次",
+     "rules": {
+      "pine_guard": {
+       "below": 0.5,
+       "ratio": 0.2,
+       "sec": 6.0,
+       "every": 20.0
+      }
+     }
+    }
+   }
+  }
+ },
+ "legends": {
+  "ember_heart": {
+   "name": "余烬之心",
+   "type": "necklace",
+   "lean": "spell",
+   "fixed": [
+    {
+     "affix": "spell_fire",
+     "l1": [
+      3,
+      4
+     ],
+     "l10": [
+      10,
+      14
+     ]
+    },
+    {
+     "affix": "crit",
+     "l1": [
+      0.03,
+      0.03
+     ],
+     "l10": [
+      0.03,
+      0.03
+     ]
+    }
+   ],
+   "text": "你的灼烧造成的伤害从 30% 提高到 50%，并且可以叠 2 层",
+   "rules": {
+    "ember": {
+     "burn_add": 0.2,
+     "burn_stacks": 2
+    }
+   }
+  },
+  "cliff": {
+   "name": "断崖",
+   "type": "hammer",
+   "lean": "phys",
+   "fixed": [
+    {
+     "affix": "aoe",
+     "l1": [
+      0.03,
+      0.03
+     ],
+     "l10": [
+      0.1,
+      0.1
+     ]
+    }
+   ],
+   "text": "范围物理技能每命中 1 个敌人，所有技能剩余冷却减少 0.3 秒（每次施放最多 1.5 秒）",
+   "rules": {
+    "cliff": {
+     "cut": 0.3,
+     "max_hits": 5,
+     "school": "physical"
+    }
+   }
+  },
+  "dawn_beads": {
+   "name": "晨祷念珠",
+   "type": "focus",
+   "lean": "spell",
+   "fixed": [
+    {
+     "affix": "spell_heal",
+     "l1": [
+      3,
+      4
+     ],
+     "l10": [
+      8,
+      12
+     ]
+    },
+    {
+     "affix": "mana_regen",
+     "l1": [
+      1,
+      1
+     ],
+     "l10": [
+      1,
+      1
+     ]
+    }
+   ],
+   "text": "你的治疗暴击时，给目标挂一个护盾，吸收量等于这次治疗量的 30%，持续 6 秒",
+   "rules": {
+    "dawn": {
+     "ratio": 0.3,
+     "sec": 6.0
+    }
+   }
+  }
+ },
+ "stages": {
+  "pine_01": {
+   "cap": 2
+  },
+  "pine_02": {
+   "cap": 4
+  },
+  "pine_03": {
+   "cap": 6,
+   "boss": true
+  },
+  "pine_04": {
+   "cap": 8
+  },
+  "pine_05": {
+   "cap": 10,
+   "boss": true
+  }
+ },
+ "chapter2_caps": [
+  12,
+  14,
+  16,
+  18,
+  20
+ ],
+ "level_roll": [
+  [
+   0,
+   0.5
+  ],
+  [
+   1,
+   0.3
+  ],
+  [
+   2,
+   0.2
+  ]
+ ],
+ "chests": {
+  "plan": "A",
+  "normal": {
+   "name": "普通宝箱",
+   "odds": [
+    0.55,
+    0.42,
+    0.027,
+    0.002,
+    0.001
+   ]
+  },
+  "boss": {
+   "name": "首领宝箱",
+   "floor": [
+    0,
+    0,
+    0.9,
+    0.06,
+    0.04
+   ],
+   "extra": "normal"
+  },
+  "replay": {
+   "name": "普通宝箱",
+   "odds": [
+    0.52,
+    0.45,
+    0.025,
+    0.003,
+    0.002
+   ],
+   "pity": 40,
+   "pity_quality": 2
+  }
+ },
+ "bag": {
+  "size": 40,
+  "stash": 10,
+  "quick_sell": [
+   0,
+   1,
+   2
+  ],
+  "quick_default": [
+   0,
+   1
+  ]
+ },
+ "market": {
+  "stage": "pine_02",
+  "shelf": 6,
+  "base": 100,
+  "per_level": 40,
+  "round": 5,
+  "sell_div": 5,
+  "refresh_base": 10,
+  "refresh_per_level": 2,
+  "free_per_win": true,
+  "odds": [
+   0,
+   0.72,
+   0.24,
+   0.025,
+   0.015
+  ],
+  "weapon": [
+   "main"
+  ],
+  "jewelry": [
+   "neck",
+   "ring"
+  ]
+ },
+ "convert": {
+  "scrap": 2,
+  "copy": [
+   12,
+   40,
+   130,
+   420,
+   1300
+  ]
+ }
+}

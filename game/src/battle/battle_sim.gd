@@ -12,13 +12,12 @@ extends "res://src/battle/squad_sim.gd"
 # passives) also take the enemy hits. Faction pairs apply their bonus once (wing break time).
 # K05a archers (aim line, charged volley, back attacks); K05b the 1-3 ogre boss (rivet
 # trial weak point, stun, aftershock) and stage stars (clear, HP, time).
-# K06b: what each hero wears is turned into a modifier snapshot once, when the battle is created
-# (Progression.battle_mods; KES-C-60: mods.heroes, one entry per fielded hero, read through
-# hmod()): normal and skill damage, attack interval, skill cooldowns, max HP, speed, the
-# milestone heal, skill range; only the first slot's boots and badges move the rally point. Loot
-# rolls on its own random stream (seeded per run and per drop key), so it never changes the
-# fight: each wave clear may drop one normal template, a victory adds win_random_gear more;
-# result().drops lists them in order. KES-C-101: the team level and the KES-C-34 / KES-C-77
+# KES-C-99: what each fielded hero wears (options.gear {hero: [items]}, design KES-C-95 v2) is
+# turned into one bonus snapshot when the battle is created (Gear.hero_bonus: mods.heroes, read
+# through gear_of()): its stats join the hero's KES-C-93 stats, its tag bonuses (范围 / 单体 /
+# 持续伤害 / the frost set's 冰系) and the set and legend rules are HeroSkills'. Gear no longer
+# drops in battle: the chest is rolled when the profile books a victory (Gear.book_chest), so
+# result().drops is always empty. KES-C-101: the team level and the KES-C-34 / KES-C-77
 # talent trees (and their capstones and mechanics) are gone; each hero's skill tree is in its
 # own stats, skill rows and rules.
 # All numbers come from game/data (battle.json, classes.json, abilities.json, buffs.json,
@@ -31,8 +30,8 @@ extends "res://src/battle/squad_sim.gd"
 # every respawn_sec while fewer than cap are alive, on grid spots away from the rally
 # circle (clear_radius), so standing still runs dry and the squad has to go hunting. The
 # stage's goal wins it: goal.kills kills, or the goal.boss unit killed. "waves" become kill
-# milestones (field.milestones): each one reached pays wave gold, rolls wave loot, heals
-# with a purple+ plate and the second one offers the wave choice. Without "field" the
+# milestones (field.milestones): each one reached pays wave gold and the second one offers the
+# wave choice. Without "field" the
 # K03 timed waves below still run (mechanics tests build their own enemies that way).
 #
 # KES-C-31 boss kit (field.boss.kit -> battle.json boss_kits): the field boss casts a
@@ -137,12 +136,13 @@ extends "res://src/battle/squad_sim.gd"
 #
 # Step order (docs/02 "伤害和反馈"): input -> spawn -> rally, enemy and hero movement
 # -> barrel proximity -> timed attacks resolve in one batch -> assists dispatched once
-# -> cleanup deaths and loot -> outcome. Last kill and team death on the same tick is a
+# -> cleanup deaths -> outcome. Last kill and team death on the same tick is a
 # win; so is the tick where the clock runs out with the field already clear.
 const Combat = preload("res://src/battle/combat.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const TeamRules = preload("res://src/meta/team_rules.gd")
 const Progression = preload("res://src/meta/progression.gd")
+const Gear = preload("res://src/meta/gear.gd")
 const Upgrades = preload("res://src/battle/upgrades.gd")
 const HeroSkills = preload("res://src/battle/hero_skills.gd")    # KES-C-101
 const Heroes = preload("res://src/meta/heroes.gd")
@@ -179,9 +179,8 @@ var _pending_hero_hits: Array = []   # ... follow-up hits made while hits land (
 var team := {}               # {lead, aids} fielded in this battle
 var faction := {}            # TeamRules.factions(): counts, active pair bonuses, banner
 var break_ticks := 0         # armor break length incl. the wing pair bonus
-var gear := {}                # KES-C-60 what each fielded hero wears, {hero: {id: q}}
-var mods := {}               # K06b Progression.battle_mods snapshot, fixed for the battle
-var loot := {}               # drop key ("wave:<i>", "win:<k>") -> gear ID; each key rolls once
+var gear := {}                # KES-C-99 what each fielded hero wears, {hero: [items]}
+var mods := {}               # KES-C-99 {heroes: {hero: Gear.hero_bonus}}, fixed for the battle
 var attack_mult := 1.0
 var choice_pending := false
 var choice := ""
@@ -227,9 +226,8 @@ var _abs := {}               # KES-C-97 resolved ability rows of this battle ("i
 var _cfg_base := {}          # follow config before upgrades changed radius or speed
 
 # content: Content.load_all() dictionary (or empty for the default). stage_id picks the stage.
-# options: gear ({hero: {id: quality}}, KES-C-60; an Array of IDs is worn by the lead at the
-# qualities in gear_q), talents ({id: rank}), first_clear (bool),
-# level (int), stars ({hero ID: n}, KES-C-61; missing = 1 star), seed (int, loot stream), team ({lead, aids}; default follow.json
+# options: gear ({hero: [items]}, KES-C-99: Gear.loadout), first_clear (bool),
+# level (int), stars ({hero ID: n}, KES-C-61; missing = 1 star), seed (int), team ({lead, aids}; default follow.json
 # "team"). The team must pass TeamRules.validate.
 func _init(content: Dictionary = {}, stage_id := "pine_01", options := {}):
     data = content if not content.is_empty() else Content.load_all()
@@ -238,15 +236,8 @@ func _init(content: Dictionary = {}, stage_id := "pine_01", options := {}):
     opts = options
     team = TeamRules.from_slots(TeamRules.slots(opts.get("team", data.follow.team)))
     assert(TeamRules.validate(team, null, data).ok, "invalid team %s" % team)
-    mods = Progression.battle_mods(opts.get("gear", {}), team, data, opts.get("gear_q", {}))
-    var fcfg: Dictionary = battle_follow(data.follow)
-    var radius_add := float(hmod(team.lead, "radius_add", 0.0))
-    var anchor_add := float(hmod(team.lead, "anchor_add", 0.0))
-    if radius_add != 0.0 or anchor_add != 0.0:
-        fcfg = fcfg.duplicate(true) if is_same(fcfg, data.follow) else fcfg   # never change the shared content
-        fcfg.radius = float(fcfg.radius) + radius_add
-        fcfg.anchor_speed = float(fcfg.anchor_speed) * (1.0 + anchor_add)
-    super(fcfg)
+    mods = battle_mods(data, opts.get("gear", {}), team)
+    super(battle_follow(data.follow))
 
 # KES-C-89: follow.json with its "battle_map" (the battle screen's map size, projection and
 # margins) merged over a copy; the squad lab uses follow.json as it is.
@@ -259,16 +250,21 @@ static func battle_follow(follow: Dictionary) -> Dictionary:
             c[k] = follow.battle_map[k]
     return c
 
-# KES-C-60: one of hero's own gear modifiers (Progression.hero_mods), fallback when it has none.
-func hmod(hero, key: String, fallback = 0.0):
-    return mods.get("heroes", {}).get(str(hero), {}).get(key, fallback)
+# KES-C-99: {gear {hero: [items]}, heroes {hero: Gear.hero_bonus}} of the fielded heroes.
+static func battle_mods(content: Dictionary, worn, t: Dictionary) -> Dictionary:
+    var m := {"gear": {}, "heroes": {}}
+    if not (worn is Dictionary):
+        return m
+    for h in [t.get("lead")] + Array(t.get("aids", [])):
+        if not (h is String) or not worn.has(h) or not (worn[h] is Array) or worn[h].is_empty():
+            continue
+        m.gear[h] = worn[h]
+        m.heroes[h] = Gear.hero_bonus(content, worn[h])
+    return m
 
-# Hero speed with the hero's own boots.
-func hero_stats(id: String, slot_index: int) -> Dictionary:
-    var s := super.hero_stats(id, slot_index)
-    if not mods.is_empty():
-        s.speed = float(s.speed) * (1.0 + float(hmod(id, "speed_add", 0.0)))
-    return s
+# KES-C-99: the gear bonus of hero (Gear.hero_bonus; empty when it wears nothing).
+func gear_of(hero) -> Dictionary:
+    return mods.get("heroes", {}).get(str(hero), {})
 
 func lineup_ids() -> Array:
     return TeamRules.slots(team) if not team.is_empty() else super.lineup_ids()
@@ -286,7 +282,6 @@ func reset():
         return
     remaining = 0
     gear = mods.gear
-    loot = {}
     revive = bcfg.get("revive", {})
     downs = 0
     hero_bolts = []
@@ -369,7 +364,7 @@ func reset():
 
 # KES-C-101: max HP of each of the heroes ids at its level, stars and tree (grow.heroes {id:
 # Heroes.loadout_of}; a hero missing there is a new one at grow.level and grow.stars[id]) with
-# its own plate (m.heroes, KES-C-60) on top. Also used by the hero screens.
+# its own gear's 生命 (m.heroes, KES-C-99 battle_mods) on top. Also used by the hero screens.
 static func hero_max_hp(content: Dictionary, ids: Array, m: Dictionary, grow: Dictionary = {}) -> Dictionary:
     var out := {}
     for id in ids:
@@ -377,8 +372,9 @@ static func hero_max_hp(content: Dictionary, ids: Array, m: Dictionary, grow: Di
         if not (lo is Dictionary) or lo.is_empty():
             lo = Heroes.fresh_entry(content, str(id), int(grow.get("stars", {}).get(str(id), 1)))
             lo.level = int(grow.get("level", 1))
-        var own := float(m.get("heroes", {}).get(str(id), {}).get("hp_pct", 0.0))
-        out[id] = Heroes.max_hp(Heroes.stats(content, str(id), lo), own)
+        var st := Heroes.stats(content, str(id), lo)
+        Gear.apply_stats(st, m.get("heroes", {}).get(str(id), {}))
+        out[id] = Heroes.max_hp(st)
     return out
 
 func living() -> Array:
@@ -1706,10 +1702,10 @@ func _normal_attacks(hits: Array):
         emit("attack_start", {"hero": h.stats.id, "target": m.id})
 
 # A hero's normal attack interval in ticks: its class row's cooldown over its attack speed
-# (blessing, sprint), with the wave choice, its own gear and the upgrades.
+# (blessing, sprint, KES-C-99 gear's 攻击速度), with the wave choice and the upgrades.
 func normal_cd(h: Dictionary) -> int:
     return ticks(float(h.stats.cd) / Combat.stat(data, h.combat, "atk_speed") * attack_mult
-        * float(hmod(h.stats.id, "interval_mult", 1.0)) * Upgrades.interval_mult(self))
+        * Upgrades.interval_mult(self))
 
 func _due_effects(hits: Array):
     for e in effects.duplicate():
@@ -1824,8 +1820,9 @@ func _hurt(h: Dictionary, m: Dictionary, tell: Dictionary):
     # KES-C-101: the hero's own tree on top (不屈, 法力护盾, 反震 and 盾墙·反击 on melee attackers).
     var dmg := HeroSkills.hurt(self, h, m, _land(h, tell))
     if dmg > 0:
+        var before := int(h.hp)
         _lose(h, m, tell, dmg)
-        HeroSkills.after_loss(self, h)
+        HeroSkills.after_loss(self, h, before)
     Upgrades.on_team_hit(self, m)
 
 # One hero loses amount to an enemy attack: its shield soaks first, then HP; at 0 it falls.
@@ -1940,11 +1937,12 @@ func _apply(hits: Array) -> Array:
         HeroSkills.landed(self, m, r, out)      # KES-C-101: burn, chill, poison, stun, root, chains
     return out
 
-# KES-C-60: the percentages of the gear the hit's source wears (and the upgrades' for normal attacks).
+# The upgrades' share for normal attacks (KES-C-99: gear percentages are in the hero's own
+# dmg_bonus and tag bonuses, HeroSkills.out).
 func _mod_mult(hit: Dictionary) -> float:
     if hit.kind == "normal":
-        return 1.0 + float(hmod(hit.source, "normal_add", 0.0)) + Upgrades.normal_add(self)
-    return 1.0 + float(hmod(hit.source, "skill_add", 0.0))
+        return 1.0 + Upgrades.normal_add(self)
+    return 1.0
 
 # K05a: a back-side hit on a charging volley cancels it (no damage); the cooldown restarts
 # as if the shot had resolved.
@@ -1983,7 +1981,7 @@ func _nearest_enemy(p: Vector2, r: float, exclude: int):
             bd = d
     return best
 
-# ---- cleanup, loot, outcome ----
+# ---- cleanup, outcome ----
 
 func _cleanup():
     for i in range(mobs.size() - 1, -1, -1):
@@ -2025,15 +2023,6 @@ func _clear_wave(w: Dictionary):
     w.cleared = true
     _grant("wave:%d" % w.index, pay("wave", "wave_gold"))
     emit("wave_clear", {"wave": w.index})
-    _roll_loot("wave:%d" % w.index)
-    var own := heroes.any(func(h): return float(hmod(h.stats.id, "wave_heal_pct", 0.0)) > 0.0)
-    if own and w.index + 1 < waves.size() and team_hp > 0:
-        # The plate's purple+ extra (KES-C-60: the wearer's own wave_heal_pct): heal after every
-        # milestone but the last.
-        var n := 0
-        for h in living():
-            n += heal(h, roundi(h.max_hp * float(hmod(h.stats.id, "wave_heal_pct", 0.0))))
-        emit("heal", {"amount": n, "hp": team_hp, "wave": w.index})
     # KES-C-32: on field stages level-ups replace the milestone choice.
     if w.index + 1 == int(bcfg.wave_choice.after_wave) and choice == "" and w.pattern != "field" and boss_death.is_empty():
         choice_pending = true
@@ -2041,25 +2030,10 @@ func _clear_wave(w: Dictionary):
         waves[w.index + 1].spawned = true      # the next milestone is now the one in play
         emit("wave_start", {"wave": w.index + 1})
 
-# Loot stream: one RandomNumberGenerator per drop key, seeded from the run seed and the
-# key, so a drop does not depend on what else happened (or in which order). Waves drop with
-# gear_drop_per_wave; "win:<k>" always drops. Normal templates only, equally likely.
-func _roll_loot(key: String):
-    if loot.has(key):
-        return
-    var pool := Progression.normal_pool(data)
-    var rng := RandomNumberGenerator.new()
-    rng.seed = hash("%d/%s/%s" % [int(opts.get("seed", 0)), str(stage.id), key])
-    if key.begins_with("wave:") and rng.randf() >= float(data.progression.gear_drop_per_wave):
-        return
-    if pool.is_empty():
-        return
-    var id: String = pool[rng.randi_range(0, pool.size() - 1)]
-    loot[key] = id
-    emit("loot", {"key": key, "gear": id, "pos": center})
-
+# KES-C-99: gear comes from the chest the profile books on a victory (Gear.book_chest), never
+# from the battle itself.
 func drops() -> Array:
-    return loot.values()
+    return []
 
 func _grant(key: String, amount: int):
     if ledger.has(key):
@@ -2116,8 +2090,6 @@ func _finish(result: String, reason: String):
     xp = Heroes.stage_xp(data, str(stage.id), result == "victory", bool(opts.get("first_clear", false)), progress())
     if result == "victory":
         _grant("win", pay("win", "win_gold"))
-        for k in range(int(data.progression.win_random_gear)):
-            _roll_loot("win:%d" % k)
         if opts.get("first_clear", false):
             first_clear_reward = str(stage.reward)
     emit("battle_end", {"result": result, "reason": reason, "hp": team_hp, "gold": gold(), "xp": xp})

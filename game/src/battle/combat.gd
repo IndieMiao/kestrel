@@ -305,7 +305,8 @@ static func boss_rule(def: Dictionary) -> String:
 # Puts buff id on target. ctx: hz (ticks a second, 60), level (the source ability's), source,
 # value (damage over time: the triggering hit's step 3 number), ratio (overrides the dot share),
 # duration (overrides the table's), amount (a shield's absorb; else ability: the shield is worked
-# out like a heal from ability and caster), only (schools a shield blocks).
+# out like a heal from ability and caster), only (schools a shield blocks), stacking and
+# max_stacks (override the table's for this source).
 # Returns {ok, reason ("immune", "tenacity", "weaker"), buff}.
 static func apply_buff(data: Dictionary, target: Dictionary, id: String, ctx := {}) -> Dictionary:
     var def := buff_def(data, id)
@@ -352,7 +353,7 @@ static func apply_buff(data: Dictionary, target: Dictionary, id: String, ctx := 
     if not target.has("buffs"):
         target["buffs"] = []
     var old: Dictionary = buff(target, id)
-    var stacking := str(def.get("stacking", "refresh"))
+    var stacking := str(ctx.get("stacking", def.get("stacking", "refresh")))     # KES-C-99: 余烬之心 stacks burn
     if old.is_empty() or stacking == "independent":
         target.buffs.append(inst)
         return {"ok": true, "buff": inst}

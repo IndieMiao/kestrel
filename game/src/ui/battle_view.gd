@@ -2404,8 +2404,6 @@ func _layer_overlay():
             _prepare_panel()
         "hero":
             _hero_panel()
-        "workshop":
-            _workshop_panel()
         "tree":
             _tree_panel()
         "tavern":
@@ -3081,11 +3079,11 @@ func _prepare_panel():
             r.size.x - 140, 20, 3, Color("cfe3f5"))
     button(BattleFlow.rect(L.prepare_start), flow.text("start"), 36, "primary" if m.can_start else "off")
 
-# Hero rarity in the quality colours (colour group "edge": 品质五色 = gear quality and hero
-# rarity): SR blue, SSR purple, UR gold.
-const TIER_Q := {"R": 1, "SR": 2, "SSR": 3, "UR": 4}
+# Hero rarity colours (ui.json tier_colors: SR blue, SSR purple, UR gold). KES-C-99: the gear
+# quality colours are their own now (white, blue, yellow, green set, orange legend).
 func tier_color(tier: String) -> Color:
-    return quality_color(int(TIER_Q.get(tier, 0)))
+    var tc: Dictionary = flow.ui.get("tier_colors", {})
+    return Color(str(tc[tier])) if tc.has(tier) else Color.WHITE
 
 # KES-C-60 hero page; KES-C-79 英雄 (L1, replaces the growth screen): the header with coins
 # and scrap, a tab per hero the profile can field (portrait, stars, crown on the lead), the
@@ -3098,7 +3096,7 @@ func _hero_panel():
     var m: Dictionary = flow.hero_model()
     var L: Dictionary = flow.ui.layout
     screen_bg()
-    page_header(flow.text("tab_hero"), "icon_hero", [["icon_gold", num(m.coins)], ["icon_scrap", num(m.scrap)]])
+    page_header(flow.text("tab_hero"), "icon_hero", [["icon_gold", num(m.coins)]])
     for i in range(mini(m.tabs.size(), L.hero_tabs.size())):
         var t: Dictionary = m.tabs[i]
         var r: Rect2 = BattleFlow.rect(L.hero_tabs[i])
@@ -3130,20 +3128,19 @@ func _hero_panel():
         var cr := Rect2(ix + i * (cw + 8), o.position.y + 100, cw, 48)
         box(cr, Color("13283f"))
         parts_row(box_inner(cr), [{"icon": c.icon}, c.text], 24, Color.WHITE, false, 1)
-    # Worn slots.
+    # Worn slots (KES-C-99: eight; the slot's icon and the worn item's level in its quality colour;
+    # the picked slot, whose items the bag lists, outlined).
     for s in m.slots:
         var r: Rect2 = BattleFlow.rect(L.hero_slots[s.slot])
         var on: bool = s.gear != ""
-        var foc: bool = on and m.cards.any(func(c): return c.focus and c.id == s.gear)
+        var foc: bool = m.slot_sel == s.slot
         var rim := quality_color(s.q) if on and s.q >= 0 else C_BTN_EDGE
-        box(r, Color("1c3652"), ui_color("edge", "select") if foc else rim, 6.0 if foc else (4.0 if on and s.q >= 0 else 3.0))
-        icon(str(flow.ui.slot_icons.get(s.slot, "icon_chest")), r.position + Vector2(44, r.size.y * 0.5), Color.WHITE if on else Color(0.3, 0.32, 0.4), 2)
-        if on:
-            var nm: String = s.base if s.base != "" else s.name     # KES-C-79: quality by colour only
-            dstr(r.position + Vector2(80, r.size.y * 0.5 + 9), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fit(nm, 24, r.size.x - 96),
-                quality_color(s.q) if s.q >= 0 else Color("ffd166"))
-            icon("icon_check", r.position + Vector2(r.size.x - 22, 22), Color.WHITE, 1)
-    label(BattleFlow.rect(L.hero_bag_title).position + Vector2(0, 30), flow.text("bag"), 24, Color("7bead3"))
+        box(r, Color("1c3652"), ui_color("edge", "select") if foc else rim, 5.0 if foc else (4.0 if on else 3.0))
+        icon(str(flow.ui.slot_icons.get(s.slot, "icon_chest")), r.position + Vector2(30, r.size.y * 0.5), Color.WHITE if on else Color(0.3, 0.32, 0.4), 1)
+        var nm: String = "Lv%d" % int(s.level) if on else str(s.label)
+        dstr(r.position + Vector2(52, r.size.y * 0.5 + 9), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fit(nm, 24, r.size.x - 60),
+            quality_color(s.q) if on else Color("8aa2b8"))
+    label(BattleFlow.rect(L.hero_bag_title).position + Vector2(0, 30), m.bag_line, 24, Color("7bead3"))
     for i in range(mini(m.cards.size(), L.hero_bag.size())):
         _bag_cell(BattleFlow.rect(L.hero_bag[i]), m.cards[i])
     # Detail area and its one action.
@@ -3154,20 +3151,10 @@ func _hero_panel():
         dmstr(dr.position + Vector2(16, 30), m.detail, HORIZONTAL_ALIGNMENT_LEFT, ar.position.x - dr.position.x - 28, 24, 5,
             quality_color(int(m.detail_q)) if int(m.detail_q) >= 0 else Color("cfe3f5"))
         var a: Dictionary = m.act
-        if a.kind == "craft":
-            var ain := _btn_bg(ar, "secondary" if a.can else "off")
-            parts_row(ain, [a.text, {"icon": "icon_scrap"}, str(a.price)], 24, Color.WHITE, a.can, 1)
-        elif a.kind != "":
+        if a.kind != "":
             button(ar, a.text, 24, "normal")
     if m.notice != "":
         center_label(BattleFlow.rect(L.hero_notice), m.notice, 24, Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
-    var wr: Rect2 = flow.layout("hero_ws")
-    if m.ws_open:
-        button(wr, flow.text("workshop"), 30, "secondary", "", Color.WHITE, "icon_anvil")
-    else:
-        # KES-C-80: 工坊 opens with 1-5; grey until then, the lock tag says where.
-        button(wr, flow.text("workshop"), 30, "off", "", Color.WHITE, "icon_anvil")
-        lock_tag(Vector2(wr.end.x - 2, wr.position.y - 14), str(m.ws_code))
     button(flow.layout("hero_auto"), flow.text("hero_auto"), 36, "primary")
 
 # One bag cell: rim in the best spare copy's quality (picked: the select glow), slot icon, name,
@@ -3217,59 +3204,6 @@ func _bag_cell(r: Rect2, c: Dictionary):
 func quality_color(q: int) -> Color:
     var qc: Array = flow.ui.get("quality_colors", [])
     return Color(str(qc[q])) if q >= 0 and q < qc.size() else Color.WHITE
-
-# C-33 workshop; KES-C-79 工坊 (L2 of the hero page): the header with scrap, a grid of the four
-# normal templates by five qualities (count per cell, the equipped copy and the selection
-# outlined), the selected copy's effect and the one it merges into, the last result or
-# rejection, 拆解 / 合成 (the scrap price in the button).
-func _workshop_panel():
-    var m: Dictionary = flow.workshop_model()
-    var L: Dictionary = flow.ui.layout
-    screen_bg()
-    page_header(flow.text("workshop"), "icon_anvil", [["icon_scrap", num(flow.scrap())]])
-    for c in m.cells:
-        var r: Rect2 = c.rect
-        var edge := C_BTN_EDGE
-        if c.selected:
-            edge = ui_color("edge", "select")
-        elif c.count > 0:
-            edge = quality_color(c.q)
-        box(r, Color("1c3652") if c.count > 0 else Color("172a3f"), edge, 6.0 if c.selected else (4.0 if c.count > 0 else 2.0))
-        var col := Color.WHITE if c.count > 0 else Color("6f8aa5")
-        # KES-C-79: slot icon and name on top; below the quality as a coloured square (never as
-        # "白／绿") and the count, a tick (已装备) when a hero wears one; rim in the quality colour.
-        var inner := box_inner(r)
-        parts_row(Rect2(inner.position.x, r.position.y + 12, inner.size.x, 40), [{"icon": c.icon, "mod": Color.WHITE if c.count > 0 else Color(0.45, 0.47, 0.55)}, c.base],
-            24, col, false, 1, -1.0, 2.0)
-        var cy := r.position.y + 78.0
-        var cnt: String = c.count_text
-        var k := fs(24)
-        var w := 14.0 + 6.0 + font.get_string_size(cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, k).x + (32.0 if c.equipped else 0.0)
-        var x := r.position.x + (r.size.x - w) * 0.5
-        draw_rect(Rect2(x, cy - 7, 14, 14).grow(1.5), C_INK)
-        draw_rect(Rect2(x, cy - 7, 14, 14), quality_color(c.q))
-        dstr(Vector2(x + 20, cy + 9), cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, k, Color("9ff5a8") if c.mergeable else col)
-        if c.equipped:
-            icon("icon_check", Vector2(x + w - 12, cy), Color.WHITE, 1)
-    var dy := BattleFlow.rect(L.ws_detail).position.y + 26
-    for ln in m.detail_lines:
-        dmstr(Vector2(BattleFlow.rect(L.ws_detail).position.x, dy), ln.s, HORIZONTAL_ALIGNMENT_LEFT, BattleFlow.rect(L.ws_detail).size.x, 24, 3,
-            quality_color(int(ln.q)))
-        dy += font.get_multiline_string_size(ln.s, HORIZONTAL_ALIGNMENT_LEFT, BattleFlow.rect(L.ws_detail).size.x, fs(24), 3, BRK).y + 8
-    if m.notice != "":
-        center_label(BattleFlow.rect(L.ws_notice), m.notice, 24, Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
-    var dr: Rect2 = BattleFlow.rect(L.ws_dismantle)
-    var din := _btn_bg(dr, "secondary" if m.can_dismantle else "off")
-    var dp: Array = [flow.text("ws_dismantle")]
-    if int(m.dismantle_gain) > 0:
-        dp += [{"icon": "icon_scrap"}, "+%d" % int(m.dismantle_gain)]
-    parts_row(din, dp, 30, Color.WHITE, m.can_dismantle, 1)
-    var mr: Rect2 = BattleFlow.rect(L.ws_merge)
-    var min_ := _btn_bg(mr, "primary" if m.can_merge else "off")
-    var mp: Array = [flow.text("ws_merge")]
-    if int(m.merge_fee) > 0:
-        mp += [{"icon": "icon_scrap"}, str(m.merge_fee)]
-    parts_row(min_, mp, 30, Color.WHITE, m.can_merge, 1)
 
 # KES-C-77 talent tree (KES-C-73 plan A 三翼星盘, section 7 state table): title and the
 # notice line on the left, "已投 n / m 点" and the m-cell bar on the right; the links under the
