@@ -564,7 +564,9 @@ func test_layout():
 func test_replay():
     var f = flow_with()
     f.input.recording = true
-    f.sim.opts["seed"] = 5
+    # KES-C-99: the replay below builds its sim from these same opts, so it keeps the run's own seed
+    # (setting opts.seed here came after the run's heroes were seeded from its run_id, so a crit roll
+    # could differ between the run and its replay now and then).
     var ev: Array = []
     for i in range(700):
         match i:
