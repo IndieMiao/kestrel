@@ -4,8 +4,8 @@ extends SceneTree
 #      open_count / fit / validate ("locked"), the shared HP base per fielded heroes.
 #   2. Profile: a new profile fields Bruno alone (team_slots 1); the first 1-2 and 1-4 victories
 #      open a slot each (receipt "slots"), a replay or a defeat opens nothing, slots never close.
-#   3. Migration 5 -> 6: slots from the stages an old save has won, the team fitted into them;
-#      heroes, gear, talents, tickets and the tavern untouched; a schema 5 file opens in the game.
+#   3. KES-C-101: an old schema 5 file is kept aside and the game starts anew with one slot
+#      (the migrations are gone, design KES-C-94 section 8).
 #   4. Screens: the bottom row and the prepare screen show locked slots with "通关 1-2 解锁";
 #      a locked slot cannot be filled; the result that opened a slot says so and 编队 (KES-C-79: on home) opens the
 #      prepare screen on it; the tavern's 放入援军 says the slot is locked. Drawn by the battle
@@ -91,11 +91,13 @@ func test_rules():
     check(TeamRules.fit(team("bruno", null, "nick"), 2) == team("bruno", "nick"), "fit into 2: a right aid moves left")
     check(TeamRules.fit(team("bruno", null, "nick"), 3) == team("bruno", "nick"), "fit into 3: aids packed left")
     var rs := RosterState.new(data)
+    rs.owned["penny"] = {"stars": 1}     # KES-C-101: no trial loans; the other two are owned here
+    rs.owned["nick"] = {"stars": 1}
     rs.open_slots = 1
     var r := TeamRules.validate(team("bruno", "penny"), rs, data)
     check(not r.ok and r.code == "locked" and r.hero == "penny", "a hero in a locked slot is refused")
     check(TeamRules.validate(team("bruno"), rs, data).ok, "the lead alone is fine")
-    check(not rs.set_team(team("bruno", null, "nick")).ok and rs.team == TeamRules.from_slots(TeamRules.slots(data.follow.team)),
+    check(not rs.set_team(team("bruno", null, "nick")).ok and rs.team == team("bruno"),
         "a refused team leaves the roster as it was")
     rs.open_slots = 2
     check(TeamRules.validate(team("bruno", "penny"), rs, data).ok and TeamRules.validate(team("bruno", null, "nick"), rs, data).code == "locked",
@@ -105,7 +107,7 @@ func test_rules():
     var hp := []
     for t in [team("bruno"), team("bruno", "penny"), team("bruno", "penny", "nick")]:
         hp.append(BattleSim.new(data, "pine_01", {"team": t}).max_hp)
-    check(hp == [160, 260, 355] and not data.battle.has("team_hp_by_heroes"), "HP follows the fielded heroes (%s)" % [hp])
+    check(hp == [160, 265, 365] and not data.battle.has("team_hp_by_heroes"), "HP follows the fielded heroes (%s)" % [hp])
 
 # ---- 2. profile ----
 
@@ -122,7 +124,8 @@ func test_profile():
     check(s.body.team_slots == 1 and s.receipt.slots == 0, "a 1-2 defeat opens nothing")
     s = Profile.settle(s.body, "r3", run_of("pine_02", "victory"), "fuse", cfg, data)
     check(s.body.team_slots == 2 and s.receipt.slots == 2, "1-2 first clear opens the second slot")
-    check(s.body.team == team("bruno", "penny") and s.receipt.slot_hero == "penny", "the first fieldable hero not in the team joins it")
+    check(s.body.team == team("bruno", "penny") and s.receipt.slot_hero == "penny" and s.receipt.gift == "penny" and s.body.heroes.owned.has("penny"),
+        "KES-C-101: 1-2's gift 佩妮 joins the profile and the new slot")
     var again := Profile.settle(s.body, "r3", run_of("pine_02", "victory"), "fuse", cfg, data)
     check(again.duplicate and again.receipt.slots == 2 and again.body.team_slots == 2, "the same run booked twice: same receipt")
     s = Profile.settle(s.body, "r4", run_of("pine_02", "victory"), "fuse", cfg, data)
@@ -131,7 +134,8 @@ func test_profile():
     mine.heroes.owned["astra"] = {"stars": 1}
     s = Profile.settle(mine, "r5", run_of("pine_04", "victory"), "", cfg, data)
     check(s.body.team_slots == 3 and s.receipt.slots == 3, "1-4 first clear opens the third slot")
-    check(s.body.team == team("bruno", "penny", "astra") and s.receipt.slot_hero == "astra", "an owned hero goes before a loaned one")
+    check(s.body.team == team("bruno", "penny", "nick") and s.receipt.slot_hero == "nick" and s.receipt.gift == "nick",
+        "1-4's gift 尼克 takes the third slot (before Astra from the tavern)")
     var full: Dictionary = Profile.fresh(data, cfg, "p-full")
     full.team = team("bruno", "nick")
     full.stages["pine_02"] = {"stars": {"clear": true, "hp": false, "time": false}, "first": true}
@@ -150,89 +154,21 @@ func test_profile():
     var no_data := Profile.settle(Profile.fresh(data, cfg, "p"), "r9", run_of("pine_02", "victory"), "", cfg)
     check(no_data.body.team_slots == 1 and no_data.receipt.slots == 0, "settle without content books no slot (K06a callers)")
 
-# ---- 3. migration ----
-
-# A schema 5 body (C-33): the full follow.json team, no team_slots.
-func v5_body(stages: Dictionary) -> Dictionary:
-    var b := Profile.fresh(data, cfg, "p-v5")
-    b.erase("team_slots")
-    b.schema = 5
-    b.rev = 21
-    b.team = team("bruno", "penny", "nick")
-    b.heroes = {"owned": {"bruno": {"stars": 1}, "astra": {"stars": 2}}, "loans": {"penny": "tutorial", "nick": "tutorial"}}
-    b.gear = {"stock": {"twin": [1, 0, 0, 0, 0], "edge": [0, 2, 0, 0, 0]}, "equipped": {"weapon": "edge", "armor": "", "badge": "twin"}}
-    b.wallet = {"coins": 777, "scrap": 13, "blue": 21}
-    b.level = 4
-    b.xp = 55
-    b.talents = {"strike": 1, "cast": 1}
-    b.talent_refund = 1
-    b.tavern = {"pity": {"blue": {"miss_high": 2, "miss_ur": 30}}, "universal": {"SR": 0, "SSR": 1, "UR": 0}, "orders": [], "placed": []}
-    b.stages = stages
-    return b
-
-func cleared(ids: Array) -> Dictionary:
-    var st := {}
-    for id in ids:
-        st[id] = {"stars": {"clear": true, "hp": false, "time": false}, "first": true}
-    return st
+# ---- 3. old saves ----
 
 func test_migration():
-    var cases := [
-        [[], 1, team("bruno")],
-        [["pine_01"], 1, team("bruno")],
-        [["pine_01", "pine_02"], 2, team("bruno", "penny")],
-        [["pine_01", "pine_02", "pine_03"], 2, team("bruno", "penny")],
-        [["pine_01", "pine_02", "pine_03", "pine_04"], 3, team("bruno", "penny", "nick")],
-        [["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"], 3, team("bruno", "penny", "nick")],
-    ]
-    for c in cases:
-        var v5 := v5_body(cleared(c[0]))
-        var m := Profile.migrate(v5, data, "p")
-        var b: Dictionary = m.body
-        check(m.ok and m.from == 5 and b.schema == Profile.SCHEMA and b.team_slots == c[1] and b.team == c[2],
-            "5 -> 6 with %s won: %d slots, team %s (got %s %s)" % [c[0], c[1], c[2], b.get("team_slots"), b.get("team")])
-        # KES-C-60 (schema 7): the old slots go onto the lead, the stock stays as it was; KES-C-77
-        # (schema 8): the old tree is kept aside (talents_v7), its refund points stay.
-        check(b.heroes == v5.heroes and b.gear.stock == v5.gear.stock and b.gear.worn.bruno.weapon == {"id": "edge", "q": 1} and b.wallet == v5.wallet and b.talents_v7 == v5.talents
-            and b.talent_refund == v5.talent_refund and b.tavern == v5.tavern and b.level == 4 and b.xp == 55 and b.stages == v5.stages,
-            "5 -> 6 keeps heroes, gear, coins, tickets, talents, the tavern and the stages")
-        check(Profile.check(b) == "", "migrated body passes the check")
-    # A right aid alone moves left; a clear star without the first flag still counts as won.
-    var v := v5_body({"pine_02": {"stars": {"clear": true, "hp": false, "time": false}, "first": false}})
-    v.team = team("bruno", null, "nick")
-    check(Profile.migrate(v, data, "p").body.team == team("bruno", "nick") and Profile.migrate(v, data, "p").body.team_slots == 2,
-        "a won 1-2 (clear star) opens the slot, the right aid moves into it")
-    var old := v5_body(cleared(["pine_01"]))
-    old.stages["pine_02"] = {"stars": {"clear": false, "hp": false, "time": false}, "first": false}
-    check(Profile.migrate(old, data, "p").body.team_slots == 1, "a 1-2 tried but not won opens nothing")
-    # Older schemas go all the way (schema 4 without gear stock, 2 without levels).
-    var v4 := v5_body(cleared(["pine_01", "pine_02"]))
-    v4.schema = 4
-    v4.gear = {"owned": ["twin"], "equipped": {"weapon": "", "armor": "", "badge": "twin"}}
-    var m4 := Profile.migrate(v4, data, "p")
-    check(m4.ok and m4.body.schema == Profile.SCHEMA and m4.body.team_slots == 2 and Profile.check(m4.body) == "", "4 -> 6: slots from the won stages")
-    # On disk: the game opens a schema 5 file of a player who had won 1-1 to 1-3.
+    # KES-C-101: a schema 5 file of a player who had won 1-1 to 1-3 is kept aside, never read.
     var dir := fresh_dir("v5")
-    var v5 := v5_body(cleared(["pine_01", "pine_02", "pine_03"]))
+    var v5 := {"schema": 5, "rev": 21, "profile_id": "p-v5", "team": team("bruno", "penny", "nick"), "level": 4, "xp": 55,
+        "wallet": {"coins": 777, "scrap": 13, "blue": 21}, "stages": {"pine_01": {"stars": {"clear": true, "hp": false, "time": false}, "first": true}}}
     var raw := SaveStore.new(dir).encode(v5)
     var w := FileAccess.open(dir.path_join("profile.sav"), FileAccess.WRITE)
     w.store_string(raw)
     w.close()
     var f = BattleFlow.new(data, {}, ROOT.path_join("settings.cfg"), dir)
-    check(f.save_notice == "" and f.profile.schema == Profile.SCHEMA and f.profile.rev == 22 and f.profile.team_slots == 2, "the game opens the old file (rev 22, 2 slots)")
-    check(f.roster.team == team("bruno", "penny") and f.sim.heroes.size() == 2, "first battle fields the fitted team")
-    check(f.coins() == 777 and f.tickets() == 21 and f.profile.heroes.owned.has("astra") and f.profile.gear.stock.edge == [0, 2, 0, 0, 0]
-        and f.profile.talents_v7 == v5.talents, "coins, tickets, heroes, gear and the old talents kept")
-    check(FileAccess.get_file_as_string(dir.path_join("profile.schema5")) == raw, "original schema 5 file kept once")
-    check(f.campaign.cleared("pine_03") and f.campaign.unlocked("pine_04"), "the map keeps the won stages")
-    # Winning 1-4 in that game opens the third slot.
-    f.new_run("pine_04")
-    f.sim.team_hp = f.sim.max_hp
-    f.sim._finish("victory", "clear")
-    f.step()
-    check(f.profile.team_slots == 3 and f.result_model().slot_line != "" and f.roster.open_slots == 3, "1-4 win opens the third slot")
-    var g = BattleFlow.new(data, {}, ROOT.path_join("settings.cfg"), dir)
-    check(g.profile.team_slots == 3 and g.save_notice == "", "the third slot survives a restart")
+    check(f.save_notice == "wiped" and f.profile.schema == Profile.SCHEMA and f.profile.team_slots == 1 and f.roster.team == team("bruno")
+        and f.sim.heroes.size() == 1 and f.coins() == 0, "a new game: one slot, Bruno alone, no coins")
+    check(FileAccess.get_file_as_string(dir.path_join("profile.sav.old-v5")) == raw, "the old file kept as profile.sav.old-v5")
     wipe(dir)
 
 # ---- 4. screens ----
@@ -263,8 +199,8 @@ func test_flow():
         "tapping a locked slot says how it opens")
     check(f.tap_hero("penny") == "rejected" and f.notice == "空位通关 1-2 解锁，先点一个位置再换人" and f.draft == team("bruno"),
         "a hero with no open slot left is refused with the reason")
-    check(f.tap_slot(0) == "slot:0" and f.tap_hero("astra") == "hero:astra" and f.draft == team("astra"), "the lead can still be swapped")
-    check(f.tap_slot(0) == "slot:0" and f.tap_hero("bruno") == "hero:bruno", "and back")
+    # KES-C-101: no trial heroes, so a new profile has only Bruno to put first.
+    check(f.tap_slot(0) == "slot:0" and f.tap_hero("astra") == "rejected" and f.draft == team("bruno"), "Astra (not owned) cannot be fielded")
     f.draft = team("bruno", "penny")
     check(f.start_team() == "rejected" and f.notice == "佩妮 所在的位置还没解锁" and f.roster.team == team("bruno"), "a locked team cannot start")
     f.overlay = "result"
@@ -281,11 +217,11 @@ func test_flow():
         "编队 opens on the new slot, the dot goes")
     m = f.prepare_model()
     check(not m.slots[1].locked and m.slots[1].selected and m.slots[2].locked, "left slot open and picked, right still locked")
-    check(f.tap_hero("nick") == "hero:nick" and f.draft == team("bruno", "nick"), "a tap puts another hero in the new slot")
-    check(f.press(center(f.ui.layout.prepare_start), 1) == "start" and f.roster.team == team("bruno", "nick")
-        and f.profile.team == team("bruno", "nick") and f.sim.heroes.size() == 2, "出战 fields the pair")
+    check(f.tap_hero("nick") == "rejected" and f.draft == team("bruno", "penny"), "Nick is not given yet (1-4)")
+    check(f.press(center(f.ui.layout.prepare_start), 1) == "start" and f.roster.team == team("bruno", "penny")
+        and f.profile.team == team("bruno", "penny") and f.sim.heroes.size() == 2, "出战 fields the pair")
     av = f.hud().avatars
-    check(av[0].hero == "nick" and av[2].locked, "bottom row: Nick left, right slot locked")
+    check(av[0].hero == "penny" and av[2].locked, "bottom row: Penny left, right slot locked")
     # Replaying 1-2 opens nothing more: no line, prepare opens unpicked.
     win(f)
     check(f.result_model().slot_line == "", "a 1-2 replay: no slot line")
@@ -296,12 +232,11 @@ func test_flow():
     # 1-4 opens the right slot; the full team then plays.
     f.new_run("pine_04")
     win(f)
-    check(f.result_model().slot_line == "解锁第 3 个英雄位：佩妮 加入右援！回据点点「编队」调整" and f.profile.team_slots == 3
-        and f.roster.team == team("bruno", "nick", "penny"), "1-4 first clear opens the third slot, Penny joins")
+    check(f.result_model().slot_line == "解锁第 3 个英雄位：尼克 加入右援！回据点点「编队」调整" and f.profile.team_slots == 3
+        and f.roster.team == team("bruno", "penny", "nick") and f.profile.heroes.owned.has("nick"), "1-4 first clear opens the third slot, the gift 尼克 joins")
     f.open_home()
     f.open_prepare()
-    check(f.pick_slot == 2 and f.tap_hero("astra") == "hero:astra" and f.start_team() == "start"
-        and f.roster.team == team("bruno", "nick", "astra") and f.sim.heroes.size() == 3, "the right slot changed: three heroes")
+    check(f.pick_slot == 2 and f.start_team() == "start" and f.sim.heroes.size() == 3, "three heroes fight")
     # A tavern trial run (dev test pool) never shows locks or slot lines.
     f.trial = true
     check(not f.avatars().any(func(a): return a.get("locked", false)) and f.new_slot() == -1, "trial: no locks shown")
@@ -377,6 +312,7 @@ func test_tavern():
     check(t.place("lead") == "placed_lead" and t.body.team == team("astra"), "替换主将 still works")
     var b2 := Profile.fresh(data, cfg, "p-tavern2")
     b2.heroes.owned["astra"] = {"stars": 1}
+    b2.heroes.owned["penny"] = {"stars": 1}
     b2.team_slots = 2
     b2.team = team("bruno", "penny")
     var t2 = TavernFlow.new(data, Content.read("tavern"), {}, b2, func(x): return {"ok": true, "body": x})
@@ -431,7 +367,12 @@ func test_runs():
         check(rate(still) == 0.0 and rate(park) == 0.0, "%s alone: standing still and parking never clear" % id)
         check(rate(act) == 1.0, "%s alone: walking the squad clears it every time (%.2f)" % [id, rate(act)])
         check(rate(cas) >= 0.83, "%s alone: plain walking clears it (%.2f)" % [id, rate(cas)])
-        check(rate(rnd) <= 0.34, "%s alone: random swiping rarely clears (%.2f)" % [id, rate(rnd)])
+        # KES-C-101: inside the longer judging windows random swiping may get there too; never
+        # more often, and later, than plain walking.
+        var rw := rnd.filter(func(r): return r.outcome == "victory")
+        var cw := cas.filter(func(r): return r.outcome == "victory")
+        check(rate(rnd) <= rate(cas) and (rw.is_empty() or mean(rw, "time") > mean(cw, "time")),
+            "%s alone: random swiping no better than plain walking (%.2f, %.1f s vs %.1f s)" % [id, rate(rnd), mean(rw, "time") if not rw.is_empty() else 0.0, mean(cw, "time")])
         check(mean(act, "time") < float(Play.JUDGE_SEC[id]) * 0.8, "%s alone: walking has time to spare (%.1f of %d s)" % [id, mean(act, "time"), int(Play.JUDGE_SEC[id])])
         # The same stage replayed with the full team once the slots are open: easier, as growth should be.
         var full := runs(id, "active", [1, 2], DELAYS, data.follow.team)
