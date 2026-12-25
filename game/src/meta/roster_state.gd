@@ -22,7 +22,9 @@ func _init(content: Dictionary, start: Dictionary = {}, start_team: Dictionary =
     var s: Dictionary = start if not start.is_empty() else data.team.start
     owned = s.get("owned", {}).duplicate(true)
     loans = s.get("loans", {}).duplicate(true)
-    var t: Dictionary = start_team if not start_team.is_empty() else data.follow.team
+    # KES-C-101: without a team, the start team (team.json start; the trial loans are gone, so
+    # follow.json's three-hero lineup is not something a new roster can field).
+    var t: Dictionary = start_team if not start_team.is_empty() else s.get("team", data.team.start.get("team", data.follow.team))
     team = TeamRules.from_slots(TeamRules.slots(t))
     assert(TeamRules.validate(team, self, data).ok, "start team is not valid")
 
