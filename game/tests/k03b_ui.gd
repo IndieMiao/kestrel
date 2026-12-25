@@ -9,6 +9,7 @@ extends SceneTree
 #   godot --headless --path game --script res://tests/k03b_ui.gd
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
+const NoSkills = preload("res://tests/lib/no_skills.gd")
 const BattleFx = preload("res://src/ui/battle_fx.gd")
 const Shapes = preload("res://src/ui/shapes.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
@@ -98,12 +99,13 @@ func test_hud_initial():
     var h: Dictionary = f.hud()
     check(f.overlay == "" and f.sim.stage.id == "pine_01", "flow opens 1-1 without a menu")
     check(h.wave_label == "1/4" and h.wave_icon == "icon_wave" and h.waves == ["pending", "pending", "pending", "pending"], "wave progress at start")
-    check(h.timer == "0:00" and h.hp == 355 and h.max_hp == 355 and h.shield == 0, "timer and team HP (KES-C-59: 160 + 100 + 95) at start")
+    check(h.timer == "0:00" and h.hp == 365 and h.max_hp == 365 and h.shield == 0, "timer and team HP (KES-C-59: 160 + 100 + 95; KES-C-101 SSR +5%: 105, 100) at start")
     var av: Array = h.avatars
-    check(av.map(func(a): return [a.hero, a.hp, a.max_hp, a.down]) == [["penny", 100, 100, false], ["bruno", 160, 160, false],
-        ["nick", 95, 95, false]], "avatars carry each hero's own HP (KES-C-59)")
-    check(h.avatars.map(func(a): return a.hero) == ["penny", "bruno", "nick"], "avatars: left assist, lead, right assist")
-    check(h.avatars[1].role == "lead" and h.avatars[1].ready and h.avatars[1].progress == 1.0, "lead skill ready at start")
+    check(av.map(func(a): return [a.hero, a.hp, a.max_hp, a.down]) == [["penny", 105, 105, false], ["bruno", 160, 160, false],
+        ["nick", 100, 100, false]], "avatars carry each hero's own HP (KES-C-59)")
+    check(h.avatars.map(func(a): return a.hero) == ["penny", "bruno", "nick"], "avatars: left, lead, right")
+    # KES-C-101: no lead skill; each ring is that hero's first skill slot, ready at the start.
+    check(h.avatars.all(func(a): return a.ready and a.progress == 1.0), "first skills ready at start")
     check(not h.next_wave, "no next wave button at start")
     f.step()
     h = f.hud()
@@ -225,7 +227,8 @@ func test_confirm_quit():
     check(f.press(center(f.ui.layout.confirm_buttons.yes), 0) == "quit", "confirm quit")
     var r: Dictionary = f.result_model()
     check(f.overlay == "result" and r.outcome == "defeat" and r.reason == "quit" and r.title == "失败", "quit settles as defeat")
-    check(r.gold == kept and r.xp == 0 and r.first_clear_name == "" and r.win_gold == 0, "quit keeps kill and wave gold only")
+    # KES-C-101: a defeat gives each hero up to 30% of the stage XP by its progress.
+    check(r.gold == kept and int(r.xp) <= 24 and r.first_clear_name == "" and r.win_gold == 0, "quit keeps kill and wave gold only")
     check(r.kill_gold == 12 and r.wave_gold == 15, "gold split")
     check(f.first_clear_open("pine_01"), "a defeat does not use up the first clear")
     check(f.press(Vector2(360, 860), 0) == "blocked" and f.step().is_empty(), "result blocks input and time")
@@ -238,11 +241,12 @@ func test_confirm_retry():
     f.press(center(f.ui.layout.panel_buttons.retry), 0)
     check(f.overlay == "confirm" and f.confirm_action == "retry", "retry asks first")
     check(f.press(center(f.ui.layout.confirm_buttons.yes), 0) == "retry", "confirm retry")
-    check(f.overlay == "" and f.sim.tick_count == 0 and f.sim.team_hp == 355 and f.runs == 2 and not f.sim.paused, "fresh 1-1")
+    check(f.overlay == "" and f.sim.tick_count == 0 and f.sim.team_hp == 365 and f.runs == 2 and not f.sim.paused, "fresh 1-1")
     check(f.team_damage_by_unit.is_empty() and f.result_model().is_empty(), "run stats reset")
 
 func test_defeat_hints():
     var f = BattleFlow.new(WaveContent.load_all())
+    NoSkills.off(f.sim)     # KES-C-101: no heals, so the low team falls
     f.sim.team_hp = 8
     check(until(f, func(x): return x.overlay == "result"), "low hp run ends")
     var r: Dictionary = f.result_model()
@@ -256,14 +260,18 @@ func test_defeat_hints():
     var r2: Dictionary = g.result_model()
     check(r2.reason == "quit" and r2.hint == "" and not g.ui.hints.has("time"), "no time defeat hint")
 
+# KES-C-101: each ring shows its hero's first skill slot cooldown (Penny's bomb pips are gone).
 func test_avatars():
     var f = BattleFlow.new(WaveContent.load_all())
-    check(until(f, func(x): return x.sim.lead_cd > 0, 1200), "lead skill used")
+    var nick := func(x):
+        for h in x.sim.heroes:
+            if h.stats.id == "nick":
+                return h
+        return {}
+    check(until(f, func(x): return int(nick.call(x).casts) > 0, 1200), "Nick casts his first skill")
     var a: Array = f.avatars()
-    check(not a[1].ready and a[1].progress >= 0.0 and a[1].progress < 1.0, "lead ring shows cooldown")
-    check(a[0].pips_max == 3 and a[0].pips >= 0, "penny shows hit pips")
-    check(until(f, func(x): return x.avatars()[0].pips > 0 or x.sim.assists.stick_bomb.cd > 0, 1200), "penny progress moves")
-    check(a[2].pips_max == 0, "nick has no pips")
+    check(not a[2].ready and a[2].progress >= 0.0 and a[2].progress < 1.0, "Nick's ring shows the cooldown")
+    check(a.all(func(x): return x.pips_max == 0), "no hit pips")
 
 func test_next_wave_button():
     var f = BattleFlow.new(WaveContent.load_all())
@@ -559,13 +567,15 @@ func test_home():
     var m: Dictionary = f.home_model()
     check(m.team.map(func(h): return h.key) == ["left", "lead", "right"], "team in battle order")
     var lead: Dictionary = m.team[1]
-    check(lead.hero == f.roster.team.lead and lead.name == f.hero_names[lead.hero] and lead.tier != "" and lead.skill != "" and lead.lead,
-        "lead with name, tier and skill")
+    # KES-C-101: no lead skill, so the first card is no longer crowned; it names its skill slots.
+    check(lead.hero == f.roster.team.lead and lead.name == f.hero_names[lead.hero] and lead.tier != "" and lead.skill != "" and not lead.lead,
+        "first slot with name, tier and skills")
     check(m.team.all(func(h): return h.hero == "" or f.hero_names.has(h.hero)), "aids from the saved team")
     # KES-C-60 / 79: each fielded hero's own three slots on its card, empty on a new profile.
     check(lead.slots.map(func(x): return x.slot) == f.data.progression.slots and lead.slots.all(func(x): return x.gear == ""),
         "each hero's three gear slots, empty on a new profile")
-    check(m.level == 1 and m.coins == f.coins() and m.tickets == f.tickets() and m.scrap == f.scrap(), "level, coins, tickets and scrap")
+    check(lead.level == 1 and not m.level_on and m.coins == f.coins() and m.tickets == f.tickets() and m.scrap == f.scrap(),
+        "Bruno's own level 1 (no expedition level), coins, tickets and scrap")
     check(m.go == "pine_01" and m.go_label.begins_with("1-1"), "出战 offers 1-1 on a new profile")
     check(m.tabs.map(func(t): return t.key) == ["hero", "talent", "home", "tavern", "codex"]
         and m.tabs.map(func(t): return t.label) == ["英雄", "天赋", "据点", "酒馆", "图鉴"], "the five tabs, icon and name each")
@@ -592,12 +602,8 @@ func test_home():
     check(f.press(center(L.page_back), 0) == "back" and f.overlay == "hero", "workshop 返回 returns to the hero page")
     f.open_workshop()
     check(f.back() == "back" and f.overlay == "hero" and f.back() == "back" and f.overlay == "home", "device back: workshop, hero page, home")
-    # The level badge opens the level popup (L3).
-    check(f.press(center(L.home_level), 0) == "level" and f.overlay == "level", "the level badge opens the level popup")
-    check(f.press(Vector2(40, 1200), 0) == "blocked", "the popup swallows other presses")
-    check(f.press(center(L.level_close), 0) == "back" and f.overlay == "home", "关闭 returns home")
-    f.press(center(L.home_level), 0)
-    check(f.back() == "back" and f.overlay == "home", "device back closes the level popup")
+    # KES-C-101: no expedition level badge (each hero has its own level).
+    check(f.press(center(L.home_level), 0) == "blocked" and f.overlay == "home", "no level popup")
     # 设置: the three switches, saved, and 关闭.
     check(f.press(center(L.home_settings), 0) == "settings" and f.overlay == "settings", "设置 opens")
     var sb: Dictionary = L.settings_buttons
@@ -672,7 +678,7 @@ func test_view_home():
     var L: Dictionary = f.ui.layout
     var walk := [center(L.home_settings), center(L.settings_buttons.back), center(L.home_chapter), center(L.page_back),
         center(L.home_tabs.hero), center(L.page_back), center(L.home_tabs.talent), center(L.page_back),
-        center(L.home_level), center(L.level_close), center(L.home_tabs.codex), center(L.page_back)]
+        center(L.home_tabs.codex), center(L.page_back)]
     for p in walk:
         view.press(p, 1)
         var n: int = view.draw_count

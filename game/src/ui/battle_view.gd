@@ -3352,7 +3352,7 @@ func _tree_panel():
     if m.notice != "":
         label(nr.position + Vector2(0, 26), m.notice, fit(m.notice, 24, nr.size.x), Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
     else:
-        var hl: String = m.hero_line + ("  ▸" if m.switch else "")
+        var hl: String = m.hero_line + ("  >" if m.switch else "")
         label(nr.position + Vector2(0, 26), hl, fit(hl, 24, nr.size.x), Color("ffe9a8"))
     var pr: Rect2 = BattleFlow.rect(L.tree_points)
     dstr(pr.position + Vector2(0, 26), m.points_line, HORIZONTAL_ALIGNMENT_RIGHT, pr.size.x, fit(m.points_line, 24, pr.size.x), Color("ffd166"))

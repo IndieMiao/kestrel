@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "note": "KES-C-101 技能天赋树（设计稿 KES-C-94 v2.1 第 3、4、5、7.1 节，所有者在 Q-147 选方案甲·大树）。每职业一棵树：主干 4 个枢纽，hub n 的节点要前面各枢纽的节点合计已投点数 ≥ hubs[n-1].need（起手技能第 1 级免费、不计）。kind：skill 技能（1～5 级，学会才能装进技能格）、enhance 强化（要技能 ≥1）、variant 变体（要强化，同 group 二选一）、passive 被动（根被动 1～3 级；子被动要根被动 ≥1）、key 关键被动（同 group 二选一）、legend 传奇（同 group 多选一；带 hero 的是该英雄专属，needs_skill 没装那个技能时不生效）。req [[节点, 最少点数]] 全部满足才能投点。fx：stat 每点加属性；ability 改技能行（add 每点加、set 直接改、mult 每点乘 1+x、scale 每点按比例加）；rule 交给战斗代码的规则。pos 是大树坐标（720 宽画布，y 向下，第 1 枢纽在最下面）。",
+ "note": "KES-C-101 技能天赋树（设计稿 KES-C-94 v2.1 第 3、4、5、7.1 节，所有者在 Q-147 选方案甲·大树）。每职业一棵树：主干 4 个枢纽，hub n 的节点要前面各枢纽的节点合计已投点数 >= hubs[n-1].need（起手技能第 1 级免费、不计）。kind：skill 技能（1～5 级，学会才能装进技能格）、enhance 强化（要技能 >=1）、variant 变体（要强化，同 group 二选一）、passive 被动（根被动 1～3 级；子被动要根被动 >=1）、key 关键被动（同 group 二选一）、legend 传奇（同 group 多选一；带 hero 的是该英雄专属，needs_skill 没装那个技能时不生效）。req [[节点, 最少点数]] 全部满足才能投点。fx：stat 每点加属性；ability 改技能行（add 每点加、set 直接改、mult 每点乘 1+x、scale 每点按比例加）；rule 交给战斗代码的规则。pos 是大树坐标（720 宽画布，y 向下，第 1 枢纽在最下面）。",
  "canvas": [
   720,
   2160

@@ -1,7 +1,7 @@
 {
  "schema":3,
  "hero_levels":{
-  "note":"KES-C-101 每个英雄各自的等级（设计稿 KES-C-94 v2.1 第 6 节）：升到下一级要 base + lin × 等级 + sq × 等级²；打完一关上阵的每人各拿一份：首通 first，重刷 replay 倍，失败按进度 × defeat_max 倍；比本档最高英雄等级低的 × catch_up。",
+  "note":"KES-C-101 每个英雄各自的等级（设计稿 KES-C-94 v2.1 第 6 节）：升到下一级要 base + lin × 等级 + sq × 等级 × 等级；打完一关上阵的每人各拿一份：首通 first，重刷 replay 倍，失败按进度 × defeat_max 倍；比本档最高英雄等级低的 × catch_up。",
   "max":30,
   "curve":{"base":20,"lin":10,"sq":2},
   "first":{"pine_01":80,"pine_02":120,"pine_03":220,"pine_04":200,"pine_05":320},
