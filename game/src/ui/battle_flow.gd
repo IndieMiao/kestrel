@@ -2512,7 +2512,8 @@ func skill_line(hero: String, sk: String) -> String:
 func op_reason(r: Dictionary) -> String:
     var args: Array = []
     for a in r.args:
-        args.append(stage_label(a) if a is String and data.battle.stages.any(func(x): return x.id == a) else a)
+        # KES-C-102: a hero ID (another hero's exclusive node) reads as the hero's name.
+        args.append(stage_label(a) if a is String and data.battle.stages.any(func(x): return x.id == a) else (hero_names.get(a, a) if a is String else a))
     var t := text("grow_err_" + str(r.code))
     return t % args if t.count("%") > 0 else t
 

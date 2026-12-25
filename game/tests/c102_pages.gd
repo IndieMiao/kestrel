@@ -289,6 +289,15 @@ func test_tree_points():
     f.tree_tap("w_wargod")
     d = f.tree_detail()
     check(d.extra_bad and d.extra == "要前面合计投 15 点（已投 12）" and d.button == "未开放" and f.tree_act() == "rejected", "战神: why (%s)" % d.extra)
+    # Another hero's exclusive legend: locked, named by the hero.
+    var ex := ""
+    for id in Heroes.tree_ids(data, "nick"):
+        if str(Heroes.node(data, id).get("hero", "")) == "astra":
+            ex = id
+    f.tree_hero = "nick"
+    f.tree_tap(ex)
+    check(f.tree_state(ex) == "locked" and f.tree_detail().extra == "阿斯特拉专属" and f.tree_detail().button == "专属", "Astra's legend on Nick's tree: 阿斯特拉专属 (%s)" % f.tree_detail().extra)
+    f.tree_hero = "bruno"
     f.tree_tap("w_bloodlust")
     check(f.tree_detail().level == "0/3 → 1/3" and f.tree_detail().button == "点亮 ◆1", "血性: 0/3 → 1/3, 点亮")
     # 重置: asks; 取消 keeps; 重置 gives every point back.
