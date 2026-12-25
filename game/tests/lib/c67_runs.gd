@@ -1,19 +1,23 @@
 extends RefCounted
-# KES-C-67 scripted 1-3 runs of a new profile's team without level-ups, gear or team levels
-# (Bruno + Penny), moved out of tests/c67_cover.gd by KES-C-83 so each half is its own engine
+# KES-C-67 scripted 1-3 runs of a new profile's team without level-ups or gear (Bruno + Penny;
+# KES-C-101: at the hero levels of reaching 1-3), moved out of tests/c67_cover.gd by KES-C-83 so each half is its own engine
 # test: tests/c67_hide.gd (hide behind rocks) and tests/c67_open.gd (stand in the open during
 # barrages). Same seeds, delays and printed lines as before the split. KES-C-90: basic false
 # turns the enemies' normal attacks off (the KES-C-67 numbers), the mode then prints as hide_nobasic.
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BossFinger = preload("res://tests/lib/boss_finger.gd")
 const Play = preload("res://tests/lib/c39_play.gd")
-const RUN_SEEDS := 8
+const HeroPath = preload("res://tests/lib/hero_path.gd")
+const RUN_SEEDS := 6     # KES-C-101: 8 -> 6 (runs are longer at hero levels; the 90 s engine test limit)
 const DELAYS := [0, 9, 18]
 
 # One run. hide: dodge with tests/lib/boss_finger.gd (hide behind rocks); open: the same finger
 # that ignores whole-field warnings (stays in the open during barrages and trial time-outs).
 static func play(seed: int, seen: int, hide: bool, basic := true) -> Dictionary:
-    var s = BattleSim.new({}, "pine_03", {"seed": seed, "upgrades": false, "basic": basic, "team": Play.stage_team("pine_03")})
+    # KES-C-101: the heroes at the levels and points a player has on first reaching 1-3
+    # (tests/lib/hero_path.gd: Bruno 4, Penny 1), not all at level 1.
+    var s = BattleSim.new({}, "pine_03", {"seed": seed, "upgrades": false, "basic": basic, "team": Play.stage_team("pine_03"),
+        "heroes": HeroPath.stage_heroes("pine_03")})
     var st := {"barrages": 0, "barrage_hits": 0, "spared": 0}
     var queue: Array = []
     while s.outcome == "" and s.tick_count < 9000:
@@ -67,7 +71,7 @@ static func rate(hide: bool, basic := true) -> Dictionary:
         tm += float(x.time)
         hp += float(x.hp) / float(x.max_hp)
     var n := maxi(1, wins.size())
-    print("C67_RATE %s team=%s level=1 gear=none upgrades=off clears=%d/%d avg_win_time=%.1fs avg_win_hp=%.0f%% barrages=%d hero_hits=%d hits_per_barrage=%.2f" % [
+    print("C67_RATE %s team=%s level=path gear=none upgrades=off clears=%d/%d avg_win_time=%.1fs avg_win_hp=%.0f%% barrages=%d hero_hits=%d hits_per_barrage=%.2f" % [
         mode, "+".join(Play.TeamRules.slots(team).filter(func(x): return x != null)), wins.size(), rows.size(),
         tm / n, 100.0 * hp / n, casts, hits, float(hits) / maxf(1.0, casts)])
     return {"runs": rows.size(), "wins": wins.size(), "barrages": casts, "hits": hits}
