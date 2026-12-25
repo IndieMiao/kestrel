@@ -8,6 +8,10 @@ extends SceneTree
 # Re-recorded for KES-C-59 (one HP bar per hero): team_damage events name the hero hit, the
 # result HP is the three bars added up (355 at full) and the regroup shield is 25 on each
 # hero, so two hits in the active run soak more; every other event and the times are as before.
+# Re-recorded for KES-C-101 (three classes, design KES-C-94): the default lineup now fights with
+# its starter skills (旋风斩, 治疗术, 火球) and class attacks, has armor and SSR HP, and the result
+# carries the new XP and progress, so the old K03 baseline cannot hold; the file is again the
+# baseline of the shipped default lineup from here on.
 #   godot --headless --path game --script res://tests/k04_default.gd [-- --record]
 const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
 const BattleSim = preload("res://src/battle/battle_sim.gd")
@@ -67,12 +71,16 @@ func play(policy: Callable) -> Dictionary:
     r.time = snappedf(r.time, 0.001)
     return {"result": r, "events": events}
 
+# Arrays and Dictionaries compared as sorted JSON of their JSON round trip (ints and floats alike).
+static func canon(v) -> String:
+    return JSON.stringify(JSON.parse_string(JSON.stringify(v)), "", true)
+
 func compare(name: String, got: Dictionary, want: Dictionary):
     var wr: Dictionary = want.get("result", {})
     for key in wr:
         var a = got.result.get(key)
         var b = wr[key]
-        var same: bool = (a == b) if not (a is float or a is int) else is_equal_approx(float(a), float(b))
+        var same: bool = canon(a) == canon(b) if not (a is float or a is int) else is_equal_approx(float(a), float(b))
         check(same, "%s result.%s %s == %s" % [name, key, a, b])
     var we: Array = want.get("events", [])
     check(got.events.size() == we.size(), "%s event count %d == %d" % [name, got.events.size(), we.size()])
