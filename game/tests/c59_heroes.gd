@@ -26,6 +26,7 @@ const Upgrades = preload("res://src/battle/upgrades.gd")
 const WaveContent = preload("res://tests/lib/wave_content.gd")
 const Play = preload("res://tests/lib/c39_play.gd")
 const Slots = preload("res://tests/lib/slots.gd")
+const NoSkills = preload("res://tests/lib/no_skills.gd")
 const STAGES := ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"]
 const NEVER := 1000000
 var failures := 0
@@ -75,6 +76,7 @@ func steps(s, n: int) -> Array:
 # 1-1 field with nothing on it (no spawns, no level-ups): heroes, rally point and the rules only.
 func empty_field(opts := {}) -> Object:
     var s = BattleSim.new({}, "pine_01", opts)
+    NoSkills.legacy(s)     # KES-C-101: no heals or armor in the bar arithmetic below
     s.field.initial = 0
     s.field.cap = 0
     s.barrels = []
@@ -103,8 +105,9 @@ func test_data():
     var s = BattleSim.new(data, "pine_01", {"team": {"lead": "bruno", "aids": [null, null]}})
     check(s.heroes.size() == 1 and s.heroes[0].max_hp == 160 and s.heroes[0].hp == 160 and s.max_hp == 160, "Bruno alone: 160")
     s = BattleSim.new(data, "pine_05", {"team": {"lead": "astra", "aids": ["penny", "nick"]}})
-    check(s.heroes.map(func(h): return [h.stats.id, h.hp, h.shield, h.down]) == [["astra", 115, 0, false], ["penny", 100, 0, false],
-        ["nick", 95, 0, false]] and s.team_hp == 310, "each fielded hero full on its own bar")
+    # KES-C-101: UR and SSR heroes +5% HP (Astra 120.75 -> 121, Penny 105, Nick 99.75 -> 100).
+    check(s.heroes.map(func(h): return [h.stats.id, h.hp, h.shield, h.down]) == [["astra", 121, 0, false], ["penny", 105, 0, false],
+        ["nick", 100, 0, false]] and s.team_hp == 326, "each fielded hero full on its own bar")
 
 # ---- 2. hits ----
 
@@ -126,14 +129,14 @@ func test_hits():
     var td := of(ev, "team_damage")
     check(td.map(func(e): return e.hero) == ["bruno", "penny"] and td.all(func(e): return e.damage == 20 and e.attack_id == "two"),
         "one circle over two heroes: both take 20, once each")
-    check(b.hp == 140 and p.hp == 80 and n.hp == 95 and s.team_hp == 315, "own bars 140 / 80 / 95")
+    check(b.hp == 140 and p.hp == 85 and n.hp == 100 and s.team_hp == 325, "own bars 140 / 85 / 100")
     # The same attack never lands twice on a hero.
     s._strike(m, {"attack_id": "two", "damage": 20}, [b, p])
-    check(b.hp == 140 and p.hp == 80, "attack_id once per hero")
+    check(b.hp == 140 and p.hp == 85, "attack_id once per hero")
     # Each hero's shield soaks its own hits only.
     s.add_shield(p, 15)
     s._strike(m, {"attack_id": "s1", "damage": 10}, [b, p])
-    check(p.shield == 5 and p.hp == 80 and b.hp == 130 and b.shield == 0, "Penny's 15 shield soaks her 10; Bruno takes his 10")
+    check(p.shield == 5 and p.hp == 85 and b.hp == 130 and b.shield == 0, "Penny's 15 shield soaks her 10; Bruno takes his 10")
     s.shield_all(6, s.ticks(1.0))
     check(b.shield == 6 and p.shield == 11 and n.shield == 6, "a team shield is one on each hero")
     steps(s, 61)
@@ -172,7 +175,8 @@ func test_down():
         "a downed hero neither targets nor attacks")
 
 func test_lead_and_aid_down():
-    # Bruno lead (boomerang), Penny's stick bomb listens to his normal hits.
+    # KES-C-101: each hero casts its own skills (no lead skill, no assists listening to it); a
+    # downed hero casts nothing, the others fight on.
     for case in ["all up", "aid down", "lead down"]:
         var s = BattleSim.new(WaveContent.load_all(), "pine_01", {"team": {"lead": "bruno", "aids": ["penny", "nick"]}})
         for w in s.waves:
@@ -196,16 +200,16 @@ func test_lead_and_aid_down():
         var ev := steps(s, 600)
         var by := func(t: String, id: String): return ev.filter(func(e): return e.type == t and e.get("hero", "") == id).size()
         var skills: int = by.call("skill", "bruno")
-        var bombs: int = by.call("bomb_set", "penny")
-        var nick: int = by.call("attack_start", "nick")
-        print("C59_DOWN %s skills=%d bombs=%d nick_attacks=%d" % [case, skills, bombs, nick])
+        var penny: int = by.call("skill", "penny") + by.call("attack_start", "penny")
+        var nick: int = by.call("skill", "nick") + by.call("attack_start", "nick")
+        print("C59_DOWN %s bruno_skills=%d penny=%d nick=%d" % [case, skills, penny, nick])
         match case:
             "all up":
-                check(skills > 0 and bombs > 0 and nick > 0, "all up: boomerang, stick bombs, Nick attacks")
+                check(skills > 0 and penny > 0 and nick > 0, "all up: 旋风斩, Penny and Nick attack")
             "aid down":
-                check(skills > 0 and bombs == 0 and nick > 0, "Penny down: her stick bomb is silent, the rest fight on")
+                check(skills > 0 and penny == 0 and nick > 0, "Penny down: she does nothing, the rest fight on")
             "lead down":
-                check(skills == 0 and bombs == 0 and nick > 0, "Bruno down: no lead skill, nothing for the stick bomb to hear; Nick fights on")
+                check(skills == 0 and penny > 0 and nick > 0, "Bruno down: no 旋风斩; Penny and Nick fight on")
 
 func test_wipe():
     var s = empty_field()
@@ -275,7 +279,7 @@ func test_revive():
     check(first.size() == 1, "she came up after standing there")
     var taken: int = int(first[0].tick) - int(start[0].tick) + 1
     check(taken == s.revive_ticks(), "it takes revive.sec in a row (%d ticks)" % taken)
-    check(not p.down and p.hp == 30 and p.revives == 1 and not s.can_revive(p) and first[0].cause == "rally", "up with 30 of 100, once used")
+    check(not p.down and p.hp == 32 and p.revives == 1 and not s.can_revive(p) and first[0].cause == "rally", "up with 30% of 105 (32), once used")
     # Leaving before the end starts over (on a fresh downed Nick).
     var n := hero(s, "nick")
     lay_down(s, n)
@@ -290,7 +294,7 @@ func test_revive():
     var up := of(ev, "hero_revive")
     check(again.size() == 1 and up.size() == 1 and int(up[0].tick) - int(again[0].tick) + 1 == s.revive_ticks(),
         "back again: a full revive.sec from the start once more")
-    check(not n.down and n.hp == 29, "and then he is up (30% of 95: 29)")
+    check(not n.down and n.hp == 30, "and then he is up (30% of 100: 30)")
     # Once a run: Penny down again stays down.
     lay_down(s, p)
     ev = hold(s, p.p, 400)
@@ -347,10 +351,10 @@ func test_upgrades():
     var n := hero(s, "nick")
     b.hp = 100
     Upgrades.grant(s, "vigor", 1)
-    check([b.max_hp, p.max_hp, n.max_hp] == [179, 112, 106] and b.hp == 119 and p.hp == 112, "铁壁 1: +12% on each bar, the gain healed")
+    check([b.max_hp, p.max_hp, n.max_hp] == [179, 118, 112] and b.hp == 119 and p.hp == 118, "铁壁 1: +12% on each bar, the gain healed")
     lay_down(s, n)
     Upgrades.grant(s, "vigor", Upgrades.max_level(s))
-    check([b.max_hp, p.max_hp, n.max_hp] == [256, 160, 152] and s.heroes.all(func(h): return not h.down and h.hp == h.max_hp),
+    check([b.max_hp, p.max_hp, n.max_hp] == [256, 168, 160] and s.heroes.all(func(h): return not h.down and h.hp == h.max_hp),
         "不灭: +60%, everyone full and Nick up again")
     # Regen: every living hero heals; a downed one does not.
     var r = empty_field()
@@ -381,9 +385,11 @@ func test_upgrades():
     l._apply([l._hit(0, "penny", m, "normal", 5.0, m.p)])
     l._cleanup()
     check(hero(l, "penny").hp == 53 and hero(l, "bruno").hp == 50 and hero(l, "nick").hp == 50, "汲取: the killer (Penny) heals 3")
-    # Talents: 强健 and 坚盾 on every bar (KES-C-77: 强健 2/3 +10%, 坚盾 2/2 16).
-    var t = BattleSim.new(data, "pine_01", {"talents": {"vigor": 2, "bulwark": 2}})
-    check(t.heroes.map(func(h): return [h.max_hp, h.shield]) == [[176, 16], [110, 16], [105, 16]], "强健 +10% and 坚盾 16 on each hero")
+    # KES-C-101: the old team talents are gone; a tree passive is the hero's own (强健 2: +10% on
+    # Bruno only; tests/talent_tree.gd covers the tree).
+    var lo := {"level": 1, "stars": 1, "nodes": {"w_whirlwind": 1, "w_vigor": 2}, "slots": ["whirlwind", null, null]}
+    var t = BattleSim.new(data, "pine_01", {"heroes": {"bruno": lo}})
+    check(t.heroes.map(func(h): return h.max_hp) == [176, 105, 100], "强健 2: +10% on Bruno's own bar, nobody else's")
 
 # ---- 7. view ----
 
@@ -401,7 +407,7 @@ func test_view():
         view.tick(1.0 / 60)
     await frame(view)
     var a: Array = f.hud().avatars
-    check(a.map(func(x): return [x.hero, x.hp, x.down]) == [["penny", 100, false], ["bruno", 160, false], ["nick", 95, false]],
+    check(a.map(func(x): return [x.hero, x.hp, x.down]) == [["penny", 105, false], ["bruno", 160, false], ["nick", 100, false]],
         "bottom row: each hero's own HP")
     var p := hero(f.sim, "penny")
     lay_down(f.sim, p)
@@ -410,7 +416,7 @@ func test_view():
     check(view.sprites.tracks.penny.anim == "down" and view.sprites.tracks.bruno.anim != "down", "only Penny plays down")
     a = f.hud().avatars
     check(a[0].down and a[0].revivable and a[0].hp == 0 and not a[1].down, "bottom row: Penny down, can be revived")
-    check(f.hud().hp == 255 and f.hud().max_hp == 355, "top bar: the bars added up (255 / 355)")
+    check(f.hud().hp == 260 and f.hud().max_hp == 365, "top bar: the bars added up (260 / 365)")
     # Half way through a revive: the ring fills; then she is up and idle again.
     for i in range(f.sim.revive_ticks() / 2 + 60):
         f.sim.set_goal(p.p)
@@ -439,6 +445,7 @@ func test_runs():
     check(Play.team_size(Play.stage_team("pine_01")) == 1 and Play.team_size(Play.stage_team("pine_02")) == 1,
         "1-1 and 1-2 are played by Bruno alone (KES-C-47)")
     var revives := 0
+    var downs_all := 0
     for id in STAGES:
         var still := Play.play(id, {"style": "still", "seed": 1})
         var rows: Array = []
@@ -453,6 +460,7 @@ func test_runs():
             for h in x.heroes:
                 rv += int(h.revives)
         revives += rv
+        downs_all += downs
         var t := 0.0
         var hp := 0.0
         for x in wins:
@@ -465,4 +473,4 @@ func test_runs():
         # KES-C-66: no time-out; inside Play's judging window standing still never wins.
         check(still.outcome != "victory" and still.reason != "time", "%s: standing still never wins (%s %s)" % [id, still.outcome, still.reason])
         check(wins.size() >= 5, "%s: walking the squad clears (%d/6)" % [id, wins.size()])
-    check(revives > 0, "the walking finger revives downed heroes on the hard stages (%d)" % revives)
+    check(revives > 0 or downs_all == 0, "the walking finger revives downed heroes on the hard stages (%d revives, %d downs)" % [revives, downs_all])

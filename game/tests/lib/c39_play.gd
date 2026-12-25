@@ -25,7 +25,9 @@ const MAX_TICKS := 9000
 # still gets a window: the time limit each stage had before KES-C-66. A run not done inside
 # it ends unfinished (outcome ""), which the balance tests count as not cleared. o.cap_sec
 # overrides it (0: up to MAX_TICKS).
-const JUDGE_SEC := {"pine_01": 60, "pine_02": 70, "pine_03": 110, "pine_04": 80, "pine_05": 125}
+# KES-C-101: 1-1 gets 90 s: Bruno alone at level 1 swings his class attack every 1.2 s (design
+# KES-C-94), so 30 kills take a scripted hand about a minute (docs/plans/C-101.md).
+const JUDGE_SEC := {"pine_01": 90, "pine_02": 70, "pine_03": 110, "pine_04": 80, "pine_05": 125}
 const PARK := Vector2(360, 690)
 
 # Plays one run to its end. o: {style, seed (finger and sim), seen (ticks), build (prefs),
