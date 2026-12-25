@@ -627,6 +627,8 @@ func back() -> String:
             return "intro_skip"
     match overlay:
         "":
+            if huddle_guide >= 0:
+                end_huddle_guide()     # KES-C-103: device back also counts as having seen the guide
             pause()
             return "pause"
         "result":

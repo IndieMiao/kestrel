@@ -469,6 +469,14 @@ func test_guide():
     var b = BattleFlow.new({}, {}, settings, "")
     Slots.open_all(b, TEAM)
     check(b.press(b.huddle_center(), 1) == "huddle" and b.hud().huddle_guide.is_empty() and b.sim.huddling(), "pressing the spotlit button huddles")
+    # Device back (Esc) during the guide counts as seen too (review V-325).
+    DirAccess.remove_absolute(settings)
+    var bk = BattleFlow.new({}, {}, settings, "")
+    Slots.open_all(bk, TEAM)
+    check(bk.back() == "pause" and bk.huddle_seen and bk.huddle_guide < 0, "device back ends the guide for good")
+    var bk2 = BattleFlow.new({}, {}, settings, "")
+    Slots.open_all(bk2, TEAM)
+    check(bk2.hud().huddle_guide.is_empty(), "and it does not come back after device back")
     # It times out.
     DirAccess.remove_absolute(settings)
     var t = BattleFlow.new({}, {}, settings, "")
