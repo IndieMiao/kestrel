@@ -13,6 +13,7 @@ const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")   # KES-C-32: take the first card on each level-up
+const NoSkills = preload("res://tests/lib/no_skills.gd")   # KES-C-101: skills off for mechanics checks
 const STAGES := ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"]   # KES-C-39: five stages
 const BOSS_STAGES := ["pine_03", "pine_05"]
 const MAX_TICKS := 8400   # 140 s: past the longest limit the stages had before KES-C-66 (1-5, 125 s)
@@ -116,7 +117,7 @@ func field_only(id: String, uid: String, p: Vector2):
     s.field.cap = 0
     s.field.erase("boss")
     s.barrels = []
-    s.lead_cd = 1000000
+    NoSkills.legacy(s)
     var m: Dictionary = s._make_enemy(uid, p, -1)
     s.mobs.append(m)
     return [s, m]
@@ -178,7 +179,7 @@ func test_goals():
     check(s.outcome == "victory" and s.end_reason == "clear", "30 kills win 1-1 (KES-C-45)")
     var t = BattleSim.new({}, "pine_03", {})
     t.step()
-    check(t.boss_id >= 0 and t.mobs.any(func(m): return m.id == t.boss_id and m.max_hp == 2600.0), "1-3 boss on the field (2600 HP, KES-C-51 two heroes)")
+    check(t.boss_id >= 0 and t.mobs.any(func(m): return m.id == t.boss_id and m.max_hp == 3000.0), "1-3 boss on the field (KES-C-101: 3000 HP)")
     t.kills = 500
     t._outcome()
     check(t.outcome == "", "kills alone do not win 1-3")

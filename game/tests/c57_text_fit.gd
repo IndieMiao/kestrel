@@ -185,9 +185,12 @@ func test_prepare_cards():
             check(b.kind != "cut", "%s: '%s' cut at %d of %d lines" % [what, b.get("s", ""), b.get("max", 0), b.get("lines", 0)])
         var frames: Array = boxes.filter(func(b): return b.kind == "frame")
         var items: Array = boxes.filter(func(b): return b.kind in ["text", "icon"])
-        for card in f.prepare_model().cards:
+        # KES-C-101: the description is the class, level and skills, so two new mages (Nick and
+        # Astra) read the same: one drawn text per card that has it.
+        var cards: Array = f.prepare_model().cards
+        for card in cards:
             var t: Array = items.filter(func(b): return b.kind == "text" and b.s == card.desc)
-            check(t.size() == 1, "%s: %s description drawn" % [what, card.hero])
+            check(t.size() == cards.filter(func(c): return c.desc == card.desc).size(), "%s: %s description drawn" % [what, card.hero])
         for it in items:
             var best = null
             for fr in frames:

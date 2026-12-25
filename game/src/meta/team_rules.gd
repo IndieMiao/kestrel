@@ -1,5 +1,7 @@
 extends RefCounted
 # K04 formation rules. Pure functions over plain data, no Node access.
+# KES-C-101: three equal heroes (no lead or assist skills); the slot order only orders the HUD
+# chips. The first slot keeps the name "lead" in the data.
 #
 # A team is {"lead": id or null, "aids": [left id or null, right id or null]}. At most
 # three different hero IDs; the lead is required to fight, aids may stay empty (docs/03).
@@ -87,9 +89,9 @@ static func validate(team: Dictionary, roster_state, data: Dictionary, complete 
 static func _bad(code: String, hero := "") -> Dictionary:
     return {"ok": false, "code": code, "hero": hero}
 
-# A hero can fight when it is in roster.json and has battle stats and skills.
+# A hero can fight when it is in roster.json and has battle stats and a class (KES-C-101).
 static func is_known(id: String, data: Dictionary) -> bool:
-    return data.follow.heroes.has(id) and data.skills.heroes.has(id) and faction_of(id, data) != ""
+    return data.follow.heroes.has(id) and data.get("classes", {}).get("heroes", {}).has(id) and faction_of(id, data) != ""
 
 static func faction_of(id: String, data: Dictionary) -> String:
     for h in data.roster:
@@ -114,37 +116,8 @@ static func factions(team: Dictionary, data: Dictionary) -> Dictionary:
             banner = f
     return {"counts": counts, "active": active, "banner": banner}
 
-# Skills this formation actually uses: the lead's lead skill and each aid's assist.
-static func used_skills(team: Dictionary, data: Dictionary) -> Array:
-    var out: Array = []
-    var ids := slots(team)
-    for i in range(ids.size()):
-        if ids[i] == null:
-            continue
-        var sid = data.skills.heroes[ids[i]].get("lead" if i == 0 else "assist")
-        if sid != null:
-            out.append(data.skills.skills[sid])
-    return out
-
-# Whether an active faction bonus has a skill in the team that it improves; the prepare
-# screen says "当前无受益技能" otherwise.
-static func faction_benefits(team: Dictionary, data: Dictionary, faction: String) -> bool:
-    var want := str(data.team.factions[faction].benefits)
-    for sk in used_skills(team, data):
-        if want in sk.get("tags", []):
-            return true
-    return false
-
-# An assist whose trigger needs a lead skill type the current lead lacks never fires.
-static func assist_triggers(team: Dictionary, data: Dictionary, aid_id: String) -> bool:
-    var sid = data.skills.heroes[aid_id].get("assist")
-    if sid == null:
-        return false
-    var need := str(data.skills.skills[sid].get("needs_lead_tag", ""))
-    if need == "":
-        return true
-    var lead = slots(team)[0]
-    if lead == null:
-        return false
-    var lid = data.skills.heroes[lead].get("lead")
-    return lid != null and need in data.skills.skills[lid].get("tags", [])
+# Whether an active faction bonus has something in the team to improve; the prepare screen says
+# "当前无受益技能" otherwise. KES-C-101: the old lead and assist skills (jumps, knockback) are
+# gone; armor break still comes from every back-side hit, so only the break bonus has a use.
+static func faction_benefits(_team: Dictionary, data: Dictionary, faction: String) -> bool:
+    return str(data.team.factions[faction].benefits) == "break"

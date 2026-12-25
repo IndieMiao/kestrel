@@ -16,6 +16,15 @@
   "boss_haste":{"name":"越战越急","polarity":"buff","effects":[{"type":"stat","stat":"cd_mult","add":-0.08,"floor":0.5,"floor_per_level":-0.05}],
    "duration":"run","stacking":"stack","max_stacks":7,"dispellable":false,"boss_rule":"none"},
   "ogre_trial_guard":{"name":"铆钉试炼","polarity":"buff","effects":[{"type":"stat","stat":"dmg_taken","add":-0.7}],"duration":"run","stacking":"refresh","dispellable":false,"boss_rule":"none"},
-  "ogre_down":{"name":"倒地","polarity":"debuff","effects":[{"type":"stun"},{"type":"stat","stat":"dmg_taken","add":0.5}],"duration":3.0,"stacking":"refresh","dispellable":false,"boss_rule":"none"}
+  "ogre_down":{"name":"倒地","polarity":"debuff","effects":[{"type":"stun"},{"type":"stat","stat":"dmg_taken","add":0.5}],"duration":3.0,"stacking":"refresh","dispellable":false,"boss_rule":"none"},
+  "war_cry":{"name":"战吼","polarity":"buff","effects":[{"type":"stat","stat":"dmg_bonus","add":0.15}],"duration":8.0,"stacking":"strongest"},
+  "blessing":{"name":"祝福","polarity":"buff","effects":[{"type":"stat","stat":"atk_speed","add":0.2},{"type":"stat","stat":"move_pct","add":0.1}],"duration":8.0,"stacking":"strongest"},
+  "blessing_mana":{"name":"祝福·回蓝","polarity":"buff","effects":[{"type":"stat","stat":"mana_regen","add":3}],"duration":8.0,"stacking":"refresh"},
+  "war_song":{"name":"战歌","polarity":"buff","effects":[{"type":"stat","stat":"dmg_bonus","add":0.15}],"duration":8.0,"stacking":"strongest"},
+  "sprint":{"name":"疾驰","polarity":"buff","effects":[{"type":"stat","stat":"atk_speed","add":0.4}],"duration":3.0,"stacking":"refresh"},
+  "guard_ally":{"name":"守护","polarity":"buff","effects":[{"type":"stat","stat":"dmg_taken","add":-0.2}],"duration":5.0,"stacking":"refresh"},
+  "ring_guard":{"name":"愈合之环·减伤","polarity":"buff","effects":[{"type":"stat","stat":"dmg_taken","add":-0.1}],"duration":4.0,"stacking":"refresh"},
+  "arcane_mark":{"name":"奥术印记","polarity":"debuff","school":"arcane","effects":[{"type":"mark"}],"duration":10.0,"stacking":"stack","max_stacks":5,"boss_rule":"none"},
+  "invuln":{"name":"不屈","polarity":"buff","effects":[{"type":"invuln"}],"duration":2.0,"stacking":"refresh","dispellable":false,"boss_rule":"none"}
  }
 }

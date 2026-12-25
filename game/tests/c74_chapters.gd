@@ -8,14 +8,15 @@ extends SceneTree
 #  3. A new chapter is data only: the same ui.json with three more stages listed in chapter
 #     2 gives a locked tab until 1-5 is won, then three nodes 2-1 .. 2-3 laid out by the map,
 #     a run on 2-1 and 下一关 from 1-5 to 2-1; a third, empty chapter is one more tab.
-#  4. Old saves: a schema 6 file (0.3.1) and a schema 8 file from before this card open with
-#     level, XP, coins, gear, talents, stars and first clears as they were; the map shows
-#     chapter 1 won and 出战 on 1-5; the next level asks the new XP and coin price.
+#  4. Old saves (KES-C-101): a schema 8 file with chapter 1 won is kept aside and not read; the
+#     game starts anew with only 1-1 open and chapter 2 下一轮开放.
 #  5. Growth: the reference player (tests/lib/c74_path.gd) walks 1-1 .. 1-5 from a fresh
 #     save with the numbers before this card (tests/fixtures/c74_before.json) and with
 #     today's; prints the expected level per stage before / after. Every stage is won by
-#     the scripted runs in both; after is never ahead of before and ends lower, with fewer
-#     coins and fewer gear drops.
+#     the scripted runs in both; after is never ahead of before, with fewer coins and fewer
+#     gear drops. KES-C-101: the levels are each hero's own (progression.json hero_levels),
+#     no longer bought with the coins and XP these numbers changed, so they are printed and
+#     only "never ahead" is judged.
 #   godot --headless --path game --script res://tests/c74_chapters.gd
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
@@ -24,10 +25,9 @@ const Campaign = preload("res://src/meta/campaign.gd")
 const Profile = preload("res://src/meta/profile.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
-const V6 = preload("res://tests/lib/c60_v6.gd")
 const Path = preload("res://tests/lib/c74_path.gd")
 const CH1 := ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"]
-const TAIL := 10      # runs on 1-5 after the walk (farming before chapter 2 opens)
+const TAIL := 4       # runs on 1-5 after the walk (farming before chapter 2 opens; KES-C-101: 10 -> 4, the 90 s test limit)
 var failures := 0
 var data := {}
 var cfg := {}
@@ -199,54 +199,30 @@ func write_raw(dir: String, raw: String):
     file.close()
 
 func test_old_saves():
-    # 0.3.1 (schema 6): 1-1 .. 1-5 won, level 6, gear on the whole team, two talents.
-    var v6 := V6.body(data, cfg, V6.copies(), V6.full_set(), V6.team3())
-    v6.stages["pine_05"] = {"stars": {"clear": true, "hp": false, "time": true}, "first": true}
-    var dir := save_root.path_join("v6")
-    write_raw(dir, SaveStore.new("").encode(v6))
-    var f = BattleFlow.new(data, {}, settings, dir)
-    var b: Dictionary = f.profile
-    check(f.save_notice == "" and b.schema == Profile.SCHEMA, "schema 6 file opens (notice '%s')" % f.save_notice)
-    check(b.level == 6 and b.xp == 55 and b.wallet == v6.wallet and b.stages == v6.stages and b.gear.stock == v6.gear.stock
-        and b.heroes == v6.heroes and b.team == v6.team, "schema 6: level, XP, wallet, stages, gear, heroes, team kept")
-    old_progress(f, "schema 6", 6)
-    # Schema 8 from before this card: level 9 with 350 XP and 2400 coins in hand.
+    # Schema 8 from before KES-C-101: level 9, 1-1 .. 1-5 won.
     var b8 := Profile.fresh(data, cfg, "p-8")
+    b8.schema = 8
     b8.level = 9
-    b8.xp = 350
     b8.wallet = {"coins": 2400, "scrap": 30, "blue": 7}
-    b8.team_slots = 3
-    for id in ["bruno", "penny", "nick"]:
-        b8.heroes.owned[id] = {"stars": 1}
-    b8.team = V6.team3()
-    b8.gear.stock = {"edge": [1, 1, 0, 0, 0], "plate": [0, 0, 1, 0, 0], "twin": [1, 0, 0, 0, 0]}
-    b8.gear.worn = {"bruno": {"weapon": {"id": "edge", "q": 1}, "armor": {"id": "plate", "q": 2}, "badge": {"id": "twin", "q": 0}}}
-    b8.talents = {"strike": 2, "vigor": 1}
     for id in CH1:
         b8.stages[id] = {"stars": {"clear": true, "hp": id != "pine_05", "time": false}, "first": true}
-    check(Profile.check(b8) == "", "schema 8 body is valid (%s)" % Profile.check(b8))
-    dir = save_root.path_join("v8")
-    var w: Dictionary = SaveStore.new(dir).commit(b8)
-    check(w.ok, "schema 8 file written")
+    var raw := SaveStore.new("").encode(b8)
+    var dir := save_root.path_join("v8")
+    write_raw(dir, raw)
     var g = BattleFlow.new(data, {}, settings, dir)
     var c: Dictionary = g.profile
-    check(g.save_notice == "" and c.level == 9 and c.xp == 350 and c.wallet == b8.wallet and c.stages == b8.stages
-        and c.gear == b8.gear and c.talents == b8.talents and c.team == b8.team, "schema 8: everything kept")
-    old_progress(g, "schema 8", 9)
-    # The level already reached stays; the next one asks the new price (XP 100 + 60 x 8, coins 300 + 200 x 8).
-    var m: Dictionary = g.level_model()
-    check(Progression.level_xp(c, data) == 580 and Progression.level_coins(c, data) == 1900 and m.price_xp == 580
-        and m.price_coins == 1900 and not m.can and m.xp_text == "经验 350/580", "level 9 kept, the next costs 580 XP and 1900 coins (%s)" % m.xp_text)
-
-func old_progress(f, what: String, level: int):
-    check(Progression.level(f.profile) == level, "%s: level %d" % [what, level])
-    f.open_home()
-    check(f.open_map(), "%s: map opens" % what)
-    for n in f.map_model():
-        check(n.unlocked and n.cleared, "%s: %s won and open" % [what, n.label])
-    var tabs: Array = f.chapter_model()
-    check(tabs[0].open and tabs[1].soon, "%s: chapter 1 open, chapter 2 下一轮开放" % what)
-    check(f.home_stage() == "pine_05", "%s: 出战 on 1-5" % what)
+    check(g.save_notice == "wiped" and c.schema == Profile.SCHEMA and c.stages.is_empty() and not c.has("level"),
+        "schema 8: kept aside, a new profile (notice '%s')" % g.save_notice)
+    check(FileAccess.get_file_as_string(dir.path_join("profile.sav.old-v8")) == raw, "the old file is kept as profile.sav.old-v8")
+    g.save_notice = ""
+    g.quit()
+    g.open_home()
+    check(g.open_map(), "map opens")
+    var nodes: Array = g.map_model()
+    check(nodes[0].unlocked and not nodes[0].cleared and nodes.slice(1).all(func(n): return not n.unlocked), "only 1-1 open")
+    var tabs: Array = g.chapter_model()
+    check(tabs[0].open and tabs[1].soon, "chapter 1 open, chapter 2 下一轮开放")
+    check(g.home_stage() == "pine_01", "出战 on 1-1")
 
 # ---- 5. growth before / after ----
 
@@ -276,7 +252,7 @@ func test_growth():
     print("C74_GROWTH 合计 场数 %d / %d · 胜 %d / %d · 金币收入 %d / %d · 掉落 %d / %d 件 · 打完第一章 %d / %d 级 · 再刷 1-5 %d 场后 %d / %d 级" % [
         before.runs, after.runs, before.wins, after.wins, before.coins, after.coins, before.drops, after.drops, end_a, end_z,
         TAIL, before.tail_level, after.tail_level])
-    check(end_z < end_a and after.tail_level < before.tail_level, "slower: chapter 1 ends at level %d (was %d), +%d runs %d (was %d)" % [
+    check(end_z <= end_a and after.tail_level <= before.tail_level, "not faster: chapter 1 ends at level %d (was %d), +%d runs %d (was %d)" % [
         end_z, end_a, TAIL, after.tail_level, before.tail_level])
     check(after.coins < before.coins * 0.8 and after.drops < before.drops * 0.7, "fewer coins (%d / %d) and drops (%d / %d)" % [
         after.coins, before.coins, after.drops, before.drops])

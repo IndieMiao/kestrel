@@ -5,7 +5,8 @@ extends RefCounted
 #
 # Commands: {"tick": t, "op": "goal", "p": [x, y]} (integer ground coordinates),
 # {"tick": t, "op": "release"} and {"tick": t, "op": "next_wave"}, applied before step t+1.
-# The wave 2 choice is the file's "choice".
+# The wave 2 choice is the file's "choice". KES-C-101: "heroes" (optional) is BattleSim's
+# options.heroes, each hero's level, tree points and skill slots ({} or missing: new heroes).
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const SCHEMA := 1
 
@@ -49,8 +50,8 @@ static func hit_row(e: Dictionary) -> Array:
 
 # Runs policy(sim) every tick on a Recorder until the battle ends.
 static func record(content: Dictionary, name: String, stage_id: String, team: Dictionary, policy: Callable,
-        choice := "regroup", max_ticks := 6000) -> Dictionary:
-    var s := Recorder.new(content, stage_id, {"team": team})
+        choice := "regroup", max_ticks := 6000, heroes := {}) -> Dictionary:
+    var s := Recorder.new(content, stage_id, {"team": team, "heroes": heroes})
     var hits: Array = []
     while s.outcome == "" and s.tick_count < max_ticks:
         if s.choice_pending:
@@ -60,7 +61,7 @@ static func record(content: Dictionary, name: String, stage_id: String, team: Di
         for e in s.drain_events():
             if e.type == "damage":
                 hits.append(hit_row(e))
-    var data := {"schema": SCHEMA, "name": name, "stage": stage_id, "team": team, "choice": choice,
+    var data := {"schema": SCHEMA, "name": name, "stage": stage_id, "team": team, "heroes": heroes, "choice": choice,
         "ticks": s.tick_count, "commands": s.log}
     # Expectation comes from playing the stored commands back, so recording == replaying.
     var back := play(content, JSON.parse_string(JSON.stringify(data)))
@@ -69,7 +70,7 @@ static func record(content: Dictionary, name: String, stage_id: String, team: Di
     return data
 
 static func play(content: Dictionary, data: Dictionary) -> Dictionary:
-    var s = BattleSim.new(content, str(data.stage), {"team": data.team})
+    var s = BattleSim.new(content, str(data.stage), {"team": data.team, "heroes": data.get("heroes", {})})
     var cmds: Array = data.commands
     var next := 0
     var hits: Array = []
@@ -109,7 +110,7 @@ static func save(path: String, data: Dictionary) -> int:
     if f == null:
         return FileAccess.get_open_error()
     var lines: Array = []
-    for key in ["schema", "name", "stage", "team", "choice", "ticks", "result"]:
+    for key in ["schema", "name", "stage", "team", "heroes", "choice", "ticks", "result"]:
         lines.append("  %s: %s" % [JSON.stringify(key), JSON.stringify(data[key])])
     for key in ["commands", "expect_hits"]:
         var rows: Array = []

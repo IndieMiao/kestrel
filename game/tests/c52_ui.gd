@@ -7,6 +7,7 @@ extends SceneTree
 #   godot --headless --path game --script res://tests/c52_ui.gd
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Progression = preload("res://src/meta/progression.gd")
+const Heroes = preload("res://src/meta/heroes.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
 const Slots = preload("res://tests/lib/slots.gd")
@@ -260,7 +261,8 @@ func test_result_layout():
     view.queue_free()
 
 # KES-C-79: the hero page (the growth screen's spends) on a new and a rich profile, every
-# template picked once (its detail and action), and the level popup.
+# template picked once (its detail and action); KES-C-101: the level popup is gone, the hero's own
+# level at the top.
 func test_grow_layout():
     var view = new_view()
     var f = view.flow
@@ -270,24 +272,17 @@ func test_grow_layout():
     f.open_hero("bruno")
     await frame(view)
     check_inside(view, "hero page (new profile)")
-    var p: Dictionary = f.data.progression
-    f.profile.level = int(p.max_level) - 1
+    f.profile.heroes.owned.bruno.level = Heroes.max_level(f.data) - 1
     f.profile.wallet.coins = 9999999
-    f.profile.xp = 9999999
     f.profile.wallet.scrap = 99999
     for id in Progression.gear_ids(f.data):
         f.hero_pick(str(id))
         await frame(view)
         check_inside(view, "hero page (rich, focus %s)" % id)
+    f.profile.heroes.owned.bruno.level = Heroes.max_level(f.data)
+    await frame(view)
+    check_inside(view, "hero page (max level)")
     f.back()
-    f.open_level()
-    await frame(view)
-    view.ui_overlay_from = view.ui_popup_from      # only the popup, not home under it
-    check_inside(view, "level popup (rich)")
-    f.profile.level = int(p.max_level)
-    await frame(view)
-    view.ui_overlay_from = view.ui_popup_from
-    check_inside(view, "level popup (max level)")
     view.queue_free()
 
 func test_workshop_layout():

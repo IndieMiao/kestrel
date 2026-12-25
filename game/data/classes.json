@@ -1,0 +1,26 @@
+{
+ "schema":1,
+ "note":"KES-C-101 三职业（设计稿 KES-C-94 v2.1 第 1、2、6、7 节，所有者在 Q-147 选方案甲·大树）。职业属性按 1 级写，per_level 每升 1 级加；生命按英雄 battle.json hero_hp，每级 +hp_per_level（按 1 级生命线性）；UR、SSR 的生命和职业主属性 × (1 + rarity.bonus)。技能行在 abilities.json，天赋树在 talent_trees.json。damage_scale / heal_scale：第一章重标的整体系数（设计稿第 1 节：基础值、攻击力、法强同乘一个数，职业间比例不变），只乘英雄打出的伤害和治疗、护盾。",
+ "slots":3,
+ "hp_per_level":0.04,
+ "damage_scale":1.8,
+ "heal_scale":0.7,
+ "rarity":{"SR":{"bonus":0.0},"SSR":{"bonus":0.05},"UR":{"bonus":0.05}},
+ "classes":{
+  "warrior":{"name":"战士","role":"warrior","basic":"warrior_basic","main":"atk",
+   "stats":{"atk":10,"spell":0,"armor":20,"crit":0.05},"per_level":{"atk":1,"armor":2},
+   "skills":["whirlwind","charge","war_cry","shield_wall"],"starter":"whirlwind"},
+  "mage":{"name":"法师","role":"caster","basic":"mage_basic","main":"spell",
+   "stats":{"atk":0,"spell":10,"armor":0,"crit":0.05},"per_level":{"spell":1},
+   "skills":["fireball","frost_nova","arcane_missiles","meteor"],"starter":"fireball"},
+  "priest":{"name":"祭祀","role":"caster","basic":"priest_basic","main":"spell",
+   "stats":{"atk":0,"spell":10,"armor":5,"crit":0.05},"per_level":{"spell":1,"armor":1},
+   "skills":["heal","thorns","blessing","healing_ring"],"starter":"heal"}
+ },
+ "heroes":{
+  "bruno":{"class":"warrior","rarity":"SR","exclusive":""},
+  "penny":{"class":"priest","rarity":"SSR","exclusive":"p_bounce_flask"},
+  "nick":{"class":"mage","rarity":"SSR","exclusive":"m_arcane_echo"},
+  "astra":{"class":"mage","rarity":"UR","exclusive":"m_star_chain"}
+ }
+}

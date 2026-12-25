@@ -62,6 +62,11 @@ func reset() -> bool:
     # KES-C-47: the test pool tries full teams, so its test profile has every slot open.
     b.team_slots = TeamRules.MAX_SLOTS
     b.team = TeamRules.from_slots(TeamRules.slots(data.follow.team))
+    # KES-C-101: the shipped start has no loans any more; the test pool keeps lending the rest of
+    # its full test team (as the old tutorial loans did), so 试玩 can field it at once.
+    for id in TeamRules.slots(b.team):
+        if id != null and not b.heroes.owned.has(id):
+            b.heroes.loans[id] = "tutorial"
     for k in cfg.grant:
         b.wallet[k] = int(cfg.grant[k])
     b.rev = int(body.get("rev", 0))

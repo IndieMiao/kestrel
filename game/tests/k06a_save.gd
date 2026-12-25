@@ -1,6 +1,7 @@
 extends SceneTree
 # K06a headless tests for the local profile and its settlement:
-#  - ECO-01: a 1-1 victory without gear books 164 coins and 20 XP; the first clear badge
+#  - ECO-01: a 1-1 victory without gear books 164 coins and (KES-C-101) 80 XP on each fielded
+#    hero (40 on a replay, the stage's first clear XP); the first clear badge
 #    only on the first win; reopening the result, the map and back, or settling the same
 #    run_id again books nothing; a new run gets the normal reward again.
 #  - restart: coins, XP, first clears, best stars, unlocks and the team come back from the
@@ -11,7 +12,9 @@ extends SceneTree
 #    keeps committing (k06a_writer.gd) always leaves a complete, consistent profile.
 #  - damaged files (truncated, checksum, garbage, bad fields) are kept aside, never
 #    silently reset, the newest complete copy is used and the player sees a notice; a save
-#    from a newer schema is left untouched; a schema 1 file migrates without topping up.
+#    from a newer schema is left untouched. KES-C-101: a save of an older schema (1, 10) is not
+#    read: the files are renamed aside (kept, never read again) and a new profile starts with
+#    Bruno at level 1, 旋风斩 learned, only 1-1 open, no coins and no tickets.
 #   godot --headless --path game --script res://tests/k06a_save.gd
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
@@ -20,6 +23,7 @@ const Content = preload("res://src/battle/battle_content.gd")
 const Profile = preload("res://src/meta/profile.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
+const Heroes = preload("res://src/meta/heroes.gd")
 const ROOT := "user://k06a_test"
 const WIN := 50
 var failures := 0
@@ -45,7 +49,7 @@ func run():
     test_faults()
     test_damaged()
     test_newer()
-    test_migration()
+    test_wipe()
     test_bad_team()
     test_write_failure()
     await test_view_restart()
@@ -102,16 +106,24 @@ func win(f, hp := 300, ticks := 3000):
     f.sim._finish("victory", "clear")
     f.step()
 
-# Ledger sums and dedup lists agree with the wallet (a profile is never half applied).
+# All the XP a hero has had (its levels' XP plus what it holds now).
+func hero_xp(b: Dictionary, id: String) -> int:
+    var e := Heroes.entry(b, id, data)
+    var n := int(e.xp)
+    for l in range(1, int(e.level)):
+        n += Heroes.need(data, l)
+    return n
+
+# Ledger sums and dedup lists agree with the wallet and Bruno's XP (a profile is never half applied).
 func consistent(b: Dictionary, what: String):
     var coins := 0
     var xp := 0
     var runs := []
     for e in b.ledger:
         coins += int(e.coins)
-        xp += int(e.xp)
+        xp += int(e.get("heroes_xp", {}).get("bruno", {}).get("xp", 0))
         runs.append(e.run)
-    check(int(b.wallet.coins) == coins and int(b.xp) == xp, "%s: wallet %d / xp %d match the ledger %d / %d" % [what, b.wallet.coins, b.xp, coins, xp])
+    check(int(b.wallet.coins) == coins and hero_xp(b, "bruno") == xp, "%s: wallet %d / Bruno's XP %d match the ledger %d / %d" % [what, b.wallet.coins, hero_xp(b, "bruno"), coins, xp])
     check(b.settled.slice(b.settled.size() - runs.size()) == runs, what + ": every receipt is in the dedup list")
     var firsts: Array = b.ledger.filter(func(e): return e.first != "")
     check(firsts.size() == (1 if Profile.first_done(b, "pine_01") else 0) and Progression.total(b, "twin") <= 1,
@@ -122,7 +134,7 @@ func consistent(b: Dictionary, what: String):
 func test_fresh():
     var f = BattleFlow.new(WaveContent.load_all())
     check(f.store.dir == "" and f.save_notice == "" and f.overlay == "", "default flow keeps the profile in memory")
-    check(f.coins() == 0 and f.xp_total() == 0 and f.first_clear_open("pine_01"), "fresh profile: no coins, no XP, first clear open")
+    check(f.coins() == 0 and hero_xp(f.profile, "bruno") == 0 and f.first_clear_open("pine_01"), "fresh profile: no coins, no XP, first clear open")
     check(f.profile.schema == Profile.SCHEMA and f.profile.team == {"lead": "bruno", "aids": ["penny", "nick"]}, "fresh profile: schema and default team")
     check(f.run_id.begins_with("run-") and f.run_id.length() == 20, "each run has a run_id")
     var first_id: String = f.run_id
@@ -136,13 +148,13 @@ func test_eco01():
     check(f.sim.opts.get("gear", []).is_empty(), "no gear in the run")
     var m := play(f)
     check(m.outcome == "victory", "1-1 standing still is won (%s %s)" % [m.outcome, m.reason])
-    check(m.gold == 164 and m.xp == 20 and m.first_clear == "twin" and m.first_clear_name == "双翼徽记", "ECO-01: 164 coins, 20 XP, twin badge")
+    check(m.gold == 164 and m.xp == 80 and m.first_clear == "twin" and m.first_clear_name == "双翼徽记", "ECO-01: 164 coins, 80 XP, twin badge")
     # K06b: the win also drops a normal template (booked after the badge).
     # C-33: every drop is kept as a copy, repeats included.
     var copies := 0
     for id in f.profile.gear.stock:
         copies += Progression.total(f.profile, id)
-    check(f.coins() == 164 and f.xp_total() == 20 and Progression.count(f.profile, "twin", 0) == 1 and Progression.total(f.profile, "twin") == 1
+    check(f.coins() == 164 and hero_xp(f.profile, "bruno") == 80 and hero_xp(f.profile, "penny") == 80 and Progression.count(f.profile, "twin", 0) == 1 and Progression.total(f.profile, "twin") == 1
         and copies == 1 + f.receipt.drops.size(), "booked into the profile")
     check(f.receipt.run == f.run_id and f.receipt.first_key.ends_with("/pine_01/first"), "receipt keyed by run_id, first by profile/stage/first")
     var rev: int = f.profile.rev
@@ -160,22 +172,22 @@ func test_eco01():
     f.retry()
     check(f.sim.opts.first_clear == false, "replay: first clear closed")
     m = play(f)
-    check(m.outcome == "victory" and m.gold == 164 and m.xp == 20 and m.first_clear == "" and m.first_clear_name == "",
-        "new run: 164 coins, 20 XP, no badge")
-    check(f.coins() == 328 and f.xp_total() == 40 and Progression.total(f.profile, "twin") == 1 and f.profile.ledger.size() == 2, "two wins booked")
+    check(m.outcome == "victory" and m.gold == 164 and m.xp == 40 and m.first_clear == "" and m.first_clear_name == "",
+        "new run: 164 coins, 40 XP (replay half), no badge")
+    check(f.coins() == 328 and hero_xp(f.profile, "bruno") == 120 and Progression.total(f.profile, "twin") == 1 and f.profile.ledger.size() == 2, "two wins booked")
     # The run's own preview cannot make a second badge either.
     var fake: Dictionary = f.sim.result()
     fake.first_clear = "twin"
     var s: Dictionary = Profile.settle(f.profile, "run-other", fake, "twin", f.store.cfg)
     check(s.receipt.first == "" and Progression.total(s.body, "twin") == 1, "first clear decided by the profile, not the run")
     consistent(f.profile, "ECO-01")
-    # Defeat: kill and wave gold only, no XP, first clear not used up.
+    # Defeat: kill and wave gold only, XP for the progress made (none here), first clear not used up.
     var g = BattleFlow.new(WaveContent.load_all())
     g.new_run("pine_02")
     g.sim.kills = 0
     g.quit()
     var d: Dictionary = g.result_model()
-    check(d.outcome == "defeat" and d.xp == 0 and g.xp_total() == 0 and g.first_clear_open("pine_02"), "defeat: no XP, first clear open")
+    check(d.outcome == "defeat" and d.xp == 0 and hero_xp(g.profile, "bruno") == 0 and g.first_clear_open("pine_02"), "defeat at once: no XP, first clear open")
 
 func test_abandon():
     var f = BattleFlow.new(WaveContent.load_all())
@@ -188,7 +200,8 @@ func test_abandon():
     f.pause()
     f.press(BattleFlow.rect(f.ui.layout.panel_buttons.retry).get_center(), 0)
     check(f.press(BattleFlow.rect(f.ui.layout.confirm_buttons.yes).get_center(), 0) == "retry", "retry confirmed")
-    check(f.coins() == kept and f.xp_total() == 0 and f.profile.ledger.size() == 1 and f.profile.ledger[0].outcome == "defeat",
+    check(f.coins() == kept and f.profile.ledger.size() == 1 and f.profile.ledger[0].outcome == "defeat"
+        and hero_xp(f.profile, "bruno") == int(f.profile.ledger[0].heroes_xp.bruno.xp),
         "retry from pause settles a defeat keeping %d gold, as the confirm text says" % kept)
     check(f.sim.tick_count == 0 and f.receipt.is_empty(), "then a fresh run")
     f.retry()
@@ -201,21 +214,21 @@ func test_restart():
     check(f.save_notice == "" and f.store.dir == dir, "empty folder: new profile, no notice")
     win(f, 200, 4200)
     var m: Dictionary = f.result_model()
-    check(m.gold == WIN and m.xp == 20 and m.first_clear == "twin" and not m.save_failed, "1-1 won and saved")
+    check(m.gold == WIN and m.xp == 80 and m.first_clear == "twin" and not m.save_failed, "1-1 won and saved")
     check(files(dir) == ["profile.bak", "profile.sav"] or files(dir) == ["profile.sav"], "only the profile and its backup on disk: %s" % [files(dir)])
     var g = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
-    check(g.coins() == WIN and g.xp_total() == 20, "restart: coins and XP back")
+    check(g.coins() == WIN and hero_xp(g.profile, "bruno") == 80 and Heroes.level(g.profile, "bruno", data) == 3, "restart: coins, XP and Bruno's level 3 back")
     check(not g.first_clear_open("pine_01") and g.first_clear_open("pine_02") and g.sim.opts.first_clear == false, "restart: first clear remembered")
     check(g.campaign.stars_of("pine_01") == {"clear": true, "hp": true, "time": true} and g.campaign.unlocked("pine_02"), "restart: best stars and unlock back")
     check(g.map_model()[1].unlocked and g.map_model()[0].count == 3, "restart: map shows them")
     var hm: Dictionary = g.home_model()
-    check(hm.level == 1 and hm.xp == 20 and hm.coins == 50 and hm.scrap == g.scrap(), "home top bar: level, XP, coins, scrap (KES-C-79)")
+    check(not hm.level_on and hm.coins == 50 and hm.scrap == g.scrap(), "home top bar: coins, scrap; no expedition level (KES-C-101)")
     check(g.version_line() == "版本 0.3.3", "map corner shows the build version (C-27): " + g.version_line())
     check(g.profile.profile_id == f.profile.profile_id and g.profile.rev == f.profile.rev, "same profile, same rev")
     win(g, 100, 6000)
     check(g.result_model().first_clear == "" and g.coins() == 2 * WIN, "second win after restart: no badge, normal reward")
     var h = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
-    check(h.coins() == 2 * WIN and h.xp_total() == 40 and h.campaign.stars_of("pine_01").hp, "best kept item by item across restarts")
+    check(h.coins() == 2 * WIN and hero_xp(h.profile, "bruno") == 120 and h.campaign.stars_of("pine_01").hp, "best kept item by item across restarts")
     consistent(h.profile, "restart")
 
 func test_team_saved():
@@ -223,10 +236,10 @@ func test_team_saved():
     var f = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
     win(f)
     f.open_prepare()
-    f.draft = {"lead": "astra", "aids": ["bruno", null]}
+    f.draft = {"lead": "nick", "aids": ["bruno", null]}
     check(f.start_team() == "start", "team changed")
     var g = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
-    check(g.roster.team == {"lead": "astra", "aids": ["bruno", null]} and g.sim.team.lead == "astra", "restart: team back (%s)" % [g.roster.team])
+    check(g.roster.team == {"lead": "nick", "aids": ["bruno", null]} and g.sim.team.lead == "nick", "restart: team back (%s)" % [g.roster.team])
     check(g.coins() == WIN, "team change kept the rewards")
 
 # SAVE-01: stop the commit at each step as a kill would, then open and replay.
@@ -251,9 +264,9 @@ func test_faults():
             "%s: temp file gone, main file complete" % fault)
         consistent(b, fault)
         # The game restarts and the interrupted run is replayed: booked exactly once.
-        var s: Dictionary = Profile.settle(b, interrupted, f.sim.result(), "twin", f.store.cfg)
+        var s: Dictionary = Profile.settle(b, interrupted, f.sim.result(), "twin", f.store.cfg, data)
         check(s.duplicate == (fault != "tmp_partial"), "%s: replay is %s" % [fault, "a duplicate" if fault != "tmp_partial" else "booked"])
-        check(int(s.body.wallet.coins) == 2 * WIN and int(s.body.xp) == 40, "%s: after replay two wins booked, never three" % fault)
+        check(int(s.body.wallet.coins) == 2 * WIN and hero_xp(s.body, "bruno") == 120, "%s: after replay two wins booked, never three" % fault)
         var o2 := open(dir)
         check(o2.body == b and o2.source == "main", "%s: opening again changes nothing" % fault)
 
@@ -356,11 +369,9 @@ func write_v1(dir: String) -> String:
         "team": {"lead": "bruno", "aids": ["nick", "penny"], "level": 2, "xp": 140},
         "heroes": {"bruno": {"stars": 1, "shards": 0}},
         "wallet": {"coins": 300, "scrap": 5, "blue": 0, "gold": 0, "selector": 0},
-        "universal": {"SR": 0, "SSR": 0, "UR": 0},
         "gear": {"owned": ["twin"], "preset": {}}, "talents": {},
-        "stars_by_stage": {"pine_01": {"clear": true, "hp": true, "time": false}, "pine_02": 3, "pine_03": 2},
-        "flags": {"first:pine_01": true, "tutorial_done": true}, "pity": {"standard": [0, 0], "event": [0, 0]},
-        "ledger": [{"id": "old"}], "recruit_history": [], "active_run": null,
+        "stars_by_stage": {"pine_01": {"clear": true, "hp": true, "time": false}, "pine_02": 3},
+        "flags": {"first:pine_01": true}, "ledger": [{"id": "old"}],
     }
     var text := JSON.stringify(v1, " ")
     var w := FileAccess.open(dir.path_join("profile.sav"), FileAccess.WRITE)
@@ -368,30 +379,75 @@ func write_v1(dir: String) -> String:
     w.close()
     return text
 
-func test_migration():
-    var dir := fresh_dir("v1")
-    var text := write_v1(dir)
-    var o := open(dir)
+# A schema 10 body as 0.3.x wrote it (team level 4, 3 talents lit, 1-3 won, 900 coins).
+func v10_body() -> Dictionary:
+    return {"schema": 10, "rev": 40, "content": "1.0.0", "profile_id": "p-old", "team": {"lead": "bruno", "aids": ["penny", null]},
+        "team_slots": 2, "level": 4, "xp": 55, "wallet": {"coins": 900, "scrap": 30, "blue": 12},
+        "heroes": {"owned": {"bruno": {"stars": 2, "shards": 5}, "penny": {"stars": 1, "shards": 0}}, "loans": {"nick": "tutorial"}},
+        "gear": {"stock": {"twin": [1, 0, 0, 0, 0]}, "worn": {}}, "talents": {"strike": 2, "vigor": 1, "haste": 1},
+        "talent_refund": 0, "talent_free_reset": 0,
+        "stages": {"pine_01": {"stars": {"clear": true, "hp": true, "time": true}, "first": true},
+            "pine_02": {"stars": {"clear": true, "hp": false, "time": false}, "first": true},
+            "pine_03": {"stars": {"clear": true, "hp": false, "time": false}, "first": true}},
+        "settled": [], "ledger": [], "ops": [], "intros": [], "bestiary": {"goblin": 1, "ogre": 1}}
+
+# KES-C-101 清档 (design KES-C-94 section 8, C-94#37): an older schema is renamed aside, never read,
+# and the game starts a new profile.
+func test_wipe():
+    var dir := fresh_dir("v10")
+    var store := SaveStore.new(dir)
+    var raw := store.encode(v10_body())
+    for ext in ["sav", "bak"]:
+        var w := FileAccess.open(dir.path_join("profile." + ext), FileAccess.WRITE)
+        w.store_string(raw)
+        w.close()
+    var real := Content.load_all()       # the shipped start (WaveContent opens every slot)
+    var o := SaveStore.new(dir).open_profile(real, pid_fn())
     var b: Dictionary = o.body
-    check(o.migrated_from == 1 and o.notice == "" and b.schema == Profile.SCHEMA, "schema 1 migrated")
-    check(b.wallet == {"coins": 300, "scrap": 5, "blue": 0, "gold": 0, "selector": 0}, "wallet carried over, nothing topped up")
-    check(b.xp == 140 and b.level == 2 and b.team == {"lead": "bruno", "aids": ["nick", "penny"]}, "team, XP and level carried over")
-    check(b.stages.pine_01 == {"stars": {"clear": true, "hp": true, "time": false}, "first": true}, "1-1 stars and first clear")
-    check(b.stages.pine_02.stars == {"clear": true, "hp": true, "time": true} and not b.stages.pine_02.first, "3-star count: all items")
-    check(b.stages.pine_03.stars == {"clear": true, "hp": false, "time": false}, "2-star count: only the clear can be proven")
-    check(b.heroes.owned == {"bruno": {"stars": 1, "shards": 0}} and b.heroes.loans == {"penny": "tutorial", "nick": "tutorial", "astra": "trial"}, "owned kept, start loans for the rest")
-    check(b.flags == {"tutorial_done": true} and b.ledger.is_empty() and b.ledger_v1 == [{"id": "old"}], "other flags and the old ledger kept")
-    check(b.universal == {"SR": 0, "SSR": 0, "UR": 0} and b.pity.standard == [0, 0], "unused schema 1 fields kept")
-    check(b.gear.stock == {"twin": [1, 0, 0, 0, 0]} and b.gear.preset == {} and not b.gear.has("owned"), "the badge as one white copy (C-33)")
-    check(b.rev == 8, "migration written as the next rev")
-    check(FileAccess.get_file_as_string(dir.path_join("profile.schema1")) == text, "original schema 1 file kept once")
-    check(FileAccess.get_file_as_string(dir.path_join("profile.sav")).begins_with("KESTREL-SAVE "), "main file now in the current format")
-    var o2 := open(dir)
-    check(o2.migrated_from == 0 and o2.source == "main" and o2.body == b, "second open: no migration")
-    var f = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
-    check(not f.first_clear_open("pine_01") and f.campaign.unlocked("pine_03") and f.coins() == 300, "flow on a migrated profile")
+    check(o.notice == "wiped" and o.source == "new" and int(o.migrated_from) == 10, "schema 10: notice wiped, a new profile")
+    check(files(dir).has("profile.sav.old-v10") and files(dir).has("profile.bak.old-v10"), "the old files renamed aside: %s" % [files(dir)])
+    check(FileAccess.get_file_as_string(dir.path_join("profile.sav.old-v10")) == raw, "the old save kept byte for byte")
+    check(b.schema == Profile.SCHEMA and b.profile_id != "p-old" and b.stages.is_empty() and int(b.wallet.coins) == 0
+        and not b.wallet.has("blue") and int(b.wallet.scrap) == 0 and b.gear.stock.is_empty() and b.bestiary.is_empty(),
+        "new profile: nothing of the old one (coins, stages, gear, bestiary)")
+    check(b.heroes.owned.keys() == ["bruno"] and b.heroes.loans.is_empty() and b.team == {"lead": "bruno", "aids": [null, null]}
+        and int(b.team_slots) == 1, "Bruno alone, one slot, no trial loans")
+    var e := Heroes.entry(b, "bruno", data)
+    check(int(e.level) == 1 and int(e.xp) == 0 and e.nodes == {"w_whirlwind": 1} and e.slots == ["whirlwind", null, null]
+        and Heroes.points_free(e, data, "bruno") == 1, "Bruno 1 级, 旋风斩 learned and slotted, 1 talent point")
+    check(not b.has("level") and not b.has("xp") and not b.has("talents") and not b.has("talent_refund"), "no team level, XP or old tree")
+    check(FileAccess.get_file_as_string(dir.path_join("profile.sav")).begins_with("KESTREL-SAVE ") and SaveStore.new(dir).read_file(dir.path_join("profile.sav")).ok,
+        "the new profile is written at once")
+    var o2 := SaveStore.new(dir).open_profile(real, pid_fn())
+    check(o2.notice == "" and o2.source == "main" and o2.body == b, "second start: the new profile, no notice")
+    check(files(dir).filter(func(x): return x.contains("old-v")).size() == 2, "the old files stay")
+    var f = BattleFlow.new(Content.load_all(), {}, ROOT.path_join("settings.cfg"), fresh_dir_with_v10())
+    check(f.save_notice == "wiped" and f.overlay == "notice" and f.notice_text() == "游戏大改版 · 旧存档已重置" and f.notice_button() == "开始新档",
+        "the game shows 游戏大改版 · 旧存档已重置 with 开始新档: " + f.notice_text())
+    check(f.first_clear_open("pine_01") and not f.campaign.unlocked("pine_02") and f.coins() == 0, "only 1-1 open")
+    # Schema 1 (plain JSON) is just as old: kept aside too.
+    var d1 := fresh_dir("v1")
+    var text := write_v1(d1)
+    var o1 := open(d1)
+    check(o1.notice == "wiped" and int(o1.migrated_from) == 1 and FileAccess.get_file_as_string(d1.path_join("profile.sav.old-v1")) == text,
+        "schema 1: kept aside as it was, new profile")
+    # A second old file of the same name: a number is added, nothing overwritten.
+    var w2 := FileAccess.open(d1.path_join("profile.sav"), FileAccess.WRITE)
+    w2.store_string(text)
+    w2.close()
+    var keep := FileAccess.get_file_as_string(d1.path_join("profile.sav.old-v1"))
+    open(d1)
+    check(files(d1).has("profile.sav.old-v1-2") and FileAccess.get_file_as_string(d1.path_join("profile.sav.old-v1")) == keep, "old-v1-2 beside old-v1")
     check(Profile.migrate({"rev": 1}, data, "p").code == "bad" and Profile.migrate({"schema": "1"}, data, "p").code == "bad", "no schema number: bad")
     check(Profile.migrate({"schema": Profile.SCHEMA + 1}, data, "p").code == "newer", "unknown higher schema: newer")
+    check(Profile.migrate({"schema": 10}, data, "p").code == "old" and Profile.migrate({"schema": Profile.SCHEMA}, data, "p").ok, "older: old; current: read")
+
+func fresh_dir_with_v10() -> String:
+    var d := fresh_dir("v10_flow")
+    var w := FileAccess.open(d.path_join("profile.sav"), FileAccess.WRITE)
+    w.store_string(SaveStore.new(d).encode(v10_body()))
+    w.close()
+    return d
 
 func test_bad_team():
     var dir := fresh_dir("bad_team")
@@ -444,7 +500,7 @@ func test_view_restart():
     var f = again.flow
     # KES-C-74: the shipped 1-1 pays its own win gold (stage pay), not the fixture's WIN.
     var win1 := int(Content.find_stage(f.data.battle, "pine_01").get("pay", {}).get("win", WIN))
-    check(f.coins() == win1 and f.xp_total() == 20 and not f.first_clear_open("pine_01") and f.campaign.cleared("pine_01"), "new scene: profile back")
+    check(f.coins() == win1 and hero_xp(f.profile, "bruno") == 80 and not f.first_clear_open("pine_01") and f.campaign.cleared("pine_01"), "new scene: profile back")
     var home: Dictionary = f.home_model()
     check(f.overlay == "home" and home.coins == win1 and home.tickets == f.tickets() and home.tickets > 0 and home.go == "pine_02",
         "new scene opens on home with the saved coins and tickets, 出战 offers 1-2")
@@ -497,7 +553,7 @@ func test_kill():
         check(o.notice == "" and Profile.check(b) == "", "kill %d: complete profile, no damage notice (%s)" % [i, o.notice])
         check(int(b.rev) >= last_rev and int(b.wallet.coins) >= last_coins, "kill %d: nothing committed is lost" % i)
         var n := int(b.wallet.coins) / 164
-        check(int(b.wallet.coins) == 164 * n and int(b.xp) == 20 * n and n == int(b.rev), "kill %d: %d wins, 164 coins and 20 XP each, one rev each" % [i, n])
+        check(int(b.wallet.coins) == 164 * n and b.ledger.all(func(e): return int(e.xp) == 20) and n == int(b.rev), "kill %d: %d wins, 164 coins and 20 XP each, one rev each" % [i, n])
         var firsts: int = b.ledger.filter(func(e): return e.first != "").size()
         check(b.gear.stock.keys() == ["twin"] and Progression.total(b, "twin") == 1 and Profile.first_done(b, "pine_01") and firsts <= 1 and (firsts == 1 or n > b.ledger.size()),
             "kill %d: badge once" % i)

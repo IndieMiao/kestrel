@@ -31,6 +31,7 @@ const Content = preload("res://src/battle/battle_content.gd")
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const Slots = preload("res://tests/lib/slots.gd")
 const StickHand = preload("res://tests/lib/stick_hand.gd")
+const NoSkills = preload("res://tests/lib/no_skills.gd")
 const TEAM := {"lead": "bruno", "aids": ["penny", "nick"]}
 const NEVER := 1000000
 var failures := 0
@@ -82,14 +83,14 @@ func steps(s, n: int) -> Array:
         out.append_array(s.drain_events())
     return out
 
-# 1-1 field with nothing on it (no spawns, no level-ups, no lead skill): heroes and rules only.
+# 1-1 field with nothing on it (no spawns, no level-ups, no hero skills): heroes and rules only.
 func empty_field(content: Dictionary = {}, team := TEAM) -> Object:
     var s = BattleSim.new(content if not content.is_empty() else data, "pine_01", {"team": team})
     s.field.initial = 0
     s.field.cap = 0
     s.barrels = []
     s.up.on = false
-    s.lead_cd = NEVER
+    NoSkills.off(s)      # KES-C-101: no lead skill any more; every hero's skill slots off
     return s
 
 # A tough enemy that stands still and never attacks.
@@ -219,17 +220,27 @@ func test_fighting():
         steps(s, 1)
         after = after or hero(s, "bruno").intent == "CHASE"
     check(after, "after the huddle Bruno chases it again")
-    # Skills: the lead's cast is not stopped by the huddle (KES-C-93 section 8).
-    var s2 = empty_field()
+    # Skills: a hero's cast is not stopped by the huddle (KES-C-93 section 8; KES-C-101: every
+    # hero casts its own skill slots, the lead skill is gone).
+    var s2 = BattleSim.new(data, "pine_01", {"team": TEAM})
+    s2.field.initial = 0
+    s2.field.cap = 0
+    s2.barrels = []
+    s2.up.on = false
     steps(s2, 30)
     dummy(s2, s2.center + Vector2(0, -140))
-    s2.lead_cd = 0
+    var before := 0
+    for h in s2.heroes:
+        before += int(h.casts)
     s2.huddle()
     var cast := false
     while s2.huddling():
-        cast = cast or s2.lead_cd > 0
+        var n := 0
+        for h in s2.heroes:
+            n += int(h.casts)
+        cast = cast or n > before
         steps(s2, 1)
-    check(cast, "the lead skill is cast during the huddle")
+    check(cast, "a hero skill is cast during the huddle")
 
 # ---- 4. the stick during the huddle ----
 

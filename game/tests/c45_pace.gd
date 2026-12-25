@@ -1,10 +1,10 @@
 extends SceneTree
 # KES-C-45 slower opening pace and a friendlier 1-1, headless:
-#   1. Field pace (battle.json field_rules.pace): on a field stage the heroes' normal attack
-#      interval, lead and assist cooldowns, the enemies' rest and their warning time are
-#      longer than the table values; off the field (options.pace false, timed waves) nothing
-#      changes. Team level, talents, gear and in-run upgrades bring the hero speed back up.
-#      Prints C45_PACE lines (before / after, fresh / grown) for docs/plans/C-45.md.
+#   1. Field pace (battle.json field_rules.pace): on a field stage the enemies' rest and their
+#      warning time are longer than the table values; off the field (options.pace false, timed
+#      waves) nothing changes. KES-C-101: the heroes' normal attack and skill cooldowns are the
+#      class rows' own (design KES-C-94) and not stretched; gear, blessing and in-run upgrades
+#      make them faster. Prints C45_PACE lines for the record.
 #   2. 1-1: 普通走位 (casual) clears it every time, 原地不动 and 乱划 do not; casual on all five
 #      stages for the record.
 #   3. Drag guide on 1-1 until its first clear: shown at the start, gone after a drag, back
@@ -18,6 +18,7 @@ extends SceneTree
 #   godot --headless --path game --script res://tests/c45_pace.gd
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const BattleSim = preload("res://src/battle/battle_sim.gd")
+const Combat = preload("res://src/battle/combat.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const Progression = preload("res://src/meta/progression.gd")
@@ -66,15 +67,17 @@ func hero(s, id: String) -> Dictionary:
 func sec(s, t: int) -> float:
     return float(t) / s.hz
 
-# Normal attack interval, lead and assist cooldown (seconds) of the default team.
+# Normal attack interval (seconds) of the default team and the first slot's skill cooldown of Nick.
 func speeds(s) -> Dictionary:
-    var a: Dictionary = s.assists.values()[0]
+    var n := hero(s, "nick")
+    var ab: Dictionary = n.combat.slots[0]
+    var cd := float(ab.cooldown) * float(n.combat.stats.cd_mult) * Upgrades.skill_cd_mult(s)
     return {"bruno": sec(s, s.normal_cd(hero(s, "bruno"))), "penny": sec(s, s.normal_cd(hero(s, "penny"))),
-        "nick": sec(s, s.normal_cd(hero(s, "nick"))), "lead": sec(s, s.lead_cd_full()), "assist": sec(s, s.assist_cd_full(a.skill))}
+        "nick": sec(s, s.normal_cd(n)), "skill": cd}
 
 func line(tag: String, s) -> Dictionary:
     var v := speeds(s)
-    print("C45_PACE %s bruno=%.3fs penny=%.3fs nick=%.3fs lead_cd=%.2fs assist_cd=%.2fs" % [tag, v.bruno, v.penny, v.nick, v.lead, v.assist])
+    print("C45_PACE %s bruno=%.3fs penny=%.3fs nick=%.3fs fireball_cd=%.2fs" % [tag, v.bruno, v.penny, v.nick, v.skill])
     return v
 
 # ---- 1. pace factors ----
@@ -83,12 +86,11 @@ func test_pace_numbers():
     var pc: Dictionary = data.battle.field_rules.pace
     var old = BattleSim.new(data, "pine_01", {"pace": false, "upgrades": false})
     var now = BattleSim.new(data, "pine_01", {"upgrades": false})
-    check(old.pace.is_empty() and now.pace.hero_cd == float(pc.hero_cd), "pace only when on (factor %s)" % now.pace)
-    var a := line("before(no pace)", old)
-    var b := line("after(Lv1)", now)
-    check(is_equal_approx(a.bruno, 0.55) and is_equal_approx(a.lead, 4.0), "without pace the table values (%s)" % a)
-    for k in a:
-        check(b[k] > a[k] * 1.3, "%s slower at the start (%.2f -> %.2f)" % [k, a[k], b[k]])
+    check(old.pace.is_empty() and now.pace.enemy_cd == float(pc.enemy_cd) and not now.pace.has("hero_cd"), "pace only when on, enemies only (%s)" % now.pace)
+    var a := line("no pace", old)
+    var b := line("field Lv1", now)
+    check(a == b and is_equal_approx(b.bruno, 1.2) and is_equal_approx(b.nick, 1.5) and is_equal_approx(b.skill, 4.0),
+        "KES-C-101: the heroes keep their class rows' 1.2 s / 1.5 s and the 4 s fireball on the field (%s)" % b)
     # Enemies: rest and warning time.
     for s in [old, now]:
         s.step()
@@ -121,40 +123,26 @@ func test_pace_numbers():
     # Off the field: the timed-wave fixture keeps the table values.
     var wave := preload("res://tests/lib/wave_content.gd").load_all()
     var w = BattleSim.new(wave, "pine_01", {})
-    check(w.pace.is_empty() and w.lead_cd_full() == w.ticks(4.0), "timed waves keep the old pace")
+    check(w.pace.is_empty(), "timed waves keep the old pace")
 
-# ---- 1b. growth brings the speed back ----
-
-func grown_body() -> Dictionary:
-    return {"level": 8, "xp": 0, "wallet": {"coins": 0, "scrap": 0}, "talent_refund": 0,
-        "gear": {"stock": {"edge": [0, 0, 1, 0, 0], "plate": [0, 0, 1, 0, 0], "coil": [1, 0, 0, 0, 0]},
-            "worn": {"bruno": {"weapon": {"id": "edge", "q": 2}, "armor": {"id": "plate", "q": 2}, "badge": {"id": "coil", "q": 0}}}},
-        "talents": {"strike": 3, "haste": 2, "cast": 1, "vigor": 1}}
+# ---- 1b. what makes the heroes faster (KES-C-101) ----
 
 func test_growth_speed():
-    var old = BattleSim.new(data, "pine_01", {"pace": false, "upgrades": false})
     var fresh = BattleSim.new(data, "pine_01", {"upgrades": false})
-    var o8 := {"level": 8, "upgrades": false}
-    var l8 = BattleSim.new(data, "pine_01", o8)
-    var o20 := {"level": 20, "upgrades": false}
-    var l20 = BattleSim.new(data, "pine_01", o20)
-    var go: Dictionary = Progression.loadout(grown_body(), data)
-    go["upgrades"] = true
-    var grown = BattleSim.new(data, "pine_01", go)
-    var a := speeds(old)
+    var lv20 = BattleSim.new(data, "pine_01", {"upgrades": false, "level": 20})
+    var gear = BattleSim.new(data, "pine_01", {"upgrades": true, "gear": {"bruno": {"coil": 0}}})
     var f := line("Lv1", fresh)
-    var e := line("Lv8", l8)
-    var t := line("Lv20", l20)
-    var g := line("grown(Lv8+talents+gear)", grown)
-    Upgrades.grant(grown, "haste", 4)
-    Upgrades.grant(grown, "horn", 4)
-    var gh := line("grown+haste4+horn4", grown)
-    check(g.bruno < e.bruno, "talents and gear speed up the normal attack")
-    for k in ["bruno", "lead"]:
-        check(e[k] < f[k] and t[k] < e[k] and g[k] <= e[k] and gh[k] < g[k], "%s: every step of growth is faster (%.2f %.2f %.2f %.2f %.2f)" % [k, f[k], e[k], t[k], g[k], gh[k]])
-    check(t.bruno < a.bruno and gh.bruno < a.bruno * 0.8, "fully grown heroes outpace the old opening (%.3f, %.3f vs %.3f)" % [t.bruno, gh.bruno, a.bruno])
-    var fl: float = float(data.battle.field_rules.pace.level.floor)
-    check(is_equal_approx(t.bruno, snappedf(0.55 * 1.5 * fl * 60, 1) / 60.0), "level speed-up stops at the floor")
+    var t := line("Lv20", lv20)
+    var g := line("coil", gear)
+    check(f == t, "a level adds power, not speed: the intervals stay (%s / %s)" % [f, t])
+    check(g.bruno < f.bruno and is_equal_approx(g.bruno, snappedf(1.2 * 0.92 * 60, 1) / 60.0), "感应线圈: Bruno's attack x0.92")
+    Upgrades.grant(gear, "haste", 4)
+    Upgrades.grant(gear, "horn", 4)
+    var gh := line("coil+haste4+horn4", gear)
+    check(gh.bruno < g.bruno and gh.nick < g.nick and gh.skill < g.skill, "疾攻 shortens the attacks, 战号 every hero's skill cooldowns")
+    var b := hero(fresh, "bruno")
+    Combat.apply_buff(data, b.combat, "blessing", {"over": {"atk_speed": 0.2, "move_pct": 0.1}})
+    check(sec(fresh, fresh.normal_cd(b)) == 1.0, "祝福: attack speed +20%, 1.2 s -> 1.0 s")
 
 # ---- 2. 1-1 for a new player ----
 
@@ -189,7 +177,11 @@ func test_one_one():
             # KES-C-66: no time-out any more; standing still just never gets there.
             check(rate(still) == 0.0 and still[0].outcome == "" and still[0].kills == 0, "1-1: standing still never wins, nothing ends it")
             # KES-C-66: judged inside Play's window (the old 60 s limit of 1-1).
-            check(rate(rnd) <= 0.34 and avg(rnd, "kills") < float(Content.find_stage(data.battle, id).goal.kills), "1-1: random swiping falls short (%.2f)" % rate(rnd))
+            # KES-C-101: judged inside Play's 90 s window for 1-1 (one class attack every 1.2 s), so
+            # random swiping may get there too; it does less often and later than plain walking.
+            var rw := rnd.filter(func(r): return r.outcome == "victory")
+            check(rate(rnd) < rate(cas) and (rw.is_empty() or avg(rw, "time") > avg(cas, "time")),
+                "1-1: random swiping falls short of plain walking (%.2f, %.1f s vs %.1f s)" % [rate(rnd), avg(rw, "time") if not rw.is_empty() else 0.0, avg(cas, "time")])
             check(avg(cas.map(func(r): return {"x": r.time}), "x") < float(Play.JUDGE_SEC[id]) * 0.75,
                 "1-1: plain walking has time to spare")
 
@@ -252,9 +244,9 @@ func test_timer_and_headline():
     f.sim.tick_count = roundi(star * 60) - 1
     f.step()
     check(f.hud().star_ok, "inside the star time the timer is lit")
-    f.sim.tick_count = 65 * 60 - 1
+    f.sim.tick_count = 70 * 60 - 1
     f.step()
-    check(f.hud().timer == "1:05" and not f.hud().star_ok, "1:05 counted up, past the star time (%s)" % f.hud().timer)
+    check(f.hud().timer == "1:10" and not f.hud().star_ok, "1:10 counted up, past the star time (66 s, %s)" % f.hud().timer)
     # Well past every old limit (125 s): still running, no defeat on time.
     f.sim.tick_count = 300 * 60
     f.step()

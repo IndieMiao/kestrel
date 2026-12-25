@@ -1,24 +1,14 @@
 extends RefCounted
-# K06b growth rules (docs/03 资源账本): loot booking, forging, the gear slots (KES-C-60: three
-# per hero), team level and talents, plus the battle snapshot they produce. Pure
-# logic on plain Dictionaries; numbers come from progression.json (gear_fx, talent_fx,
-# costs) and battle.json (which stage's first clear gives which badge).
+# K06b growth rules (docs/03 资源账本): loot booking, forging and the gear slots (KES-C-60: three
+# per hero), plus the battle snapshot gear produces. Pure logic on plain Dictionaries; numbers
+# come from progression.json (gear_fx, costs) and battle.json (which stage's first clear gives
+# which badge). KES-C-101: the team level and the KES-C-77 talent tree (三翼星盘) are gone; each
+# hero's level, XP and skill talent tree are src/meta/heroes.gd.
 #
-# KES-C-77 talent tree (plan A 三翼星盘, KES-C-73 design; progression.json talent_tree): one
-# tree for the whole team, the root 远征旗 always lit and 24 nodes around it in three wings
-# (进攻, 守备, 机动) plus three link nodes between two wings. A node can take a rank when it
-# is linked to a lit node (the root or any node with a rank); stat nodes take two or three
-# ranks, the others one, each rank for the node's cost in talent points. The two capstones
-# of a wing are a pair: lighting one locks the other until the tree is reset. Points come
-# from the team level (points_start + points_per_level x (level - 1)) plus talent_refund
-# (points the schema 4 migration gave back for old ranks); the schema 8 migration darkens the
-# old tree, so all its points are free again, and gives free_resets resets without coins.
-#
-# Every spending transaction (craft, unlock, level_up, reset_talents) takes a request ID
-# and returns {ok, body, receipt, code, args, duplicate}:
+# Every spending transaction (craft, merge, dismantle; Heroes.invest and reset too) takes a
+# request ID and returns {ok, body, receipt, code, args, duplicate}:
 #   - ok false: nothing changed, body is the input; code names the reason (coins, scrap,
-#     xp, points, prereq, maxed, pair, max_level, badge, locked, unknown, nothing), args
-#     fill the text.
+#     badge, locked, unknown, nothing, ...), args fill the text.
 #   - ok true: body is a new deep copy with the cost taken and the item given in the same
 #     body, so one commit holds both (SAVE-01: never paid without the item, never twice).
 #     The receipt is appended to body.ops.
@@ -55,54 +45,6 @@ static func gear_table(data: Dictionary) -> Dictionary:
 
 static func gear_ids(data: Dictionary) -> Array:
     return data.progression.gear.map(func(g): return g[0])
-
-# Tree cells by ID, the root included: name, desc (per rank), full (all ranks, "" for one
-# rank), wing ("" for the root and the link nodes), kind (root, stat, mech, cap, link), ranks,
-# cost (talent points per rank; the root 0), links (IDs it is linked to) and pair (the other
-# capstone of its pair, "").
-# The tree screen asks for it many times a frame, so the table of the last progression
-# Dictionary is kept (read only; another content Dictionary builds its own).
-static var _table_of = null
-static var _table := {}
-
-static func talent_table(data: Dictionary) -> Dictionary:
-    if is_same(data.progression, _table_of):
-        return _table
-    var tree: Dictionary = data.progression.talent_tree
-    var out := {}
-    var root: Array = tree.root
-    out[root[0]] = {"id": root[0], "name": root[1], "desc": root[2], "full": "", "index": -1, "wing": "", "kind": "root",
-        "ranks": 1, "cost": 0, "links": [], "pair": ""}
-    var i := 0
-    for t in data.progression.talents:
-        var n: Array = tree.nodes.get(t[0], ["", "", 0, -1])
-        out[t[0]] = {"id": t[0], "name": t[1], "desc": t[2], "full": str(t[3]) if t.size() > 3 else "", "index": i,
-            "wing": str(n[0]), "kind": str(n[1]), "ranks": int(n[2]), "cost": int(n[3]), "links": [], "pair": ""}
-        i += 1
-    for l in tree.links:
-        if out.has(l[0]) and out.has(l[1]):
-            out[l[0]].links.append(str(l[1]))
-            out[l[1]].links.append(str(l[0]))
-    for pr in tree.pairs:
-        if out.has(pr[0]) and out.has(pr[1]):
-            out[pr[0]].pair = str(pr[1])
-            out[pr[1]].pair = str(pr[0])
-    _table_of = data.progression
-    _table = out
-    return out
-
-# The talent nodes (root left out), in progression.json order.
-static func talent_ids(data: Dictionary) -> Array:
-    return data.progression.talents.map(func(t): return t[0])
-
-static func root_id(data: Dictionary) -> String:
-    return str(data.progression.talent_tree.root[0])
-
-# [{id, name, nodes: [talent IDs of the wing in order]}]; link nodes belong to none.
-static func wings(data: Dictionary) -> Array:
-    var table := talent_table(data)
-    return data.progression.talent_tree.wings.map(func(w): return {"id": w[0], "name": w[1],
-        "nodes": talent_ids(data).filter(func(id): return table[id].wing == w[0])})
 
 # Gear that can drop and be forged: the templates of the normal (non badge) slots.
 static func normal_pool(data: Dictionary) -> Array:
@@ -194,13 +136,9 @@ static func _add(n: Dictionary, id: String, q: int, k: int, data: Dictionary):
 # One template's effect at quality q: base (gear_fx scaled by quality_mult; for the
 # multiplier keys the distance from 1 is scaled) and extra (gear_extra, from extra_from
 # up, unscaled). Badges have no qualities above white in play and are not scaled.
-# Talent effects that are a whole rule rather than a number (talent_fx): each one is copied
-# into the battle snapshot as it is (empty when no lit node has it).
-const MECHANICS := ["kill_blast", "thorns", "moving", "relay", "execute", "revive", "ward", "last_stand", "powder",
-    "ambush", "bash", "chase"]
-const ADD_KEYS := ["normal_add", "skill_add", "speed_add", "anchor_add", "radius_add", "break_sec", "hp_pct", "wave_heal_pct"]
-const INT_KEYS := ["wave_gold"]
-const MULT_KEYS := ["lead_cd_mult", "interval_mult", "cd_mult"]
+const ADD_KEYS := ["normal_add", "skill_add", "speed_add", "anchor_add", "radius_add", "hp_pct", "wave_heal_pct", "range_add"]
+const INT_KEYS := []
+const MULT_KEYS := ["interval_mult", "cd_mult"]
 
 static func gear_fx_at(data: Dictionary, id: String, q: int) -> Dictionary:
     var p: Dictionary = data.progression
@@ -224,12 +162,6 @@ static func gear_fx_at(data: Dictionary, id: String, q: int) -> Dictionary:
     return {"base": base, "extra": extra}
 
 # ---- reads ----
-
-static func level(b: Dictionary) -> int:
-    return int(b.get("level", 1))
-
-static func rank(b: Dictionary, id: String) -> int:
-    return int(b.get("talents", {}).get(id, 0))
 
 static func owns(b: Dictionary, id: String) -> bool:
     return total(b, id) > 0
@@ -296,37 +228,10 @@ static func slot_item(b: Dictionary, hero: String, slot: String, data: Dictionar
             return {"id": id, "q": int(g[id])}
     return {}
 
-static func lit(b: Dictionary, id: String) -> bool:
-    return rank(b, id) > 0
-
-# Lit nodes this build knows, as {id: rank} (the battle snapshot multiplies by it), each rank
-# at most the node's ranks (a content update that cut ranks never grants more).
-static func talent_ranks(b: Dictionary, data: Dictionary) -> Dictionary:
-    var table := talent_table(data)
-    var out := {}
-    for id in talent_ids(data):
-        var r := mini(rank(b, id), int(table[id].ranks))
-        if r > 0:
-            out[id] = r
-    return out
-
-# A cell counts as lit for its links when it is the root or holds a rank.
-static func cell_lit(b: Dictionary, id: String, data: Dictionary) -> bool:
-    return id == root_id(data) or lit(b, id)
-
-# Talent points in one wing's nodes (link nodes count for no wing).
-static func wing_points(b: Dictionary, data: Dictionary, wing: String) -> int:
-    var table := talent_table(data)
-    var ranks := talent_ranks(b, data)
-    var n := 0
-    for id in ranks:
-        if table[id].wing == wing:
-            n += int(ranks[id]) * int(table[id].cost)
-    return n
-
 # What a new battle starts with (BattleSim options). gear: what each hero wears,
 # {hero: {id: q}} (KES-C-60; the battle only reads its fielded heroes).
-# KES-C-61: stars ({hero ID: n}) of every owned hero; a hero only on loan fights at 1 star.
+# KES-C-61: stars ({hero ID: n}) of every owned hero. KES-C-101: heroes {id: level, stars,
+# tree points, skill slots} (Heroes.loadout_of) of every owned hero.
 static func loadout(b: Dictionary, data: Dictionary) -> Dictionary:
     var gear := {}
     var w = b.gear.get("worn", {})
@@ -336,12 +241,15 @@ static func loadout(b: Dictionary, data: Dictionary) -> Dictionary:
             if not g.is_empty():
                 gear[str(h)] = g
     var stars := {}
+    var heroes := {}
+    var hs = load("res://src/meta/heroes.gd")      # (heroes.gd preloads this file)
     for id in b.get("heroes", {}).get("owned", {}):
         stars[str(id)] = hero_star(b, str(id), data)
-    return {"gear": gear, "talents": talent_ranks(b, data),
-        "level": clampi(level(b), 1, int(data.progression.max_level)), "stars": stars}
+        if data.get("classes", {}).get("heroes", {}).has(str(id)):
+            heroes[str(id)] = hs.loadout_of(b, str(id), data)
+    return {"gear": gear, "stars": stars, "heroes": heroes}
 
-# ---- stars and team level (KES-C-61) ----
+# ---- stars (KES-C-61) ----
 
 # Star of a hero in the profile: 1 when on loan or unknown, never above the star table.
 static func hero_star(b: Dictionary, id: String, data: Dictionary) -> int:
@@ -360,14 +268,6 @@ static func star_damage(data: Dictionary, star: int) -> float:
 static func star_hp(data: Dictionary, star: int) -> float:
     return float(data.progression.get("star_hp", [1.0])[clampi(star, 1, max_star(data)) - 1])
 
-# Team level factors, the same for every hero: damage 1 + damage_per_level x (level - 1),
-# max HP 1 + hp_per_level x (level - 1).
-static func level_damage(data: Dictionary, lvl: int) -> float:
-    return 1.0 + float(data.progression.damage_per_level) * (maxi(1, lvl) - 1)
-
-static func level_hp(data: Dictionary, lvl: int) -> float:
-    return 1.0 + float(data.progression.get("hp_per_level", 0.0)) * (maxi(1, lvl) - 1)
-
 # Whole percent a star adds ({damage, hp}), for the screens.
 static func star_bonus(data: Dictionary, star: int) -> Dictionary:
     return {"star": clampi(star, 1, max_star(data)), "damage": roundi((star_damage(data, star) - 1.0) * 100.0),
@@ -377,46 +277,6 @@ static func star_bonus(data: Dictionary, star: int) -> Dictionary:
 # 精炼 node is gone.)
 static func salvage_value(_b: Dictionary, data: Dictionary, q := 0) -> int:
     return int(data.progression.salvage) * (q + 1)
-
-# Points the team level gives plus those the migration refunded.
-static func points_total(b: Dictionary, data: Dictionary) -> int:
-    var t: Dictionary = data.progression.talent_tree
-    return int(t.points_start) + int(t.points_per_level) * (level(b) - 1) + int(b.get("talent_refund", 0))
-
-static func points_spent(b: Dictionary, data: Dictionary) -> int:
-    var table := talent_table(data)
-    var ranks := talent_ranks(b, data)
-    var total := 0
-    for id in ranks:
-        total += int(ranks[id]) * maxi(0, int(table[id].cost))
-    return total
-
-# Never below 0, even if a content update made lit nodes dearer.
-static func points_free(b: Dictionary, data: Dictionary) -> int:
-    return maxi(0, points_total(b, data) - points_spent(b, data))
-
-# Resets without coins still to use (the schema 8 migration gives free_resets).
-static func free_resets(b: Dictionary) -> int:
-    return maxi(0, int(b.get("talent_free_reset", 0)))
-
-# Why a node cannot take its next rank now ("" when it can), checked in this order:
-# unknown (also the root), maxed (every rank taken), pair (the other capstone of its pair is
-# lit; args: the other's name twice, for "与「x」二选一，已选x"), prereq (no linked cell lit;
-# args: the linked names joined by 或), points (need, have).
-static func talent_block(b: Dictionary, data: Dictionary, id: String) -> Dictionary:
-    var table := talent_table(data)
-    if not table.has(id) or table[id].kind == "root" or int(table[id].cost) < 0:
-        return {"code": "unknown", "args": [id]}
-    var t: Dictionary = table[id]
-    if rank(b, id) >= int(t.ranks):
-        return {"code": "maxed", "args": [t.name]}
-    if t.pair != "" and lit(b, t.pair):
-        return {"code": "pair", "args": [table[t.pair].name, table[t.pair].name]}
-    if not t.links.any(func(l): return cell_lit(b, l, data)):
-        return {"code": "prereq", "args": ["或".join(t.links.map(func(l): return table[l].name))]}
-    if points_free(b, data) < int(t.cost):
-        return {"code": "points", "args": [int(t.cost), points_free(b, data)]}
-    return {"code": "", "args": []}
 
 # Scrap to forge one white copy: craft_cost for a normal template, badge_craft_cost for a
 # badge (KES-C-60; -1: badges cannot be forged).
@@ -574,84 +434,10 @@ static func dismantle(b: Dictionary, req: String, id: String, q: int, data: Dict
     n.wallet.scrap = int(n.wallet.scrap) + gain
     return _done(n, {"req": req, "op": "dismantle", "gear": id, "q": q, "gain": gain, "scrap": 0, "coins": 0, "xp": 0})
 
-# Gives one node its next rank (the first one lights it) for its cost in talent points (no
-# coins). The receipt's rank is the node's rank afterwards.
-static func unlock(b: Dictionary, req: String, id: String, data: Dictionary) -> Dictionary:
-    var again := _replay(b, req)
-    if not again.is_empty():
-        return again
-    var why := talent_block(b, data, id)
-    if why.code != "":
-        return _reject(b, why.code, why.args)
-    var cost := int(talent_table(data)[id].cost)
-    var n: Dictionary = b.duplicate(true)
-    if not (n.get("talents") is Dictionary):
-        n.talents = {}
-    n.talents[id] = rank(b, id) + 1
-    return _done(n, {"req": req, "op": "unlock", "talent": id, "rank": int(n.talents[id]), "points": cost,
-        "coins": 0, "scrap": 0, "xp": 0})
-
-# KES-C-39: coins for the next team level, level_coins.base + level_coins.step x (level - 1)
-# (no level_coins: free).
-static func level_coins(b: Dictionary, data: Dictionary) -> int:
-    var c: Dictionary = data.progression.get("level_coins", {})
-    return int(c.get("base", 0)) + int(c.get("step", 0)) * (level(b) - 1)
-
-# KES-C-74: XP for the next team level, xp_per_level + xp_step x (level - 1) (no xp_step:
-# the same xp_per_level every level, as before).
-static func level_xp(b: Dictionary, data: Dictionary) -> int:
-    var p: Dictionary = data.progression
-    return int(p.xp_per_level) + int(p.get("xp_step", 0)) * (level(b) - 1)
-
-# One team level for level_xp XP and level_coins coins (KES-C-39, KES-C-74), up to max_level.
-static func level_up(b: Dictionary, req: String, data: Dictionary) -> Dictionary:
-    var again := _replay(b, req)
-    if not again.is_empty():
-        return again
-    var p: Dictionary = data.progression
-    if level(b) >= int(p.max_level):
-        return _reject(b, "max_level", [int(p.max_level)])
-    var cost := level_xp(b, data)
-    if int(b.xp) < cost:
-        return _reject(b, "xp", [cost, int(b.xp)])
-    var price := level_coins(b, data)
-    if int(b.wallet.coins) < price:
-        return _reject(b, "coins", [price, int(b.wallet.coins)])
-    var n: Dictionary = b.duplicate(true)
-    n.xp = int(n.xp) - cost
-    n.wallet.coins = int(n.wallet.coins) - price
-    n.level = level(b) + 1
-    return _done(n, {"req": req, "op": "level_up", "level": int(n.level), "xp": cost, "coins": price, "scrap": 0})
-
-# Coins the next reset takes: 0 while a free reset is left, else reset_coins.
-static func reset_price(b: Dictionary, data: Dictionary) -> int:
-    return 0 if free_resets(b) > 0 else int(data.progression.talent_tree.reset_coins)
-
-# Darkens every node and gives all their points back (the pairs unlock again), for
-# reset_price coins: a free reset is used up first (receipt "free"). Refused when nothing is
-# lit or the coins are short.
-static func reset_talents(b: Dictionary, req: String, data: Dictionary) -> Dictionary:
-    var again := _replay(b, req)
-    if not again.is_empty():
-        return again
-    if talent_ranks(b, data).is_empty():
-        return _reject(b, "nothing", [])
-    var price := reset_price(b, data)
-    if int(b.wallet.coins) < price:
-        return _reject(b, "coins", [price, int(b.wallet.coins)])
-    var refund := points_spent(b, data)
-    var free := free_resets(b) > 0
-    var n: Dictionary = b.duplicate(true)
-    n.wallet.coins = int(n.wallet.coins) - price
-    n.talents = {}
-    if free:
-        n.talent_free_reset = free_resets(b) - 1
-    return _done(n, {"req": req, "op": "reset_talents", "refund": refund, "coins": price, "free": free, "scrap": 0, "xp": 0})
-
 # ---- wearing (KES-C-60) ----
 
 static func hero_known(hero: String, data: Dictionary) -> bool:
-    return data.skills.heroes.has(hero)
+    return data.get("classes", {}).get("heroes", {}).has(hero)
 
 static func _ok(n: Dictionary, e: Dictionary) -> Dictionary:
     return {"ok": true, "body": n, "receipt": e, "code": "", "args": [], "duplicate": false}
@@ -737,43 +523,15 @@ static func unequip(b: Dictionary, hero: String, slot: String, data: Dictionary)
         _tidy(n, hero)
     return _ok(n, e)
 
-# True when the badge's own effect works for the skill this hero brings (twin on the boomerang,
-# fuse on a bomb, coil on a chain): its lead skill as the team's lead, its assist as an aid,
-# either when it is not in the team (b's team), so one-tap gear gives each badge to whom it
-# suits at equal quality.
-static func suits(hero: String, id: String, data: Dictionary, b: Dictionary = {}) -> bool:
-    var fx: Dictionary = data.progression.gear_fx.get(id, {})
-    var team := team_ids(b)
-    var roles := ["lead", "assist"]
-    if team.find(hero) == 0:
-        roles = ["lead"]
-    elif team.has(hero):
-        roles = ["assist"]
-    var own: Array = []
-    for role in roles:
-        var sid = data.skills.heroes.get(hero, {}).get(role)
-        if sid != null:
-            own.append(str(sid))
-    match id:
-        "twin":
-            return own.has(str(fx.get("twin_skill", "")))
-        "fuse":
-            return own.any(func(s): return fx.get("bomb_skills", []).has(s))
-        "coil":
-            return own.any(func(s): return fx.get("chain_kinds", []).has(str(data.skills.skills.get(s, {}).get("kind", ""))))
-    return false
-
 # 一键换装: for each of hero's slots, the best copy it can take without stripping a teammate:
 # free copies and those worn by heroes outside the team. An empty slot takes the highest
-# quality there is (ties: a badge that suits the hero, then a free copy before one taken off
+# quality there is (ties: a free copy before one taken off
 # a benched hero, then progression.json order); a full one only changes for a higher quality.
 # Rejected with "nothing_better" when no slot would change.
 # The receipt lists the changes ({slot, gear, q, from, off}).
 static func _better(a: Dictionary, b: Dictionary) -> bool:
     if int(a.q) != int(b.q):
         return int(a.q) > int(b.q)
-    if a.fits != b.fits:
-        return a.fits
     return a.from == "" and b.from != ""
 
 static func auto_equip(b: Dictionary, hero: String, data: Dictionary) -> Dictionary:
@@ -794,7 +552,7 @@ static func auto_equip(b: Dictionary, hero: String, data: Dictionary) -> Diction
                 var takers := wearers(n, id, q).filter(func(h): return h != hero and not team.has(h))
                 if free_count(n, id, q) < 1 and takers.is_empty():
                     continue
-                var c := {"id": id, "q": q, "fits": suits(hero, id, data, b), "from": "" if free_count(n, id, q) > 0 else str(takers[0])}
+                var c := {"id": id, "q": q, "from": "" if free_count(n, id, q) > 0 else str(takers[0])}
                 if best.is_empty() or _better(c, best):
                     best = c
                 break
@@ -833,53 +591,20 @@ static func book_drops(n: Dictionary, drops: Array, data: Dictionary) -> Diction
 # ---- battle snapshot ----
 
 # Battle modifiers of a loadout, taken once when the battle starts (docs/03 战斗属性在进场
-#时做快照). Additive percentages of the same stat add up first (strike + edge, march +
-# boots, cast + fuse); different kinds multiply.
-# KES-C-60: the top level holds the talents (they work on every hero); m.heroes holds one
-# hero_mods entry per fielded hero with what that hero wears ({hero: {id: q}} in gear; the
-# quality scales the normal templates and adds their purple+ extra, gear_fx_at). An Array of
-# gear IDs (tests, tools) means the lead wears them, at the qualities in gear_q.
-static func battle_mods(gear, talents: Dictionary, team: Dictionary, data: Dictionary, gear_q: Dictionary = {}) -> Dictionary:
-    var tfx: Dictionary = data.progression.talent_fx
-    var m := {"normal_add": 0.0, "skill_add": 0.0, "lead_cd_mult": 1.0, "hp_pct": 0.0,
-        "speed_add": 0.0, "anchor_add": 0.0, "break_sec": 0.0, "wave_heal_pct": 0.0, "wave_gold": 0, "radius_add": 0.0,
-        "interval_mult": 1.0, "talents": talents.duplicate(), "start_shield": 0, "taken_mult": 1.0, "offer_add": 0,
-        "revive_radius": 0.0, "front_break": false, "gear": {}, "heroes": {}}
-    for k in MECHANICS:
-        m[k] = {}
-    for id in talents:
-        if not tfx.has(id):
-            continue
-        var r := int(talents[id])
-        var fx: Dictionary = tfx[id]
-        for k in ["normal_add", "skill_add", "speed_add", "anchor_add", "break_sec", "radius_add", "hp_pct", "wave_heal_pct"]:
-            if fx.has(k):
-                m[k] += float(fx[k]) * r
-        for k in ["wave_gold", "start_shield", "offer_add"]:
-            if fx.has(k):
-                m[k] += int(fx[k]) * r
-        for k in ["interval_mult", "lead_cd_mult", "taken_mult"]:
-            if fx.has(k):
-                m[k] *= pow(float(fx[k]), r)
-        if r > 0:
-            if fx.has("revive_radius"):
-                m.revive_radius = maxf(float(m.revive_radius), float(fx.revive_radius))
-            if bool(fx.get("front_break", false)):
-                m.front_break = true
-            # The one-rank nodes that change how the squad fights (capstones KES-C-34, KES-C-77
-            # mechanics and links), read by BattleSim as they are.
-            for k in MECHANICS:
-                if fx.has(k):
-                    m[k] = fx[k].duplicate(true)
+#时做快照). KES-C-60: m.heroes holds one hero_mods entry per fielded hero with what that hero
+# wears ({hero: {id: q}} in gear; the quality scales the normal templates and adds their purple+
+# extra, gear_fx_at). An Array of gear IDs (tests, tools) means the first slot's hero wears
+# them, at the qualities in gear_q. KES-C-101: the talents are each hero's tree (Heroes), so the
+# snapshot is gear only.
+static func battle_mods(gear, team: Dictionary, data: Dictionary, gear_q: Dictionary = {}) -> Dictionary:
+    var m := {"gear": {}, "heroes": {}}
     var worn := worn_map(gear, gear_q, team)
     var ids: Array = [team.get("lead")] + Array(team.get("aids", []))
-    for i in range(ids.size()):
-        var h = ids[i]
-        if not (h is String) or not data.skills.heroes.has(h):
+    for h in ids:
+        if not (h is String) or not hero_known(h, data):
             continue
         var g: Dictionary = worn.get(h, {})
-        var sid = data.skills.heroes[h].get("lead" if i == 0 else "assist")
-        m.heroes[h] = hero_mods(g, "" if sid == null else str(sid), data)
+        m.heroes[h] = hero_mods(g, data)
         if not g.is_empty():
             m.gear[h] = g.duplicate()
     return m
@@ -893,44 +618,22 @@ static func worn_map(gear, gear_q: Dictionary, team: Dictionary) -> Dictionary:
         g[str(id)] = int(gear_q.get(id, 0))
     return {str(team.get("lead", "")): g} if not g.is_empty() else {}
 
-# One hero's gear modifiers. skill_id is the skill this hero brings to the battle (its lead
-# skill as the lead, else its assist), so the badges know what to work on:
-#   twin: the boomerang -> twin return shields; anything else -> range_add on its own skill;
-#   fuse: a bomb -> its own bombs blast again; anything else -> skill_add on its own skills;
-#   coil: a chain -> one more jump; anything else -> interval_mult on its normal attack.
-# anchor_add and radius_add move the rally point, so BattleSim reads them from the lead only.
-static func hero_mods(g: Dictionary, skill_id: String, data: Dictionary) -> Dictionary:
+# One hero's gear modifiers. KES-C-101: the badges no longer hook the old lead and assist
+# skills: twin widens its wearer's skills (range_add), fuse adds to their damage (skill_add),
+# coil shortens its normal attack (interval_mult). anchor_add and radius_add move the rally
+# point, so BattleSim reads them from the first slot's hero only.
+static func hero_mods(g: Dictionary, data: Dictionary) -> Dictionary:
     var gfx: Dictionary = data.progression.gear_fx
     var hm := {"normal_add": 0.0, "skill_add": 0.0, "cd_mult": 1.0, "hp_pct": 0.0, "speed_add": 0.0, "anchor_add": 0.0,
-        "radius_add": 0.0, "interval_mult": 1.0, "wave_heal_pct": 0.0, "twin": false, "range_add": 0.0, "fuse": {},
-        "coil": {}, "gear_q": {}}
-    var kind := str(data.skills.skills.get(skill_id, {}).get("kind", ""))
+        "radius_add": 0.0, "interval_mult": 1.0, "wave_heal_pct": 0.0, "range_add": 0.0, "gear_q": {}}
     for id in g:
         if not gfx.has(id):
             continue
-        var fx: Dictionary = gfx[id]
         var q := clampi(int(g[id]), 0, max_quality(data))
         hm.gear_q[id] = q
-        match id:
-            "twin":
-                if skill_id == str(fx.twin_skill):
-                    hm.twin = true
-                else:
-                    hm.range_add += float(fx.range_add)
-            "fuse":
-                if fx.bomb_skills.has(skill_id):
-                    hm.fuse = {"delay": float(fx.delay), "ratio": float(fx.ratio)}
-                else:
-                    hm.skill_add += float(fx.skill_add)
-            "coil":
-                if fx.chain_kinds.has(kind):
-                    hm.coil = {"extra_jumps": int(fx.extra_jumps), "last_decay": float(fx.last_decay)}
-                else:
-                    hm.interval_mult *= float(fx.interval_mult)
-            _:
-                var at := gear_fx_at(data, id, q)
-                _apply_fx(hm, at.base)
-                _apply_fx(hm, at.extra)
+        var at := gear_fx_at(data, id, q)
+        _apply_fx(hm, at.base)
+        _apply_fx(hm, at.extra)
     return hm
 
 static func _apply_fx(m: Dictionary, fx: Dictionary):

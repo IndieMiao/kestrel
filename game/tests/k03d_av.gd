@@ -125,11 +125,23 @@ func test_cues():
     s.clear()
     check(s.played.is_empty() and s.cues([ev("damage", 1)]) == ["hit"], "clear resets the merge window")
 
-# The standing 1-1 run (K03a: wins in 66 s, 3 sunders, 7 team hits) raises every battle cue.
+# The standing 1-1 run (K03a: wins in 66 s, 7 team hits) raises hit, hurt and wave_start; KES-C-101:
+# only a hit from behind breaks a guard's shield now (no lead skill or assist breaks it), so a
+# 走位 run (tests/lib/scripted_finger.gd, it flanks guards) raises shield_break.
 func test_cues_in_battle():
+    var seen := {}
+    var g = BattleFlow.new(WaveContent.load_all(), {}, SETTINGS)
+    var sg = Sfx.new(tones_cfg(), g.sim.hz)
+    for i in range(6000):
+        Finger.active(g.sim, false)
+        for c in sg.cues(g.step()):
+            seen[c] = true
+        if g.overlay == "choice":
+            g.press(center(g.ui.layout.choice_cards.regroup), 0)
+        if g.overlay == "result":
+            break
     var f = BattleFlow.new(WaveContent.load_all(), {}, SETTINGS)
     var s = Sfx.new(tones_cfg(), f.sim.hz)
-    var seen := {}
     for i in range(6000):
         for c in s.cues(f.step()):
             seen[c] = true
@@ -486,10 +498,6 @@ func test_view_home_music():
         view.tick(1.0 / 60.0)
         check(view.music_scene == "home" and view.music_player.stream == home_track, "%s keeps the home theme" % f.overlay)
         view.press(center(f.ui.layout.page_back), 1)
-    view.press(center(f.ui.layout.home_level), 1)
-    view.tick(1.0 / 60.0)
-    check(f.overlay == "level" and view.music_scene == "home", "the level popup keeps the home theme")
-    view.press(center(f.ui.layout.level_close), 1)
     view.press(center(f.ui.layout.home_settings), 1)
     check(f.overlay == "settings" and view.music_scene == "home" and view.music_player.stream == home_track, "设置 keeps the home theme")
     view.press(center(f.ui.layout.settings_buttons.sfx), 1)

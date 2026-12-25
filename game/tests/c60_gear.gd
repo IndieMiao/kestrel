@@ -25,13 +25,11 @@ const Profile = preload("res://src/meta/profile.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
 const Slots = preload("res://tests/lib/slots.gd")
-const V6 = preload("res://tests/lib/c60_v6.gd")
 const ROOT := "user://c60_test"
 const SCREEN := Rect2(0, 0, 720, 1280)
 var failures := 0
 var data: Dictionary
 var cfg: Dictionary
-var kills_mid_commit := 0
 
 func check(ok: bool, what: String):
     if not ok:
@@ -51,10 +49,7 @@ func run():
     test_hero_page()
     test_layout()
     await test_probe()
-    test_migration()
-    test_on_disk()
-    test_faults()
-    test_kill()
+    test_damaged()
     wipe(ROOT)
     print("C60_GEAR failures=%d" % failures)
     quit(1 if failures else 0)
@@ -105,31 +100,26 @@ func center(a: Array) -> Vector2:
 
 func test_wearer_only():
     var base = sim({})
-    var sk: Dictionary = data.skills.skills
     # 锋刃 on Penny: her normal attack +15%, nobody else's.
     var s = sim({"penny": {"edge": 0}})
     check(is_equal_approx(s._mod_mult(hit("penny")), 1.15) and is_equal_approx(s._mod_mult(hit("bruno")), 1.0)
         and is_equal_approx(s._mod_mult(hit("nick")), 1.0), "锋刃 on Penny: her normal x1.15 only")
     # Purple 锋刃: the wearer's interval x0.92 too.
     s = sim({"nick": {"edge": 3}})
-    check(s.normal_cd(hero(s, "nick")) == s.ticks(float(hero(s, "nick").stats.cd) * 0.92 * s.pace_of("hero_cd"))
+    check(s.normal_cd(hero(s, "nick")) == s.ticks(float(hero(s, "nick").stats.cd) * 0.92)
         and s.normal_cd(hero(s, "bruno")) == base.normal_cd(hero(base, "bruno")), "锋刃·紫 on Nick: his interval x0.92 only")
-    # 发条 on an aid: its own assist cooldown, not the lead skill; on the lead: the lead skill.
+    # 发条: the wearer's own skill cooldowns x0.85 (KES-C-101: every hero has its own skills).
     s = sim({"penny": {"spring": 0}})
-    check(s.assist_cd_full(sk.penny_stick_bomb) == s.ticks(float(sk.penny_stick_bomb.cd) * 0.85 * s.pace_of("assist_cd"))
-        and s.lead_cd_full() == base.lead_cd_full() and s.assist_cd_full(sk.nick_sunder_spark) == base.assist_cd_full(sk.nick_sunder_spark),
-        "发条 on Penny the aid: her 挂弹 x0.85, the lead skill and Nick's assist as they were")
-    s = sim({"bruno": {"spring": 0}})
-    check(s.lead_cd_full() == s.ticks(float(data.battle.leader_cd) * 0.85 * s.pace_of("lead_cd"))
-        and s.assist_cd_full(sk.penny_stick_bomb) == base.assist_cd_full(sk.penny_stick_bomb), "发条 on the lead: the lead skill x0.85 only")
+    check(is_equal_approx(float(hero(s, "penny").combat.stats.cd_mult), 0.85) and is_equal_approx(float(hero(s, "bruno").combat.stats.cd_mult), 1.0),
+        "发条 on Penny: her skill cooldowns x0.85, Bruno's as they were")
     # Purple 发条: the wearer's skill hits +10%.
     s = sim({"penny": {"spring": 3}})
-    check(is_equal_approx(s._mod_mult(hit("penny", "bomb")), 1.10) and is_equal_approx(s._mod_mult(hit("bruno", "skill", true)), 1.0),
+    check(is_equal_approx(s._mod_mult(hit("penny", "skill")), 1.10) and is_equal_approx(s._mod_mult(hit("bruno", "skill")), 1.0),
         "发条·紫 on Penny: her skills +10% only")
-    # 重甲 on Nick: his max HP +30% (95 -> 124), the others as they were.
+    # 重甲 on Nick: his max HP +30% (100 -> 130; KES-C-101 SSR 99.75), the others as they were.
     s = sim({"nick": {"plate": 0}})
-    check([hero(s, "bruno").max_hp, hero(s, "penny").max_hp, hero(s, "nick").max_hp] == [160, 100, 124] and s.team_hp == 384,
-        "重甲 on Nick: 160 / 100 / 124")
+    check([hero(s, "bruno").max_hp, hero(s, "penny").max_hp, hero(s, "nick").max_hp] == [160, 105, 130] and s.team_hp == 395,
+        "重甲 on Nick: 160 / 105 / 130")
     # 重甲·紫: the wearer heals 5% of its own bar after a milestone, the others nothing.
     s = sim({"nick": {"plate": 3}})
     for h in s.heroes:
@@ -147,30 +137,16 @@ func test_wearer_only():
     s = sim({"bruno": {"boots": 3}})
     check(is_equal_approx(float(s.cfg.anchor_speed), float(base.cfg.anchor_speed) * 1.23) and is_equal_approx(float(s.cfg.radius), float(base.cfg.radius) + 6)
         and is_equal_approx(float(hero(s, "penny").stats.speed), 370), "疾行靴·紫 on the lead: the rally point faster and wider")
-    # Badges work on the wearer's own skill.
-    s = sim({"penny": {"twin": 0}})
-    check(not s.hmod("penny", "twin", false) and is_equal_approx(float(s.hmod("penny", "range_add", 0.0)), 0.15)
-        and is_equal_approx(s.jump_mult, base.jump_mult) and not s.hmod("bruno", "twin", false), "双翼 on Penny the aid: her own range, no twin return")
-    s = sim({"bruno": {"twin": 0}}, team("penny", "bruno"))
-    check(not s.hmod("bruno", "twin", false) and is_equal_approx(float(s.hmod("penny", "range_add", 0.0)), 0.0), "双翼 on Bruno the aid: no boomerang, nothing for Penny")
-    s = sim({"penny": {"fuse": 0}})
-    check(not s.hmod("penny", "fuse", {}).is_empty() and s.hmod("bruno", "fuse", {}).is_empty(), "引信 on Penny the aid: her stick bombs blast again")
+    # KES-C-101: the badges are general now (the lead skills they hooked are gone): 双翼 the wearer's
+    # skill reach +15%, 引信 its skill damage +10%, 线圈 its normal attack x0.92.
+    s = sim({"bruno": {"twin": 0}})
+    check(is_equal_approx(float(hero(s, "bruno").combat.slots[0].radius), 90 * 1.15) and is_equal_approx(float(hero(s, "penny").combat.slots[0].range), 300),
+        "双翼 on Bruno: 旋风斩 radius 90 -> 103.5, Penny's 治疗术 reach as it was")
     s = sim({"nick": {"fuse": 0}})
-    check(s.hmod("nick", "fuse", {}).is_empty() and is_equal_approx(s._mod_mult(hit("nick", "spark")), 1.10)
-        and is_equal_approx(s._mod_mult(hit("penny", "bomb")), 1.0), "引信 on Nick: his own skill +10%, not Penny's bombs")
-    s = sim({"nick": {"coil": 0}}, team("nick", "bruno", "penny"))
-    check(not s.hmod("nick", "coil", {}).is_empty() and is_equal_approx(float(s.hmod("nick", "interval_mult", 1.0)), 1.0), "线圈 on Nick leading: one more jump")
+    check(is_equal_approx(s._mod_mult(hit("nick", "skill")), 1.10) and is_equal_approx(s._mod_mult(hit("penny", "skill")), 1.0), "引信 on Nick: his own skills +10%")
     s = sim({"nick": {"coil": 0}})
-    check(s.hmod("nick", "coil", {}).is_empty() and is_equal_approx(float(s.hmod("nick", "interval_mult", 1.0)), 0.92)
-        and s.normal_cd(hero(s, "bruno")) == base.normal_cd(hero(base, "bruno")), "线圈 on Nick the aid: his interval x0.92 only")
-    # A stick bomb of Penny with 双翼 is wider on the field (the real assist path).
-    s = sim({"penny": {"twin": 0}})
-    s.assists.stick_bomb.count = int(sk.penny_stick_bomb.hits) - 1
-    var m: Dictionary = s._make_enemy("goblin", hero(s, "bruno").p + Vector2(0, -40), 0)
-    s.mobs.append(m)
-    s._dispatch_assists([{"lead": true, "kind": "normal", "impact": m.p, "target": m.id, "broke": false, "blast": false, "root": 1}])
-    var bombs: Array = s.drain_events().filter(func(e): return e.type == "bomb_set")
-    check(bombs.size() == 1 and is_equal_approx(float(bombs[0].radius), 90 * 1.15), "双翼 on Penny: 挂弹 radius 90 -> 103.5")
+    check(is_equal_approx(float(s.hmod("nick", "interval_mult", 1.0)), 0.92) and s.normal_cd(hero(s, "bruno")) == base.normal_cd(hero(base, "bruno")),
+        "线圈 on Nick: his interval x0.92 only")
 
 # AC1: gear stays on a hero who leaves the team, and is back when it returns.
 func test_bench_keeps_gear():
@@ -187,7 +163,7 @@ func test_bench_keeps_gear():
     check(lo.gear.has("penny") and not s.gear.has("penny") and s.mods.heroes.keys() == ["bruno", "nick"], "the battle without Penny ignores her gear")
     var back := Profile.with_team(benched, team("bruno", "penny"))
     s = BattleSim.new(data, "pine_01", {"gear": Progression.loadout(back, data).gear, "team": back.team})
-    check(s.gear == {"penny": {"edge": 0, "plate": 1}} and hero(s, "penny").max_hp == roundi(100 * 1.42), "Penny back: her gear with her (%d HP)" % hero(s, "penny").max_hp)
+    check(s.gear == {"penny": {"edge": 0, "plate": 1}} and hero(s, "penny").max_hp == roundi(105 * 1.42), "Penny back: her gear with her (%d HP)" % hero(s, "penny").max_hp)
     # Benched gear is not free: it cannot be dismantled or merged away from under her.
     benched.gear.stock.edge = [3, 0, 0, 0, 0]
     benched.wallet.scrap = 99
@@ -230,12 +206,13 @@ func test_rules():
     var off := Progression.unequip(r.body, "bruno", "weapon", data)
     check(off.ok and off.receipt.off == w("edge", 2) and not off.body.gear.worn.has("bruno"), "taken off: the copy is free again")
     check(Progression.unequip(b, "bruno", "weapon", data).body == b and Progression.unequip(b, "bruno", "ring", data).code == "unknown", "empty slot / no such slot")
-    # 一键换装: the best free copy per slot, badges that suit the hero first.
+    # 一键换装: the best free copy per slot (KES-C-101: no badge suits a skill any more; free copies
+    # first, then the table order).
     var a := Progression.auto_equip(b, "bruno", data)
     check(a.ok and a.body.gear.worn.bruno == {"weapon": w("edge", 2), "armor": w("plate", 0), "badge": w("twin", 0)}, "Bruno: blue 锋刃, 重甲, 双翼 (%s)" % [a.body.gear.worn.get("bruno")])
     check(Progression.auto_equip(a.body, "bruno", data).code == "nothing_better", "again: nothing better")
     var p := Progression.auto_equip(a.body, "penny", data)
-    check(p.ok and p.body.gear.worn.penny == {"weapon": w("edge", 0), "armor": w("boots", 0), "badge": w("fuse", 0)}, "Penny: white 锋刃, 疾行靴, 引信 (suits her bombs)")
+    check(p.ok and p.body.gear.worn.penny == {"weapon": w("edge", 0), "armor": w("boots", 0), "badge": w("fuse", 0)}, "Penny: white 锋刃, 疾行靴, 引信 (the first free badge)")
     var n := Progression.auto_equip(p.body, "nick", data)
     check(n.ok and n.body.gear.worn.nick == {"weapon": w("edge", 0), "badge": w("coil", 0)} and n.body.gear.worn.bruno.armor == w("plate", 0),
         "Nick: the last white 锋刃 and 线圈; no armor left, teammates keep theirs")
@@ -251,10 +228,6 @@ func test_rules():
         and x.body.gear.worn.penny == {"weapon": w("edge", 0)} and x.receipt.changes.map(func(c): return c.from) == ["", "penny", "penny"],
         "Astra in for Penny: the free 发条, Penny's 疾行靴 and 引信 (no free ones); Penny keeps 锋刃 (%s)" % [x.receipt.changes])
     check(Profile.check(x.body) == "", "valid after one-tap gear")
-    # A badge suits the skill the hero brings: Bruno's boomerang only as the lead.
-    check(Progression.suits("bruno", "twin", data, b) and not Progression.suits("bruno", "twin", data, Profile.with_team(b, team("penny", "bruno")))
-        and Progression.suits("bruno", "twin", data, Profile.with_team(b, team("penny"))) and Progression.suits("penny", "fuse", data, b)
-        and not Progression.suits("nick", "coil", data, b), "suits: lead skill as the lead, assist as an aid, either on the bench")
     # Forging: another copy of an owned template; a badge once its stage is won.
     var c := rules_body()
     c.wallet.scrap = 200
@@ -269,6 +242,7 @@ func test_rules():
 func setup_flow():
     var f = BattleFlow.new(data)
     Slots.open_all(f)
+    Profile.Heroes.grant(f.profile, "astra", data)     # KES-C-101: no trial loans; Astra owned for her tab
     f.profile.gear.stock = rules_body().gear.stock
     f.quit()
     f.open_home()
@@ -277,11 +251,11 @@ func setup_flow():
 func test_hero_page():
     var f = setup_flow()
     var L: Dictionary = f.ui.layout
-    check(f.hero_ids() == ["bruno", "penny", "nick", "astra"], "tabs: the four heroes the profile can field")
+    check(f.hero_ids() == ["bruno", "penny", "nick", "astra"], "tabs: the four heroes the profile can field (%s)" % [f.hero_ids()])
     check(f.press(center(L.home_heroes.lead), 0) == "hero" and f.overlay == "hero" and f.hero_sel == "bruno", "home: the lead's card opens Bruno's page")
     var m: Dictionary = f.hero_model()
     check(m.tabs.size() == 4 and m.tabs[0].selected and m.tabs[0].role == "主将" and m.tabs[1].role == "左援" and m.tabs[3].role == "",
-        "tabs with the slot each fights in")
+        "tabs with the slot each fights in (%s)" % [m.tabs])
     check(m.slots.all(func(x): return x.name == "空") and m.cards[0].line == "空闲 白2 蓝1" and m.cards[0].name == "锋刃·蓝", "empty slots; cards offer the best copy")
     check(m.stats == "生命 160 · 普攻 +0% · 技能 +0% · 技能冷却 ×1.00 · 移速 +0%", "Bruno's numbers: %s" % m.stats)
     # 一键换装 before / after.
@@ -383,6 +357,7 @@ func test_probe():
     var f = view.flow
     view.ui_probe = true
     Slots.open_all(f, team("bruno", "astra", "penny"))
+    Profile.Heroes.grant(f.profile, "nick", data)      # KES-C-101: no trial loans; Nick owned for his page
     f.quit()
     # Worst case: gold copies of the longest names on everyone, other copies worn by others.
     var stock := {}
@@ -417,47 +392,19 @@ func test_probe():
     root.remove_child(view)
     view.free()
 
-# ---- AC3: schema 6 -> 7 ----
+# ---- AC3: the worn table is checked ----
+# KES-C-101: saves before schema 11 are wiped (kept aside, not read; k06a_save.gd), so the KES-C-60
+# schema 6 -> 7 migration and its kill test are gone. A worn table that does not fit the stock is
+# still a damaged save.
 
-func test_migration():
-    # A new save: Bruno alone, nothing equipped.
-    var v := Profile.fresh(data, cfg, "p-new6")
-    v.schema = 6
-    v.gear = {"stock": {}, "equipped": Progression.empty_slots(data)}
-    var m := Profile.migrate(v, data, "p")
-    check(m.ok and m.from == 6 and m.body.schema == Profile.SCHEMA and m.body.gear == {"stock": {}, "worn": {}} and m.body.team == v.team
-        and Profile.check(m.body) == "", "6 -> 8 new save: nothing worn, Bruno alone")
-    # Four heroes, the whole set, one copy each: the set on the lead.
-    var stock := {"edge": [1, 0, 0, 0, 0], "plate": [1, 0, 0, 0, 0], "twin": [1, 0, 0, 0, 0], "fuse": [1, 0, 0, 0, 0], "coil": [1, 0, 0, 0, 0]}
-    var full := V6.body(data, cfg, stock, V6.full_set(), V6.team3())
-    var b: Dictionary = Profile.migrate(full, data, "p").body
-    check(b.gear.worn == {"bruno": {"weapon": w("edge", 0), "armor": w("plate", 0), "badge": w("twin", 0)}} and b.gear.stock == stock
-        and b.gear.equipped_v6 == V6.full_set(), "full save: the set on Bruno, the stock as it was")
-    # KES-C-77 (schema 8): the KES-C-34 tree is kept aside (talents_v7), its refund points stay.
-    check(b.heroes == full.heroes and b.wallet == full.wallet and b.talents_v7 == full.talents and b.talent_refund == full.talent_refund
-        and b.level == 6 and b.xp == 55 and b.stages == full.stages and b.team == full.team and b.team_slots == 3 and b.rev == 9,
-        "heroes (stars too), coins, scrap, tickets, talents, level, stages and team kept")
-    check(Profile.check(b) == "", "valid")
-    # Several copies: the lead the best, the aids in order the best still free.
-    var c: Dictionary = Profile.migrate(V6.body(data, cfg, V6.copies(), V6.full_set(), V6.team3()), data, "p").body
-    check(c.gear.worn == V6.copies_worn() and c.gear.stock == V6.copies() and Profile.check(c) == "", "copies: %s" % [c.gear.worn])
-    var one_aid: Dictionary = Profile.migrate(V6.body(data, cfg, V6.copies(), V6.full_set(), team("bruno", null, "nick")), data, "p").body
-    check(one_aid.gear.worn.keys() == ["bruno", "nick"] and one_aid.gear.worn.nick == V6.copies_worn().penny, "a right aid alone gets the spare copies")
-    # Damaged or odd fields: nothing invented, nothing lost, no crash.
-    var odd := [
-        ["equipped not a table", "junk", V6.team3(), {}],
-        ["a template in the wrong slot", {"weapon": "plate", "armor": "", "badge": ""}, V6.team3(), {}],
-        ["an unknown template", {"weapon": "ghost", "armor": "plate", "badge": 7}, V6.team3(), {"bruno": {"armor": w("plate", 0)}}],
-        ["not in stock", {"weapon": "spring", "armor": "", "badge": ""}, V6.team3(), {}],
-        ["no lead", V6.full_set(), {"lead": 5, "aids": []}, {}],
-    ]
-    for o in odd:
-        var body := V6.body(data, cfg, {"edge": [1, 0, 0, 0, 0], "plate": [1, 0, 0, 0, 0]}, o[1], o[2])
-        var r := Profile.migrate(body, data, "p")
-        check(r.ok and r.body.gear.worn == o[3] and r.body.gear.stock == body.gear.stock and Profile.check(r.body) == "",
-            "%s: worn %s, stock kept" % [o[0], r.body.gear.get("worn")])
-    check(Profile.migrate(V6.body(data, cfg, {}, "junk", V6.team3()), data, "p").body.gear.equipped_v6 == "junk", "the odd old field kept aside")
-    # A worn copy the stock does not hold, or a bad worn field, is a damaged schema 7 save.
+func test_damaged():
+    var b := Profile.fresh(data, cfg, "p-gear")
+    for id in ["penny", "nick"]:
+        Profile.Heroes.grant(b, id, data)
+    b.gear.stock = {"edge": [1, 0, 0, 0, 0], "plate": [1, 0, 0, 0, 0], "twin": [1, 0, 0, 0, 0]}
+    b.gear.worn = {"bruno": {"weapon": w("edge", 0), "armor": w("plate", 0), "badge": w("twin", 0)}}
+    check(Profile.check(b) == "", "valid: the set on Bruno (%s)" % Profile.check(b))
+    # A worn copy the stock does not hold, or a bad worn field, is a damaged save.
     var bad: Dictionary = b.duplicate(true)
     bad.gear.worn.penny = {"weapon": w("edge", 0)}
     check(Profile.check(bad).begins_with("gear.worn.") and Profile.check(bad).ends_with(".weapon"), "two heroes wearing the one 锋刃: damaged (%s)" % Profile.check(bad))
@@ -467,87 +414,3 @@ func test_migration():
     bad = b.duplicate(true)
     bad.gear.erase("worn")
     check(Profile.check(bad) == "gear.worn", "no worn table: damaged")
-
-func write_raw(dir: String, raw: String):
-    var f := FileAccess.open(dir.path_join("profile.sav"), FileAccess.WRITE)
-    f.store_string(raw)
-    f.close()
-
-func migrated_ok(b: Dictionary, what: String):
-    var v6 := V6.body(data, cfg, V6.copies(), V6.full_set(), V6.team3())
-    check(b.schema == Profile.SCHEMA and b.gear.worn == V6.copies_worn() and b.gear.stock == v6.gear.stock and b.heroes == v6.heroes
-        and b.wallet == v6.wallet and b.talents_v7 == v6.talents and b.level == v6.level and b.stages == v6.stages and b.team == v6.team,
-        "%s: migrated, nothing lost (schema %s, rev %s)" % [what, b.get("schema"), b.get("rev")])
-
-func test_on_disk():
-    var dir := fresh_dir("disk")
-    var raw := SaveStore.new("").encode(V6.body(data, cfg, V6.copies(), V6.full_set(), V6.team3()))
-    write_raw(dir, raw)
-    var f = BattleFlow.new(data, {}, ROOT.path_join("settings.cfg"), dir)
-    check(f.save_notice == "" and f.profile.rev == 10, "the game opens the schema 6 file (rev 10)")
-    migrated_ok(f.profile, "on disk")
-    check(FileAccess.get_file_as_string(dir.path_join("profile.schema6")) == raw and not FileAccess.file_exists(dir.path_join("profile.schema6.part")),
-        "the old file kept once as profile.schema6")
-    check(f.sim.gear == {"bruno": {"edge": 2, "plate": 1, "twin": 0}, "penny": {"edge": 0, "plate": 1}, "nick": {"edge": 0, "plate": 1}}
-        and hero(f.sim, "bruno").max_hp == roundi(160 * Progression.level_hp(data, 6) * (1 + 0.42)), "the first battle: each hero's gear (Bruno %d HP: level 6 +15%% KES-C-61, 重甲·绿 +42%%; KES-C-77: the old 强健 is dark)" % hero(f.sim, "bruno").max_hp)
-    var g = BattleFlow.new(data, {}, ROOT.path_join("settings.cfg"), dir)
-    check(g.profile == f.profile and g.save_notice == "", "second open: no migration, the same profile")
-
-# A migration commit stopped at each step (as a killed process would): the next start opens
-# the old file again or the migrated one, either way migrated with nothing lost.
-func test_faults():
-    var raw := SaveStore.new("").encode(V6.body(data, cfg, V6.copies(), V6.full_set(), V6.team3()))
-    for fault in ["tmp_partial", "tmp_written", "backup_copied"]:
-        var dir := fresh_dir("fault_" + fault)
-        write_raw(dir, raw)
-        var store := SaveStore.new(dir)
-        store.fault = fault
-        store.open_profile(data, func(): return "p")
-        var o := open(dir)
-        check(o.notice == "" and int(o.body.rev) == 10, "%s: opens without a damage notice (rev %d)" % [fault, int(o.body.rev)])
-        migrated_ok(o.body, fault)
-        check(FileAccess.get_file_as_string(dir.path_join("profile.schema6")) == raw, fault + ": the old file kept")
-        check(open(dir, false).body == o.body, fault + ": written as opened")
-
-# A child Godot keeps putting a schema 6 file in a fresh sub-folder and opening it (migration
-# and commit) and is SIGKILLed at a random moment, six times. Every folder must open as no
-# profile (killed before the old file was in place) or migrated with nothing lost, the old
-# file kept whole.
-func test_kill():
-    var dir := fresh_dir("kill")
-    var exe := OS.get_executable_path()
-    var proj := ProjectSettings.globalize_path("res://")
-    var raw := SaveStore.new("").encode(V6.body(data, cfg, V6.copies(), V6.full_set(), V6.team3()))
-    var rng := RandomNumberGenerator.new()
-    rng.seed = 60
-    var seen := {"none": 0, "old": 0, "migrated": 0}
-    for i in range(6):
-        var sub := dir.path_join("k%d" % i)
-        DirAccess.make_dir_recursive_absolute(sub)
-        var pid := OS.create_process(exe, ["--headless", "--path", proj, "--script", "res://tests/c60_writer.gd", "--",
-            ProjectSettings.globalize_path(sub), "15"])
-        check(pid > 0, "writer started")
-        var t0 := Time.get_ticks_msec()
-        while Time.get_ticks_msec() - t0 < 15000 and DirAccess.get_directories_at(sub).size() < 2:
-            OS.delay_msec(5)
-        OS.delay_msec(rng.randi_range(0, 30))
-        check(OS.kill(pid) == OK, "writer %d killed" % i)
-        OS.delay_msec(50)
-        for d in DirAccess.get_directories_at(sub):
-            var p := sub.path_join(d)
-            if FileAccess.file_exists(p.path_join("profile.tmp")):
-                kills_mid_commit += 1
-            var state := "none"
-            if FileAccess.file_exists(p.path_join("profile.sav")):
-                var head := FileAccess.get_file_as_string(p.path_join("profile.sav"))
-                state = "old" if head == raw else "migrated"
-            var o := open(p)
-            check(o.notice == "", "kill %d/%s: no damage notice (%s)" % [i, d, o.notice])
-            if state == "none":
-                check(int(o.body.rev) <= 1 and o.body.gear.stock.is_empty(), "kill %d/%s: nothing was there yet" % [i, d])
-            else:
-                migrated_ok(o.body, "kill %d/%s (%s)" % [i, d, state])
-                check(FileAccess.get_file_as_string(p.path_join("profile.schema6")) == raw, "kill %d/%s: the old file kept whole" % [i, d])
-            seen[state] += 1
-    check(seen.migrated >= 6, "every writer migrated at least once: %s" % [seen])
-    print("C60_KILL kills=6 folders=%s tmp_left_at_kill=%d" % [seen, kills_mid_commit])

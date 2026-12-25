@@ -15,6 +15,7 @@ const WaveContent = preload("res://tests/lib/wave_content.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
 const EnemyRows = preload("res://tests/lib/enemy_rows.gd")
+const NoSkills = preload("res://tests/lib/no_skills.gd")   # KES-C-101: skills off for mechanics checks
 const MAX_TICKS := 6000
 const NO_LEVELS := -1000000000   # banked XP that never reaches a level (effect scenarios)
 var failures := 0
@@ -224,6 +225,8 @@ func test_no_wave_choice():
 # (dummies) or small with refill (fodder for kill effects). hit: enemy hit damage.
 func scene(id: String, level: int, opts := {}) -> Dictionary:
     var s = BattleSim.new({}, "pine_01", {"seed": 4})
+    if not opts.get("skills", false):
+        NoSkills.legacy(s)     # KES-C-101: the upgrade's own effect on the old flat attack (no skills, no crits)
     s.field.initial = 0
     s.field.cap = 0
     s.barrels = []
@@ -260,6 +263,7 @@ func scene(id: String, level: int, opts := {}) -> Dictionary:
     var heal := 0
     var frozen_ticks := 0
     var normal := 0
+    var front := 0
     var crits := 0
     var before_hp: int = s.team_hp
     for t in range(int(opts.get("ticks", 600))):
@@ -275,6 +279,8 @@ func scene(id: String, level: int, opts := {}) -> Dictionary:
                 shield_gain += int(e.amount)
             if e.type == "damage" and e.tag == "normal":
                 normal += int(e.amount)
+                if is_equal_approx(float(e.coef), float(s.bcfg.guard_factor)):
+                    front += 1
                 if e.get("crit", false):
                     crits += 1
             if e.type == "kill" and opts.get("refill", false):
@@ -288,7 +294,7 @@ func scene(id: String, level: int, opts := {}) -> Dictionary:
         if s.outcome != "":
             break
     return {"sim": s, "count": count, "dealt": int(s.up.dealt.get(id, 0)), "shield": shield_gain, "heal": heal,
-        "frozen": frozen_ticks, "normal": normal, "crits": crits, "radius": float(s.cfg.radius),
+        "frozen": frozen_ticks, "normal": normal, "front": front, "crits": crits, "radius": float(s.cfg.radius),
         "anchor": float(s.cfg.anchor_speed), "max_hp": s.max_hp, "kills": s.kills, "hp_lost": before_hp - s.team_hp,
         "attacks": int(count.get("attack_start", 0)), "casts": int(count.get("skill", 0))}
 
@@ -307,7 +313,7 @@ func metric(id: String, lv: int) -> float:
         "leech": return scene(id, lv, {"hp": 30, "refill": true, "team_hp": 50}).heal
         "burn": return scene(id, lv, {"hp": 60, "refill": true}).dealt
         "thorns": return scene(id, lv, {"hit": 5, "ticks": 1800}).dealt   # KES-C-45: slower enemies, a longer window
-        "horn": return scene(id, lv, {"ticks": 3600}).casts
+        "horn": return scene(id, lv, {"ticks": 3600, "skills": true}).casts    # KES-C-101: every hero's skill cooldowns
         "pierce": return scene(id, lv, {"line": true}).dealt
     return scene(id, lv).dealt
 
@@ -329,7 +335,7 @@ func test_evolved_extras():
     # edge evolved: normal hits ignore a raised shield front.
     var g1 := scene("edge", maxl - 1, {"unit": "guard"})
     var g2 := scene("edge", maxl, {"unit": "guard"})
-    check(g2.normal > g1.normal * 1.6, "破军 ignores shield fronts (%d vs %d)" % [g2.normal, g1.normal])
+    check(g1.front > 0 and g2.front == 0 and g2.normal > g1.normal, "破军 ignores shield fronts (front-reduced hits %d -> %d; %d vs %d)" % [g1.front, g2.front, g2.normal, g1.normal])
     # vigor evolved heals to full.
     var v := scene("vigor", maxl, {"ticks": 1, "team_hp": 10})
     check(v.sim.team_hp >= v.max_hp - 1, "不灭 heals to full")
@@ -352,7 +358,7 @@ func test_freeze():
     s.up.xp = NO_LEVELS
     for h in s.heroes:
         h.cd = 1000000
-    s.lead_cd = 1000000
+    NoSkills.legacy(s)
     var m: Dictionary = s._make_enemy("goblin", s.heroes[0].p + Vector2(0, -30), -1)
     s.mobs.append(m)
     var warned := false

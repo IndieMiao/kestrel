@@ -18,7 +18,8 @@ extends RefCounted
 #   stats    wide (circle radius; evolved also hero speed), haste (normal attack
 #            interval), edge (normal damage; evolved ignores shield fronts), crit (every
 #            n-th normal hit), vigor (each hero's max HP +pct; evolved refills and raises the
-#            downed), swift (rally and hero speed), horn (lead skill cooldown)
+#            downed), swift (rally and hero speed), horn (KES-C-101: every hero's skill cooldowns;
+#            was the lead skill's)
 #   on hit   ricochet, pierce, blast (normal hits only; their extra hits are "proc" hits
 #            that never proc again), frost (every n-th normal hit freezes its target:
 #            no movement, no attacks, its telegraph is cancelled; evolved also takes more)
@@ -189,7 +190,7 @@ static func _refresh(s, id: String, _before: int):
     var sw := p(s, "swift")
     s.cfg.radius = float(s.up.base_radius) + float(w.get("add", 0))
     s.cfg.anchor_speed = float(s.up.base_anchor) * (1.0 + float(sw.get("anchor", 0)) / 100.0)
-    var spd := (float(w.get("speed", 0)) + float(sw.get("speed", 0))) / 100.0
+    var spd := speed_add(s)
     for h in s.heroes:
         h.stats.speed = float(h.get("base_speed", h.stats.speed)) * (1.0 + spd)
     if id == "vigor":
@@ -208,6 +209,11 @@ static func _refresh(s, id: String, _before: int):
 
 # ---- stat hooks read by BattleSim ----
 
+# Hero move speed the wide (evolved) and swift upgrades add (KES-C-101: BattleSim adds blessing's
+# move_pct on top each tick).
+static func speed_add(s) -> float:
+    return (float(p(s, "wide").get("speed", 0)) + float(p(s, "swift").get("speed", 0))) / 100.0
+
 static func interval_mult(s) -> float:
     return 1.0 - float(p(s, "haste").get("pct", 0)) / 100.0
 
@@ -217,7 +223,7 @@ static func normal_add(s) -> float:
 static func ignore_front(s) -> bool:
     return bool(p(s, "edge").get("ignore_front", false))
 
-static func lead_cd_mult(s) -> float:
+static func skill_cd_mult(s) -> float:
     return 1.0 - float(p(s, "horn").get("pct", 0)) / 100.0
 
 # Damage taken by a frozen enemy (frost evolved).

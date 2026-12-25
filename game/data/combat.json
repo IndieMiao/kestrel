@@ -6,11 +6,13 @@
    "spell_frost":[0,9999],"spell_fire":[0,9999],"spell_arcane":[0,9999],"spell_nature":[0,9999],"spell_heal":[0,9999],
    "armor":[-50,1000],"res_frost":[-50,1000],"res_fire":[-50,1000],"res_arcane":[-50,1000],"res_nature":[-50,1000],
    "res_shadow":[0,0],"res_holy":[0,0],"crit":[0,0.75],"crit_mult":[1.5,2.0],"atk_speed":[0.3,3.0],"cd_mult":[0.3,2.0],
-   "move_speed":[0,600],"dmg_bonus":[-0.9,2.0],"heal_bonus":[-0.9,2.0],"dmg_taken":[-0.9,2.0],"heal_taken":[0,3.0],"cc_resist":[0,0.9]},
+   "move_speed":[0,600],"dmg_bonus":[-0.9,2.0],"heal_bonus":[-0.9,2.0],"dmg_taken":[-0.9,2.0],"heal_taken":[0,3.0],"cc_resist":[0,0.9],
+   "move_pct":[-0.9,2.0],"heal_crit":[0,0.75],"heal_crit_mult":[0,0.5],"burn_pct":[0,3.0],"chill_pct":[0,0.5],"shield_pct":[0,3.0]},
   "defaults":{
    "all":{"hp":1,"mana_max":0,"mana_regen":0,"mana_on_hit":0,"atk":0,"spell":0,"spell_frost":0,"spell_fire":0,"spell_arcane":0,
     "spell_nature":0,"spell_heal":0,"armor":0,"res_frost":0,"res_fire":0,"res_arcane":0,"res_nature":0,"res_shadow":0,"res_holy":0,
-    "crit":0,"crit_mult":1.5,"atk_speed":1.0,"cd_mult":1.0,"move_speed":0,"dmg_bonus":0,"heal_bonus":0,"dmg_taken":0,"heal_taken":1.0,"cc_resist":0},
+    "crit":0,"crit_mult":1.5,"atk_speed":1.0,"cd_mult":1.0,"move_speed":0,"dmg_bonus":0,"heal_bonus":0,"dmg_taken":0,"heal_taken":1.0,"cc_resist":0,
+    "move_pct":0,"heal_crit":0,"heal_crit_mult":0,"burn_pct":0,"chill_pct":0,"shield_pct":0},
    "hero":{"mana_max":100,"crit":0.05},
    "mob":{},
    "boss":{"cc_resist":0.5}}

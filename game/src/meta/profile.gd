@@ -1,82 +1,55 @@
 extends RefCounted
-# K06a local profile body (docs/07 持久化): the persisted team, coins, XP, first clears and
-# best stage stars, plus the settlement ledger. Pure logic on plain Dictionaries, no file
-# access (SaveStore does the writing). Every change returns a modified deep copy, so a
-# failed save leaves the caller's state as it was.
+# K06a local profile body (docs/07 持久化): the persisted team, coins, first clears and best
+# stage stars, the heroes and the settlement ledger. Pure logic on plain Dictionaries, no file
+# access (SaveStore does the writing). Every change returns a modified deep copy, so a failed
+# save leaves the caller's state as it was.
 #
-# Schema 10 (current, KES-C-71 bestiary; schema 9 KES-C-80 features opened stage by stage;
-# schema 8 KES-C-77 talent tree plan A):
+# Schema 11 (current, KES-C-101 0.4.0: three classes, each hero's own level and skill tree):
 #   {schema, rev, content, profile_id,
-#    team: {lead, aids:[a, b]}, team_slots (open slots, 1..3: lead, left aid, right aid),
-#    level, xp (unspent), wallet: {coins, scrap, ...},
-#    heroes: {owned: {id: {stars}}, loans: {id: kind}},
+#    team: {lead, aids:[a, b]}, team_slots (open slots, 1..3: first, left, right),
+#    wallet: {coins, scrap, ...},
+#    heroes: {owned: {id: {stars, shards?, level, xp, nodes {tree node: points}, slots [skill or
+#             null] x 3}}, loans: {id: kind}} (src/meta/heroes.gd; a missing level, xp, nodes or
+#             slots reads as a new hero's: level 1, the class starter skill learned and slotted),
 #    gear: {stock: {id: [copies per quality, white..gold]} (every copy, worn or not),
 #           worn: {hero: {slot: {id, q}}} (empty slots left out; at most count(id, q) copies
 #           of one template and quality are worn in all)},
-#    talents: {node id: rank 1..3} (lit tree nodes), talent_refund (points given back by migration),
-#    talent_free_reset (tree resets left that take no coins), talent_notice (optional: points the
-#    old tree held, shown once when the new tree first opens, then removed),
 #    stages: {stage_id: {stars: {clear, hp, time}, first: bool}},
 #    settled: [run_id],
-#    ledger: [{run, stage, outcome, coins, xp, first, first_key, drops: [{gear, new, scrap}], scrap}],
-#    ops: [{req, op, coins, scrap, xp, ...}] (spending receipts, Progression),
+#    ledger: [{run, stage, outcome, coins, xp, first, first_key, drops: [{gear, new, scrap}], scrap,
+#              tickets, slots, slot_hero, gift, rated, unlocks, met_new, heroes_xp}],
+#    ops: [{req, op, coins, scrap, xp, ...}] (spending receipts, Progression and Heroes),
 #    tavern: {pity, universal, orders, placed} (optional, K07b: added by the first pull,
 #            src/meta/tavern.gd; checked by Tavern.check when present),
 #    intros: [feature id] (first-time intros still to show, oldest first),
 #    bestiary: {unit: 1} (KES-C-71: enemies met, src/meta/bestiary.gd)}
+# KES-C-101 (design KES-C-94 section 8, C-94#37): a body of any older schema is not converted.
+# migrate() answers "old" and SaveStore renames the old files beside the save (kept on the
+# device, never read again) and starts a new profile: Bruno at level 1 with 旋风斩, only 1-1
+# open, the start coins and tickets. The team level, the shared XP, the KES-C-77 tree (talents,
+# talent_refund, talent_free_reset, talent_notice) and the trial loans are gone.
 # KES-C-80: which features are open is not stored; src/meta/unlocks.gd reads it from the won
-# stages (data/unlocks.json), so a migrated profile has every feature of the stages it won.
-# settle() queues the intros of the features a first clear opens; the flow removes one once it
-# was shown. Before 关卡星章 opens (data/unlocks.json "stars") a run only books the clear
-# star (the stage's clear record, which opens the next stage): no 用时 / 无人倒下 stars and no
-# star tickets. Migrating 8 -> 9 adds intros [] and changes nothing else: an old profile never
-# replays the intros of what it already used.
-# KES-C-71: schema 9 had no bestiary. Migrating to 10 fills it with the units of every stage
-# the save has already won (first clear booked or the clear star held: field order, field boss
-# and what its kit summons); settle() adds the units each booked run met. Nothing else changes.
-# KES-C-77: schema 7 had the KES-C-34 tree (three branches of six nodes, talents {id: 1}).
-# Migrating to 8 moves that table to talents_v7 untouched and lights nothing, so every point
-# the old tree held is free again (talent_refund stays as it is); talent_free_reset gets
-# talent_tree.free_resets and talent_notice the points the old tree held (V7_COSTS; unknown
-# IDs and bad ranks count nothing). Coins once paid for resets stay spent.
-# KES-C-60: schema 6 had one set of three slots for the whole team, gear.equipped {slot: id}
-# (each slot used the best copy of its template). Migrating to 7 puts that set on the team's
-# lead (the best copy of each template), then gives each aid, in order, the best copy still
-# free of each of those templates; the rest stays in the stock, nothing is lost or added.
-# The old slots stay in gear.equipped_v6.
-# KES-C-47: a new profile fields team.json start.team (the lead alone) with team_slots from
-# team.json slot_unlock; settle() opens the next slot on the first clear of its stage and
-# never closes one. Schema 5 (C-33) had no team_slots: migrating to 6 opens the slots of
-# the stages the save has already won and fits the team into them (aids that no longer
-# fit leave the team; heroes, gear, talents and tickets stay).
+# stages (data/unlocks.json). settle() queues the intros of the features a first clear opens;
+# the flow removes one once it was shown. Before 关卡星章 opens (data/unlocks.json "stars") a run
+# only books the clear star (the stage's clear record, which opens the next stage): no 用时 /
+# 无人倒下 stars and no star tickets.
+# KES-C-47: a new profile fields team.json start.team (the first hero alone) with team_slots from
+# team.json slot_unlock; settle() opens the next slot on the first clear of its stage and never
+# closes one. KES-C-101: team.json gifts gives a hero on a stage's first clear (佩妮 1-2, 尼克 1-4)
+# before the opened slot is filled, so the new slot takes the new hero.
 # K07b: wallet.<ticket> (progression.json recruit_tickets.ticket, "blue") holds the
 # recruitment tickets settle() books; ledger entries carry them as "tickets".
-# Schema 4 (KES-C-34 talent tree) kept gear.owned [id], one copy per template; migrating
-# to 5 (C-33) makes each one white copy in gear.stock.
-# Schema 3 (K06b) had nine flat talents of three ranks each, bought with coins: talents
-# {id: rank}. Migrating to 4 darkens them all and gives every rank back as
-# migrate_points_per_rank talent points (talent_refund); the old table stays in talents_v3.
-# Schema 2 (K06a) had no level, scrap, equipped slots, talents or ops; XP was a running
-# total, now it is the unspent balance (level 1, nothing spent yet).
-# Schema 1 is the docs/07 target example (flat team.level / team.xp, heroes as owned map,
-# stars_by_stage, flags "first:<stage>"), stored as plain JSON. migrate() lifts it step by
-# step; fields schema 2 does not use are carried over untouched, nothing is topped up.
 const TeamRules = preload("res://src/meta/team_rules.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const Tavern = preload("res://src/meta/tavern.gd")
 const Bestiary = preload("res://src/meta/bestiary.gd")
 const Unlocks = preload("res://src/meta/unlocks.gd")
-const SCHEMA := 10
-# KES-C-77: points each node of the schema 7 (KES-C-34) tree cost, for the migration notice.
-const V7_COSTS := {"strike": 1, "cast": 1, "sunder": 1, "haste": 2, "focus": 2, "overkill": 3,
-    "vigor": 1, "rescue": 1, "bulwark": 1, "tough": 2, "hardy": 2, "thorns": 3,
-    "march": 1, "scout": 1, "purse": 1, "forge": 2, "swift": 2, "skirmish": 3}
-const MAX_TALENT_RANK := 3   # progression.json talent_tree node ranks (verify.py)
-# The K06b talents a schema 1 or 2 body may carry into schema 3, and their rank cap then.
-const V3_TALENTS := ["strike", "cast", "sunder", "vigor", "march", "rescue", "purse", "forge", "scout"]
-const V3_MAX_RANK := 3
+const Heroes = preload("res://src/meta/heroes.gd")
+const SCHEMA := 11
 const STAR_KEYS := ["clear", "hp", "time"]
 const MAX_QUALITIES := 5      # gear.stock rows: white .. gold (progression.json qualities, verify.py)
+const MAX_LEVEL := 30         # progression.json hero_levels.max (verify.py)
+const MAX_NODE := 5           # talent_trees.json node max (verify.py)
 
 static func empty_stars() -> Dictionary:
     return {"clear": false, "hp": false, "time": false}
@@ -84,300 +57,34 @@ static func empty_stars() -> Dictionary:
 static func fresh(data: Dictionary, cfg: Dictionary, profile_id: String) -> Dictionary:
     var start: Dictionary = data.team.start
     var n := TeamRules.open_count(data, func(_s): return false)
+    var owned := {}
+    for id in start.get("owned", {}):
+        # KES-C-101: a new hero's entry (level 1, the starter skill), the start stars kept.
+        owned[str(id)] = Heroes.fresh_entry(data, str(id), int(start.owned[id].get("stars", 1)))
     return normalize({
         "schema": SCHEMA, "rev": 0, "content": str(cfg.content), "profile_id": profile_id,
         "team": TeamRules.fit(start.get("team", data.follow.team), n), "team_slots": n,
-        "level": 1, "xp": 0, "wallet": {"coins": 0, "scrap": 0},
-        "heroes": {"owned": start.get("owned", {}).duplicate(true), "loans": start.get("loans", {}).duplicate(true)},
-        "gear": {"stock": {}, "worn": {}}, "talents": {}, "talent_refund": 0, "talent_free_reset": 0,
+        "wallet": {"coins": 0, "scrap": 0},
+        "heroes": {"owned": owned, "loans": start.get("loans", {}).duplicate(true)},
+        "gear": {"stock": {}, "worn": {}},
         "stages": {}, "settled": [], "ledger": [], "ops": [], "intros": [], "bestiary": {},
     })
 
 # ---- migration ----
 
-# Returns {ok, body, from, code}: code "" on success, "newer" for a schema this build does
-# not know (the file must stay untouched), "bad" when there is no usable schema number.
-static func migrate(body: Dictionary, data: Dictionary, profile_id: String) -> Dictionary:
+# Returns {ok, body, from, code}: code "" for a current body, "old" for an older schema (KES-C-101:
+# not converted, SaveStore keeps the file aside and starts anew), "newer" for a schema this build
+# does not know (the file must stay untouched), "bad" when there is no usable schema number.
+static func migrate(body: Dictionary, _data: Dictionary, _profile_id: String) -> Dictionary:
     var v = body.get("schema")
     if not (v is float or v is int) or int(v) < 1 or float(v) != floorf(float(v)):
         return {"ok": false, "code": "bad", "from": -1, "body": {}}
     var from := int(v)
     if from > SCHEMA:
         return {"ok": false, "code": "newer", "from": from, "body": {}}
-    var b: Dictionary = body.duplicate(true)
-    var at := from
-    while at < SCHEMA:
-        match at:
-            1:
-                b = _v1_to_v2(b, data, profile_id)
-            2:
-                b = _v2_to_v3(b, data)
-            3:
-                b = _v3_to_v4(b, data)
-            4:
-                b = _v4_to_v5(b, data)
-            5:
-                b = _v5_to_v6(b, data)
-            6:
-                b = _v6_to_v7(b, data)
-            7:
-                b = _v7_to_v8(b, data)
-            8:
-                b = _v8_to_v9(b)
-            9:
-                b = _v9_to_v10(b, data)
-        at += 1
-    b.schema = SCHEMA
-    return {"ok": true, "code": "", "from": from, "body": b}
-
-const V1_REPLACED := ["schema", "team", "heroes", "stars_by_stage", "flags", "ledger"]
-
-static func _v1_to_v2(b: Dictionary, data: Dictionary, profile_id: String) -> Dictionary:
-    var out := {}
-    for k in b:
-        if not V1_REPLACED.has(k):
-            out[k] = b[k]          # wallet, gear, talents, pity, active_run... carried as is
-    var t = b.get("team", {})
-    t = t if t is Dictionary else {}
-    out.team = TeamRules.from_slots(TeamRules.slots(t))
-    out.xp = t.get("xp", 0)
-    if t.has("level"):
-        out.level = t.level        # kept in range by _v2_to_v3
-    if not out.has("profile_id"):
-        out.profile_id = profile_id
-    if not out.has("rev"):
-        out.rev = 0
-    var owned = b.get("heroes", {})
-    owned = owned.duplicate(true) if owned is Dictionary else {}
-    # Loans are teaching / trial flags, not balances: the start loans apply to heroes the
-    # old save does not own, as on a fresh profile.
-    var loans := {}
-    var start_loans: Dictionary = data.team.start.get("loans", {})
-    for id in start_loans:
-        if not owned.has(id):
-            loans[id] = start_loans[id]
-    out.heroes = {"owned": owned, "loans": loans}
-    var gear = out.get("gear", {})
-    gear = gear if gear is Dictionary else {}
-    if not gear.has("owned"):
-        gear.owned = []
-    out.gear = gear
-    var stages := {}
-    var sbs = b.get("stars_by_stage", {})
-    if sbs is Dictionary:
-        for id in sbs:
-            stages[id] = {"stars": _v1_stars(sbs[id]), "first": false}
-    var flags = b.get("flags", {})
-    var rest := {}
-    if flags is Dictionary:
-        for k in flags:
-            if str(k).begins_with("first:") and bool(flags[k]):
-                var id := str(k).substr(6)
-                if not stages.has(id):
-                    stages[id] = {"stars": empty_stars(), "first": false}
-                stages[id].first = true
-            else:
-                rest[k] = flags[k]
-    if not rest.is_empty():
-        out.flags = rest
-    out.stages = stages
-    out.settled = []
-    out.ledger = []
-    var old_ledger = b.get("ledger", [])
-    if old_ledger is Array and not old_ledger.is_empty():
-        out.ledger_v1 = old_ledger
-    return out
-
-# Schema 2 -> 3: level 1 (or a level schema 1 carried, kept in range), the XP total stays
-# as the unspent balance, no scrap, nothing equipped, no talents, no spending receipts.
-# A talents field carried over from schema 1 is kept only if every entry is a known
-# talent with a valid rank; otherwise it moves to talents_v1 untouched. Nothing is topped up.
-static func _v2_to_v3(b: Dictionary, data: Dictionary) -> Dictionary:
-    var out: Dictionary = b.duplicate(true)
-    var lv = b.get("level", 1)
-    var max_level := int(data.progression.max_level)
-    out.level = clampi(int(lv), 1, max_level) if (lv is int or lv is float) else 1
-    var w = out.get("wallet", {})
-    w = w if w is Dictionary else {}
-    if not w.has("scrap"):
-        w.scrap = 0
-    out.wallet = w
-    var g = out.get("gear", {})
-    g = g if g is Dictionary else {}
-    if not (g.get("owned") is Array):
-        g.owned = []
-    g.equipped = Progression.empty_slots(data)
-    out.gear = g
-    var t = b.get("talents", null)
-    var keep := t is Dictionary
-    if keep:
-        for id in t:
-            var r = t[id]
-            if not V3_TALENTS.has(id) or not _count(r) or int(r) > V3_MAX_RANK:
-                keep = false
-    if t != null and not keep:
-        out.talents_v1 = t
-    out.talents = t if keep else {}
-    out.ops = []
-    return out
-
-# Schema 3 -> 4 (talent tree): every old rank of a known K06b talent comes back as
-# migrate_points_per_rank points in talent_refund and no node is lit; the coins once paid
-# stay spent. The old table is kept in talents_v3; entries that are not a K06b talent
-# with a whole rank in range give nothing. Receipts, wallet and the rest stay as they were.
-static func _v3_to_v4(b: Dictionary, data: Dictionary) -> Dictionary:
-    var out: Dictionary = b.duplicate(true)
-    var t = b.get("talents", {})
-    var refund := 0
-    if t is Dictionary:
-        for id in t:
-            var r = t[id]
-            if V3_TALENTS.has(id) and _count(r) and int(r) <= V3_MAX_RANK:
-                refund += int(r) * int(data.progression.talent_tree.migrate_points_per_rank)
-        if not t.is_empty():
-            out.talents_v3 = t
-    elif t != null:
-        out.talents_v3 = t
-    out.talents = {}
-    out.talent_refund = refund
-    return out
-
-# Schema 4 -> 5 (C-33): every template in gear.owned becomes one white copy in gear.stock
-# (unknown IDs too, so a content rollback loses nothing); a slot stays equipped when its
-# template is in stock. Scrap, coins, XP, talents, receipts are untouched; nothing is topped up.
-static func _v4_to_v5(b: Dictionary, data: Dictionary) -> Dictionary:
-    var out: Dictionary = b.duplicate(true)
-    var g = out.get("gear", {})
-    g = g if g is Dictionary else {}
-    var stock := {}
-    var owned = g.get("owned", [])
-    if owned is Array:
-        for id in owned:
-            if id is String and not stock.has(id):
-                var row: Array = []
-                row.resize(Progression.quality_count(data))
-                row.fill(0)
-                row[0] = 1
-                stock[id] = row
-    var eq = g.get("equipped", {})
-    eq = eq if eq is Dictionary else Progression.empty_slots(data)
-    for slot in eq:
-        if not (eq[slot] is String) or not stock.has(eq[slot]):
-            eq[slot] = ""
-    g.erase("owned")
-    g.stock = stock
-    g.equipped = eq
-    out.gear = g
-    return out
-
-# Schema 5 -> 6 (KES-C-47): team_slots from the stages already won (first clear booked or
-# the clear star held), and the team fitted into them. Nothing else changes.
-static func _v5_to_v6(b: Dictionary, data: Dictionary) -> Dictionary:
-    var out: Dictionary = b.duplicate(true)
-    var st = out.get("stages", {})
-    st = st if st is Dictionary else {}
-    var won := func(id): return st.get(id) is Dictionary and (bool(st[id].get("first", false)) \
-        or (st[id].get("stars") is Dictionary and bool(st[id].stars.get("clear", false))))
-    out.team_slots = TeamRules.open_count(data, won)
-    var t = out.get("team", {})
-    out.team = TeamRules.fit(t if t is Dictionary else {}, int(out.team_slots))
-    return out
-
-# Schema 6 -> 7 (KES-C-60): the team's set of three goes to the lead, spare copies of the same
-# templates to the aids (see the header). Unknown templates, slots that do not match their
-# template and templates not in stock are left off; the stock is untouched.
-static func _v6_to_v7(b: Dictionary, data: Dictionary) -> Dictionary:
-    var out: Dictionary = b.duplicate(true)
-    var g = out.get("gear", {})
-    g = g if g is Dictionary else {}
-    if not (g.get("stock") is Dictionary):
-        g.stock = {}
-    var eq = g.get("equipped", {})
-    g.erase("equipped")
-    if eq != null and not (eq is Dictionary and eq.values().all(func(x): return x == "")):
-        g.equipped_v6 = eq
-    g.worn = {}
-    out.gear = g
-    if not (eq is Dictionary):
-        return out
-    var table := Progression.gear_table(data)
-    var heroes := Progression.team_ids(out)
-    for hero in heroes:
-        if not Progression.hero_known(hero, data):
-            continue
-        var slots := {}
-        for slot in data.progression.slots:
-            var id = eq.get(slot, "")
-            if not (id is String) or not table.has(id) or table[id].slot != slot:
-                continue
-            for q in range(Progression.max_quality(data), -1, -1):
-                if Progression.free_count(out, id, q) > 0:
-                    slots[slot] = {"id": id, "q": q}
-                    break
-            if slots.has(slot):
-                g.worn[hero] = slots
-    return out
-
-# Schema 7 -> 8 (KES-C-77): the old tree goes dark (see the header). Nothing else changes.
-static func _v7_to_v8(b: Dictionary, data: Dictionary) -> Dictionary:
-    var out: Dictionary = b.duplicate(true)
-    var t = b.get("talents", {})
-    var held := 0
-    if t is Dictionary:
-        for id in t:
-            if V7_COSTS.has(id) and _count(t[id]) and int(t[id]) == 1:
-                held += int(V7_COSTS[id])
-        if not t.is_empty():
-            out.talents_v7 = t
-    elif t != null:
-        out.talents_v7 = t
-    out.talents = {}
-    out.talent_free_reset = int(data.progression.talent_tree.get("free_resets", 0))
-    out.talent_notice = held
-    return out
-
-# Schema 8 -> 9 (KES-C-80): no intros queued; the features of the won stages are open as they
-# were (Unlocks reads them from the stages). Nothing else changes.
-static func _v8_to_v9(b: Dictionary) -> Dictionary:
-    var out: Dictionary = b.duplicate(true)
-    out.intros = []
-    return out
-
-# Schema 9 -> 10 (KES-C-71): the bestiary from the stages already won (see the header). A
-# bestiary table the body somehow carries already is kept and topped up, never shrunk.
-static func _v9_to_v10(b: Dictionary, data: Dictionary) -> Dictionary:
-    var out: Dictionary = b.duplicate(true)
-    var st = out.get("stages", {})
-    st = st if st is Dictionary else {}
-    var won := func(id): return st.get(id) is Dictionary and (bool(st[id].get("first", false)) \
-        or (st[id].get("stars") is Dictionary and bool(st[id].stars.get("clear", false))))
-    var have = out.get("bestiary", {})
-    var book: Dictionary = {}
-    if have is Dictionary:
-        for u in have:
-            book[str(u)] = 1
-    elif have != null:
-        out.bestiary_v9 = have
-    if data.has("battle"):
-        book.merge(Bestiary.from_stages(data, won), true)
-    out.bestiary = book
-    return out
-
-# Schema 1 stored a stage's best either as {clear, hp, time} or as a star count. A count
-# only proves the clear (1+) or all three (3); two stars cannot say which, so only the
-# clear is kept rather than guessing an item.
-static func _v1_stars(v) -> Dictionary:
-    var s := empty_stars()
-    if v is Dictionary:
-        for k in STAR_KEYS:
-            s[k] = bool(v.get(k, false))
-    elif v is float or v is int:
-        var n := int(v)
-        s.clear = n >= 1
-        if n >= 3:
-            s.hp = true
-            s.time = true
-    return s
+    if from < SCHEMA:
+        return {"ok": false, "code": "old", "from": from, "body": {}}
+    return {"ok": true, "code": "", "from": from, "body": body.duplicate(true)}
 
 # ---- checks ----
 
@@ -412,10 +119,6 @@ static func check(b: Dictionary) -> String:
         return "rev"
     if not (b.get("profile_id") is String) or str(b.profile_id) == "":
         return "profile_id"
-    if not _count(b.get("xp")):
-        return "xp"
-    if not _count(b.get("level")) or int(b.level) < 1:
-        return "level"
     var w = b.get("wallet")
     if not (w is Dictionary) or not w.has("coins") or not w.has("scrap"):
         return "wallet"
@@ -425,6 +128,10 @@ static func check(b: Dictionary) -> String:
     var h = b.get("heroes")
     if not (h is Dictionary) or not (h.get("owned") is Dictionary) or not (h.get("loans") is Dictionary):
         return "heroes"
+    for id in h.owned:
+        var bad_h := _hero_bad(h.owned[id])
+        if bad_h != "":
+            return "heroes.owned.%s%s" % [id, bad_h]
     var g = b.get("gear")
     if not (g is Dictionary) or not (g.get("stock") is Dictionary):
         return "gear"
@@ -446,18 +153,6 @@ static func check(b: Dictionary) -> String:
             if not (x is Dictionary) or not (x.get("id") is String) or not _count(x.get("q")) or int(x.q) >= MAX_QUALITIES \
                     or Progression.worn_count(b, x.id, int(x.q)) > Progression.count(b, x.id, int(x.q)):
                 return "gear.worn.%s.%s" % [who, s]
-    var tl = b.get("talents")
-    if not (tl is Dictionary):
-        return "talents"
-    for id in tl:
-        if not _count(tl[id]) or int(tl[id]) > MAX_TALENT_RANK:
-            return "talents." + str(id)
-    if not _count(b.get("talent_refund")):
-        return "talent_refund"
-    if not _count(b.get("talent_free_reset")):
-        return "talent_free_reset"
-    if b.has("talent_notice") and not _count(b.talent_notice):
-        return "talent_notice"
     var it = b.get("intros")
     if not (it is Array) or not it.all(func(x): return x is String):
         return "intros"
@@ -495,6 +190,29 @@ static func check(b: Dictionary) -> String:
             return "bestiary." + str(u)
     if b.has("tavern"):
         return Tavern.check(b)
+    return ""
+
+# One owned hero's fields ("" when fine): stars, and when present level 1..30, xp, nodes {id:
+# 0..5} and slots (at most 3 skill IDs or null). Whether the tree rules hold is Heroes' business
+# (a content update may move nodes; the battle only counts what the tree knows).
+static func _hero_bad(e) -> String:
+    if not (e is Dictionary):
+        return ""
+    if not _count(e.get("stars")):
+        return ".stars"
+    if e.has("level") and (not _count(e.level) or int(e.level) < 1 or int(e.level) > MAX_LEVEL):
+        return ".level"
+    if e.has("xp") and not _count(e.xp):
+        return ".xp"
+    if e.has("nodes"):
+        if not (e.nodes is Dictionary):
+            return ".nodes"
+        for k in e.nodes:
+            if not _count(e.nodes[k]) or int(e.nodes[k]) > MAX_NODE:
+                return ".nodes." + str(k)
+    if e.has("slots"):
+        if not (e.slots is Array) or e.slots.size() > 3 or not e.slots.all(func(x): return x == null or x is String):
+            return ".slots"
     return ""
 
 # roster: a RosterState built from the body's heroes.
@@ -536,6 +254,10 @@ static func receipt(b: Dictionary, run_id: String) -> Dictionary:
 # KES-C-80 (also only with data): before 关卡星章 opens only the clear star is booked and no star
 # tickets (receipt "rated" false); the receipt's "unlocks" lists the features this settlement
 # opened (data/unlocks.json order) and their intros join the body's queue.
+# KES-C-101 (also only with data): run.xp (BattleSim: the stage XP each fielded hero earns) is
+# booked on each owned fielded hero (receipt "heroes_xp" {hero: {xp, catch_up, from, to}}); a
+# stage's first victory with a team.json gift gives that hero (receipt "gift") before the slot
+# it opens is filled. Coins are the only thing the ledger's xp no longer adds to (no team XP).
 # Returns {body, receipt, duplicate}. A run_id already booked returns the stored receipt
 # and the body unchanged.
 static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: String, cfg: Dictionary,
@@ -571,14 +293,21 @@ static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: Strin
         st.stars[k] = bool(st.stars[k]) or bool(got.get(k, false))
     n.stages[stage] = st
     var coins := int(run.gold)
-    var xp := int(run.xp) if win else 0
+    var xp := int(run.get("xp", 0))
     n.wallet.coins = int(n.wallet.coins) + coins
-    n.xp = int(n.xp) + xp
     var loot := {"drops": [], "scrap": 0}
     var tickets := 0
     var slots := 0
     var slot_hero := ""
+    var gift := ""
+    var heroes_xp := {}
     if not data.is_empty():
+        # KES-C-101: every fielded hero the profile owns gets the run's XP (the catch-up doubles it
+        # for one under the highest hero level) and levels up on its own.
+        heroes_xp = Heroes.book_xp(n, TeamRules.slots(run.get("team", n.team)), xp, data)
+        var g := str(data.team.get("gifts", {}).get(stage, ""))
+        if first_win and g != "" and Heroes.grant(n, g, data):
+            gift = g
         var open := slot_count(n, data)
         if open > int(n.get("team_slots", 1)):
             n.team_slots = open
@@ -599,7 +328,7 @@ static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: Strin
         n.intros = queue
     var e := {"run": run_id, "stage": stage, "outcome": str(run.outcome), "coins": coins, "xp": xp,
         "first": first, "first_key": first_key, "drops": loot.drops, "scrap": int(loot.scrap), "tickets": tickets,
-        "slots": slots, "slot_hero": slot_hero, "rated": rated, "unlocks": unlocked}
+        "slots": slots, "slot_hero": slot_hero, "gift": gift, "rated": rated, "unlocks": unlocked, "heroes_xp": heroes_xp}
     # KES-C-71: enemies this run met join the bestiary ("met_new": the ones met for the first time).
     e["met_new"] = Bestiary.record(n, run.get("met", []))
     n.ledger.append(e)

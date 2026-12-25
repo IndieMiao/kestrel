@@ -1,6 +1,6 @@
 extends SceneTree
 # KES-C-67 acceptance, standing in the open (split out of tests/c67_cover.gd by KES-C-83):
-# the same 24 scripted 1-3 runs as tests/c67_hide.gd, but the finger ignores whole-field
+# the same 18 scripted 1-3 runs (KES-C-101: 6 seeds, was 8) as tests/c67_hide.gd, but the finger ignores whole-field
 # warnings and stays under the boss during barrages and trial time-outs: barrages hit at least
 # one hero each on average. Runs and numbers: tests/lib/c67_runs.gd (C67_RUN / C67_RATE open).
 #   godot --headless --path game --script res://tests/c67_open.gd

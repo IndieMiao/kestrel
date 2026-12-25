@@ -1,0 +1,2137 @@
+{
+ "schema": 1,
+ "note": "KES-C-101 技能天赋树（设计稿 KES-C-94 v2.1 第 3、4、5、7.1 节，所有者在 Q-147 选方案甲·大树）。每职业一棵树：主干 4 个枢纽，hub n 的节点要前面各枢纽的节点合计已投点数 >= hubs[n-1].need（起手技能第 1 级免费、不计）。kind：skill 技能（1～5 级，学会才能装进技能格）、enhance 强化（要技能 >=1）、variant 变体（要强化，同 group 二选一）、passive 被动（根被动 1～3 级；子被动要根被动 >=1）、key 关键被动（同 group 二选一）、legend 传奇（同 group 多选一；带 hero 的是该英雄专属，needs_skill 没装那个技能时不生效）。req [[节点, 最少点数]] 全部满足才能投点。fx：stat 每点加属性；ability 改技能行（add 每点加、set 直接改、mult 每点乘 1+x、scale 每点按比例加）；rule 交给战斗代码的规则。pos 是大树坐标（720 宽画布，y 向下，第 1 枢纽在最下面）。",
+ "canvas": [
+  720,
+  2160
+ ],
+ "trunk_x": 360,
+ "hubs": [
+  {
+   "id": 1,
+   "need": 0,
+   "pos": [
+    360,
+    2040
+   ]
+  },
+  {
+   "id": 2,
+   "need": 5,
+   "pos": [
+    360,
+    1500
+   ]
+  },
+  {
+   "id": 3,
+   "need": 10,
+   "pos": [
+    360,
+    960
+   ]
+  },
+  {
+   "id": 4,
+   "need": 15,
+   "pos": [
+    360,
+    600
+   ]
+  }
+ ],
+ "reset_free": true,
+ "trees": {
+  "warrior": {
+   "name": "战士",
+   "nodes": [
+    {
+     "id": "w_whirlwind",
+     "hub": 1,
+     "kind": "skill",
+     "name": "旋风斩",
+     "skill": "whirlwind",
+     "max": 5,
+     "req": [],
+     "pos": [
+      185,
+      2000
+     ],
+     "fx": []
+    },
+    {
+     "id": "w_whirlwind_up",
+     "hub": 1,
+     "kind": "enhance",
+     "name": "旋风斩·强化",
+     "max": 1,
+     "req": [
+      [
+       "w_whirlwind",
+       1
+      ]
+     ],
+     "desc": "冷却 -1 秒",
+     "fx": [
+      {
+       "ability": "whirlwind",
+       "add": {
+        "cooldown": -1
+       }
+      }
+     ],
+     "pos": [
+      95,
+      1890
+     ]
+    },
+    {
+     "id": "w_whirlwind_blood",
+     "hub": 1,
+     "kind": "variant",
+     "name": "血旋",
+     "max": 1,
+     "req": [
+      [
+       "w_whirlwind_up",
+       1
+      ]
+     ],
+     "group": "w_whirlwind_var",
+     "desc": "每命中 1 个敌人，回复自己 1% 最大生命",
+     "fx": [
+      {
+       "rule": "whirl_heal",
+       "pct": 0.01
+      }
+     ],
+     "pos": [
+      45,
+      1775
+     ]
+    },
+    {
+     "id": "w_whirlwind_storm",
+     "hub": 1,
+     "kind": "variant",
+     "name": "风暴",
+     "max": 1,
+     "req": [
+      [
+       "w_whirlwind_up",
+       1
+      ]
+     ],
+     "group": "w_whirlwind_var",
+     "desc": "改为持续 2 秒、每 0.5 秒转一圈，跟着集结圈走；基础值分 4 段，合计 ×1.3",
+     "fx": [
+      {
+       "ability": "whirlwind",
+       "set": {
+        "channel": 2.0
+       },
+       "mult": {
+        "base": 0.3
+       }
+      }
+     ],
+     "pos": [
+      145,
+      1775
+     ]
+    },
+    {
+     "id": "w_charge",
+     "hub": 1,
+     "kind": "skill",
+     "name": "冲锋",
+     "skill": "charge",
+     "max": 5,
+     "req": [],
+     "pos": [
+      535,
+      2000
+     ],
+     "fx": []
+    },
+    {
+     "id": "w_charge_up",
+     "hub": 1,
+     "kind": "enhance",
+     "name": "冲锋·强化",
+     "max": 1,
+     "req": [
+      [
+       "w_charge",
+       1
+      ]
+     ],
+     "desc": "眩晕 +0.5 秒",
+     "fx": [
+      {
+       "ability": "charge",
+       "add": {
+        "stun_sec": 0.5
+       }
+      }
+     ],
+     "pos": [
+      625,
+      1890
+     ]
+    },
+    {
+     "id": "w_charge_shock",
+     "hub": 1,
+     "kind": "variant",
+     "name": "震荡",
+     "max": 1,
+     "req": [
+      [
+       "w_charge_up",
+       1
+      ]
+     ],
+     "group": "w_charge_var",
+     "desc": "落点半径 70 内的敌人都被眩晕",
+     "fx": [
+      {
+       "rule": "charge_shock",
+       "radius": 70
+      }
+     ],
+     "pos": [
+      575,
+      1775
+     ]
+    },
+    {
+     "id": "w_charge_sprint",
+     "hub": 1,
+     "kind": "variant",
+     "name": "疾驰",
+     "max": 1,
+     "req": [
+      [
+       "w_charge_up",
+       1
+      ]
+     ],
+     "group": "w_charge_var",
+     "desc": "冲锋后 3 秒内攻速 +40%",
+     "fx": [
+      {
+       "rule": "charge_sprint",
+       "buff": "sprint"
+      }
+     ],
+     "pos": [
+      675,
+      1775
+     ]
+    },
+    {
+     "id": "w_vigor",
+     "hub": 1,
+     "kind": "passive",
+     "name": "强健",
+     "max": 3,
+     "req": [],
+     "desc": "生命 +5%/级",
+     "fx": [
+      {
+       "stat": "hp_pct",
+       "add": 0.05
+      }
+     ],
+     "pos": [
+      455,
+      1680
+     ]
+    },
+    {
+     "id": "w_bloodlust",
+     "hub": 1,
+     "kind": "passive",
+     "name": "血性",
+     "max": 3,
+     "req": [
+      [
+       "w_vigor",
+       1
+      ]
+     ],
+     "desc": "生命低于 50% 时增伤 +4%/级",
+     "fx": [
+      {
+       "rule": "bloodlust",
+       "below": 0.5,
+       "add": 0.04
+      }
+     ],
+     "pos": [
+      345,
+      1600
+     ]
+    },
+    {
+     "id": "w_ironbone",
+     "hub": 1,
+     "kind": "passive",
+     "name": "铁骨",
+     "max": 3,
+     "req": [
+      [
+       "w_vigor",
+       1
+      ]
+     ],
+     "desc": "受到的眩晕、定身、减速时间 -10%/级",
+     "fx": [
+      {
+       "stat": "cc_resist",
+       "add": 0.1
+      }
+     ],
+     "pos": [
+      565,
+      1600
+     ]
+    },
+    {
+     "id": "w_war_cry",
+     "hub": 2,
+     "kind": "skill",
+     "name": "战吼",
+     "skill": "war_cry",
+     "max": 5,
+     "req": [],
+     "pos": [
+      185,
+      1460
+     ],
+     "fx": []
+    },
+    {
+     "id": "w_war_cry_up",
+     "hub": 2,
+     "kind": "enhance",
+     "name": "战吼·强化",
+     "max": 1,
+     "req": [
+      [
+       "w_war_cry",
+       1
+      ]
+     ],
+     "desc": "持续 +2 秒",
+     "fx": [
+      {
+       "ability": "war_cry",
+       "add": {
+        "buff_sec": 2
+       }
+      }
+     ],
+     "pos": [
+      95,
+      1350
+     ]
+    },
+    {
+     "id": "w_war_cry_inspire",
+     "hub": 2,
+     "kind": "variant",
+     "name": "鼓舞",
+     "max": 1,
+     "req": [
+      [
+       "w_war_cry_up",
+       1
+      ]
+     ],
+     "group": "w_war_cry_var",
+     "desc": "同时给全队回 15 蓝",
+     "fx": [
+      {
+       "ability": "war_cry",
+       "add": {
+        "team_mana": 15
+       }
+      }
+     ],
+     "pos": [
+      45,
+      1235
+     ]
+    },
+    {
+     "id": "w_war_cry_awe",
+     "hub": 2,
+     "kind": "variant",
+     "name": "威压",
+     "max": 1,
+     "req": [
+      [
+       "w_war_cry_up",
+       1
+      ]
+     ],
+     "group": "w_war_cry_var",
+     "desc": "改为让 200 内敌人造成的伤害 -20%（挂在敌人身上的减益）",
+     "fx": [
+      {
+       "ability": "war_cry",
+       "set": {
+        "awe_radius": 200
+       }
+      }
+     ],
+     "pos": [
+      145,
+      1235
+     ]
+    },
+    {
+     "id": "w_shield_wall",
+     "hub": 2,
+     "kind": "skill",
+     "name": "盾墙",
+     "skill": "shield_wall",
+     "max": 5,
+     "req": [],
+     "pos": [
+      535,
+      1460
+     ],
+     "fx": []
+    },
+    {
+     "id": "w_shield_wall_up",
+     "hub": 2,
+     "kind": "enhance",
+     "name": "盾墙·强化",
+     "max": 1,
+     "req": [
+      [
+       "w_shield_wall",
+       1
+      ]
+     ],
+     "desc": "冷却 -3 秒",
+     "fx": [
+      {
+       "ability": "shield_wall",
+       "add": {
+        "cooldown": -3
+       }
+      }
+     ],
+     "pos": [
+      625,
+      1350
+     ]
+    },
+    {
+     "id": "w_shield_wall_counter",
+     "hub": 2,
+     "kind": "variant",
+     "name": "反击",
+     "max": 1,
+     "req": [
+      [
+       "w_shield_wall_up",
+       1
+      ]
+     ],
+     "group": "w_shield_wall_var",
+     "desc": "期间被近战打中，把这次伤害的 30% 反弹给攻击者（物理）",
+     "fx": [
+      {
+       "rule": "wall_counter",
+       "ratio": 0.3
+      }
+     ],
+     "pos": [
+      575,
+      1235
+     ]
+    },
+    {
+     "id": "w_shield_wall_guard",
+     "hub": 2,
+     "kind": "variant",
+     "name": "守护",
+     "max": 1,
+     "req": [
+      [
+       "w_shield_wall_up",
+       1
+      ]
+     ],
+     "group": "w_shield_wall_var",
+     "desc": "同时让血最少的队友受伤 -20%",
+     "fx": [
+      {
+       "ability": "shield_wall",
+       "set": {
+        "guard_ally": true
+       }
+      }
+     ],
+     "pos": [
+      675,
+      1235
+     ]
+    },
+    {
+     "id": "w_plate",
+     "hub": 2,
+     "kind": "passive",
+     "name": "坚甲",
+     "max": 3,
+     "req": [],
+     "desc": "护甲 +15/级",
+     "fx": [
+      {
+       "stat": "armor",
+       "add": 15
+      }
+     ],
+     "pos": [
+      265,
+      1140
+     ]
+    },
+    {
+     "id": "w_recoil",
+     "hub": 2,
+     "kind": "passive",
+     "name": "反震",
+     "max": 3,
+     "req": [
+      [
+       "w_plate",
+       1
+      ]
+     ],
+     "desc": "被近战打中时反弹这次伤害的 3%/级（物理）",
+     "fx": [
+      {
+       "rule": "recoil",
+       "ratio": 0.03
+      }
+     ],
+     "pos": [
+      155,
+      1060
+     ]
+    },
+    {
+     "id": "w_will",
+     "hub": 2,
+     "kind": "passive",
+     "name": "战意",
+     "max": 3,
+     "req": [
+      [
+       "w_plate",
+       1
+      ]
+     ],
+     "desc": "普攻命中回蓝 +1/级",
+     "fx": [
+      {
+       "stat": "mana_on_hit",
+       "add": 1
+      }
+     ],
+     "pos": [
+      375,
+      1060
+     ]
+    },
+    {
+     "id": "w_rage",
+     "hub": 3,
+     "kind": "key",
+     "name": "怒气",
+     "max": 1,
+     "req": [],
+     "group": "w_key",
+     "desc": "普攻命中回蓝 6 → 10",
+     "fx": [
+      {
+       "stat": "mana_on_hit",
+       "add": 4
+      }
+     ],
+     "pos": [
+      210,
+      900
+     ]
+    },
+    {
+     "id": "w_precise",
+     "hub": 3,
+     "kind": "key",
+     "name": "精准",
+     "max": 1,
+     "req": [],
+     "group": "w_key",
+     "desc": "暴击率 +10%，暴击倍率 +0.25",
+     "fx": [
+      {
+       "stat": "crit",
+       "add": 0.1
+      },
+      {
+       "stat": "crit_mult",
+       "add": 0.25
+      }
+     ],
+     "pos": [
+      510,
+      900
+     ]
+    },
+    {
+     "id": "w_hone",
+     "hub": 3,
+     "kind": "passive",
+     "name": "磨砺",
+     "max": 3,
+     "req": [],
+     "desc": "攻击力 +3/级",
+     "fx": [
+      {
+       "stat": "atk",
+       "add": 3
+      }
+     ],
+     "pos": [
+      220,
+      750
+     ]
+    },
+    {
+     "id": "w_lethal",
+     "hub": 3,
+     "kind": "passive",
+     "name": "致命",
+     "max": 3,
+     "req": [
+      [
+       "w_hone",
+       1
+      ]
+     ],
+     "desc": "暴击率 +3%/级",
+     "fx": [
+      {
+       "stat": "crit",
+       "add": 0.03
+      }
+     ],
+     "pos": [
+      110,
+      660
+     ]
+    },
+    {
+     "id": "w_sweep",
+     "hub": 3,
+     "kind": "passive",
+     "name": "横扫",
+     "max": 3,
+     "req": [
+      [
+       "w_hone",
+       1
+      ]
+     ],
+     "desc": "旋风斩、冲锋的范围 +5%/级",
+     "fx": [
+      {
+       "ability": "whirlwind",
+       "scale": {
+        "radius": 0.05
+       }
+      },
+      {
+       "ability": "charge",
+       "scale": {
+        "range": 0.05
+       }
+      }
+     ],
+     "pos": [
+      240,
+      630
+     ]
+    },
+    {
+     "id": "w_wargod",
+     "hub": 4,
+     "kind": "legend",
+     "name": "战神",
+     "max": 1,
+     "req": [],
+     "group": "w_legend",
+     "desc": "冲锋结束时免费放一次旋风斩（不耗蓝、不进冷却）",
+     "fx": [
+      {
+       "rule": "war_god"
+      }
+     ],
+     "pos": [
+      190,
+      540
+     ]
+    },
+    {
+     "id": "w_undying",
+     "hub": 4,
+     "kind": "legend",
+     "name": "不屈",
+     "max": 1,
+     "req": [],
+     "group": "w_legend",
+     "desc": "每局一次：生命降到 0 时保留 1 点，2 秒无敌",
+     "fx": [
+      {
+       "rule": "undying",
+       "sec": 2.0
+      }
+     ],
+     "pos": [
+      530,
+      540
+     ]
+    }
+   ]
+  },
+  "mage": {
+   "name": "法师",
+   "nodes": [
+    {
+     "id": "m_fireball",
+     "hub": 1,
+     "kind": "skill",
+     "name": "火球",
+     "skill": "fireball",
+     "max": 5,
+     "req": [],
+     "pos": [
+      185,
+      2000
+     ],
+     "fx": []
+    },
+    {
+     "id": "m_fireball_up",
+     "hub": 1,
+     "kind": "enhance",
+     "name": "火球·强化",
+     "max": 1,
+     "req": [
+      [
+       "m_fireball",
+       1
+      ]
+     ],
+     "desc": "冷却 -0.5 秒",
+     "fx": [
+      {
+       "ability": "fireball",
+       "add": {
+        "cooldown": -0.5
+       }
+      }
+     ],
+     "pos": [
+      95,
+      1890
+     ]
+    },
+    {
+     "id": "m_fireball_pyro",
+     "hub": 1,
+     "kind": "variant",
+     "name": "炎爆",
+     "max": 1,
+     "req": [
+      [
+       "m_fireball_up",
+       1
+      ]
+     ],
+     "group": "m_fireball_var",
+     "desc": "暴击时灼烧翻倍",
+     "fx": [
+      {
+       "rule": "pyro",
+       "mult": 2.0
+      }
+     ],
+     "pos": [
+      45,
+      1775
+     ]
+    },
+    {
+     "id": "m_fireball_volley",
+     "hub": 1,
+     "kind": "variant",
+     "name": "连珠",
+     "max": 1,
+     "req": [
+      [
+       "m_fireball_up",
+       1
+      ]
+     ],
+     "group": "m_fireball_var",
+     "desc": "每第 3 个火球连发 2 颗",
+     "fx": [
+      {
+       "rule": "volley",
+       "every": 3,
+       "extra": 1
+      }
+     ],
+     "pos": [
+      145,
+      1775
+     ]
+    },
+    {
+     "id": "m_frost_nova",
+     "hub": 1,
+     "kind": "skill",
+     "name": "冰霜新星",
+     "skill": "frost_nova",
+     "max": 5,
+     "req": [],
+     "pos": [
+      535,
+      2000
+     ],
+     "fx": []
+    },
+    {
+     "id": "m_frost_nova_up",
+     "hub": 1,
+     "kind": "enhance",
+     "name": "冰霜新星·强化",
+     "max": 1,
+     "req": [
+      [
+       "m_frost_nova",
+       1
+      ]
+     ],
+     "desc": "冰冷 +1 秒",
+     "fx": [
+      {
+       "ability": "frost_nova",
+       "add": {
+        "chill_sec": 1
+       }
+      }
+     ],
+     "pos": [
+      625,
+      1890
+     ]
+    },
+    {
+     "id": "m_frost_nova_freeze",
+     "hub": 1,
+     "kind": "variant",
+     "name": "冰封",
+     "max": 1,
+     "req": [
+      [
+       "m_frost_nova_up",
+       1
+      ]
+     ],
+     "group": "m_frost_nova_var",
+     "desc": "命中的敌人定身 1 秒（首领按控制减免）",
+     "fx": [
+      {
+       "ability": "frost_nova",
+       "set": {
+        "root_sec": 1.0
+       }
+      }
+     ],
+     "pos": [
+      575,
+      1775
+     ]
+    },
+    {
+     "id": "m_frost_nova_armor",
+     "hub": 1,
+     "kind": "variant",
+     "name": "寒甲",
+     "max": 1,
+     "req": [
+      [
+       "m_frost_nova_up",
+       1
+      ]
+     ],
+     "group": "m_frost_nova_var",
+     "desc": "同时给全队挂 4 秒护盾，吸收量 = 新星单次伤害的原始值",
+     "fx": [
+      {
+       "ability": "frost_nova",
+       "set": {
+        "team_shield_sec": 4.0
+       }
+      }
+     ],
+     "pos": [
+      675,
+      1775
+     ]
+    },
+    {
+     "id": "m_meditate",
+     "hub": 1,
+     "kind": "passive",
+     "name": "冥想",
+     "max": 3,
+     "req": [],
+     "desc": "每秒回蓝 +1/级",
+     "fx": [
+      {
+       "stat": "mana_regen",
+       "add": 1
+      }
+     ],
+     "pos": [
+      455,
+      1680
+     ]
+    },
+    {
+     "id": "m_scorch",
+     "hub": 1,
+     "kind": "passive",
+     "name": "灼热",
+     "max": 3,
+     "req": [
+      [
+       "m_meditate",
+       1
+      ]
+     ],
+     "desc": "灼烧伤害 +10%/级",
+     "fx": [
+      {
+       "stat": "burn_pct",
+       "add": 0.1
+      }
+     ],
+     "pos": [
+      345,
+      1600
+     ]
+    },
+    {
+     "id": "m_chill",
+     "hub": 1,
+     "kind": "passive",
+     "name": "寒意",
+     "max": 3,
+     "req": [
+      [
+       "m_meditate",
+       1
+      ]
+     ],
+     "desc": "冰冷减速再 +5 个百分点/级",
+     "fx": [
+      {
+       "stat": "chill_pct",
+       "add": 0.05
+      }
+     ],
+     "pos": [
+      565,
+      1600
+     ]
+    },
+    {
+     "id": "m_arcane_missiles",
+     "hub": 2,
+     "kind": "skill",
+     "name": "奥术飞弹",
+     "skill": "arcane_missiles",
+     "max": 5,
+     "req": [],
+     "pos": [
+      185,
+      1460
+     ],
+     "fx": []
+    },
+    {
+     "id": "m_arcane_missiles_up",
+     "hub": 2,
+     "kind": "enhance",
+     "name": "奥术飞弹·强化",
+     "max": 1,
+     "req": [
+      [
+       "m_arcane_missiles",
+       1
+      ]
+     ],
+     "desc": "多 1 段，总基础 36 → 48",
+     "fx": [
+      {
+       "ability": "arcane_missiles",
+       "add": {
+        "hits": 1
+       },
+       "set": {
+        "base": 48
+       }
+      }
+     ],
+     "pos": [
+      95,
+      1350
+     ]
+    },
+    {
+     "id": "m_arcane_missiles_focus",
+     "hub": 2,
+     "kind": "variant",
+     "name": "专注",
+     "max": 1,
+     "req": [
+      [
+       "m_arcane_missiles_up",
+       1
+      ]
+     ],
+     "group": "m_arcane_missiles_var",
+     "desc": "全部打同一个目标，每段比上一段 +15%",
+     "fx": [
+      {
+       "ability": "arcane_missiles",
+       "set": {
+        "focus_step": 0.15
+       }
+      }
+     ],
+     "pos": [
+      45,
+      1235
+     ]
+    },
+    {
+     "id": "m_arcane_missiles_split",
+     "hub": 2,
+     "kind": "variant",
+     "name": "分裂",
+     "max": 1,
+     "req": [
+      [
+       "m_arcane_missiles_up",
+       1
+      ]
+     ],
+     "group": "m_arcane_missiles_var",
+     "desc": "每段打不同的敌人",
+     "fx": [
+      {
+       "ability": "arcane_missiles",
+       "set": {
+        "split": true
+       }
+      }
+     ],
+     "pos": [
+      145,
+      1235
+     ]
+    },
+    {
+     "id": "m_meteor",
+     "hub": 2,
+     "kind": "skill",
+     "name": "陨石",
+     "skill": "meteor",
+     "max": 5,
+     "req": [],
+     "pos": [
+      535,
+      1460
+     ],
+     "fx": []
+    },
+    {
+     "id": "m_meteor_up",
+     "hub": 2,
+     "kind": "enhance",
+     "name": "陨石·强化",
+     "max": 1,
+     "req": [
+      [
+       "m_meteor",
+       1
+      ]
+     ],
+     "desc": "前摇 1.0 → 0.6 秒",
+     "fx": [
+      {
+       "ability": "meteor",
+       "set": {
+        "windup": 0.6
+       }
+      }
+     ],
+     "pos": [
+      625,
+      1350
+     ]
+    },
+    {
+     "id": "m_meteor_rain",
+     "hub": 2,
+     "kind": "variant",
+     "name": "火雨",
+     "max": 1,
+     "req": [
+      [
+       "m_meteor_up",
+       1
+      ]
+     ],
+     "group": "m_meteor_var",
+     "desc": "落地后留火地 3 秒，每秒造成基础值 20% 的火焰伤害",
+     "fx": [
+      {
+       "ability": "meteor",
+       "set": {
+        "fire_ground_sec": 3.0
+       }
+      }
+     ],
+     "pos": [
+      575,
+      1235
+     ]
+    },
+    {
+     "id": "m_meteor_star",
+     "hub": 2,
+     "kind": "variant",
+     "name": "坠星",
+     "max": 1,
+     "req": [
+      [
+       "m_meteor_up",
+       1
+      ]
+     ],
+     "group": "m_meteor_var",
+     "desc": "半径 +30，冷却 +4 秒",
+     "fx": [
+      {
+       "ability": "meteor",
+       "add": {
+        "radius": 30,
+        "cooldown": 4
+       }
+      }
+     ],
+     "pos": [
+      675,
+      1235
+     ]
+    },
+    {
+     "id": "m_arcana",
+     "hub": 2,
+     "kind": "passive",
+     "name": "奥能",
+     "max": 3,
+     "req": [],
+     "desc": "通用法强 +3/级",
+     "fx": [
+      {
+       "stat": "spell",
+       "add": 3
+      }
+     ],
+     "pos": [
+      265,
+      1140
+     ]
+    },
+    {
+     "id": "m_arcane",
+     "hub": 2,
+     "kind": "passive",
+     "name": "奥术亲和",
+     "max": 3,
+     "req": [
+      [
+       "m_arcana",
+       1
+      ]
+     ],
+     "desc": "奥术法强 +4/级",
+     "fx": [
+      {
+       "stat": "spell_arcane",
+       "add": 4
+      }
+     ],
+     "pos": [
+      155,
+      1060
+     ]
+    },
+    {
+     "id": "m_flame",
+     "hub": 2,
+     "kind": "passive",
+     "name": "烈焰亲和",
+     "max": 3,
+     "req": [
+      [
+       "m_arcana",
+       1
+      ]
+     ],
+     "desc": "火系法强 +4/级",
+     "fx": [
+      {
+       "stat": "spell_fire",
+       "add": 4
+      }
+     ],
+     "pos": [
+      375,
+      1060
+     ]
+    },
+    {
+     "id": "m_mastery",
+     "hub": 3,
+     "kind": "key",
+     "name": "元素精通",
+     "max": 1,
+     "req": [],
+     "group": "m_key",
+     "desc": "暴击倍率 +0.5（1.5 → 2.0）",
+     "fx": [
+      {
+       "stat": "crit_mult",
+       "add": 0.5
+      }
+     ],
+     "pos": [
+      210,
+      900
+     ]
+    },
+    {
+     "id": "m_fireice",
+     "hub": 3,
+     "kind": "key",
+     "name": "冰火交融",
+     "max": 1,
+     "req": [],
+     "group": "m_key",
+     "desc": "冰冷的敌人受到的火焰伤害 +25%",
+     "fx": [
+      {
+       "rule": "fire_ice",
+       "add": 0.25
+      }
+     ],
+     "pos": [
+      510,
+      900
+     ]
+    },
+    {
+     "id": "m_insight",
+     "hub": 3,
+     "kind": "passive",
+     "name": "洞察",
+     "max": 3,
+     "req": [],
+     "desc": "暴击率 +3%/级",
+     "fx": [
+      {
+       "stat": "crit",
+       "add": 0.03
+      }
+     ],
+     "pos": [
+      220,
+      750
+     ]
+    },
+    {
+     "id": "m_flow",
+     "hub": 3,
+     "kind": "passive",
+     "name": "法力流",
+     "max": 3,
+     "req": [
+      [
+       "m_insight",
+       1
+      ]
+     ],
+     "desc": "蓝上限 +10/级",
+     "fx": [
+      {
+       "stat": "mana_max",
+       "add": 10
+      }
+     ],
+     "pos": [
+      110,
+      660
+     ]
+    },
+    {
+     "id": "m_quick",
+     "hub": 3,
+     "kind": "passive",
+     "name": "迅思",
+     "max": 3,
+     "req": [
+      [
+       "m_insight",
+       1
+      ]
+     ],
+     "desc": "所有技能冷却 -3%/级",
+     "fx": [
+      {
+       "stat": "cd_mult",
+       "add": -0.03
+      }
+     ],
+     "pos": [
+      240,
+      630
+     ]
+    },
+    {
+     "id": "m_overload",
+     "hub": 4,
+     "kind": "legend",
+     "name": "元素过载",
+     "max": 1,
+     "req": [],
+     "group": "m_legend",
+     "desc": "每放 3 个技能，下一个技能不耗蓝、增伤 +50%",
+     "fx": [
+      {
+       "rule": "overload",
+       "every": 3,
+       "add": 0.5
+      }
+     ],
+     "pos": [
+      190,
+      540
+     ]
+    },
+    {
+     "id": "m_manashield",
+     "hub": 4,
+     "kind": "legend",
+     "name": "法力护盾",
+     "max": 1,
+     "req": [],
+     "group": "m_legend",
+     "desc": "受到的伤害一半改为扣蓝（1 蓝抵 2 生命），蓝不够时照常扣血",
+     "fx": [
+      {
+       "rule": "mana_shield",
+       "share": 0.5,
+       "hp_per_mana": 2
+      }
+     ],
+     "pos": [
+      530,
+      540
+     ]
+    },
+    {
+     "id": "m_arcane_echo",
+     "hub": 4,
+     "kind": "legend",
+     "name": "奥术回响",
+     "max": 1,
+     "req": [],
+     "group": "m_legend",
+     "desc": "奥术飞弹每段命中给目标挂 1 层“奥术印记”（最多 5 层，10 秒），叠满 5 层引爆：对目标半径 60 内造成一次奥术伤害（飞弹一次施放的基础值 × 等级倍率 + 通用法强 + 奥术法强），印记清空",
+     "fx": [
+      {
+       "rule": "arcane_echo",
+       "stacks": 5,
+       "radius": 60
+      }
+     ],
+     "hero": "nick",
+     "pos": [
+      270,
+      420
+     ],
+     "needs_skill": "arcane_missiles"
+    },
+    {
+     "id": "m_star_chain",
+     "hub": 4,
+     "kind": "legend",
+     "name": "星链",
+     "max": 1,
+     "req": [],
+     "group": "m_legend",
+     "desc": "火球命中后跳到附近 2 个敌人（跳距 150，每跳伤害 -30%），被跳到的敌人也挂灼烧",
+     "fx": [
+      {
+       "rule": "star_chain",
+       "jumps": 2,
+       "range": 150,
+       "decay": 0.3
+      }
+     ],
+     "hero": "astra",
+     "pos": [
+      450,
+      420
+     ],
+     "needs_skill": "fireball"
+    }
+   ]
+  },
+  "priest": {
+   "name": "祭祀",
+   "nodes": [
+    {
+     "id": "p_heal",
+     "hub": 1,
+     "kind": "skill",
+     "name": "治疗术",
+     "skill": "heal",
+     "max": 5,
+     "req": [],
+     "pos": [
+      185,
+      2000
+     ],
+     "fx": []
+    },
+    {
+     "id": "p_heal_up",
+     "hub": 1,
+     "kind": "enhance",
+     "name": "治疗术·强化",
+     "max": 1,
+     "req": [
+      [
+       "p_heal",
+       1
+      ]
+     ],
+     "desc": "冷却 -1 秒",
+     "fx": [
+      {
+       "ability": "heal",
+       "add": {
+        "cooldown": -1
+       }
+      }
+     ],
+     "pos": [
+      95,
+      1890
+     ]
+    },
+    {
+     "id": "p_heal_shield",
+     "hub": 1,
+     "kind": "variant",
+     "name": "圣盾",
+     "max": 1,
+     "req": [
+      [
+       "p_heal_up",
+       1
+      ]
+     ],
+     "group": "p_heal_var",
+     "desc": "溢出的治疗变成护盾（最多目标最大生命 20%，5 秒）",
+     "fx": [
+      {
+       "ability": "heal",
+       "set": {
+        "overflow_shield": 0.2,
+        "overflow_sec": 5.0
+       }
+      }
+     ],
+     "pos": [
+      45,
+      1775
+     ]
+    },
+    {
+     "id": "p_heal_quick",
+     "hub": 1,
+     "kind": "variant",
+     "name": "速疗",
+     "max": 1,
+     "req": [
+      [
+       "p_heal_up",
+       1
+      ]
+     ],
+     "group": "p_heal_var",
+     "desc": "蓝耗 20 → 12、冷却再 -1 秒，治疗量 -25%",
+     "fx": [
+      {
+       "ability": "heal",
+       "set": {
+        "mana_cost": 12
+       },
+       "add": {
+        "cooldown": -1
+       },
+       "mult": {
+        "out": -0.25
+       }
+      }
+     ],
+     "pos": [
+      145,
+      1775
+     ]
+    },
+    {
+     "id": "p_thorns",
+     "hub": 1,
+     "kind": "skill",
+     "name": "荆棘",
+     "skill": "thorns",
+     "max": 5,
+     "req": [],
+     "pos": [
+      535,
+      2000
+     ],
+     "fx": []
+    },
+    {
+     "id": "p_thorns_up",
+     "hub": 1,
+     "kind": "enhance",
+     "name": "荆棘·强化",
+     "max": 1,
+     "req": [
+      [
+       "p_thorns",
+       1
+      ]
+     ],
+     "desc": "命中后多跳 1 个敌人",
+     "fx": [
+      {
+       "ability": "thorns",
+       "add": {
+        "bounces": 1
+       }
+      }
+     ],
+     "pos": [
+      625,
+      1890
+     ]
+    },
+    {
+     "id": "p_thorns_plague",
+     "hub": 1,
+     "kind": "variant",
+     "name": "疫病",
+     "max": 1,
+     "req": [
+      [
+       "p_thorns_up",
+       1
+      ]
+     ],
+     "group": "p_thorns_var",
+     "desc": "中毒层数上限 5 → 8",
+     "fx": [
+      {
+       "ability": "thorns",
+       "set": {
+        "poison_max": 8
+       }
+      }
+     ],
+     "pos": [
+      575,
+      1775
+     ]
+    },
+    {
+     "id": "p_thorns_snare",
+     "hub": 1,
+     "kind": "variant",
+     "name": "缠绕",
+     "max": 1,
+     "req": [
+      [
+       "p_thorns_up",
+       1
+      ]
+     ],
+     "group": "p_thorns_var",
+     "desc": "命中的敌人定身 1 秒（首领按控制减免）",
+     "fx": [
+      {
+       "ability": "thorns",
+       "set": {
+        "root_sec": 1.0
+       }
+      }
+     ],
+     "pos": [
+      675,
+      1775
+     ]
+    },
+    {
+     "id": "p_piety",
+     "hub": 1,
+     "kind": "passive",
+     "name": "虔诚",
+     "max": 3,
+     "req": [],
+     "desc": "治疗法强 +3/级",
+     "fx": [
+      {
+       "stat": "spell_heal",
+       "add": 3
+      }
+     ],
+     "pos": [
+      455,
+      1680
+     ]
+    },
+    {
+     "id": "p_mercy",
+     "hub": 1,
+     "kind": "passive",
+     "name": "慈悲",
+     "max": 3,
+     "req": [
+      [
+       "p_piety",
+       1
+      ]
+     ],
+     "desc": "对生命低于 50% 的队友治疗量 +6%/级",
+     "fx": [
+      {
+       "rule": "mercy",
+       "below": 0.5,
+       "add": 0.06
+      }
+     ],
+     "pos": [
+      345,
+      1600
+     ]
+    },
+    {
+     "id": "p_vine",
+     "hub": 1,
+     "kind": "passive",
+     "name": "毒藤",
+     "max": 3,
+     "req": [
+      [
+       "p_piety",
+       1
+      ]
+     ],
+     "desc": "自然法强 +4/级",
+     "fx": [
+      {
+       "stat": "spell_nature",
+       "add": 4
+      }
+     ],
+     "pos": [
+      565,
+      1600
+     ]
+    },
+    {
+     "id": "p_blessing",
+     "hub": 2,
+     "kind": "skill",
+     "name": "祝福",
+     "skill": "blessing",
+     "max": 5,
+     "req": [],
+     "pos": [
+      185,
+      1460
+     ],
+     "fx": []
+    },
+    {
+     "id": "p_blessing_up",
+     "hub": 2,
+     "kind": "enhance",
+     "name": "祝福·强化",
+     "max": 1,
+     "req": [
+      [
+       "p_blessing",
+       1
+      ]
+     ],
+     "desc": "持续 +2 秒",
+     "fx": [
+      {
+       "ability": "blessing",
+       "add": {
+        "buff_sec": 2
+       }
+      }
+     ],
+     "pos": [
+      95,
+      1350
+     ]
+    },
+    {
+     "id": "p_blessing_song",
+     "hub": 2,
+     "kind": "variant",
+     "name": "战歌",
+     "max": 1,
+     "req": [
+      [
+       "p_blessing_up",
+       1
+      ]
+     ],
+     "group": "p_blessing_var",
+     "desc": "改为全队增伤 +15%（不再加攻速）",
+     "fx": [
+      {
+       "ability": "blessing",
+       "set": {
+        "buff": "war_song",
+        "buff_add": 0.15
+       }
+      }
+     ],
+     "pos": [
+      45,
+      1235
+     ]
+    },
+    {
+     "id": "p_blessing_swift",
+     "hub": 2,
+     "kind": "variant",
+     "name": "迅捷",
+     "max": 1,
+     "req": [
+      [
+       "p_blessing_up",
+       1
+      ]
+     ],
+     "group": "p_blessing_var",
+     "desc": "放出时全队所有技能冷却 -1 秒",
+     "fx": [
+      {
+       "ability": "blessing",
+       "set": {
+        "team_cd": 1.0
+       }
+      }
+     ],
+     "pos": [
+      145,
+      1235
+     ]
+    },
+    {
+     "id": "p_healing_ring",
+     "hub": 2,
+     "kind": "skill",
+     "name": "愈合之环",
+     "skill": "healing_ring",
+     "max": 5,
+     "req": [],
+     "pos": [
+      535,
+      1460
+     ],
+     "fx": []
+    },
+    {
+     "id": "p_healing_ring_up",
+     "hub": 2,
+     "kind": "enhance",
+     "name": "愈合之环·强化",
+     "max": 1,
+     "req": [
+      [
+       "p_healing_ring",
+       1
+      ]
+     ],
+     "desc": "治疗总量 +20%",
+     "fx": [
+      {
+       "ability": "healing_ring",
+       "mult": {
+        "out": 0.2
+       }
+      }
+     ],
+     "pos": [
+      625,
+      1350
+     ]
+    },
+    {
+     "id": "p_healing_ring_sanctuary",
+     "hub": 2,
+     "kind": "variant",
+     "name": "庇护",
+     "max": 1,
+     "req": [
+      [
+       "p_healing_ring_up",
+       1
+      ]
+     ],
+     "group": "p_healing_ring_var",
+     "desc": "持续期间全队受伤 -15%",
+     "fx": [
+      {
+       "ability": "healing_ring",
+       "set": {
+        "ring_guard": -0.15
+       }
+      }
+     ],
+     "pos": [
+      575,
+      1235
+     ]
+    },
+    {
+     "id": "p_healing_ring_purify",
+     "hub": 2,
+     "kind": "variant",
+     "name": "净化",
+     "max": 1,
+     "req": [
+      [
+       "p_healing_ring_up",
+       1
+      ]
+     ],
+     "group": "p_healing_ring_var",
+     "desc": "放出时清除全队每人 1 个减益",
+     "fx": [
+      {
+       "ability": "healing_ring",
+       "set": {
+        "purify": 1
+       }
+      }
+     ],
+     "pos": [
+      675,
+      1235
+     ]
+    },
+    {
+     "id": "p_fortitude",
+     "hub": 2,
+     "kind": "passive",
+     "name": "坚韧",
+     "max": 3,
+     "req": [],
+     "desc": "生命 +5%/级",
+     "fx": [
+      {
+       "stat": "hp_pct",
+       "add": 0.05
+      }
+     ],
+     "pos": [
+      265,
+      1140
+     ]
+    },
+    {
+     "id": "p_ward",
+     "hub": 2,
+     "kind": "passive",
+     "name": "庇佑",
+     "max": 3,
+     "req": [
+      [
+       "p_fortitude",
+       1
+      ]
+     ],
+     "desc": "护盾吸收量 +8%/级",
+     "fx": [
+      {
+       "stat": "shield_pct",
+       "add": 0.08
+      }
+     ],
+     "pos": [
+      155,
+      1060
+     ]
+    },
+    {
+     "id": "p_clarity",
+     "hub": 2,
+     "kind": "passive",
+     "name": "清心",
+     "max": 3,
+     "req": [
+      [
+       "p_fortitude",
+       1
+      ]
+     ],
+     "desc": "每秒回蓝 +1/级",
+     "fx": [
+      {
+       "stat": "mana_regen",
+       "add": 1
+      }
+     ],
+     "pos": [
+      375,
+      1060
+     ]
+    },
+    {
+     "id": "p_grace",
+     "hub": 3,
+     "kind": "key",
+     "name": "神恩",
+     "max": 1,
+     "req": [],
+     "group": "p_key",
+     "desc": "治疗暴击率 +15%，治疗暴击倍率 +0.25",
+     "fx": [
+      {
+       "stat": "heal_crit",
+       "add": 0.15
+      },
+      {
+       "stat": "heal_crit_mult",
+       "add": 0.25
+      }
+     ],
+     "pos": [
+      210,
+      900
+     ]
+    },
+    {
+     "id": "p_nature",
+     "hub": 3,
+     "kind": "key",
+     "name": "自然之力",
+     "max": 1,
+     "req": [],
+     "group": "p_key",
+     "desc": "中毒每跳为血最少的队友回复这跳伤害 30% 的生命",
+     "fx": [
+      {
+       "rule": "nature_force",
+       "ratio": 0.3
+      }
+     ],
+     "pos": [
+      510,
+      900
+     ]
+    },
+    {
+     "id": "p_aura",
+     "hub": 3,
+     "kind": "passive",
+     "name": "灵光",
+     "max": 3,
+     "req": [],
+     "desc": "通用法强 +3/级",
+     "fx": [
+      {
+       "stat": "spell",
+       "add": 3
+      }
+     ],
+     "pos": [
+      220,
+      750
+     ]
+    },
+    {
+     "id": "p_bounty",
+     "hub": 3,
+     "kind": "passive",
+     "name": "恩泽",
+     "max": 3,
+     "req": [
+      [
+       "p_aura",
+       1
+      ]
+     ],
+     "desc": "祝福、愈合之环持续 +0.5 秒/级",
+     "fx": [
+      {
+       "ability": "blessing",
+       "add": {
+        "buff_sec": 0.5
+       }
+      },
+      {
+       "ability": "healing_ring",
+       "add": {
+        "channel": 0.5
+       }
+      }
+     ],
+     "pos": [
+      110,
+      660
+     ]
+    },
+    {
+     "id": "p_echo",
+     "hub": 3,
+     "kind": "passive",
+     "name": "回响",
+     "max": 3,
+     "req": [
+      [
+       "p_aura",
+       1
+      ]
+     ],
+     "desc": "治疗暴击率 +3%/级",
+     "fx": [
+      {
+       "stat": "heal_crit",
+       "add": 0.03
+      }
+     ],
+     "pos": [
+      240,
+      630
+     ]
+    },
+    {
+     "id": "p_revival",
+     "hub": 4,
+     "kind": "legend",
+     "name": "复苏",
+     "max": 1,
+     "req": [],
+     "group": "p_legend",
+     "desc": "每局一次：有队友倒下时立刻带 40% 生命扶起",
+     "fx": [
+      {
+       "rule": "revival",
+       "ratio": 0.4
+      }
+     ],
+     "pos": [
+      190,
+      540
+     ]
+    },
+    {
+     "id": "p_angel",
+     "hub": 4,
+     "kind": "legend",
+     "name": "守护天使",
+     "max": 1,
+     "req": [],
+     "group": "p_legend",
+     "desc": "队友生命低于 25% 时自动得到护盾（其最大生命 30%，3 秒），每人每 30 秒一次",
+     "fx": [
+      {
+       "rule": "angel",
+       "below": 0.25,
+       "ratio": 0.3,
+       "sec": 3.0,
+       "every": 30.0
+      }
+     ],
+     "pos": [
+      530,
+      540
+     ]
+    },
+    {
+     "id": "p_bounce_flask",
+     "hub": 4,
+     "kind": "legend",
+     "name": "弹跳药瓶",
+     "max": 1,
+     "req": [],
+     "group": "p_legend",
+     "desc": "治疗术改为丢药瓶：先治疗目标队友，再弹向最近的敌人，造成治疗量 50% 的自然伤害并挂中毒；在队友和敌人之间交替弹，最多弹 3 次",
+     "fx": [
+      {
+       "rule": "bounce_flask",
+       "bounces": 3,
+       "ratio": 0.5,
+       "range": 240
+      }
+     ],
+     "hero": "penny",
+     "pos": [
+      270,
+      420
+     ],
+     "needs_skill": "heal"
+    }
+   ]
+  }
+ }
+}

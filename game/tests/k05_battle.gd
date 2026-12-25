@@ -10,6 +10,8 @@ const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const EnemyRows = preload("res://tests/lib/enemy_rows.gd")
+const NoSkills = preload("res://tests/lib/no_skills.gd")
+const Heroes = preload("res://src/meta/heroes.gd")
 var failures := 0
 
 func check(ok: bool, what: String):
@@ -53,6 +55,7 @@ func bare(c: Dictionary = {}):
         "alive": 0, "cleared": false, "has_guard": false})
     s.barrels = []
     s.choice = "test"
+    NoSkills.legacy(s)      # KES-C-101: the K05 heroes (no armor, no skills) for the enemy mechanics
     return s
 
 func add(s, uid: String, p: Vector2) -> Dictionary:
@@ -279,7 +282,9 @@ func test_flow_next_stage():
     check(f.stage_id == "pine_02" and f.sim.stage.id == "pine_02" and f.overlay == "" and f.sim.tick_count == 0 and f.runs == 3,
         "1-2 starts fresh")
     check(not f.first_clear_open("pine_01") and f.first_clear_open("pine_02"), "first clear tracked per stage")
-    check(f.hud().wave_label == "0/40" and f.hud().hp == 160, "1-2 HUD (KES-C-30: kills toward the goal; KES-C-47: 40; KES-C-59: Bruno alone, 160)")
+    var lv := Heroes.level(f.profile, "bruno", f.data)
+    check(f.hud().wave_label == "0/40" and f.hud().hp == roundi(160 * (1 + 0.04 * (lv - 1))),
+        "1-2 HUD (KES-C-30: kills toward the goal; KES-C-47: 40; KES-C-59: Bruno alone; KES-C-101: at his level %d, %d)" % [lv, f.hud().hp])
     # Pause -> retry inside 1-2 stays on 1-2.
     f.press(center(BattleFlow.rect(L.pause)), 1)
     f.press(center(BattleFlow.rect(L.panel_buttons.retry)), 1)

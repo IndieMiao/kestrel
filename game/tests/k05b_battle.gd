@@ -15,6 +15,7 @@ const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const Campaign = preload("res://src/meta/campaign.gd")
 const Combat = preload("res://src/battle/combat.gd")
+const NoSkills = preload("res://tests/lib/no_skills.gd")   # KES-C-101: skills off for mechanics checks
 const NEVER := 1000000
 var failures := 0
 
@@ -69,7 +70,7 @@ func bare(c: Dictionary = {}, opts := {}):
         "alive": 0, "cleared": false, "has_guard": false})
     s.barrels = []
     s.choice = "test"
-    s.lead_cd = NEVER
+    NoSkills.legacy(s)
     return s
 
 func add(s, uid: String, p: Vector2) -> Dictionary:
@@ -380,7 +381,7 @@ func test_com05_boss():
     s._finish("defeat", "quit")
     var r2: Dictionary = s.result()
     check(r1 == r2 and of(ev, "battle_end").size() == 1, "settles once")
-    check(r1.gold == 2 + 15 + 50 and r1.xp == 20 and r1.first_clear == "coil", "one kill + one wave + win + first clear, once")
+    check(r1.gold == 2 + 15 + 50 and r1.xp == 220 and r1.first_clear == "coil", "one kill + one wave + win + first clear (1-3 first clear XP 220), once")
     check(r1.stars == {"clear": true, "hp": false, "time": false}, "stars: cleared, heroes down, over 75 s")
 
 func test_com05_boss_flow():
@@ -393,7 +394,7 @@ func test_com05_boss_flow():
     s.waves.append({"index": s.waves.size(), "at_tick": 0, "units": {}, "pattern": "boss", "spawned": true,
         "alive": 0, "cleared": false, "has_guard": false})
     s.choice = "test"
-    s.lead_cd = NEVER
+    NoSkills.legacy(s)
     setup_com05(s)
     f.step()
     var m: Dictionary = f.result_model()
@@ -466,7 +467,7 @@ func test_flow_stars_and_map():
     f.quit()
     var m: Dictionary = f.result_model()
     check(Campaign.count(m.stars) == 0 and m.best_count == 0, "1-1 defeat: 0 stars")
-    check(m.star_labels == {"clear": "通关", "hp": "无人倒下", "time": "35 秒内"}, "star labels (KES-C-45: 1-1 star_time 35; KES-C-37 wording without ≥ ≤; KES-C-59: 无人倒下)")
+    check(m.star_labels == {"clear": "通关", "hp": "无人倒下", "time": "66 秒内"}, "star labels (KES-C-101: 1-1 star_time 66; KES-C-37 wording without ≥ ≤; KES-C-59: 无人倒下)")
     check(f.result_buttons().has("home") and not f.result_buttons().has("next"), "defeat: retry + 回据点")
     check(to_map(f) and f.overlay == "map", "map opens from home (KES-C-79)")
     var nodes: Array = f.map_model()

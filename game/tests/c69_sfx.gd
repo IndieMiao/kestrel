@@ -48,7 +48,7 @@ func test_resolve():
         [e("chain", 0, {"tag": "arc"}), "zap"], [e("chain", 0, {"tag": "hammer"}), "thunder"],
         [e("blast", 0, {"kind": "bounce_bomb"}), "fire_blast"], [e("blast", 0, {"kind": "barrel"}), "fire_blast"],
         [e("blast", 0, {"kind": "bomb"}), "fire_pop"], [e("blast", 0, {"kind": "overkill"}), "fire_pop"],
-        [e("skill", 0, {"hero": "bruno"}), "whoosh"], [e("skill", 0, {"hero": "penny"}), "bomb_toss"],
+        [e("skill", 0, {"hero": "bruno", "skill": "whirlwind"}), "whoosh"], [e("skill", 0, {"hero": "penny", "skill": "thorns"}), "bomb_toss"],
         [e("skill", 0, {"hero": "nick"}), ""], [e("spark", 0), "zap_small"], [e("aftershock", 0), "zap_small"],
         [e("up_fx", 0, {"fx": "chain"}), "zap_small"], [e("up_fx", 0, {"fx": "meteor_mark"}), "meteor_fall"],
         [e("up_fx", 0, {"fx": "meteor"}), "meteor"], [e("up_fx", 0, {"fx": "nova"}), "nova"],
@@ -98,7 +98,7 @@ func test_limits():
 func test_priority():
     var s = Sfx.new()
     var batch := [e("damage", 10, {"tag": "normal"}), e("damage", 10, {"tag": "up_burn"}), e("up_fx", 10, {"fx": "chain"}),
-        e("skill", 10, {"hero": "bruno"}), e("blast", 10, {"kind": "bomb"}), e("chain", 10, {"tag": "hammer"}),
+        e("skill", 10, {"hero": "bruno", "skill": "whirlwind"}), e("blast", 10, {"kind": "bomb"}), e("chain", 10, {"tag": "hammer"}),
         e("warn", 10, {"unit": "ogre"})]
     var got: Array = s.cues(batch)
     check(got.size() == int(s.cfg.max_per_batch), "batch capped at max_per_batch (%s)" % [got])
@@ -182,7 +182,7 @@ func test_battles():
     for name in Run.RUNS:
         var r: Dictionary = Run.RUNS[name]
         var sfx = Sfx.new({}, 60)
-        var res: Dictionary = Run.run(r.stage, r.team, r.prefs, 1, 7200, sfx)
+        var res: Dictionary = Run.run(r.stage, r.team, r.prefs, 1, 7200, sfx, r.get("slots", {}))
         for c in res.cues:
             seen[c[1]] = true
         var mix: Dictionary = Run.mixdown(res.cues, sfx)

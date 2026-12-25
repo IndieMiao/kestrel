@@ -9,7 +9,7 @@ extends SceneTree
 # the captions, edges reached and physical / magic hit marks counted in the log): the main scene played at real speed by synthetic
 # touches only, one rendered frame at a time: the home screen and its "出战", Bruno alone plays
 # 1-1 to its result, "下一关", 1-2 to its result, whose first clear opens the second hero slot
-# (Penny joins it); "换队" opens the prepare screen on that slot, Astra takes it, "出战" restarts
+# (Penny joins it, KES-C-101: as the 1-2 gift); "换队" opens the prepare screen on that slot, "出战" restarts
 # 1-2 with the pair, left at once from the pause panel; "选关" and the map open 1-3: first the squad stands
 # under the boss without dodging until it is wiped out (the heroes' death), "重试", then it
 # dodges every skill through all boss phases to the boss's death show and the victory, then
@@ -153,17 +153,15 @@ func run():
     check(await tap(rect(flow.ui.layout.page_back)) == "back" and flow.overlay == "home", "返回: 据点")
     check(await tap(rect(flow.ui.layout.home_team)) == "team" and flow.overlay == "prepare" and flow.pick_slot == 1,
         "编队 opens the prepare screen on the new slot")
-    caption = "编队：新开的左援位换上阿斯特拉"
+    # KES-C-101: no trial loans; Penny, the 1-2 gift, is in the new slot already.
+    caption = "编队：1-2 赠送的佩妮已在新开的左位"
     await hold(STEP_SEC)
-    var left_slot = flow.roster.team.aids[0]
-    var card: Array = flow.ui.layout.prepare_cards[flow.selectable().find("astra")]
-    check(await tap(rect(card)) == "hero:astra", "Astra into the slot")
-    check(flow.draft.aids[0] == "astra" and flow.draft.lead == lead, "draft: Astra in the new slot (was %s)" % left_slot)
+    check(flow.draft.aids[0] == "penny" and flow.draft.lead == lead, "draft: Penny in the new slot (%s)" % [flow.draft.aids])
     await hold(STEP_SEC)
     check(await tap(rect(flow.ui.layout.prepare_start)) == "start", "start")
-    check(flow.roster.team.aids[0] == "astra" and flow.sim.stage.id == "pine_03" and flow.overlay == "" and flow.sim.heroes.size() == 2,
+    check(flow.roster.team.aids[0] == "penny" and flow.sim.stage.id == "pine_03" and flow.overlay == "" and flow.sim.heroes.size() == 2,
         "出战: 1-3 with the new team")
-    log_steps.append("team %s,%s->%s" % [lead, left_slot, ",".join(flow.roster.team.aids.map(func(x): return str(x)))])
+    log_steps.append("team %s,%s->%s" % [lead, "penny", ",".join(flow.roster.team.aids.map(func(x): return str(x)))])
     # KES-C-40: 1-3 first without dodging (the squad is wiped out), then "重试" and dodge.
     caption = "1-3 硬打不躲：顶部头像条看每人血和倒下"
     var m3: Dictionary = await play(BossFinger.tank)

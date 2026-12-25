@@ -6,23 +6,49 @@ const BattleSim = preload("res://src/battle/battle_sim.gd")
 const Sfx = preload("res://src/ui/sfx.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
+const HeroPath = preload("res://tests/lib/hero_path.gd")
+const Heroes = preload("res://src/meta/heroes.gd")
 const RATE := 44100
 # Scripted battles that between them raise every battle cue: lightning and fire skills, the
 # boss kit, a guard's shield, frost (c69_sfx.gd, c69_sound.gd).
+# KES-C-101: the heroes are at LEVEL (tests/lib/hero_path.gd points) with the skill slots given
+# in each run, every slotted skill learned at least at 1 (a fixture, not a reachable spend), so
+# the four runs cast all 12 class skills between them (sfx.json "skill" by skill) and still last.
 const RUNS := {
     "storm_1_2": {"stage": "pine_02", "team": {"lead": "nick", "aids": ["penny", "astra"]},
-        "prefs": ["chain", "meteor", "burn", "blast", "frost", "crit", "nova"]},
+        "prefs": ["chain", "meteor", "burn", "blast", "frost", "crit", "nova"],
+        "slots": {"nick": ["arcane_missiles", "fireball", "frost_nova"], "penny": ["thorns", "heal", "blessing"], "astra": ["meteor", "fireball", "frost_nova"]}},
     "guard_1_3": {"stage": "pine_03", "team": {"lead": "bruno", "aids": ["penny", "nick"]},
-        "prefs": ["crit", "ricochet", "blast", "pulse", "chain", "nova"]},
+        "prefs": ["crit", "ricochet", "blast", "pulse", "chain", "nova"],
+        "slots": {"bruno": ["shield_wall", "war_cry", "whirlwind"], "penny": ["healing_ring", "heal", "thorns"], "nick": ["frost_nova", "fireball", "meteor"]}},
     "frost_1_4": {"stage": "pine_04", "team": {"lead": "penny", "aids": ["nick", "astra"]},
-        "prefs": ["frost", "crit", "meteor", "pierce", "ricochet"]},
+        "prefs": ["frost", "crit", "meteor", "pierce", "ricochet"],
+        "slots": {"penny": ["thorns", "blessing", "heal"], "nick": ["frost_nova", "arcane_missiles", "fireball"], "astra": ["meteor", "frost_nova", "fireball"]}},
     "hammer_1_5": {"stage": "pine_05", "team": {"lead": "astra", "aids": ["penny", "bruno"]},
-        "prefs": ["chain", "meteor", "burn", "crit", "frost", "nova", "blast"]},
+        "prefs": ["chain", "meteor", "burn", "crit", "frost", "nova", "blast"],
+        "slots": {"astra": ["meteor", "arcane_missiles", "fireball"], "penny": ["heal", "thorns", "healing_ring"], "bruno": ["charge", "war_cry", "whirlwind"]}},
 }
+const LEVEL := 5
+
+# BattleSim options.heroes for a run: every hero of team at LEVEL with the slots given.
+static func heroes(team: Dictionary, slots: Dictionary) -> Dictionary:
+    var d: Dictionary = HeroPath.data()
+    var out := {}
+    for id in [team.lead] + Array(team.aids):
+        if id == null:
+            continue
+        var lo: Dictionary = HeroPath.loadout(d, str(id), LEVEL)
+        if slots.has(id):
+            lo.slots = slots[id].duplicate()
+            for sk in lo.slots:
+                var n: String = Heroes.skill_node(d, str(id), str(sk))
+                lo.nodes[n] = maxi(1, int(lo.nodes.get(n, 0)))
+        out[str(id)] = lo
+    return out
 
 # {cues: [[sec, cue, clip, pitch, volume_db]], outcome, sec, events: {type: count}}
-static func run(stage: String, team: Dictionary, prefs: Array, seed := 1, max_ticks := 7200, sfx = null) -> Dictionary:
-    var s = BattleSim.new({}, stage, {"seed": seed, "team": team})
+static func run(stage: String, team: Dictionary, prefs: Array, seed := 1, max_ticks := 7200, sfx = null, slots: Dictionary = {}) -> Dictionary:
+    var s = BattleSim.new({}, stage, {"seed": seed, "team": team, "heroes": heroes(team, slots)})
     if sfx == null:
         sfx = Sfx.new({}, s.hz)
     var out: Array = []

@@ -26,6 +26,7 @@ const Unlocks = preload("res://src/meta/unlocks.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
 const Ground = preload("res://src/battle/ground.gd")
 const Campaign = preload("res://src/meta/campaign.gd")
+const Heroes = preload("res://src/meta/heroes.gd")
 const ScreenPolicy = preload("res://tests/lib/screen_policy.gd")
 const StickHand = preload("res://tests/lib/stick_hand.gd")
 const SETTINGS := "user://k03b_autoplay_settings.cfg"
@@ -84,8 +85,9 @@ func run():
     check(m1.gold == flow.sim.gold() and m1.gold > 0, "reward preview shows the ledger gold")
     if m1.outcome == "victory":
         var w1: int = flow.sim.result().waves_cleared
-        check(m1.total == 30 and m1.kills >= 30 and w1 == 3 and m1.gold == m1.kills * 2 + w1 * 10 + 40 and m1.xp == 20
-            and m1.first_clear_name == "双翼徽记", "1-1 victory: 30 kills, kill (2 each) + milestone (10) + win gold (40, KES-C-74), 20 xp, first clear badge")
+        check(m1.total == 30 and m1.kills >= 30 and w1 == 3 and m1.gold == m1.kills * 2 + w1 * 10 + 40
+            and m1.xp == Heroes.stage_xp(flow.data, "pine_01", true, true) and m1.first_clear_name == "双翼徽记",
+            "1-1 victory: 30 kills, kill (2 each) + milestone (10) + win gold (40, KES-C-74), 80 XP for Bruno (KES-C-101), first clear badge")
         check(m1.gold == flow.coins(), "1-1 gold booked into the wallet")
     print("K03B_RUN scripted outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d xp=%d first=%s presses=%d next_wave=%d draws=%d" % [
         m1.outcome, m1.reason, m1.time, m1.hp, m1.max_hp, m1.kills, m1.total, m1.gold, m1.xp,
@@ -121,7 +123,8 @@ func run():
     var m3: Dictionary = flow.result_model()
     check(r3.outcome == "victory" and flow.overlay == "result", "scripted finger clears 1-2")
     check(m3.stage_label == "1-2 突破盾墙" and m3.total == 40 and m3.kills >= 40, "1-2 result names the stage and the 40 kill goal (KES-C-47)")
-    check(m3.first_clear_name == "延时引信" and m3.gold == m3.kills * 1 + 3 * 10 + 65 and m3.xp == 20, "1-2 victory preview (KES-C-74: 1 a kill, 10 a milestone, win 65)")
+    check(m3.first_clear_name == "延时引信" and m3.gold == m3.kills * 1 + 3 * 10 + 65
+        and m3.xp == Heroes.stage_xp(flow.data, "pine_02", true, true), "1-2 victory preview (KES-C-74: 1 a kill, 10 a milestone, win 65; KES-C-101: 120 XP)")
     check(m3.slot_line == "解锁第 2 个英雄位：佩妮 加入左援！回据点点「编队」调整" and flow.profile.team_slots == 2
         and flow.roster.team.aids == ["penny", null], "1-2 first clear opens the second slot, Penny joins")
     check(m3.next == "pine_03" and flow.result_buttons().main_kind == "next", "1-2 win offers 1-3")
@@ -130,16 +133,16 @@ func run():
         m3.first_clear_name, stats3.presses, stats3.next_wave])
     await shot("result_3")
     # KES-C-47: 编队 opens the prepare screen on the new slot (KES-C-79: from home, where it has
-    # a red dot); Nick replaces Penny and 出战 starts home's stage (1-3, left at once), then 1-2 is
-    # replayed from the map.
+    # a red dot); KES-C-101: Penny, the 1-2 gift, is in it already; 出战 starts home's stage (1-3,
+    # left at once), then 1-2 is replayed from the map.
     check(tap_rect(flow.result_buttons().home) == "home" and flow.home_model().team_dot, "回据点: 编队 has the red dot")
     check(tap(flow.ui.layout.home_team) == "team" and flow.overlay == "prepare" and flow.pick_slot == 1, "编队 opens with the new slot picked")
     check(not flow.home_model().team_dot, "the dot goes once the prepare screen is open")
     await shot("prepare_1")
-    check(tap(flow.ui.layout.prepare_cards[2]) == "hero:nick" and flow.prepare_model().slots[1].hero == "nick", "Nick into the left slot")
+    check(flow.prepare_model().slots[1].hero == "penny" and Heroes.owned(flow.profile, "penny"), "Penny (the 1-2 gift) in the left slot")
     check(flow.prepare_model().slots[2].locked and flow.prepare_model().slots[2].lock_text == "通关 1-4 解锁", "right slot still locked until 1-4")
     check(tap(flow.ui.layout.prepare_start) == "start" and flow.sim.stage.id == "pine_03" and flow.runs == 5
-        and flow.sim.heroes.size() == 2, "出战 starts 1-3 (出战's stage) with Bruno and Nick")
+        and flow.sim.heroes.size() == 2, "出战 starts 1-3 (出战's stage) with Bruno and Penny")
     flow.pause()
     flow.quit()
     check(tap_rect(flow.result_buttons().home) == "home" and to_map() and pick(1) == "stage:pine_02" and flow.runs == 6, "1-2 again from the map")
@@ -171,7 +174,7 @@ func run():
     var m5: Dictionary = flow.result_model()
     check(r5.outcome == "victory" and m5.stage_label == "1-3 攻陷松林要塞" and m5.reason_text == "要塞攻陷", "scripted finger clears 1-3")
     var w5: int = flow.sim.result().waves_cleared
-    check(m5.total == 0 and flow.sim.boss_dead and m5.gold == m5.kills * 1 + w5 * 10 + 65 and m5.xp == 30   # KES-C-74 1-3 pay
+    check(m5.total == 0 and flow.sim.boss_dead and m5.gold == m5.kills * 1 + w5 * 10 + 65 and m5.xp == Heroes.stage_xp(flow.data, "pine_03", true, true)   # KES-C-74 1-3 pay
         and m5.first_clear_name == "感应线圈", "1-3 victory: boss down, kill + milestone + win gold")
     var trial_fail := trials_broken(stats5)
     check(trial_fail == "", "rivet trial met and broken: " + trial_fail)

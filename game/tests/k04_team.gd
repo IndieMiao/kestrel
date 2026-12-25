@@ -1,6 +1,7 @@
 extends SceneTree
 # K04 headless tests for formations: TeamRules validation and factions, RosterState
-# (owned heroes kept apart from tutorial / trial loans, grants booked once), and the
+# (owned heroes kept apart from loans, grants booked once; KES-C-101: a new profile has no
+# trial loans any more, the shipped start is Bruno alone), and the
 # prepare screen in BattleFlow driven by screen taps (ECO-02 formation part: a refused
 # team change leaves the state as it was and shows why). Also draws the prepare screen
 # and a battle with every lead skill on the view to catch drawing errors.
@@ -89,31 +90,32 @@ func test_factions():
     var d := WaveContent.load_all()
     var f := TeamRules.factions(team("bruno", "penny", "nick"), d)
     check(f.counts == {"wing": 2, "storm": 1} and f.active.keys() == ["wing"] and f.banner == "", "default team: wing pair")
-    check(TeamRules.faction_benefits(team("bruno", "penny", "nick"), d, "wing"), "Bruno lead boomerang breaks: wing pair benefits")
-    check(not TeamRules.faction_benefits(team("penny", "bruno", "nick"), d, "wing"), "Penny lead, Bruno aid: no break skill in use")
+    # KES-C-101: every back-side hit still breaks armor, so the wing pair always has a use; no
+    # skill jumps or knocks back any more, so the storm and tusk pairs have none.
+    check(TeamRules.faction_benefits(team("bruno", "penny", "nick"), d, "wing") and TeamRules.faction_benefits(team("penny", "bruno", "nick"), d, "wing"),
+        "wing pair: armor break, whoever is first")
     var g := TeamRules.factions(team("bruno", "nick", "astra"), d)
     check(g.active.keys() == ["storm"], "Nick + Astra: storm pair")
-    check(not TeamRules.faction_benefits(team("bruno", "nick", "astra"), d, "storm"), "storm pair with aids only: no jump skill in use")
-    check(TeamRules.faction_benefits(team("astra", "nick", "bruno"), d, "storm"), "Astra lead hammer jumps: storm benefits")
+    check(not TeamRules.faction_benefits(team("astra", "nick", "bruno"), d, "storm"), "storm pair: no jump skill any more")
     var h := TeamRules.factions(team("bruno", "penny", "astra"), d)
     check(h.active.keys() == ["wing"] and h.counts.storm == 1, "one storm hero: no storm pair")
 
 func test_roster_state():
-    var d := WaveContent.load_all()
+    var d := Content.load_all()
     var rs = RosterState.new(d)
-    check(rs.owned_ids() == ["bruno"] and rs.owned_count() == 1, "start: only Bruno owned")
-    check(rs.status("penny") == "tutorial" and rs.status("nick") == "tutorial" and rs.status("astra") == "trial",
-        "Penny and Nick are tutorial loans, Astra a trial")
-    check(rs.can_field("astra") and not rs.is_owned("astra"), "loaned hero fields but is not owned")
-    check(rs.team == team("bruno", "penny", "nick"), "start team from follow.json")
+    check(rs.owned_ids() == ["bruno"] and rs.owned_count() == 1 and rs.loans.is_empty(), "start: only Bruno owned, no trial loans")
+    check(rs.status("penny") == "" and not rs.can_field("astra"), "Penny, Nick and Astra are not on loan any more")
+    check(rs.team == team("bruno"), "start team: Bruno alone (team.json start)")
+    var loaned = RosterState.new(d, {"owned": {"bruno": {"stars": 1}}, "loans": {"astra": "trial"}}, team("bruno"))
+    check(loaned.can_field("astra") and not loaned.is_owned("astra"), "a loan (kept for old content) fields but is not owned")
     var before: Dictionary = rs.team.duplicate(true)
-    var r: Dictionary = rs.set_team(team("nick", "nick", "astra"))
+    var r: Dictionary = rs.set_team(team("bruno", "bruno"))
     check(not r.ok and r.code == "duplicate" and rs.team == before, "refused change leaves the team as it was")
-    r = rs.set_team(team("astra", "bruno", null))
-    check(r.ok and rs.team == team("astra", "bruno", null), "valid change applied")
     check(rs.grant_hero("penny", "grant:tavern_first:penny") and rs.is_owned("penny") and rs.status("penny") == "owned",
-        "granting Penny makes her owned and clears the loan flag")
-    check(not rs.loans.has("penny") and rs.owned_count() == 2, "loan gone, owned count 2")
+        "granting Penny makes her owned")
+    r = rs.set_team(team("penny", "bruno", null))
+    check(r.ok and rs.team == team("penny", "bruno", null), "valid change applied")
+    check(rs.owned_count() == 2, "owned count 2")
     check(not rs.grant_hero("penny", "grant:tavern_first:penny") and rs.owned_count() == 2, "same grant_id booked once")
     check(not rs.grant_hero("lance", "grant:x"), "unknown hero cannot be granted")
 
@@ -144,7 +146,7 @@ func test_prepare_flow():
     var runs: int = f.runs
     check(f.press(center(f.ui.layout.prepare_start), 1) == "start" and f.overlay == "" and f.runs == runs + 1, "出战 starts a new run")
     check(f.sim.team == team("penny", "bruno", "astra") and f.roster.team == f.sim.team, "new run fields the chosen team")
-    check(f.sim.lead.stats.id == "penny" and f.sim.lead_skill.kind == "bounce_bomb", "Penny leads with the bouncing bomb")
+    check(f.sim.lead.stats.id == "penny" and f.sim.heroes[0].combat.slots[0].id == "heal", "Penny first, with her 治疗术")
     # Retry keeps the team.
     to_result(f)
     f.press(f.result_buttons().main.get_center(), 1)
@@ -183,8 +185,8 @@ func test_prepare_rejects():
     to_prepare(g)
     check(g.press(card_pt(g, "astra"), 1) == "rejected" and g.notice == "先选一个位置" and g.draft == team("bruno", "penny", "nick"),
         "full team and no slot: asks for a slot")
-    # Unavailable hero (no loan) via roster state.
-    g.roster.loans.erase("astra")
+    # Unavailable hero (not owned, no loan) via roster state.
+    g.roster.owned.erase("astra")
     g.press(slot_pt(g, "left"), 1)
     check(g.press(card_pt(g, "astra"), 1) == "rejected" and g.notice == "阿斯特拉 未拥有，也不在试用中", "unowned, unloaned hero refused")
     # Empty aid slot is fine (left is still selected after the refusal).
@@ -197,18 +199,19 @@ func test_prepare_model():
     to_prepare(f)
     var m: Dictionary = f.prepare_model()
     check(m.slots.map(func(s): return s.hero) == ["bruno", "penny", "nick"], "slots lead, left, right")
-    check(m.slots[0].skill == "回旋盾" and m.slots[1].skill == "挂弹" and m.slots[2].skill == "破甲补雷", "slot shows the skill used there")
-    check(m.slots[1].loan and not m.slots[0].loan, "Penny marked 试用, Bruno owned")
+    # KES-C-101: a slot and a card show the hero's skills in slot order (no lead skill or assist).
+    check(m.slots[0].skill == "旋风斩" and m.slots[1].skill == "治疗术" and m.slots[2].skill == "火球", "slot shows the skills the hero fights with")
+    check(not m.slots[1].loan and not m.slots[0].loan, "everyone owned (no trial tag)")
     check(m.cards.map(func(c): return c.hero) == ["bruno", "penny", "nick", "astra"], "four selectable heroes")
-    check(m.cards[3].loan and m.cards[3].slot == -1 and m.cards[3].tier == "UR" and m.cards[3].faction == "风暴", "Astra card: UR storm trial, not in team")
-    check(m.cards[0].role == "lead" and m.cards[0].desc.begins_with("回旋盾"), "no slot picked: cards show lead skills")
+    check(m.cards[3].slot == -1 and m.cards[3].tier == "UR" and m.cards[3].faction == "风暴", "Astra card: UR storm, not in team")
+    check(m.cards[0].desc == "战士 Lv1 · 旋风斩" and m.cards[1].desc == "祭祀 Lv1 · 治疗术", "cards: class, level and skills")
     check(m.factions == ["金翼：破甲 +1 秒"], "wing pair line: %s" % [m.factions])
     f.press(slot_pt(f, "right"), 1)
     m = f.prepare_model()
-    check(m.cards[3].role == "assist" and m.cards[3].skill == "余电" and m.slots[2].selected, "aid slot picked: cards show assists")
+    check(m.slots[2].selected, "a slot picked")
     f.press(card_pt(f, "astra"), 1)
     m = f.prepare_model()
-    check(not m.slots[2].triggers and m.slots[2].skill == "余电", "Astra aid under Bruno: 余电 marked as not triggering")
+    check(m.slots[2].triggers and m.slots[2].skill == "火球", "Astra in the right slot with her 火球")
     check(m.factions == ["金翼：破甲 +1 秒"], "Nick out, Astra in: still wing pair only")
     f.press(slot_pt(f, "left"), 1)
     f.press(card_pt(f, "nick"), 1)
@@ -218,12 +221,12 @@ func test_prepare_model():
 func test_avatars_for_team():
     var f = BattleFlow.new(WaveContent.load_all())
     var a: Array = f.avatars()
-    check(a.map(func(x): return x.hero) == ["penny", "bruno", "nick"] and a[0].loan and not a[1].loan, "default avatars, loans tagged")
+    check(a.map(func(x): return x.hero) == ["penny", "bruno", "nick"] and not a[0].loan and not a[1].loan, "default avatars, nobody on loan")
     f.roster.set_team(team("astra", null, "bruno"))
     f.new_run()
     a = f.avatars()
-    check(a.map(func(x): return x.hero) == ["", "astra", "bruno"] and a[0].empty and a[1].role == "lead", "empty left aid avatar")
-    check(a[1].pips_max == 0 and a[2].progress == 1.0, "Bruno aid ring shows guard shield cooldown")
+    check(a.map(func(x): return x.hero) == ["", "astra", "bruno"] and a[0].empty and a[1].role == "", "empty left aid avatar, no lead role")
+    check(a[1].pips_max == 0 and a[2].progress == 1.0 and a[2].ready, "rings: the first slot's cooldown, ready at the start")
 
 # ---- view ----
 
@@ -260,6 +263,5 @@ func test_view_prepare_and_skills():
         n = view.draw_count
         await process_frame
         check(view.draw_count > n, "battle with %s lead drawn" % t.lead)
-        if t.lead == "nick" or t.lead == "astra":
-            check(seen.has("chain"), "%s lead: chain effect shown (%s)" % [t.lead, seen.keys()])
+        check(seen.has("blast") or seen.has("ray"), "%s first: skill and attack effects shown (%s)" % [t.lead, seen.keys()])
     view.free()
