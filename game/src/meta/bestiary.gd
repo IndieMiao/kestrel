@@ -18,8 +18,9 @@ static func ids(data: Dictionary) -> Array:
     return entries(data).map(func(e): return str(e.id))
 
 # Units a stage puts on the field: its field order and waves, the field boss and the units
-# its kit summons, in first-seen order.
-static func stage_units(stage: Dictionary, battle: Dictionary) -> Array:
+# its kit summons (KES-C-97: the summon of each kit skill row, abilities = abilities.json; read
+# from game/data when not given), in first-seen order.
+static func stage_units(stage: Dictionary, battle: Dictionary, abilities := {}) -> Array:
     var out: Array = []
     var add := func(u):
         if u is String and u != "" and not out.has(u):
@@ -31,9 +32,12 @@ static func stage_units(stage: Dictionary, battle: Dictionary) -> Array:
     for u in field.get("order", []):
         add.call(u)
     var kit: Dictionary = battle.get("boss_kits", {}).get(str(boss.get("kit", "")), {})
+    if not kit.is_empty() and abilities.is_empty():
+        abilities = Content.read("abilities")
     for s in kit.get("skills", {}).values():
-        if s is Dictionary and s.has("unit"):
-            add.call(str(s.unit))
+        var row: Dictionary = abilities.get("abilities", {}).get(str(s.get("id", "")) if s is Dictionary else str(s), {})
+        if row.has("summon"):
+            add.call(str(row.summon.unit))
     for w in stage.get("waves", []):
         if w is Dictionary and w.has("units") and w.has("pattern"):
             for u in Content.wave_units(w):
@@ -44,7 +48,7 @@ static func stage_units(stage: Dictionary, battle: Dictionary) -> Array:
 static func stages_of(unit: String, data: Dictionary) -> Array:
     var out: Array = []
     for s in data.battle.stages:
-        if stage_units(s, data.battle).has(unit):
+        if stage_units(s, data.battle, data.get("abilities", {})).has(unit):
             out.append(str(s.id))
     return out
 
@@ -53,7 +57,7 @@ static func from_stages(data: Dictionary, won: Callable) -> Dictionary:
     var out := {}
     for s in data.battle.stages:
         if won.call(str(s.id)):
-            for u in stage_units(s, data.battle):
+            for u in stage_units(s, data.battle, data.get("abilities", {})):
                 out[u] = 1
     return out
 

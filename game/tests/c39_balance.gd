@@ -60,7 +60,8 @@ func test_data():
     var rot := func(k): return k.phases.map(func(p): return p.rotation)
     check(rot.call(k1) != rot.call(k2), "1-5 boss uses another skill mix")
     check(float(s5.field.boss.hp) > float(Content.find_stage(b, "pine_03").field.boss.hp), "1-5 boss tougher than 1-3")
-    check(int(k2.skills.slam.hit) > int(k1.skills.slam.hit) and int(k2.skills.sweep.lines) > int(k1.skills.sweep.lines),
+    var row := func(k, sid): return data.abilities.abilities[str(k.skills[sid])]     # KES-C-97: the kits' skill rows
+    check(int(row.call(k2, "slam").base) > int(row.call(k1, "slam").base) and int(row.call(k2, "sweep").count) > int(row.call(k1, "sweep").count),
         "1-5 boss hits harder and sweeps wider")
 
 func wipe(dir: String):

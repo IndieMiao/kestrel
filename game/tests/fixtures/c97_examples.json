@@ -1,0 +1,34 @@
+{
+ "note": "KES-C-97: the worked examples of design KES-C-93 v3.1 (sections 3.1, 3.2, 6.1, 7.1, 9.4) as skill and buff rows, for tests/c97_skills.gd only. The real hero skills come with KES-C-94; these numbers only show the formula and the plan A / plan B timing.",
+ "abilities": {
+  "ex_fireball": {"name": "火球", "school": "fire", "effect": "damage", "trigger": "active", "target": "nearest", "shape": "single",
+   "delivery": "projectile", "speed": 600, "range": 400, "base": 30, "mana_cost": 15, "cooldown": 4, "windup": 0, "can_crit": true,
+   "school_buff_ratio": 0.3, "milestones": {"3": {"school_buff_ratio": 0.45}, "5": {"splash": {"radius": 60, "ratio": 0.5}}}},
+  "ex_frost_nova": {"name": "冰霜新星", "school": "frost", "effect": "damage", "trigger": "active", "target": "self", "shape": "circle", "radius": 120,
+   "delivery": "instant", "range": 0, "base": 20, "mana_cost": 25, "cooldown": 10, "windup": 0, "can_crit": true},
+  "ex_meteor": {"name": "陨石", "school": "fire", "effect": "damage", "trigger": "active", "target": "densest", "shape": "circle", "radius": 100,
+   "delivery": "ground", "range": 400, "base": 60, "mana_cost": 35, "cooldown": 18, "windup": 0, "can_crit": true},
+  "ex_fireball_b": {"name": "火球（乙）", "school": "fire", "effect": "damage", "trigger": "active", "target": "nearest", "shape": "single",
+   "delivery": "projectile", "speed": 600, "range": 400, "base": 30, "mana_cost": 25, "mana_reserve": 15, "cooldown": 1.5, "windup": 0, "can_crit": true},
+  "ex_frost_nova_b": {"name": "冰霜新星（乙）", "school": "frost", "effect": "damage", "trigger": "active", "target": "self", "shape": "circle", "radius": 120,
+   "delivery": "instant", "range": 0, "base": 20, "mana_cost": 30, "cooldown": 4, "windup": 0, "can_crit": true},
+  "ex_meteor_b": {"name": "陨石（乙）", "school": "fire", "effect": "damage", "trigger": "active", "target": "densest", "shape": "circle", "radius": 100,
+   "delivery": "ground", "range": 400, "base": 60, "mana_cost": 40, "cooldown": 6, "windup": 0, "can_crit": true},
+  "ex_whirlwind": {"name": "旋风斩", "school": "physical", "effect": "damage", "trigger": "active", "target": "self", "shape": "circle", "radius": 90,
+   "delivery": "instant", "range": 0, "base": 6, "mana_cost": 20, "cooldown": 6, "windup": 0, "can_crit": true},
+  "ex_heal": {"name": "治疗术", "school": "heal", "effect": "heal", "trigger": "active", "target": "weakest_ally", "shape": "single",
+   "delivery": "instant", "range": 300, "base": 20, "mana_cost": 20, "cooldown": 8, "windup": 0, "can_crit": true},
+  "ex_ward": {"name": "护盾术", "school": "heal", "effect": "shield", "trigger": "active", "target": "weakest_ally", "shape": "single",
+   "delivery": "instant", "range": 300, "base": 20, "mana_cost": 20, "cooldown": 10, "windup": 0, "can_crit": true,
+   "applies": [{"buff": "shield", "to": "target"}]},
+  "ex_missiles": {"name": "奥术飞弹", "school": "arcane", "effect": "damage", "trigger": "active", "target": "nearest", "shape": "single",
+   "delivery": "projectile", "speed": 700, "range": 400, "base": 30, "hits": 3, "mana_cost": 20, "cooldown": 5, "windup": 0, "can_crit": true},
+  "ex_smash": {"name": "砸地（击退）", "school": "physical", "effect": "damage", "trigger": "active", "target": "nearest", "shape": "circle", "radius": 120,
+   "delivery": "ground", "range": 300, "base": 40, "windup": 1.0, "displace": {"dir": "push", "dist": 80}},
+  "ex_war_cry": {"name": "战吼", "school": "physical", "effect": "buff", "trigger": "active", "target": "team", "mana_cost": 20, "cooldown": 12,
+   "applies": [{"buff": "ex_war_cry", "to": "target"}]}
+ },
+ "buffs": {
+  "ex_war_cry": {"name": "战吼", "polarity": "buff", "effects": [{"type": "stat", "stat": "dmg_bonus", "add": 0.15}], "duration": 8.0, "stacking": "strongest"}
+ }
+}

@@ -6,6 +6,7 @@ const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old 
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const TeamRules = preload("res://src/meta/team_rules.gd")
+const EnemyRows = preload("res://tests/lib/enemy_rows.gd")
 const NEVER := 1000000
 const BIG := 99999.0
 var failures := 0
@@ -38,7 +39,7 @@ func content() -> Dictionary:
     var c: Dictionary = WaveContent.load_all().duplicate(true)
     for id in c.battle.units:
         c.battle.units[id].speed = 0
-        c.battle.units[id].cd = 999   # enemies never attack unless a test wants it
+        EnemyRows.set_cd(c, id, 999)   # enemies never attack unless a test wants it (KES-C-97: their rows)
     return c
 
 func team(lead, left = null, right = null) -> Dictionary:
@@ -240,7 +241,7 @@ func test_aftershock_needs_blast():
 
 func test_bruno_guard_shield():
     var c := content()
-    c.battle.units.goblin.cd = 0.1
+    EnemyRows.set_cd(c, "goblin", 0.1)
     var s = bare(team("nick", "bruno", null), c)
     no_normals(s)
     var n := hero(s, "nick")

@@ -200,9 +200,8 @@ func covered(sim, e: Dictionary) -> Array:
                 # the charger is gone) use the path so far.
                 var end: Vector2 = m.p if m != null else tell.to
                 var start: Vector2 = tell.from
-                var bcfg = sim.get("bcfg")
-                if m != null and bcfg is Dictionary and bcfg.units.has(m.unit):
-                    var back: Vector2 = end - tell.dir * float(bcfg.units[m.unit].charge_speed) / hz
+                if m != null and sim.has_method("charge_speed"):
+                    var back: Vector2 = end - tell.dir * float(sim.charge_speed(m)) / hz   # KES-C-97: the runner row's charge
                     if back.distance_to(end) < tell.from.distance_to(end):
                         start = back
                 var q := Geometry2D.get_closest_point_to_segment(h.p, start, end)

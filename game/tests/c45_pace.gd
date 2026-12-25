@@ -23,6 +23,7 @@ const Content = preload("res://src/battle/battle_content.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const Upgrades = preload("res://src/battle/upgrades.gd")
 const Play = preload("res://tests/lib/c39_play.gd")
+const EnemyRows = preload("res://tests/lib/enemy_rows.gd")    # KES-C-97: enemy skill rows
 const STAGES := ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"]
 const SEEDS := [1, 2, 3, 4, 5, 6]
 var failures := 0
@@ -96,9 +97,9 @@ func test_pace_numbers():
     var cd_old := sec(old, old._unit_cd(g_old))
     var cd_now := sec(now, now._unit_cd(g_now))
     print("C45_PACE enemy goblin_cd %.2fs -> %.2fs, goblin_tell %.2fs -> %.2fs, archer_tell %.2fs -> %.2fs, volley_tell %.2fs -> %.2fs" % [cd_old, cd_now,
-        float(data.battle.units.goblin.tell), float(data.battle.units.goblin.tell) * float(pc.enemy_tell),
-        float(data.battle.units.archer.tell), float(data.battle.units.archer.tell) * float(pc.enemy_tell),
-        float(data.battle.units.archer.volley.tell), float(data.battle.units.archer.volley.tell) * float(pc.enemy_tell)])
+        float(EnemyRows.slot(data, "goblin").windup), float(EnemyRows.slot(data, "goblin").windup) * float(pc.enemy_tell),
+        float(EnemyRows.slot(data, "archer", -1).windup), float(EnemyRows.slot(data, "archer", -1).windup) * float(pc.enemy_tell),
+        float(EnemyRows.slot(data, "archer", 0).windup), float(EnemyRows.slot(data, "archer", 0).windup) * float(pc.enemy_tell)])
     check(cd_now > cd_old * 1.3, "enemy rest longer")
     # A goblin's warning: from the tell to the hit is longer by enemy_tell.
     now.heroes[0].p = g_now.p + Vector2(0, 30)
@@ -109,7 +110,7 @@ func test_pace_numbers():
         if g_now.tell != null:
             tell = g_now.tell
             break
-    check(tell != null and int(tell.end_tick) - int(tell.start_tick) == now.ticks(float(data.battle.units.goblin.tell) * float(pc.enemy_tell)),
+    check(tell != null and int(tell.end_tick) - int(tell.start_tick) == now.ticks(float(EnemyRows.slot(data, "goblin").windup) * float(pc.enemy_tell)),
         "goblin warning stretched by enemy_tell")
     # Boss stage: boss rest stretched by boss_rest.
     var boss = BattleSim.new(data, "pine_03", {"upgrades": false})

@@ -14,6 +14,7 @@ const Content = preload("res://src/battle/battle_content.gd")
 const WaveContent = preload("res://tests/lib/wave_content.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
+const EnemyRows = preload("res://tests/lib/enemy_rows.gd")
 const MAX_TICKS := 6000
 const NO_LEVELS := -1000000000   # banked XP that never reaches a level (effect scenarios)
 var failures := 0
@@ -230,7 +231,13 @@ func scene(id: String, level: int, opts := {}) -> Dictionary:
     var hp := float(opts.get("hp", 1000000))
     var hit := int(opts.get("hit", 0))
     for uid in s.bcfg.units:
-        s.bcfg.units[uid].hit = hit
+        # KES-C-97: the warned skills' rows (a hit is at least 1, so harmless enemies have none).
+        if hit > 0:
+            for r in s.bcfg.units[uid].slots:
+                EnemyRows.row(s.data, r).base = hit
+        else:
+            s.bcfg.units[uid].slots = []
+    s._abs = {}
     var spots: Array = []
     if opts.get("line", false):
         # A column straight up from the squad: what a piercing shot passes through.

@@ -14,6 +14,7 @@ const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const Campaign = preload("res://src/meta/campaign.gd")
+const Combat = preload("res://src/battle/combat.gd")
 const NEVER := 1000000
 var failures := 0
 
@@ -90,6 +91,10 @@ func of(events: Array, type: String) -> Array:
 func ogre(s) -> Dictionary:
     return s.bcfg.units.ogre
 
+# KES-C-97: the ogre's rivet trial row (abilities.json ogre_trial).
+func trial_row(s) -> Dictionary:
+    return s.ab(ogre(s).trial)
+
 # An ogre in hammer reach of the squad (nearest hero ~110 u away, outside the engage
 # circle so heroes do not hit it unless a test wants them to).
 func boss(s) -> Dictionary:
@@ -107,8 +112,8 @@ func rally(s, p: Vector2):
 
 # Opens the trial as the boss's strike trial.first (after one hammer), as in play.
 func open_trial(s, m: Dictionary):
-    m.shots = int(ogre(s).trial.first) - 1
-    s._start_trial(m, ogre(s))
+    m.shots = int(trial_row(s).cast_if.nth.first) - 1
+    s._start_trial(m, trial_row(s))
     s.drain_events()
 
 # ---- stage ----
@@ -123,23 +128,31 @@ func test_stage_layout():
     check(total == 25, "1-3 has 25 enemies (%d)" % total)
     var last: Array = Content.layout(s.bcfg, s.stage.waves[3])
     check(last[4] == ["ogre", Vector2(360, 205)] and last.size() == 5, "boss wave: ogre at the gate plus 4 goblins")
-    var t: Dictionary = ogre(s).trial
+    # KES-C-97: the trial, its timeout and the hammer are skill table rows; the damage taken and the
+    # stun are the trial's buffs (ogre_trial_guard while it runs, ogre_down when it breaks).
+    var t: Dictionary = trial_row(s)
+    var bf: Dictionary = s.data.buffs.buffs
     var spots: Array = t.rivets.map(func(x): return Vector2(x[0], x[1]))
     check(spots == [Vector2(180, 360), Vector2(540, 360)] and int(t.rivet_radius) == 70 and float(t.rivet_hold) == 0.3, "rivets from docs/02")
-    check(float(t.sec) == 5.0 and float(t.taken) == 0.3 and float(t.stun_sec) == 3.0 and float(t.stun_taken) == 1.5, "trial numbers")
-    check(float(t.fail_tell) == 0.5 and int(t.fail_hit) == 27, "timeout numbers (KES-C-59: 27 on each living hero)")
-    check(int(ogre(s).hp) == 620 and int(ogre(s).hit) == 54 and int(ogre(s).radius) == 135 and float(ogre(s).tell) == 1.25,
-        "02 ogre row unchanged")
+    check(float(t.duration) == 5.0 and is_equal_approx(1.0 + float(bf.ogre_trial_guard.effects[0].add), 0.3)
+        and float(bf.ogre_down.duration) == 3.0 and is_equal_approx(1.0 + float(bf.ogre_down.effects[1].add), 1.5)
+        and str(bf.ogre_down.effects[0].type) == "stun" and str(bf.ogre_down.boss_rule) == "none", "trial numbers")
+    var fail: Dictionary = s.ab(t.on_timeout)
+    check(float(fail.windup) == 0.5 and int(fail.base) == 27 and str(fail.shape) == "field", "timeout numbers (KES-C-59: 27 on each living hero)")
+    var hm: Dictionary = s.ab(ogre(s).slots[0])
+    check(int(ogre(s).hp) == 620 and int(hm.base) == 54 and int(hm.radius) == 135 and float(hm.windup) == 1.25 and float(hm.range) == 245
+        and float(hm.cooldown) == 4.2, "02 ogre row unchanged")
     check(s.stage.reward == "coil" and s.barrels.size() == 2, "1-3 first clear 感应线圈, two barrels")
 
 func test_trial_order():
-    var t: Dictionary = BattleSim.new(WaveContent.load_all()).bcfg.units.ogre.trial
+    var t: Dictionary = trial_row(BattleSim.new(WaveContent.load_all()))
     var picks: Array = []
     for n in range(1, 10):
-        if BattleSim._trial_strike(t, n):
+        if Combat.nth_ok(t, n):
             picks.append(n)
     check(picks == [2, 5, 8], "strikes 2, 5, 8 are trials (%s)" % str(picks))
-    check(BattleSim._trial_strike({"every": 3}, 3) and not BattleSim._trial_strike({"every": 3}, 2), "without first: every 3rd")
+    var every3 := {"cast_if": {"nth": {"every": 3}}}
+    check(Combat.nth_ok(every3, 3) and not Combat.nth_ok(every3, 2), "without first: every 3rd")
 
 func test_hammer_first():
     var s = bare()
@@ -575,6 +588,7 @@ func test_view():
     check(s.warnings().any(func(w): return w.shape == "field"), "field warning drawn")
     m.trial = null
     m.tell = null
+    s._apply_all(m, trial_row(s).on_break, {})    # KES-C-97: the stun is the ogre_down buff
     m.stun = 120
     view.tick(1.0 / 60)
     await process_frame
