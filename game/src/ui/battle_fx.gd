@@ -21,6 +21,7 @@ var last_pos := {}       # enemy id -> last ground position (kills arrive after 
 var team_hit_tick := -100000
 var number_seq := 0      # KES-C-50: numbers alternate their sideways drift by this
 var heavy_tags: Array = []   # KES-C-50 impact.json heavy_tags: these hits get the bigger number
+var school_colors := {}      # KES-C-102 ui.json school_colors (the view sets it): heal numbers
 
 func _init(fx_cfg: Dictionary, tick_hz := 60):
     fx = fx_cfg
@@ -47,7 +48,7 @@ func consume(sim, events: Array):
         match str(e.type):
             "damage":
                 flash[e.target] = t
-                _number(t, e.target, e.impact, int(e.amount), float(e.coef) < 1.0, bool(e.get("crit", false)), _heavy(e))
+                _number(t, e.target, e.impact, int(e.amount), float(e.coef) < 1.0, bool(e.get("crit", false)), _heavy(e), str(e.get("school", "")))
                 var from = hero_pos(sim, str(e.source_id))
                 if e.tag == "normal" and from != null:
                     var melee := false
@@ -82,8 +83,10 @@ func consume(sim, events: Array):
                 # KES-C-59: the number rises from the hero that was hit.
                 team_hit_tick = t
                 var basic := str(e.get("basic", ""))
+                # KES-C-102 (design KES-C-94 section 10): in the hit's school colour, "-" first.
                 items.append({"kind": "team_hit", "t0": t, "dur": ticks(fx.team_hit_sec), "pos": e.get("pos", sim.center),
-                    "text": "-%d" % int(e.damage) if int(e.damage) > 0 else "盾 -%d" % int(e.absorbed), "basic": basic})
+                    "text": "-%d" % int(e.damage) if int(e.damage) > 0 else "盾 -%d" % int(e.absorbed), "basic": basic,
+                    "school": str(e.get("school", "physical"))})
                 if basic != "":
                     # KES-C-90: an enemy normal attack marks the hero it hit: claw marks (physical) or
                     # a violet burst (magic), unlike the red-warned skills.
@@ -117,7 +120,11 @@ func consume(sim, events: Array):
                 items.append({"kind": "text", "t0": t, "dur": ticks(fx.coin_sec) * 2, "pos": sim.center + Vector2(0, -70),
                     "text": "+" + str(names.get(e.gear, e.gear)), "color": "ffe9a8"})
             "heal":
-                if int(e.amount) > 0:
+                if int(e.amount) > 0 and e.has("hero") and e.has("pos"):
+                    # KES-C-102: a hero's heal rises from the hero healed, "+n" in the heal colour.
+                    items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec), "pos": e.pos + Vector2(0, -40),
+                        "text": "+%d" % int(e.amount), "color": str(school_colors.get("heal", "3fe8b0"))})
+                elif int(e.amount) > 0:
                     items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec), "pos": sim.center + Vector2(0, -40),
                         "text": "+%d 生命" % int(e.amount), "color": "9ff5a8"})
             "boss_slam", "boss_aftershock", "boss_summon", "boss_sweep", "boss_barrage":
@@ -181,9 +188,9 @@ func _heavy(e: Dictionary) -> bool:
 
 # Damage on the same target within number_merge_sec adds into one number.
 # KES-C-50: a merge pops the number again (bump = tick of the last added hit).
-func _number(t: int, target, pos: Vector2, amount: int, reduced: bool, crit := false, heavy := false):
+func _number(t: int, target, pos: Vector2, amount: int, reduced: bool, crit := false, heavy := false, school := ""):
     for it in items:
-        if it.kind == "number" and it.target == target and t - it.t0 <= ticks(fx.number_merge_sec):
+        if it.kind == "number" and it.target == target and t - it.t0 <= ticks(fx.number_merge_sec) and str(it.get("school", "")) == school:
             it.amount += amount
             it.reduced = it.reduced and reduced
             it.crit = it.crit or crit
@@ -192,7 +199,7 @@ func _number(t: int, target, pos: Vector2, amount: int, reduced: bool, crit := f
             return
     number_seq += 1
     items.append({"kind": "number", "t0": t, "dur": ticks(fx.number_sec), "pos": pos, "target": target,
-        "amount": amount, "reduced": reduced, "crit": crit, "heavy": heavy, "bump": t, "seq": number_seq})
+        "amount": amount, "reduced": reduced, "crit": crit, "heavy": heavy, "bump": t, "seq": number_seq, "school": school})
 
 func prune(now: int):
     items = items.filter(func(it): return now - it.t0 <= it.dur)

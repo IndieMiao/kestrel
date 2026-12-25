@@ -754,7 +754,10 @@ class Validation(unittest.TestCase):
         field=L['field']
         bm=battle_map(f)
         self.assertEqual(field[1],bm['screen_origin_y'],'field starts where the ground projection starts')
-        self.assertAlmostEqual(field[3],bm['world_size'][1]*bm['y_scale'],msg='field height is the projected map depth')
+        # KES-C-102 (design KES-C-94 9.4): the band grew 195 -> 215 and the field moved down 20 with
+        # the same map, so the map's last 20 px run past the screen bottom (hero_margin keeps the squad on screen).
+        depth=bm['world_size'][1]*bm['y_scale']
+        self.assertTrue(field[3]<=depth<=field[3]+20,'field shows the projected map depth less at most the band growth')
         self.assertEqual(L['top_bar'][1]+L['top_bar'][3],field[1])
         # KES-C-89: no bottom bar; the battle map runs to the screen bottom and the stage art keeps
         # its place on the map (painted with the map top at y 140 of the 720x1280 image).
@@ -889,8 +892,32 @@ class Validation(unittest.TestCase):
         ha=L['hero_act']
         self.assertTrue(L['hero_detail'][0]<=ha[0] and ha[0]+ha[2]<=L['hero_detail'][0]+L['hero_detail'][2]
                         and L['hero_detail'][1]<=ha[1] and ha[1]+ha[3]<=L['hero_detail'][1]+L['hero_detail'][3],'the action sits in the detail area')
-        htaps=L['hero_tabs']+list(L['hero_slots'].values())+L['hero_bag']+[ha,L['hero_ws'],L['hero_auto']]+head
-        targets('hero page',htaps,('hero_overview','hero_bag_title','hero_notice'))
+        # KES-C-102 (design KES-C-94 9.1): hero cards, the 概览 / 技能 / 装备 switch (chip height, as the
+        # map's chapter tabs), one body per tab under it, 工坊 and 技能天赋 at the bottom. Each tab's
+        # targets with the shared ones: at least 48 dp, inside the screen, apart.
+        seg=L['hero_seg']
+        self.assertEqual(list(seg),['overview','skills','gear'])
+        shared=L['hero_tabs']+[L['hero_ws'],L['hero_talent']]+head
+        for r in seg.values():
+            self.assertTrue(inside(r) and r[3]>=56 and r[2]>=96,'segment %s'%r)
+            for c in L['hero_tabs']:
+                self.assertGreaterEqual(r[1],c[1]+c[3]+12,'segment under the hero cards (lift and the white triangle)')
+        body_top=max(r[1]+r[3] for r in seg.values())
+        body_end=min(L['hero_ws'][1],L['hero_talent'][1])
+        gear=list(L['hero_slots'].values())+L['hero_bag']+[ha,L['hero_auto']]
+        targets('hero page · 装备',shared+gear,('hero_bag_title','hero_notice'))
+        skills=L['hero_sk_rows']+L['hero_sk_spare']
+        targets('hero page · 技能',shared+skills,())
+        self.assertTrue(L['hero_sk_handle']>=48 and all(L['hero_sk_handle']<r[2] for r in L['hero_sk_rows']),'handle inside a slot row')
+        self.assertEqual(len(L['hero_sk_rows']),read('classes')['slots'])
+        for k in ('hero_overview','hero_stats_box','hero_talent_box','hero_sk_box','hero_sk_spare_box','hero_sk_detail'):
+            self.assertTrue(inside(L[k]) and L[k][1]>=body_top and L[k][1]+L[k][3]<=body_end,k)
+        for a,b in (('hero_overview','hero_stats_box'),('hero_stats_box','hero_talent_box'),('hero_sk_box','hero_sk_spare_box'),('hero_sk_spare_box','hero_sk_detail')):
+            self.assertFalse(overlap(L[a],L[b]),'%s %s'%(a,b))
+        for r in gear+skills:
+            self.assertTrue(r[1]>=body_top and r[1]+r[3]<=body_end,'tab body target between the switch and the bottom buttons: %s'%r)
+        sr=L['hero_stat_rows']
+        self.assertTrue(sr['y']+5*sr['h']+4*sr['gap']<=L['hero_stats_box'][1]+L['hero_stats_box'][3],'ten stats in two columns of five')
         self.assertTrue(all(below(r) for r in L['hero_tabs']),'hero tabs below the header')
         self.assertEqual(set(u['slot_icons']),set(p['slots']))
         self.assertEqual((t['hero_star_line'].count('%s'),t['hero_free_q'].count('%s'),t['hero_free_q'].count('%d')),(3,1,1))
@@ -913,13 +940,16 @@ class Validation(unittest.TestCase):
                 continue
             self.assertIn('fx_'+k,t,'workshop text for effect key %s'%k)
         self.assertEqual(len(u['quality_colors']),len(p['qualities']))
-        # KES-C-99 kit hero page (new gear switched on): eight slots, eight bag cells, its own colours.
+        # KES-C-99 kit in the 装备 segment (new gear switched on): eight slots, eight bag cells, its own colours.
         gc=read('gear')
         self.assertEqual(set(L['kit_slots']),set(gc['slots']))
         self.assertEqual(set(u['kit_slot_icons']),set(gc['slots']))
         self.assertEqual(len(L['kit_bag']),8)
         self.assertEqual(u['kit_quality_colors'],['e8eef4','5aa9ff','ffd94a','6fdc6f','ff9b2f'])
-        targets('kit hero page',L['hero_tabs']+list(L['kit_slots'].values())+L['kit_bag']+[ha,L['hero_auto']]+head,('hero_overview','kit_bag_title','hero_notice'))
+        kit=list(L['kit_slots'].values())+L['kit_bag']+[ha,L['hero_auto']]
+        targets('hero page · 装备 (KES-C-99 new gear on)',L['hero_tabs']+[L['hero_ws'],L['hero_talent']]+head+kit,('kit_bag_title','hero_notice'))
+        self.assertTrue(all(r[1]>=max(x[1]+x[3] for x in L['hero_seg'].values()) and r[1]+r[3]<=L['hero_detail'][1] for r in list(L['kit_slots'].values())+L['kit_bag']+[L['kit_bag_title']]),
+            'the kit sits between the segment switch and the detail area')
         for k in ('bag_count','drop_stash','drop_sold','drop_stash_tag','grow_err_bag_full','grow_err_unique','grow_err_off'):
             self.assertTrue(t[k],k)
         self.assertTrue(t['grow_ok_craft'])
@@ -996,23 +1026,35 @@ class Validation(unittest.TestCase):
         for k in ('beast_where','beast_tip'):
             self.assertEqual(t[k].count('%s'),1,k)
         self.assertEqual(t['beast_count'].count('%d'),2)
-        # KES-C-101 interim skill tree page (KES-C-102 draws the big tree): the hero line, the points
-        # line and bar under the header, the description panel with its button inside, at least 48 dp,
-        # nothing overlapping; the nodes come from talent_trees.json (test_talent_tree).
-        for k in ('tree_notice','tree_points','tree_bar','tree_detail','tree_act'):
-            self.assertTrue(below(L[k]) and inside(L[k]),k)
-        self.assertNotIn('tree_nodes',L); self.assertNotIn('tree_pairs',L); self.assertNotIn('tree_wings',L)
+        # KES-C-102 big tree (design KES-C-94 9.2 plan A): the header (返回, hero, points chip, 重置), the
+        # canvas between the header and the detail area, the mini map on its left edge, the notice
+        # line at the canvas bottom, the one main button under the detail area; no page tabs.
+        cv=L['tree_canvas']
+        self.assertTrue(inside(cv) and cv[1]>=L['page_bar'][1]+L['page_bar'][3],'canvas under the header')
+        for k in ('tree_map','tree_notice'):
+            r=L[k]
+            self.assertTrue(cv[0]<=r[0] and r[0]+r[2]<=cv[0]+cv[2] and cv[1]<=r[1] and r[1]+r[3]<=cv[1]+cv[3],k+' inside the canvas')
+        self.assertFalse(overlap(L['tree_map'],L['tree_notice']))
         dp,act=L['tree_detail'],L['tree_act']
-        self.assertTrue(dp[0]<=act[0] and act[0]+act[2]<=dp[0]+dp[2] and dp[1]<=act[1] and act[1]+act[3]<=dp[1]+dp[3],'the button inside the description panel')
+        self.assertTrue(cv[1]+cv[3]<=dp[1] and dp[1]+dp[3]<=act[1] and act[1]+act[3]<=1280,'canvas, detail, button top to bottom')
         self.assertTrue(act[2]>=96 and act[3]>=96,'tree button at least 48 dp')
-        tl=[L[k] for k in ('tree_notice','tree_points','tree_bar')]
-        for a in tl:
-            for c in tl:
-                if a is not c: self.assertFalse(overlap(a,c),'%s %s'%(a,c))
+        targets('tree header',[L['page_back'],L['tree_hero'],L['page_side']],('tree_points',))
+        self.assertTrue(L['tree_points'][1]>=L['page_bar'][1] and L['tree_points'][1]+L['tree_points'][3]<=L['page_bar'][1]+L['page_bar'][3])
+        tv=L['tree_view']
+        self.assertTrue(0<tv['zoom'][0]<=1.0<=tv['zoom'][1] and 0<tv['base']<=1.0 and 0<tv['lit_at']<1 and tv['slop']>0 and tv['wheel']>1)
+        self.assertEqual(set(tv['sizes']),{'skill','passive','enhance','variant','key','legend'})
         tt=read('talent_trees')
         for c in tt['trees'].values():
-            for n in c['nodes']:
-                self.assertTrue(n['pos'][1]-tt['hubs'][[h['id'] for h in tt['hubs']].index(n['hub'])]['pos'][1]>=-480,'a node within its page above its hub')
+            xs=[n['pos'][0] for n in c['nodes']]
+            # Every node on screen at zoom 1 (left of the trunk scaled by base, clear of the mini map).
+            lo=tv['trunk_x']+(min(xs)-tt['trunk_x'])*tv['base']; hi=tv['trunk_x']+(max(xs)-tt['trunk_x'])*tv['base']
+            self.assertTrue(lo-tv['sizes']['variant']/2>=L['tree_map'][0]+L['tree_map'][2] and hi+tv['sizes']['variant']/2<=720,'tree on screen at zoom 1: %s..%s'%(lo,hi))
+        tc=L['tree_confirm']
+        targets('tree reset confirm',[tc['no'],tc['yes']],())
+        self.assertLess(tc['no'][0],tc['yes'][0],'取消 left, 重置 right (design 9.6)')
+        for r in (tc['no'],tc['yes']):
+            self.assertTrue(tc['box'][0]<=r[0] and r[0]+r[2]<=tc['box'][0]+tc['box'][2] and tc['box'][1]<=r[1] and r[1]+r[3]<=tc['box'][1]+tc['box'][3])
+        self.assertNotIn('tree_bar',L)
         for k in ('tree_points','tree_hero','tree_page','tree_hub','tree_meta','tree_needs_skill','tree_slot','tree_slot_none','tree_btn_learn','tree_btn_up',
                   'tree_btn_light','tree_btn_swap','tree_btn_full','tree_btn_short','tree_btn_dark','tree_btn_locked','tree_confirm','tree_confirm_note',
                   'tree_ok_rank','tree_ok_switch','tree_ok_reset','skill_line','hero_level','hero_level_max','hero_desc','save_wiped','notice_ok_wiped',
@@ -1025,6 +1067,33 @@ class Validation(unittest.TestCase):
         icons=u['talent_icons']
         self.assertEqual({k for k in icons if k!='note'},{'_skill','_enhance','_variant','_passive','_key','_legend','_default'})
         self.assertTrue(all(v in u['icon_concepts'].values() for k,v in icons.items() if k!='note'),'tree icons from the icon table (KES-C-79)')
+        # KES-C-102 (design KES-C-94 section 10): number colours by school, mint for our hints, warn red apart.
+        sc=u['school_colors']
+        self.assertEqual({k:v for k,v in sc.items() if k!='note'},{'physical':'ffd23f','frost':'6cc8ff','fire':'ff8a1f','arcane':'b98cff',
+            'nature':'62d36b','heal':'3fe8b0','ally_hint':'62feda','warn':'e03b3b'})
+        self.assertTrue(set(read('combat')['schools'])-{'shadow','holy'}<=set(sc),'a colour for every open school')
+        self.assertIn('mana',u['hero_bar'])
+        # KES-C-102: what the hero page and the tree say about each class skill: one glyph, the 3 and 5
+        # level milestones, {field} placeholders the skill row has.
+        info=u['skill_info']; ab=read('abilities')['abilities']
+        skills={sk for c in read('classes')['classes'].values() for sk in c['skills']}
+        self.assertEqual({k for k in info if k!='note'},skills,'skill_info for every class skill')
+        for sk in skills:
+            it=info[sk]
+            self.assertTrue(set(it)<={'glyph','target','cond','extra','effect','ms'} and len(it['glyph'])==1 and set(it['ms'])=={'3','5'},sk)
+            self.assertEqual(set(ab[sk].get('milestones',{})),{'3','5'},sk)
+            texts=[it.get('target',''),it.get('effect','')]+[x[1] for x in it.get('extra',[])]
+            for line in texts:
+                for f,_ in re.findall(r'\{([a-z_]+)(%?)\}',line):
+                    self.assertIn(f,ab[sk],'%s: {%s} is a field of the skill row'%(sk,f))
+            self.assertEqual(ab[sk].get('effect')=='buff','effect' in it,'%s: buff skills say their effect'%sk)
+        self.assertEqual(len({info[sk]['glyph'] for sk in skills}),len(skills),'one glyph per skill')
+        for k in ('seg_overview','seg_skills','seg_gear','hero_talent_btn','ov_shards','ov_stats','ov_talent','sk_slots','sk_spare','sk_put',
+                  'sk_cost','sk_lv','sk_lv_up','sk_lv_new','sk_value','sk_value_up','wipe_title','wipe_line','chip_mana','tree_hub_first','tree_rank_up'):
+            self.assertTrue(t[k],k)
+        self.assertEqual((t['sk_cost'].count('%'),t['sk_value'].count('%s'),t['sk_value_up'].count('%s'),t['tree_rank_up'].count('%d')),(2,3,4,4))
+        for k in ('hp','atk','spell','armor','crit','crit_mult','regen','on_hit','speed','res'):
+            self.assertTrue(t['stat_'+k],k)
     def test_progression(self):
         # K06b: gear and talent effects are structured data dispatched by ID (docs/07), one
         # entry per gear / talent, with the numbers docs/03 gives.
@@ -1899,6 +1968,8 @@ class Validation(unittest.TestCase):
                     self.assertIn(arg,('free','open'))
                 elif kind=='tavern':
                     self.assertIn(arg,read('recruit')['layout'])
+                elif kind=='seg':
+                    self.assertIn(arg,L['hero_seg'])     # KES-C-102: a tab of the hero page switch
                 elif kind!='act':
                     self.assertIn(st['target'],L,'a layout rect')
             self.assertLessEqual(len(max((s['text'] for s in it['steps']),key=len)),16,'one bubble line')

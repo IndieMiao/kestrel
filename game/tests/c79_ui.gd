@@ -103,7 +103,7 @@ func test_tabs_and_layers():
     f.back()
     f.open_tree()
     f.press(center(L.page_side), 0)
-    check(f.press(center(L.confirm_buttons.yes), 0) == "reset" and Heroes.points_spent(Heroes.entry(f.profile, "bruno", f.data), f.data, "bruno") == 0, "确认 resets")
+    check(f.press(center(L.tree_confirm.yes), 0) == "reset" and Heroes.points_spent(Heroes.entry(f.profile, "bruno", f.data), f.data, "bruno") == 0, "确认 resets")
     f.back()
     # The tavern's records are its L2.
     f.overlay = "home"
@@ -142,6 +142,7 @@ func test_forge_again():
     check(f.hero_model().act.kind == "equip" and f.hero_act() == "equip", "a free copy: 穿上")
     check(f.hero_model().act.kind == "unequip", "worn: 卸下")
     f.hero_tab("penny")
+    f.hero_segment("gear")      # KES-C-102: the slots, bag and their action are on 装备
     f.hero_pick("edge")
     check(f.hero_model().act.kind == "craft" and f.hero_model().act.price > 0, "Penny, no free copy: 锻造 again (%s)" % f.hero_model().act.kind)
     check(f.press(f.layout("hero_act").get_center(), 0) == "craft" and Progression.total(f.profile, "edge") == 2, "the second 锋刃 forged from the page")
@@ -284,6 +285,25 @@ func test_screens(rich: bool):
         f.open_hero(id)
         await screen(view, "hero %s (%s)" % [id, tag], true)
         no_quality_words(view, "hero %s (%s)" % [id, tag])
+        # KES-C-102: 技能 (every slot picked in turn, the spare picked for 换上) and 装备.
+        f.hero_segment("skills")
+        if rich:
+            # every class skill learned at 5, the fourth spare
+            var cls: Dictionary = Heroes.cls(f.data, id)
+            var e: Dictionary = f.profile.heroes.owned[id]
+            e["nodes"] = {}
+            for sk in cls.skills:
+                e.nodes[Heroes.skill_node(f.data, id, str(sk))] = 5
+            e["slots"] = cls.skills.slice(0, 3)
+        for i in range(3):
+            f.skill_sel = i
+            await screen(view, "hero %s, 技能 slot %d (%s)" % [id, i + 1, tag], true)
+        if not f.hero_spare().is_empty():
+            f.skill_swap = str(f.hero_spare()[0])
+            await screen(view, "hero %s, 技能 换上 picked (%s)" % [id, tag], true)
+            f.skill_swap = ""
+        f.hero_segment("gear")
+        await screen(view, "hero %s, 装备 (%s)" % [id, tag], true)
         if rich or id == "bruno":
             for g in Progression.gear_ids(f.data):
                 f.hero_pick(str(g))
@@ -301,6 +321,15 @@ func test_screens(rich: bool):
     await screen(view, "talents (%s)" % tag, true)
     f.tree_tap("w_charge")
     await screen(view, "talents, a node picked (%s)" % tag, true)
+    # KES-C-102: the canvas scrolled to the top and zoomed out, a passive and a hub 4 legend picked.
+    f.tree_scroll = -99999.0
+    f._tree_clamp()
+    f.tree_tap("w_wargod")
+    await screen(view, "talents, the top, a legend picked (%s)" % tag, true)
+    f.tree_zoom_at(f.layout("tree_canvas").get_center(), 0.0)
+    f.tree_tap("w_vigor")
+    await screen(view, "talents, zoomed out, a passive picked (%s)" % tag, true)
+    f.tree_home()
     f.profile.wallet.coins = maxi(f.coins(), 1000)
     f.tree_act()
     check(f.tree_ask_reset() == "confirm", "talents (%s): 重置 asks" % tag)

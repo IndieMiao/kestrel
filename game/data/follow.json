@@ -21,6 +21,6 @@
   },
   "team": {"lead":"bruno","aids":["penny","nick"]},
   "battle_map": {"note": "KES-C-89 battle screen map (BattleSim merges these over the keys above; the squad lab keeps them): no bottom bar, the map runs from under the top HUD band (screen_origin_y) to the screen bottom. hero_margin [side, top, bottom] replaces center_margin there: hero feet and the rally centre share that box, so the centre reaches every edge a hero can stand at; side keeps a hero's sprite on screen, top keeps its head and HP bar below the band, bottom keeps the squad about 49 px above the screen bottom (out of the system gesture strip)",
-    "screen_origin_y": 195, "world_size": [720,1550], "hero_margin": [48,150,70]},
+    "screen_origin_y": 215, "world_size": [720,1550], "hero_margin": [48,150,70]},
   "lab": {"mob_count":24, "wave_size":6, "wave_interval_sec":6, "mob_hp":42, "mob_speed":86, "mob_hold":80}
 }

@@ -832,13 +832,13 @@ func test_switch():
     fo.quit()
     fo.open_home()
     fo.open_hero("bruno")
-    check(not fo.hero_model().has("kit") and fo.open_workshop() == "workshop", "off: the old hero page and the workshop")
+    check(fo.hero_model().kit.is_empty() and fo.open_workshop() == "workshop", "off: the old hero page and the workshop")
     var fn = BattleFlow.new(data, {}, SETTINGS, "")
     fn.quit()
     fn.open_home()
     fn.open_hero("bruno")
-    check(fn.hero_model().get("kit", false) and fn.open_workshop() == "locked" and not fn.home_model().chips.any(func(x): return x.icon == "icon_scrap"),
-        "on: the kit page, no workshop, no scrap chip")
+    check(not fn.hero_model().kit.is_empty() and not fn.hero_model().ws_open and fn.open_workshop() == "locked"
+        and not fn.home_model().chips.any(func(x): return x.icon == "icon_scrap"), "on: the kit in the 装备 segment, no workshop, no scrap chip")
     fo.quit()
     fn.quit()
 
@@ -900,7 +900,8 @@ func test_flow_keeps_chest():
     check(again.duplicate and again.body.kit.bag.size() == 1, "settling the same run again: nothing twice")
     g.open_home()
     g.open_hero("bruno")
-    check(g.hero_model().cards.size() == 1 and g.kit_pick(uid) == "focus" and not bool(Gear.item(g.profile, uid).new), "the hero page lists it; seen: not new")
+    g.hero_segment("gear")
+    check(g.hero_model().kit.cards.size() == 1 and g.kit_pick(uid) == "focus" and not bool(Gear.item(g.profile, uid).new), "the 装备 segment lists it; seen: not new")
     check(g.press(g.layout("hero_act").get_center(), 0) == "equip" and Gear.wearer(g.profile, uid) == "bruno", "穿上 from the hero page")
     var h = BattleFlow.new(data, {}, SETTINGS, dir)
     check(Gear.wearer(h.profile, uid) == "bruno", "worn after a restart")
@@ -934,11 +935,12 @@ func test_view():
     f.profile = Gear.auto_equip(f.profile, "bruno", f.data).body
     f.open_home()
     f.open_hero("bruno")
+    f.hero_segment("gear")
     f.kit_pick(str(f.kit_bag()[0]))
     view.queue_redraw()
     await process_frame
     await process_frame
-    check(view.layer_log.size() == view.LAYERS.size() and f.overlay == "hero" and f.hero_model().get("kit", false), "the kit hero page drawn")
+    check(view.layer_log.size() == view.LAYERS.size() and f.overlay == "hero" and not f.hero_model().kit.is_empty(), "the kit 装备 segment drawn")
     var boxes: Array = view.ui_boxes.slice(view.ui_overlay_from)
     var frames: Array = boxes.filter(func(x): return x.kind == "frame")
     var bad := []

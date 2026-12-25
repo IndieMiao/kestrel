@@ -66,7 +66,10 @@ func test_map():
     var field: Rect2 = f.layout("field")
     check(not L.has("bottom_bar") and field.end.y == SCREEN.end.y, "no bottom bar: the field reaches the screen bottom")
     check(field.position.y == BattleFlow.rect(L.top_bar).end.y and field.position.y == float(cfg.screen_origin_y), "the field starts under the top band, where the map does")
-    check(is_equal_approx(Ground.to_screen(cfg, f.sim.size).y, field.end.y), "the map's bottom edge is the screen bottom")
+    # KES-C-102 (design KES-C-94 9.4): the band grew 195 -> 215 and the field moved down 20 with the same
+    # map, so the map's bottom edge is up to 20 px under the screen bottom (hero_margin keeps the squad on screen).
+    var over: float = Ground.to_screen(cfg, f.sim.size).y - field.end.y
+    check(over >= 0.0 and over <= 20.0, "the map's bottom edge at most 20 px under the screen bottom (%.1f)" % over)
     check(f.input.field == field, "touches are taken on the whole field")
     # The squad lab keeps the K02 map (follow.json without battle_map).
     var lab: Dictionary = BattleSim.load_config()

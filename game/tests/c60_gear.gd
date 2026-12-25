@@ -253,6 +253,7 @@ func test_hero_page():
     var L: Dictionary = f.ui.layout
     check(f.hero_ids() == ["bruno", "penny", "nick", "astra"], "tabs: the four heroes the profile can field (%s)" % [f.hero_ids()])
     check(f.press(center(L.home_heroes.lead), 0) == "hero" and f.overlay == "hero" and f.hero_sel == "bruno", "home: the lead's card opens Bruno's page")
+    check(f.press(center(L.hero_seg.gear), 0) == "seg:gear" and f.hero_seg == "gear", "KES-C-102: the gear is on 装备")
     var m: Dictionary = f.hero_model()
     check(m.tabs.size() == 4 and m.tabs[0].selected and m.tabs[0].role == "主将" and m.tabs[1].role == "左援" and m.tabs[3].role == "",
         "tabs with the slot each fights in (%s)" % [m.tabs])
@@ -305,14 +306,20 @@ func test_layout():
         taps.append(BattleFlow.rect(L.hero_slots[k]))
     for a in L.hero_bag:
         taps.append(BattleFlow.rect(a))
-    for k in ["page_back", "hero_act", "hero_ws", "hero_auto"]:
+    for k in ["page_back", "hero_act", "hero_ws", "hero_auto", "hero_talent"]:
         taps.append(BattleFlow.rect(L[k]))
     check(L.hero_tabs.size() >= data.team.selectable.size() and L.hero_bag.size() == data.progression.gear.size(), "a tab per hero, a bag cell per template")
     for i in range(taps.size()):
         check(SCREEN.encloses(taps[i]) and taps[i].size.x >= 96 and taps[i].size.y >= 96, "hero page target %s inside, 48 dp" % taps[i])
         for j in range(i + 1, taps.size()):
             check(not taps[i].intersects(taps[j]), "hero page targets apart: %s %s" % [taps[i], taps[j]])
-    for k in ["hero_overview", "hero_notice"]:
+    # KES-C-102: the 概览 / 技能 / 装备 switch is a row of tabs at the chip height (as the map's chapter tabs).
+    for k in L.hero_seg:
+        var sg := BattleFlow.rect(L.hero_seg[k])
+        check(SCREEN.encloses(sg) and sg.size.x >= 96 and sg.size.y >= float(L.page_chip.h) and taps.all(func(r): return not r.intersects(sg)),
+            "switch tab %s inside, chip height, clear of the targets" % k)
+    # KES-C-102: the overview is 概览's, the notice 装备's (the targets above are 装备's and the shared ones).
+    for k in ["hero_notice"]:
         check(SCREEN.encloses(BattleFlow.rect(L[k])) and taps.all(func(r): return not r.intersects(BattleFlow.rect(L[k]))), k + " clear of the targets")
 
 # Every text and icon inside the frame it sits in (as c52_ui.gd), worst-case names; only
@@ -377,10 +384,12 @@ func test_probe():
     check_inside(view, "home hero cards (gold gear on everyone)", 24, band)
     for id in f.hero_ids():
         f.open_hero(id)
+        f.hero_segment("gear")
         await frame(view)
         check_inside(view, "hero page %s" % id)
         f.back()
     f.open_hero("nick")
+    f.hero_segment("gear")
     f.hero_gear_tap("twin")        # taken off Bruno: the long notice
     check(f.grow_notice.find("从布鲁诺身上取下") > 0, "the notice names who gave it up: %s" % f.grow_notice)
     await frame(view)

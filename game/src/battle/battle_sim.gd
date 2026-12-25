@@ -1860,7 +1860,7 @@ func _lose(h: Dictionary, m: Dictionary, tell: Dictionary, dmg: int):
     h.hp = maxi(0, int(h.hp) - (dmg - absorbed))
     var e := {"target": m.id, "attack_id": tell.attack_id, "hero": h.stats.id, "pos": h.p,
         "damage": dmg - absorbed, "absorbed": absorbed, "hp": h.hp, "max_hp": h.max_hp, "team_hp": team_hp,
-        "unit": m.unit, "skill": str(tell.get("skill", ""))}
+        "unit": m.unit, "skill": str(tell.get("skill", "")), "school": str(tell.get("school", "physical"))}
     if tell.has("basic"):
         e["basic"] = str(tell.basic)     # KES-C-90: a normal attack, "physical" or "magic"
     emit("team_damage", e)
@@ -1954,6 +1954,11 @@ func _apply(hits: Array) -> Array:
             de["crit"] = true
         if hit.has("on") and not hit.on.is_empty() and hit.on.has("school"):
             de["school"] = str(hit.on.school)
+        elif hit.has("on") and bool(hit.on.get("normal", false)):
+            # KES-C-102: a hero's normal attack names its school too (only the number's colour uses it).
+            var hh := HeroSkills.hero(self, src)
+            if not hh.is_empty():
+                de["school"] = str(hh.get("basic", {}).get("school", "physical"))
         emit("damage", de)
         if d[1]:
             emit("sunder", {"target": m.id, "source_id": hit.source, "root_id": hit.root})
