@@ -70,6 +70,11 @@ extends Node2D
 # animation, a caster holds a growing violet orb and looses a violet bolt that follows its hero;
 # a hit draws orange claw marks (physical) or a violet disc, ring and star (magic) on the hero,
 # over the warnings, with a smaller number in that colour, apart from the red skill hits.
+# KES-C-103 集合 button (KES-C-94 design 9.5) in the HUD under the stick: wood (secondary) circle
+# with four arrows pointing in and 集合; a white ring while the huddle runs; grey with the gone
+# share of the cooldown swept clockwise and the seconds left; grey and dim with one hero
+# standing. Its first battle dims the screen but for a spotlight on it and one line (C-72 guide
+# style) while the battle runs on, until the first press or guide_sec. Space presses it on desktop.
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const BattleFx = preload("res://src/ui/battle_fx.gd")
 const Shapes = preload("res://src/ui/shapes.gd")
@@ -159,6 +164,8 @@ var warn_fronts := 0           # KES-C-65 countdown fronts drawn in the last fra
 var mob_marks := {}            # KES-C-90 normal attack pieces drawn in the last frame: {charge, bolt, physical, magic} (tests)
 var draw_count := 0
 var stick_drawn := 0           # KES-C-64: frames the floating stick was drawn (tests)
+var huddle_drawn := ""         # KES-C-103: state of the 集合 button drawn in the last frame ("" none, tests)
+var huddle_guide_drawn := 0    # KES-C-103: frames the 集合 guide spotlight was drawn (tests)
 var layer_log: Array = []      # layers drawn in the last frame, in order
 # KES-C-52 layout probe (tests): with ui_probe on, each frame records every text, icon and frame
 # it draws as {"kind": "text"|"icon"|"frame", "rect", "inner" (frames: where text may go),
@@ -306,6 +313,14 @@ func _input(e):
         flow.key_dir(key_vector())
     elif e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE:
         back()
+    elif e is InputEventKey and e.pressed and not e.echo and (e.physical_keycode == KEY_SPACE or e.keycode == KEY_SPACE):
+        huddle_key()
+
+# KES-C-103: Space presses the 集合 button (as a tap on it) while it is on screen.
+func huddle_key() -> String:
+    if flow.huddle_model().is_empty():
+        return "none"
+    return press(flow.huddle_center(), -3)
 
 # Device back (Esc on desktop); dropped while a transition covers the screen (KES-C-70).
 func back() -> String:
@@ -362,7 +377,7 @@ func press(p: Vector2, id: int) -> String:
 
 # KES-C-38: the UI cue a handled press raises: "choice" for a wave choice card, "draw" for a
 # tavern pull, "click" for any other button; presses on the field or on nothing are silent.
-const SILENT_PRESSES := ["", "none", "rally", "blocked", "rejected", "empty", "locked"]
+const SILENT_PRESSES := ["", "none", "rally", "blocked", "rejected", "empty", "locked", "huddle_wait"]
 
 # A pull whose best card is in sfx.json rare_tiers (SSR, UR) gets the rare reveal sound.
 func draw_is_rare(tavern) -> bool:
@@ -1995,7 +2010,92 @@ func _layer_hud():
     for it in fx.items:
         if it.kind == "flash" and not flow.low_fx:
             draw_rect(Rect2(0, 0, 720, 1280), Color(Color(it.color), 0.35 * (1.0 - BattleFx.age(it, now))))
+    _huddle_guide(h.huddle_guide)
+    _huddle_button(h.huddle)
     _stick()
+
+# KES-C-103 集合 button, from BattleFlow.huddle_model() (design 9.5: 可用 / 集合中 / 冷却 / 只剩一人).
+func _huddle_button(m: Dictionary):
+    huddle_drawn = ""
+    if m.is_empty():
+        return
+    huddle_drawn = str(m.state)
+    var c: Vector2 = m.center
+    var r: float = m.radius
+    var wood := ui_color("button", "secondary")
+    var off := ui_color("button", "off")
+    var lit: bool = m.state in ["ready", "active"]
+    if m.state == "active":
+        draw_arc(c, r + 9.0, 0, TAU, 72, Color.WHITE, 8.0, true)
+    draw_circle(c, r + 2.0, C_INK)
+    draw_circle(c, r, wood.lightened(0.25) if lit else off.darkened(0.15))
+    var face := wood if lit else (off.darkened(0.45) if m.state == "cooldown" else off.darkened(0.25))
+    draw_circle(c, r - 9.0, face)
+    if m.state == "cooldown":
+        # The cooldown gone so far, swept clockwise from 12 o'clock in a lighter grey.
+        var a0 := -PI * 0.5
+        var a1 := a0 + TAU * clampf(float(m.sweep), 0.0, 1.0)
+        var pts := PackedVector2Array([c])
+        var n := maxi(2, ceili(48.0 * (a1 - a0) / TAU))
+        for i in range(n + 1):
+            pts.append(c + Vector2.from_angle(lerpf(a0, a1, float(i) / n)) * (r - 9.0))
+        if pts.size() >= 3:
+            draw_colored_polygon(pts, Color(off.lightened(0.1), 0.85))
+    var glyph := Color.WHITE if lit else Color(1, 1, 1, 0.28 if m.state == "cooldown" else 0.4)
+    var g := c + Vector2(0, -r * 0.2)
+    var tri := r * 0.18
+    for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+        var tip: Vector2 = g + d * (r * 0.14)
+        var base: Vector2 = g + d * (r * 0.14 + tri * 1.3)
+        var n2 := Vector2(-d.y, d.x) * tri * 0.75
+        draw_colored_polygon(PackedVector2Array([tip, base + n2, base - n2]), glyph)
+    draw_circle(g, r * 0.07, glyph)
+    if m.state == "cooldown":
+        center_label(Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), str(m.left), 48, Color.WHITE)
+    else:
+        center_label(Rect2(c.x - r, c.y + r * 0.22, r * 2.0, r * 0.46), str(m.text), 24, glyph)
+
+# KES-C-103 the one-time 集合 guide: everything dimmed but a round spotlight on the button with
+# the select glow and the KES-C-80 fingertip, and one line in a bubble above it.
+func _huddle_guide(m: Dictionary):
+    if m.is_empty():
+        return
+    huddle_guide_drawn += 1
+    var c: Vector2 = m.center
+    var s: float = float(m.radius) + 12.0
+    var dim := Color(C_INK, 0.72)
+    var sq := Rect2(c - Vector2(s, s), Vector2(s, s) * 2.0)
+    draw_rect(Rect2(0, 0, 720, sq.position.y), dim)
+    draw_rect(Rect2(0, sq.end.y, 720, maxf(0.0, 1280.0 - sq.end.y)), dim)
+    draw_rect(Rect2(0, sq.position.y, sq.position.x, sq.size.y), dim)
+    draw_rect(Rect2(sq.end.x, sq.position.y, maxf(0.0, 720.0 - sq.end.x), sq.size.y), dim)
+    # The square's four corners outside the circle: an arc and the corner point each.
+    for q in range(4):
+        var a0 := -PI * 0.5 + q * PI * 0.5
+        var pts := PackedVector2Array()
+        for i in range(13):
+            pts.append(c + Vector2.from_angle(a0 + PI * 0.5 * i / 12.0) * s)
+        pts.append(c + Vector2.from_angle(a0 + PI * 0.25) * s * sqrt(2.0))
+        draw_colored_polygon(pts, dim)
+    var glow := ui_color("edge", "select")
+    draw_arc(c, s, 0, TAU, 72, glow, 6.0, true)
+    var ph := float(Time.get_ticks_msec() % 1000) / 1000.0
+    var f := c + Vector2(s * 0.45, s * 0.45)
+    draw_circle(f, 16.0 + 16.0 * ph, Color(1, 1, 1, 0.5 * (1.0 - ph)))
+    draw_circle(f, 13, C_INK)
+    draw_circle(f, 10, Color.WHITE)
+    var text: String = m.text
+    var bw := clampf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs(30)).x + 56.0, 220.0, 680.0)
+    var bh := 68.0
+    var by := c.y - s - 30.0 - bh
+    var bx := clampf(c.x - bw * 0.5, 20.0, 700.0 - bw)
+    var br := Rect2(bx, by, bw, bh)
+    var px := clampf(c.x, br.position.x + 24.0, br.end.x - 24.0)
+    draw_colored_polygon(PackedVector2Array([Vector2(px - 14, br.end.y), Vector2(px + 14, br.end.y), Vector2(px, br.end.y + 18)]), glow)
+    draw_rect(br, Color(C_INK, 0.94))
+    draw_rect(br.grow(-1.5), glow, false, 3)
+    _probe_frame("box", br, br.grow(-6))
+    center_label(br.grow(-6), text, 30, glow)
 
 # KES-C-64 floating stick while a stick finger is down: a thin ring at the press point and
 # a knob where the finger is (kept inside the ring). Mostly transparent so the fight under
@@ -2785,7 +2885,7 @@ func _dashed(r: Rect2, col: Color):
 # KES-C-48 设置 (KES-C-79: an L3 popup): the pause panel's three switches, the version, the dev
 # test pool in development builds, 关闭.
 func _settings_panel():
-    var r: Rect2 = flow.layout("panel")
+    var r: Rect2 = flow.layout("settings_panel") if flow.ui.layout.has("settings_panel") else flow.layout("panel")
     panel(r)
     parts_row(Rect2(r.position, Vector2(r.size.x, 110)), [{"icon": "icon_settings"}, flow.text("settings_title")], 36, Color("ffc865"), false, 2)
     var b: Dictionary = flow.ui.layout.settings_buttons
@@ -2794,7 +2894,11 @@ func _settings_panel():
     button(BattleFlow.rect(b.lift), flow.text("lift_on") if flow.lift_mode else flow.text("lift_off"), 30, "normal")
     button(BattleFlow.rect(b.sfx), flow.text("sfx_on") if flow.sfx_on else flow.text("sfx_off"), 30, "normal")
     button(BattleFlow.rect(b.fx), flow.text("fx_low") if flow.low_fx else flow.text("fx_full"), 30, "normal")
-    center_label(Rect2(r.position.x, BattleFlow.rect(b.fx).end.y + 16, r.size.x, 40), flow.version_line(), 24, Color("8aa2b8"))
+    var last: Rect2 = BattleFlow.rect(b.fx)
+    if b.has("huddle"):
+        last = BattleFlow.rect(b.huddle)
+        button(last, flow.text("huddle_left") if flow.huddle_side == "left" else flow.text("huddle_right"), 30, "normal")
+    center_label(Rect2(r.position.x, last.end.y + 16, r.size.x, 40), flow.version_line(), 24, Color("8aa2b8"))
     if flow.dev_tavern_available():
         button(BattleFlow.rect(b.dev), flow.text("dev_pool"), 24, "normal")
     button(BattleFlow.rect(b.back), flow.text("close"), 30, "normal")

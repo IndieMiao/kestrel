@@ -982,9 +982,10 @@ class Validation(unittest.TestCase):
             self.assertTrue(t[k],k)
         for k in u['tabs']:
             self.assertTrue(t['tab_'+k],k)
-        # L3 popups inside the pause-sized panel: 设置 (switches, dev pool, 关闭), the level popup.
-        pn=L['panel']
-        self.assertEqual(set(L['settings_buttons']),{'control','lift','sfx','fx','dev','back'})
+        # L3 popups: 设置 (switches, KES-C-103 集合 side, dev pool, 关闭) in its own taller panel, the level popup.
+        pn=L['settings_panel']
+        self.assertTrue(pn[1]>=0 and pn[1]+pn[3]<=1280 and pn[0]>=0 and pn[0]+pn[2]<=720)
+        self.assertEqual(set(L['settings_buttons']),{'control','lift','sfx','fx','huddle','dev','back'})
         sb=list(L['settings_buttons'].values())
         for i,r in enumerate(sb):
             self.assertTrue(pn[0]<=r[0] and r[0]+r[2]<=pn[0]+pn[2] and pn[1]<=r[1] and r[1]+r[3]<=pn[1]+pn[3] and r[3]>=96,'设置 button inside the panel: %s'%r)
@@ -1835,6 +1836,36 @@ class Validation(unittest.TestCase):
         for k in ('unlock_new','unlock_banked'):
             self.assertTrue(u['text'][k])
         self.assertIn('%d',u['text']['unlock_banked'])
+    def test_huddle(self):
+        # KES-C-103 集合 (KES-C-94 design 9.5): battle.json huddle rules and the ui.json button.
+        h=read('battle')['huddle']
+        self.assertIsInstance(h['on'],bool)
+        self.assertTrue(1<=h['speed_mult']<=5 and 0<h['hold_sec']<=5 and 0<h['gather_max_sec']<=5,'huddle speed and times')
+        self.assertTrue(h['cooldown_sec']>=h['gather_max_sec']+h['hold_sec'],'the cooldown outlasts a huddle')
+        self.assertTrue(8<=h['spacing']<=80 and 0<h['separation']<=h['spacing'] and 0<h['arrive_px']<=20,'huddle spacing')
+        self.assertTrue(isinstance(h['min_alive'],int) and 2<=h['min_alive']<=3)
+        u=read('ui');L=u['layout'];b=u['huddle'];f=read('follow')
+        self.assertEqual(b['screen'],[720,1280])
+        self.assertIn(b['side'],('right','left'))
+        self.assertTrue(isinstance(b['min_slots'],int) and 1<=b['min_slots']<=3 and isinstance(b['guide'],bool) and 0<b['guide_sec']<=15)
+        self.assertTrue(b['d']>=96,'集合 at least 48 dp across')
+        # Off the system gesture strips: as far from the bottom as the squad's feet (hero_margin) and
+        # off the side edge; nothing of the top band, boss bar or 下一波 under it, on either side.
+        self.assertTrue(b['margin_bottom']>=48 and b['margin_x']>=24)
+        for side in ('right','left'):
+            r=b['d']/2
+            cx=b['margin_x']+r if side=='left' else 720-b['margin_x']-r
+            cy=1280-b['margin_bottom']-r
+            box=[cx-r,cy-r,b['d'],b['d']]
+            self.assertTrue(box[0]>=0 and box[0]+box[2]<=720 and box[1]+box[3]<=1280,'集合 on screen (%s)'%side)
+            self.assertTrue(box[1]>=L['field'][1],'集合 in the field, under the top band')
+            for k in ('top_bar','boss_bar','next_wave','pause'):
+                o=L[k]
+                self.assertFalse(box[0]<o[0]+o[2] and o[0]<box[0]+box[2] and box[1]<o[1]+o[3] and o[1]<box[1]+box[3],'集合 over %s'%k)
+        for k in ('huddle','huddle_guide','huddle_right','huddle_left'):
+            self.assertTrue(u['text'][k],k)
+        self.assertLessEqual(len(u['text']['huddle_guide']),12,'guide line at most 12 characters (design 9.6)')
+
     def test_first_event(self):
         draws=t['weekly']['gold']*(t['event_days']//7)+t['first_event_gold']
         self.assertEqual(draws,20)

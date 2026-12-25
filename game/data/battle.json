@@ -3,6 +3,7 @@
  "guard_front_deg":120,"guard_face_lock":1.2,
  "hero_hp":{"bruno":160,"astra":115,"penny":100,"nick":95},
  "revive":{"on":true,"sec":2.0,"ratio":0.3,"per_hero":1,"radius":70},
+ "huddle":{"note":"KES-C-103 集合 (KES-C-94 design 9.5): heroes run at speed_mult x their speed to a small triangle at the rally point (closest two spacing apart; separation is the push radius meanwhile), hold hold_sec once all stand within arrive_px of their place (or after gather_max_sec), then go back to their slots; cooldown_sec from the press; usable with at least min_alive heroes standing; never revives","on":true,"speed_mult":2.5,"hold_sec":1.0,"cooldown_sec":8.0,"spacing":24,"separation":20,"arrive_px":6,"gather_max_sec":1.5,"min_alive":2},
  "next_wave_min_gap":4.0,"spawn_safe_dist":100,"spawn_safe_sec":0.8,
  "spawn_order":["guard","goblin","archer","runner","ogre"],
  "wave_choice":{"after_wave":2,"options":{"rush":{"attack_interval":0.85},"regroup":{"heal_ratio":0.25,"shield":25,"shield_sec":0}}},

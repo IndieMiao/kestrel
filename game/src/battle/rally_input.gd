@@ -13,6 +13,8 @@ extends RefCounted
 #            base along when follow is on. The finger never has to be near the squad.
 # keys(v): arrow keys / WASD, a screen direction; moves the rally point at full speed while
 # no finger steers and stops it when the keys are let go.
+# KES-C-103 huddle(): the 集合 button, passed to the sim (BattleSim.huddle) and recorded like
+# the finger, so a replay presses it on the same tick.
 # When `recording` is on, every accepted command is logged with the sim tick at which
 # it was applied, so the same record_log replays through play_entry() to the same events.
 const Ground = preload("res://src/battle/ground.gd")
@@ -144,6 +146,15 @@ func stick_model() -> Dictionary:
     var r := float(stick.radius_px)
     return {"origin": origin, "knob": origin + (knob - origin).limit_length(r), "radius": r}
 
+# KES-C-103 集合: true when the sim took it (false on cooldown, alone, or a sim without it).
+func huddle() -> bool:
+    if not sim.has_method("huddle"):
+        return false
+    var ok: bool = sim.huddle()
+    if ok:
+        _record({"op": "huddle"})
+    return ok
+
 func _aim(p: Vector2):
     sim.set_goal(Ground.to_ground(sim.cfg, p, lift()))
 
@@ -168,3 +179,5 @@ func play_entry(e: Dictionary):
             set_control(str(e.mode))
         "keys":
             keys(Vector2(e.x, e.y))
+        "huddle":
+            huddle()
