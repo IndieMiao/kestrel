@@ -12,7 +12,7 @@ extends SceneTree
 #      docs/plans/C-68.md; every stage levels up fewer times, the first offer opens at or
 #      after first_sec, and the runs still clear the stages. KES-C-66 took the time limits
 #      out, so runs play to their end; wins inside C-66's judging window (the old limits) are
-#      printed too. Since KES-C-83 this file plays 1-1 to 1-4 and 1-5 casual; 1-5 active is
+#      printed too. Since KES-C-83 this file plays 1-1 to 1-4 and 1-5 casual (KES-C-101: 1-1, 1-2 and 1-4 casual here, the rest tests/c68_fort.gd and c68_grown.gd); 1-5 active is
 #      tests/c68_boss.gd and 1-5 active + grown tests/c68_grown.gd (runs in tests/lib/c68_rows.gd),
 #      so each engine test stays well inside the 90 s limit.
 # Scripted fingers do not stand for a real hand.
@@ -22,9 +22,10 @@ const Content = preload("res://src/battle/battle_content.gd")
 const Upgrades = preload("res://src/battle/upgrades.gd")
 const Rows = preload("res://tests/lib/c68_rows.gd")
 # Stage, hand, grown profile; the other 1-5 rows are tests/c68_boss.gd and tests/c68_grown.gd.
+# KES-C-101: 1-3 and 1-5 casual are tests/c68_fort.gd, 1-4 active tests/c68_grown.gd (the runs got
+# longer; 90 s engine test limit).
 const CASES := [["pine_01", "casual", false], ["pine_01", "active", false], ["pine_02", "casual", false], ["pine_02", "active", false],
-    ["pine_03", "casual", false], ["pine_03", "active", false], ["pine_04", "casual", false], ["pine_04", "active", false],
-    ["pine_05", "casual", false]]
+    ["pine_04", "casual", false]]
 var failures := 0
 var data: Dictionary
 var old_data: Dictionary

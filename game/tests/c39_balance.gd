@@ -6,8 +6,7 @@ extends SceneTree
 #   2. Win rates per stage of 原地不动 (still), 站桩 (park), 乱划 (random) and 走位 (active,
 #      reaction 0 / 0.15 / 0.3 s) on a fresh profile, 1-1 to 1-4: the first three clearly
 #      below 走位.
-#   4. 1-3: the growth reference clears it (KES-C-66: the boss pressure on a fresh profile is
-#      checked in tests/c66_no_limit.gd).
+#   4. 1-3 styles and the growth reference: tests/c39_fort.gd (KES-C-101, split for the 90 s limit).
 # KES-C-84: 1-5 styles and growth are tests/c39_boss.gd, builds and gear (3.) are
 # tests/c39_builds.gd, so each engine test stays well inside the 90 s limit; the runs, C39_*
 # lines and judgements are shared in tests/lib/c39_rows.gd. Scripted fingers do not stand for
@@ -44,7 +43,6 @@ func _initialize():
     test_data()
     test_flow()
     test_styles()
-    test_growth()
     print("C39_BALANCE failures=", failures)
     quit(1 if failures else 0)
 
@@ -160,12 +158,8 @@ func test_flow():
 # ---- 2. styles ----
 
 func test_styles():
-    for id in ["pine_01", "pine_02", "pine_03", "pine_04"]:
+    # KES-C-101: 1-3 styles and growth are tests/c39_fort.gd (90 s engine test limit).
+    for id in ["pine_01", "pine_02", "pine_04"]:
         var st: Dictionary = Rows.styles(id)
         active_fresh[id] = st.active
         check_all(st.checks)
-
-# ---- 4. boss pressure and growth ----
-
-func test_growth():
-    check_all(Rows.growth(data, "pine_03", active_fresh["pine_03"]))
