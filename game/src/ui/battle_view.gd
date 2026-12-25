@@ -1423,16 +1423,35 @@ func _layer_skills():
                 continue
             draw_circle(c + Vector2(0, -8), 12 if e.kind == "bounce_bomb" else 9, Color("1b1b1b"))
             draw_circle(c + Vector2(5, -18), 3, Color("ffd166") if now % 6 < 3 else Color("ff7a3a"))
-    var shield_f: int = art.frame_at("fx.shield_spin", now / float(sim.hz)) if art.has("fx.shield_spin") else -1
-    for s in sim.shots:
-        var spin := Vector2.RIGHT.rotated(now * 0.6)
-        if s.twin != null and s.k > s.out:
-            for p in s.twin_pos:
-                if not art.draw_fx(self, "fx.shield_spin", scr(p) + Vector2(0, -20), shield_f):
-                    draw_colored_polygon(Shapes.kite(scr(p) + Vector2(0, -20), spin, 10), Color("f2c84b"))
-        elif not art.draw_fx(self, "fx.shield_spin", scr(s.pos) + Vector2(0, -20), shield_f):
-            draw_colored_polygon(Shapes.kite(scr(s.pos) + Vector2(0, -20), spin, 14), Color("f2c84b"))
-            draw_colored_polygon(Shapes.kite(scr(s.pos) + Vector2(0, -20), spin, 7), Color("2f6fe0"))
+    # KES-C-101 hero skills (placeholder look until KES-C-102): a meteor's hint is a cyan dashed
+    # circle filling up (our side's colour, never the enemy red), fire ground a low orange disc,
+    # bolts in flight a small orb in their school's number colour (design KES-C-94 section 10).
+    for fx_e in sim.hero_fx:
+        match str(fx_e.type):
+            "ground":
+                var gc := scr(fx_e.pos)
+                var gr := float(fx_e.ab.get("radius", 0.0))
+                var t0 := int(fx_e.land) - roundi(float(fx_e.ab.get("windup", 0.0)) * sim.hz)
+                var gk := clampf(float(now - t0) / maxf(1.0, float(int(fx_e.land) - t0)), 0.0, 1.0)
+                _xf(gc, Vector2(1, sim.cfg.y_scale))
+                draw_circle(Vector2.ZERO, gr * gk, Color(0.38, 0.99, 0.85, 0.16))
+                _xf0()
+                _dashed_ellipse(gc, gr, Color(0.38, 0.99, 0.85, 0.9))
+            "fire":
+                var fc := scr(fx_e.pos)
+                _xf(fc, Vector2(1, sim.cfg.y_scale))
+                draw_circle(Vector2.ZERO, float(fx_e.radius), Color(1.0, 0.54, 0.12, 0.18))
+                _xf0()
+    for b in sim.hero_bolts:
+        if now < int(b.start):
+            continue
+        var m = sim.find_mob(int(b.target))
+        var to: Vector2 = m.p if m != null else b.hit.impact
+        var bk := clampf(float(now - int(b.start)) / maxf(1.0, float(int(b.land) - int(b.start))), 0.0, 1.0)
+        var bp := scr(b.from.lerp(to, bk)) + Vector2(0, -24)
+        var col := Color(SCHOOL_COLORS.get(str(b.hit.get("on", {}).get("school", "arcane")), "b98cff"))
+        draw_circle(bp, 7, C_INK)
+        draw_circle(bp, 5, col)
     _draw_rivets()
     _upgrade_state()
     _pixel_fx()
@@ -2308,7 +2327,7 @@ func _layer_overlay():
             panel(r)
             dmstr(r.position + Vector2(40, 110), flow.notice_text(), HORIZONTAL_ALIGNMENT_CENTER,
                 r.size.x - 80, 32, -1, Color("ffc865"))
-            button(flow.layout("notice_ok"), flow.text("notice_ok"), 34, "primary")
+            button(flow.layout("notice_ok"), flow.notice_button(), 34, "primary")
     _intro_layer()
 
 # KES-C-80 first-time intro (C-72 方案 A 引导: 页签发光 → 功能页聚光一步 → 点空白跳过): the page
@@ -3164,6 +3183,19 @@ const TREE_COLORS := {
 # use a smaller whole-number scale than the menus (placeholders until the talent icons exist).
 const TREE_ICON := 2
 const TREE_CELL := 28.0      # half width of a stat / mechanic square
+
+# KES-C-101 damage number colours by school (design KES-C-94 section 10), also the bolts' orbs.
+const SCHOOL_COLORS := {"physical": "ffd23f", "frost": "6cc8ff", "fire": "ff8a1f", "arcane": "b98cff", "nature": "62d36b", "heal": "3fe8b0"}
+
+func _dashed_ellipse(c: Vector2, r: float, col: Color):
+    var n := 32
+    for k in range(n):
+        if k % 2 == 1:
+            continue
+        var a0 := TAU * k / n
+        var a1 := TAU * (k + 1) / n
+        draw_line(c + Vector2(cos(a0) * r, sin(a0) * r * flow.sim.cfg.y_scale),
+            c + Vector2(cos(a1) * r, sin(a1) * r * flow.sim.cfg.y_scale), col, 3)
 
 func _tree_look(st: String) -> String:
     match st:

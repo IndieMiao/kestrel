@@ -167,6 +167,7 @@
   "tavern":"酒馆","dev_tavern":"测试池","tickets_gain":"招募券 +%d",
   "trial_result":"试玩局，不结算",
   "notice_ok":"知道了",
+  "save_wiped":"游戏大改版 · 旧存档已重置","notice_ok_wiped":"开始新档",
   "save_recovered":"存档损坏，已恢复到最近一次完整保存",
   "save_reset":"存档损坏无法读取，已另存旧文件并重新开始",
   "save_newer":"存档来自更新的版本，本次进度不会保存",

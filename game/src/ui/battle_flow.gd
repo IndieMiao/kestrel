@@ -920,6 +920,10 @@ func scrap() -> int:
 func notice_text() -> String:
     return text("save_" + save_notice) if save_notice != "" else ""
 
+# The notice's one button: 开始新档 on the KES-C-101 wipe (design KES-C-94 9.6), else 知道了.
+func notice_button() -> String:
+    return text("notice_ok_" + save_notice) if ui.text.has("notice_ok_" + save_notice) else text("notice_ok")
+
 func close_notice():
     overlay = after_notice
     after_notice = ""
