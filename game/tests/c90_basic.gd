@@ -23,6 +23,7 @@ const Unlocks = preload("res://src/meta/unlocks.gd")
 const Play = preload("res://tests/lib/c39_play.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const WaveContent = preload("res://tests/lib/wave_content.gd")
+const EnemyRows = preload("res://tests/lib/enemy_rows.gd")
 var failures := 0
 var checks := 0
 var data: Dictionary
@@ -95,16 +96,20 @@ func until(s, type: String, n: int, log: Array, pin := Callable()) -> Dictionary
 
 func scaled(stage: String, uid: String) -> int:
     var sc: Dictionary = Content.find_stage(data.battle, stage).field.get("scale", {})
-    return maxi(1, roundi(float(data.battle.units[uid].basic.hit) * float(sc.get("basic", sc.get("hit", 1.0)))))
+    return maxi(1, roundi(float(EnemyRows.basic(data, uid).base) * float(sc.get("basic", sc.get("hit", 1.0)))))
 
 # ---- 1. data ----
 
 func test_data():
+    # KES-C-97: the normal attacks are skill table rows (trigger basic); the archer's bolt is arcane.
     var u: Dictionary = data.battle.units
     for id in ["goblin", "guard", "runner"]:
-        check(str(u[id].basic.kind) == "physical", "%s hits physical" % id)
-        check(float(u[id].basic.range) > float(data.follow.heroes.bruno.range), "%s reaches Bruno at his attack range" % id)
-    check(str(u.archer.basic.kind) == "magic" and float(u.archer.basic.speed) > 0, "the archer casts magic bolts")
+        var b := EnemyRows.basic(data, id)
+        check(str(b.school) == "physical" and str(b.delivery) == "melee" and str(b.trigger) == "basic", "%s hits physical" % id)
+        check(float(b.range) > float(data.follow.heroes.bruno.range), "%s reaches Bruno at his attack range" % id)
+    var ab := EnemyRows.basic(data, "archer")
+    check(str(ab.school) == "arcane" and str(ab.delivery) == "projectile" and float(ab.speed) > 0 and BattleSim.basic_label(ab) == "magic",
+        "the archer casts magic bolts")
     check(not u.ogre.has("basic"), "the boss has no normal attack")
     check(bool(data.battle.field_rules.basic.on), "normal attacks are on")
 
@@ -113,7 +118,7 @@ func test_data():
 func test_physical():
     var s = bare()
     var br := hero(s, "bruno")
-    var b: Dictionary = data.battle.units.goblin.basic
+    var b: Dictionary = EnemyRows.basic(data, "goblin")
     # Bruno stands 90 from the goblin: inside its normal attack (95), outside its skill (52).
     var spot: Vector2 = br.p + Vector2(0, -90)
     var g := add(s, "goblin", spot)
@@ -134,7 +139,7 @@ func test_physical():
     check(not log.any(func(e): return str(e.type) == "warn"), "no red warning for a normal attack")
     var again := until(s, "mob_basic", 600, log, pin)
     var sc: Dictionary = s.field.scale
-    var gap := s.ticks(float(b.cd) * float(sc.get("basic_cd", 1.0)) * s.pace_of("enemy_cd"))
+    var gap := s.ticks(float(b.cooldown) * float(sc.get("basic_cd", 1.0)) * s.pace_of("enemy_cd"))
     check(not again.is_empty() and int(again.tick) - t0 == gap, "next one %d ticks later (cd x basic_cd x pace), got %d" % [gap, int(again.get("tick", 0)) - t0])
     # Out of range: nothing.
     s = bare()
@@ -198,7 +203,7 @@ func penny_near(s, spot: Vector2) -> Callable:
 func test_magic():
     var s = bare("pine_02")
     var pn := hero(s, "penny")
-    var b: Dictionary = data.battle.units.archer.basic
+    var b: Dictionary = EnemyRows.basic(data, "archer")
     var spot: Vector2 = pn.p + Vector2(0, -200)
     var a := add(s, "archer", spot)
     a.cd = 100000                            # its aimed skill stays out of the way

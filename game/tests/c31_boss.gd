@@ -143,7 +143,7 @@ func test_skill(sid: String):
             return
         check(int(w.end_tick) - int(w.start_tick) >= s.ticks(0.8), "%s: warning at least 0.8 s before it lands" % sid)
         var ws: Array = s.warnings().filter(func(x): return x.get("attack_id", "") == w.attack_id)
-        var parts := {"slam": 1, "summon": s.heroes.size(), "barrage": 1, "sweep": int(s.kit.skills.sweep.lines)}
+        var parts := {"slam": 1, "summon": s.heroes.size(), "barrage": 1, "sweep": int(s.ab(s.kit.skills.sweep).count)}
         check(ws.size() == parts[sid], "%s: %d red areas drawn (%d)" % [sid, parts[sid], ws.size()])
         if sid == "barrage":
             # KES-C-67: rocks to hide behind instead of safe circles (tests/c67_cover.gd).
@@ -198,7 +198,7 @@ func test_trial_in_kit():
         if s.drain_events().any(func(e): return e.type == "stun"):
             stunned = true
             break
-    check(stunned and b.stun > 0 and s._defense(b, Vector2(360, 400), false, false)[0] == float(s.unit(b).trial.stun_taken),
+    check(stunned and b.stun > 0 and is_equal_approx(s._defense(b, Vector2(360, 400), false, false)[0], 1.0 + float(s.data.buffs.buffs.ogre_down.effects[1].add)),
         "breaking both rivets stuns the kit boss and exposes it")
 
 func test_phases():
@@ -217,7 +217,7 @@ func test_phases():
     check(b.roar > 0 and b.tell == null and int(b.phase_tick) == s.tick_count, "phase change: the boss roars, banner from now")
     var first := str(k.phases[1].rotation[0])
     var w := wait_warn(s, first)
-    check(not w.is_empty() and int(w.start_tick) >= int(b.phase_tick) + s.ticks(float(k.roar_sec)), "after the roar the new rotation opens with %s" % first)
+    check(not w.is_empty() and int(w.start_tick) >= int(b.phase_tick) + s.ticks(float(s.ab(k.on_phase).windup)), "after the roar the new rotation opens with %s" % first)
     var c = boss_only()
     var cb := boss_of(c)
     cb.hp = 1.0
@@ -337,7 +337,7 @@ func test_walk_pauses():
     s.step()
     var p: Vector2 = b.p
     var held := true
-    for i in range(s.ticks(float(s.kit.roar_sec)) - 2):
+    for i in range(s.ticks(float(s.ab(s.kit.on_phase).windup)) - 2):
         s.step()
         held = held and b.p == p
     check(b.roar > 0 or held, "roaring")

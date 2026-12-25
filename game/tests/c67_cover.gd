@@ -51,7 +51,8 @@ func test_data():
             continue
         var kit: Dictionary = c.battle.boss_kits[st.field.boss.kit]
         check(kit.has("cover"), "%s: the boss kit has rocks" % st.id)
-        check(not kit.skills.barrage.has("safe_sets"), "%s: rocks replace the barrage's safe circles" % st.id)
+        var br: Dictionary = c.abilities.abilities[str(kit.skills.barrage)]     # KES-C-97: the barrage row
+        check(not br.has("safe_sets") and bool(br.blocked_by_cover), "%s: rocks replace the barrage's safe circles" % st.id)
         check(kit.phases.any(func(ph): return ph.rotation.has("barrage")), "%s: the boss still casts its barrage" % st.id)
 
 # ---- geometry ----
@@ -148,7 +149,7 @@ func test_placement(stage_id: String):
                 why.append("on an enemy")
             if s.barrels.any(func(x): return x.p.distance_to(p) < r + clear):
                 why.append("on a barrel")
-            var t: Dictionary = s.unit(b).trial
+            var t: Dictionary = s.ab(s.unit(b).trial)     # KES-C-97: the trial row
             if t.rivets.any(func(q): return Vector2(q[0], q[1]).distance_to(p) < r + clear + float(t.rivet_radius)):
                 why.append("on a rivet")
             if s.covers.any(func(o): return o.id != c.id and o.p.distance_to(p) < float(cc.gap)):

@@ -322,7 +322,7 @@ func play(steer: bool, stats: Dictionary) -> Dictionary:
                     for m in flow.sim.mobs:
                         if m.id == e.target:
                             b = m
-                    var full: int = flow.sim.ticks(float(flow.sim.bcfg.units[e.unit].trial.stun_sec))
+                    var full: int = flow.sim.ticks(float(flow.sim.data.buffs.buffs.ogre_down.duration))   # KES-C-97: the trial's down buff
                     if (b == null and flow.sim.boss_dead) or (b != null and b.stun == full - (flow.sim.tick_count - int(e.tick))):
                         stats.stuns += 1
                     await shot("boss_stun")

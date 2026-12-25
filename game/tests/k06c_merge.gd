@@ -24,6 +24,7 @@ const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const WaveContent = preload("res://tests/lib/wave_content.gd")
+const EnemyRows = preload("res://tests/lib/enemy_rows.gd")
 const Profile = preload("res://src/meta/profile.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
@@ -103,7 +104,7 @@ func first_normal(opts: Dictionary) -> int:
     var c: Dictionary = data.duplicate(true)
     for id in c.battle.units:
         c.battle.units[id].speed = 0
-        c.battle.units[id].cd = 999
+        EnemyRows.set_cd(c, id, 999)     # KES-C-97: the units' skill rows
     var s = BattleSim.new(c, "pine_01", opts)
     for w in s.waves:
         w.spawned = true

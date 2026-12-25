@@ -14,6 +14,7 @@ extends SceneTree
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const Play = preload("res://tests/lib/c39_play.gd")
+const Combat = preload("res://src/battle/combat.gd")
 const STAGES := ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"]
 const BOSS_STAGES := ["pine_03", "pine_05"]
 const HZ := 60
@@ -40,7 +41,7 @@ func test_data():
     for st in data.battle.stages:
         check(not st.has("limit"), "%s: no time limit" % st.id)
     for kit_id in ["pine_ogre", "pine_ogre_ii"]:
-        var hs: Dictionary = data.battle.boss_kits[kit_id].get("haste", {})
+        var hs := haste_cfg(data, data.battle.boss_kits[kit_id])
         check(hs.has_all(["start_sec", "every_sec", "step", "floor"]) and 0.0 < float(hs.floor) and float(hs.floor) < 1.0,
             "%s: haste with a floor (%s)" % [kit_id, hs])
     var s = BattleSim.new({}, "pine_01", {})
@@ -66,31 +67,48 @@ func test_no_time_out():
 func boss_of(s) -> Dictionary:
     return s.find_mob(s.boss_id)
 
+# KES-C-97: the haste of a kit as numbers: its passive timer row (start_sec, every_sec) and the
+# boss_haste buff it stacks (step = the cd_mult each stack takes off, floor at the timer's level).
+func haste_cfg(d: Dictionary, kit: Dictionary) -> Dictionary:
+    var ref: Dictionary = kit.passives[0]
+    var a: Dictionary = d.abilities.abilities[str(ref.id)]
+    var e: Dictionary = d.buffs.buffs[str(a.applies[0].buff)].effects[0]
+    return {"start_sec": float(a.start_sec), "every_sec": float(a.every_sec), "step": -float(e.add),
+        "floor": float(e.floor) + float(e.get("floor_per_level", 0.0)) * (int(ref.get("level", 1)) - 1)}
+
+# Jumps the battle clock to sec: the boss_haste stacks are put on again by the kit's timer.
+func at(s, m: Dictionary, sec: float):
+    s.tick_count = roundi(sec * HZ)
+    Combat.remove_buff(m.combat, "boss_haste")
+    m.timers = {}
+    s._passives(m)
+
 func test_haste_schedule():
     for id in BOSS_STAGES:
         var s = BattleSim.new({}, id, {"seed": 1})
         s.step()
-        var hs: Dictionary = s.kit.haste
+        var hs := haste_cfg(s.data, s.kit)
         var m := boss_of(s)
         var rest: float = float(s._phase(m).rest) * s.pace_of("boss_rest")
         var top := ceili((1.0 - float(hs.floor)) / float(hs.step) - 0.0001)
         var row: Array = []
         for t in [0.0, float(hs.start_sec) - 0.5, float(hs.start_sec), float(hs.start_sec) + float(hs.every_sec),
                 float(hs.start_sec) + float(hs.every_sec) * (top - 1), float(hs.start_sec) + float(hs.every_sec) * (top + 5)]:
-            s.tick_count = roundi(t * HZ)
+            at(s, m, t)
             row.append("%ds x%.2f %.2fs" % [roundi(t), s.haste_mult(), float(s._rest_ticks(m)) / HZ])
         print("C66_HASTE %s %s (floor at %ds)" % [id, " | ".join(row), roundi(float(hs.start_sec) + float(hs.every_sec) * (top - 1))])
-        s.tick_count = roundi((float(hs.start_sec) - 0.5) * HZ)
+        at(s, m, float(hs.start_sec) - 0.5)
         check(s.haste_level() == 0 and s.haste_mult() == 1.0 and s._rest_ticks(m) == s.ticks(rest), "%s: no haste before %.0f s" % [id, hs.start_sec])
-        s.tick_count = roundi(float(hs.start_sec) * HZ)
+        at(s, m, float(hs.start_sec))
         check(s.haste_level() == 1 and is_equal_approx(s.haste_mult(), 1.0 - float(hs.step)), "%s: first step at %.0f s" % [id, hs.start_sec])
-        s.tick_count = roundi((float(hs.start_sec) + float(hs.every_sec) * 2) * HZ)
+        at(s, m, float(hs.start_sec) + float(hs.every_sec) * 2)
         check(s.haste_level() == 3 and is_equal_approx(s.haste_mult(), 1.0 - 3 * float(hs.step)), "%s: one step every %.0f s" % [id, hs.every_sec])
-        s.tick_count = 3600 * HZ
+        at(s, m, 3600.0)
         check(s.haste_level() == top and is_equal_approx(s.haste_mult(), float(hs.floor)), "%s: an hour in, the floor %.2f" % [id, hs.floor])
         check(s._rest_ticks(m) == s.ticks(rest * float(hs.floor)) and s._rest_ticks(m) < s.ticks(rest), "%s: the rest is shorter at the floor" % id)
         check(s._rest_ticks(m, false) == s.ticks(rest), "%s: the rest after a rivet trial is not hasted" % id)
-        check(s._unit_cd({"id": -5, "unit": "goblin"}) == s.ticks(float(s.bcfg.units.goblin.cd) * s.pace_of("enemy_cd")), "%s: the rank and file never haste" % id)
+        var g: Dictionary = s._make_enemy("goblin", Vector2(100, 300), -1)
+        check(s._unit_cd(g) == s.ticks(float(s.ab("goblin_strike").cooldown) * s.pace_of("enemy_cd")), "%s: the rank and file never haste" % id)
         # One boss_haste event per step, in a real run from the start.
         var t = BattleSim.new({}, id, {"seed": 1})
         var steps: Array = []
@@ -143,7 +161,7 @@ func test_cadence():
         var avg: Array = gaps.map(func(g): return 0.0 if g.is_empty() else float(g.reduce(func(a, b): return a + b, 0)) / g.size() / HZ)
         print("C66_CADENCE %s gap between boss skills per 30 s (s): %s (0-30 s ... 150-180 s)" % [id, avg.map(func(x): return "%.2f" % x)])
         check(gaps.all(func(g): return not g.is_empty()), "%s: gaps seen in every window" % id)
-        var hs: Dictionary = s.kit.haste
+        var hs := haste_cfg(s.data, s.kit)
         var rest: float = float(s.kit.phases[0].rest) * s.pace_of("boss_rest")
         check(absf(avg[0] - rest) < 0.1, "%s: the first 30 s rest %.2f s (%.2f)" % [id, rest, avg[0]])
         check(avg[1] < avg[0] and avg[2] < avg[1] and avg[3] < avg[2], "%s: each window shorter than the one before until the floor" % id)

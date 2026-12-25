@@ -12,6 +12,65 @@ def battle_map(f):
     # KES-C-89: the battle's follow config (follow.json with its battle_map over it; the squad lab keeps follow.json).
     out=dict(f); out.update({k:v for k,v in f.get('battle_map',{}).items() if k!='note'}); return out
 
+# KES-C-97: enemy attacks live in the skill table (abilities.json) and buff table (buffs.json); a
+# battle.json unit lists its rows (slots in priority order, basic, trial, aftershock) and a boss
+# kit maps its moves to rows (skills), its roar (on_phase) and its haste timer (passives). The
+# K03-KES-C-90 battle checks below read them back under their old field names through these views.
+def ref_id(r):
+    return r['id'] if isinstance(r,dict) else r
+def unit_view(u,ab,bf):
+    out={k:v for k,v in u.items() if k not in ('slots','basic','trial','aftershock')}
+    rows=[ab[ref_id(r)] for r in u['slots']]
+    main=rows[-1]
+    out.update(hit=main['base'],reach=main['range'],cd=main['cooldown'],tell=main['windup'],shape=main['shape'])
+    if main['shape']=='circle': out['radius']=main['radius']
+    else: out.update(length=main['length'],width=main['width'],charge_speed=main['displace']['speed'])
+    for r in rows[:-1]:
+        if r.get('tell_flag')=='volley':
+            out['volley']={'every':r['cast_if']['nth']['every'],'tell':r['windup'],'radius':r['radius'],'hit':r['base'],
+                'back_interrupt':r.get('interrupt')=='back'}
+    if 'basic' in u:
+        ba=ab[u['basic']]
+        out['basic']={'kind':'physical' if ba['school']=='physical' else 'magic','range':ba['range'],'hit':ba['base'],'cd':ba['cooldown'],'windup':ba['windup']}
+        if ba['delivery']=='projectile': out['basic']['speed']=ba['speed']
+    if 'trial' in u:
+        t=ab[u['trial']]; fail=ab[t['on_timeout']]
+        add=lambda buff,i:[e for e in bf[buff]['effects'] if e['type']=='stat' and e['stat']=='dmg_taken'][0]['add']
+        guard,down=t['applies'][0]['buff'],t['on_break'][0]['buff']
+        out['trial']={'first':t['cast_if']['nth']['first'],'every':t['cast_if']['nth']['every'],'sec':t['duration'],'taken':1+add(guard,0),
+            'rivets':t['rivets'],'rivet_radius':t['rivet_radius'],'rivet_hold':t['rivet_hold'],'stun_sec':bf[down]['duration'],
+            'stun_taken':1+add(down,0),'fail_tell':fail['windup'],'fail_hit':fail['base']}
+    if 'aftershock' in u:
+        a=ab[u['aftershock']['ability']]
+        out['aftershock']={'below':u['aftershock']['below'],'tell':a['windup'],'ratio':a['ratio']}
+    return out
+def kit_view(k,ab,bf):
+    out=dict(k)
+    out['roar_sec']=ab[k['on_phase']]['windup']
+    tm=k['passives'][0]; t=ab[ref_id(tm)]; e=bf[t['applies'][0]['buff']]['effects'][0]
+    out['haste']={'start_sec':t['start_sec'],'every_sec':t['every_sec'],'step':-e['add'],
+        'floor':e['floor']+e.get('floor_per_level',0)*(tm.get('level',1)-1)}
+    sk={}
+    for sid,ref in k['skills'].items():
+        r=ab[ref_id(ref)]; v={'tell':r['windup']}
+        if 'base' in r: v['hit']=r['base']
+        if r.get('base_from')=='parent': v['ratio']=r['ratio']
+        if r['shape']=='circle': v['radius']=r['radius']
+        if r['shape']=='line': v.update(lines=r.get('count',1),spread_deg=r.get('spread_deg',0),length=r['length'],width=r['width'])
+        if 'summon' in r: v['unit']=r['summon']['unit']
+        for x in ('safe_sets','safe_radius'):
+            if x in r: v[x]=r[x]
+        sk[sid]=v
+    out['skills']=sk
+    out['phases']=[dict(ph,skills={sid:{('tell' if f=='windup' else f):val for f,val in o.items()} for sid,o in ph['skills'].items()})
+        if 'skills' in ph else ph for ph in k['phases']]
+    return out
+def battle_view():
+    b=read('battle'); ab=read('abilities')['abilities']; bf=read('buffs')['buffs']
+    b['units']={uid:unit_view(u,ab,bf) for uid,u in b['units'].items()}
+    b['boss_kits']={kid:kit_view(k,ab,bf) for kid,k in b['boss_kits'].items()}
+    return b
+
 def stage_order(b):
     return [i for c in b.get('chapters',[{'stages':[x['id'] for x in b['stages']]}]) for i in c['stages']]
 # KES-C-74: the stage select's laid-out areas (stage rows, chapter tabs).
@@ -204,8 +263,116 @@ class Validation(unittest.TestCase):
         self.assertTrue(g['rows']>0 and g['dy']>0 and g['cols'] and g['cols_odd'] and fr['slot_gap']>0 and fr['stride']>0)
         self.assertGreater(fr['clear_radius'],read('follow')['radius']+read('follow')['lock_extra'],
             'respawns land outside the rally circle, so standing still runs dry')
+    def test_skill_system(self):
+        """KES-C-97: the skill and buff system's tables against design KES-C-93 v3.1 (sections 1, 2, 4-8)."""
+        cb=read('combat'); ab=read('abilities')['abilities']; bf=read('buffs')['buffs']; b=read('battle')
+        rg=cb['stats']['ranges']
+        want={'hp':[1,99999],'mana_max':[0,300],'mana_regen':[0,30],'mana_on_hit':[0,20],'atk':[0,9999],'spell':[0,9999],
+            'armor':[-50,1000],'crit':[0,0.75],'crit_mult':[1.5,2.0],'atk_speed':[0.3,3.0],'cd_mult':[0.3,2.0],'move_speed':[0,600],
+            'dmg_bonus':[-0.9,2.0],'dmg_taken':[-0.9,2.0],'heal_taken':[0,3.0],'cc_resist':[0,0.9]}
+        for k,v in want.items(): self.assertEqual(rg[k],v,k)
+        for x in ('frost','fire','arcane','nature','heal'): self.assertEqual(rg['spell_'+x],[0,9999])
+        for x in ('frost','fire','arcane','nature'): self.assertEqual(rg['res_'+x],[-50,1000])
+        self.assertEqual((rg['res_shadow'],rg['res_holy']),([0,0],[0,0]),'shadow and holy resist fixed at 0')
+        self.assertIn('heal_bonus',rg,'C-93#64 1: 治疗加成 has its own row')
+        d=cb['stats']['defaults']
+        self.assertEqual(set(d['all']),set(rg),'every stat has a default')
+        self.assertTrue(all(rg[k][0]<=v<=rg[k][1] for k,v in d['all'].items()),'defaults inside their ranges')
+        self.assertEqual((d['hero']['mana_max'],d['hero']['crit'],d['all']['crit_mult'],d['boss']['cc_resist']),(100,0.05,1.5,0.5))
+        for side in ('mob','boss'):
+            st=dict(d['all'],**d[side])
+            self.assertTrue(st['atk']==st['spell']==st['mana_max']==st['crit']==0,side+': no power, no mana, no crit')
+        sch=cb['schools']
+        self.assertEqual(list(sch),['physical','frost','fire','arcane','nature','heal','shadow','holy'])
+        self.assertEqual([k for k,v in sch.items() if v.get('placeholder')],['shadow','holy'])
+        self.assertEqual(sch['physical']['power'],['atk']); self.assertEqual(sch['heal']['power'],['spell','spell_heal'])
+        for k in ('frost','fire','arcane','nature'):
+            self.assertEqual(sch[k]['power'],['spell','spell_'+k]); self.assertEqual(sch[k]['resist'],'res_'+k)
+        self.assertEqual((sch['physical']['resist'],sch['heal']['resist']),('armor',''))
+        self.assertEqual({k:v['buff'] for k,v in sch.items() if v['buff']},{'frost':'chill','fire':'burn','nature':'poison'})
+        ru=cb['rules']
+        self.assertEqual((ru['growth'],ru['crit_mult'],ru['crit_mult_max'],ru['bonus_floor'],ru['taken_floor'],ru['min_damage']),(0.15,1.5,2.0,-0.9,-0.9,1))
+        self.assertEqual(ru['resist'],{'k':100,'cap':0.75,'neg_per':0.01,'neg_cap':0.5})
+        self.assertEqual((ru['dot_crit'],ru['shield_crit'],ru['split_hits']),(False,False,True),'C-97 defaults: no crit on dots and shields, multi-hit splits')
+        self.assertEqual(set(ru['boss']['immune']),{'knockback','taunt'}); self.assertEqual(ru['boss']['cc_resist'],0.5)
+        self.assertIn(ru['boss']['tenacity'],bf); self.assertEqual(bf[ru['boss']['tenacity']]['duration'],6.0)
+        self.assertEqual(cb['ai'],{'hero':{'think_sec':0.25,'gap_sec':0.5},'mob':{'think_sec':0,'gap_sec':0}})
+        mp=cb['mana']
+        self.assertEqual(mp['plan'],'A','Q-144: plan A, cooldown first')
+        a,bb=mp['plans']['A'],mp['plans']['B']
+        self.assertEqual((a['mana_max'],a['regen'],a['on_hit'],a['cost'],a['cooldown'],a['reserve'],a['tick_sec']),
+            (100,{'caster':10,'warrior':5},{'warrior':6},[10,35],[4,20],[0,0],0.25))
+        self.assertEqual((bb['regen'],bb['on_hit'],bb['start']['warrior'],bb['cost'],bb['cooldown']),({'caster':10,'warrior':0},{'warrior':10},0.0,[25,60],[1,6]))
+        effects={'damage','heal','shield','buff','displace','summon','trial'}
+        targets={'nearest','farthest','weakest_enemy','densest','random','self','weakest_ally','team','all_enemies','same_spot'}
+        shapes={'single','circle','cone','line','chain','field','same'}
+        open_sch={k for k,v in sch.items() if not v.get('placeholder')}
+        for id,r in ab.items():
+            self.assertTrue(r['name'],id)
+            self.assertIn(r['trigger'],('basic','active','passive'),id)
+            self.assertIn(r.get('effect','damage'),effects,id)
+            if 'school' in r: self.assertIn(r['school'],open_sch,id+' open school')
+            if 'target' in r: self.assertIn(r['target'],targets,id)
+            if 'shape' in r: self.assertIn(r['shape'],shapes,id)
+            if r.get('shape')=='circle': self.assertTrue(30<=r['radius']<=300,id+' radius')
+            if r.get('shape')=='line':
+                # Boss sweeps keep their current 760 / 820 (KES-C-93 9.3 现值), past the 600 the design gives others.
+                self.assertTrue(20<=r['width']<=100 and 60<=r['length']<=900 and 1<=r.get('count',1)<=7,id+' line')
+            self.assertTrue(0<=r.get('range',0)<=600 and 0<=r.get('base',0)<=9999 and 1<=r.get('hits',1)<=10 and 0<=r.get('channel',0)<=6,id)
+            self.assertTrue(0<=r.get('mana_cost',0)<=100 and 0<=r.get('mana_reserve',0)<=100 and 0<=r.get('cooldown',0)<=60 and 0<=r.get('windup',0)<=3,id)
+            self.assertLessEqual(len(r.get('applies',[])),4,id)
+            for x in r.get('applies',[])+r.get('on_break',[]):
+                self.assertIn(x['buff'],bf,id); self.assertIn(x.get('to','target'),('target','self','team'),id)
+                self.assertTrue(0<x.get('chance',1)<=1,id)
+            if 'displace' in r: self.assertIn(r['displace']['dir'],('charge','push','pull'),id)
+            if 'summon' in r: self.assertTrue(r['summon']['unit'] in b['units'] and 1<=r['summon']['count']<=6,id)
+            if r.get('base_from')=='parent': self.assertTrue(0<r['ratio']<=1,id)
+            if 'cast_if' in r: self.assertTrue(set(r['cast_if'])<={'nth','cover_ready','enemies_in_range','ally_hp_below','self_without','target_without','phase'},id)
+            if r.get('blocked_by_cover'): self.assertEqual(r['shape'],'field',id+': only whole-field attacks hide behind rocks')
+            for lv,o in r.get('milestones',{}).items(): self.assertIn(int(lv),(3,5),id+' milestones at 3 and 5')
+        # Every enemy row: no mana, never crits, a red warning once its wind-up is 0.5 s or more (KES-C-65).
+        refs=[]
+        for uid,u in b['units'].items():
+            self.assertTrue(u['slots'],uid)
+            refs+=[(uid,ref_id(r)) for r in u['slots']]+[(uid,u[k]) for k in ('basic','trial') if k in u]
+            if 'aftershock' in u: refs.append((uid,u['aftershock']['ability']))
+            if 'basic' in u: self.assertEqual(ab[u['basic']]['trigger'],'basic',uid)
+            if 'trial' in u: self.assertEqual(ab[u['trial']]['effect'],'trial',uid); refs.append((uid,ab[u['trial']]['on_timeout']))
+            self.assertIn(u.get('side','mob'),('mob','boss'),uid)
+            self.assertNotIn('stats',u,uid+': mobs and bosses keep the default stats (no power) for now')
+        for kid,k in b['boss_kits'].items():
+            refs+=[(kid,ref_id(r)) for r in k['skills'].values()]+[(kid,k['on_phase'])]+[(kid,ref_id(r)) for r in k['passives']]
+            self.assertEqual(ab[k['on_phase']]['effect'],'buff',kid+': the phase roar only puts on a buff')
+            for r in k['passives']: self.assertEqual((ab[ref_id(r)]['trigger'],ab[ref_id(r)]['event']),('passive','timer'),kid)
+        for who,id in refs:
+            self.assertIn(id,ab,'%s refers to %s'%(who,id))
+            r=ab[id]
+            self.assertFalse(r.get('can_crit',False),id+': enemies never crit')
+            self.assertEqual(r.get('mana_cost',0),0,id)
+            if r.get('effect','damage')=='damage' and r['trigger']!='basic' and r.get('windup',0)>=0.5:
+                self.assertEqual(r.get('telegraph'),'shape',id+': red warning')
+        stack={'refresh','refresh_higher','stack','independent','strongest'}
+        etypes={'stat','dot','hot','slow','stun','root','shield','taunt','cc_immune','event'}
+        for id,x in bf.items():
+            self.assertTrue(x['name'] and x['polarity'] in ('buff','debuff'),id)
+            self.assertTrue(x['duration']=='run' or 0.1<=x['duration']<=120,id+' duration')
+            self.assertTrue(0.25<=x.get('tick',1)<=2 and x.get('stacking','refresh') in stack and 1<=x.get('max_stacks',1)<=10,id)
+            self.assertIn(x.get('boss_rule','cc'),('cc','immune','none'),id)
+            if 'school' in x: self.assertIn(x['school'],open_sch,id)
+            for e in x['effects']:
+                self.assertIn(e['type'],etypes,id)
+                if e['type']=='stat':
+                    self.assertIn(e['stat'],rg,id)
+                    self.assertTrue(-0.9<=e.get('add',0)<=2.0 and -0.9<=e.get('pct',0)<=2.0,id+' each source -90 % to +200 %')
+                if e['type']=='slow': self.assertTrue(-0.8<=e['move']<=-0.05,id)
+                if e['type']=='dot': self.assertTrue(0<e['ratio']<=1,id)
+        # Design section 5: chill -20 % 2 s refresh; burn 30 % over 3 s, refresh keeping the higher; poison 20 % a stack over 4 s, 5 stacks.
+        self.assertEqual((bf['chill']['effects'][0]['move'],bf['chill']['duration'],bf['chill'].get('stacking','refresh')),(-0.2,2.0,'refresh'))
+        self.assertEqual((bf['burn']['effects'][0]['ratio'],bf['burn']['duration'],bf['burn']['stacking']),(0.3,3.0,'refresh_higher'))
+        self.assertEqual((bf['poison']['effects'][0]['ratio'],bf['poison']['duration'],bf['poison']['stacking'],bf['poison']['max_stacks']),(0.2,4.0,'stack',5))
+        self.assertEqual(bf['ogre_down']['boss_rule'],'none','the rivet trial is a script: 不减免')
     def test_battle_rules(self):
-        b=read('battle')
+        b=battle_view()     # KES-C-97: units and kits with their skill and buff rows
         p=read('progression')
         sk=read('skills')
         f=battle_map(read('follow'))
@@ -1044,7 +1211,7 @@ class Validation(unittest.TestCase):
         # KES-C-71: every entry a battle unit with a name, in order, the four mobs and the ogre;
         # every battle unit listed; each one appears in some stage (field order, field boss, or
         # what a boss kit summons).
-        bs=read('bestiary'); b=read('battle'); u=read('ui')
+        bs=read('bestiary'); b=battle_view(); u=read('ui')
         self.assertEqual(bs['schema'],1)
         ids=[e['id'] for e in bs['entries']]
         self.assertEqual(len(set(ids)),len(ids),'bestiary ids unique')

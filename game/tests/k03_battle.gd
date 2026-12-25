@@ -5,6 +5,7 @@ extends SceneTree
 const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const Content = preload("res://src/battle/battle_content.gd")
+const EnemyRows = preload("res://tests/lib/enemy_rows.gd")
 const NEVER := 1000000
 var failures := 0
 
@@ -439,7 +440,7 @@ func test_noshield_spark():
 func test_com03():
     # A blast circle covering all three heroes hurts each of them once.
     var c := content()
-    c.battle.units.goblin.radius = 220
+    EnemyRows.slot(c, "goblin").radius = 220     # KES-C-97: the goblin's strike row
     var s = bare(c)
     s.lead_cd = NEVER
     for h in s.heroes:

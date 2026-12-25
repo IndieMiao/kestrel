@@ -9,6 +9,7 @@ const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old 
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
+const EnemyRows = preload("res://tests/lib/enemy_rows.gd")
 var failures := 0
 
 func check(ok: bool, what: String):
@@ -79,8 +80,16 @@ func next_warn(s, m: Dictionary, max_ticks := 600) -> Dictionary:
                 return e
     return {}
 
+# KES-C-97: the archer's unit entry with its two skill rows (abilities.json: archer_shot, the
+# volley archer_volley) read back under the field names this test was written with.
 func archer_cfg() -> Dictionary:
-    return WaveContent.load_all().battle.units.archer
+    var c := WaveContent.load_all()
+    var u: Dictionary = c.battle.units.archer.duplicate(true)
+    var shot := EnemyRows.slot(c, "archer", -1)
+    var v := EnemyRows.slot(c, "archer", 0)
+    u.merge({"reach": shot.range, "tell": shot.windup, "radius": shot.radius, "hit": shot.base, "cd": shot.cooldown,
+        "volley": {"tell": v.windup, "radius": v.radius, "hit": v.base, "every": v.cast_if.nth.every}}, true)
+    return u
 
 # ---- stage ----
 
@@ -304,7 +313,7 @@ func test_view_archer():
     var b := add(s, "archer", Vector2(520, 800))
     next_warn(s, a)
     b.shots = 1   # next shot of b is a normal one
-    s._start_tell(b, s.bcfg.units.archer, s.heroes[-1])   # KES-C-47: a new profile fields Bruno alone
+    s._start_tell(b, s.ab("archer_shot"), s.heroes[-1])   # KES-C-47: a new profile fields Bruno alone
     var ws: Array = s.warnings()
     check(ws.size() == 2 and ws.any(func(w): return w.get("volley", false)) and ws.any(func(w): return not w.get("volley", false)),
         "one volley and one normal archer telegraph up")
