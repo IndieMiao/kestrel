@@ -24,12 +24,10 @@ static func old_content(data: Dictionary) -> Dictionary:
     return old_data
 
 # KES-C-101: the team level and the KES-C-77 talents are gone; every fielded hero at level 8
-# with tests/lib/hero_path.gd points (Play builds them from opts.level), the gear on Bruno.
+# with tests/lib/hero_path.gd points (Play builds them from opts.level), the gear on Bruno
+# (KES-C-99: the three blue level-6 items of tests/lib/c39_rows.gd).
 static func grown_body() -> Dictionary:
-    return {"level": 8, "wallet": {"coins": 0, "scrap": 0},
-        "gear": {"stock": {"edge": [0, 0, 1, 0, 0], "plate": [0, 0, 1, 0, 0], "coil": [1, 0, 0, 0, 0]},
-            "worn": {"bruno": {"weapon": {"id": "edge", "q": 2}, "armor": {"id": "plate", "q": 2}, "badge": {"id": "coil", "q": 0}}}},
-        "heroes": {"owned": {}}}
+    return preload("res://tests/lib/c39_rows.gd").grown_body()
 
 static func avg(rows: Array, key: String) -> float:
     var t := 0.0

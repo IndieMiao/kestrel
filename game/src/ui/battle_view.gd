@@ -3085,13 +3085,12 @@ func tier_color(tier: String) -> Color:
     var tc: Dictionary = flow.ui.get("tier_colors", {})
     return Color(str(tc[tier])) if tc.has(tier) else Color.WHITE
 
-# KES-C-60 hero page; KES-C-79 英雄 (L1, replaces the growth screen): the header with coins
-# and scrap, a tab per hero the profile can field (portrait, stars, crown on the lead), the
-# overview (name and rarity, skill, star bonus and shards, five numbers as icon chips), its
-# three slots (tap: pick what it wears), the bag (one cell per template: slot icon, name, free
-# copies per quality, a tick when this hero wears it, a badge not won yet locked), the detail
-# area with the picked item and its one action (穿上 / 卸下 / 锻造 with the scrap price), the
-# last result, 工坊 (L2) and 一键换装.
+# KES-C-60 hero page; KES-C-79 英雄 (L1, replaces the growth screen): the header with coins, a
+# tab per hero the profile can field (portrait, stars), the overview (name and rarity, level,
+# star bonus and shards, five numbers as icon chips); KES-C-99: the eight slots (icon and the
+# worn item's level in its quality colour), the bag cells (the best items, or the picked slot's),
+# the detail area with the picked item and its one action (穿上 / 卸下), the last result and
+# 一键换装. Interim until KES-C-100 draws the paper doll, bag, market and chest screens.
 func _hero_panel():
     var m: Dictionary = flow.hero_model()
     var L: Dictionary = flow.ui.layout

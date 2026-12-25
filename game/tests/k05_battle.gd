@@ -276,7 +276,7 @@ func test_flow_next_stage():
     f.step()
     var m: Dictionary = f.result_model()
     check(f.overlay == "result" and m.next == "pine_02" and m.stage_label == "1-1 冲出营道", "1-1 win offers 1-2")
-    check(m.reason_text == "攻破营道" and m.first_clear_name == "双翼徽记", "1-1 result text unchanged")
+    check(m.reason_text == "攻破营道" and m.first_clear_name == "", "1-1 result text unchanged (KES-C-99: no badge)")
     check(f.press(center(f.result_buttons().next) + Vector2(0, -60), 0) == "blocked", "press beside the buttons is swallowed")
     check(f.press(center(f.result_buttons().next), 0) == "next", "next button")
     check(f.stage_id == "pine_02" and f.sim.stage.id == "pine_02" and f.overlay == "" and f.sim.tick_count == 0 and f.runs == 3,
@@ -293,7 +293,7 @@ func test_flow_next_stage():
     f.sim._finish("victory", "clear")
     f.step()
     m = f.result_model()
-    check(m.stage_label == "1-2 突破盾墙" and m.reason_text == "盾墙已破" and m.first_clear_name == "延时引信", "1-2 victory result")
+    check(m.stage_label == "1-2 突破盾墙" and m.reason_text == "盾墙已破" and m.chest == "normal", "1-2 victory result (KES-C-99: a chest, no badge)")
     check(m.total == 40 and m.next == "pine_03", "1-2 win: kill goal 40 (KES-C-47), 1-3 next (KES-C-30)")
     check(f.press(center(f.result_buttons().retry), 0) == "retry" and f.sim.stage.id == "pine_02" and f.sim.opts.first_clear == false,
         "replay 1-2 without a second first clear")

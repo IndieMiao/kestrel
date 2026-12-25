@@ -28,10 +28,11 @@ extends RefCounted
 # equip into the three slots, talent ranks and their reset. Every spend is one Progression
 # transaction with its own request ID, applied and saved in one commit; a rejection keeps
 # the profile and shows why. Changes apply from the next run.
-# C-33: drops keep every copy (white), repeats included. "工坊" on the growth screen opens
-# the "workshop" overlay: a grid of the four normal templates by the five qualities; tap a
-# cell, then 合成 (three copies -> one a quality higher, scrap fee) or 拆解 (one copy ->
-# scrap). Same transaction and save rules as the growth screen.
+# KES-C-99 (0.5.0 gear, design KES-C-95 v2 plan A): no loot in battle, no forging, merging,
+# dismantling, scrap or 工坊 any more. A victory's chest is booked with the settlement
+# (Profile.settle -> Gear.book_chest), so the items are in the bag whether or not the result is
+# left at once; the result lists them. The hero page shows the eight slots (src/meta/gear.gd); the
+# market, 一键卖出 and the chest opening have their logic in Gear and their screens in KES-C-100.
 # KES-C-34: the grow overlay shows one card per talent wing; a card or "天赋树" opens the
 # "tree" overlay (KES-C-79: from the 天赋 tab; the grow overlay is gone).
 # KES-C-77 (plan A 三翼星盘, KES-C-73 design): the tree is the root 远征旗 and 24 nodes laid out
@@ -75,20 +76,18 @@ extends RefCounted
 # map, prepare and grow screens return to where they were opened from (KES-C-79: replaced by
 # one layer up, see below; the growth screen is gone).
 # KES-C-60 each hero's own gear: the "hero" overlay (hero_model()) is the hero page, opened
-# from a hero's gear on home or from a hero card on the growth screen. Tabs pick one of the
-# heroes the profile can field; its three slots (tap: take off), the seven templates (tap:
-# put on the best copy there is, a free one first, else taken off another hero; tap what it
-# wears: take it off) and 一键换装 (Progression.auto_equip: free copies and those of heroes
-# outside the team). Changes are saved at once and apply from the next run. Home shows each
-# fielded hero's three slots under its card; the growth screen's gear cards only forge (tap
-# once to read, again to forge another copy).
+# from a hero card on home or the 英雄 tab. Tabs pick one of the heroes the profile can field;
+# KES-C-99: its eight slots (tap: list that slot's items, show what it wears), eight bag cells
+# (best first; tap: the item's detail with 穿上, from the bag or taken off another hero; 卸下 for
+# what it wears) and 一键换装 (Gear.auto_equip). Changes are saved at once and apply from the next
+# run.
 # KES-C-79 UI framework (C-72 plan A, docs/05 "KES-C-79"): four layers. L0 "home" (据点):
 # resources, the chapter card (选关), the team (hero card: its hero page; 编队), 出战 and the
 # fixed tab bar 英雄 / 天赋 / 据点 / 酒馆 / 图鉴. L1 pages, each with the same header (返回, icon
 # and name, the resources the page spends): "map" (pick a stage, 出战), "hero" (stars, stats,
-# three slots, the bag; the detail area's one action puts on, takes off or forges; 工坊 and
-# 一键换装; replaces the growth screen), "tree" (KES-C-77's tree: a tap selects, the button
-# under the description lights; 重置 in the header asks first), "tavern", "codex" and "prepare". L2: "workshop" (from the hero page) and the tavern's
+# eight slots, the bag; the detail area's one action puts on or takes off; 一键换装; replaces
+# the growth screen), "tree" (KES-C-77's tree: a tap selects, the button
+# under the description lights; 重置 in the header asks first), "tavern", "codex" and "prepare". L2: the tavern's
 # records. L3 popups: "level" (expedition level up, from the level badge), "settings" and
 # the tree's reset confirm (tree_confirm, KES-C-77). 返回 and device back always go one layer up (L1 -> home, L2 -> its L1), never
 # by where a page was opened from. The result has one main button (下一关, else 重试), 重试 and
@@ -626,7 +625,7 @@ func focus_lost():
         pause()
 
 # Device back goes up one layer only; on a result it goes home (docs/05). KES-C-79: an L1
-# page goes home, the workshop to the hero page, a popup closes.
+# page goes home, a popup closes.
 func back() -> String:
     _intro_begin()
     if intro_id != "":
