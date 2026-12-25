@@ -20,6 +20,8 @@ const Campaign = preload("res://src/meta/campaign.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
 const Rows = preload("res://tests/lib/c39_rows.gd")
+const Heroes = preload("res://src/meta/heroes.gd")
+const HeroPath = preload("res://tests/lib/hero_path.gd")
 const STAGES := ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"]
 const ROOT := "user://c39_test"
 const FLOW_SEED := 3                 # pinned run seed for the flow playthrough (level-up offers, loot)
@@ -125,23 +127,26 @@ func test_flow():
     var coins0: int = f.coins()
     var m4: Dictionary = play_flow(f)
     check(m4.outcome == "victory" and m4.reason_text == "伐木场肃清" and m4.kills >= 55 and m4.total == 55, "1-4 played to a kill victory")
-    check(m4.gold == m4.kills * 1 + 3 * 15 + 70 and m4.xp == 30 and f.coins() == coins0 + m4.gold, "1-4 pays its gold and XP (KES-C-74: 1 a kill, 15 a milestone, 70)")
+    check(m4.gold == m4.kills * 1 + 3 * 15 + 70 and m4.xp == Heroes.stage_xp(data, "pine_04", true, true) and f.coins() == coins0 + m4.gold,
+        "1-4 pays its gold and XP (KES-C-74: 1 a kill, 15 a milestone, 70; KES-C-101: each hero 200 for the first clear)")
     check(m4.next == "pine_05" and f.campaign.unlocked("pine_05"), "1-4 win opens 1-5")
     print("C39_FLOW stage=pine_04 outcome=%s time=%.2fs hp=%d/%d kills=%d gold=%d xp=%d" % [m4.outcome, m4.time, m4.hp,
         m4.max_hp, m4.kills, m4.gold, m4.xp])
     # 1-5 with the growth reference (written into the profile like the growth screen would).
+    # KES-C-101: every owned hero at level 8 with the plain point path, the gear on Bruno.
     var g := Rows.grown_body()
-    for k in ["level", "talents", "talent_refund"]:
-        f.profile[k] = g[k]
+    for id in f.profile.heroes.owned:
+        f.profile.heroes.owned[id] = HeroPath.spend(data, str(id), int(g.level)).heroes.owned[id]
     f.profile.gear = g.gear
     f.save()
     check(f.press(f.result_buttons().next.get_center(), 1) == "next" and f.sim.stage.id == "pine_05", "next goes to 1-5")
-    check(f.sim.opts.level == 8 and f.sim.opts.gear.bruno.size() == 3, "1-5 run uses the grown loadout")
+    check(f.sim.opts.heroes.bruno.level == 8 and f.sim.opts.gear.bruno.size() == 3, "1-5 run uses the grown loadout")
     var coins1: int = f.coins()
     var m5: Dictionary = play_flow(f)
     check(m5.outcome == "victory" and m5.reason_text == "食人魔王倒下" and f.sim.boss_dead and m5.total == 0, "1-5 played to a boss victory")
     var w5: int = f.sim.result().waves_cleared
-    check(m5.gold == m5.kills * 1 + w5 * 15 + 90 and m5.xp == 45 and f.coins() == coins1 + m5.gold, "1-5 pays its gold and XP (KES-C-74: 1, 15, 90)")
+    check(m5.gold == m5.kills * 1 + w5 * 15 + 90 and m5.xp == Heroes.stage_xp(data, "pine_05", true, true) and f.coins() == coins1 + m5.gold,
+        "1-5 pays its gold and XP (KES-C-74: 1, 15, 90; KES-C-101: each hero 320 for the first clear)")
     check(m5.next == "" and not f.result_buttons().has("next"), "1-5 is the last stage")
     print("C39_FLOW stage=pine_05 outcome=%s time=%.2fs hp=%d/%d kills=%d gold=%d xp=%d" % [m5.outcome, m5.time, m5.hp,
         m5.max_hp, m5.kills, m5.gold, m5.xp])

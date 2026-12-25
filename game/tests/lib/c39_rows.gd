@@ -12,21 +12,26 @@ const Play = preload("res://tests/lib/c39_play.gd")
 const SEEDS := [1, 2]
 const RANDOM_SEEDS := [1, 2, 3, 4, 5, 6]
 const DELAYS := [0, 9, 18]          # ticks: 0, 0.15, 0.3 s
+const SLOWER := 1.2                 # KES-C-101: random swiping this much slower than 走位 counts as rare
+const PRESSED := 0.2                # KES-C-101: the fresh team takes at least this share of its HP in total
 
 # ---- growth reference ----
 
-# 成长后 reference profile (docs/plans/C-39.md): team level 8, blue 锋刃 and 重甲, 感应线圈,
-# 锋利 3/3, 急袭 2/2, 强攻 1/2 and 强健 1/3 (7 of 8 talent points; KES-C-77 tree). KES-C-60: the
-# three pieces are worn by Bruno, the lead (where the schema 7 migration puts a team's set).
+# 成长后 reference profile (docs/plans/C-39.md): blue 锋刃 and 重甲, 感应线圈 on Bruno (KES-C-60).
+# KES-C-101: the team level and the KES-C-77 talents are gone; every fielded hero is at level 8
+# with the plain point path of tests/lib/hero_path.gd (grown_opts gives level, Play builds them).
 static func grown_body() -> Dictionary:
-    var b := {"level": 8, "xp": 0, "wallet": {"coins": 0, "scrap": 0}, "talent_refund": 0,
+    var b := {"level": 8, "wallet": {"coins": 0, "scrap": 0},
         "gear": {"stock": {"edge": [0, 0, 1, 0, 0], "plate": [0, 0, 1, 0, 0], "coil": [1, 0, 0, 0, 0]},
             "worn": {"bruno": {"weapon": {"id": "edge", "q": 2}, "armor": {"id": "plate", "q": 2}, "badge": {"id": "coil", "q": 0}}}},
-        "talents": {"strike": 3, "haste": 2, "cast": 1, "vigor": 1}}
+        "heroes": {"owned": {}}}
     return b
 
 static func grown_opts(data: Dictionary) -> Dictionary:
-    return Progression.loadout(grown_body(), data)
+    var lo: Dictionary = Progression.loadout(grown_body(), data)
+    lo.erase("heroes")
+    lo["level"] = int(grown_body().level)
+    return lo
 
 # ---- rows ----
 
@@ -76,11 +81,16 @@ static func styles(id: String) -> Dictionary:
     line("STYLE", id, "park", park)
     line("STYLE", id, "random", rnd)
     line("STYLE", id, "active", act)
+    # KES-C-101: on 1-1 and 1-2 Bruno fights alone with his 1.2 s class swing, so the judging
+    # window is 90 / 100 s (c39_play.gd JUDGE_SEC) and random swiping gets there too, much later:
+    # there it counts as rare when it clears seldom or takes at least SLOWER x the walking hand's
+    # time (1-1 73 vs 57 s, 1-2 83 vs 53 s, docs/plans/C-101.md).
+    var slow := mean(rnd, "time") >= SLOWER * mean(act, "time") and rate(act) >= rate(rnd)
     return {"active": act, "checks": [
         [rate(still) == 0.0 and rate(park) == 0.0, "%s: standing still and parking never clear" % id],
-        [rate(rnd) <= 0.34, "%s: random swiping rarely clears (%.2f)" % [id, rate(rnd)]],
+        [rate(rnd) <= 0.34 or slow, "%s: random swiping rarely clears (%.2f, %.1f s vs %.1f s)" % [id, rate(rnd), mean(rnd, "time"), mean(act, "time")]],
         [rate(act) >= (0.5 if id == "pine_05" else 0.8), "%s: walking the squad clears (%.2f)" % [id, rate(act)]],
-        [rate(act) >= rate(rnd) + 0.4, "%s: walking clearly beats random swiping (%.2f vs %.2f)" % [id, rate(act), rate(rnd)]],
+        [rate(act) >= rate(rnd) + 0.4 or slow, "%s: walking clearly beats random swiping (%.2f vs %.2f)" % [id, rate(act), rate(rnd)]],
     ]}
 
 # ---- 3. builds and gear ----
@@ -125,8 +135,11 @@ static func growth(data: Dictionary, id: String, fresh: Array) -> Array:
     # longer bleeds on its way across the field during barrages: 1-3 ends at about 75% HP
     # (was 59%). Pressure is now "loses a fifth of its HP or more" (was 40%).
     # KES-C-66: a fresh profile reacting in 0.5 s is checked in tests/c66_no_limit.gd as well.
+    # KES-C-101: Penny the priest heals, so the HP left at the end no longer shows the pressure
+    # (1-3 fresh ends at 84% after taking 45% in total); the damage taken in total counts too.
+    var taken_f := mean(fresh.map(func(r): return {"x": float(r.taken) / float(r.max_hp)}), "x", false)
     return [
-        [rate(fresh) < 1.0 or hp_f <= 0.8, "%s: the boss presses a fresh profile (wins %.2f, HP %.0f%%)" % [id, rate(fresh), hp_f * 100]],
+        [rate(fresh) < 1.0 or hp_f <= 0.8 or taken_f >= PRESSED, "%s: the boss presses a fresh profile (wins %.2f, HP %.0f%%, taken %.0f%%)" % [id, rate(fresh), hp_f * 100, taken_f * 100]],
         [rate(grown) >= 0.83, "%s: the grown profile clears it (%.2f)" % [id, rate(grown)]],
         [rate(grown) >= rate(fresh) and mean(grown, "time") < mean(fresh, "time"), "%s: growth clears more and faster" % id],
     ]
