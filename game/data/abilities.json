@@ -1,6 +1,6 @@
 {
  "schema":1,
- "note":"KES-C-97 技能表（设计稿 KES-C-93 v3.1 第 2、3、9 节）：英雄、小怪、首领的普攻和每一招都是这里的一行，单位只引用编号和等级。现有小怪和首领的数值按 battle.json 原值搬来，不调平衡；攻击力、法强都是 0，伤害就是基础值（每关再乘关卡倍率）。",
+ "note":"KES-C-97 技能表（KES-C-101 加三职业普攻和首批 12 个技能，设计稿 KES-C-94 v2.1 第 1、2 节）（设计稿 KES-C-93 v3.1 第 2、3、9 节）：英雄、小怪、首领的普攻和每一招都是这里的一行，单位只引用编号和等级。现有小怪和首领的数值按 battle.json 原值搬来，不调平衡；攻击力、法强都是 0，伤害就是基础值（每关再乘关卡倍率）。",
  "abilities":{
   "goblin_basic":{"name":"哥布林普攻","school":"physical","effect":"damage","trigger":"basic","target":"nearest","shape":"single","delivery":"melee",
    "range":95,"base":2,"cooldown":2.0,"windup":0.25},
@@ -59,6 +59,36 @@
   "pine_ogre_ii_roar":{"name":"怒吼","effect":"buff","trigger":"passive","target":"self","windup":1.2},
 
   "boss_haste_timer":{"name":"越战越急","effect":"buff","trigger":"passive","event":"timer","target":"self","start_sec":30,"every_sec":10,
-   "applies":[{"buff":"boss_haste","to":"self"}]}
+   "applies":[{"buff":"boss_haste","to":"self"}]},
+
+  "warrior_basic":{"name":"劈砍","class":"warrior","school":"physical","effect":"damage","trigger":"basic","target":"nearest","shape":"single","delivery":"melee","range":95,"base":6,"cooldown":1.2,"windup":0,"can_crit":true},
+
+  "mage_basic":{"name":"法杖弹","class":"mage","school":"arcane","effect":"damage","trigger":"basic","target":"nearest","shape":"single","delivery":"projectile","speed":500,"range":240,"base":3,"cooldown":1.5,"windup":0,"can_crit":true},
+
+  "priest_basic":{"name":"光弹","class":"priest","school":"arcane","effect":"damage","trigger":"basic","target":"nearest","shape":"single","delivery":"projectile","speed":500,"range":240,"base":2,"cooldown":1.5,"windup":0,"can_crit":true},
+
+  "whirlwind":{"name":"旋风斩","class":"warrior","kind":"nova","school":"physical","effect":"damage","trigger":"active","target":"self","shape":"circle","radius":90,"delivery":"instant","base":18,"mana_cost":20,"cooldown":6,"windup":0,"can_crit":true,"cast_if":{"enemies_in":{"min":2}},"milestones":{"3":{"mana_per_hit":2},"5":{"radius":110}}},
+
+  "charge":{"name":"冲锋","class":"warrior","kind":"charge","school":"physical","effect":"damage","trigger":"active","target":"farthest","shape":"single","delivery":"charge","range":260,"range_min":120,"base":16,"mana_cost":15,"cooldown":10,"windup":0,"can_crit":true,"stun_sec":1.0,"displace":{"dir":"charge","speed":900},"milestones":{"3":{"stun_sec":1.5},"5":{"path_ratio":0.5,"path_width":50}}},
+
+  "war_cry":{"name":"战吼","class":"warrior","kind":"team_buff","effect":"buff","trigger":"active","target":"team","buff":"war_cry","buff_add":0.15,"buff_sec":8,"mana_cost":30,"cooldown":18,"windup":0,"cast_if":{"enemy_within":200},"per_level":{"buff_add":0.03,"buff_sec":0.5},"milestones":{"3":{"cleanse_self":true},"5":{"team_mana":10}}},
+
+  "shield_wall":{"name":"盾墙","class":"warrior","kind":"self_buff","effect":"buff","trigger":"active","target":"self","buff":"shield_wall","buff_add":-0.4,"buff_sec":5,"mana_cost":20,"cooldown":15,"windup":0,"cast_if":{"self_below":0.6,"or_warned":true},"per_level":{"buff_add":-0.04},"milestones":{"3":{"taunt_radius":150,"taunt_sec":2},"5":{"buff_sec":6}}},
+
+  "fireball":{"name":"火球","class":"mage","kind":"bolt","school":"fire","effect":"damage","trigger":"active","target":"nearest","shape":"single","delivery":"projectile","speed":600,"range":240,"base":30,"mana_cost":15,"cooldown":4,"windup":0,"can_crit":true,"milestones":{"3":{"school_buff_ratio":0.45},"5":{"splash_radius":60,"splash_ratio":0.5}}},
+
+  "frost_nova":{"name":"冰霜新星","class":"mage","kind":"nova","school":"frost","effect":"damage","trigger":"active","target":"self","shape":"circle","radius":110,"delivery":"instant","base":10,"mana_cost":25,"cooldown":8,"windup":0,"can_crit":true,"chill_move":-0.2,"chill_sec":2,"cast_if":{"enemies_in":{"min":2}},"milestones":{"3":{"chill_move":-0.35,"chill_sec":3},"5":{"radius":140}}},
+
+  "arcane_missiles":{"name":"奥术飞弹","class":"mage","kind":"bolt","school":"arcane","effect":"damage","trigger":"active","target":"lowest_hp","shape":"single","delivery":"projectile","speed":900,"range":260,"base":36,"hits":3,"mana_cost":20,"cooldown":6,"windup":0,"can_crit":true,"hit_gap":0.15,"milestones":{"3":{"hits":4},"5":{"retarget":true}}},
+
+  "meteor":{"name":"陨石","class":"mage","kind":"ground","school":"fire","effect":"damage","trigger":"active","target":"densest","shape":"circle","radius":90,"delivery":"ground","range":260,"base":40,"mana_cost":35,"cooldown":18,"windup":1.0,"telegraph":"ally","can_crit":true,"fire_ground_ratio":0.2,"cast_if":{"enemies_in":{"min":3},"or_boss":true},"milestones":{"3":{"fire_ground_sec":2.0},"5":{"radius":110}}},
+
+  "heal":{"name":"治疗术","class":"priest","kind":"heal","school":"heal","effect":"heal","trigger":"active","target":"lowest_ally","shape":"single","delivery":"instant","range":300,"base":25,"mana_cost":20,"cooldown":5,"windup":0,"can_crit":true,"cast_if":{"ally_below":0.7},"milestones":{"3":{"second_ratio":0.5},"5":{"low_below":0.3,"low_bonus":0.5}}},
+
+  "thorns":{"name":"荆棘","class":"priest","kind":"bolt","school":"nature","effect":"damage","trigger":"active","target":"nearest","shape":"single","delivery":"projectile","speed":500,"range":260,"base":16,"mana_cost":15,"cooldown":6,"windup":0,"can_crit":true,"bounce_range":150,"milestones":{"3":{"bounces":1},"5":{"bounces":2}}},
+
+  "blessing":{"name":"祝福","class":"priest","kind":"team_buff","effect":"buff","trigger":"active","target":"team","buff":"blessing","buff_add":0.2,"buff_sec":8,"mana_cost":25,"cooldown":16,"windup":0,"cast_if":{"enemy_within":200},"per_level":{"buff_add":0.03},"milestones":{"3":{"team_regen":3},"5":{"buff_sec":10}}},
+
+  "healing_ring":{"name":"愈合之环","class":"priest","kind":"ring","school":"heal","effect":"heal","trigger":"active","target":"team","shape":"single","delivery":"instant","base":40,"channel":4.0,"mana_cost":30,"cooldown":14,"windup":0,"can_crit":true,"cast_if":{"allies_below":[[2,0.85],[1,0.5]]},"milestones":{"3":{"ring_guard":-0.1},"5":{"channel":6.0}}}
  }
 }

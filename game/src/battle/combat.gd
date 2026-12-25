@@ -114,7 +114,8 @@ static func stat(data: Dictionary, u: Dictionary, key: String) -> float:
         for e in b.def.effects:
             if str(e.type) != "stat" or str(e.stat) != key:
                 continue
-            add += float(e.get("add", 0.0)) * int(b.stacks)
+            # KES-C-101: a buff put on with its own strength (ctx over {stat: add}, e.g. war cry by level).
+            add += float(b.get("over", {}).get(key, e.get("add", 0.0))) * int(b.stacks)
             pct += float(e.get("pct", 0.0)) * int(b.stacks)
             if e.has("floor"):
                 floor_v = maxf(floor_v, float(e.floor) + float(e.get("floor_per_level", 0.0)) * (int(b.level) - 1))
@@ -176,13 +177,18 @@ static func outgoing(data: Dictionary, ab: Dictionary, caster: Dictionary, opts 
     var out: Array = []
     var can := bool(ab.get("can_crit", false)) and not (str(ab.get("effect", "")) == "shield" and not bool(data.combat.rules.shield_crit))
     var cm := clampf(stat(data, caster, "crit_mult"), float(data.combat.rules.crit_mult), float(data.combat.rules.crit_mult_max))
+    var cr := stat(data, caster, "crit")
+    if heal:
+        # KES-C-101: heal-only crit chance and multiplier (priest 神恩, 回响), on top of the shared ones.
+        cr += stat(data, caster, "heal_crit")
+        cm = minf(float(data.combat.rules.crit_mult_max), cm + stat(data, caster, "heal_crit_mult"))
     for k in range(n):
         var crit := false
         if can:
             if opts.has("crit"):
                 crit = bool(opts.crit)
             elif opts.has("rng"):
-                crit = (opts.rng as RandomNumberGenerator).randf() < stat(data, caster, "crit")
+                crit = (opts.rng as RandomNumberGenerator).randf() < cr
         out.append({"value": v * cm if crit else v, "crit": crit})
     return out
 
@@ -328,6 +334,8 @@ static func apply_buff(data: Dictionary, target: Dictionary, id: String, ctx := 
         left = ticks(sec, hz)
     var inst := {"id": id, "def": def, "level": int(ctx.get("level", 1)), "stacks": 1, "left": left, "full": left,
         "source": ctx.get("source", null), "slow_mult": 1.0 - cc if ctl.has("slow") else 1.0}
+    if ctx.has("over"):
+        inst["over"] = ctx.over      # KES-C-101: this instance's own effect values {stat or "move": add}
     var dot := _effect(def, "dot")
     if not dot.is_empty():
         var tk := ticks(float(def.get("tick", 1.0)), hz)
@@ -361,7 +369,8 @@ static func apply_buff(data: Dictionary, target: Dictionary, id: String, ctx := 
                 old.value = inst.value
                 old.per_tick = inst.per_tick
         "stack":
-            old.stacks = mini(int(old.stacks) + 1, int(def.get("max_stacks", 1)))
+            # KES-C-101: ctx max_stacks raises the cap for this source (荆棘·疫病 5 -> 8).
+            old.stacks = mini(int(old.stacks) + 1, int(ctx.get("max_stacks", def.get("max_stacks", 1))))
             old.left = inst.left
             old.full = inst.full
             if inst.has("per_tick"):
@@ -422,7 +431,7 @@ static func move_factor(u: Dictionary) -> float:
     for b in u.get("buffs", []):
         var e := _effect(b.def, "slow")
         if not e.is_empty():
-            f += float(e.get("move", 0.0)) * float(b.slow_mult) * int(b.stacks)
+            f += float(b.get("over", {}).get("move", e.get("move", 0.0))) * float(b.slow_mult) * int(b.stacks)
     return maxf(0.1, f)
 
 # One tick of u's buffs: damage over time due this tick and buffs run out. Returns {dots:
@@ -480,7 +489,7 @@ static func caster(data: Dictionary, st: Dictionary, slots: Array, role := "cast
         rows.append(ability(data, ref_id(r), ref_level(r)))
     var tick_sec := float(plan.get("tick_sec", 0.25))
     return {"stats": st, "buffs": [], "role": role, "mana_max": top, "mana": top * float(plan.start.get(role, 1.0)),
-        "regen": regen, "on_hit": hit, "slots": rows, "ready": {}, "last": -(1 << 30), "busy_until": 0,
+        "regen": regen - float(st.get("mana_regen", 0.0)), "on_hit": hit, "slots": rows, "ready": {}, "last": -(1 << 30), "busy_until": 0,
         "think": maxi(1, roundi(float(ai.think_sec) * hz)) if float(ai.think_sec) > 0.0 else 1,
         "gap": roundi(float(ai.gap_sec) * hz), "regen_step": ticks(tick_sec, hz), "next_regen": 0, "next_think": 0, "hz": hz,
         "mana_low": top * float(plan.start.get(role, 1.0))}
@@ -497,8 +506,10 @@ static func think(data: Dictionary, c: Dictionary, now: int, ok: Callable, alive
         c.next_regen = now + int(c.regen_step)
         return {}
     if now >= int(c.next_regen):
-        if now > 0 and float(c.regen) > 0.0:
-            c.mana = minf(float(c.mana_max), float(c.mana) + float(c.regen) * float(c.regen_step) / int(c.hz))
+        # c.regen is the plan's share; the caster's own mana_regen (gear, talents, buffs) comes from its stats.
+        var rg := float(c.regen) + stat(data, c, "mana_regen")
+        if now > 0 and rg > 0.0:
+            c.mana = minf(float(c.mana_max), float(c.mana) + rg * float(c.regen_step) / int(c.hz))
         c.next_regen = now + int(c.regen_step)
     if now < int(c.next_think):
         return {}
@@ -506,16 +517,18 @@ static func think(data: Dictionary, c: Dictionary, now: int, ok: Callable, alive
     if has_effect(c, "stun") or now < int(c.busy_until) or now - int(c.last) < int(c.gap):
         return {}
     for ab in c.slots:
+        if bool(ab.get("passive_slot", false)):
+            continue
         if now < int(c.ready.get(ab.id, 0)):
             continue
-        var cost := float(ab.get("mana_cost", 0.0))
+        var cost := float(ab.get("mana_cost", 0.0)) * float(c.get("cost_mult", 1.0))
         if float(c.mana) - cost < float(ab.get("mana_reserve", 0.0)) - 0.000001:
             continue
         if not ok.call(ab):
             continue
         c.mana = float(c.mana) - cost
         c.mana_low = minf(float(c.mana_low), float(c.mana))
-        c.ready[ab.id] = now + roundi(float(ab.get("cooldown", 0.0)) * stat(data, c, "cd_mult") * int(c.hz))
+        c.ready[ab.id] = now + roundi(float(ab.get("cooldown", 0.0)) * stat(data, c, "cd_mult") * float(c.get("cd_scale", 1.0)) * int(c.hz))
         c.last = now
         c.busy_until = now + roundi(float(ab.get("windup", 0.0)) * int(c.hz))
         return {"ability": ab, "tick": now}

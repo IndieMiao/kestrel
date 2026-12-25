@@ -945,12 +945,6 @@ func _layer_rally_circle():
     for k in range(4):
         var d := Vector2.RIGHT.rotated(k * PI * 0.5)
         draw_line(d * (r - 12), d * (r + 12), Color(C_MINT, dim), 4)
-    if not sim.mods.get("moving", {}).is_empty() and sim.rally_moving():
-        draw_arc(Vector2.ZERO, r + 10, 0, TAU, 96, Color("f2c84b"), 3, true)
-    if sim.ambush_ready:
-        # KES-C-77 伏击: charged, the circle turns gold until the next lead skill cast.
-        draw_circle(Vector2.ZERO, r, Color(1.0, 0.8, 0.2, 0.12 * dim))
-        draw_arc(Vector2.ZERO, r, 0, TAU, 96, Color("ffd166"), 5, true)
     _xf0()
     if flow.input.pointer != RallyInput.NONE and flow.input.control == RallyInput.FINGER:   # KES-C-64: the stick has no goal mark
         if sim.goal.distance_to(sim.center) > sim.cfg.goal_line_min:
@@ -2204,7 +2198,7 @@ func _hero_chip(box: Rect2, a: Dictionary):
         tw = tag_width(flow.text("loan"))
         _tag(Vector2(box.end.x - tw, box.position.y), flow.text("loan"), "trial", tag_h)
         tw += 4
-    var name: String = flow.hero_names.get(a.hero, a.hero) + (" ·主" if a.role == "lead" else "")
+    var name: String = flow.hero_names.get(a.hero, a.hero)
     var ny := box.position.y + tag_h * 0.5
     var k := fit(name, 18, room - tw)
     dstr(Vector2(x0, ny + k * 0.36), name, HORIZONTAL_ALIGNMENT_LEFT, room - tw, k, Color("cfe3f5"))
@@ -2306,11 +2300,6 @@ func _layer_overlay():
             _dim()
             ui_popup_from = ui_boxes.size()
             _settings_panel()
-        "level":
-            _home()
-            _dim()
-            ui_popup_from = ui_boxes.size()
-            _level_panel()
         "notice":
             if flow.after_notice == "home":
                 _home()
@@ -2799,32 +2788,6 @@ func _settings_panel():
         button(BattleFlow.rect(b.dev), flow.text("dev_pool"), 24, "normal")
     button(BattleFlow.rect(b.back), flow.text("close"), 30, "normal")
 
-# KES-C-79 expedition level popup (L3, from the level badge): level, XP bar, what the level
-# gives, 升级 with its XP and coin price inside the button, the last result, 关闭.
-func _level_panel():
-    var m: Dictionary = flow.level_model()
-    var r: Rect2 = flow.layout("level_panel")
-    panel(r)
-    parts_row(Rect2(r.position + Vector2(0, 24), Vector2(r.size.x, 72)), [{"icon": "icon_xp"}, m.title], 36, Color("ffc865"), false, 2)
-    var xb := Rect2(r.position + Vector2(60, 124), Vector2(r.size.x - 120, 16))
-    draw_rect(xb.grow(3), C_INK)
-    draw_rect(xb, Color("2d3f52"))
-    draw_rect(Rect2(xb.position, Vector2(xb.size.x * clampf(float(m.xp) / maxf(1.0, m.xp_need), 0.0, 1.0), xb.size.y)), ui_color("bar", "xp"))
-    center_label(Rect2(r.position.x, xb.end.y + 8, r.size.x, 40), m.xp_text, 24, Color("cfe3f5"))
-    center_label(Rect2(r.position.x, xb.end.y + 56, r.size.x, 40), m.effect, 24, Color("7bead3"))
-    var ur: Rect2 = flow.layout("level_up")
-    if m.maxed:
-        button(ur, flow.text("level_max"), 30, "off")
-    else:
-        var uin := _btn_bg(ur, "primary" if m.can else "off")
-        var parts: Array = [flow.text("level_up"), {"icon": "icon_xp"}, str(m.price_xp)]
-        if int(m.price_coins) > 0:
-            parts += [{"icon": "icon_gold"}, str(m.price_coins)]
-        parts_row(uin, parts, 30, Color.WHITE, m.can, 1)
-    if m.notice != "":
-        dmstr(Vector2(r.position.x + 40, ur.position.y - 48), m.notice, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 80, 24, 2,
-            Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
-    button(flow.layout("level_close"), flow.text("close"), 30, "normal")
 
 # KES-C-79 / KES-C-71 图鉴 (L1): the shared header, the count met, the detail of the selected
 # entry (its sprite, name, 小怪 / 首领, stages, description, tip), the tiles below (sprite and
@@ -3197,7 +3160,6 @@ const TREE_COLORS := {
     "lit": [Color("5a4510"), Color("f2c84b")], "open": [Color("10463f"), Color("62feda")],
     "short": [Color("2a3340"), Color("ff9a3c")], "dark": [Color("1e2733"), Color("4a5666")],
     "locked": [Color("3a1418"), Color("e0453a")]}
-const WING_COLORS := {"offense": Color("ff8a5c"), "defense": Color("6fb5ff"), "mobility": Color("7be07b")}
 # The tree's cells sit about 96 px apart with a rank tag above and a name below, so their icons
 # use a smaller whole-number scale than the menus (placeholders until the talent icons exist).
 const TREE_ICON := 2
@@ -3209,19 +3171,19 @@ func _tree_look(st: String) -> String:
             return "lit"
         "open", "short", "locked":
             return st
-    return "dark"
+    return "dark"      # dark, swap (the other choice of its group is lit)
 
 # The outline of a cell of this kind around c (closed polygon), size s (half width).
 func _tree_shape(kind: String, c: Vector2, s: float) -> PackedVector2Array:
     var pts := PackedVector2Array()
     match kind:
-        "root":
+        "root", "enhance":
             for k in range(24):
                 pts.append(c + Vector2.RIGHT.rotated(TAU * k / 24.0) * s)
-        "cap":
+        "cap", "legend":
             for k in range(8):
                 pts.append(c + Vector2.RIGHT.rotated(TAU * (k + 0.5) / 8.0) * s / cos(PI / 8.0))
-        "link":
+        "link", "variant", "key":
             for k in range(4):
                 pts.append(c + Vector2.RIGHT.rotated(PI * 0.5 * k) * s * 1.3)
         _:
@@ -3245,13 +3207,17 @@ func _tree_panel():
     var m: Dictionary = flow.tree_model()
     var L: Dictionary = flow.ui.layout
     screen_bg()
-    # KES-C-79: the shared header (返回, 天赋, the free points, the red 重置 that asks first);
-    # under it the notice line and "已投 n / m 点" with the m-cell bar.
+    # KES-C-79 shared header (返回, 天赋, the free points, the red 重置 that asks first); KES-C-101:
+    # under it the hero shown (a tap shows the next one) or the last result, "已投 n / m 点" and the
+    # bar, the page tabs (hubs), then one page of the hero's class tree.
     page_header(flow.text("tab_talent"), "icon_talent", [["icon_talent_point", str(m.free)]], flow.text("reset"),
         "danger" if m.can_reset else "off")
+    var nr: Rect2 = BattleFlow.rect(L.tree_notice)
     if m.notice != "":
-        var nr: Rect2 = BattleFlow.rect(L.tree_notice)
         label(nr.position + Vector2(0, 26), m.notice, fit(m.notice, 24, nr.size.x), Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
+    else:
+        var hl: String = m.hero_line + ("  ▸" if m.switch else "")
+        label(nr.position + Vector2(0, 26), hl, fit(hl, 24, nr.size.x), Color("ffe9a8"))
     var pr: Rect2 = BattleFlow.rect(L.tree_points)
     dstr(pr.position + Vector2(0, 26), m.points_line, HORIZONTAL_ALIGNMENT_RIGHT, pr.size.x, fit(m.points_line, 24, pr.size.x), Color("ffd166"))
     var bar: Rect2 = BattleFlow.rect(L.tree_bar)
@@ -3261,33 +3227,37 @@ func _tree_panel():
     for i in range(n):
         draw_rect(Rect2(bar.position.x + i * (w + gap), bar.position.y, maxf(1.0, w), bar.size.y),
             Color("f2c84b") if i < int(m.spent) else Color("3a4656"))
-    # Links under the cells.
-    var at := {}
-    for nd in m.nodes:
-        at[nd.id] = (nd.rect as Rect2).get_center()
+    for t in m.tabs:
+        button(t.rect, t.text, 24, "normal" if t.selected else ("secondary" if t.lit else "off"))
+    # The gold trunk (lit segments) and the links (mint: lit, blue grey: can be taken, grey dashes: not yet).
+    for t in m.trunk:
+        if t.lit:
+            draw_line(t.from, t.to, Color("f2c84b"), 8)
+        else:
+            draw_dashed_line(t.from, t.to, Color("6a5a2a"), 4, 10)
     for l in m.links:
         match l.state:
             "lit":
-                draw_line(at[l.a], at[l.b], Color("f2c84b"), 6)
+                draw_line(l.from, l.to, C_MINT, 5)
             "open":
-                draw_line(at[l.a], at[l.b], C_MINT, 3)
+                draw_line(l.from, l.to, Color("7f93a8"), 3)
             _:
-                draw_dashed_line(at[l.a], at[l.b], Color("4a5666"), 2, 8)
-    # The 二选一 tags, dotted to both capstones.
-    for p in m.pairs:
-        var col := Color("e0453a") if p.locked else Color("8a4a44")
-        var r: Rect2 = p.rect
-        draw_dashed_line(at[p.a], r.get_center(), col, 2, 5)
-        draw_dashed_line(r.get_center(), at[p.b], col, 2, 5)
-        draw_rect(r, Color("1e1416"))
-        draw_rect(r, col, false, 2)
-        center_label(r, p.text, 24, col)
-    for wg in m.wings:
-        var r: Rect2 = wg.rect
-        label(r.position + Vector2(0, 24), wg.text, fit(wg.text, 24, r.size.x), WING_COLORS.get(wg.id, Color.WHITE))
+                draw_dashed_line(l.from, l.to, Color("4a5666"), 2, 8)
+    for hb in m.hubs:
+        var hc: Vector2 = hb.pos
+        var dia := PackedVector2Array([hc + Vector2(0, -22), hc + Vector2(22, 0), hc + Vector2(0, 22), hc + Vector2(-22, 0)])
+        draw_colored_polygon(dia, Color("5a4510") if hb.lit else Color("2a3340"))
+        _outline(dia, Color("f2c84b") if hb.lit else Color("6a7686"), 4)
+        draw_circle(hc, 6, Color("f2c84b") if hb.lit else Color("6a7686"))
+        center_label(hb.rect, hb.text, 24, Color("ffd166") if hb.lit else Color("8aa2b8"))
+        if not hb.lit:
+            _lock(hc + Vector2(34, -20), 1)
+    var at := {}
+    for nd in m.nodes:
+        at[nd.id] = (nd.rect as Rect2).get_center()
     for nd in m.nodes:
         _tree_cell(nd, at[nd.id])
-    # The selected cell.
+    # The selected node.
     var d: Dictionary = m.detail
     var dr: Rect2 = BattleFlow.rect(L.tree_detail)
     box(dr, Color("16212e"))
@@ -3317,15 +3287,10 @@ func _tree_panel():
             var used := font.get_multiline_string_size(d.desc, HORIZONTAL_ALIGNMENT_LEFT, room, fs(24), lines, BRK).y
             dstr(Vector2(x, dy + used + 24), d.extra, HORIZONTAL_ALIGNMENT_LEFT, room, fit(d.extra, 24, room),
                 Color("ff7a6e") if d.extra_bad else Color("9fb4c8"))
-        # KES-C-79: the one primary button of the page (grey when it cannot act now); its price
-        # is the talent point icon and the number ("点亮 ◆1").
-        if d.look == "go":
-            var ain := _btn_bg(act, "primary")
-            parts_row(ain, [str(d.button).split(" ")[0], {"icon": "icon_talent_point"}, str(d.cost)], 30, Color.WHITE, true, 1)
-        else:
-            button(act, d.button, 30, "off")
+        # KES-C-79: the one primary button of the page (grey when it cannot act now).
+        button(act, d.button, 30, "primary" if d.look == "go" else "off")
     if m.confirm:
-        # 重置 asks first (L3 popup): what it gives back and costs, 确认 (red) / 取消.
+        # 重置 asks first (L3 popup): the hero and the points it gives back, 确认 (red) / 取消.
         _dim()
         ui_popup_from = ui_boxes.size()
         var r: Rect2 = flow.layout("panel")
@@ -3341,16 +3306,18 @@ func _tree_panel():
 # the top left corner, the name under the shape.
 func _tree_cell(nd: Dictionary, c: Vector2):
     var look: Array = TREE_COLORS[_tree_look(nd.state)]
-    var s := 36.0 if nd.kind == "root" else TREE_CELL
-    var ext := s * 1.3 if nd.kind == "link" else (s / cos(PI / 8.0) if nd.kind == "cap" else s)
+    var s := 36.0 if nd.kind in ["root", "skill"] else (24.0 if nd.kind == "enhance" else TREE_CELL)
+    var ext := s * 1.3 if nd.kind in ["link", "variant", "key"] else (s / cos(PI / 8.0) if nd.kind in ["cap", "legend"] else s)
     var shape := _tree_shape(nd.kind, c, s)
     if nd.state == "full" or nd.kind == "root":
         draw_colored_polygon(_tree_shape(nd.kind, c, s + 6), Color(0.95, 0.78, 0.3, 0.18))   # faint gold glow
     draw_colored_polygon(shape, look[0])
     _outline(shape, C_INK, 7)
     _outline(shape, look[1], 4)
-    if nd.kind in ["mech", "cap"]:
+    if nd.kind in ["mech", "cap", "skill", "legend"]:
         _outline(_tree_shape(nd.kind, c, s - 7), look[1], 2)
+    if nd.state == "swap":
+        draw_line(c + Vector2(-ext, ext), c + Vector2(ext, -ext), Color("8aa2b8"), 3)    # the group's other choice is taken
     if nd.state == "more":
         _dashed_box(Rect2(c - Vector2(ext + 6, ext + 6), Vector2(2 * ext + 12, 2 * ext + 12)), C_MINT)
     var dim := Color.WHITE

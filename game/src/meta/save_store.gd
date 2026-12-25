@@ -9,6 +9,10 @@ extends RefCounted
 #   2. read <file>.tmp back and verify header, checksum and rev; otherwise drop it and fail;
 #   3. copy the current <file>.sav to <file>.bak (the previous complete version);
 #   4. rename <file>.tmp over <file>.sav (atomic replace on one file system).
+# KES-C-101 (design KES-C-94 section 8, C-94#37): a file of an older schema is not read. Opening
+# renames it beside the save as <file>.<ext>.old-v<schema> (a number added when that name is
+# taken), so it stays on the device and the game never reads it again, and starts a new profile
+# with notice "wiped" (the 游戏大改版 box), committed at once so the box shows once.
 # A kill at any point leaves at least one complete file: before 2 the old .sav is intact
 # and a half written .tmp fails its checksum; after 2 the .tmp is a complete new version.
 # Opening reads .sav, .tmp and .bak, keeps the complete ones and takes the highest rev, so
@@ -93,7 +97,8 @@ func read_file(p: String) -> Dictionary:
 
 # open_profile returns {body, source, notice, migrated_from}:
 #   source "main" | "tmp" | "backup" | "new" | "memory"
-#   notice "" | "recovered" (damaged file, older complete copy used) | "reset" (nothing
+#   notice "" | "wiped" (KES-C-101: only files of an older schema, kept aside, new profile) |
+#          "recovered" (damaged file, older complete copy used) | "reset" (nothing
 #          readable, damaged files kept aside, new profile) | "newer" (file from a newer
 #          build, kept untouched, this session is not saved) | "team" (saved team no
 #          longer valid, default team used).
@@ -107,6 +112,7 @@ func open_profile(data: Dictionary, new_id: Callable, repair := true) -> Diction
     DirAccess.make_dir_recursive_absolute(dir)
     var found := []         # {source, path, body, legacy}
     var damaged := []       # paths that exist but cannot be used
+    var old := []           # KES-C-101: files of an older schema {source, path, from}
     var newer := false
     for c in [["main", main_path()], ["tmp", path("tmp")], ["backup", path("bak")]]:
         var r := read_file(c[1])
@@ -119,6 +125,9 @@ func open_profile(data: Dictionary, new_id: Callable, repair := true) -> Diction
         var m := Profile.migrate(r.body, data, new_id.call())
         if not m.ok:
             notes.append("%s schema: %s" % [c[0], m.code])
+            if m.code == "old":
+                old.append({"source": c[0], "path": c[1], "from": int(m.from)})
+                continue
             if m.code == "newer":
                 newer = true
             else:
@@ -135,7 +144,22 @@ func open_profile(data: Dictionary, new_id: Callable, repair := true) -> Diction
         # Never overwrite or move a newer build's file; play this session unsaved.
         read_only = true
         return {"body": Profile.fresh(data, cfg, new_id.call()), "source": "memory", "notice": "newer", "migrated_from": 0}
+    if repair:
+        for o in old:
+            _keep_old(o)
     var main_damaged := damaged.any(func(d): return d.source == "main")
+    if found.is_empty() and not old.is_empty():
+        var fresh := Profile.fresh(data, cfg, new_id.call())
+        if repair:
+            for d in damaged:
+                if d.source == "tmp":
+                    DirAccess.remove_absolute(d.path)
+                else:
+                    _quarantine(d.path)
+            var cw := commit(fresh)
+            if cw.ok:
+                fresh = cw.body
+        return {"body": fresh, "source": "new", "notice": "wiped", "migrated_from": int(old[0].from)}
     if found.is_empty():
         # A half written .tmp alone is a first commit killed before it finished (K06b
         # kill test): nothing was ever committed, so it is dropped, not called damage.
@@ -167,23 +191,22 @@ func open_profile(data: Dictionary, new_id: Callable, repair := true) -> Diction
                 _quarantine(d.path)
             else:
                 DirAccess.remove_absolute(d.path)     # a half written .tmp is expected after a kill
-        if best.from < Profile.SCHEMA:
-            # Keep the old file once, then write the migrated body in the current format.
-            # KES-C-60: copied beside it first and renamed, so a kill during the copy never
-            # leaves a half copy that would count as kept.
-            var orig := path("schema%d" % best.from)
-            if not FileAccess.file_exists(orig):
-                if DirAccess.copy_absolute(best.path, orig + ".part") == OK:
-                    DirAccess.rename_absolute(orig + ".part", orig)
-            var r := commit(body)
-            if r.ok:
-                body = r.body
-        elif best.source != "main":
+        if best.source != "main":
             _promote(best)
         if best.source != "tmp" and FileAccess.file_exists(path("tmp")):
             DirAccess.remove_absolute(path("tmp"))
     var notice := "recovered" if main_damaged else ""
-    return {"body": body, "source": best.source, "notice": notice, "migrated_from": best.from if best.from < Profile.SCHEMA else 0}
+    return {"body": body, "source": best.source, "notice": notice, "migrated_from": 0}
+
+# KES-C-101: an older schema's file renamed aside (see the header), never overwritten.
+func _keep_old(o: Dictionary):
+    var to := "%s.old-v%d" % [o.path, int(o.from)]
+    var n := 1
+    while FileAccess.file_exists(to):
+        n += 1
+        to = "%s.old-v%d-%d" % [o.path, int(o.from), n]
+    if DirAccess.rename_absolute(o.path, to) == OK:
+        notes.append("kept old %s as %s" % [o.path.get_file(), to.get_file()])
 
 static func _rank(source: String) -> int:
     return ["main", "tmp", "backup"].find(source)

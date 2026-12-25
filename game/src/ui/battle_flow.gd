@@ -115,6 +115,7 @@ const Progression = preload("res://src/meta/progression.gd")
 const TavernFlow = preload("res://src/meta/tavern_flow.gd")
 const Bestiary = preload("res://src/meta/bestiary.gd")
 const Unlocks = preload("res://src/meta/unlocks.gd")
+const Heroes = preload("res://src/meta/heroes.gd")      # KES-C-101
 const SLOT_KEYS := ["lead", "left", "right"]
 const SETTINGS_PATH := "user://settings.cfg"
 const SAVE_DIR := "user://save"
@@ -246,8 +247,20 @@ func save() -> bool:
 func coins() -> int:
     return int(profile.wallet.coins)
 
-func xp_total() -> int:
-    return int(profile.xp)
+# KES-C-101: XP is each hero's own (Heroes); the old shared expedition XP is gone.
+func hero_level(id: String) -> int:
+    return Heroes.level(profile, id, data)
+
+# Some owned hero has a free talent point (the 天赋 tab's red dot).
+func points_waiting() -> bool:
+    for id in tree_heroes():
+        if Heroes.points_free(Heroes.entry(profile, str(id), data), data, str(id)) > 0:
+            return true
+    return false
+
+# The skills a hero fights with, in slot (priority) order, as names.
+func slot_names(id: String) -> Array:
+    return Heroes.equipped(Heroes.entry(profile, id, data), data, id).map(func(sk): return skill_name(str(sk)))
 
 func layout(key: String) -> Rect2:
     return rect(ui.layout[key])
@@ -463,8 +476,6 @@ func press(p: Vector2, id: int) -> String:
             return _press_home(p)
         "settings":
             return _press_settings(p)
-        "level":
-            return _press_level(p)
         "codex":
             return _press_codex(p)
         "tavern":
@@ -610,7 +621,7 @@ func back() -> String:
                 return "cancel"
             overlay = "home"
             return "back"
-        "prepare", "map", "hero", "codex", "settings", "level":
+        "prepare", "map", "hero", "codex", "settings":
             overlay = "home"
             return "back"
         "workshop":
@@ -946,8 +957,6 @@ func _press_home(p: Vector2) -> String:
     var L: Dictionary = ui.layout
     if layout("home_go").has_point(p):
         return home_go()
-    if layout("home_level").has_point(p) and feature_open("level"):
-        return open_level()
     if layout("home_settings").has_point(p):
         overlay = "settings"
         return "settings"
@@ -1087,7 +1096,7 @@ func bestiary_model() -> Dictionary:
 # result opened a slot, until the prepare screen is opened. KES-C-80: only on open tabs; a
 # feature whose intro is a dot (图鉴) has it on its tab until the page is first opened.
 func dots() -> Dictionary:
-    var d := {"talent": tab_open("talent") and Progression.points_free(profile, data) > 0, "team": team_hint >= 0}
+    var d := {"talent": tab_open("talent") and points_waiting(), "team": team_hint >= 0}
     for id in profile.get("intros", []):
         var tab := str(Unlocks.intro(data, str(id)).get("dot", ""))
         if tab != "" and tab_open(tab):
@@ -1108,16 +1117,15 @@ func home_model() -> Dictionary:
         var id = ids[i]
         var key: String = SLOT_KEYS[i]
         var h := {"key": key, "label": text("slot_" + key), "hero": "", "name": text("slot_empty"), "tier": "",
-            "skill": "", "loan": false, "lead": i == 0, "rect": rect(L.home_heroes[key]), "star": 0, "slots": [],
+            "skill": "", "loan": false, "lead": false, "rect": rect(L.home_heroes[key]), "star": 0, "slots": [],
             "locked": not roster.slot_open(i), "lock_text": slot_lock_text(i), "lock_code": stage_code(TeamRules.unlock_stage(data, i)) if not roster.slot_open(i) else ""}
         if id != null:
             h.merge({"hero": id, "name": hero_names[id], "tier": str(heroes_info[id].tier),
-                "skill": str(_skill_entry(id, "lead" if i == 0 else "assist").get("name", "")),
+                "skill": "、".join(slot_names(str(id))), "level": hero_level(str(id)),
                 "loan": roster.status(id) not in ["owned", ""], "star": Progression.hero_star(profile, str(id), data),
                 "slots": hero_slots(str(id)) if feature_open("hero") else []}, true)     # KES-C-80: gear from 1-1 on
         team.append(h)
     var go := home_stage()
-    var lv := Progression.level(profile)
     var tabs: Array = []
     var d := dots()
     for k in ui.tabs:
@@ -1129,8 +1137,8 @@ func home_model() -> Dictionary:
         chips.append({"icon": "icon_ticket", "n": tickets()})
     if feature_open("hero"):
         chips.append({"icon": "icon_scrap", "n": scrap()})
-    return {"level": lv, "level_text": text("home_level") % lv, "xp": xp_total(), "xp_need": Progression.level_xp(profile, data),
-        "coins": coins(), "tickets": tickets(), "scrap": scrap(), "chips": chips, "level_on": feature_open("level"),
+    # KES-C-101: no expedition level badge any more (level_on false); each hero has its own level.
+    return {"coins": coins(), "tickets": tickets(), "scrap": scrap(), "chips": chips, "level_on": false,
         "team_on": feature_open("team"), "stars_on": feature_open("stars"), "hero_star_on": feature_open("hero_star"),
         "team": team, "team_dot": bool(d.team),
         "chapter": home_chapter(go), "map": text("home_map"),
@@ -1260,7 +1268,7 @@ func intro_target(t: String) -> Rect2:
         "node":
             for id in tree_ids():
                 if tree_state(str(id)) == "open":
-                    return rect(L.tree_nodes[id])
+                    return tree_node_rect(str(id))
             return Rect2()
         "tavern":
             if tavern != null and tavern == formal_tavern and tavern.state == "main":
@@ -1289,36 +1297,22 @@ func _intro_press(p: Vector2) -> String:
 
 # ---- expedition level popup (KES-C-79: from home's level badge; was on the growth screen) ----
 
-func open_level() -> String:
-    if overlay != "home":
-        return "blocked"
-    overlay = "level"
-    grow_notice = ""
-    grow_notice_ok = true
-    return "level"
 
-func _press_level(p: Vector2) -> String:
-    if layout("level_up").has_point(p):
-        return grow_level_up()
-    if layout("level_close").has_point(p):
-        overlay = "home"
-        return "back"
-    return "blocked"
 
-# Level, XP toward the next level, what the level gives the team, the price (XP and coins)
-# for the 升级 button, the last result or rejection.
-func level_model() -> Dictionary:
-    var p: Dictionary = data.progression
-    var lv := Progression.level(profile)
-    var maxed := lv >= int(p.max_level)
-    var need := Progression.level_xp(profile, data)     # KES-C-74: grows with the level
-    return {"title": text("level_title") % lv, "xp": xp_total(), "xp_need": need,
-        "xp_text": text("level_xp") % [xp_total(), need],
-        "effect": text("level_effect") % [Progression.level_damage(data, lv), Progression.level_hp(data, lv)],
-        "maxed": maxed, "price_xp": need, "price_coins": Progression.level_coins(profile, data),
-        "can": not maxed and xp_total() >= need and coins() >= Progression.level_coins(profile, data),
-        "notice": grow_notice, "notice_ok": grow_notice_ok}
 
+
+# KES-C-101: the hero page's line by the name: class, level and XP toward the next level.
+func hero_level_line(id: String) -> String:
+    var e := Heroes.entry(profile, id, data)
+    var cls := str(Heroes.cls(data, id).get("name", ""))
+    if int(e.level) >= Heroes.max_level(data):
+        return text("hero_level_max") % [cls, int(e.level)]
+    return text("hero_level") % [cls, int(e.level), int(e.xp), Heroes.need(data, int(e.level))]
+
+# A hero's prepare card line: its class and the skills it fights with.
+func hero_desc(id: String) -> String:
+    var names := slot_names(id)
+    return text("hero_desc") % [str(Heroes.cls(data, id).get("name", "")), hero_level(id), "、".join(names)]
 
 # ---- prepare screen (K04): pick lead and two aids from the selectable heroes ----
 
@@ -1440,28 +1434,20 @@ func reason_text(r: Dictionary) -> String:
     var t := text("team_err_" + str(r.code))
     return t % hero_names.get(r.hero, r.hero) if "%s" in t else t
 
-func _skill_entry(id, role: String) -> Dictionary:
-    if id == null:
-        return {}
-    var sid = data.skills.heroes[id].get(role)
-    return {} if sid == null else data.skills.skills[sid]
 
 func prepare_model() -> Dictionary:
     var ids := TeamRules.slots(draft)
     var slots: Array = []
     for i in range(ids.size()):
         var id = ids[i]
-        var role := "lead" if i == 0 else "assist"
-        var sk := _skill_entry(id, role)
         slots.append({"index": i, "key": SLOT_KEYS[i], "label": text("slot_" + SLOT_KEYS[i]),
             "hero": "" if id == null else id, "name": text("slot_empty") if id == null else hero_names[id],
-            "skill": str(sk.get("name", "")), "selected": pick_slot == i,
-            "triggers": id == null or i == 0 or TeamRules.assist_triggers(draft, data, id),
+            "skill": "" if id == null else "、".join(slot_names(str(id))), "selected": pick_slot == i,
+            "triggers": true,
             "loan": id != null and roster.status(id) not in ["owned", ""],
             "locked": not roster.slot_open(i), "lock_text": slot_lock_text(i),
             "lock_code": stage_code(TeamRules.unlock_stage(data, i)) if not roster.slot_open(i) else ""})
     var cards: Array = []
-    var desc_key := "assist" if pick_slot > 0 else "lead"
     var stars_on := feature_open("hero_star")      # KES-C-80: hero stars show from 1-4 on
     for id in selectable():
         var info: Dictionary = heroes_info[id]
@@ -1469,8 +1455,8 @@ func prepare_model() -> Dictionary:
         var sb := Progression.star_bonus(data, Progression.hero_star(profile, id, data))   # KES-C-61
         cards.append({"hero": id, "name": hero_names[id], "tier": str(info.tier),
             "faction": str(data.team.factions[f].name), "loan": roster.status(id) not in ["owned", ""],
-            "slot": ids.find(id), "role": desc_key, "skill": str(_skill_entry(id, desc_key).get("name", "")),
-            "desc": str(info[desc_key]), "star": sb.star, "star_text": text("hero_star") % sb.star if stars_on else "",
+            "slot": ids.find(id), "role": "", "skill": "、".join(slot_names(str(id))),
+            "desc": hero_desc(str(id)), "star": sb.star, "star_text": text("hero_star") % sb.star if stars_on else "",
             "star_damage": text("star_damage") % sb.damage if stars_on else "", "star_hp": text("star_hp_bonus") % sb.hp if stars_on else ""})
     var lines: Array = []
     var fx := TeamRules.factions(draft, data)
@@ -1558,26 +1544,19 @@ func avatars() -> Array:
             continue
         var id: String = h.stats.id
         # KES-C-59: the hero's own HP and shield, down, and the revive count still open.
-        var a := {"hero": id, "index": i, "role": "lead" if i == 0 else "assist",
+        var a := {"hero": id, "index": i, "role": "",
             "progress": 1.0, "ready": true, "pips": -1, "pips_max": 0, "returning": h.returning,
             "loan": trial or roster.status(id) not in ["owned", ""], "empty": false,
             "hp": int(h.hp), "max_hp": int(h.max_hp), "shield": int(h.shield), "down": bool(h.down),
             "revivable": sim.can_revive(h)}
-        if i == 0:
-            var full: int = sim.lead_cd_full()
-            a.progress = 1.0 - float(sim.lead_cd) / full
-            a.ready = sim.lead_cd == 0
-        else:
-            for k in sim.assists:
-                var s: Dictionary = sim.assists[k]
-                if s.hero.stats.id != id:
-                    continue
-                var full: int = sim.assist_cd_full(s.skill)
-                a.ready = s.cd == 0
-                a.progress = 1.0 - float(s.cd) / full
-                if s.skill.has("hits"):
-                    a.pips_max = int(s.skill.hits)
-                    a.pips = int(s.count)
+        # KES-C-101: the ring shows the first slot's cooldown (KES-C-102 draws all three skills and mana).
+        var c: Dictionary = h.combat
+        if not c.slots.is_empty():
+            var ab: Dictionary = c.slots[0]
+            var full := maxi(1, roundi(float(ab.get("cooldown", 1.0)) * sim.hz))
+            var left := maxi(0, int(c.ready.get(ab.id, 0)) - sim.tick_count)
+            a.progress = 1.0 - float(mini(left, full)) / full
+            a.ready = left == 0
         out.append(a)
     return out
 
@@ -1644,7 +1623,7 @@ func _build_result() -> Dictionary:
         "end_gold": end_gold, "xp": int(receipt.get("xp", r.xp)),
         "tickets": int(receipt.get("tickets", 0)),
         "first_clear": first, "first_clear_name": first_name,
-        "run_id": run_id, "save_failed": save_dirty, "coins_total": coins(), "xp_total": xp_total(),
+        "run_id": run_id, "save_failed": save_dirty, "coins_total": coins(), "heroes_xp": receipt.get("heroes_xp", {}),
         "worst_unit": worst, "worst_damage": worst_dmg,
         "worst_name": str(ui.unit_names.get(worst, worst)), "hint": hint,
         "stars": r.stars, "star_labels": star_labels(), "trial": trial,
@@ -1748,10 +1727,6 @@ func grow_craft(id: String) -> String:
     var nm: String = Progression.gear_table(data).get(id, {}).get("name", id)
     return _apply_op(r, "craft", text("grow_ok_craft") % [nm, int(r.receipt.get("scrap", 0))])
 
-func grow_level_up() -> String:
-    var r := Progression.level_up(profile, new_id("req"), data)
-    return _apply_op(r, "level", text("grow_ok_level") % [int(r.receipt.get("level", 0)), int(r.receipt.get("xp", 0)),
-        int(r.receipt.get("coins", 0))])
 
 # Accepted: the new body becomes the profile and is saved (a failed write keeps it and
 # retries before the next run, as for settlements). Rejected: nothing changes, the
@@ -1769,36 +1744,78 @@ func _apply_op(r: Dictionary, what: String, ok_text: String) -> String:
     grow_notice_ok = true
     return what
 
-# ---- talent tree (KES-C-77 plan A 三翼星盘) ----
+# ---- skill talent tree (KES-C-101; the KES-C-77 三翼星盘 is gone) ----
+#
+# One hero's class tree (Heroes, data/talent_trees.json). Interim page until KES-C-102 draws the
+# draggable big tree: the tree is shown one page at a time (TREE_PAGES: hub 1, hub 2, hubs 3 and
+# 4) at the data table's big-tree coordinates, shifted so the page's lowest hub sits at
+# TREE_BASE_Y; the hub markers sit on the gold trunk. A tap on the hero line (tree_notice) shows
+# the next owned hero, a page tab its hubs, a node selects it; the button under its description
+# invests a point (学会 / 升级 / 点亮) or switches a group (改选). 重置 asks first, then gives every
+# point back for free (design KES-C-94 section 3). tree_hero: the hero shown.
+const TREE_PAGES := [[1], [2], [3, 4]]
+const TREE_BASE_Y := 950.0
+const TREE_TAB_Y := 176.0
+const TREE_NODE := 88.0
+var tree_hero := ""
+var tree_page := 0
 
-# From home (KES-C-79: the 天赋 tab); wing "" or a wing ID (the focus goes to the first cell of
-# that wing that can take a rank, else its first). Back returns home. A profile the schema 8
-# migration marked (talent_notice) shows the redo banner once: the mark is removed and saved now.
-func open_tree(wing := "") -> String:
+func open_tree(hero := "") -> String:
     if overlay != "home":
+        return "blocked"
+    var ids := tree_heroes()
+    if ids.is_empty():
         return "blocked"
     overlay = "tree"
     grow_notice = ""
     grow_notice_ok = true
     tree_confirm = false
+    tree_hero = hero if ids.has(hero) else (str(roster.team.lead) if ids.has(str(roster.team.lead)) else str(ids[0]))
+    tree_page = 0
     tree_focus = ""
-    var ids: Array = Progression.talent_ids(data)
-    for w in Progression.wings(data):
-        if w.id == wing:
-            ids = w.nodes
-            tree_focus = str(w.nodes[0])
-    for id in ids:
-        if Progression.talent_block(profile, data, id).code == "":
+    for id in Heroes.tree_ids(data, tree_hero):
+        if Heroes.block(tree_entry(), data, tree_hero, id).code == "":
             tree_focus = id
+            tree_page = _page_of(int(Heroes.node(data, id).hub))
             break
     if tree_focus == "":
-        tree_focus = Progression.root_id(data)
-    if profile.has("talent_notice"):
-        var n := int(profile.talent_notice)
-        grow_notice = text("tree_redone_points") % n if n > 0 else text("tree_redone")
-        profile.erase("talent_notice")
-        save()
+        tree_focus = Heroes.skill_node(data, tree_hero, Heroes.starter(data, tree_hero))
     return "tree"
+
+# Owned heroes with a class, in team.json selectable order.
+func tree_heroes() -> Array:
+    return data.team.selectable.filter(func(id): return Heroes.owned(profile, str(id)) and Heroes.known(data, str(id)))
+
+func tree_entry() -> Dictionary:
+    return Heroes.entry(profile, tree_hero, data)
+
+func _page_of(hub: int) -> int:
+    for k in range(TREE_PAGES.size()):
+        if TREE_PAGES[k].has(hub):
+            return k
+    return 0
+
+func tree_tab_rect(k: int) -> Rect2:
+    var w := 688.0 / TREE_PAGES.size()
+    return Rect2(16 + k * w, TREE_TAB_Y, w - 8, 56)
+
+# Screen position of a big-tree point on the current page.
+func _tree_xy(pos: Array) -> Vector2:
+    var low: int = TREE_PAGES[tree_page][0]
+    var hy := 0.0
+    for h in Heroes.hubs(data):
+        if int(h.id) == low:
+            hy = float(h.pos[1])
+    return Vector2(float(pos[0]), float(pos[1]) - hy + TREE_BASE_Y)
+
+func tree_node_rect(id: String) -> Rect2:
+    var c := _tree_xy(Heroes.node(data, id).pos)
+    return Rect2(c - Vector2(TREE_NODE, TREE_NODE) * 0.5, Vector2(TREE_NODE, TREE_NODE))
+
+# Node IDs on the current page.
+func tree_ids() -> Array:
+    var hubs: Array = TREE_PAGES[tree_page]
+    return Heroes.tree_ids(data, tree_hero).filter(func(id): return hubs.has(int(Heroes.node(data, id).hub)))
 
 func _press_tree(p: Vector2) -> String:
     var L: Dictionary = ui.layout
@@ -1810,9 +1827,15 @@ func _press_tree(p: Vector2) -> String:
             tree_confirm = false
             return "cancel"
         return "blocked"
-    for id in L.tree_nodes:
-        if rect(L.tree_nodes[id]).has_point(p):
+    for id in tree_ids():
+        if tree_node_rect(str(id)).has_point(p):
             return tree_tap(str(id))
+    for k in range(TREE_PAGES.size()):
+        if tree_tab_rect(k).has_point(p):
+            tree_page = k
+            return "page"
+    if layout("tree_notice").has_point(p):
+        return tree_next_hero()
     if layout("tree_act").has_point(p):
         return tree_act()
     # KES-C-79: 重置 is the header's red side button, 返回 the header's.
@@ -1823,174 +1846,193 @@ func _press_tree(p: Vector2) -> String:
         return "back"
     return "blocked"
 
-# Cell IDs the screen draws: the root, then the talent nodes in progression.json order.
-func tree_ids() -> Array:
-    return [Progression.root_id(data)] + Progression.talent_ids(data)
+func tree_next_hero() -> String:
+    var ids := tree_heroes()
+    if ids.size() < 2:
+        return "blocked"
+    var h := str(ids[(ids.find(tree_hero) + 1) % ids.size()])
+    overlay = "home"
+    open_tree(h)
+    return "hero"
 
 func tree_tap(id: String) -> String:
-    if not tree_ids().has(id):
+    if not Heroes.tree_ids(data, tree_hero).has(id):
         return "blocked"
     tree_focus = id
+    tree_page = _page_of(int(Heroes.node(data, id).hub))
     grow_notice = ""
     return "focus"
 
-# The button under the description: lights the selected cell or gives it its next rank; any
-# other state is refused with the reason (nothing changes).
+# The button under the description: one point into the selected node (or its group switch);
+# any other state is refused with the reason (nothing changes).
 func tree_act() -> String:
-    var table := Progression.talent_table(data)
-    if not table.has(tree_focus) or table[tree_focus].kind == "root":
+    var nd := Heroes.node(data, tree_focus)
+    if nd.is_empty():
         grow_notice = ""
         return "blocked"
-    var r := Progression.unlock(profile, new_id("req"), tree_focus, data)
-    var t: Dictionary = table[tree_focus]
+    var r := Heroes.invest(profile, new_id("req"), tree_hero, tree_focus, data)
     var rk := int(r.receipt.get("rank", 0))
-    var ok := text("tree_ok_unlock") % [t.name, int(r.receipt.get("points", 0))] if rk <= 1 \
-        else text("tree_ok_rank") % [t.name, rk, int(t.ranks), int(r.receipt.get("points", 0))]
+    var ok := text("tree_ok_switch") % str(nd.name) if str(r.receipt.get("switched", "")) != "" \
+        else text("tree_ok_rank") % [str(nd.name), rk, int(nd.max)]
     return _apply_op(r, "unlock", ok)
 
-# Select a cell and act on it (tests, tools).
+# Select a node and act on it (tests, tools).
 func tree_light(id: String) -> String:
     tree_tap(id)
     return tree_act()
 
-# 重置 asks first (KES-C-73: the confirm box names the points back and the coins); nothing lit or
-# too few coins is refused at once.
+# 重置 asks first (the confirm box names the points back); nothing spent is refused at once.
 func tree_ask_reset() -> String:
-    var price := Progression.reset_price(profile, data)
-    if Progression.talent_ranks(profile, data).is_empty() or coins() < price:
+    if Heroes.points_spent(tree_entry(), data, tree_hero) == 0:
         return tree_reset()
     tree_confirm = true
     return "confirm"
 
 func tree_reset() -> String:
-    var r := Progression.reset_talents(profile, new_id("req"), data)
-    var ok := text("tree_ok_reset_free") % int(r.receipt.get("refund", 0)) if bool(r.receipt.get("free", false)) \
-        else text("tree_ok_reset") % [int(r.receipt.get("refund", 0)), int(r.receipt.get("coins", 0))]
-    return _apply_op(r, "reset", ok)
+    var r := Heroes.reset(profile, new_id("req"), tree_hero, data)
+    return _apply_op(r, "reset", text("tree_ok_reset") % int(r.receipt.get("refund", 0)))
 
-# A cell's state (KES-C-73 section 7): root; full (every rank lit); more (lit, the next rank
-# affordable); lit_short (lit, too few points for the next rank); open (dark, can be lit);
-# short (dark, linked to a lit cell, too few points); dark (no lit cell linked); locked (the
-# other capstone of its pair is lit).
+# A node's state: full (every point in); more (has points, the next one can go in); lit_short
+# (has points, no free point); open (empty, can take a point); swap (empty, its group's other
+# choice is lit: a tap switches); short (empty, no free point); dark (hub not lit or a
+# prerequisite short); locked (another hero's exclusive).
 func tree_state(id: String) -> String:
-    var t: Dictionary = Progression.talent_table(data)[id]
-    if t.kind == "root":
-        return "root"
-    var rk := Progression.rank(profile, id)
-    var why := str(Progression.talent_block(profile, data, id).code)
-    if rk >= int(t.ranks):
+    var e := tree_entry()
+    var nd := Heroes.node(data, id)
+    var rk := Heroes.rank(e, id)
+    var why := str(Heroes.block(e, data, tree_hero, id).code)
+    if rk >= int(nd.max):
         return "full"
     if rk > 0:
         return "more" if why == "" else "lit_short"
     match why:
         "":
-            return "open"
-        "pair":
+            return "swap" if Heroes.sibling_lit(e, data, id) != "" else "open"
+        "hero":
             return "locked"
         "points":
             return "short"
     return "dark"
 
-const LIT_STATES := ["root", "full", "more", "lit_short"]
-const KIND_TEXT := {"root": "tree_kind_root", "stat": "tree_kind_stat", "mech": "tree_kind_mech", "cap": "tree_kind_cap",
-    "link": "tree_kind_link"}
+const LIT_STATES := ["full", "more", "lit_short"]
 
 func talent_icon(id: String) -> String:
     var icons: Dictionary = ui.get("talent_icons", {})
-    return str(icons.get(id, icons.get("_default", "icon_talent")))
+    return str(icons.get(id, icons.get("_" + str(Heroes.node(data, id).get("kind", "")), icons.get("_default", "icon_talent"))))
 
 func tree_model() -> Dictionary:
-    var table := Progression.talent_table(data)
-    var free := Progression.points_free(profile, data)
-    var total := Progression.points_total(profile, data)
-    var spent := Progression.points_spent(profile, data)
-    var L: Dictionary = ui.layout
+    var e := tree_entry()
+    var hubs: Array = TREE_PAGES[tree_page]
     var nodes: Array = []
-    var states := {}
     for id in tree_ids():
-        var t: Dictionary = table[id]
+        var nd := Heroes.node(data, id)
         var st := tree_state(id)
-        states[id] = st
-        var rk := Progression.rank(profile, id) if t.kind != "root" else 1
-        nodes.append({"id": id, "name": t.name, "kind": t.kind, "wing": t.wing, "rank": rk, "ranks": int(t.ranks),
-            "cost": int(t.cost), "state": st, "lit": LIT_STATES.has(st), "focus": tree_focus == id,
-            "badge": "%d/%d" % [rk, int(t.ranks)] if t.kind != "root" else "", "rect": rect(L.tree_nodes[id]),
-            "icon": talent_icon(id)})
-    # Links: gold when both ends are lit, mint from a lit cell to one that can be lit now, else dark.
+        var rk := Heroes.rank(e, id)
+        nodes.append({"id": id, "name": str(nd.name), "kind": str(nd.kind), "state": st, "lit": LIT_STATES.has(st),
+            "focus": tree_focus == id, "badge": "%d/%d" % [rk, int(nd.max)] if int(nd.max) > 1 else "",
+            "rect": tree_node_rect(id), "icon": talent_icon(id)})
     var links: Array = []
-    for l in data.progression.talent_tree.links:
-        var a := str(l[0])
-        var b := str(l[1])
-        var st := "dark"
-        if LIT_STATES.has(states[a]) and LIT_STATES.has(states[b]):
-            st = "lit"
-        elif (LIT_STATES.has(states[a]) and states[b] == "open") or (LIT_STATES.has(states[b]) and states[a] == "open"):
-            st = "open"
-        links.append({"a": a, "b": b, "state": st})
-    var pairs: Array = []
-    var tp: Array = data.progression.talent_tree.pairs
-    for i in range(mini(tp.size(), L.tree_pairs.size())):
-        pairs.append({"a": str(tp[i][0]), "b": str(tp[i][1]), "rect": rect(L.tree_pairs[i]), "text": text("tree_pair"),
-            "locked": states[tp[i][0]] == "locked" or states[tp[i][1]] == "locked"})
-    var wings: Array = []
-    for w in Progression.wings(data):
-        var pts := Progression.wing_points(profile, data, w.id)
-        wings.append({"id": w.id, "name": w.name, "points": pts, "text": text("tree_wing") % [w.name, pts],
-            "rect": rect(L.tree_wings[w.id])})
-    var price := Progression.reset_price(profile, data)
-    return {
-        "spent": spent, "total": total, "free": free,
-        "points_line": text("tree_points") % [spent, total], "free_line": text("tree_free") % free,
-        "nodes": nodes, "links": links, "pairs": pairs, "wings": wings, "detail": tree_detail(),
-        "notice": grow_notice, "notice_ok": grow_notice_ok,
-        "reset_text": text("tree_reset_free") if price == 0 else text("tree_reset") % price,
-        "can_reset": not Progression.talent_ranks(profile, data).is_empty() and coins() >= price,
-        "confirm": tree_confirm, "confirm_title": text("tree_confirm"),
-        "confirm_note": text("tree_confirm_free") % spent if price == 0 else text("tree_confirm_note") % [spent, price],
-    }
+    var hub_marks: Array = []
+    for h in Heroes.hubs(data):
+        if not hubs.has(int(h.id)):
+            continue
+        var lit := Heroes.hub_lit(e, data, tree_hero, int(h.id))
+        var c := _tree_xy(h.pos)
+        hub_marks.append({"id": int(h.id), "pos": c, "lit": lit,
+            "text": text("tree_hub") % [int(h.id), int(h.need)], "rect": Rect2(c + Vector2(-150, 34), Vector2(300, 30))})
+    for id in tree_ids():
+        var nd := Heroes.node(data, id)
+        var a := tree_node_rect(id).get_center()
+        var reqs: Array = nd.get("req", [])
+        if reqs.is_empty():
+            # Branch roots hang on their hub (先横后斜 is KES-C-102's drawing; here a straight line).
+            for hm in hub_marks:
+                if int(hm.id) == int(nd.hub):
+                    links.append({"from": hm.pos, "to": a, "state": "lit" if Heroes.rank(e, id) > 0 else ("open" if hm.lit else "dark")})
+        for r in reqs:
+            var b := tree_node_rect(str(r[0])).get_center()
+            var st := "lit" if Heroes.rank(e, id) > 0 else ("open" if Heroes.rank(e, str(r[0])) >= int(r[1]) else "dark")
+            links.append({"from": b, "to": a, "state": st})
+    var trunk: Array = []
+    for k in range(hub_marks.size() - 1):
+        trunk.append({"from": hub_marks[k].pos, "to": hub_marks[k + 1].pos, "lit": hub_marks[k + 1].lit})
+    if not hub_marks.is_empty():
+        trunk.append({"from": hub_marks[0].pos + Vector2(0, 60), "to": hub_marks[0].pos, "lit": hub_marks[0].lit})
+    var tabs: Array = []
+    for k in range(TREE_PAGES.size()):
+        var hs: Array = TREE_PAGES[k]
+        tabs.append({"rect": tree_tab_rect(k), "text": text("tree_page") % "、".join(hs.map(func(x): return str(x))),
+            "selected": k == tree_page, "lit": Heroes.hub_lit(e, data, tree_hero, int(hs[0]))})
+    var spent := Heroes.points_spent(e, data, tree_hero)
+    var total := Heroes.points_total(e)
+    var cls := Heroes.cls(data, tree_hero)
+    return {"title": text("tab_talent"), "free": Heroes.points_free(e, data, tree_hero), "spent": spent, "total": total,
+        "hero": tree_hero, "hero_line": text("tree_hero") % [hero_names.get(tree_hero, tree_hero), str(cls.get("name", "")), int(e.level)],
+        "switch": tree_heroes().size() > 1,
+        "points_line": text("tree_points") % [spent, total], "notice": grow_notice, "notice_ok": grow_notice_ok,
+        "nodes": nodes, "links": links, "trunk": trunk, "hubs": hub_marks, "tabs": tabs, "pairs": [], "wings": [],
+        "detail": tree_detail(), "can_reset": spent > 0, "confirm": tree_confirm, "confirm_title": text("tree_confirm"),
+        "confirm_note": text("tree_confirm_note") % [hero_names.get(tree_hero, tree_hero), spent]}
 
-# The selected cell for the panel under the tree: name, kind tag, ranks and price, what one rank
-# does, the full effect (ranked cells) or the pair line (capstones), and the button's text and
-# look ("go": it acts, "short": too few points, "off": nothing to do).
+const KIND_TEXT := {"skill": "tree_kind_skill", "enhance": "tree_kind_enhance", "variant": "tree_kind_variant",
+    "passive": "tree_kind_passive", "key": "tree_kind_key", "legend": "tree_kind_legend"}
+
+# The selected node for the panel under the tree: name, kind tag, points, what it does (a
+# skill: its row now), why it cannot take a point and the button.
 func tree_detail() -> Dictionary:
-    var table := Progression.talent_table(data)
-    if not table.has(tree_focus):
+    var nd := Heroes.node(data, tree_focus)
+    if nd.is_empty():
         return {}
-    var t: Dictionary = table[tree_focus]
+    var e := tree_entry()
     var st := tree_state(tree_focus)
-    var rk := Progression.rank(profile, tree_focus)
-    var meta := text("tree_meta_root")
-    if t.kind != "root":
-        meta = (text("tree_meta_ranks") if int(t.ranks) > 1 else text("tree_meta_one")) % [rk, int(t.ranks), int(t.cost)]
-    var extra := str(t.full)
+    var rk := Heroes.rank(e, tree_focus)
+    var meta := text("tree_meta") % [rk, int(nd.max)]
+    var desc := str(nd.get("desc", ""))
+    if str(nd.kind) == "skill":
+        desc = skill_line(tree_hero, str(nd.skill))
+    var why: Dictionary = Heroes.block(e, data, tree_hero, tree_focus)
+    var extra := ""
     var extra_bad := false
-    if t.pair != "":
-        var other: String = table[t.pair].name
-        extra = text("tree_pair_locked") % [other, other] if st == "locked" else text("tree_pair_with") % other
-        extra_bad = st == "locked"
+    if str(why.code) != "" and str(why.code) != "maxed":
+        extra = op_reason({"code": "tree_" + str(why.code), "args": why.args})
+        extra_bad = true
+    elif nd.has("needs_skill") and not Heroes.equipped(e, data, tree_hero).has(str(nd.needs_skill)):
+        extra = text("tree_needs_skill") % skill_name(str(nd.needs_skill))
+    elif str(nd.kind) == "skill" and rk > 0:
+        var at := Heroes.clean_slots(e, data, tree_hero).find(str(nd.skill))
+        extra = text("tree_slot") % (at + 1) if at >= 0 else text("tree_slot_none")
     var btn := ""
     var look := "off"
     match st:
-        "open":
-            btn = text("tree_btn_light") % int(t.cost)
+        "open", "more":
+            btn = text("tree_btn_learn") if str(nd.kind) == "skill" and rk == 0 else (text("tree_btn_up") if rk > 0 else text("tree_btn_light"))
             look = "go"
-        "more":
-            btn = text("tree_btn_rank") % int(t.cost)
+        "swap":
+            btn = text("tree_btn_swap")
             look = "go"
         "full":
             btn = text("tree_btn_full")
-        "lit_short", "short":
-            btn = text("tree_btn_short") % (int(t.cost) - Progression.points_free(profile, data))
-            look = "short"
-        "dark":
-            btn = text("tree_btn_dark")
+        "short", "lit_short":
+            btn = text("tree_btn_short")
         "locked":
             btn = text("tree_btn_locked")
-        "root":
-            btn = text("tree_btn_root")
-    return {"id": tree_focus, "name": t.name, "kind": t.kind, "tag": text(KIND_TEXT[t.kind]), "meta": meta,
-        "desc": str(t.desc), "extra": extra, "extra_bad": extra_bad, "state": st, "button": btn, "look": look, "cost": int(t.cost),
-        "icon": talent_icon(tree_focus)}
+        _:
+            btn = text("tree_btn_dark")
+    return {"id": tree_focus, "name": str(nd.name), "kind": str(nd.kind), "tag": text(KIND_TEXT.get(str(nd.kind), "tree_kind_passive")),
+        "meta": meta, "desc": desc, "extra": extra, "extra_bad": extra_bad, "state": st, "button": btn, "look": look,
+        "cost": 0 if st == "swap" else 1, "icon": talent_icon(tree_focus)}
+
+func skill_name(sk: String) -> String:
+    return str(data.abilities.abilities.get(sk, {}).get("name", sk))
+
+# A skill's row for the hero now: "蓝 20 · 冷却 6 秒 · 基础 18" (KES-C-102 draws the full detail).
+func skill_line(hero: String, sk: String) -> String:
+    var lo := Heroes.loadout_of(profile, hero, data)
+    if Heroes.skill_level({"nodes": lo.nodes}, data, hero, sk) == 0:
+        lo.nodes[Heroes.skill_node(data, hero, sk)] = 1
+    var row := Heroes.skill_row(data, hero, sk, lo)
+    return text("skill_line") % [skill_name(sk), int(row.level), roundi(float(row.get("mana_cost", 0))), float(row.get("cooldown", 0)),
+        roundi(float(row.get("base", 0)))]
 
 func op_reason(r: Dictionary) -> String:
     var args: Array = []
@@ -2159,16 +2201,13 @@ func hero_auto() -> String:
         parts.append(_gear_name(str(c.gear), int(c.q) if Progression.normal_pool(data).has(str(c.gear)) else -1))
     return _apply_op(r, "auto", text("hero_ok_auto") % [hero_names.get(hero_sel, hero_sel), "、".join(parts)])
 
-# What the shown hero's gear does in battle with the current team: its max HP and the
-# percentages its own gear adds (the talents are on the growth screen).
+# What the shown hero brings to battle: its max HP (level, stars, tree, its own plate) and the
+# percentages its own gear adds.
 func hero_stats(hero: String) -> Dictionary:
     var lo := Progression.loadout(profile, data)
-    var ids := TeamRules.slots(roster.team)
-    var t: Dictionary = roster.team
-    if not ids.has(hero):
-        t = {"lead": hero, "aids": [null, null]}      # benched: as it would fight leading
-    var m := Progression.battle_mods(lo.gear, lo.talents, t, data)
-    var hm: Dictionary = m.heroes.get(hero, Progression.hero_mods({}, "", data))
+    var t := {"lead": hero, "aids": [null, null]}
+    var m := Progression.battle_mods(lo.gear, t, data)
+    var hm: Dictionary = m.heroes.get(hero, Progression.hero_mods({}, data))
     return {"hp": int(BattleSim.hero_max_hp(data, [hero], m, lo)[hero]), "mods": hm}
 
 func hero_model() -> Dictionary:
@@ -2180,7 +2219,7 @@ func hero_model() -> Dictionary:
         var star := Progression.hero_star(profile, id, data)
         tabs.append({"hero": id, "name": hero_names[id], "selected": id == hero_sel, "loan": roster.status(id) != "owned",
             "role": text("slot_" + SLOT_KEYS[i]) if i >= 0 else "", "worn": Progression.hero_gear(profile, id, data).size(),
-            "star": star, "star_text": text("hero_star") % star, "lead": i == 0})
+            "star": star, "star_text": text("hero_star") % star, "lead": false})
     var cards: Array = []
     for id in Progression.gear_ids(data):
         var g: Dictionary = table[id]
@@ -2251,7 +2290,6 @@ func hero_model() -> Dictionary:
         text("hero_stats_2") % [float(hm.cd_mult), roundi(float(hm.speed_add) * 100)]]
     # KES-C-79 overview: rarity, the skill it fights with, shards toward the next star, the five
     # numbers as icon chips.
-    var ti := team.find(hero_sel)
     var owned: Dictionary = profile.heroes.owned.get(hero_sel, {})
     var costs: Array = tavern_cfg().get("rank_up_cost", [])
     var shard := text("shard_full")
@@ -2263,8 +2301,8 @@ func hero_model() -> Dictionary:
         {"icon": "icon_cooldown", "text": text("mult") % float(hm.cd_mult)},
         {"icon": "icon_speed", "text": text("pct") % roundi(float(hm.speed_add) * 100)}]
     return {"hero": hero_sel, "name": hero_names.get(hero_sel, hero_sel), "tabs": tabs, "slots": hero_slots(hero_sel),
-        "tier": str(heroes_info.get(hero_sel, {}).get("tier", "")), "lead": ti == 0,
-        "skill": str(_skill_entry(hero_sel, "assist" if ti > 0 else "lead").get("name", "")),
+        "tier": str(heroes_info.get(hero_sel, {}).get("tier", "")), "lead": false,
+        "skill": hero_level_line(hero_sel),
         "shard": shard, "chips": chips, "act": act, "detail_q": detail_q,
         "coins": coins(), "scrap": scrap(),
         "star": sb.star, "star_damage": sb.damage, "star_hp": sb.hp,

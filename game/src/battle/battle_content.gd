@@ -19,7 +19,6 @@ static func load_all() -> Dictionary:
     return {
         "follow": read("follow"),
         "battle": read("battle"),
-        "skills": read("skills"),
         "progression": read("progression"),
         "team": read("team"),
         "roster": read_any("roster"),
@@ -29,6 +28,8 @@ static func load_all() -> Dictionary:
         "combat": read("combat"),         # KES-C-97 stat table, schools, rules, mana plans
         "abilities": read("abilities"),   # ... the skill table
         "buffs": read("buffs"),           # ... the buff table
+        "classes": read("classes"),       # KES-C-101 three classes and the heroes' class
+        "talent_trees": read("talent_trees"),   # ... the skill talent trees
     }
 
 static func find_stage(battle: Dictionary, stage_id: String) -> Dictionary:

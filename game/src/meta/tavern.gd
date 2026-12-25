@@ -103,7 +103,11 @@ static func grant(h: Dictionary, t: Dictionary) -> Dictionary:
 static func _apply(n: Dictionary, hero: String, tier: String, t: Dictionary) -> Dictionary:
     var owned: Dictionary = n.heroes.owned
     var g := grant(owned.get(hero, {}), t)
-    owned[hero] = {"stars": g.stars, "shards": g.shards}
+    # KES-C-101: the hero keeps its level, XP, tree and slots (Heroes); a new one starts at 1.
+    var e: Dictionary = owned[hero].duplicate(true) if owned.get(hero) is Dictionary else {}
+    e.stars = g.stars
+    e.shards = g.shards
+    owned[hero] = e
     n.heroes.loans.erase(hero)
     var u: Dictionary = n.tavern.universal
     u[tier] = int(u.get(tier, 0)) + int(g.universal)
