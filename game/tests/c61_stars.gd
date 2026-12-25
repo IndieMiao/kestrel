@@ -1,18 +1,19 @@
 extends SceneTree
-# KES-C-61 stars in battle and team level HP, headless:
+# KES-C-61 stars in battle and hero level HP, headless (KES-C-101: the team level is gone, every
+# hero has its own level; classes.json hp_per_level 0.04 of the level-1 HP a level, SSR / UR +5%):
 #   1. data: progression.json star_damage / star_hp one entry per star (tavern rank_up_cost
-#      + 1), starting at 1.0, rising, at most +12% (docs/04); hp_per_level 0.03.
+#      + 1), starting at 1.0, rising, at most +12% (docs/04); classes.json hp_per_level 0.04.
 #   2. stars: the same hero at 1 star and at higher stars hits for star_damage x its base and
 #      starts with star_hp x its max HP; only that hero changes (a 1-star teammate keeps its
 #      numbers); upgrade, talent and barrel hits never take a star; a star above the table
 #      clamps to 5.
-#   3. level: every hero's max HP is base x (1 + 0.03 x (level - 1)) at levels 1..20, the
-#      level and the star multiply, and talents (强健) come on top.
-#   4. profile: Progression.loadout carries each owned hero's stars (a loan fights at 1 star);
+#   3. level: every hero's max HP is base x (1 + 0.04 x (level - 1)) x rarity at levels 1..20,
+#      each hero at its own level, and the level and the star multiply.
+#   4. profile: Progression.loadout carries each owned hero's stars (one not owned: 1 star);
 #      a tavern star-up shows in the next battle; the growth screen's 生命 uses them.
 #   5. screens: the formation (编队) card of each hero shows its star and its damage / HP bonus;
 #      the result carries the fielded heroes' star bonus and draws it; the growth stats line
-#      names the level HP factor.
+#      (KES-C-79 / KES-C-101: the level popup is gone).
 #   6. five stages, 走位 finger, fresh profile at 1 star vs every hero at 5 stars, plus the
 #      C-39 grown profile at 1 and 3 stars: C61_RUN lines. By default one seed and three reaction
 #      delays per row (tools/check.py gives each script 90 s); `-- --full` plays the 2 seeds x 3
@@ -29,6 +30,8 @@ const Tavern = preload("res://src/meta/tavern.gd")
 const Play = preload("res://tests/lib/c39_play.gd")
 const Slots = preload("res://tests/lib/slots.gd")
 const NoSkills = preload("res://tests/lib/no_skills.gd")   # KES-C-101: skills off for mechanics checks
+const HeroPath = preload("res://tests/lib/hero_path.gd")
+const TeamRules = preload("res://src/meta/team_rules.gd")
 const STAGES := ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"]
 const FULL_SEEDS := [1, 2]
 const FULL_DELAYS := [0, 9, 18]
@@ -98,9 +101,6 @@ func empty_field(opts := {}) -> Object:
 # A tough goblin right in front of hero id that never attacks; returns the first normal hit.
 func first_normal(opts: Dictionary, id: String) -> int:
     var s = empty_field(opts)
-    NoSkills.legacy(s)
-    for a in s.assists.values():
-        a.cd = NEVER
     var h := hero(s, id)
     var g: Dictionary = s._make_enemy("goblin", h.p + Vector2(0, -40), -1)
     g.hp = 99999
@@ -135,7 +135,7 @@ func test_data():
         for i in range(1, t.size()):
             rising = rising and float(t[i]) > float(t[i - 1])
         check(rising and float(t[-1]) <= 1.12 + 0.000001, key + " rises and stops at +12%")
-    check(is_equal_approx(float(p.hp_per_level), 0.03), "team level: +3% max HP per level")
+    check(is_equal_approx(float(data.classes.hp_per_level), 0.04), "hero level: +4% max HP per level")
     check(Progression.max_star(data) == 5, "five stars")
     check(Progression.star_bonus(data, 3) == {"star": 3, "damage": 6, "hp": 6}, "3 stars: +6% damage and HP")
     check(Progression.star_bonus(data, 9).star == 5 and Progression.star_bonus(data, 0).star == 1, "stars clamp to 1..5")
@@ -157,14 +157,15 @@ func test_star_damage():
     var penny_next := first_normal(duo({"bruno": 5}), "penny")
     check(penny1 > 0 and penny_next == penny1, "a 5-star Bruno leaves Penny's hits alone (%d / %d)" % [penny1, penny_next])
     check(first_normal(duo({"penny": 5}), "penny") == roundi(penny1 * 1.12), "Penny at 5 stars +12%")
-    # Stars and level multiply.
-    var lv := first_normal(duo({"bruno": 5}).merged({"level": 6}), "bruno")
-    check(lv == roundi(base * 1.10 * 1.12), "level 6 and 5 stars multiply: %d x 1.10 x 1.12 (%d)" % [base, lv])
-    # Upgrade, talent and barrel hits: the level only.
+    # KES-C-101: the level is in the hero's attack and spell power (classes.json per_level), the
+    # star multiplies the hit on top; upgrade and barrel hits take no star.
     var s = empty_field(duo({"bruno": 5, "penny": 5}).merged({"level": 6}))
-    check(is_equal_approx(s._level_coef("bruno"), 1.10 * 1.12), "a hero's own hit: level x star")
-    for src in ["up:nova", "talent", "barrel", ""]:
-        check(is_equal_approx(s._level_coef(src), 1.10), "'%s' hits take the level only" % src)
+    check(is_equal_approx(s._level_coef("bruno"), 1.12), "a hero's own hit: its star x1.12")
+    for src in ["up:nova", "barrel", ""]:
+        check(is_equal_approx(s._level_coef(src), 1.0), "'%s' hits take no star" % src)
+    var lv6 = BattleSim.new(data, "pine_01", duo().merged({"level": 6, "upgrades": false}))
+    check(is_equal_approx(float(hero(lv6, "bruno").combat.stats.atk), 10 + 5) and is_equal_approx(float(hero(lv6, "penny").combat.stats.spell), (10 + 5) * 1.05),
+        "level 6: Bruno 攻击 15, Penny 法强 15 x1.05 (SSR)")
     check(empty_field(duo({"bruno": 9})).hero_star("bruno") == 5, "a star above the table clamps to 5")
     check(empty_field(duo()).hero_star("bruno") == 1, "no stars given: 1 star")
 
@@ -184,31 +185,35 @@ func test_star_hp():
     for st in [1, 5]:
         var s = empty_field(duo({"bruno": st}))
         var h := hero(s, "bruno")
-        s._hurt(h, {"id": -1, "unit": "goblin", "hp": 0}, {"attack_id": 1, "damage": 100})
+        s._hurt(h, {"id": -1, "unit": "goblin", "hp": 0, "p": h.p}, {"attack_id": 1, "damage": 100})
         hp_left.append(int(h.hp))
     check(hp_left[0] == 60 and hp_left[1] == 79, "one 100 hit leaves 60 at 1 star, 79 at 5 stars (%s)" % [hp_left])
 
-# ---- 3. team level ----
+# ---- 3. hero level (KES-C-101) ----
 
 func test_level_hp():
-    var base := {"bruno": 160, "penny": 100, "nick": 95}
+    # Base HP x rarity: Bruno SR 160, Penny SSR 100 x1.05, Nick SSR 95 x1.05.
+    var base := {"bruno": 160.0, "penny": 105.0, "nick": 99.75}
     var trio := {"team": {"lead": "bruno", "aids": ["penny", "nick"]}}
     var all_ok := true
     for lv in range(1, 21):
         var s = empty_field(trio.merged({"level": lv}))
         for id in base:
-            var want := roundi(base[id] * (1.0 + 0.03 * (lv - 1)))
+            var want := roundi(base[id] * (1.0 + 0.04 * (lv - 1)))
             if int(hero(s, id).max_hp) != want:
                 all_ok = false
                 printerr("level %d %s: %d, want %d" % [lv, id, hero(s, id).max_hp, want])
-    check(all_ok, "every hero's max HP rises 3% of its base per team level (1..20)")
+    check(all_ok, "every hero's max HP rises 4% of its level-1 HP a level (1..20)")
     var s11 = empty_field(trio.merged({"level": 11}))
-    check(int(hero(s11, "bruno").max_hp) == 208 and int(hero(s11, "penny").max_hp) == 130, "level 11: Bruno 208, Penny 130")
-    # Level and star multiply; 强健 (KES-C-77: +5% a rank, 2/3 here) comes on top.
-    var s = empty_field(trio.merged({"level": 11, "stars": {"bruno": 5}, "talents": {"vigor": 2}}))
-    check(int(hero(s, "bruno").max_hp) == roundi(160 * 1.30 * 1.12 * 1.10), "level 11, 5 stars and 强健 multiply (%d)" % hero(s, "bruno").max_hp)
+    check(int(hero(s11, "bruno").max_hp) == 224 and int(hero(s11, "penny").max_hp) == 147, "level 11: Bruno 224, Penny 147")
+    # Each hero at its own level: Bruno 11, Penny 1 in the one team.
+    var own = empty_field(trio.merged({"heroes": {"bruno": {"level": 11}, "penny": {"level": 1}}}))
+    check(int(hero(own, "bruno").max_hp) == 224 and int(hero(own, "penny").max_hp) == 105, "Bruno at 11 next to Penny at 1: 224 / 105")
+    # Level and star multiply.
+    var s = empty_field(trio.merged({"level": 11, "stars": {"bruno": 5}}))
+    check(int(hero(s, "bruno").max_hp) == roundi(160 * 1.40 * 1.12), "level 11 and 5 stars multiply (%d)" % hero(s, "bruno").max_hp)
     var hp := BattleSim.hero_max_hp(data, ["bruno", "penny"], {}, {"level": 11, "stars": {"penny": 3}})
-    check(hp == {"bruno": 208, "penny": roundi(100 * 1.30 * 1.06)}, "hero_max_hp takes the loadout's level and stars %s" % [hp])
+    check(hp == {"bruno": 224, "penny": roundi(100 * 1.40 * 1.05 * 1.06)}, "hero_max_hp takes the loadout's level and stars %s" % [hp])
 
 # ---- 4. profile ----
 
@@ -218,29 +223,27 @@ func test_profile():
     Slots.open_all(f)
     f.profile.heroes.owned["bruno"] = {"stars": 3, "shards": 0}
     var lo := Progression.loadout(f.profile, data)
-    check(lo.stars.get("bruno") == 3 and not lo.stars.has("penny"), "loadout: owned Bruno 3 stars, loaned Penny not listed %s" % [lo.stars])
-    check(Progression.hero_star(f.profile, "penny", data) == 1, "a loaned hero fights at 1 star")
+    check(lo.stars.get("bruno") == 3 and lo.stars.get("penny") == 1 and lo.heroes.bruno.stars == 3, "loadout: Bruno 3 stars, Penny 1 %s" % [lo.stars])
+    check(Progression.hero_star(f.profile, "astra", data) == 1, "a hero not owned counts 1 star")
     f.new_run("pine_01")
     check(f.sim.hero_star("bruno") == 3 and int(hero(f.sim, "bruno").max_hp) == roundi(160 * 1.06), "the battle takes Bruno's 3 stars (%d)" % hero(f.sim, "bruno").max_hp)
     # A tavern star-up (20 shards on 3 stars needs 60) shows in the next battle.
     f.profile.heroes.owned["bruno"] = {"stars": 3, "shards": 50}
     var g := Tavern.grant(f.profile.heroes.owned.bruno, tavern)
     check(g.kind == "star_up" and g.stars == 4, "a duplicate card takes Bruno to 4 stars")
-    f.profile.heroes.owned["bruno"] = {"stars": g.stars, "shards": g.shards}
+    f.profile.heroes.owned["bruno"] = f.profile.heroes.owned.bruno.merged({"stars": g.stars, "shards": g.shards}, true)
     f.new_run("pine_01")
     check(f.sim.hero_star("bruno") == 4 and int(hero(f.sim, "bruno").max_hp) == roundi(160 * 1.09), "the next battle is at 4 stars")
-    # Growth screen 生命: the team's max HP with stars and level.
-    f.profile.level = 5
+    # The team's 生命 with each hero's stars and own level (KES-C-101: Bruno at 5).
+    f.profile.heroes.owned.bruno.level = 5
     var want := 0
-    var hp := BattleSim.hero_max_hp(data, team_ids(f), {}, {"level": 5, "stars": {"bruno": 4}})
+    var lo2: Dictionary = Progression.loadout(f.profile, data)
+    var hp := BattleSim.hero_max_hp(data, team_ids(f), {}, lo2)
     for id in hp:
         want += int(hp[id])
-    # KES-C-79: the growth screen is gone; the team total is still the flow's, the level popup
-    # names the level's HP factor.
-    var lo2: Dictionary = Progression.loadout(f.profile, data)
-    var mods: Dictionary = Progression.battle_mods(lo2.gear, lo2.talents, f.roster.team, data)
-    check(f.team_max_hp(mods) == want, "team 生命 counts stars and level: %d (want %d)" % [f.team_max_hp(mods), want])
-    check(str(f.level_model().effect).contains("生命 ×1.12"), "the level popup names the level HP factor: " + str(f.level_model().effect))
+    check(int(hp.bruno) == roundi(160 * 1.16 * 1.09), "Bruno level 5, 4 stars: %d" % int(hp.bruno))
+    var mods: Dictionary = Progression.battle_mods(lo2.gear, f.roster.team, data)
+    check(f.team_max_hp(mods) == want, "team 生命 counts stars and levels: %d (want %d)" % [f.team_max_hp(mods), want])
 
 func team_ids(f) -> Array:
     var out: Array = []
@@ -353,11 +356,25 @@ func mean(rows: Array, key: String) -> float:
 func wins(rows: Array) -> int:
     return rows.filter(func(r): return r.outcome == "victory").size()
 
+# KES-C-101: opts.stars puts every fielded hero at that star on top of the levels and points a
+# player has on reaching the stage (tests/lib/hero_path.gd; a star above the first is a talent
+# point more too). opts.level: every hero at that level instead.
 func play(stage: String, style: String, opts: Dictionary, seeds: Array, delays: Array) -> Array:
+    var o: Dictionary = opts.duplicate(true)
+    if o.has("stars") and not o.has("heroes"):
+        var lv: Dictionary = HeroPath.levels(data)[stage]
+        if o.has("level"):
+            for id in TeamRules.slots(o.get("team", Play.stage_team(stage))):
+                if id != null:
+                    lv[id] = int(o.level)
+        var hs := {}
+        for id in lv:
+            hs[id] = HeroPath.loadout(data, str(id), int(lv[id]), int(o.stars.get(id, 1)))
+        o["heroes"] = hs
     var out: Array = []
     for sd in seeds:
         for d in delays:
-            out.append(Play.play(stage, {"style": style, "seed": sd, "seen": d, "opts": opts}))
+            out.append(Play.play(stage, {"style": style, "seed": sd, "seen": d, "opts": o}))
     return out
 
 func line(stage: String, what: String, rows: Array):
@@ -373,15 +390,17 @@ func all_stars(n: int) -> Dictionary:
         out[id] = n
     return out
 
+# The C-39 grown reference (KES-C-101: every fielded hero at level 8 with its points, Bruno in
+# blue 锋刃, blue 重甲 and 线圈) at stars.
 func grown(stars: int) -> Dictionary:
-    var b := {"level": 8, "xp": 0, "wallet": {"coins": 0, "scrap": 0}, "talent_refund": 0,
-        "gear": {"stock": {"edge": [0, 0, 1, 0, 0], "plate": [0, 0, 1, 0, 0], "coil": [1, 0, 0, 0, 0]},
+    var b := {"gear": {"stock": {"edge": [0, 0, 1, 0, 0], "plate": [0, 0, 1, 0, 0], "coil": [1, 0, 0, 0, 0]},
             "worn": {"bruno": {"weapon": {"id": "edge", "q": 2}, "armor": {"id": "plate", "q": 2}, "badge": {"id": "coil", "q": 0}}}},
-        "talents": {"strike": 3, "haste": 2, "cast": 1, "vigor": 1},
         "heroes": {"owned": {}}}
-    for id in all_stars(stars):
-        b.heroes.owned[id] = {"stars": stars}
-    return Progression.loadout(b, data)
+    var lo: Dictionary = Progression.loadout(b, data)
+    lo["stars"] = all_stars(stars)
+    lo["level"] = 8
+    lo.erase("heroes")
+    return lo
 
 func test_runs():
     for id in STAGES:
