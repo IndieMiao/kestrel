@@ -130,17 +130,7 @@ func test_stick():
     a = f.sim.center
     steps(f, 10)
     check(f.sim.center == a and f.input.stick_model().is_empty(), "touch cancel stops the circle and hides the stick")
-    # KES-C-77 chase burst: a full stick moves at the boosted rally speed too.
-    f.sim.center = Vector2(360, 900)
-    f.sim.release()
-    f.sim.mods["chase"] = {"anchor_mult": 1.2}
-    f.sim.chase_until = f.sim.tick_count + 1000
-    f.press(FAR, 0)
-    f.move(0, FAR + Vector2(r, 0))
-    a = f.sim.center
-    steps(f, 10)
-    check(absf(f.sim.center.x - a.x - full(f, 10) * 1.2) < 0.5, "a full stick keeps up with the chase speed burst (%.1f)" % (f.sim.center.x - a.x))
-    f.release(0)
+    # KES-C-101: the KES-C-77 chase burst (a talent) is gone with the old talent tree.
 
 # ---- 2. buttons, bars and panels never open the stick ----
 

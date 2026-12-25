@@ -31,7 +31,7 @@ func _initialize():
     for name in RUNS:
         var r: Dictionary = RUNS[name]
         var sfx = Sfx.new(cfg, 60)
-        var res: Dictionary = Run.run(r.stage, r.team, r.prefs, 1, 7200, sfx)
+        var res: Dictionary = Run.run(r.stage, r.team, r.prefs, 1, 7200, sfx, r.get("slots", {}))
         var per := {}
         for c in res.cues:
             per[c[1]] = int(per.get(c[1], 0)) + 1

@@ -12,7 +12,7 @@
  "events":{
   "damage":{"by":"tag","flag":{"crit":"hit_crit"},"else":"hit","map":{"normal":"hit","arc":"","hammer":"","bounce_bomb":"","stick_bomb":"","bomb":"","barrel":"","fuse":"","overkill":"","spark":"","spark_noshield":"","aftershock":"","up_chain":"","up_meteor":"","up_blast":"","up_nova":"","up_burn":"burn","up_thorns":"","thorns":""}},
   "team_damage":{"by":"basic","map":{"physical":"mob_hit_phys","magic":"mob_hit_magic"},"else":"hurt"},"hero_down":"hero_down","hero_revive":"revive","sunder":"shield_break","rivet_break":"shield_break","wave_start":"wave_start",
-  "skill":{"by":"hero","map":{"bruno":"whoosh","penny":"bomb_toss"},"else":""},
+  "skill":{"by":"skill","map":{"whirlwind":"whoosh","charge":"whoosh","war_cry":"thunder","shield_wall":"shield_up","fireball":"fire_pop","frost_nova":"nova","arcane_missiles":"zap","meteor":"meteor_fall","thorns":"bomb_toss","heal":"","blessing":"","healing_ring":""},"else":""},
   "chain":{"by":"tag","map":{"arc":"zap","hammer":"thunder"},"else":"zap"},
   "blast":{"by":"kind","map":{"bounce_bomb":"fire_blast","barrel":"fire_blast","bomb":"fire_pop","fuse":"fire_pop","overkill":"fire_pop"},"else":"fire_pop"},
   "spark":"zap_small","aftershock":"zap_small","guard_shield":"shield_up","freeze":"freeze",

@@ -184,10 +184,16 @@ func test_pressure():
             rows.append(Play.play(id, {"style": "active", "seed": sd, "seen": 30}))
         var wins := rows.filter(func(r): return r.outcome == "victory")
         var hp := 0.0
+        var taken := 0.0
         for r in wins:
             hp += float(r.hp) / float(r.max_hp)
+        for r in rows:
+            taken += float(r.taken) / float(r.max_hp)
         hp = hp / maxf(1, wins.size())
-        print("C66_PRESSURE %s fresh 0.5s wins=%d/%d avg_win_hp=%.0f%%" % [id, wins.size(), rows.size(), hp * 100])
+        taken = taken / rows.size()
+        print("C66_PRESSURE %s fresh 0.5s wins=%d/%d avg_win_hp=%.0f%% taken=%.0f%%" % [id, wins.size(), rows.size(), hp * 100, taken * 100])
         # KES-C-67 rocks replace the far safe circles, so a fresh squad bleeds less on its way
         # across the field during barrages; the line follows c39_balance: a fifth of its HP or more.
-        check(wins.size() < rows.size() or hp <= 0.8, "%s: the boss presses a fresh profile (0.5 s reaction: wins %d/%d, HP %.0f%%)" % [id, wins.size(), rows.size(), hp * 100])
+        # KES-C-101: Penny heals it back, so the damage taken in total counts too (c39_rows.gd PRESSED).
+        check(wins.size() < rows.size() or hp <= 0.8 or taken >= 0.2,
+            "%s: the boss presses a fresh profile (0.5 s reaction: wins %d/%d, HP %.0f%%, taken %.0f%%)" % [id, wins.size(), rows.size(), hp * 100, taken * 100])
