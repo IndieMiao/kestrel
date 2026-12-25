@@ -102,6 +102,16 @@ extends RefCounted
 # 操控 switch, saved in settings.cfg [input] control. key_dir(): arrow keys / WASD from the
 # view move the rally point in either mode while no finger steers. Buttons and panels are
 # tested before the field, so a press on them never opens the stick.
+# KES-C-103 集合 (ui.json huddle, battle.json huddle): a round button in a lower corner of the
+# battle (huddle_model()), shown once the profile has ui.json huddle.min_slots team slots open
+# (first clear of 1-2) and in tavern trials. A press inside its circle never opens the stick:
+# it calls the huddle ("huddle") or, on cooldown or with one hero standing, does nothing
+# ("huddle_wait"). 设置 moves it to the lower left (settings.cfg [input] huddle_side). The first
+# battle that shows it starts with the one-time guide (huddle_guide_model(): the screen dimmed
+# but a spotlight on the button, 点这里队伍靠拢). The battle does not stop for it: the first press
+# anywhere ends it and still does what it does (on the button: the huddle), else it ends after
+# ui.json huddle.guide_sec of battle time; either way it is over for good (settings.cfg [guide]
+# huddle).
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const Upgrades = preload("res://src/battle/upgrades.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
@@ -120,6 +130,7 @@ const SLOT_KEYS := ["lead", "left", "right"]
 const SETTINGS_PATH := "user://settings.cfg"
 const SAVE_DIR := "user://save"
 const DEV_TAVERN_PATH := "res://src/dev/dev_tavern.gd"
+const HUDDLE_SIDES := ["right", "left"]
 
 var data: Dictionary
 var ui: Dictionary
@@ -129,6 +140,9 @@ var overlay := ""
 var confirm_action := ""          # "retry" or "quit" while overlay == "confirm"
 var lift_mode := true
 var control := "stick"            # KES-C-64: "stick" | "finger", settings.cfg [input] control
+var huddle_side := "right"        # KES-C-103: "right" | "left", settings.cfg [input] huddle_side
+var huddle_seen := false          # KES-C-103: the one-time 集合 guide has run, settings.cfg [guide] huddle
+var huddle_guide := -1            # ... battle ticks it has shown this run, -1 when it is not up
 var sfx_on := true
 var low_fx := false               # KES-C-37 low effects mode (pause panel), settings.cfg [video] low_fx
 var settings_path := SETTINGS_PATH
@@ -194,6 +208,11 @@ func _init(content: Dictionary = {}, ui_cfg: Dictionary = {}, settings := SETTIN
     control = str(_settings().get_value("input", "control", str(ui.get("control_default", RallyInput.STICK))))
     if not control in RallyInput.MODES:
         control = str(ui.get("control_default", RallyInput.STICK))
+    var hcfg: Dictionary = ui.get("huddle", {})
+    huddle_side = str(_settings().get_value("input", "huddle_side", str(hcfg.get("side", "right"))))
+    if not huddle_side in HUDDLE_SIDES:
+        huddle_side = str(hcfg.get("side", "right"))
+    huddle_seen = bool(_settings().get_value("guide", "huddle", false))
     stage_id = str(ui.stage)
     for h in data.roster:
         hero_names[h.id] = h.name
@@ -302,6 +321,7 @@ func new_run(id := "", t: Dictionary = {}):
     _guide_prev = sim.center
     _guide_tick = sim.tick_count
     runs += 1
+    huddle_guide = 0 if huddle_guide_due() else -1
 
 # ---- time ----
 
@@ -328,6 +348,10 @@ func step() -> Array:
 
 func _after_step() -> Array:
     _track_guide()
+    if huddle_guide >= 0:
+        huddle_guide += 1
+        if huddle_guide >= sim.ticks(float(huddle_cfg().get("guide_sec", 5.0))):
+            end_huddle_guide()
     var ev: Array = sim.drain_events()
     for e in ev:
         if e.type == "team_damage":
@@ -568,12 +592,16 @@ func press(p: Vector2, id: int) -> String:
                 confirm_action = "quit"
                 return "confirm_quit"
             return "blocked"
+    if huddle_guide >= 0:
+        end_huddle_guide()       # KES-C-103: any press ends the guide and goes on as usual
     if layout("pause").has_point(p):
         pause()
         return "pause"
     if layout("next_wave").has_point(p) and sim.can_call_next_wave():
         sim.call_next_wave()
         return "next_wave"
+    if huddle_shown() and huddle_hit(p):
+        return "huddle" if input.huddle() else "huddle_wait"
     if input.down(id, p):
         return "rally"
     return "none"
@@ -610,6 +638,8 @@ func back() -> String:
             return "intro_skip"
     match overlay:
         "":
+            if huddle_guide >= 0:
+                end_huddle_guide()     # KES-C-103: device back also counts as having seen the guide
             pause()
             return "pause"
         "result":
@@ -671,6 +701,88 @@ func set_control(mode: String):
 
 func toggle_control():
     set_control(RallyInput.FINGER if control == RallyInput.STICK else RallyInput.STICK)
+
+# ---- KES-C-103 集合 button ----
+
+func huddle_cfg() -> Dictionary:
+    return ui.get("huddle", {})
+
+# The button is on screen in this battle: the sim has 集合 and the profile has opened enough
+# team slots (a tavern trial always shows it).
+func huddle_shown() -> bool:
+    var c := huddle_cfg()
+    if c.is_empty() or sim == null or not sim.huddle_on():
+        return false
+    return trial or roster.open_slots >= int(c.get("min_slots", 2))
+
+# Centre and radius of the button on the current side.
+func huddle_center() -> Vector2:
+    var c := huddle_cfg()
+    var r := float(c.d) * 0.5
+    var scr: Array = c.get("screen", [720, 1280])
+    var x := float(c.margin_x) + r if huddle_side == "left" else float(scr[0]) - float(c.margin_x) - r
+    return Vector2(x, float(scr[1]) - float(c.margin_bottom) - r)
+
+func huddle_radius() -> float:
+    return float(huddle_cfg().d) * 0.5
+
+func huddle_rect() -> Rect2:
+    var r := huddle_radius()
+    return Rect2(huddle_center() - Vector2(r, r), Vector2(r, r) * 2.0)
+
+func huddle_hit(p: Vector2) -> bool:
+    return p.distance_to(huddle_center()) <= huddle_radius()
+
+# What the view draws, {} while hidden: state "ready" (wood), "active" (gathering or holding:
+# white ring), "cooldown" (grey, left whole seconds, sweep = share of the cooldown gone) or
+# "alone" (grey: fewer than min_alive standing, or the run is over).
+func huddle_model() -> Dictionary:
+    if not huddle_shown() or overlay != "":
+        return {}
+    var block: String = sim.huddle_block()
+    var state := "ready"
+    if sim.huddling():
+        state = "active"
+    elif block in ["alone", "over", "off"]:
+        state = "alone"
+    elif block == "cooldown":
+        state = "cooldown"
+    var left: int = sim.huddle_cd_left()
+    return {"center": huddle_center(), "radius": huddle_radius(), "state": state, "side": huddle_side,
+        "left": ceili(float(left) / sim.hz), "sweep": 1.0 - float(left) / maxf(1.0, sim.huddle_cd_ticks()),
+        "text": text("huddle")}
+
+# The one-time guide: the button is shown, the guide is on in ui.json and has not run, not in a
+# trial, and not with every feature forced open (Unlocks.all_open, the test seam that queues no intro).
+func huddle_guide_due() -> bool:
+    return bool(huddle_cfg().get("guide", false)) and not huddle_seen and not trial and not Unlocks.all_open \
+        and huddle_shown()
+
+func end_huddle_guide():
+    huddle_guide = -1
+    if huddle_seen:
+        return
+    huddle_seen = true
+    var c := _settings()
+    c.set_value("guide", "huddle", true)
+    c.save(settings_path)
+
+# The guide's spotlight, {} unless it shows (not under a panel; the battle runs on under it).
+func huddle_guide_model() -> Dictionary:
+    if huddle_guide < 0 or overlay != "" or sim.outcome != "":
+        return {}
+    return {"center": huddle_center(), "radius": huddle_radius(), "text": text("huddle_guide")}
+
+func set_huddle_side(side: String):
+    if not side in HUDDLE_SIDES:
+        return
+    huddle_side = side
+    var c := _settings()
+    c.set_value("input", "huddle_side", side)
+    c.save(settings_path)
+
+func toggle_huddle_side():
+    set_huddle_side("left" if huddle_side == "right" else "right")
 
 # Missing or unreadable settings file -> defaults; a failed save keeps the in-memory value.
 func _settings() -> ConfigFile:
@@ -1030,6 +1142,9 @@ func _press_settings(p: Vector2) -> String:
     if rect(b.fx).has_point(p):
         set_low_fx(not low_fx)
         return "fx"
+    if b.has("huddle") and rect(b.huddle).has_point(p):
+        toggle_huddle_side()
+        return "huddle_side"
     if dev_tavern_available() and rect(b.dev).has_point(p):
         open_dev_tavern()
         return "dev_tavern"
@@ -1519,6 +1634,7 @@ func hud() -> Dictionary:
         "next_wave": overlay == "" and sim.can_call_next_wave(),
         "avatars": avatars(), "overlay": overlay,
         "guide": guide_model(),
+        "huddle": huddle_model(), "huddle_guide": huddle_guide_model(),
         "level_on": Upgrades.enabled(sim), "level": int(sim.up.get("level", 1)),
         "xp": int(sim.up.get("xp", 0)), "xp_need": Upgrades.need(sim) if Upgrades.enabled(sim) else 0,
     }

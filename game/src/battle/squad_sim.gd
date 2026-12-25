@@ -193,6 +193,9 @@ func _think_and_move(h: Dictionary):
         emit("return_end", {"hero": h.stats.id})
     var slot := slot_of(h)
     var speed: float = h.stats.speed
+    if huddling():
+        _huddle_move(h, slot, speed)
+        return
     if h.returning:
         h.intent = "RETURN"
         h.p = _clamp_hero(h.p.move_toward(slot, speed * cfg.return_multiplier * dt))
@@ -213,6 +216,29 @@ func _think_and_move(h: Dictionary):
             var next: Vector2 = h.p.move_toward(slot, speed * dt)
             if next.distance_to(target.p) <= rng:
                 h.p = _clamp_hero(next)
+
+# KES-C-103 集合 hooks: BattleSim turns huddling() on for a few seconds; while it is on,
+# slot_of() gives each hero its place in a tight triangle at the rally point. The lab never
+# huddles.
+func huddling() -> bool:
+    return false
+
+func huddle_speed_mult() -> float:
+    return 1.0
+
+# Huddle move: every hero runs to its huddle place at huddle_speed_mult() times its speed and
+# keeps the rally point's pace once there. It keeps its lock and attacks whatever is in reach
+# from where it stands (BattleSim's normal attacks), but never chases. A returning hero keeps
+# returning (no new target) until it is back inside return_at.
+func _huddle_move(h: Dictionary, slot: Vector2, speed: float):
+    var target = null if h.returning else _update_target(h)
+    h.p = _clamp_hero(h.p.move_toward(slot, speed * huddle_speed_mult() * dt))
+    if h.returning:
+        h.intent = "RETURN"
+    elif target != null and h.p.distance_to(target.p) <= float(h.stats.range):
+        h.intent = "ATTACK"
+    else:
+        h.intent = "IDLE" if h.p.distance_to(slot) <= cfg.slot_settle else "FOLLOW"
 
 # Keeps a lock inside R, or inside R+lock_extra for at most lock_grace_sec; else reselects
 # the nearest mob (by hero distance, ties by id) whose distance to the center is <= R.
@@ -257,7 +283,7 @@ func _drop_target(h: Dictionary, reason: String):
 # A downed hero (BattleSim, KES-C-59) lies where it fell: it neither pushes nor is pushed.
 
 func apply_separation():
-    var sep: float = cfg.separation_radius
+    var sep: float = separation_radius()
     var push: Array = []
     for i in range(heroes.size()):
         push.append(Vector2.ZERO)
@@ -281,6 +307,10 @@ func apply_separation():
         var v: Vector2 = push[i]
         if v != Vector2.ZERO:
             heroes[i].p = _clamp_hero(heroes[i].p + v.limit_length(cfg.separation_max_step))
+
+# Hero spacing the separation keeps (BattleSim's huddle squeezes it).
+func separation_radius() -> float:
+    return float(cfg.separation_radius)
 
 func _clamp_edge(p: Vector2) -> Vector2:
     var e := Vector2.ONE * float(cfg.edge_margin)

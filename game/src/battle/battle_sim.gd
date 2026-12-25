@@ -127,6 +127,14 @@ extends "res://src/battle/squad_sim.gd"
 # it lands on (resist and damage taken, rounded, at least 1); the heroes' own talents (taken
 # multipliers, ward, last stand) and shields stay as they were and apply after that.
 #
+# KES-C-103 集合 (battle.json huddle, KES-C-94 design 9.5): huddle() sends every living hero at
+# speed_mult x its speed to its place in a small triangle (spacing) at the rally point. Once all
+# stand there (or after gather_max_sec) they hold for hold_sec, then go back to their slots. The
+# rally point keeps moving with the stick meanwhile and the heroes keep its pace; they attack
+# what is in reach but never chase. The cooldown (cooldown_sec) runs from the press; with fewer
+# than min_alive heroes standing it cannot be used. It never raises a downed hero (revive is
+# unchanged). Events: huddle_start, huddle_hold, huddle_end.
+#
 # Step order (docs/02 "伤害和反馈"): input -> spawn -> rally, enemy and hero movement
 # -> barrel proximity -> timed attacks resolve in one batch -> assists dispatched once
 # -> cleanup deaths and loot -> outcome. Last kill and team death on the same tick is a
@@ -208,6 +216,13 @@ var basic_on := false        # KES-C-90 enemy normal attacks in this battle
 var basic_rules := {}        # ... battle.json field_rules.basic
 var bolts: Array = []        # ... magic bolts in flight: {attack_id, basic, mob, hero, from, start_tick, end_tick, damage}
 var up := {}                 # KES-C-32 run upgrades state (Upgrades.reset)
+var huddle_cfg := {}         # KES-C-103 battle.json huddle (empty or on false: no 集合)
+var huddle_state := ""       # "" | "gather" | "hold"
+var huddle_start := -1       # tick of the last press
+var huddle_hold_end := -1    # tick the hold ends (while holding)
+var huddle_cd_end := 0       # tick the cooldown ends
+var huddle_count := 0        # presses that took effect this run
+var huddle_offsets: Array = []   # Vector2 huddle place per slot index (lead, left, right)
 var _abs := {}               # KES-C-97 resolved ability rows of this battle ("id@level")
 var _cfg_base := {}          # follow config before upgrades changed radius or speed
 
@@ -349,6 +364,7 @@ func reset():
     thorn_hits = []
     _next_id = 0
     _next_root = 0
+    _huddle_reset()
     Upgrades.reset(self, up_on)
 
 # KES-C-101: max HP of each of the heroes ids at its level, stars and tree (grow.heroes {id:
@@ -544,6 +560,103 @@ func _fall(h: Dictionary, m: Dictionary, tell: Dictionary):
     emit("hero_down", e)
     HeroSkills.on_fall(self, h)      # KES-C-101 复苏
 
+# ---- KES-C-103 集合 ----
+
+func _huddle_reset():
+    huddle_cfg = bcfg.get("huddle", {})
+    huddle_state = ""
+    huddle_start = -1
+    huddle_hold_end = -1
+    huddle_cd_end = 0
+    huddle_count = 0
+    huddle_offsets = huddle_places(cfg.slots, float(huddle_cfg.get("spacing", 24.0)))
+
+# Each slot's offset scaled down so the closest two places are spacing apart: the formation's
+# own triangle, small (follow.json slots: lead 12 above, aids 14 to the sides and 7 below).
+static func huddle_places(slots: Array, spacing: float) -> Array:
+    var offs: Array = slots.map(func(sl): return Vector2(float(sl.offset[0]), float(sl.offset[1])))
+    var near := INF
+    for i in range(offs.size()):
+        for j in range(i + 1, offs.size()):
+            near = minf(near, offs[i].distance_to(offs[j]))
+    var k := spacing / near if near > 0.001 and near < INF else 0.0
+    return offs.map(func(o): return o * k)
+
+func huddle_on() -> bool:
+    return bool(huddle_cfg.get("on", false))
+
+func huddling() -> bool:
+    return huddle_state != ""
+
+func huddle_speed_mult() -> float:
+    return float(huddle_cfg.get("speed_mult", 1.0))
+
+# While huddling: the hero's place in the small triangle at the rally point.
+func slot_of(h: Dictionary) -> Vector2:
+    if huddle_state != "" and int(h.slot) < huddle_offsets.size():
+        return center + huddle_offsets[int(h.slot)]
+    return super.slot_of(h)
+
+func separation_radius() -> float:
+    var sep := super.separation_radius()
+    if huddle_state != "":
+        return minf(sep, float(huddle_cfg.get("separation", sep)))
+    return sep
+
+func huddle_cd_ticks() -> int:
+    return ticks(float(huddle_cfg.get("cooldown_sec", 8.0)))
+
+# Ticks of cooldown left (0: ready as far as the cooldown goes).
+func huddle_cd_left() -> int:
+    return maxi(0, huddle_cd_end - tick_count)
+
+# Why a press would do nothing now, "" when it would work: "off" (no 集合 in this battle),
+# "over" (the run has ended), "active", "cooldown", "alone" (fewer than min_alive standing).
+func huddle_block() -> String:
+    if not huddle_on():
+        return "off"
+    if outcome != "":
+        return "over"
+    if living().size() < int(huddle_cfg.get("min_alive", 2)):
+        return "alone"
+    if huddle_state != "":
+        return "active"
+    if huddle_cd_left() > 0:
+        return "cooldown"
+    return ""
+
+# The 集合 press: true when it took effect (the gather starts on the next step).
+func huddle() -> bool:
+    if huddle_block() != "" or paused:
+        return false
+    huddle_state = "gather"
+    huddle_start = tick_count
+    huddle_hold_end = -1
+    huddle_cd_end = tick_count + huddle_cd_ticks()
+    huddle_count += 1
+    emit("huddle_start", {"pos": center, "cd_end": huddle_cd_end})
+    return true
+
+# Every living hero on its (edge-clamped) huddle place.
+func huddle_arrived() -> bool:
+    var tol := float(huddle_cfg.get("arrive_px", cfg.slot_settle))
+    for h in heroes:
+        if not h.down and h.p.distance_to(_clamp_hero(slot_of(h))) > tol + 0.001:
+            return false
+    return true
+
+func _huddle_tick():
+    if huddle_state == "gather":
+        var late := tick_count - huddle_start >= ticks(float(huddle_cfg.get("gather_max_sec", 1.5)))
+        if huddle_arrived() or late:
+            huddle_state = "hold"
+            huddle_hold_end = tick_count + ticks(float(huddle_cfg.get("hold_sec", 1.0)))
+            emit("huddle_hold", {"pos": center, "late": late, "end_tick": huddle_hold_end})
+    elif huddle_state == "hold" and tick_count >= huddle_hold_end:
+        huddle_state = ""
+        huddle_hold_end = -1
+        emit("huddle_end", {"pos": center})
+
 # ---- commands ----
 
 func pause():
@@ -629,6 +742,7 @@ func step():
             h.stats.speed = float(h.base_speed) * (1.0 + Upgrades.speed_add(self) + Combat.stat(data, h.combat, "move_pct"))
             _think_and_move(h)
     apply_separation()
+    _huddle_tick()
     _revive_tick()
     _barrel_proximity()
     _attacks()

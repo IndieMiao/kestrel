@@ -538,7 +538,7 @@ func test_home_layout():
         check(screen.encloses(taps[i]) and taps[i].size.x >= 96 and taps[i].size.y >= 96, "home target %s inside, 48 dp" % taps[i])
         for j in range(i + 1, taps.size()):
             check(not taps[i].intersects(taps[j]), "home targets apart: %s %s" % [taps[i], taps[j]])
-    var panel := BattleFlow.rect(L.panel)
+    var panel := BattleFlow.rect(L.settings_panel)    # KES-C-103: 设置 has its own taller panel (集合按钮 side)
     var sb: Array = L.settings_buttons.values().map(func(a): return BattleFlow.rect(a))
     for i in range(sb.size()):
         check(panel.encloses(sb[i]) and sb[i].size.y >= 96, "settings button inside the panel, 96 px tall")
