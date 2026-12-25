@@ -18,12 +18,11 @@
    {"at":"hero","target":"bag:twin","text":"点徽记，看看它"},
    {"at":"hero","target":"act","text":"穿上它"}]},
   "team":{"result":"回据点编队","steps":[
-   {"at":"home","target":"home_team","text":"新功能：编队"},
-   {"at":"prepare","target":"card:free","text":"点英雄，放进新的位置"}]},
-  "talent":{"result":"回据点点天赋","steps":[
-   {"at":"home","target":"tab:talent","text":"新功能：天赋"},
+   {"at":"home","target":"home_team","text":"新功能：编队"}]},
+  "talent":{"result":"回据点学技能","steps":[
+   {"at":"home","target":"tab:talent","text":"新功能：技能天赋"},
    {"at":"tree","target":"node:open","text":"点这一格"},
-   {"at":"tree","target":"tree_act","text":"点亮它"}]},
+   {"at":"tree","target":"tree_act","text":"投一点"}]},
   "codex":{"dot":"codex"},
   "tavern":{"result":"回据点去酒馆","steps":[
    {"at":"home","target":"tab:tavern","text":"新功能：酒馆"},

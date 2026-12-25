@@ -9,6 +9,8 @@ extends RefCounted
 #   casual  普通走位 (KES-C-45): every 0.6-1.2 s (seeded) drag to the enemy nearest the rally
 #           point, never dodging; a slow, plain hand that has learned "go to the enemies".
 # Level-up offers are taken with tests/lib/levelup.gd and a build's preference list.
+# KES-C-101: without opts.heroes each fielded hero has the level and skills a player has there
+# (tests/lib/hero_path.gd), opts.level puts them all at that level.
 # KES-C-47: without opts.team a run fields the team a player has on reaching the stage
 # (stage_team): the slots the stages before it open (team.json slot_unlock), filled from
 # follow.json's team in order. 1-1 and 1-2 are played by Bruno alone.
@@ -17,6 +19,7 @@ const Content = preload("res://src/battle/battle_content.gd")
 const TeamRules = preload("res://src/meta/team_rules.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
+const HeroPath = preload("res://tests/lib/hero_path.gd")
 const MAX_TICKS := 9000
 # KES-C-66: the game has no time limit any more. For the balance judgements a scripted run
 # still gets a window: the time limit each stage had before KES-C-66. A run not done inside
@@ -36,6 +39,19 @@ static func play(stage: String, o: Dictionary) -> Dictionary:
     opts["seed"] = int(o.get("seed", 1))
     if not opts.has("team"):
         opts["team"] = stage_team(stage)
+    if not opts.has("heroes"):
+        # KES-C-101: the heroes a player has on first reaching the stage (tests/lib/hero_path.gd:
+        # each one's level from first clears, the plain point path); with opts.level every fielded
+        # hero at that level instead (the old "grown profile" reference runs).
+        var d: Dictionary = o.get("content", {}) if not o.get("content", {}).is_empty() else HeroPath.data()
+        if opts.has("level"):
+            var hs := {}
+            for id in TeamRules.slots(opts.team):
+                if id != null:
+                    hs[id] = HeroPath.loadout(d, str(id), int(opts.level))
+            opts["heroes"] = hs
+        else:
+            opts["heroes"] = HeroPath.stage_heroes(stage, d)
     var s = BattleSim.new(o.get("content", {}), stage, opts)
     if o.has("setup"):
         o.setup.call(s)    # test hook on the fresh sim (e.g. KES-C-66 haste off for a comparison)

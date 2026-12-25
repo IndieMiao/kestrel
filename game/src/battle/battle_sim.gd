@@ -4,42 +4,25 @@ extends "res://src/battle/squad_sim.gd"
 # Adds stage waves, enemy AI with telegraphs, shared team HP, guard shields and armor
 # break, powder barrels, the wave 2 choice, outcome and rewards (KES-C-66: no time limit;
 # a run ends on the goal, the whole team down or a quit).
-# K04: any formation of the four prototype heroes (options.team); the lead fires its lead
-# skill (boomerang, bouncing bomb, arc / hammer chains) and each aid its assist (guard
-# shield, stick bomb, sunder spark, aftershock), dispatched by skill ID and kind only.
-# Faction pairs apply their bonus once (wing break time, storm jump distance).
+# K04: any formation of the four prototype heroes (options.team). KES-C-101 (design KES-C-94
+# v2.1): the lead skills and assists are gone; every hero is one of three classes and casts its
+# own three skill slots by priority under mana plan A (src/battle/hero_skills.gd: options.heroes
+# {id: level, stars, tree points, slots}), its normal attack is its class row (attack or spell
+# power, crits, projectiles for the casters) and its class stats (armor, level, rarity, tree
+# passives) also take the enemy hits. Faction pairs apply their bonus once (wing break time).
 # K05a archers (aim line, charged volley, back attacks); K05b the 1-3 ogre boss (rivet
 # trial weak point, stun, aftershock) and stage stars (clear, HP, time).
-# K06b: the loadout (equipped gear, talent ranks, team level) is turned into a modifier
-# snapshot once, when the battle is created (Progression.battle_mods), and every gear and
-# talent effect reads it: damage, cooldowns, HP, speeds, rally radius, break time, wave
-# gold and healing, the three badges. Loot rolls on its own random stream (seeded per run
-# and per drop key), so it never changes the fight: each wave clear may drop one normal
-# template, a victory adds win_random_gear more; result().drops lists them in order.
-# KES-C-34 talent tree: the same snapshot carries the opening shield, the damage taken
-# factor and the three capstones: kill_blast (a fallen enemy blasts where it stood, and
-# enemies that blast fells blast in turn), thorns (each hit the team takes sends ratio x
-# that damage back to the enemy that dealt it) and moving (normal attack interval x
-# interval_mult while the rally point travels, x still_mult while it stands).
-# KES-C-77 talent tree plan A: the snapshot also carries the new rules, each read where it
-# applies: front_break (lead skill hits break a guard's raised front), relay (each enemy a lead
-# skill cast hits winds both assists' cooldowns on, capped per cast), execute (a normal attack
-# leaving a non-boss enemy under a share of its HP fells it; more damage to bosses), revive
-# (medic: faster, stronger, more revives) and revive_radius (rescue), ward (the lead under a
-# share of its HP passes part of each hit to the living aids), last_stand (the last hero
-# standing of a squad of two or more takes less, hits harder and regenerates), powder (barrels
-# bigger and stronger, a hero's step sets them off at once), offer_add (more level-up cards),
-# ambush (the rally point held still charges the next lead skill cast: more damage, breaks
-# armor; the circle turns gold), bash (a hero with shield hits harder with normal attacks)
-# and chase (after a kill the rally point runs faster and normal attacks come sooner).
-# KES-C-60 each hero's own gear: mods holds the talents (every hero) and mods.heroes one
-# entry per fielded hero with what that hero wears (Progression.hero_mods), read through
-# hmod(): normal and skill damage by the hit's source, attack interval, own skill cooldown
-# (lead skill as the lead, assist as an aid), max HP, speed, the milestone heal and the
-# badges (twin, fuse, coil, range) all stay with the wearer. The rally point has one speed
-# and one radius, so only the lead's boots move them.
-# All numbers come from game/data (battle.json, skills.json, progression.json, follow.json,
-# team.json, roster.json factions).
+# K06b: what each hero wears is turned into a modifier snapshot once, when the battle is created
+# (Progression.battle_mods; KES-C-60: mods.heroes, one entry per fielded hero, read through
+# hmod()): normal and skill damage, attack interval, skill cooldowns, max HP, speed, the
+# milestone heal, skill range; only the first slot's boots and badges move the rally point. Loot
+# rolls on its own random stream (seeded per run and per drop key), so it never changes the
+# fight: each wave clear may drop one normal template, a victory adds win_random_gear more;
+# result().drops lists them in order. KES-C-101: the team level and the KES-C-34 / KES-C-77
+# talent trees (and their capstones and mechanics) are gone; each hero's skill tree is in its
+# own stats, skill rows and rules.
+# All numbers come from game/data (battle.json, classes.json, abilities.json, buffs.json,
+# talent_trees.json, progression.json, follow.json, team.json, roster.json factions).
 #
 # KES-C-30 field mode (stage "field" + "goal"): enemies never move. They hold their
 # spawn spot, telegraph only when a hero is in reach (melee hits who stands next to them,
@@ -49,7 +32,7 @@ extends "res://src/battle/squad_sim.gd"
 # circle (clear_radius), so standing still runs dry and the squad has to go hunting. The
 # stage's goal wins it: goal.kills kills, or the goal.boss unit killed. "waves" become kill
 # milestones (field.milestones): each one reached pays wave gold, rolls wave loot, heals
-# with the rescue talent and the second one offers the wave choice. Without "field" the
+# with a purple+ plate and the second one offers the wave choice. Without "field" the
 # K03 timed waves below still run (mechanics tests build their own enemies that way).
 #
 # KES-C-31 boss kit (field.boss.kit -> battle.json boss_kits): the field boss casts a
@@ -88,13 +71,13 @@ extends "res://src/battle/squad_sim.gd"
 #
 # KES-C-39 per-stage tuning: field.scale {hp, hit} multiplies the HP and the hits of the
 # stage's field enemies (boss summons included, the boss itself not: its HP is field.boss.hp
-# and its skills come from its kit); stage "pay" {kill, wave, win, xp} overrides the
-# progression.json kill_gold, wave_gold, win_gold and stage_xp for that stage; field.boss.hit
-# multiplies the boss's skill and trial hits.
+# and its skills come from its kit); stage "pay" {kill, wave, win} overrides the
+# progression.json kill_gold, wave_gold and win_gold for that stage (KES-C-101: XP is
+# progression.json hero_levels); field.boss.hit multiplies the boss's skill and trial hits.
 #
-# KES-C-45 field pace (_setup_pace, battle.json field_rules.pace): on field stages the
-# heroes' attack interval and skill cooldowns, the enemies' rest and their warning times are
-# stretched; team level takes part of the hero stretch back, as do gear, talents and upgrades.
+# KES-C-45 field pace (_setup_pace, battle.json field_rules.pace): on field stages the enemies'
+# rest and their warning times are stretched (KES-C-101: no longer the heroes', whose intervals
+# and cooldowns are the class rows' own).
 #
 # KES-C-47 slot unlocks: a team may field one, two or three heroes.
 #

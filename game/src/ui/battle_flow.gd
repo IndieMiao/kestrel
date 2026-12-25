@@ -382,7 +382,7 @@ func _settle() -> Dictionary:
     receipt = s.receipt
     if not s.duplicate:
         profile = s.body
-        roster.open_slots = int(profile.team_slots)
+        _roster_from_profile()             # KES-C-101: a gift (佩妮, 尼克) joins the roster first
         roster.set_team(profile.team)      # KES-C-47: a hero may have joined the new slot
         if new_slot() >= 0:
             team_hint = new_slot()
