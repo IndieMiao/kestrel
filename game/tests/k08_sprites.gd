@@ -315,10 +315,19 @@ func test_battle_contact():
             rows[h.stats.id + d.dir] = true
             anims[h.stats.id + d.anim] = true
         for e in ev:
+            # KES-C-101: a warrior's swing lands on the contact frame; a mage's or priest's normal
+            # attack is a bolt released on it (hero_bolt), landing later.
+            var src := ""
             if e.type == "damage" and e.tag == "normal" and sp.has(str(e.source_id)):
-                var h = sp._hero(sim, str(e.source_id))
+                var hs = sp._hero(sim, str(e.source_id))
+                if str(hs.basic.get("delivery", "melee")) != "projectile":
+                    src = str(e.source_id)
+            elif e.type == "hero_bolt" and e.tag == "normal" and sp.has(str(e.hero)):
+                src = str(e.hero)
+            if src != "":
+                var h = sp._hero(sim, src)
                 var d: Dictionary = sp.draw_info(sim, h, Ground.to_screen(sim.cfg, h.p))
-                hits[e.source_id] = int(hits.get(e.source_id, 0)) + 1
+                hits[src] = int(hits.get(src, 0)) + 1
                 if d.anim != "attack" or d.frame != 3:
                     bad += 1
     check(sim.outcome == "victory", "scripted 1-1 still wins with sprites watching")
@@ -327,7 +336,7 @@ func test_battle_contact():
         for a in ["idle", "run", "attack"]:
             check(anims.has(id + a), "%s played %s" % [id, a])
         check(DIRS.filter(func(d): return rows.has(id + d)).size() >= 5, id + " faced at least five rows")
-    check(bad == 0, "every normal hit drawn on the contact frame (%d off)" % bad)
+    check(bad == 0, "every normal hit or bolt release drawn on the contact frame (%d off)" % bad)
     print("K08_CONTACT hits=", hits, " off=", bad, " ticks=", sim.tick_count)
 
 # The sprites only read the sim: the same scripted run with and without them ends identically.
