@@ -9,9 +9,8 @@ extends SceneTree
 #    (k06c_writer.gd) leaves only whole states: never the copies gone without the new one.
 #  - AC3: drops repeat templates and every copy is booked (no automatic dismantling); real
 #    1-1 runs through BattleFlow, the stock always equals the receipts.
-#  - AC4: schema 3 (K06b) and schema 4 (KES-C-34 talent tree) files, one copy per template,
-#    migrate to 5 and on (KES-C-60: the old slots end up on the lead): gear, scrap, tickets,
-#    tavern and talents kept; the game opens them and plays on.
+#  - AC4 (schema 3 / 4 migration) is gone: KES-C-101 keeps older saves aside and starts anew
+#    (k06a_save.gd).
 # KES-C-60: copies a hero wears cannot be dismantled; a merge may use one worn copy and its
 # wearer gets the merged one. Fees are merge_scrap (3 / 6 / 12 / 24).
 # Battles use the old timed-wave stages (tests/lib/wave_content.gd, as k06b does) so the
@@ -25,6 +24,7 @@ const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const WaveContent = preload("res://tests/lib/wave_content.gd")
 const EnemyRows = preload("res://tests/lib/enemy_rows.gd")
+const NoSkills = preload("res://tests/lib/no_skills.gd")
 const Profile = preload("res://src/meta/profile.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
@@ -59,7 +59,6 @@ func run():
     test_refusals_on_disk()
     test_merge_faults()
     test_repeat_drops()
-    test_migration_v3()
     await test_view()
     test_kill()
     wipe(ROOT)
@@ -113,6 +112,7 @@ func first_normal(opts: Dictionary) -> int:
         "alive": 0, "cleared": false, "has_guard": false})
     s.barrels = []
     s.choice = "test"
+    NoSkills.legacy(s)      # KES-C-101: the follow.json normal attack, skills off
     var m: Dictionary = s._make_enemy("goblin", s.center + Vector2(0, -150), s.waves.size() - 1)
     m.hp = 99999.0
     m.cd = 1000000
@@ -258,9 +258,9 @@ func test_quality_in_battle():
     for q in range(5):
         var s = BattleSim.new(data, "pine_01", {"gear": ["plate"], "gear_q": {"plate": q}})
         hp.append(int(s.max_hp))
-        check(int(s.max_hp) == 195 + roundi(160 * (1.0 + 0.3 * float(data.progression.quality_mult[q]))), "重甲·%s: %d HP" % [Progression.quality_name(data, q), s.max_hp])
+        check(int(s.max_hp) == 205 + roundi(160 * (1.0 + 0.3 * float(data.progression.quality_mult[q]))), "重甲·%s: %d HP" % [Progression.quality_name(data, q), s.max_hp])
         check((float(s.hmod("bruno", "wave_heal_pct", 0.0)) > 0.0) == (q >= 3), "重甲·%s: extra wave heal %s" % [Progression.quality_name(data, q), s.hmod("bruno", "wave_heal_pct", 0.0)])
-    check(hp == [403, 422, 441, 465, 499], "重甲 white..gold HP %s (Bruno 208..304 + Penny 100 + Nick 95)" % [hp])
+    check(hp == [413, 432, 451, 475, 509], "重甲 white..gold HP %s (Bruno 208..304 + Penny 105 + Nick 100, KES-C-101 SSR +5%%)" % [hp])
     # 锋刃: Bruno's normal attack grows with quality; purple also attacks faster.
     var hits: Array = []
     for q in range(5):
@@ -271,7 +271,7 @@ func test_quality_in_battle():
     # 发条: cooldown multiplier closer to 0 with quality; purple adds skill damage.
     var cds: Array = []
     for q in range(5):
-        var m := Progression.battle_mods(["spring"], {}, {"lead": "bruno", "aids": [null, null]}, data, {"spring": q})
+        var m := Progression.battle_mods(["spring"], {"lead": "bruno", "aids": [null, null]}, data, {"spring": q})
         cds.append(snappedf(float(m.heroes.bruno.cd_mult), 0.001))
         check(is_equal_approx(float(m.heroes.bruno.skill_add), 0.10 if q >= 3 else 0.0), "发条·%d skill extra" % q)
     check(cds[0] == 0.85 and cds[4] < cds[3] and cds[3] < cds[2] and cds[2] < cds[1] and cds[1] < cds[0], "发条 cooldown %s" % [cds])
@@ -280,7 +280,7 @@ func test_quality_in_battle():
     var gold = BattleSim.new(data, "pine_01", {"gear": ["boots"], "gear_q": {"boots": 4}})
     check(is_equal_approx(float(gold.hmod("bruno", "speed_add", 0.0)), 0.30) and is_equal_approx(float(gold.cfg.radius), float(base.cfg.radius) + 6), "疾行靴·金: +30% speed, radius +6")
     # Badges stay as they are whatever the table says.
-    var tw := Progression.battle_mods(["twin"], {}, {"lead": "penny", "aids": [null, null]}, data, {"twin": 4})
+    var tw := Progression.battle_mods(["twin"], {"lead": "penny", "aids": [null, null]}, data, {"twin": 4})
     check(is_equal_approx(float(tw.heroes.penny.range_add), 0.15), "badges are not scaled")
     # KES-C-60: the loadout is the copy each hero wears, not the best in stock.
     var b := worn(body({"edge": [2, 0, 1, 0, 0]}), "bruno", "weapon", "edge", 0)
@@ -432,99 +432,7 @@ func test_repeat_drops():
     check(open(dir, false).body == f.profile, "the file equals the live profile")
     print("K06C_DROPS runs=%d dropped=%s" % [runs, dropped])
 
-# ---- AC4: schema 3 -> 4 -> 5 and 4 -> 5 ----
-
-func test_migration_v3():
-    var v3 := Profile.fresh(data, cfg, "p-old")
-    v3.erase("talent_refund")
-    v3.schema = 3
-    v3.rev = 12
-    v3.gear = {"owned": ["twin", "edge", "plate", "retired_gear"], "equipped": {"weapon": "edge", "armor": "plate", "badge": "twin"}}
-    v3.wallet = {"coins": 333, "scrap": 37}
-    v3.level = 3
-    v3.xp = 40
-    v3.talents = {"forge": 1}
-    v3.stages["pine_01"] = {"stars": {"clear": true, "hp": true, "time": false}, "first": true}
-    v3.ops = [{"req": "old-1", "op": "craft", "gear": "edge", "scrap": 24, "coins": 0, "xp": 0}]
-    var m := Profile.migrate(v3, data, "p-new")
-    var b: Dictionary = m.body
-    check(m.ok and m.from == 3 and b.schema == Profile.SCHEMA, "3 -> 8")
-    check(b.gear.stock == {"twin": [1, 0, 0, 0, 0], "edge": [1, 0, 0, 0, 0], "plate": [1, 0, 0, 0, 0], "retired_gear": [1, 0, 0, 0, 0]}
-        and not b.gear.has("owned"), "every owned template one white copy, an unknown one too")
-    var lead := str(b.team.lead)
-    check(b.gear.worn == {lead: {"weapon": {"id": "edge", "q": 0}, "armor": {"id": "plate", "q": 0}, "badge": {"id": "twin", "q": 0}}}
-        and b.gear.equipped_v6 == {"weapon": "edge", "armor": "plate", "badge": "twin"}, "KES-C-60: the old slots on the lead %s" % lead)
-    var per := int(data.progression.talent_tree.migrate_points_per_rank)
-    check(b.wallet == {"coins": 333, "scrap": 37} and b.level == 3 and b.xp == 40 and b.ops.size() == 1, "scrap, coins, level, receipts as they were")
-    check(b.talents.is_empty() and int(b.talent_refund) == per and b.talents_v3 == {"forge": 1}, "the old 精炼 rank comes back as a talent point (KES-C-34 step)")
-    check(Profile.check(b) == "", "migrated body passes the check")
-    var long := b.duplicate(true)
-    long.gear.stock.edge = [0, 0, 0, 0, 0, 1]
-    check(Profile.check(long) == "gear.stock.edge", "a stock row longer than five qualities is a damaged save")
-    # K07b fields (KES-C-35) ride through untouched: recruitment tickets and the tavern state.
-    var k7 := v3.duplicate(true)
-    k7.wallet.blue = 17
-    k7.tavern = {"pity": {"blue": {"miss_high": 3, "miss_ur": 41}}, "universal": {"SR": 1, "SSR": 0, "UR": 0},
-        "orders": [], "placed": []}
-    k7.ledger = [{"run": "run-old", "stage": "pine_01", "outcome": "victory", "coins": 164, "xp": 20, "first": "twin",
-        "first_key": "p-old/pine_01/first", "drops": [{"gear": "edge", "new": true, "scrap": 0}], "scrap": 0, "tickets": 17}]
-    var m7 := Profile.migrate(k7, data, "p")
-    check(m7.ok and m7.body.wallet == {"coins": 333, "scrap": 37, "blue": 17} and m7.body.tavern == k7.tavern
-        and m7.body.ledger == k7.ledger and Profile.check(m7.body) == "", "3 -> 5 keeps the tickets, the tavern state and old receipts")
-    # A KES-C-34 schema 4 body (talent tree lit, refund points) -> 5: talents untouched; KES-C-77
-    # (schema 8) then moves the old tree aside, so it ends dark with the refund points kept.
-    var v4 := v3.duplicate(true)
-    v4.schema = 4
-    v4.talents = {"strike": 1, "cast": 1}
-    v4.talent_refund = 2
-    v4.wallet.blue = 9
-    v4.tavern = k7.tavern.duplicate(true)
-    var m4 := Profile.migrate(v4, data, "p")
-    var b4: Dictionary = m4.body
-    check(m4.ok and m4.from == 4 and b4.schema == Profile.SCHEMA and b4.talents_v7 == v4.talents and b4.talents.is_empty() and int(b4.talent_refund) == 2
-        and b4.wallet == {"coins": 333, "scrap": 37, "blue": 9} and b4.tavern == v4.tavern, "4 -> 8: refund points, tickets, tavern untouched")
-    check(b4.gear.stock == b.gear.stock and b4.gear.worn == b.gear.worn and Profile.check(b4) == "", "4 -> 8: the same white copies and slots")
-    var bad := v3.duplicate(true)
-    bad.gear.equipped.weapon = "spring"
-    check(not Profile.migrate(bad, data, "p").body.gear.worn[lead].has("weapon"), "an equipped template not owned is taken off, not invented")
-    # On disk, through the game.
-    var dir := fresh_dir("v3")
-    var store := SaveStore.new(dir)
-    var raw := store.encode(v3)
-    var w := FileAccess.open(dir.path_join("profile.sav"), FileAccess.WRITE)
-    w.store_string(raw)
-    w.close()
-    var f = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
-    check(f.save_notice == "" and f.profile.schema == Profile.SCHEMA and f.profile.rev == 13 and f.scrap() == 37, "the game opens the old file (rev 13, 37 scrap)")
-    check(FileAccess.get_file_as_string(dir.path_join("profile.schema3")) == raw, "original schema 3 file kept once")
-    # KES-C-61: level 3 is +6% max HP on each hero (170 + 106 + 101); KES-C-60: 重甲 +30% on the lead (160 x 1.06 x 1.3 = 220).
-    check(f.sim.opts.gear == {lead: {"edge": 0, "plate": 0, "twin": 0}} and f.sim.opts.level == 3 and f.sim.max_hp == 427,
-        "first battle: the old set on the lead (%d HP)" % f.sim.max_hp)
-    f.quit()
-    f.open_home()
-    check(f.hero_slots(lead)[0].name == "锋刃·白" and f.home_model().team[1].slots[0].name == "锋刃·白", "home shows the migrated gear")
-    # A retired template still worn (content rollback): the hero page and putting on another do not crash.
-    var r: Dictionary = f.profile.duplicate(true)
-    r.gear.stock.retired_gear = [1, 0, 0, 0, 0]
-    r.gear.worn[lead].weapon = {"id": "retired_gear", "q": 0}
-    f.profile = r
-    check(f.hero_slots(lead)[0].gear == "" and f.open_hero(lead) == "hero" and f.hero_gear_tap("edge") == "equip"
-        and f.profile.gear.worn[lead].weapon == {"id": "edge", "q": 0}, "unknown worn template: shown empty, replaced")
-    f.open_workshop()
-    check(f.workshop_model().cells[0].count == 1, "workshop shows the migrated copy")
-    var g = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir)
-    check(g.profile == f.profile and g.save_notice == "", "second open: no migration, same profile")
-    # A schema 4 file on disk opens the same way and keeps the original once.
-    var dir4 := fresh_dir("v4")
-    var raw4 := SaveStore.new(dir4).encode(v4)
-    var w4 := FileAccess.open(dir4.path_join("profile.sav"), FileAccess.WRITE)
-    w4.store_string(raw4)
-    w4.close()
-    var f4 = BattleFlow.new(WaveContent.load_all(), {}, ROOT.path_join("settings.cfg"), dir4)
-    check(f4.save_notice == "" and f4.profile.schema == Profile.SCHEMA and f4.profile.talents_v7 == v4.talents and Progression.count(f4.profile, "edge", 0) == 1
-        and FileAccess.get_file_as_string(dir4.path_join("profile.schema4")) == raw4, "the game opens a schema 4 file, original kept")
-
-# ---- view ----
+# KES-C-101: the schema 3 -> 5 migration tests are gone with the wipe of older saves (k06a_save.gd).
 
 func test_view():
     var view = load("res://scenes/battle.tscn").instantiate()
