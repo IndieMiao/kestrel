@@ -26,6 +26,9 @@ static func load_all() -> Dictionary:
         "upgrades": read("upgrades"),
         "unlocks": read("unlocks"),
         "bestiary": read("bestiary"),     # KES-C-71
+        "combat": read("combat"),         # KES-C-97 stat table, schools, rules, mana plans
+        "abilities": read("abilities"),   # ... the skill table
+        "buffs": read("buffs"),           # ... the buff table
     }
 
 static func find_stage(battle: Dictionary, stage_id: String) -> Dictionary:

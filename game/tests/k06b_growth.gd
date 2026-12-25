@@ -23,6 +23,7 @@ const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old 
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
+const EnemyRows = preload("res://tests/lib/enemy_rows.gd")
 const Profile = preload("res://src/meta/profile.gd")
 const Progression = preload("res://src/meta/progression.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
@@ -102,7 +103,7 @@ func content() -> Dictionary:
     var c: Dictionary = WaveContent.load_all().duplicate(true)
     for id in c.battle.units:
         c.battle.units[id].speed = 0
-        c.battle.units[id].cd = 999
+        EnemyRows.set_cd(c, id, 999)     # KES-C-97: the units' skill rows
     return c
 
 func team(lead, left = null, right = null) -> Dictionary:

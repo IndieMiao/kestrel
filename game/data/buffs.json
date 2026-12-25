@@ -1,0 +1,21 @@
+{
+ "schema":1,
+ "note":"KES-C-97 buff 表（设计稿 KES-C-93 v3.1 第 4、5 节）。duration 秒数或 \"run\"（本局永久）；stacking refresh / refresh_higher / stack / independent / strongest；boss_rule cc（按控制减免）/ immune / none。",
+ "buffs":{
+  "chill":{"name":"冰冷","polarity":"debuff","school":"frost","effects":[{"type":"slow","move":-0.2}],"duration":2.0,"stacking":"refresh"},
+  "burn":{"name":"灼烧","polarity":"debuff","school":"fire","effects":[{"type":"dot","ratio":0.3}],"duration":3.0,"tick":1.0,"stacking":"refresh_higher"},
+  "poison":{"name":"中毒","polarity":"debuff","school":"nature","effects":[{"type":"dot","ratio":0.2}],"duration":4.0,"tick":1.0,"stacking":"stack","max_stacks":5},
+  "stun":{"name":"眩晕","polarity":"debuff","effects":[{"type":"stun"}],"duration":1.0,"stacking":"refresh"},
+  "root":{"name":"定身","polarity":"debuff","effects":[{"type":"root"}],"duration":2.0,"stacking":"refresh"},
+  "taunt":{"name":"嘲讽","polarity":"debuff","effects":[{"type":"taunt"}],"duration":3.0,"stacking":"refresh"},
+  "shield":{"name":"护盾","polarity":"buff","school":"heal","effects":[{"type":"shield"}],"duration":6.0,"stacking":"refresh","dispellable":false},
+  "weak":{"name":"虚弱","polarity":"debuff","effects":[{"type":"stat","stat":"dmg_bonus","add":-0.2}],"duration":6.0,"stacking":"refresh"},
+  "expose":{"name":"易伤","polarity":"debuff","effects":[{"type":"stat","stat":"dmg_taken","add":0.2}],"duration":6.0,"stacking":"refresh"},
+  "shield_wall":{"name":"盾墙","polarity":"buff","effects":[{"type":"stat","stat":"dmg_taken","add":-0.4}],"duration":6.0,"stacking":"refresh"},
+  "tenacity":{"name":"坚韧","polarity":"buff","effects":[{"type":"cc_immune","kinds":["stun","root"]}],"duration":6.0,"stacking":"refresh","dispellable":false,"boss_rule":"none"},
+  "boss_haste":{"name":"越战越急","polarity":"buff","effects":[{"type":"stat","stat":"cd_mult","add":-0.08,"floor":0.5,"floor_per_level":-0.05}],
+   "duration":"run","stacking":"stack","max_stacks":7,"dispellable":false,"boss_rule":"none"},
+  "ogre_trial_guard":{"name":"铆钉试炼","polarity":"buff","effects":[{"type":"stat","stat":"dmg_taken","add":-0.7}],"duration":"run","stacking":"refresh","dispellable":false,"boss_rule":"none"},
+  "ogre_down":{"name":"倒地","polarity":"debuff","effects":[{"type":"stun"},{"type":"stat","stat":"dmg_taken","add":0.5}],"duration":3.0,"stacking":"refresh","dispellable":false,"boss_rule":"none"}
+ }
+}

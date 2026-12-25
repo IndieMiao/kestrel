@@ -60,8 +60,8 @@ extends "res://src/battle/squad_sim.gd"
 # weak point that breaks into a stun. Every skill locks its area when the warning starts and
 # checks hero feet when it lands, so walking out (or into a safe circle) dodges it. Phases
 # by HP ratio (kit.phases[i].below) swap the rotation, the rest between skills and skill
-# overrides; crossing one cancels the boss's open warning (not a trial), the boss roars for
-# roar_sec and the view shows a banner. The boss's death plays kit.death_sec of death show
+# overrides; crossing one cancels the boss's open warning (not a trial), the boss roars (the
+# kit's on_phase row, its wind-up; KES-C-97) and the view shows a banner. The boss's death plays kit.death_sec of death show
 # (the other enemies scatter, nothing spawns or hurts) before the victory; time and the
 # time star count up to the killing blow.
 #
@@ -128,6 +128,22 @@ extends "res://src/battle/squad_sim.gd"
 # (levelup_pending(), pick()); the milestone wave choice is gone there. options.upgrades
 # false turns them off (mechanics tests that pin the KES-C-30 field numbers).
 #
+# KES-C-97 skill and buff system (src/battle/combat.gd; data/abilities.json, buffs.json,
+# combat.json): every enemy attack is a row of the skill table. A unit lists its warned skills
+# in priority order (slots: the first whose cast_if holds and whose range reaches the nearest
+# hero is cast when the attack cycle is ready; nothing fits: its normal attack, basic) and a
+# boss kit maps its rotation names to rows (kit.skills), its phase roar (on_phase) and its
+# passives (the 越战越急 timer stacking the boss_haste buff, whose cd_mult shortens the rest).
+# Warned skills: shape circle (on the nearest hero, or one under every hero for all_enemies),
+# line (the runner's thrust; with count, the boss's fan of lines), field (whole field,
+# blocked_by_cover: rocks shelter) and same (an aftershock on its parent's spot, ratio of its
+# hit). The rivet trial is the row with effect "trial": its buffs (ogre_trial_guard while it
+# runs, ogre_down when both rivets break) carry the damage taken factors and the stun. Hits
+# work out as Combat.outgoing() when the warning starts (base x level x the stage scale; mobs
+# and bosses have no attack or spell power and never crit) and Combat.incoming() on the hero
+# it lands on (resist and damage taken, rounded, at least 1); the heroes' own talents (taken
+# multipliers, ward, last stand) and shields stay as they were and apply after that.
+#
 # KES-C-103 集合 (battle.json huddle, KES-C-94 design 9.5): huddle() sends every living hero at
 # speed_mult x its speed to its place in a small triangle (spacing) at the rally point. Once all
 # stand there (or after gather_max_sec) they hold for hold_sec, then go back to their slots. The
@@ -140,6 +156,7 @@ extends "res://src/battle/squad_sim.gd"
 # -> barrel proximity -> timed attacks resolve in one batch -> assists dispatched once
 # -> cleanup deaths and loot -> outcome. Last kill and team death on the same tick is a
 # win; so is the tick where the clock runs out with the field already clear.
+const Combat = preload("res://src/battle/combat.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const TeamRules = preload("res://src/meta/team_rules.gd")
 const Progression = preload("res://src/meta/progression.gd")
@@ -233,6 +250,7 @@ var huddle_hold_end := -1    # tick the hold ends (while holding)
 var huddle_cd_end := 0       # tick the cooldown ends
 var huddle_count := 0        # presses that took effect this run
 var huddle_offsets: Array = []   # Vector2 huddle place per slot index (lead, left, right)
+var _abs := {}               # KES-C-97 resolved ability rows of this battle ("id@level")
 var _cfg_base := {}          # follow config before upgrades changed radius or speed
 
 # content: Content.load_all() dictionary (or empty for the default). stage_id picks the stage.
@@ -283,6 +301,7 @@ func lineup_ids() -> Array:
     return TeamRules.slots(team) if not team.is_empty() else super.lineup_ids()
 
 func reset():
+    _abs = {}
     var up_on: bool = not bcfg.is_empty() and stage.has("field") and bool(opts.get("upgrades", true)) \
         and data.has("upgrades")
     if _cfg_base.is_empty():
@@ -307,7 +326,8 @@ func reset():
         var top: int = hp_of[h.stats.id]
         # start_shield (bulwark talent): each hero's own, never expires; only damage uses it up.
         h.merge({"max_hp": top, "base_max": top, "hp": top, "shield": int(mods.get("start_shield", 0)), "timed": [],
-            "down": false, "downs": 0, "revives": 0, "revive_hold": 0, "regen_acc": 0.0, "stand_acc": 0.0}, true)
+            "down": false, "downs": 0, "revives": 0, "revive_hold": 0, "regen_acc": 0.0, "stand_acc": 0.0,
+            "combat": {"stats": Combat.stats(data, "hero"), "buffs": [], "side": "hero"}}, true)   # KES-C-97 target side of enemy hits
     waves.clear()
     field = stage.get("field", {})
     goal_cfg = stage.get("goal", {})
@@ -835,6 +855,7 @@ func _spawn_field():
             m.hp = float(b.get("hp", bcfg.units[str(b.unit)].hp))   # field boss toughness of this stage
             m.max_hp = m.hp
             m.hit_mult = float(b.get("hit", 1.0))   # KES-C-39: the boss's own scale (field.scale is for the rank and file)
+            m.combat = {"stats": Combat.stats(data, "boss", bcfg.units[str(b.unit)].get("stats", {})), "buffs": [], "side": "boss"}
             boss_id = m.id
             if not kit.is_empty():
                 m.merge({"phase": 0, "rot": 0, "roar": 0, "casts": {}, "phase_tick": -1,
@@ -892,10 +913,15 @@ func _field_one() -> bool:
 
 func _make_enemy(uid: String, p: Vector2, wave: int) -> Dictionary:
     var u: Dictionary = bcfg.units[uid]
+    var side := str(u.get("side", "mob"))
+    var slots := slots_of(u)
     var m := {"id": _next_id, "unit": uid, "p": p, "hp": float(u.hp), "max_hp": float(u.hp), "wave": wave, "cd": 0,
         "tell": null, "charge": null, "facing": Vector2.DOWN, "face_lock": 0, "broken": 0,
         "shield": bool(u.get("shield", false)), "shots": 0, "trial": null, "stun": 0, "frozen": 0, "hit_mult": 1.0,
-        "swing": null, "bcd": 0, "basic_mult": 1.0, "basic_cd": 1.0}
+        "swing": null, "bcd": 0, "basic_mult": 1.0, "basic_cd": 1.0,
+        # KES-C-97: combat stats and buffs (Combat), the warned skill of the attack cycle, passive timers.
+        "combat": {"stats": Combat.stats(data, side, u.get("stats", {})), "buffs": [], "side": side},
+        "ab": slots[-1] if not slots.is_empty() else {}, "timers": {}}
     if wave < 0 and not field.is_empty():
         # KES-C-39: the stage's field scale (the field boss resets its HP from field.boss.hp).
         var sc: Dictionary = field.get("scale", {})
@@ -907,9 +933,98 @@ func _make_enemy(uid: String, p: Vector2, wave: int) -> Dictionary:
     _next_id += 1
     return m
 
-# KES-C-39: an enemy's hit with its stage scale.
-func _scaled(m: Dictionary, base) -> int:
-    return roundi(float(base) * float(m.get("hit_mult", 1.0)))
+# ---- KES-C-97 a unit's abilities (the skill table rows it refers to) ----
+
+# The row of ref ("id" or {id, level}) at its level, over on top (a boss phase); rows without
+# overrides are worked out once per battle.
+func ab(ref, over := {}) -> Dictionary:
+    var id := Combat.ref_id(ref)
+    var lv := Combat.ref_level(ref)
+    if not over.is_empty():
+        return Combat.ability(data, id, lv, over)
+    var k := "%s@%d" % [id, lv]
+    if not _abs.has(k):
+        _abs[k] = Combat.ability(data, id, lv)
+    return _abs[k]
+
+# A unit's warned skills in priority order.
+func slots_of(u: Dictionary) -> Array:
+    return u.get("slots", []).map(func(r): return ab(r))
+
+# Its normal attack row ({} without one).
+func basic_of(u: Dictionary) -> Dictionary:
+    return ab(u.basic) if u.has("basic") else {}
+
+# How close an enemy needs the nearest hero to attack: the shortest range of its slots.
+func reach_of(u: Dictionary) -> float:
+    var r := INF
+    for a in slots_of(u):
+        r = minf(r, float(a.get("range", INF)))
+    return r
+
+# The first slot (the rivet trial first when the unit has one) for the unit's n-th warned cast
+# with the nearest hero d away: cast_if (nth) holds and its range (none: the unit's reach) reaches.
+func pick_slot(u: Dictionary, n: int, d: float) -> Dictionary:
+    var cands := slots_of(u)
+    if u.has("trial"):
+        cands.push_front(ab(u.trial))
+    var reach := reach_of(u)
+    for a in cands:
+        if Combat.nth_ok(a, n) and d <= float(a.get("range", reach)) + 0.001:
+            return a
+    return {}
+
+# Steps 1-3 of an enemy hit: the row's base x its level x the stage scale (mobs and bosses have no
+# attack or spell power and never crit). parent: the triggering hit's value (aftershock rows).
+func _raw(m: Dictionary, a: Dictionary, scale: float, parent := 0.0) -> float:
+    return float(Combat.outgoing(data, a, m.combat, {"scale": scale, "parent": parent})[0].value)
+
+# Warning / swing fields for a hit of row a: its school, the raw value and the rounded preview.
+func _hit_fields(m: Dictionary, a: Dictionary, scale: float, parent := 0.0) -> Dictionary:
+    var raw := _raw(m, a, scale, parent)
+    return {"ability": str(a.id), "school": str(a.get("school", "physical")), "raw": raw, "damage": Combat.preview(data, raw)}
+
+# KES-C-90 label of a normal attack for the view and sound: "physical" or "magic" (any spell school).
+static func basic_label(a: Dictionary) -> String:
+    return "physical" if str(a.get("school", "physical")) == "physical" else "magic"
+
+# Runner charge speed (the view follows the charge with it).
+func charge_speed(m: Dictionary) -> float:
+    return float(m.get("ab", {}).get("displace", {}).get("speed", 0.0))
+
+# The passive timers of a kit boss (kit.passives, rows with event "timer"): from start_sec of
+# battle time on, every every_sec puts the row's buffs on it once more.
+func _passives(m: Dictionary):
+    if m.id != boss_id or kit.is_empty():
+        return
+    for r in kit.get("passives", []):
+        var a := ab(r)
+        if str(a.get("event", "")) != "timer":
+            continue
+        var due := 0
+        if tick_count >= ticks(float(a.start_sec)):
+            due = 1 + (tick_count - ticks(float(a.start_sec))) / ticks(float(a.every_sec))
+        while int(m.timers.get(a.id, 0)) < due:
+            m.timers[a.id] = int(m.timers.get(a.id, 0)) + 1
+            for x in a.get("applies", []):
+                Combat.apply_buff(data, m.combat, str(x.buff), {"hz": hz, "level": int(a.level), "source": m.id})
+
+# A mob's buffs count down (a frozen one's wait, as its stun did before KES-C-97); damage over
+# time due this tick hurts it. m.stun mirrors the ticks left of its stun for the view and tests.
+func _tick_mob_buffs(m: Dictionary):
+    if m.combat.buffs.is_empty():
+        return
+    var r := Combat.tick_buffs(data, m.combat, hz)
+    for d in r.dots:
+        var x := Combat.incoming(data, float(d.value), str(d.school), m.combat)
+        m.hp -= x.loss
+        emit("damage", {"root_id": -1, "source_id": str(d.get("source", "")), "target": m.id, "target_id": m.id,
+            "tag": "dot:" + str(d.buff), "amount": x.loss, "impact": m.p, "coef": 1.0, "broke": false, "hp": m.hp, "back": false})
+    m.stun = maxi(0, Combat.effect_left(m.combat, "stun"))
+
+# Damage taken factor of a mob's buffs (1 without any).
+func _taken(m: Dictionary) -> float:
+    return 1.0 if m.combat.buffs.is_empty() else Combat.taken_factor(data, m.combat)
 
 # KES-C-39: the stage's pay override (stage.pay[key]) or the progression.json value.
 func pay(key: String, global_key: String) -> int:
@@ -936,6 +1051,7 @@ func _nearest_hero(p: Vector2) -> Dictionary:
 
 func _move_mobs():
     for m in mobs:
+        _passives(m)        # KES-C-97: timers run on battle time, frozen or not
         if m.broken > 0:
             m.broken -= 1
             if m.broken == 0:
@@ -951,9 +1067,11 @@ func _move_mobs():
             m.cd -= 1
         if m.bcd > 0:
             m.bcd -= 1
-        if m.stun > 0:
-            # K05b boss stun: no movement, no attacks; the attack cycle restarts afterwards.
-            m.stun -= 1
+        var stunned: bool = m.stun > 0
+        _tick_mob_buffs(m)
+        if stunned:
+            # K05b boss stun (KES-C-97: the ogre_down buff): no movement, no attacks; the attack
+            # cycle restarts afterwards.
             if m.stun == 0:
                 m.cd = _rest_ticks(m, false)    # KES-C-66: haste never brings the weak point sooner
                 emit("stun_end", {"target": m.id, "unit": m.unit})
@@ -976,26 +1094,30 @@ func _move_mobs():
                 m.facing = (h.p - m.p).normalized()
                 m.face_lock = ticks(u.face_lock)
         var d: float = m.p.distance_to(h.p)
-        var reach: float = u.reach
+        var reach := reach_of(u)
         if d > reach and field.is_empty():
             m.p = _clamp_edge(m.p.move_toward(h.p, minf(float(u.speed) * dt, d - reach)))
             d = m.p.distance_to(h.p)
-        if d <= reach + 0.001 and m.cd == 0:
-            if u.has("trial") and _trial_strike(u.trial, m.shots + 1):
-                _start_trial(m, u)
+        # KES-C-97 priority: the first warned skill that fits, else the normal attack.
+        var a := pick_slot(u, m.shots + 1, d) if d <= reach + 0.001 and m.cd == 0 else {}
+        var b := basic_of(u)
+        if not a.is_empty():
+            if str(a.get("effect", "")) == "trial":
+                _start_trial(m, a)
             else:
-                _start_tell(m, u, h)
-        elif basic_on and u.has("basic") and m.bcd == 0 and not h.down and d <= float(u.basic.range) + 0.001:
-            _start_basic(m, u.basic, h)
+                _start_tell(m, a, h)
+        elif basic_on and not b.is_empty() and m.bcd == 0 and not h.down and d <= float(b.range) + 0.001:
+            _start_basic(m, b, h)
 
 # ---- KES-C-90 enemy normal attacks ----
 
-# Wind-up toward hero h; the attack cycle (cd) runs from here.
+# Wind-up toward hero h; the attack cycle (cd) runs from here. b: the unit's basic row (KES-C-97).
 func _start_basic(m: Dictionary, b: Dictionary, h: Dictionary):
-    m.bcd = ticks(float(b.cd) * float(m.basic_cd) * pace_of("enemy_cd"))
-    m.swing = {"attack_id": "%d:%d:basic" % [m.id, tick_count], "basic": str(b.kind), "hero": h,
-        "start_tick": tick_count, "end_tick": tick_count + ticks(float(b.windup)), "damage": maxi(1, roundi(float(b.hit) * float(m.basic_mult)))}
-    emit("mob_basic", {"target": m.id, "unit": m.unit, "kind": str(b.kind), "hero": h.stats.id, "attack_id": m.swing.attack_id,
+    m.bcd = ticks(float(b.cooldown) * float(m.basic_cd) * pace_of("enemy_cd"))
+    m.swing = {"attack_id": "%d:%d:basic" % [m.id, tick_count], "basic": basic_label(b), "hero": h,
+        "start_tick": tick_count, "end_tick": tick_count + ticks(float(b.windup))}
+    m.swing.merge(_hit_fields(m, b, float(m.basic_mult)))
+    emit("mob_basic", {"target": m.id, "unit": m.unit, "kind": basic_label(b), "hero": h.stats.id, "attack_id": m.swing.attack_id,
         "from": m.p, "to": h.p, "end_tick": m.swing.end_tick})
 
 # Freeze (or anything else that stops the enemy) drops the wind-up; the cooldown keeps running.
@@ -1010,10 +1132,11 @@ func _release_basic(m: Dictionary, b: Dictionary):
     var sw: Dictionary = m.swing
     m.swing = null
     var h: Dictionary = sw.hero
-    if sw.basic == "magic":
+    if str(b.get("delivery", "")) == "projectile":
         var dist: float = m.p.distance_to(h.p)
-        var bolt := {"attack_id": sw.attack_id, "basic": "magic", "mob": m, "hero": h, "from": m.p, "start_tick": tick_count,
-            "end_tick": tick_count + maxi(1, ceili(dist / float(b.speed) * hz)), "damage": sw.damage}
+        var bolt := {"attack_id": sw.attack_id, "basic": sw.basic, "mob": m, "hero": h, "from": m.p, "start_tick": tick_count,
+            "end_tick": tick_count + maxi(1, ceili(dist / float(b.speed) * hz)), "damage": sw.damage, "raw": sw.raw,
+            "school": sw.school, "ability": sw.ability}
         bolts.append(bolt)
         emit("mob_bolt", {"target": m.id, "unit": m.unit, "hero": h.stats.id, "attack_id": sw.attack_id, "from": m.p,
             "to": h.p, "end_tick": bolt.end_tick})
@@ -1040,30 +1163,30 @@ func bolt_pos(bolt: Dictionary) -> Vector2:
     var k := clampf(float(tick_count - int(bolt.start_tick)) / maxf(1.0, float(bolt.end_tick) - float(bolt.start_tick)), 0.0, 1.0)
     return (bolt.from as Vector2).lerp(bolt.hero.p, k)
 
-func _start_tell(m: Dictionary, u: Dictionary, h: Dictionary):
-    var tell := {"attack_id": "%d:%d" % [m.id, tick_count], "shape": u.shape, "end_tick": tick_count + ticks(float(u.tell) * pace_of("enemy_tell")),
-        "start_tick": tick_count, "damage": _scaled(m, u.hit)}
-    if u.shape == "line":
+# A warned skill (row a) toward hero h: circle on its foot or the line toward it, locked now.
+func _start_tell(m: Dictionary, a: Dictionary, h: Dictionary):
+    var u := unit(m)
+    m.ab = a
+    m.shots += 1
+    var tell := {"attack_id": "%d:%d" % [m.id, tick_count], "shape": str(a.shape), "end_tick": tick_count + ticks(float(a.windup) * pace_of("enemy_tell")),
+        "start_tick": tick_count}
+    tell.merge(_hit_fields(m, a, float(m.hit_mult)))
+    if a.shape == "line":
         var dir: Vector2 = (h.p - m.p).normalized() if h.p != m.p else m.facing
-        tell.merge({"from": m.p, "dir": dir, "to": m.p + dir * float(u.length), "half_width": float(u.width) * 0.5})
+        tell.merge({"from": m.p, "dir": dir, "to": m.p + dir * float(a.length), "half_width": float(a.width) * 0.5})
     else:
-        tell.merge({"center": h.p, "radius": float(u.radius)})
+        tell.merge({"center": h.p, "radius": float(a.radius)})
+    if a.has("tell_flag"):
+        tell[str(a.tell_flag)] = true     # the archer's volley: drawn as a charged shot
     if u.get("aim", false):
         # K05a archer: aim line from the bow to the locked spot; the archer faces its shot
-        # and keeps that facing for the whole tell plus face_lock after it. The opening shot and then every
-        # volley.every-th shot (1st, 4th, 7th...) is a charged volley: longer tell, wider
-        # circle, heavier hit.
+        # and keeps that facing for the whole tell plus face_lock after it. KES-C-97: the opening
+        # shot and every third after it is the volley row (cast_if nth): longer tell, wider circle,
+        # heavier hit.
         tell["from"] = m.p
         if h.p != m.p:
             m.facing = (h.p - m.p).normalized()
         m.face_lock = ticks(u.face_lock)
-        m.shots += 1
-        if u.has("volley") and (m.shots - 1) % int(u.volley.every) == 0:
-            var v: Dictionary = u.volley
-            tell.merge({"volley": true, "end_tick": tick_count + ticks(float(v.tell) * pace_of("enemy_tell")), "radius": float(v.radius),
-                "damage": _scaled(m, v.hit)}, true)
-    if u.has("trial"):
-        m.shots += 1
     _set_tell(m, tell)
 
 func _set_tell(m: Dictionary, tell: Dictionary):
@@ -1074,40 +1197,50 @@ func _set_tell(m: Dictionary, tell: Dictionary):
 
 # ---- K05b boss: rivet trial ----
 
-# Strike n (from 1) is a rivet trial when n >= trial.first and (n - first) % every == 0.
-static func _trial_strike(t: Dictionary, n: int) -> bool:
-    var first := int(t.get("first", t.every))
-    return n >= first and (n - first) % int(t.every) == 0
-
-# Strike trial.first and every trial.every-th after it (2nd, 5th...) is a rivet trial
-# instead of a hammer: for trial.sec the boss stands, skips attacks and takes trial.taken
-# damage. Two rivets appear
-# at fixed spots; the rally point (not the heroes) has to stay within rivet_radius of each
-# for rivet_hold seconds in total, in any order. Both broken: the trial ends at once and
-# the boss is stunned for stun_sec, taking stun_taken. Time out: a whole-field warning for
-# fail_tell, then fail_hit to the team once. Either way the attack cycle restarts.
-func _start_trial(m: Dictionary, u: Dictionary):
-    var t: Dictionary = u.trial
+# The rivet trial (KES-C-97: the unit's trial row, effect "trial"; cast_if nth first 2, every 3:
+# its 2nd, 5th... warned cast) instead of a hammer: for duration seconds the boss stands, skips
+# attacks and carries the row's applies (ogre_trial_guard: damage taken -70 %). Two rivets
+# appear at fixed spots; the rally point (not the heroes) has to stay within rivet_radius of each
+# for rivet_hold seconds in total, in any order. Both broken: the trial ends at once and the
+# on_break buffs go on (ogre_down: stunned 3 s, damage taken +50 %, no boss control relief).
+# Time out: the on_timeout row (a whole-field warning, rocks shelter), its hit to the team
+# once. Either way the attack cycle restarts.
+func _start_trial(m: Dictionary, a: Dictionary):
     m.shots += 1
+    m.ab = a
     var rivets: Array = []
-    for i in range(t.rivets.size()):
-        rivets.append({"id": i, "p": pair(t.rivets[i]), "hold": 0, "broken": false})
+    for i in range(a.rivets.size()):
+        rivets.append({"id": i, "p": pair(a.rivets[i]), "hold": 0, "broken": false})
     m.trial = {"id": "%d:%d:trial" % [m.id, tick_count], "start_tick": tick_count,
-        "end_tick": tick_count + ticks(t.sec), "rivets": rivets, "fail": null,
-        "radius": float(t.rivet_radius), "hold": ticks(t.rivet_hold)}
+        "end_tick": tick_count + ticks(float(a.duration)), "rivets": rivets, "fail": null,
+        "radius": float(a.rivet_radius), "hold": ticks(float(a.rivet_hold)), "ability": str(a.id)}
+    _apply_all(m, a.get("applies", []), a)
     emit("trial_start", {"target": m.id, "unit": m.unit, "end_tick": m.trial.end_tick,
-        "rivets": rivets.map(func(r): return r.p), "radius": float(t.rivet_radius)})
+        "rivets": rivets.map(func(r): return r.p), "radius": float(a.rivet_radius)})
 
-func _advance_trial(m: Dictionary, u: Dictionary):
-    var t: Dictionary = u.trial
+# Buffs a row puts on the enemy itself ("to": "self"; heroes take none yet).
+func _apply_all(m: Dictionary, list: Array, a: Dictionary):
+    for x in list:
+        if str(x.get("to", "target")) == "self":
+            Combat.apply_buff(data, m.combat, str(x.buff), {"hz": hz, "level": int(a.get("level", 1)), "source": m.id})
+
+# The trial is over (broken or timed out): its own buffs come off.
+func _end_trial(m: Dictionary, a: Dictionary):
+    m.trial = null
+    for x in a.get("applies", []):
+        if str(x.get("to", "target")) == "self":
+            Combat.remove_buff(m.combat, str(x.buff))
+
+func _advance_trial(m: Dictionary):
     var tr: Dictionary = m.trial
+    var t := ab(str(tr.ability))
     if tr.fail != null:
         if tick_count >= tr.fail.end_tick:
             # The whole field: every living hero (KES-C-67: but those behind cover).
             _resolve(m, tr.fail, living().filter(func(h): return in_danger(tr.fail, h.p)))
             _cover_crumble(tr.fail)
             m.tell = null
-            m.trial = null
+            _end_trial(m, t)
             m.cd = _rest_ticks(m, false)
             emit("trial_end", {"target": m.id, "unit": m.unit, "result": "timeout"})
         return
@@ -1121,14 +1254,18 @@ func _advance_trial(m: Dictionary, u: Dictionary):
         if not r.broken:
             left += 1
     if left == 0:
-        m.trial = null
-        m.stun = ticks(t.stun_sec)
+        _end_trial(m, t)
+        _apply_all(m, t.get("on_break", []), t)
+        m.stun = maxi(0, Combat.effect_left(m.combat, "stun"))
         emit("trial_end", {"target": m.id, "unit": m.unit, "result": "broken"})
         emit("stun", {"target": m.id, "unit": m.unit, "end_tick": tick_count + m.stun})
     elif tick_count >= tr.end_tick:
-        tr.fail = {"attack_id": tr.id + ":fail", "shape": "field", "start_tick": tick_count,
-            "end_tick": tick_count + ticks(t.fail_tell), "damage": _scaled(m, t.fail_hit), "trial": true}
-        tr.fail.merge(_cover_lock(m))
+        var f := ab(str(t.on_timeout))
+        tr.fail = {"attack_id": tr.id + ":fail", "shape": str(f.shape), "start_tick": tick_count,
+            "end_tick": tick_count + ticks(float(f.windup)), "trial": true}
+        tr.fail.merge(_hit_fields(m, f, float(m.hit_mult)))
+        if bool(f.get("blocked_by_cover", false)):
+            tr.fail.merge(_cover_lock(m))
         _set_tell(m, tr.fail)
 
 # ---- KES-C-31 boss kit: skill rotation, phases, death show ----
@@ -1140,37 +1277,34 @@ func _rest_ticks(m: Dictionary, hasted := true) -> int:
         return ticks(float(_phase(m).rest) * pace_of("boss_rest") * (haste_mult() if hasted else 1.0))
     return _unit_cd(m)
 
-# KES-C-66 boss haste (kit.haste {start_sec, every_sec, step, floor}): the longer the fight,
-# the shorter the boss's rest after each attack skill. At start_sec of battle time and every
-# every_sec after it one more step comes off the rest factor, which never goes below floor.
-# Warning times stay as they are, so each skill reads the same; only the gaps close. The rest
-# after a rivet trial (broken or failed) is not hasted, so the weak point does not come round
-# sooner because of it. No haste in the kit: level 0, factor 1.
+# KES-C-66 boss haste, KES-C-97 as a buff: the kit's passive timer (boss_haste_timer: from 30 s
+# of battle time, every 10 s) puts one more stack of boss_haste (越战越急, run-long, at most 7
+# stacks, cd_mult -0.08 a stack, never below 0.5; level 2 on the 1-5 kit: 0.45) on the boss, and
+# its cd_mult multiplies the rest after each attack skill. Warning times stay as they are, so
+# each skill reads the same; only the gaps close. The rest after a rivet trial (broken or
+# failed) is not hasted, so the weak point does not come round sooner because of it. No boss
+# or no timer: level 0, factor 1.
 func haste_level() -> int:
-    var hs: Dictionary = kit.get("haste", {})
-    if hs.is_empty() or tick_count < ticks(float(hs.start_sec)):
-        return 0
-    var top := ceili((1.0 - float(hs.floor)) / float(hs.step) - 0.0001)
-    return mini(top, 1 + (tick_count - ticks(float(hs.start_sec))) / ticks(float(hs.every_sec)))
+    var b = find_mob(boss_id)
+    return Combat.stacks(b.combat, "boss_haste") if b != null and not kit.is_empty() else 0
 
 func haste_mult() -> float:
-    var hs: Dictionary = kit.get("haste", {})
-    if hs.is_empty():
+    var b = find_mob(boss_id)
+    if b == null or kit.is_empty() or Combat.buff(b.combat, "boss_haste").is_empty():
         return 1.0
-    return maxf(float(hs.floor), 1.0 - float(hs.step) * haste_level())
+    return Combat.stat(data, b.combat, "cd_mult")
 
-# KES-C-45: an enemy's own attack cooldown with the field pace.
+# KES-C-45: an enemy's attack cooldown (KES-C-97: the cooldown of the warned skill it cast last)
+# with the field pace.
 func _unit_cd(m: Dictionary) -> int:
-    return ticks(float(unit(m).cd) * pace_of("enemy_cd"))
+    return ticks(float(m.ab.get("cooldown", 0.0)) * pace_of("enemy_cd"))
 
 func _phase(m: Dictionary) -> Dictionary:
     return kit.phases[int(m.phase)]
 
-# Skill settings: the kit's, with the current phase's overrides on top.
+# KES-C-97: the kit move's row (kit.skills[sid]) with the current phase's overrides on top.
 func _kit_skill(m: Dictionary, sid: String) -> Dictionary:
-    var sk: Dictionary = kit.skills[sid].duplicate(true)
-    sk.merge(_phase(m).get("skills", {}).get(sid, {}), true)
-    return sk
+    return ab(kit.skills[sid], _phase(m).get("skills", {}).get(sid, {}))
 
 func _boss_think(m: Dictionary):
     var lv := haste_level()
@@ -1195,7 +1329,8 @@ func _boss_think(m: Dictionary):
         return
     var rot: Array = _phase(m).rotation
     var sid := str(rot[int(m.rot) % rot.size()])
-    if sid == "barrage" and cover_on() and not covers_ready():
+    var sk := _kit_skill(m, sid) if sid != "trial" else ab(unit(m).trial)
+    if bool(sk.get("cast_if", {}).get("cover_ready", false)) and cover_on() and not covers_ready():
         # KES-C-67: a barrage waits for a standing set of rocks (placed now if none is due).
         if cover_next < 0 and covers.is_empty():
             _cover_place()
@@ -1203,40 +1338,44 @@ func _boss_think(m: Dictionary):
     m.rot += 1
     m.since_move += 1
     if sid == "trial":
-        _start_trial(m, unit(m))
+        _start_trial(m, sk)
         return
-    var sk := _kit_skill(m, sid)
     var n := int(m.casts.get(sid, 0))
     m.casts[sid] = n + 1
     var tell := {"attack_id": "%d:%d:%s" % [m.id, tick_count, sid], "skill": sid, "start_tick": tick_count,
-        "end_tick": tick_count + ticks(float(sk.tell) * pace_of("boss_tell")), "damage": _scaled(m, sk.hit), "phase": int(m.phase)}
-    match sid:
-        "slam":
-            tell.merge({"shape": "circle", "center": h.p, "radius": float(sk.radius)})
-        "summon":
-            var parts: Array = []
-            for x in living():
-                parts.append({"shape": "circle", "center": x.p, "radius": float(sk.radius)})
-            tell.merge({"shape": "multi", "parts": parts})
-        "barrage":
+        "end_tick": tick_count + ticks(float(sk.windup) * pace_of("boss_tell")), "phase": int(m.phase)}
+    tell.merge(_hit_fields(m, sk, float(m.hit_mult)))
+    # KES-C-97: the area follows the row's shape and target.
+    match str(sk.shape):
+        "circle":
+            if str(sk.target) == "all_enemies":
+                var parts: Array = []      # one circle under every living hero (summon)
+                for x in living():
+                    parts.append({"shape": "circle", "center": x.p, "radius": float(sk.radius)})
+                tell.merge({"shape": "multi", "parts": parts})
+            else:
+                tell.merge({"shape": "circle", "center": h.p, "radius": float(sk.radius)})     # on the nearest hero (slam)
+        "field":
             var sets: Array = sk.get("safe_sets", [])
             var safe: Array = []
             for q in (sets[n % sets.size()] if not sets.is_empty() else []):
                 safe.append({"center": pair(q), "radius": float(sk.safe_radius)})
             tell.merge({"shape": "field", "safe": safe})
-            tell.merge(_cover_lock(m))
-        "sweep":
+            if bool(sk.get("blocked_by_cover", false)):
+                tell.merge(_cover_lock(m))
+        "line":
+            # count lines spread_deg apart, fanned around the facing (the nearest hero): the sweep.
             var dir: Vector2 = m.facing
-            var count := int(sk.lines)
+            var count := int(sk.get("count", 1))
             var parts: Array = []
             for k in range(count):
-                var a := deg_to_rad(float(sk.spread_deg)) * (k - (count - 1) * 0.5)
+                var a := deg_to_rad(float(sk.get("spread_deg", 0.0))) * (k - (count - 1) * 0.5)
                 var d := dir.rotated(a)
                 parts.append({"shape": "line", "from": m.p, "dir": d, "to": m.p + d * float(sk.length),
                     "half_width": float(sk.width) * 0.5})
             tell.merge({"shape": "multi", "parts": parts})
         _:
-            assert(false, "unknown boss skill " + sid)
+            assert(false, "unknown boss skill shape %s (%s)" % [sk.shape, sid])
     _set_tell(m, tell)
 
 # KES-C-51: the next path point in order (not toward a hero), after move.tell of hint.
@@ -1369,7 +1508,7 @@ func _cover_place():
     for x in barrels:
         if not x.done:
             keep.append([x.p, clear])
-    var t: Dictionary = unit(b).get("trial", {})
+    var t: Dictionary = ab(unit(b).trial) if unit(b).has("trial") else {}      # KES-C-97: the trial row's rivets
     for q in t.get("rivets", []):
         keep.append([pair(q), clear + float(t.rivet_radius)])
     var face: float = (center - b.p).angle() if center != b.p else PI * 0.5   # toward the squad
@@ -1436,23 +1575,27 @@ func _boss_resolve(m: Dictionary):
         "parts": parts.map(func(x): return {"shape": x.shape, "center": x.get("center", Vector2.ZERO),
             "radius": float(x.get("radius", 0.0)), "from": x.get("from", Vector2.ZERO), "to": x.get("to", Vector2.ZERO),
             "half_width": float(x.get("half_width", 0.0))})})
-    if sid == "summon":
-        var sk := _kit_skill(m, sid)
+    var sk: Dictionary = _kit_skill(m, sid) if kit.skills.has(sid) else {}
+    if sk.has("summon"):
+        # KES-C-97 summon: count of the summon unit climb out of each landed area.
         for part in tell.parts:
-            var c := _clamp_edge(part.center)
-            var x := _make_enemy(str(sk.unit), c, -1)
-            mobs.append(x)
-            emit("spawn", {"target": x.id, "unit": x.unit, "wave": -1, "pos": x.p, "summoned": true})
+            for k in range(int(sk.summon.get("count", 1))):
+                var c := _clamp_edge(part.center)
+                var x := _make_enemy(str(sk.summon.unit), c, -1)
+                mobs.append(x)
+                emit("spawn", {"target": x.id, "unit": x.unit, "wave": -1, "pos": x.p, "summoned": true})
     _cover_crumble(tell)
     if sid == "aftershock":
         return      # the rest already runs from the slam it follows
     m.cd = _rest_ticks(m)
     if sid == "slam" and _phase(m).get("aftershock", false):
+        # 砸地·余震: the kit's aftershock row on the slam's spot, ratio of the slam's hit.
         var a := _kit_skill(m, "aftershock")
-        _set_tell(m, {"attack_id": tell.attack_id + ":after", "skill": "aftershock", "shape": "circle",
+        var after := {"attack_id": tell.attack_id + ":after", "skill": "aftershock", "shape": "circle",
             "center": tell.center, "radius": tell.radius, "start_tick": tick_count,
-            "end_tick": tick_count + ticks(float(a.tell) * pace_of("boss_tell")), "damage": roundi(float(tell.damage) * float(a.ratio)),
-            "aftershock": true, "phase": int(m.phase)})
+            "end_tick": tick_count + ticks(float(a.windup) * pace_of("boss_tell")), "aftershock": true, "phase": int(m.phase)}
+        after.merge(_hit_fields(m, a, 1.0, float(tell.raw)))
+        _set_tell(m, after)
 
 # HP at or under a later phase's ratio: switch to the deepest such phase at once. The open
 # warning (not a rivet trial) is called off, the boss roars and then opens the new rotation.
@@ -1474,7 +1617,7 @@ func _boss_phase_check():
     if m.tell != null and m.trial == null:
         emit("boss_cancel", {"target": m.id, "attack_id": m.tell.attack_id})
         m.tell = null
-    m.roar = ticks(float(kit.roar_sec))
+    m.roar = ticks(float(ab(kit.on_phase).windup))     # KES-C-97: the phase's roar row (怒吼), cast on entering it
     m.cd = 0
     emit("boss_phase", {"target": m.id, "unit": m.unit, "phase": next, "end_tick": tick_count + ticks(float(kit.banner_sec))})
 
@@ -1897,17 +2040,17 @@ func _enemy_attacks():
         var u := unit(m)
         if m.swing != null:
             if tick_count >= int(m.swing.end_tick):
-                _release_basic(m, u.basic)
+                _release_basic(m, basic_of(u))
             continue
         if m.trial != null:
-            _advance_trial(m, u)
+            _advance_trial(m)
             continue
         if m.id == boss_id and not kit.is_empty():
             if m.tell != null and tick_count >= m.tell.end_tick:
                 _boss_resolve(m)
             continue
         if m.charge != null:
-            _advance_charge(m, u)
+            _advance_charge(m)
             continue
         if m.tell == null or tick_count < m.tell.end_tick:
             continue
@@ -1919,8 +2062,8 @@ func _enemy_attacks():
             m.cd = _unit_cd(m)
             continue
         if tell.shape == "line":
-            m.charge = {"left": float(u.length), "prev": m.p}
-            _advance_charge(m, u)
+            m.charge = {"left": float(m.ab.length), "prev": m.p}
+            _advance_charge(m)
             continue
         _resolve(m, tell, living().filter(func(h): return h.p.distance_to(tell.center) <= tell.radius))
         m.tell = null
@@ -1928,15 +2071,19 @@ func _enemy_attacks():
             continue    # the cooldown already runs from the hammer it follows
         m.cd = _unit_cd(m)
         if u.has("aftershock") and m.hp <= float(m.max_hp) * float(u.aftershock.below):
-            # K05b: below half HP each hammer leaves an aftershock on the same spot.
-            var a: Dictionary = u.aftershock
-            _set_tell(m, {"attack_id": tell.attack_id + ":after", "shape": "circle", "center": tell.center,
-                "radius": tell.radius, "start_tick": tick_count, "end_tick": tick_count + ticks(float(a.tell) * pace_of("enemy_tell")),
-                "damage": roundi(float(_scaled(m, u.hit)) * float(a.ratio)), "aftershock": true})
+            # K05b: below half HP each hammer leaves an aftershock (KES-C-97: the unit's aftershock
+            # row) on the same spot, ratio of the hammer's hit.
+            var a := ab(u.aftershock.ability)
+            var after := {"attack_id": tell.attack_id + ":after", "shape": "circle", "center": tell.center,
+                "radius": tell.radius, "start_tick": tick_count, "end_tick": tick_count + ticks(float(a.windup) * pace_of("enemy_tell")),
+                "aftershock": true}
+            after.merge(_hit_fields(m, a, 1.0, float(tell.raw)))
+            _set_tell(m, after)
 
-func _advance_charge(m: Dictionary, u: Dictionary):
+# KES-C-97: the runner row's displace {dir: charge, speed}.
+func _advance_charge(m: Dictionary):
     var tell: Dictionary = m.tell
-    var step_len := minf(float(u.charge_speed) * dt, m.charge.left)
+    var step_len := minf(charge_speed(m) * dt, m.charge.left)
     var prev: Vector2 = m.p
     var nxt: Vector2 = m.p + tell.dir * step_len
     var clamped := _clamp_edge(nxt)
@@ -1969,8 +2116,15 @@ func _strike(m: Dictionary, tell: Dictionary, victims: Array):
         team_hits[tell.attack_id] = true
         _hurt(h, m, tell)
 
+# KES-C-97: the hit lands on h through Combat.incoming (h's resist and damage taken, rounded, at
+# least 1); the heroes' talent factors below keep their own rounding, as before.
+func _land(h: Dictionary, tell: Dictionary) -> int:
+    if not tell.has("raw"):
+        return int(tell.damage)     # a hand-made warning (tests): its damage as it is
+    return int(Combat.incoming(data, float(tell.raw), str(tell.get("school", "physical")), h.combat, {"shields": false}).total)
+
 func _hurt(h: Dictionary, m: Dictionary, tell: Dictionary):
-    var dmg: int = tell.damage
+    var dmg := _land(h, tell)
     if float(mods.get("taken_mult", 1.0)) != 1.0:
         dmg = maxi(1, roundi(dmg * float(mods.taken_mult)))
     if last_stand_on():
@@ -2079,28 +2233,25 @@ func _from_back(m: Dictionary, from: Vector2, back_deg: float) -> bool:
 # back-side hit, the return shield or a barrel breaks armor for guard_time at full damage;
 # while broken every hit takes broken_multiplier. Only shield units can be broken.
 # Units with back_bonus (K05a archers) take that multiplier from back-side hits instead.
+# KES-C-97: every coefficient also carries the damage taken of the enemy's buffs (the K05b boss's
+# ogre_trial_guard during the rivet trial, its ogre_down while stunned); 1 without buffs.
 func _defense(m: Dictionary, from: Vector2, ignore_front: bool, force_break: bool) -> Array:
+    var tf := _taken(m)
     if not m.shield:
         var u := unit(m)
-        if u.has("trial"):
-            # K05b boss: damage taken during the rivet trial, then while stunned.
-            if m.trial != null:
-                return [float(u.trial.taken), false, false]
-            if m.stun > 0:
-                return [float(u.trial.stun_taken), false, false]
         if u.has("back_bonus") and _from_back(m, from, float(u.back_deg)):
-            return [float(u.back_bonus), false, true]
-        return [1.0, false, false]
+            return [float(u.back_bonus) * tf, false, true]
+        return [tf, false, false]
     var front := not ignore_front and _in_front(m, from)
     var qualifies := force_break or not front
     if m.broken > 0:
         if qualifies:
             m.broken = maxi(m.broken, break_ticks)
-        return [float(bcfg.broken_multiplier), false, false]
+        return [float(bcfg.broken_multiplier) * tf, false, false]
     if not qualifies:
-        return [float(bcfg.guard_factor), false, false]
+        return [float(bcfg.guard_factor) * tf, false, false]
     m.broken = break_ticks
-    return [1.0, true, false]
+    return [tf, true, false]
 
 func _apply(hits: Array) -> Array:
     var out: Array = []
@@ -2197,11 +2348,8 @@ func _relay(applied: Array):
 # K05a: a back-side hit on a charging volley cancels it (no damage); the cooldown restarts
 # as if the shot had resolved.
 func _back_hit(m: Dictionary):
-    var u := unit(m)
-    if m.hp <= 0 or m.tell == null or not m.tell.get("volley", false):
-        return
-    if not bool(u.volley.get("back_interrupt", false)):
-        return
+    if m.hp <= 0 or m.tell == null or str(m.ab.get("interrupt", "")) != "back":
+        return      # KES-C-97: only a row with interrupt "back" (the volley) breaks off
     emit("interrupt", {"target": m.id, "attack_id": m.tell.attack_id, "unit": m.unit})
     m.tell = null
     m.cd = _unit_cd(m)
