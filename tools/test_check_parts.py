@@ -11,7 +11,11 @@ without arguments runs both parts, as before. Here:
   - check.py run for real in a scratch copy whose tools and Godot are stubs that log each call: the
     calls of `--part test` plus those of `--part lint` are exactly the calls of the full run, none
     in both but the version print; the engine test list (ENGINE_TESTS ... found) is printed once,
-    by the test part; each part ends with its own pass line; a bad argument stops before any check.
+    by the test part; each part ends with its own pass line; a bad argument stops before any check;
+  - a bare call inside the remote "Cardigan check" workflow (GITHUB_ACTIONS, GITHUB_WORKFLOW) is its
+    lint step: the merge host runs main's workflow, whose lint step calls check.py with no argument
+    after a test step that ran the test part. It makes the calls of `--part lint`; a bare call in any
+    other workflow, or outside GitHub, runs everything.
 No Godot needed.
 
 Run: python3 tools/test_check_parts.py
@@ -83,6 +87,8 @@ class Source(unittest.TestCase):
     def test_workflow_steps(self):
         wf=(root/WORKFLOW).read_text(encoding='utf-8')
         names=re.findall(r'(?m)^      - name: (.+)$',wf)
+        # check.py knows a bare call in the remote check by this name (GITHUB_WORKFLOW).
+        self.assertEqual(re.search(r'(?m)^name: (.+)$',wf).group(1),re.search(r"(?m)^REMOTE_WORKFLOW='([^']+)'",(root/CHECK).read_text(encoding='utf-8')).group(1))
         self.assertEqual([n for n in names if n in ('install','build','test','lint','deps','e2e')],['install','build','test','lint','deps','e2e'])
         test,lint=commands(step(wf,'test')),commands(step(wf,'lint'))
         print('WORKFLOW test:',test); print('WORKFLOW lint:',lint)
@@ -138,21 +144,26 @@ class Run(unittest.TestCase):
         cls.godot=cls.tmp/'godot'
         cls.godot.write_text(FAKE_GODOT%sys.executable,encoding='utf-8'); cls.godot.chmod(0o755)
         cls.runs={part:cls.check(part) for part in ('all','test','lint')}
+        cls.runs['remote-bare']=cls.check('all',name='remote-bare',env={'GITHUB_ACTIONS':'true','GITHUB_WORKFLOW':'Cardigan check'})
+        cls.runs['other-ci']=cls.check('all',name='other-ci',env={'GITHUB_ACTIONS':'true','GITHUB_WORKFLOW':'Some other workflow'})
     @classmethod
     def tearDownClass(cls):
         shutil.rmtree(cls.tmp,ignore_errors=True)
     @classmethod
-    def check(cls,part):
-        """(exit code, output, [logged call]) of one check.py run; scratch paths in the calls made the same."""
-        log=cls.tmp/('calls-%s.log'%part)
-        env=dict(os.environ,GODOT_BIN=str(cls.godot),C109_LOG=str(log),ANDROID_HOME='',ANDROID_SDK_ROOT='')
+    def check(cls,part,name=None,env=None):
+        """(exit code, output, [logged call]) of one check.py run; scratch paths in the calls made the same.
+        The GitHub variables of the run this test is in are dropped (env adds them back where wanted)."""
+        name=name or part
+        log=cls.tmp/('calls-%s.log'%name)
+        base={k:v for k,v in os.environ.items() if not k.startswith('GITHUB_')}
+        env=dict(base,GODOT_BIN=str(cls.godot),C109_LOG=str(log),ANDROID_HOME='',ANDROID_SDK_ROOT='',**(env or {}))
         cp=subprocess.run([sys.executable,CHECK]+([] if part=='all' else ['--part',part]),cwd=cls.root,env=env,
                           stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8',errors='replace',timeout=120)
         calls=[]
         for line in (log.read_text(encoding='utf-8').splitlines() if log.exists() else []):
             argv=json.loads(line)
             calls.append(' '.join(re.sub(r'.*/kestrel-check-[^/]+','<work>',a) for a in argv))
-        print('CHECK %s exit=%d calls=%d last=%r'%(part,cp.returncode,len(calls),cp.stdout.strip().splitlines()[-1:]))
+        print('CHECK %s exit=%d calls=%d first=%r last=%r'%(name,cp.returncode,len(calls),cp.stdout.splitlines()[:1],cp.stdout.strip().splitlines()[-1:]))
         return cp.returncode,cp.stdout,calls
 
     def test_all_parts_pass(self):
@@ -160,7 +171,7 @@ class Run(unittest.TestCase):
             with self.subTest(part):
                 self.assertEqual(code,0,out[-3000:])
                 self.assertEqual(out.strip().splitlines()[-1],'KESTREL TEST PART PASS' if part=='test' else 'KESTREL BASELINE PASS')
-                self.assertEqual(out.splitlines()[0].split()[:2],['CHECK_PART',part])
+                self.assertEqual(out.splitlines()[0].split()[:2],['CHECK_PART',{'remote-bare':'lint','other-ci':'all'}.get(part,part)])
 
     def test_parts_split_the_full_run(self):
         full,test,lint=(collections.Counter(self.runs[p][2]) for p in ('all','test','lint'))
@@ -173,6 +184,15 @@ class Run(unittest.TestCase):
         self.assertIn('py tools/test_pixellab.py',lint)
         self.assertTrue(any('--export-pack' in c for c in lint)); self.assertFalse(any('--export-pack' in c for c in test))
         self.assertTrue(any('res://tests/stub.gd' in c for c in test)); self.assertFalse(any('res://tests/stub.gd' in c for c in lint))
+
+    def test_bare_call_in_the_remote_workflow(self):
+        self.assertEqual(self.runs['remote-bare'][2],self.runs['lint'][2])
+        self.assertIn("bare call in the remote 'Cardigan check' workflow",self.runs['remote-bare'][1].splitlines()[0])
+        self.assertEqual(self.runs['other-ci'][2],self.runs['all'][2])
+        # main's lint step (before KES-C-109) ran a bare check.py after a test step that ran the test part:
+        # together they still run each check once.
+        joined=collections.Counter(self.runs['test'][2])+collections.Counter(self.runs['remote-bare'][2])
+        self.assertEqual(joined-collections.Counter({'godot --version':1}),collections.Counter(self.runs['all'][2]))
 
     def test_engine_list_once(self):
         for part,n in (('all',1),('test',1),('lint',0)):

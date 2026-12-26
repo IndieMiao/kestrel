@@ -5,16 +5,23 @@
   python3 tools/check.py --part lint  # remote check, lint step: the rest, then KESTREL BASELINE PASS
 KES-C-109: the two parts split the same list, so the remote check runs each check once
 (the lint step used to run the whole file again after the test step).
+The merge host runs main's workflow file against the candidate, so a card's own checks run the
+workflow from before it. Inside that workflow (GITHUB_WORKFLOW "Cardigan check") a bare call is
+its lint step, which has always come after a test step that ran the test part, so it runs the
+lint part. Locally, and anywhere else, a bare call runs everything.
 """
 import os,shutil,subprocess,sys,json,tempfile,hashlib
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 args=sys.argv[1:]
 if args not in ([],['--part','test'],['--part','lint']): sys.exit(__doc__)
-PART=args[1] if args else 'all'
+REMOTE_WORKFLOW='Cardigan check'   # name: in .github/workflows/cardigan-check.yml
+remote=os.getenv('GITHUB_ACTIONS')=='true' and os.getenv('GITHUB_WORKFLOW')==REMOTE_WORKFLOW
+PART=args[1] if args else 'lint' if remote else 'all'
 # Every check below is under `if T:` (test part) or `if L:` (lint part); tools/test_check_parts.py holds that.
 T,L=PART!='lint',PART!='test'
-print('CHECK_PART %s'%PART+('' if PART=='all' else ' (tools/check.py --part %s runs the rest)'%({'test':'lint','lint':'test'}[PART])),flush=True)
+print('CHECK_PART %s'%PART+('' if PART=='all' else ' (tools/check.py --part %s runs the rest)'%({'test':'lint','lint':'test'}[PART]))+
+      (' [bare call in the remote %r workflow: its test step ran the test part]'%REMOTE_WORKFLOW if remote and not args else ''),flush=True)
 def run(*argv,expected=None,forbid=None):
     print('>',*argv,flush=True)
     cp=subprocess.run(argv,cwd=root,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8',errors='replace',timeout=90)
@@ -43,7 +50,7 @@ if T:
     report=json.loads(run(sys.executable,'tools/ui_icons.py','check'))
     assert report['ok'] and report['provider_requests']==0 and report['icons']==27,report
     print('UI_ICONS game/assets/pixel/icons matches tools/ui_icons.py OK')
-if T: run(sys.executable,'tools/test_check_parts.py')  # KES-C-109 the remote test and lint steps split this file, each check once
+if L: run(sys.executable,'tools/test_check_parts.py')  # KES-C-109 the remote test and lint steps split this file, each check once
 if T: run(sys.executable,'tools/test_engine_tests.py')  # KES-C-81 engine tests found in game/tests: rules, old list kept, parallel merge
 if T:
     report=json.loads(run(sys.executable,'tools/elevenlabs.py','install','--check'))
