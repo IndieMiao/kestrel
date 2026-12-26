@@ -940,16 +940,73 @@ class Validation(unittest.TestCase):
                 continue
             self.assertIn('fx_'+k,t,'workshop text for effect key %s'%k)
         self.assertEqual(len(u['quality_colors']),len(p['qualities']))
-        # KES-C-99 kit in the 装备 segment (new gear switched on): eight slots, eight bag cells, its own colours.
+        # KES-C-100 gear screens (design KES-C-95 v2 section 11, plan A; new gear switched on).
         gc=read('gear')
-        self.assertEqual(set(L['kit_slots']),set(gc['slots']))
-        self.assertEqual(set(u['kit_slot_icons']),set(gc['slots']))
-        self.assertEqual(len(L['kit_bag']),8)
+        concepts_k=set(v for k,v in u['icon_concepts'].items() if k!='note')
         self.assertEqual(u['kit_quality_colors'],['e8eef4','5aa9ff','ffd94a','6fdc6f','ff9b2f'])
-        kit=list(L['kit_slots'].values())+L['kit_bag']+[ha,L['hero_auto']]
-        targets('hero page · 装备 (KES-C-99 new gear on)',L['hero_tabs']+[L['hero_ws'],L['hero_talent']]+head+kit,('kit_bag_title','hero_notice'))
-        self.assertTrue(all(r[1]>=max(x[1]+x[3] for x in L['hero_seg'].values()) and r[1]+r[3]<=L['hero_detail'][1] for r in list(L['kit_slots'].values())+L['kit_bag']+[L['kit_bag_title']]),
-            'the kit sits between the segment switch and the detail area')
+        self.assertEqual(set(u['kit_slot_icons']),set(gc['slots']))
+        self.assertTrue(set(u['kit_slot_icons'].values())<=concepts_k,'slot icons are in the one-icon-one-concept table')
+        self.assertEqual(len(set(u['kit_slot_icons'].values())),len(gc['slots']),'one icon per slot')
+        for k in ('kit_short','kit_stat_names'):
+            self.assertTrue(all(isinstance(v,str) and v for v in u[k].values()),k)
+        stat_keys={a['stat'] for a in gc['affixes'].values()}-{'res_all'}
+        self.assertTrue(stat_keys<=set(u['kit_short']),'a short name for every affix stat: %s'%(stat_keys-set(u['kit_short'])))
+        base_keys={k for t in gc['types'].values() for k in t['base']}
+        self.assertTrue(base_keys<=set(u['kit_stat_names']),'a name for every base stat')
+        # The paper doll: four slots down each side of the hero, between the switch and the bottom row.
+        D=L['kit_doll']
+        self.assertEqual(set(D),set(gc['slots']))
+        self.assertTrue(all(D[x][0]<D['neck'][0] for x in ('head','shoulder','chest','feet')),'头 肩膀 衣服 鞋子 on the left')
+        self.assertEqual(sorted(D,key=lambda x:(D[x][0],D[x][1])),['head','shoulder','chest','feet','neck','ring','main','off'],'the design order down each side')
+        doll=list(D.values())+[L['kit_auto']]
+        targets('hero page · 装备 (paper doll)',L['hero_tabs']+[L['hero_ws'],L['hero_talent']]+head+doll,('kit_notice','kit_set','kit_two_hand'))
+        for r in doll+[L['kit_figure'],L['kit_set'],L['kit_two_hand'],L['kit_notice']]:
+            self.assertTrue(r[1]>=body_top and r[1]+r[3]<=body_end,'doll piece between the switch and the bottom row: %s'%r)
+        fig=L['kit_figure']
+        self.assertTrue(max(D[x][0]+D[x][2] for x in ('head','shoulder','chest','feet'))<=fig[0] and fig[0]+fig[2]<=D['neck'][0],'the hero between the columns')
+        ks=L['kit_stats']
+        self.assertTrue(ks['y'][0]>=L['kit_set'][1]+L['kit_set'][3] and ks['y'][1]+ks['h']<=L['kit_notice'][1] and ks['x'][2]+ks['w']<=696,'six numbers under the set line')
+        # The item detail and the other popups: their targets inside the box, at least 48 dp, apart.
+        P=L['kit_item']
+        def within(r,box):
+            return box[0]<=r[0] and r[0]+r[2]<=box[0]+box[2] and box[1]<=r[1] and r[1]+r[3]<=box[1]+box[3]
+        for row in ([P['left'],P['right'],P['lock']],[P['wide'],P['lock']],P['heroes']+[P['lock']]):
+            targets('item detail',row)
+            self.assertTrue(all(within(r,P['panel']) for r in row),'detail buttons inside the panel')
+        self.assertTrue(inside(P['panel']) and P['rows_y']>P['lock'][1]+P['lock'][3]-40 and P['row_h']>=36)
+        K=L['kit_pick']
+        targets('slot list',[K['worn'],K['close']]+K['cells'])
+        self.assertTrue(all(within(r,K['panel']) for r in [K['worn'],K['close']]+K['cells']))
+        for box,taps in ((L['kit_confirm']['box'],[L['kit_confirm']['no'],L['kit_confirm']['yes']]),
+                         (L['kit_filter_box'],L['kit_filter_cells']),
+                         (L['kit_quick']['panel'],L['kit_quick']['rows']+[L['kit_quick']['no'],L['kit_quick']['yes']])):
+            targets('gear popup',taps)
+            self.assertTrue(inside(box) and all(within(r,box) for r in taps),'popup targets inside their box')
+        self.assertEqual(len(L['kit_filter_cells']),1+len(gc['slots']),'全部 and the eight slots')
+        self.assertEqual(len(L['kit_quick']['rows']),len(gc['bag']['quick_sell']))
+        self.assertTrue(inside(L['kit_odds_box']))
+        # 背包 and 市场 (L2 of the hero page): 40 cells, the header's 返回.
+        self.assertEqual(len(L['kit_grid']),gc['bag']['size'])
+        self.assertEqual(len(L['kit_mgrid']),gc['bag']['size'])
+        targets('背包',[L['page_back'],L['kit_stash_take'],L['kit_filter_btn'],L['kit_sort_btn'],L['kit_quick_btn']]+L['kit_grid'],())
+        self.assertTrue(within(L['kit_stash_take'],L['kit_stash']) and below(L['kit_stash']))
+        tabs_m=list(L['kit_mtabs'].values())
+        targets('市场 · 赌博',[L['page_back'],L['kit_odds'],L['kit_refresh']]+L['kit_shelf'],('kit_mnotice',))
+        targets('市场 · 卖出',[L['page_back'],L['kit_msel_wb'],L['kit_msell']]+L['kit_mgrid'],('kit_mpicked',))
+        self.assertEqual(len(L['kit_shelf']),gc['market']['shelf'])
+        for r in tabs_m:
+            self.assertTrue(inside(r) and r[3]>=56 and r[2]>=96 and below(r),'market tab %s (chip height, as the hero page switch)'%r)
+            for x in [L['kit_msel_wb']]+L['kit_shelf']+L['kit_mgrid']:
+                self.assertFalse(overlap(r,x),'market tab over a target')
+        # The result's chest (design 11.5): two cards side by side inside the result panel.
+        C=L['kit_chest']; rp=L['result_panel']
+        self.assertTrue(2*C['card_w']+C['gap']<=rp[2]-60 and C['card_y']+C['card_h']<=C['h'] and C['box_w']<=rp[2])
+        self.assertTrue(C['y']>=L['result_cells']['y']+48 and C['y']+C['h']<=L['result_main'][1],'the chest under the reward chips, above the buttons')
+        for k in ('market','kit_sell','kit_equip','kit_give','kit_keep','kit_take','kit_quick','kit_buy','kit_chest','kit_boss_chest','kit_chest_tap',
+                  'kit_odds_title','kit_tab_gamble','kit_tab_sell','kit_pick_wb','kit_sold','kit_free','kit_close','kit_cancel'):
+            self.assertTrue(t[k],k)
+        for k,n in (('kit_give',1),('kit_why_school',2),('kit_ok_take',3),('kit_ok_sell',2),('kit_set_miss',3),('kit_pick_title',2),('kit_card_sub',2)):
+            self.assertEqual(t[k].count('%s')+t[k].count('%d'),n,k)
         for k in ('bag_count','drop_stash','drop_sold','drop_stash_tag','grow_err_bag_full','grow_err_unique','grow_err_off'):
             self.assertTrue(t[k],k)
         self.assertTrue(t['grow_ok_craft'])
@@ -1167,8 +1224,8 @@ class Validation(unittest.TestCase):
     def test_gear(self):
         # KES-C-99 (design KES-C-95 v2, plan A, Q-145), recomputed here from the design's tables.
         g=read('gear'); ab=read('abilities')['abilities']; cm=read('combat')
-        # The switch (PM C-99#6): shipped off until KES-C-100's screens are in.
-        self.assertIs(g['enabled'],False)
+        # The switch (PM C-99#6): shipped off until KES-C-100's screens were in; on since KES-C-100.
+        self.assertIs(g['enabled'],True)
         S=['head','shoulder','chest','feet','neck','ring','main','off']
         self.assertEqual(g['slots'],S)
         self.assertEqual(set(g['slot_names']),set(S))
@@ -1922,7 +1979,7 @@ class Validation(unittest.TestCase):
         u=read('ui')
         b=read('battle')
         L=u['layout']
-        self.assertEqual(set(c),{'note','features','tabs','intros','chapter2'})
+        self.assertEqual(set(c),{'note','features','tabs','intros','chapter2','kit'})
         ids=[f['id'] for f in c['features']]
         self.assertEqual(len(set(ids)),len(ids),'feature IDs unique')
         order=stage_order(b)
@@ -1938,13 +1995,26 @@ class Validation(unittest.TestCase):
         self.assertEqual({f['id']:f['stage'] for f in c['features']},{'hero':'pine_01','talent':'pine_01','team':'pine_02','stars':'pine_02',
             'codex':'pine_03','tavern':'pine_04','hero_star':'pine_04','workshop':'pine_05','chapter2':'pine_05'},
             'C-72 plan A with KES-C-101 (C-94#37): 1-1 英雄和技能天赋 → 1-2 编队和星章 → 1-3 图鉴 → 1-4 酒馆和星级 → 1-5 工坊; no 远征团等级')
+        # KES-C-100: with the new gear on, 工坊 goes and 市场 opens with 关卡星章 on 1-2 (gear.json market.stage).
+        kit=c['kit']
+        self.assertEqual(set(kit),{'note','drop','features','intros'})
+        self.assertEqual(kit['drop'],['workshop'])
+        self.assertEqual([(f['id'],f['stage'],f['after']) for f in kit['features']],[('market',read('gear')['market']['stage'],'stars')])
+        for f in kit['features']:
+            self.assertEqual(set(f),{'id','stage','name','icon','after'})
+            self.assertIn(f['icon'],concepts)
+            self.assertIn(f['after'],ids)
+            self.assertEqual(order.index(f['stage']),order.index({x['id']:x['stage'] for x in c['features']}[f['after']]),'opens with the feature it follows')
+        self.assertTrue(set(kit['intros'])<=set(ids)-set(kit['drop'])|{f['id'] for f in kit['features']})
         # 编队's slot opens on the same stage (team.json slot_unlock), so 编队 never shows a team of one.
         self.assertEqual(read('team')['slot_unlock'][1],{f['id']:f['stage'] for f in c['features']}['team'])
         self.assertTrue(set(c['tabs'])<=set(u['tabs'])-{'home'} and set(c['tabs'].values())<=set(ids),'tabs name a tab and a feature')
         gear=[g[0] for g in read('progression')['gear']]
         pages={'home','hero','prepare','tree','tavern','map','codex','workshop'}
         texts=[]
-        for k,it in c['intros'].items():
+        all_intros=list(c['intros'].items())+list(c['kit']['intros'].items())
+        ids=ids+[f['id'] for f in c['kit']['features']]
+        for k,it in all_intros:
             self.assertIn(k,ids,'an intro belongs to a feature')
             if 'dot' in it:
                 self.assertEqual(set(it),{'dot'})
@@ -1970,6 +2040,8 @@ class Validation(unittest.TestCase):
                     self.assertIn(arg,read('recruit')['layout'])
                 elif kind=='seg':
                     self.assertIn(arg,L['hero_seg'])     # KES-C-102: a tab of the hero page switch
+                elif kind in ('kit','pick'):
+                    self.assertEqual(arg,'new')          # KES-C-100: the new item's doll slot / its cell in the slot list
                 elif kind!='act':
                     self.assertIn(st['target'],L,'a layout rect')
             self.assertLessEqual(len(max((s['text'] for s in it['steps']),key=len)),16,'one bubble line')

@@ -299,10 +299,12 @@ static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: Strin
     var first_win: bool = win and not st.first
     if first_win:
         st.first = true
-        if reward != "":
+        # KES-C-100 (review V-332 #1): with the new gear on there is no first clear badge, so the
+        # receipt names none (the result shows no 首通 cell for a badge that is not given).
+        if reward != "" and not Gear.on(data):
             first = reward
             first_key = "%s/%s/first" % [n.profile_id, stage]
-            if not Progression.owns(n, reward) and not Gear.on(data):
+            if not Progression.owns(n, reward):
                 Progression._add(n, reward, 0, 1, data)
     var got: Dictionary = run.get("stars", {})
     var rated := data.is_empty() or Unlocks.is_open(b, "stars", data)

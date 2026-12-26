@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "enabled": false,
+ "enabled": true,
  "note": "KES-C-99 装备系统（enabled 是接入开关，默认 false：关闭时游戏照旧用三格装备、工坊和锻材；KES-C-100 界面合并时改成 true。设计稿 KES-C-95 v2，所有者在 Q-145 选方案甲·宝箱为主、市场补缺）。slots 八个槽位；types 装备类型（base 是基础属性 [1 级数值, 每级增量]，按 1 级 + 每级 ×（等级 - 1）再 × base_roll 随机、取整；hands 2 为双手，占住副手；price 是市场的部位系数；lean 是类型自带的倾向）；affixes 首批 28 条词条（l1／l10 是 1 级和 10 级的取值范围，按等级线性插值，超过 10 级沿同一条线；dec 是保留的小数位，百分比按小数写、保留到 0.1%；two_hand 的词条在双手武器上范围 × two_hand_mult；kind 是倾向修正：phys 词条在法术倾向装备上权重 × off_lean，spell 词条在物理倾向装备上权重 × off_lean；tag 的词条按技能标签加增伤）；qualities 五种品质和词条数；sets 套装；legends 橙装；stages 各关掉落等级上限和首领关；chests 宝箱品质概率（白、蓝、黄、绿、橙）；bag 背包；market 赌博市场；convert 旧装备和锻材折金币（KES-C-99 实现卡提出的默认值，见 docs/plans/C-99.md）。",
  "slots": [
   "head",

@@ -792,6 +792,18 @@ static func stun(s, m: Dictionary, sec: float, h: Dictionary):
             m.cd = s._unit_cd(m)
         s.emit("stun", {"target": m.id, "unit": m.unit, "source": str(h.stats.id), "sec": sec})
 
+# KES-C-100 (review V-332 #2, design KES-C-95 section 4: damage bonuses add up and apply once): the
+# 持续伤害 tag of h's gear joins the cast's dmg_bonus sum for the burn or poison it leaves. The hit
+# value a dot is made from already holds 1 + B (B: the hero's dmg_bonus and this skill's tag bonus),
+# so the dot's share is scaled by (1 + B + dot) / (1 + B) rather than multiplied by 1 + dot on top.
+static func dot_factor(s, h: Dictionary, ab: Dictionary) -> float:
+    var dt := float(h.get("gear_tags", {}).get("dot", 0.0))
+    if dt == 0.0:
+        return 1.0
+    var fl := float(s.data.combat.rules.bonus_floor)
+    var b := Combat.stat(s.data, h.combat, "dmg_bonus") + Gear.tag_bonus(h.get("gear_tags", {}), ab)
+    return (1.0 + maxf(fl, b + dt)) / (1.0 + maxf(fl, b))
+
 # r: the applied hit (amount in), m: the enemy it landed on.
 static func landed(s, m: Dictionary, r: Dictionary, applied: Array):
     var on: Dictionary = r.get("on", {})
@@ -813,7 +825,7 @@ static func landed(s, m: Dictionary, r: Dictionary, applied: Array):
             var py := rule(h, "pyro")
             if bool(on.get("crit", false)) and not py.is_empty():
                 ratio *= float(py.mult)
-            ratio *= 1.0 + float(h.get("gear_tags", {}).get("dot", 0.0))
+            ratio *= dot_factor(s, h, ab)
             var bc := {"hz": s.hz, "value": value, "ratio": ratio, "level": int(ab.get("level", 1)), "source": str(h.stats.id)}
             if int(em.get("burn_stacks", 1)) > 1:
                 bc["stacking"] = "stack"
@@ -825,9 +837,9 @@ static func landed(s, m: Dictionary, r: Dictionary, applied: Array):
                 "level": int(ab.get("level", 1)), "source": str(h.stats.id)})
         "nature":
             var pc := {"hz": s.hz, "value": value, "level": int(ab.get("level", 1)), "source": str(h.stats.id)}
-            var dt := float(h.get("gear_tags", {}).get("dot", 0.0))
-            if dt != 0.0:
-                pc["ratio"] = float(Combat._effect(Combat.buff_def(s.data, "poison"), "dot").get("ratio", 0.0)) * (1.0 + dt)
+            var dk := dot_factor(s, h, ab)
+            if dk != 1.0:
+                pc["ratio"] = float(Combat._effect(Combat.buff_def(s.data, "poison"), "dot").get("ratio", 0.0)) * dk
             if ab.has("poison_max"):
                 pc["max_stacks"] = int(ab.poison_max)
             Combat.apply_buff(s.data, m.combat, "poison", pc)

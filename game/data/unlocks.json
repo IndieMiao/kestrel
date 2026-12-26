@@ -32,6 +32,23 @@
    {"at":"home","target":"tab:hero","text":"新功能：工坊"},
    {"at":"hero","target":"hero_ws","text":"三件合成一件，品质升一级"}]}
  },
+ "kit":{"note":"KES-C-100：新装备开关（gear.json enabled）打开时这一块生效：drop 里的功能取消（工坊），features 接在 after 指的功能后面开放（市场跟关卡星章一起在 1-2 开放，设计稿 KES-C-95 第 10 节），intros 替换同名功能的引导（英雄：穿上宝箱里的新装备，不再是徽记）。开关关着时整块不用。",
+  "drop":["workshop"],
+  "features":[
+   {"id":"market","stage":"pine_02","name":"市场","icon":"icon_market","after":"stars"}
+  ],
+  "intros":{
+   "hero":{"result":"回据点穿上新装备","steps":[
+    {"at":"home","target":"tab:hero","text":"新功能：英雄"},
+    {"at":"hero","target":"seg:gear","text":"点装备"},
+    {"at":"hero","target":"kit:new","text":"点这一格"},
+    {"at":"hero","target":"pick:new","text":"点新装备，看看它"},
+    {"at":"hero","target":"act","text":"穿上它"}]},
+   "market":{"result":"回据点逛市场","steps":[
+    {"at":"home","target":"tab:hero","text":"新功能：市场"},
+    {"at":"hero","target":"hero_ws","text":"花金币赌一件装备"}]}
+  }
+ },
  "chapter2":{"opens":"chapter2",
   "rows":[["2-1","金券活动池"],["2-2","紫、金合成"],["2-3","天赋后段"],["2-5","困难模式"]]}
 }

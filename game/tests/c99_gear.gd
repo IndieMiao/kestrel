@@ -59,7 +59,7 @@ func _initialize():
 
 func run():
     data = Content.load_all()
-    data.gear.enabled = true     # the switch on (gear.json ships it off; test_switch checks both)
+    data.gear.enabled = true     # the switch on (KES-C-100: gear.json ships it on; test_switch checks both)
     cfg = data.gear
     wipe(ROOT)
     DirAccess.make_dir_recursive_absolute(ROOT)
@@ -803,7 +803,8 @@ func test_market():
 # those refuse, no drops in battle, the chest instead.
 func test_switch():
     var off: Dictionary = Content.load_all()
-    check(not Gear.on(off) and Gear.on(data), "gear.json ships the switch off")
+    check(Gear.on(off) and Gear.on(data), "gear.json ships the switch on (KES-C-100)")
+    off.gear.enabled = false
     var cfg_s := SaveStore.load_config()
     var run := {"stage": "pine_01", "outcome": "victory", "gold": 50, "xp": 80, "stars": {"clear": true}, "drops": ["edge"],
         "team": {"lead": "bruno", "aids": [null, null]}}
@@ -852,6 +853,7 @@ func old_body(c: Dictionary, stock: Dictionary, scrap: int, coins: int) -> Dicti
 func test_convert():
     var cv: Dictionary = cfg.convert
     var off: Dictionary = Content.load_all()
+    off.gear.enabled = false
     var old := old_body(off, {"edge": [2, 1, 0, 0, 0], "twin": [1], "plate": [0, 0, 0, 1, 1]}, 30, 100)
     var want := 100 + 30 * int(cv.scrap) + 3 * int(cv.copy[0]) + 1 * int(cv.copy[1]) + int(cv.copy[3]) + int(cv.copy[4])
     var mo := Profile.migrate(old, off, "x")
@@ -866,6 +868,11 @@ func test_convert():
     var op := Gear.find_op(m.body, "convert-gear")
     check(int(op.get("coins", 0)) == want - 100 and int(op.get("scrap", 0)) == 30 and int(op.get("copies", 0)) == 6, "receipt convert-gear: %s" % [op])
     check(not Profile.migrate(m.body, data, "x").converted, "once: not again")
+    # KES-C-100 (review V-332 #3): once is kit.converted, not the receipt (ops keeps only the last 64).
+    var gone: Dictionary = m.body.duplicate(true)
+    gone.ops = []
+    gone.wallet.scrap = 5
+    check(bool(m.body.kit.converted) and not Profile.migrate(gone, data, "x").converted, "kit.converted holds once the receipt has left ops")
     check(not Profile.migrate(Profile.fresh(data, SaveStore.load_config(), "n"), data, "x").converted, "a new profile has nothing to convert")
     # Through the save file: converted and written back at once, once.
     var dir := fresh_dir("convert")
@@ -890,7 +897,8 @@ func test_flow_keeps_chest():
     f.sim._finish("victory", "clear")
     f.step()
     var got: Array = f.receipt.get("drops", [])
-    check(got.size() == 1 and f.result_model().cells.any(func(c): return c.gear), "the result shows the chest's item")
+    check(got.size() == 1 and f.kit.chest_model(f.result_lift()).cards.size() == 1 and not f.result_model().cells.any(func(c): return c.gear),
+        "the result shows the chest (KES-C-100: its card, not a reward cell)")
     var uid := str(got[0].uid)
     # Closed on the result page, the chest never opened: the next start has the item, new.
     var g = BattleFlow.new(data, {}, SETTINGS, dir)
@@ -901,8 +909,10 @@ func test_flow_keeps_chest():
     g.open_home()
     g.open_hero("bruno")
     g.hero_segment("gear")
-    check(g.hero_model().kit.cards.size() == 1 and g.kit_pick(uid) == "focus" and not bool(Gear.item(g.profile, uid).new), "the 装备 segment lists it; seen: not new")
-    check(g.press(g.layout("hero_act").get_center(), 0) == "equip" and Gear.wearer(g.profile, uid) == "bruno", "穿上 from the hero page")
+    var sl := str(Gear.item(g.profile, uid).slot)
+    check(g.press(g.rect(g.ui.layout.kit_doll[sl]).get_center(), 0) == "pick" and g.kit.open_list(sl).cells.size() == 1, "the 装备 segment lists it")
+    check(g.press(g.kit.open_list(sl).cells[0].rect.get_center(), 0) == "item" and not bool(Gear.item(g.profile, uid).new), "its detail; seen: not new")
+    check(g.press(g.rect(g.ui.layout.kit_item.right).get_center(), 0) == "equip" and Gear.wearer(g.profile, uid) == "bruno", "装备 from the hero page")
     var h = BattleFlow.new(data, {}, SETTINGS, dir)
     check(Gear.wearer(h.profile, uid) == "bruno", "worn after a restart")
     f.quit()
@@ -927,7 +937,10 @@ func test_view():
     f.step()
     view.tick(1.0 / 60)
     await process_frame
-    check(view.layer_log.size() == view.LAYERS.size() and f.result_model().cells.filter(func(c): return c.get("kit", false)).size() == 2,
+    f.kit.chest_open = true
+    view.queue_redraw()
+    await process_frame
+    check(view.layer_log.size() == view.LAYERS.size() and f.kit.chest_model(f.result_lift()).cards.size() == 2,
         "the result with the boss chest's two items drawn")
     var rng := rng_of(4)
     for i in range(12):
@@ -936,7 +949,6 @@ func test_view():
     f.open_home()
     f.open_hero("bruno")
     f.hero_segment("gear")
-    f.kit_pick(str(f.kit_bag()[0]))
     view.queue_redraw()
     await process_frame
     await process_frame

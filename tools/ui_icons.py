@@ -538,6 +538,101 @@ def icon_check(c):
                     k.set(x, y, 'm')
 
 
+
+# KES-C-100 new gear (design KES-C-95 v2 section 11): the paper doll's slot icons (头 / 肩膀 / 鞋子 /
+# 项链 / 戒指; 衣服 keeps icon_armor, 主手 icon_sword, 副手 icon_shield from the ui pack), the market
+# and the bag.
+
+def icon_helm(c):
+    """Helmet: a dome with a cheek guard and a dark eye slit, mirrored."""
+    def dome(k):
+        k.poly([(4, 20), (4, 10), (6, 6), (9, 4), (12, 3.5), (15, 4), (18, 6), (20, 10), (20, 20), (15, 20), (15, 14),
+                (9, 14), (9, 20)], lambda x, y: 'w' if x < 9 and y < 11 else ('s' if x < 15 else 'g'))
+        k.rect(6, 11, 17, 12, 'K')
+        k.rect(11, 4, 12, 10, 'i')
+        k.rect(11, 13, 12, 19, 'g')
+    c.paste(layer(dome))
+
+
+def icon_pauldron(c):
+    """Two shoulder plates over a strap."""
+    def plate(k, x0):
+        k.poly([(x0, 15), (x0 + 1, 10), (x0 + 4, 7), (x0 + 8, 7), (x0 + 9, 9), (x0 + 9, 15)],
+               lambda x, y: 'w' if y < 10 else ('s' if y < 13 else 'g'))
+        k.rect(x0 + 1, 12, x0 + 8, 12, 'd')
+    def strap(k):
+        k.rect(8, 13, 15, 15, 'b')
+        k.rect(8, 13, 15, 13, 'o')
+    c.paste(layer(strap))
+    c.paste(layer(lambda k: plate(k, 2)))
+    c.paste(layer(lambda k: plate(k, 12)))
+
+
+def icon_boot(c):
+    """A boot seen from the side, toe to the right, a lighter cuff."""
+    def boot(k):
+        k.poly([(6, 3), (13, 3), (13, 14), (19, 15), (20.5, 18), (20.5, 21), (5, 21), (5, 14), (6, 13)],
+               lambda x, y: 'o' if x < 9 else ('b' if y < 18 else 'B'))
+        k.rect(5, 3, 14, 5, 't')
+        k.rect(5, 19, 20, 20, 'B')
+    c.paste(layer(boot))
+
+
+def icon_necklace(c):
+    """A V of chain links with a red gem in a gold setting."""
+    def chain(k):
+        for i in range(6):
+            k.set(4 + i, 3 + i * 2, 'G')
+            k.set(5 + i, 4 + i * 2, 'y')
+            k.set(19 - i, 3 + i * 2, 'G')
+            k.set(18 - i, 4 + i * 2, 'y')
+    def gem(k):
+        k.disc(11.5, 17, 4.2, 'G')
+        k.disc(11.5, 17, 2.8, lambda x, y: 'e' if x + y < 28 else 'R')
+        k.set(10, 15, 'p')
+    c.paste(layer(chain))
+    c.paste(layer(gem))
+
+
+def icon_ring(c):
+    """A gold band with a blue stone on top."""
+    def band(k):
+        k.ring(11.5, 14, 7.2, 4.6, lambda x, y: 'Y' if x < 9 and y < 15 else ('y' if x < 15 else 'G'))
+    def stone(k):
+        k.poly([(8, 7), (10, 3), (13, 3), (15, 7), (11.5, 10)], lambda x, y: 'i' if x < 12 and y < 6 else ('V' if x < 13 else 'v'))
+    c.paste(layer(band))
+    c.paste(layer(stone))
+
+
+def icon_market(c):
+    """A market stall: striped awning, wooden counter, a coin on it."""
+    def stall(k):
+        k.rect(4, 11, 5, 20, 'b')
+        k.rect(18, 11, 19, 20, 'b')
+        k.rect(3, 15, 20, 18, lambda x, y: 'o' if y == 15 else 'b')
+    def awning(k):
+        k.poly([(2, 10), (4, 4), (19, 4), (21, 10)], lambda x, y: 'e' if (x // 3) % 2 == 0 else 'w')
+        k.rect(2, 10, 21, 11, lambda x, y: 'R' if (x // 3) % 2 == 0 else 's')
+    def coin(k):
+        k.disc(11.5, 13, 2.4, lambda x, y: 'Y' if x < 12 else 'y')
+    c.paste(layer(stall))
+    c.paste(layer(awning))
+    c.paste(layer(coin))
+
+
+def icon_bag(c):
+    """A tied sack: round body, a cord at the neck, a lighter flap."""
+    def sack(k):
+        k.disc(11.5, 14.5, 6.8, lambda x, y: 'c' if x < 9 and y < 14 else ('t' if x < 14 else 'o'))
+        k.poly([(8, 9), (9, 4), (14, 4), (15, 9)], lambda x, y: 't' if x < 12 else 'o')
+    def cord(k):
+        k.rect(8, 8, 15, 9, 'B')
+        k.set(16, 10, 'B')
+        k.set(17, 11, 'B')
+    c.paste(layer(sack))
+    c.paste(layer(cord))
+
+
 ICONS = {
     'icon_scrap': (icon_scrap, '锻材'),
     'icon_talent_point': (icon_talent_point, '天赋点'),
@@ -559,6 +654,13 @@ ICONS = {
     'icon_crown': (icon_crown, '主将'),
     'icon_fort': (icon_fort, '据点'),
     'icon_check': (icon_check, '已装备'),
+    'icon_helm': (icon_helm, '头部'),
+    'icon_pauldron': (icon_pauldron, '肩膀'),
+    'icon_boot': (icon_boot, '鞋子'),
+    'icon_necklace': (icon_necklace, '项链'),
+    'icon_ring': (icon_ring, '戒指'),
+    'icon_market': (icon_market, '市场'),
+    'icon_bag': (icon_bag, '背包'),
 }
 
 
