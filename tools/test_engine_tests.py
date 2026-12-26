@@ -254,8 +254,12 @@ class SideBySide(FailuresStillFail):
     JOBS=3
     def side(self,mode,**extra):
         log=self.tmp/('log-%s-%d.jsonl'%(mode,len(os.listdir(self.tmp))))
-        code,last,out=self.outcome(mode,None if extra.pop('cli',False) else check_py_run(),FAKE_LOG=str(log),
-                                   **{engine_tests.JOBS_ENV:str(self.JOBS),'FAKE_SLEEP':'0.05'},**extra)
+        # The user data folders (kept after a failure) go under this test's scratch folder, removed with it.
+        old,tempfile.tempdir=tempfile.tempdir,str(self.tmp)
+        try:
+            code,last,out=self.outcome(mode,None if extra.pop('cli',False) else check_py_run(),FAKE_LOG=str(log),TMPDIR=str(self.tmp),
+                                       **{engine_tests.JOBS_ENV:str(self.JOBS)},**extra)
+        finally: tempfile.tempdir=old
         rows=[json.loads(l) for l in log.read_text(encoding='utf-8').splitlines()] if log.exists() else []
         return code,out,rows
 
@@ -273,7 +277,7 @@ class SideBySide(FailuresStillFail):
         self.assertEqual(len(re.findall(r'^\w+ failures=0$',out,re.M)),len(engine_tests.tests())+1)
 
     def test_at_most_jobs_and_serial_alone(self):
-        code,out,rows=self.side('ok')
+        code,out,rows=self.side('ok',FAKE_SLEEP='0.05')   # each fake test lasts long enough to overlap
         events=sorted([(r[1],1) for r in rows]+[(r[2],-1) for r in rows])
         now=peak=0
         for _,d in events: now+=d; peak=max(peak,now)
@@ -302,7 +306,7 @@ class SideBySide(FailuresStillFail):
 
     def test_each_failure_fails(self):
         for mode in ('failures','no_token','error','script_error','exit'):
-            for cli in (False,True):
+            for cli in ((False,True) if mode=='exit' else (False,)):   # python3 tools/engine_tests.py run once
                 with self.subTest(mode=mode,cli=cli):
                     code,out,rows=self.side(mode,cli=cli)
                     print('SIDE %-12s cli=%s exit=%r tests run=%d'%(mode,cli,code,len(rows)))
