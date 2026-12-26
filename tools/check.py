@@ -9,6 +9,8 @@ The merge host runs main's workflow file against the candidate, so a card's own 
 workflow from before it. Inside that workflow (GITHUB_WORKFLOW "Cardigan check") a bare call is
 its lint step, which has always come after a test step that ran the test part, so it runs the
 lint part. Locally, and anywhere else, a bare call runs everything.
+KES-C-110: the engine tests run several at a time, KESTREL_ENGINE_JOBS of them (default: the CPU
+count; KESTREL_ENGINE_JOBS=1 runs them one by one as before), see tools/engine_tests.py.
 """
 import os,shutil,subprocess,sys,json,tempfile,hashlib
 from pathlib import Path

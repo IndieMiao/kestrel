@@ -11,6 +11,11 @@
     ERROR:, or exiting non-zero stops both tools/check.py's own run() and `engine_tests.py run`
     (KES-C-109: the remote test step runs check.py --part test) at that test with a non-zero exit; with every test passing both reach
     tour_record and its recorder log check;
+  - KES-C-110, side by side (KESTREL_ENGINE_JOBS>1, fake Godot): the same tests run as one by one;
+    up to JOBS at a time and more than one at once; SERIAL (c32_perf) only after all others ended;
+    each test in its own user data folder (XDG_DATA_HOME), checked by the probe first, and a probe
+    that answers with a shared folder stops the run; a failure does not stop the others, it is named
+    (ENGINE_TEST_FAIL) and listed at the end with a non-zero exit; bad KESTREL_ENGINE_JOBS values stop;
   - the merge host: two cards each add one test file onto the same base, merged with `git merge`
     and `git merge-tree --write-tree`: no conflict, and the merged tree finds both tests while
     check.py and the workflow stay byte for byte the base. The old way (each card appends a line
@@ -19,7 +24,7 @@ No Godot needed. Every git command and its output are printed.
 
 Run: python3 tools/test_engine_tests.py
 """
-import os,re,shutil,subprocess,sys,tempfile,unittest
+import contextlib,io,json,os,re,shutil,subprocess,sys,tempfile,unittest
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'tools'))
@@ -158,8 +163,17 @@ class Rules(unittest.TestCase):
 FAKE_GODOT='''#!%s
 # Fake Godot for KES-C-81: prints "<TOKEN> failures=0" for the test it is given (token read from the
 # file), except for FAKE_TARGET, where FAKE_MODE picks the failure. tour_record gets no tour log.
-import os,re,sys
+# KES-C-110: answers the user data probe, and logs [stem, start, end, XDG_DATA_HOME] to FAKE_LOG.
+import json,os,re,sys,time
 script=sys.argv[sys.argv.index('--script')+1].removeprefix('res://')
+if script=='tests/lib/user_dir_probe.gd':
+    print('USER_DIR_PROBE '+(os.environ.get('FAKE_PROBE_DIR') or os.path.join(os.environ['XDG_DATA_HOME'],'godot','app_userdata','Kestrel')))
+    sys.exit(0)
+start=time.time()
+time.sleep(float(os.environ.get('FAKE_SLEEP','0')))
+if os.environ.get('FAKE_LOG'):
+    with open(os.environ['FAKE_LOG'],'a',encoding='utf-8') as f:
+        f.write(json.dumps([os.path.basename(script)[:-3],start,time.time(),os.environ.get('XDG_DATA_HOME')])+'\\n')
 text=open(os.path.join('game',script),encoding='utf-8').read()
 token=re.search(r'"([A-Z][A-Z0-9_]*) failures=',text).group(1)
 mode=os.environ['FAKE_MODE'] if script=='tests/%%s.gd'%%os.environ['FAKE_TARGET'] else 'ok'
@@ -192,15 +206,17 @@ class FailuresStillFail(unittest.TestCase):
     def runners(self):
         yield 'tools/check.py run()',check_py_run()
         yield 'tools/engine_tests.py run',None
-    def outcome(self,mode,runner):
-        """(exit code or message, last script run) of run_all with the fake engine."""
+    def outcome(self,mode,runner,**extra):
+        """(exit code or message, last script run) of run_all with the fake engine, one test at a time
+        (KES-C-110: KESTREL_ENGINE_JOBS=1, the run from before) unless extra sets it."""
         env=dict(os.environ,FAKE_MODE=mode,FAKE_TARGET=self.TARGET)
+        env[engine_tests.JOBS_ENV]='1'
+        env.update(extra)
         if runner is None:   # python3 tools/engine_tests.py run with GODOT_BIN set
             cp=subprocess.run([sys.executable,'tools/engine_tests.py','run'],cwd=root,env=dict(env,GODOT_BIN=str(self.fake)),
                               stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8')
             out,code=cp.stdout,cp.returncode
         else:
-            import contextlib,io
             buf=io.StringIO(); old=dict(os.environ); os.environ.update(env)
             try:
                 with contextlib.redirect_stdout(buf): engine_tests.run_all(str(self.fake),runner)
@@ -208,7 +224,7 @@ class FailuresStillFail(unittest.TestCase):
             except SystemExit as e: code=e.code
             finally: os.environ.clear(); os.environ.update(old)
             out=buf.getvalue()
-        last=re.findall(r'^> .* --script res://tests/(\w+)\.gd',out,re.M)[-1]
+        last=(re.findall(r'^> .* --script res://tests/(\w+)\.gd',out,re.M) or [None])[-1]
         return code,last,out
 
     def test_each_failure_fails(self):
@@ -232,6 +248,89 @@ class FailuresStillFail(unittest.TestCase):
                 self.assertEqual(len(re.findall(r'^\w+ failures=0$',out,re.M)),len(engine_tests.tests())+1)
                 self.assertIn('unexpected stage runs',str(code)+out)
                 self.assertEqual(len(re.findall(r'(?m)^ENGINE_TEST_TIME \w+ [\d.]+s of \d+s \(\d+%\)$',out)),len(engine_tests.tests())+1)   # each test and tour_record timed
+
+class SideBySide(FailuresStillFail):
+    """KES-C-110: KESTREL_ENGINE_JOBS>1 with the fake Godot."""
+    JOBS=3
+    def side(self,mode,**extra):
+        log=self.tmp/('log-%s-%d.jsonl'%(mode,len(os.listdir(self.tmp))))
+        code,last,out=self.outcome(mode,None if extra.pop('cli',False) else check_py_run(),FAKE_LOG=str(log),
+                                   **{engine_tests.JOBS_ENV:str(self.JOBS),'FAKE_SLEEP':'0.05'},**extra)
+        rows=[json.loads(l) for l in log.read_text(encoding='utf-8').splitlines()] if log.exists() else []
+        return code,out,rows
+
+    def test_same_tests_as_one_by_one(self):
+        _,_,one=self.outcome('ok',check_py_run())
+        code,out,rows=self.side('ok')
+        timed=lambda o:sorted(re.findall(r'(?m)^ENGINE_TEST_TIME (\w+) ',o))
+        print('SIDE ok exit=%r tests=%d one-by-one=%d'%(code,len(timed(out)),len(timed(one))))
+        self.assertEqual(timed(out),timed(one))
+        self.assertEqual(sorted(r[0] for r in rows),sorted([s for s,_ in engine_tests.tests()]+['tour_record']))
+        self.assertIn('ENGINE_TESTS jobs=%d (KESTREL_ENGINE_JOBS)'%self.JOBS,out)
+        self.assertIn('ENGINE_TESTS jobs=1 (KESTREL_ENGINE_JOBS)',one)
+        # Both stop at the recorder log check of the fake tour_record, after every test passed.
+        self.assertIn('unexpected stage runs',str(code)+out)
+        self.assertEqual(len(re.findall(r'^\w+ failures=0$',out,re.M)),len(engine_tests.tests())+1)
+
+    def test_at_most_jobs_and_serial_alone(self):
+        code,out,rows=self.side('ok')
+        events=sorted([(r[1],1) for r in rows]+[(r[2],-1) for r in rows])
+        now=peak=0
+        for _,d in events: now+=d; peak=max(peak,now)
+        print('SIDE peak=%d of jobs=%d serial=%s'%(peak,self.JOBS,sorted(engine_tests.SERIAL)))
+        self.assertGreater(peak,1); self.assertLessEqual(peak,self.JOBS)
+        self.assertIn('c32_perf',engine_tests.SERIAL)
+        self.assertLessEqual(set(engine_tests.SERIAL),{s for s,_ in engine_tests.tests()})
+        for stem in engine_tests.SERIAL:
+            mine=next(r for r in rows if r[0]==stem)
+            others=[r for r in rows if r[0]!=stem]
+            self.assertGreaterEqual(mine[1],max(r[2] for r in others),stem+' starts after every other test ended')
+
+    def test_own_user_folder(self):
+        code,out,rows=self.side('ok')
+        folders=[r[3] for r in rows]
+        self.assertEqual(len(set(folders)),len(rows)); self.assertNotIn(None,folders)
+        self.assertNotIn(os.environ.get('XDG_DATA_HOME'),folders)
+        self.assertTrue(all(Path(f).parent.name==r[0] for f,r in zip(folders,rows)),folders[:3])
+        self.assertRegex(out,r'(?m)^ENGINE_TESTS user data per test, e\.g\. .*_probe/data/godot/app_userdata/Kestrel$')
+
+    def test_shared_folder_stops(self):
+        code,out,rows=self.side('ok',FAKE_PROBE_DIR=str(Path.home()/'.local/share/godot/app_userdata/Kestrel'))
+        print('SIDE probe outside: exit=%r'%code)
+        self.assertIn('ENGINE_TESTS user data is not under',str(code)); self.assertIn('KESTREL_ENGINE_JOBS=1',str(code))
+        self.assertEqual(rows,[])
+
+    def test_each_failure_fails(self):
+        for mode in ('failures','no_token','error','script_error','exit'):
+            for cli in (False,True):
+                with self.subTest(mode=mode,cli=cli):
+                    code,out,rows=self.side(mode,cli=cli)
+                    print('SIDE %-12s cli=%s exit=%r tests run=%d'%(mode,cli,code,len(rows)))
+                    self.assertNotIn(code,(0,None))
+                    # The others still run, the failed one is named, then listed at the end.
+                    self.assertEqual(len(rows),len(engine_tests.tests())+1)
+                    self.assertRegex(out,r'(?m)^ENGINE_TEST_TIME %s [\d.]+s of %ds \(\d+%%\) FAILED$'%(self.TARGET,engine_tests.LIMIT))
+                    self.assertNotRegex(out,r'(?m)^ENGINE_TEST_TIME (?!%s ).* FAILED$'%self.TARGET)
+                    self.assertRegex(out,r'(?m)^ENGINE_TEST_FAIL %s: .+$'%self.TARGET)
+                    # The fake tour_record has no tour log: its recorder check fails too, and is listed.
+                    self.assertRegex(out,r'(?m)^ENGINE_TESTS FAILED 2 of %d: %s \(.+\) tour_record \(recorder log check: unexpected stage runs'%(
+                        len(engine_tests.tests())+1,self.TARGET))
+
+    def test_control_reaches_the_tour_log_check(self): pass   # test_same_tests_as_one_by_one
+
+    def test_jobs_values(self):
+        old=os.environ.get(engine_tests.JOBS_ENV)
+        try:
+            for v,want in (('1',1),('4',4),(' 2 ',2)):
+                os.environ[engine_tests.JOBS_ENV]=v; self.assertEqual(engine_tests.jobs(),want)
+            os.environ[engine_tests.JOBS_ENV]=''; self.assertGreaterEqual(engine_tests.jobs(),1)
+            for v in ('0','-1','x','2.5'):
+                os.environ[engine_tests.JOBS_ENV]=v
+                with self.assertRaises(SystemExit) as cm: engine_tests.jobs()
+                self.assertIn(engine_tests.JOBS_ENV,str(cm.exception.code))
+        finally:
+            if old is None: os.environ.pop(engine_tests.JOBS_ENV,None)
+            else: os.environ[engine_tests.JOBS_ENV]=old
 
 class ParallelMerge(unittest.TestCase):
     """Two cards add a test each onto the same main; the merge host merges A, then B onto it."""
