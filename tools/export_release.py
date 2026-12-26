@@ -1,12 +1,12 @@
 """C-27: export one release (0.1.0, codename finger) for Linux x86_64, macOS (Apple silicon) and
-Android debug, all from the same commit (KES-C-40: 0.2.0, KES-C-53: 0.3.0, KES-C-58: 0.3.1, KES-C-87: 0.3.2, KES-C-91: 0.3.3, Android only, `--only android`). For the owner's own machines only: nothing is uploaded,
+Android debug, all from the same commit (KES-C-40: 0.2.0, KES-C-53: 0.3.0, KES-C-58: 0.3.1, KES-C-87: 0.3.2, KES-C-91: 0.3.3, KES-C-104: 0.4.0, Android only, `--only android`). For the owner's own machines only: nothing is uploaded,
 desktop builds carry no certificate signature and are not notarized (macOS gets Godot's built-in
 ad-hoc signature, without which Apple silicon refuses to start an arm64 app), the APK has only the
 debug signature of tools/export_android.py.
 
     python3 tools/export_release.py               # preflight, export, verify -> build/release/<version>/
     python3 tools/export_release.py --check       # preflight only, list what this machine is missing
-    python3 tools/export_release.py --verify build/release/0.3.3   # re-check packages built earlier
+    python3 tools/export_release.py --verify build/release/0.4.0   # re-check packages built earlier
     python3 tools/export_release.py --only linux,macos             # a subset (manifest says which)
 
 The game is taken from `git archive <ref>` (default HEAD), not from the working tree, so every

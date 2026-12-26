@@ -19,7 +19,7 @@ extends SceneTree
 # fallback (font_fallback_file); every prop pack and mob set named by data/pixel_art.json is
 # in the pack with its recorded hashes and sizes.
 # C-27: an optional seventh argument is the release version; the pack's project.binary must
-# carry it as application/config/version (the map corner shows it, "版本 0.3.3").
+# carry it as application/config/version (the map corner shows it, "版本 0.4.0").
 # KES-C-55: the project icon the pack names (application/config/icon) is in the pack as the raw
 # pixel PNG, so the engine can load it for the desktop window icon at start-up.
 # KES-C-57: the text server's ICU break data (icudt_godot.dat) is in the pack.
