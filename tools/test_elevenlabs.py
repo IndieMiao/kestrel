@@ -2,7 +2,9 @@
 KES-C-76). Fake transport, decoder and Godot saver: no network, no key, no cost.
   python3 tools/test_elevenlabs.py
 """
+import contextlib
 import copy
+import io
 import json
 import math
 import shutil
@@ -418,6 +420,22 @@ class Committed(unittest.TestCase):
             self.assertLessEqual(out['spent_by_card'].get(card, 0), r['budget_usd'], card)
         out = el.install(p, check=True)
         self.assertTrue(out['ok'], out)
+
+    def test_ambient_loops_not_elevenlabs(self):
+        """KES-C-114: game/assets/audio/ambient holds the procedural loops of tools/ambient_gen.py, not ElevenLabs
+        output; install --check leaves that folder alone and here the shipped files must be exactly what the
+        generator writes (and the folder holds nothing else)."""
+        import ambient_gen
+        self.assertEqual(el.NOT_ELEVENLABS, {'ambient': 'tools/ambient_gen.py'})
+        shipped = el.GAME_AUDIO / 'ambient'
+        with tempfile.TemporaryDirectory() as d:
+            with contextlib.redirect_stdout(io.StringIO()):
+                ambient_gen.main(['--out', d])
+            made = sorted(x.name for x in Path(d).iterdir())
+            self.assertEqual(made, ['dungeon.wav', 'dungeon.wav.import', 'jungle.wav', 'jungle.wav.import'])
+            self.assertEqual(sorted(x.name for x in shipped.iterdir()), made)
+            for n in made:
+                self.assertEqual((Path(d) / n).read_bytes(), (shipped / n).read_bytes(), n)
 
     def test_profile(self):
         p = el.load_profile()
