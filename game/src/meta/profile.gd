@@ -14,6 +14,8 @@ extends RefCounted
 #    gear: {stock: {id: [copies per quality, white..gold]} (every copy, worn or not),
 #           worn: {hero: {slot: {id, q}}} (empty slots left out; at most count(id, q) copies
 #           of one template and quality are worn in all)},
+#    kit: {items, bag, stash, worn {hero: {slot: uid}}, next, pity, market} (KES-C-99 new gear,
+#         src/meta/gear.gd; empty while gear.json enabled is off; added to a file that has none),
 #    stages: {stage_id: {stars: {clear, hp, time}, first: bool}},
 #    settled: [run_id],
 #    ledger: [{run, stage, outcome, coins, xp, first, first_key, drops: [{gear, new, scrap}], scrap,
@@ -23,6 +25,9 @@ extends RefCounted
 #            src/meta/tavern.gd; checked by Tavern.check when present),
 #    intros: [feature id] (first-time intros still to show, oldest first),
 #    bestiary: {unit: 1} (KES-C-71: enemies met, src/meta/bestiary.gd)}
+# KES-C-99 (switch gear.json enabled, PM C-99#6): with the new gear on, opening a profile that
+# still has old gear or scrap turns them into coins once (Gear.convert, migrate's "converted");
+# off, nothing of the old gear changes.
 # KES-C-101 (design KES-C-94 section 8, C-94#37): a body of any older schema is not converted.
 # migrate() answers "old" and SaveStore renames the old files beside the save (kept on the
 # device, never read again) and starts a new profile: Bruno at level 1 with 旋风斩, only 1-1
@@ -45,6 +50,7 @@ const Tavern = preload("res://src/meta/tavern.gd")
 const Bestiary = preload("res://src/meta/bestiary.gd")
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const Heroes = preload("res://src/meta/heroes.gd")
+const Gear = preload("res://src/meta/gear.gd")      # KES-C-99
 const SCHEMA := 11
 const STAR_KEYS := ["clear", "hp", "time"]
 const MAX_QUALITIES := 5      # gear.stock rows: white .. gold (progression.json qualities, verify.py)
@@ -66,16 +72,16 @@ static func fresh(data: Dictionary, cfg: Dictionary, profile_id: String) -> Dict
         "team": TeamRules.fit(start.get("team", data.follow.team), n), "team_slots": n,
         "wallet": {"coins": 0, "scrap": 0},
         "heroes": {"owned": owned, "loans": start.get("loans", {}).duplicate(true)},
-        "gear": {"stock": {}, "worn": {}},
+        "gear": {"stock": {}, "worn": {}}, "kit": Gear.fresh_gear(),
         "stages": {}, "settled": [], "ledger": [], "ops": [], "intros": [], "bestiary": {},
     })
 
 # ---- migration ----
 
-# Returns {ok, body, from, code}: code "" for a current body, "old" for an older schema (KES-C-101:
+# Returns {ok, body, from, code, converted}: code "" for a current body, "old" for an older schema (KES-C-101:
 # not converted, SaveStore keeps the file aside and starts anew), "newer" for a schema this build
 # does not know (the file must stay untouched), "bad" when there is no usable schema number.
-static func migrate(body: Dictionary, _data: Dictionary, _profile_id: String) -> Dictionary:
+static func migrate(body: Dictionary, data: Dictionary, _profile_id: String) -> Dictionary:
     var v = body.get("schema")
     if not (v is float or v is int) or int(v) < 1 or float(v) != floorf(float(v)):
         return {"ok": false, "code": "bad", "from": -1, "body": {}}
@@ -84,7 +90,14 @@ static func migrate(body: Dictionary, _data: Dictionary, _profile_id: String) ->
         return {"ok": false, "code": "newer", "from": from, "body": {}}
     if from < SCHEMA:
         return {"ok": false, "code": "old", "from": from, "body": {}}
-    return {"ok": true, "code": "", "from": from, "body": body.duplicate(true)}
+    var n: Dictionary = body.duplicate(true)
+    if not n.has("kit"):
+        n["kit"] = Gear.fresh_gear()     # KES-C-99: a file written before the new gear
+    var converted := false
+    if Gear.needs_convert(n, data):
+        n = Gear.convert(n, data)        # KES-C-99: switch on, old gear and scrap into coins (once)
+        converted = true
+    return {"ok": true, "code": "", "from": from, "body": n, "converted": converted}
 
 # ---- checks ----
 
@@ -153,6 +166,10 @@ static func check(b: Dictionary) -> String:
             if not (x is Dictionary) or not (x.get("id") is String) or not _count(x.get("q")) or int(x.q) >= MAX_QUALITIES \
                     or Progression.worn_count(b, x.id, int(x.q)) > Progression.count(b, x.id, int(x.q)):
                 return "gear.worn.%s.%s" % [who, s]
+    if b.has("kit"):
+        var bad_k := Gear.check(b)      # KES-C-99
+        if bad_k != "":
+            return bad_k
     var it = b.get("intros")
     if not (it is Array) or not it.all(func(x): return x is String):
         return "intros"
@@ -258,6 +275,11 @@ static func receipt(b: Dictionary, run_id: String) -> Dictionary:
 # booked on each owned fielded hero (receipt "heroes_xp" {hero: {xp, catch_up, from, to}}); a
 # stage's first victory with a team.json gift gives that hero (receipt "gift") before the slot
 # it opens is filled. Coins are the only thing the ledger's xp no longer adds to (no team XP).
+# KES-C-99 (also only with data, and only with gear.json enabled on): no badge and no drops from the
+# run; a victory books the stage's chest (Gear.book_chest, plan A) into the kit in this same body,
+# so the items are there whether or not the chest is ever opened, and a run_id booked again gives
+# nothing again (receipt "chest", "drops" the chest's items); a victory also gives the market's
+# free refresh back.
 # Returns {body, receipt, duplicate}. A run_id already booked returns the stored receipt
 # and the body unchanged.
 static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: String, cfg: Dictionary,
@@ -280,7 +302,7 @@ static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: Strin
         if reward != "":
             first = reward
             first_key = "%s/%s/first" % [n.profile_id, stage]
-            if not Progression.owns(n, reward):
+            if not Progression.owns(n, reward) and not Gear.on(data):
                 Progression._add(n, reward, 0, 1, data)
     var got: Dictionary = run.get("stars", {})
     var rated := data.is_empty() or Unlocks.is_open(b, "stars", data)
@@ -313,7 +335,15 @@ static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: Strin
             n.team_slots = open
             slots = open
             slot_hero = _fill_slot(n, open - 1, data)
-        loot = Progression.book_drops(n, run.get("drops", []), data)
+        if Gear.on(data):
+            if not n.has("kit"):
+                n["kit"] = Gear.fresh_gear()
+            var chest := Gear.book_chest(n, run_id, stage, win, first_win, TeamRules.slots(run.get("team", n.team)), data)
+            loot = {"drops": chest.items, "scrap": 0, "chest": chest.kind}
+            if win and bool(Gear.cfg(data).get("market", {}).get("free_per_win", false)):
+                n.kit.market.free = true
+        else:
+            loot = Progression.book_drops(n, run.get("drops", []), data)
         tickets = earned_tickets(data, win, first_win, new_stars if rated else 0)
         if tickets > 0:
             var kind := str(data.progression.recruit_tickets.ticket)
@@ -329,6 +359,8 @@ static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: Strin
     var e := {"run": run_id, "stage": stage, "outcome": str(run.outcome), "coins": coins, "xp": xp,
         "first": first, "first_key": first_key, "drops": loot.drops, "scrap": int(loot.scrap), "tickets": tickets,
         "slots": slots, "slot_hero": slot_hero, "gift": gift, "rated": rated, "unlocks": unlocked, "heroes_xp": heroes_xp}
+    if loot.has("chest"):
+        e["chest"] = str(loot.chest)     # KES-C-99 (new gear on): "", normal, boss or replay
     # KES-C-71: enemies this run met join the bestiary ("met_new": the ones met for the first time).
     e["met_new"] = Bestiary.record(n, run.get("met", []))
     n.ledger.append(e)

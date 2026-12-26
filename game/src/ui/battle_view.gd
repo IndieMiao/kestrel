@@ -2659,7 +2659,7 @@ func _unlock_strip(r: Rect2, u: Dictionary) -> float:
 
 # One reward: icon (2x) over its number or name; gear in its quality's rim, n copies as ×n.
 func _reward_cell(r: Rect2, c: Dictionary):
-    var rim := quality_color(int(c.q)) if int(c.q) >= 0 else (Color("ffd166") if c.gear else C_BTN_EDGE)
+    var rim := (kit_color(int(c.q)) if c.get("kit", false) else quality_color(int(c.q))) if int(c.q) >= 0 else (Color("ffd166") if c.gear else C_BTN_EDGE)
     box(r, Color("1c3652"), rim, 4.0 if c.gear else 3.0)
     icon(str(c.icon), r.position + Vector2(r.size.x * 0.5, 46), Color.WHITE, 2)
     var s: String = c.text
@@ -3155,7 +3155,10 @@ func _hero_panel():
         "skills":
             _hero_skills(m.skills)
         "gear":
-            _hero_gear(m)
+            if not m.get("kit", {}).is_empty():
+                _kit_gear(m.kit, m)     # KES-C-99: the new gear (switch on)
+            else:
+                _hero_gear(m)
     var wr: Rect2 = flow.layout("hero_ws")
     if m.ws_open:
         button(wr, flow.text("workshop"), 30, "secondary", "", Color.WHITE, "icon_anvil")
@@ -3462,6 +3465,45 @@ func _bag_cell(r: Rect2, c: Dictionary):
             x += e.w + 8.0
 
 # C-33 quality colours (ui.json quality_colors, white .. gold).
+# KES-C-99 the new gear's quality colours (ui.json kit_quality_colors: white, blue, yellow, green
+# set, orange legend).
+func kit_color(q: int) -> Color:
+    var qc: Array = flow.ui.get("kit_quality_colors", [])
+    return Color(str(qc[q])) if q >= 0 and q < qc.size() else Color.WHITE
+
+# KES-C-99 the hero page's 装备 segment with the new gear switched on (interim until KES-C-100):
+# the eight slots (icon and the worn item's level in its quality colour, the picked slot
+# outlined), the bag cells (level and type in the item's quality colour), the detail area with its
+# one action (穿上 / 卸下), the last result and 一键换装.
+func _kit_gear(k: Dictionary, m: Dictionary):
+    var L: Dictionary = flow.ui.layout
+    for s in k.slots:
+        var r: Rect2 = BattleFlow.rect(L.kit_slots[s.slot])
+        var on: bool = s.gear != ""
+        var foc: bool = k.slot_sel == s.slot
+        box(r, Color("1c3652"), ui_color("edge", "select") if foc else (kit_color(s.q) if on else C_BTN_EDGE), 5.0 if foc else (4.0 if on else 3.0))
+        icon(str(flow.ui.kit_slot_icons.get(s.slot, "icon_chest")), r.position + Vector2(30, r.size.y * 0.5), Color.WHITE if on else Color(0.3, 0.32, 0.4), 1)
+        var nm: String = "Lv%d" % int(s.level) if on else str(s.label)
+        dstr(r.position + Vector2(52, r.size.y * 0.5 + 9), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fit(nm, 24, r.size.x - 60),
+            kit_color(s.q) if on else Color("8aa2b8"))
+    label(BattleFlow.rect(L.kit_bag_title).position + Vector2(0, 30), k.bag_line, 24, Color("7bead3"))
+    for i in range(mini(k.cards.size(), L.kit_bag.size())):
+        var c: Dictionary = k.cards[i]
+        var r: Rect2 = BattleFlow.rect(L.kit_bag[i])
+        box(r, Color("1c3652"), ui_color("edge", "select") if c.focus else kit_color(c.q), 6.0 if c.focus else 4.0)
+        icon(str(c.icon), r.position + Vector2(r.size.x * 0.5, 38), Color.WHITE, 2)
+        center_label(Rect2(box_inner(r).position.x, r.position.y + 58, box_inner(r).size.x, 30), c.base, 24, kit_color(c.q))
+    var dr: Rect2 = BattleFlow.rect(L.hero_detail)
+    _dashed(dr, C_BTN_EDGE)
+    if k.detail != "":
+        var ar: Rect2 = flow.layout("hero_act")
+        dmstr(dr.position + Vector2(16, 30), k.detail, HORIZONTAL_ALIGNMENT_LEFT, ar.position.x - dr.position.x - 28, 24, 5, kit_color(int(k.detail_q)))
+        if k.act.kind != "":
+            button(ar, k.act.text, 24, "normal")
+    if m.notice != "":
+        center_label(BattleFlow.rect(L.hero_notice), m.notice, 24, Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
+    button(flow.layout("hero_auto"), flow.text("hero_auto"), 30, "normal")
+
 func quality_color(q: int) -> Color:
     var qc: Array = flow.ui.get("quality_colors", [])
     return Color(str(qc[q])) if q >= 0 and q < qc.size() else Color.WHITE

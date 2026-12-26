@@ -23,6 +23,12 @@ extends RefCounted
 # the target is gone), ground (meteor: an ally-coloured hint for windup, then the circle) heal and
 # ring (heal over channel seconds in channel_tick parts).
 #
+# KES-C-99 new gear (switch on; BattleSim.gear_of: Gear.hero_bonus): its stats join the hero's stats before the
+# caster is made; a skill cast adds the gear's tag bonus to its dmg_bonus (范围 / 单体 by shape,
+# 冰系 of the frost set; 持续伤害 on burn, poison and the healing ring); the set and legend rules
+# (h.gear_rules): frost_crit (冰冷 targets +crit for frost skills), pine_guard (shield under
+# 50 % HP), ember (burn share and 2 stacks), cliff (area physical hits cut cooldowns), dawn (heal
+# crits shield the target).
 # Damage and heals: Combat.outgoing (steps 1-3) with the hero's caster (atk / spell + school
 # power, dmg_bonus or heal_bonus, crit on the hero's own random stream), x classes.json
 # damage_scale (heal_scale for heals and shields) x the row's out_mult; BattleSim._apply then
@@ -31,6 +37,7 @@ extends RefCounted
 const Combat = preload("res://src/battle/combat.gd")
 const Heroes = preload("res://src/meta/heroes.gd")
 const Upgrades = preload("res://src/battle/upgrades.gd")
+const Gear = preload("res://src/meta/gear.gd")
 
 const MELEE_REACH := 130.0      # an enemy hit counts as melee (recoil, counter) from this close
 
@@ -62,6 +69,8 @@ static func setup(s, h: Dictionary):
     var st := Heroes.stats(s.data, id, lo)
     # KES-C-60 gear on the wearer: 发条 its skill cooldowns (cd_mult), 双翼 its skills' reach (range_add).
     st.cd_mult = float(st.cd_mult) * float(s.hmod(id, "cd_mult", 1.0))
+    var gb: Dictionary = s.gear_of(id)
+    Gear.apply_stats(st, gb)       # KES-C-99: the new gear's stats on the KES-C-93 stats (none with the switch off)
     var cast := Combat.caster(s.data, st, [], str(c.get("role", "caster")), "hero", s.hz)
     cast.slots = Heroes.slot_rows(s.data, id, lo)
     var wide := 1.0 + float(s.hmod(id, "range_add", 0.0))
@@ -75,7 +84,8 @@ static func setup(s, h: Dictionary):
     var rng := RandomNumberGenerator.new()
     rng.seed = hash("%d/%s/hero/%s" % [int(s.opts.get("seed", 0)), str(s.stage.get("id", "")), id])
     h.merge({"lo": lo, "cls": Heroes.class_id(s.data, id), "basic": Combat.ability(s.data, str(c.get("basic", "warrior_basic"))),
-        "combat": cast, "rules": Heroes.rules(s.data, id, lo), "casts": 0, "since_free": 0, "free_next": false, "dash": null,
+        "combat": cast, "rules": Heroes.rules(s.data, id, lo), "gear_tags": gb.get("tags", {}), "gear_rules": gb.get("rules", {}),
+        "pine_next": 0, "cliff_cast": -1, "cliff_hits": 0, "dawn_shields": {}, "casts": 0, "since_free": 0, "free_next": false, "dash": null,
         "fireballs": 0, "undying_used": false, "revival_used": false, "angel_next": {}, "rng": rng,
         "base_speed": float(h.stats.speed)}, true)
     h.stats.range = float(h.basic.range)
@@ -83,10 +93,16 @@ static func setup(s, h: Dictionary):
 
 static func max_hp(s, id: String) -> int:
     var lo := loadout(s, id)
-    return Heroes.max_hp(Heroes.stats(s.data, id, lo), float(s.hmod(id, "hp_pct", 0.0)))
+    var st := Heroes.stats(s.data, id, lo)
+    Gear.apply_stats(st, s.gear_of(id))
+    return Heroes.max_hp(st, float(s.hmod(id, "hp_pct", 0.0)))
 
 static func rule(h: Dictionary, key: String) -> Dictionary:
     return h.get("rules", {}).get(key, {})
+
+# KES-C-99: a set or legend rule of h's new gear ({} when it has none).
+static func grule(h: Dictionary, key: String) -> Dictionary:
+    return h.get("gear_rules", {}).get(key, {})
 
 # ---- outgoing ----
 
@@ -102,6 +118,8 @@ static func out(s, h: Dictionary, ab: Dictionary, bonus := 0.0) -> Array:
     var bl := rule(h, "bloodlust")
     if not heal and not bl.is_empty() and float(h.hp) < float(h.max_hp) * float(bl.below):
         extra += float(bl.add)
+    if ab != h.get("basic", {}):
+        extra += Gear.tag_bonus(h.get("gear_tags", {}), ab)     # KES-C-99: skills only
     var key := "heal_bonus" if heal else "dmg_bonus"
     st[key] = float(st.get(key, 0.0)) + extra
     var parts := Combat.outgoing(s.data, ab, h.combat, {"rng": h.rng})
@@ -113,6 +131,17 @@ static func out(s, h: Dictionary, ab: Dictionary, bonus := 0.0) -> Array:
 
 # A hero hit request on m from h with value (steps 1-3 done), tag and the on-hit work in on.
 static func hit(s, h: Dictionary, m: Dictionary, tag: String, value: float, kind: String, on := {}) -> Dictionary:
+    var fc := grule(h, "frost_crit")
+    if not fc.is_empty() and kind == "skill" and str(on.get("school", "")) == "frost" and not bool(on.get("crit", false)) \
+            and bool(on.get("ab", {}).get("can_crit", false)) and not Combat.buff(m.combat, "chill").is_empty():
+        # KES-C-99 霜纹秘仪 4 件: a frost skill on a chilled enemy crits add more often (rolled per
+        # target on top of the cast's own roll, so the chance is crit + add).
+        var cr := Combat.stat(s.data, h.combat, "crit")
+        if h.rng.randf() < float(fc.add) / maxf(0.01, 1.0 - cr):
+            value *= clampf(Combat.stat(s.data, h.combat, "crit_mult"), float(s.data.combat.rules.crit_mult), float(s.data.combat.rules.crit_mult_max))
+            on = on.duplicate()
+            on["crit"] = true
+            on["gear_crit"] = true
     var r: Dictionary = s._hit(s._root(), str(h.stats.id), m, tag, value, h.p, false, kind)
     r["on"] = on
     if bool(on.get("crit", false)):
@@ -385,6 +414,7 @@ static func _nova_hits(s, h: Dictionary, ab: Dictionary, p: Dictionary, hits: Ar
         hits.append(hit(s, h, m, str(ab.id), float(p.value), "skill", on))
         n += 1
     s.emit("blast", {"kind": str(ab.id), "root_id": -1, "source_id": str(h.stats.id), "pos": h.p, "radius": r})
+    _cliff(s, h, ab, n)
     if n > 0:
         if float(ab.get("mana_per_hit", 0.0)) > 0.0:
             h.combat.mana = minf(float(h.combat.mana_max), float(h.combat.mana) + float(ab.mana_per_hit) * n)
@@ -392,6 +422,24 @@ static func _nova_hits(s, h: Dictionary, ab: Dictionary, p: Dictionary, hits: Ar
         if not wh.is_empty() and str(ab.id) == "whirlwind":
             heal_hero(s, h, h, roundi(float(h.max_hp) * float(wh.pct) * n), "whirl_heal")
     return n
+
+# KES-C-99 断崖: each enemy an area physical skill hits cuts all h's skill cooldowns by cut
+# seconds, at most max_hits enemies a cast (a storm's spins count as one cast).
+static func _cliff(s, h: Dictionary, ab: Dictionary, n: int):
+    var cl := grule(h, "cliff")
+    if cl.is_empty() or n <= 0 or Gear.is_single(ab) or str(ab.get("school", "physical")) != str(cl.get("school", "physical")):
+        return
+    if int(h.cliff_cast) != int(h.casts):
+        h.cliff_cast = int(h.casts)
+        h.cliff_hits = 0
+    var k := mini(n, int(cl.max_hits) - int(h.cliff_hits))
+    if k <= 0:
+        return
+    h.cliff_hits = int(h.cliff_hits) + k
+    var cut := roundi(float(cl.cut) * k * s.hz)
+    for key in h.combat.ready:
+        h.combat.ready[key] = maxi(s.tick_count, int(h.combat.ready[key]) - cut)
+    s.emit("gear_proc", {"hero": str(h.stats.id), "gear": "cliff", "sec": float(cl.cut) * k})
 
 static func _start_dash(s, h: Dictionary, ab: Dictionary, m: Dictionary, bonus: float, e: Dictionary):
     var spd := float(ab.get("displace", {}).get("speed", 900.0))
@@ -605,6 +653,9 @@ static func heal_target(s, h: Dictionary, ab: Dictionary, x: Dictionary, amt: fl
     var r := Combat.incoming(s.data, amt * k, "heal", x.combat)
     var want := int(r.heal)
     var got := heal_hero(s, h, x, want, str(ab.get("id", "heal")), crit)
+    var dw := grule(h, "dawn")
+    if crit and not dw.is_empty() and not x.down:
+        _dawn_shield(s, h, x, roundi(want * float(dw.ratio)), Combat.ticks(float(dw.sec), s.hz))
     var os := float(ab.get("overflow_shield", 0.0))
     if os > 0.0 and want > got:
         var cap := roundi(float(x.max_hp) * os)
@@ -614,6 +665,25 @@ static func heal_target(s, h: Dictionary, ab: Dictionary, x: Dictionary, amt: fl
             s.emit("guard_shield", {"hero": str(h.stats.id), "amount": sh, "heroes": [x.stats.id], "pos": [x.p],
                 "end_tick": s.tick_count + Combat.ticks(float(ab.get("overflow_sec", 5.0)), s.hz), "shield": s.shield})
     return got
+
+# KES-C-99 晨祷念珠: a heal crit shields its target (ratio of the heal, sec seconds); one such
+# shield per target from one priest, the strongest kept (a weaker one while it lasts is dropped).
+static func _dawn_shield(s, h: Dictionary, x: Dictionary, amt: int, t: int):
+    if amt <= 0:
+        return
+    var id := str(x.stats.id)
+    var old = h.dawn_shields.get(id, null)
+    if old != null and x.timed.has(old):
+        if int(old.amount) >= amt:
+            return
+        x.timed.erase(old)
+        x.shield = maxi(0, int(x.shield) - int(old.amount))
+    s.add_shield(x, amt, t)
+    for e in x.timed:
+        if int(e.end_tick) == s.tick_count + t and int(e.amount) == amt:
+            h.dawn_shields[id] = e
+    s.emit("guard_shield", {"hero": str(h.stats.id), "amount": amt, "heroes": [id], "pos": [x.p],
+        "end_tick": s.tick_count + t, "shield": s.shield, "gear": "dawn"})
 
 static func heal_hero(s, h: Dictionary, x: Dictionary, amount: int, tag: String, crit := false) -> int:
     var got: int = s.heal(x, amount)
@@ -738,17 +808,26 @@ static func landed(s, m: Dictionary, r: Dictionary, applied: Array):
     # The school's buff: burn (fire), chill (frost), poison (nature), on every enemy hit.
     match str(on.get("school", "")):
         "fire":
-            var ratio := float(ab.get("school_buff_ratio", 0.3)) * (1.0 + Combat.stat(s.data, h.combat, "burn_pct"))
+            var em := grule(h, "ember")      # KES-C-99 余烬之心: share 30 % -> 50 %, 2 stacks
+            var ratio := (float(ab.get("school_buff_ratio", 0.3)) + float(em.get("burn_add", 0.0))) * (1.0 + Combat.stat(s.data, h.combat, "burn_pct"))
             var py := rule(h, "pyro")
             if bool(on.get("crit", false)) and not py.is_empty():
                 ratio *= float(py.mult)
-            Combat.apply_buff(s.data, m.combat, "burn", {"hz": s.hz, "value": value, "ratio": ratio, "level": int(ab.get("level", 1)), "source": str(h.stats.id)})
+            ratio *= 1.0 + float(h.get("gear_tags", {}).get("dot", 0.0))
+            var bc := {"hz": s.hz, "value": value, "ratio": ratio, "level": int(ab.get("level", 1)), "source": str(h.stats.id)}
+            if int(em.get("burn_stacks", 1)) > 1:
+                bc["stacking"] = "stack"
+                bc["max_stacks"] = int(em.burn_stacks)
+            Combat.apply_buff(s.data, m.combat, "burn", bc)
         "frost":
             var mv := float(ab.get("chill_move", -0.2)) - Combat.stat(s.data, h.combat, "chill_pct")
             Combat.apply_buff(s.data, m.combat, "chill", {"hz": s.hz, "duration": float(ab.get("chill_sec", 2.0)), "over": {"move": mv},
                 "level": int(ab.get("level", 1)), "source": str(h.stats.id)})
         "nature":
             var pc := {"hz": s.hz, "value": value, "level": int(ab.get("level", 1)), "source": str(h.stats.id)}
+            var dt := float(h.get("gear_tags", {}).get("dot", 0.0))
+            if dt != 0.0:
+                pc["ratio"] = float(Combat._effect(Combat.buff_def(s.data, "poison"), "dot").get("ratio", 0.0)) * (1.0 + dt)
             if ab.has("poison_max"):
                 pc["max_stacks"] = int(ab.poison_max)
             Combat.apply_buff(s.data, m.combat, "poison", pc)
@@ -838,10 +917,20 @@ static func hurt(s, h: Dictionary, m: Dictionary, dmg: int) -> int:
         s.emit("undying", {"hero": str(h.stats.id), "pos": h.p, "end_tick": s.tick_count + Combat.ticks(float(ud.sec), s.hz)})
     return dmg
 
-# After h lost HP: 守护天使 of any living priest shields an ally under its line.
-static func after_loss(s, h: Dictionary):
+# After h lost HP (from before): 守护天使 of any living priest shields an ally under its line;
+# KES-C-99 松林守望 4 件: h dropping under below of its max HP gets a shield of ratio of it for sec
+# seconds, at most once every every seconds.
+static func after_loss(s, h: Dictionary, before := -1):
     if h.down:
         return
+    var pg := grule(h, "pine_guard")
+    var line := float(h.max_hp) * float(pg.get("below", 0.5))
+    if not pg.is_empty() and float(h.hp) < line and (before < 0 or float(before) >= line) and s.tick_count >= int(h.pine_next):
+        h.pine_next = s.tick_count + Combat.ticks(float(pg.every), s.hz)
+        var amt := roundi(float(h.max_hp) * float(pg.ratio))
+        s.add_shield(h, amt, Combat.ticks(float(pg.sec), s.hz))
+        s.emit("guard_shield", {"hero": str(h.stats.id), "amount": amt, "heroes": [str(h.stats.id)], "pos": [h.p],
+            "end_tick": s.tick_count + Combat.ticks(float(pg.sec), s.hz), "shield": s.shield, "gear": "pine_guard"})
     for p in s.heroes:
         var an := rule(p, "angel")
         if an.is_empty() or p.down or float(h.hp) >= float(h.max_hp) * float(an.below):

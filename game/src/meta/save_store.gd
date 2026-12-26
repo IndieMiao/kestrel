@@ -139,7 +139,7 @@ func open_profile(data: Dictionary, new_id: Callable, repair := true) -> Diction
             damaged.append({"source": c[0], "path": c[1]})
             continue
         found.append({"source": c[0], "path": c[1], "body": Profile.normalize(m.body), "from": int(m.from),
-            "legacy": r.legacy})
+            "legacy": r.legacy, "converted": bool(m.get("converted", false))})
     if newer:
         # Never overwrite or move a newer build's file; play this session unsaved.
         read_only = true
@@ -196,6 +196,13 @@ func open_profile(data: Dictionary, new_id: Callable, repair := true) -> Diction
         if best.source != "tmp" and FileAccess.file_exists(path("tmp")):
             DirAccess.remove_absolute(path("tmp"))
     var notice := "recovered" if main_damaged else ""
+    if bool(best.get("converted", false)) and repair:
+        # KES-C-99: the new gear switched on turned the old gear and scrap into coins; written back at
+        # once so it happens once.
+        notes.append("old gear converted")
+        var cw := commit(body)
+        if cw.ok:
+            body = cw.body
     return {"body": body, "source": best.source, "notice": notice, "migrated_from": 0}
 
 # KES-C-101: an older schema's file renamed aside (see the header), never overwritten.

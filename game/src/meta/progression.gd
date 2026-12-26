@@ -32,6 +32,7 @@ extends RefCounted
 # (battle_mods: m.heroes). Forging makes another copy of any normal template, and a badge
 # once its stage has been won (badge_craft_cost scrap).
 const OPS_KEEP := 64
+const Gear = preload("res://src/meta/gear.gd")      # KES-C-99 (the switch, the kit)
 
 # ---- tables ----
 
@@ -229,7 +230,8 @@ static func slot_item(b: Dictionary, hero: String, slot: String, data: Dictionar
     return {}
 
 # What a new battle starts with (BattleSim options). gear: what each hero wears,
-# {hero: {id: q}} (KES-C-60; the battle only reads its fielded heroes).
+# {hero: {id: q}} (KES-C-60; the battle only reads its fielded heroes). KES-C-99: with the new
+# gear switched on (gear.json enabled) also kit {hero: [worn items]} (Gear.loadout).
 # KES-C-61: stars ({hero ID: n}) of every owned hero. KES-C-101: heroes {id: level, stars,
 # tree points, skill slots} (Heroes.loadout_of) of every owned hero.
 static func loadout(b: Dictionary, data: Dictionary) -> Dictionary:
@@ -247,7 +249,10 @@ static func loadout(b: Dictionary, data: Dictionary) -> Dictionary:
         stars[str(id)] = hero_star(b, str(id), data)
         if data.get("classes", {}).get("heroes", {}).has(str(id)):
             heroes[str(id)] = hs.loadout_of(b, str(id), data)
-    return {"gear": gear, "stars": stars, "heroes": heroes}
+    var out := {"gear": gear, "stars": stars, "heroes": heroes}
+    if Gear.on(data):
+        out["kit"] = Gear.loadout(b)
+    return out
 
 # ---- stars (KES-C-61) ----
 
@@ -293,6 +298,8 @@ static func _won(b: Dictionary, stage_id: String) -> bool:
 # stage is won, or badges not forgeable at all), locked (no clear of the unlock stage yet),
 # scrap. KES-C-60: a template already owned can be forged again (more slots to fill).
 static func craft_block(b: Dictionary, data: Dictionary, id: String) -> Dictionary:
+    if Gear.on(data):
+        return {"code": "off", "args": []}      # KES-C-99
     var table := gear_table(data)
     if not table.has(id):
         return {"code": "unknown", "args": [id]}
@@ -340,6 +347,8 @@ static func craft(b: Dictionary, req: String, id: String, data: Dictionary) -> D
     var again := _replay(b, req)
     if not again.is_empty():
         return again
+    if Gear.on(data):
+        return _reject(b, "off", [])     # KES-C-99: no forging with the new gear on
     var why := craft_block(b, data, id)
     if why.code != "":
         return _reject(b, why.code, why.args)
@@ -354,6 +363,8 @@ static func craft(b: Dictionary, req: String, id: String, data: Dictionary) -> D
 # merge_count copies), worn (KES-C-60: enough copies, but more than one of them is worn),
 # scrap (the fee). One worn copy may go in: its wearer gets the merged copy (merge_wearer).
 static func merge_block(b: Dictionary, data: Dictionary, id: String, q: int) -> Dictionary:
+    if Gear.on(data):
+        return {"code": "off", "args": []}      # KES-C-99
     var table := gear_table(data)
     if not table.has(id) or q < 0 or q > max_quality(data):
         return {"code": "unknown", "args": [id]}
@@ -390,6 +401,8 @@ static func merge(b: Dictionary, req: String, id: String, q: int, data: Dictiona
     var again := _replay(b, req)
     if not again.is_empty():
         return again
+    if Gear.on(data):
+        return _reject(b, "off", [])     # KES-C-99: no merging with the new gear on
     var why := merge_block(b, data, id, q)
     if why.code != "":
         return _reject(b, why.code, why.args)
@@ -409,6 +422,8 @@ static func merge(b: Dictionary, req: String, id: String, q: int, data: Dictiona
 # keep_badge (badges are kept), none (no such copy), equipped (every copy of it is worn by a
 # hero, KES-C-60; spare copies can go).
 static func dismantle_block(b: Dictionary, data: Dictionary, id: String, q: int) -> Dictionary:
+    if Gear.on(data):
+        return {"code": "off", "args": []}      # KES-C-99
     var table := gear_table(data)
     if not table.has(id) or q < 0 or q > max_quality(data):
         return {"code": "unknown", "args": [id]}
@@ -425,6 +440,8 @@ static func dismantle(b: Dictionary, req: String, id: String, q: int, data: Dict
     var again := _replay(b, req)
     if not again.is_empty():
         return again
+    if Gear.on(data):
+        return _reject(b, "off", [])     # KES-C-99: no dismantling with the new gear on
     var why := dismantle_block(b, data, id, q)
     if why.code != "":
         return _reject(b, why.code, why.args)

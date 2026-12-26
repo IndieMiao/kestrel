@@ -18,7 +18,10 @@ extends "res://src/battle/squad_sim.gd"
 # milestone heal, skill range; only the first slot's boots and badges move the rally point. Loot
 # rolls on its own random stream (seeded per run and per drop key), so it never changes the
 # fight: each wave clear may drop one normal template, a victory adds win_random_gear more;
-# result().drops lists them in order. KES-C-101: the team level and the KES-C-34 / KES-C-77
+# result().drops lists them in order. KES-C-99 (gear.json enabled on): the new gear's bonus snapshot
+# (options.kit {hero: [items]} -> mods.kit {hero: Gear.hero_bonus}, read through gear_of(): its
+# stats join the hero's KES-C-93 stats, tag bonuses and set / legend rules are HeroSkills') and no
+# loot in battle (the chest comes with the settlement, Gear.book_chest). KES-C-101: the team level and the KES-C-34 / KES-C-77
 # talent trees (and their capstones and mechanics) are gone; each hero's skill tree is in its
 # own stats, skill rows and rules.
 # All numbers come from game/data (battle.json, classes.json, abilities.json, buffs.json,
@@ -143,6 +146,7 @@ const Combat = preload("res://src/battle/combat.gd")
 const Content = preload("res://src/battle/battle_content.gd")
 const TeamRules = preload("res://src/meta/team_rules.gd")
 const Progression = preload("res://src/meta/progression.gd")
+const Gear = preload("res://src/meta/gear.gd")
 const Upgrades = preload("res://src/battle/upgrades.gd")
 const HeroSkills = preload("res://src/battle/hero_skills.gd")    # KES-C-101
 const Heroes = preload("res://src/meta/heroes.gd")
@@ -239,6 +243,7 @@ func _init(content: Dictionary = {}, stage_id := "pine_01", options := {}):
     team = TeamRules.from_slots(TeamRules.slots(opts.get("team", data.follow.team)))
     assert(TeamRules.validate(team, null, data).ok, "invalid team %s" % team)
     mods = Progression.battle_mods(opts.get("gear", {}), team, data, opts.get("gear_q", {}))
+    mods["kit"] = kit_mods(data, opts.get("kit", {}), team)       # KES-C-99
     var fcfg: Dictionary = battle_follow(data.follow)
     var radius_add := float(hmod(team.lead, "radius_add", 0.0))
     var anchor_add := float(hmod(team.lead, "anchor_add", 0.0))
@@ -258,6 +263,20 @@ static func battle_follow(follow: Dictionary) -> Dictionary:
         if k != "note":
             c[k] = follow.battle_map[k]
     return c
+
+# KES-C-99: {hero: Gear.hero_bonus} of the fielded heroes' new gear (options.kit {hero: [items]}).
+static func kit_mods(content: Dictionary, kit, t: Dictionary) -> Dictionary:
+    var out := {}
+    if not (kit is Dictionary):
+        return out
+    for h in [t.get("lead")] + Array(t.get("aids", [])):
+        if h is String and kit.get(h) is Array and not kit[h].is_empty():
+            out[h] = Gear.hero_bonus(content, kit[h])
+    return out
+
+# KES-C-99: the new gear bonus of hero ({} when it wears none).
+func gear_of(hero) -> Dictionary:
+    return mods.get("kit", {}).get(str(hero), {})
 
 # KES-C-60: one of hero's own gear modifiers (Progression.hero_mods), fallback when it has none.
 func hmod(hero, key: String, fallback = 0.0):
@@ -378,7 +397,9 @@ static func hero_max_hp(content: Dictionary, ids: Array, m: Dictionary, grow: Di
             lo = Heroes.fresh_entry(content, str(id), int(grow.get("stars", {}).get(str(id), 1)))
             lo.level = int(grow.get("level", 1))
         var own := float(m.get("heroes", {}).get(str(id), {}).get("hp_pct", 0.0))
-        out[id] = Heroes.max_hp(Heroes.stats(content, str(id), lo), own)
+        var st := Heroes.stats(content, str(id), lo)
+        Gear.apply_stats(st, m.get("kit", {}).get(str(id), {}))     # KES-C-99
+        out[id] = Heroes.max_hp(st, own)
     return out
 
 func living() -> Array:
@@ -1824,8 +1845,9 @@ func _hurt(h: Dictionary, m: Dictionary, tell: Dictionary):
     # KES-C-101: the hero's own tree on top (不屈, 法力护盾, 反震 and 盾墙·反击 on melee attackers).
     var dmg := HeroSkills.hurt(self, h, m, _land(h, tell))
     if dmg > 0:
+        var before := int(h.hp)
         _lose(h, m, tell, dmg)
-        HeroSkills.after_loss(self, h)
+        HeroSkills.after_loss(self, h, before)
     Upgrades.on_team_hit(self, m)
 
 # One hero loses amount to an enemy attack: its shield soaks first, then HP; at 0 it falls.
@@ -2050,8 +2072,8 @@ func _clear_wave(w: Dictionary):
 # key, so a drop does not depend on what else happened (or in which order). Waves drop with
 # gear_drop_per_wave; "win:<k>" always drops. Normal templates only, equally likely.
 func _roll_loot(key: String):
-    if loot.has(key):
-        return
+    if loot.has(key) or Gear.on(data):
+        return      # KES-C-99: with the new gear on, gear comes from the settlement's chest
     var pool := Progression.normal_pool(data)
     var rng := RandomNumberGenerator.new()
     rng.seed = hash("%d/%s/%s" % [int(opts.get("seed", 0)), str(stage.id), key])

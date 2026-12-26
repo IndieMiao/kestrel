@@ -940,6 +940,18 @@ class Validation(unittest.TestCase):
                 continue
             self.assertIn('fx_'+k,t,'workshop text for effect key %s'%k)
         self.assertEqual(len(u['quality_colors']),len(p['qualities']))
+        # KES-C-99 kit in the 装备 segment (new gear switched on): eight slots, eight bag cells, its own colours.
+        gc=read('gear')
+        self.assertEqual(set(L['kit_slots']),set(gc['slots']))
+        self.assertEqual(set(u['kit_slot_icons']),set(gc['slots']))
+        self.assertEqual(len(L['kit_bag']),8)
+        self.assertEqual(u['kit_quality_colors'],['e8eef4','5aa9ff','ffd94a','6fdc6f','ff9b2f'])
+        kit=list(L['kit_slots'].values())+L['kit_bag']+[ha,L['hero_auto']]
+        targets('hero page · 装备 (KES-C-99 new gear on)',L['hero_tabs']+[L['hero_ws'],L['hero_talent']]+head+kit,('kit_bag_title','hero_notice'))
+        self.assertTrue(all(r[1]>=max(x[1]+x[3] for x in L['hero_seg'].values()) and r[1]+r[3]<=L['hero_detail'][1] for r in list(L['kit_slots'].values())+L['kit_bag']+[L['kit_bag_title']]),
+            'the kit sits between the segment switch and the detail area')
+        for k in ('bag_count','drop_stash','drop_sold','drop_stash_tag','grow_err_bag_full','grow_err_unique','grow_err_off'):
+            self.assertTrue(t[k],k)
         self.assertTrue(t['grow_ok_craft'])
         self.assertNotIn('grow_ok_level',t)
         for s in p['slots']:
@@ -1152,6 +1164,93 @@ class Validation(unittest.TestCase):
         # 3 x 0.25 + 1 = 1.75.
         s1=next(x for x in b['stages'] if x['id']=='pine_01')
         self.assertAlmostEqual(len(s1['field']['milestones'])*p['gear_drop_per_wave']+p['win_random_gear'],1.75)
+    def test_gear(self):
+        # KES-C-99 (design KES-C-95 v2, plan A, Q-145), recomputed here from the design's tables.
+        g=read('gear'); ab=read('abilities')['abilities']; cm=read('combat')
+        # The switch (PM C-99#6): shipped off until KES-C-100's screens are in.
+        self.assertIs(g['enabled'],False)
+        S=['head','shoulder','chest','feet','neck','ring','main','off']
+        self.assertEqual(g['slots'],S)
+        self.assertEqual(set(g['slot_names']),set(S))
+        T=g['types']
+        self.assertEqual({t:T[t]['slot'] for t in T},{'helm':'head','hood':'head','pauldron':'shoulder','mantle':'shoulder','mail':'chest',
+            'robe':'chest','boots':'feet','necklace':'neck','amulet':'neck','ring':'ring','sword':'main','axe':'main','wand':'main',
+            'hammer':'main','greatsword':'main','staff':'main','shield':'off','focus':'off'})
+        self.assertEqual({t for t in T if T[t].get('hands',1)==2},{'hammer','greatsword','staff'})
+        at=lambda b,L: b[0]+b[1]*(L-1)
+        # Section 3: the 5 and 10 columns.
+        for t,k,v5,v10 in (('sword','atk',9,16.5),('wand','spell',9,16.5),('hammer','atk',16.2,29.7),('staff','spell',16.2,29.7),
+                           ('shield','armor',9,16.5),('shield','hp',12,22),('focus','spell',4.5,8.25),('helm','armor',6,11),('hood','hp',9,16.5),
+                           ('mail','armor',9,16.5),('robe','hp',15,27.5),('pauldron','armor',6,11),('mantle','hp',6,11),('boots','armor',3,5.5),
+                           ('boots','hp',6,11),('necklace','res_frost',6,11),('amulet','res_nature',6,11)):
+            self.assertTrue(isclose(at(T[t]['base'][k],5),v5) and isclose(at(T[t]['base'][k],10),v10),(t,k))
+        self.assertTrue(isclose(at(T['ring']['base']['crit'],5),0.018) and isclose(at(T['ring']['base']['crit'],10),0.028))
+        self.assertEqual((g['base_roll'],g['legend_base_mult'],g['two_hand_mult'],g['main_one_hand']),([0.9,1.1],1.15,1.6,0.6))
+        # Section 5: 28 affixes, each on a KES-C-93 stat (or a skill tag), its 1 / 10 ranges.
+        A=g['affixes']
+        self.assertEqual(len(A),28)
+        stats=set(cm['stats']['ranges'])
+        for k,a in A.items():
+            self.assertTrue(a['stat'] in stats or a.get('tag') or a['stat']=='res_all',k)
+            self.assertTrue(set(a['slots'])<=set(S) and a['slots'] and a['prefix'],k)
+        self.assertEqual({k for k,a in A.items() if a.get('tag')},{'aoe','single','dot'})
+        self.assertEqual({k for k,a in A.items() if a.get('two_hand')},{'atk','spell','dmg','aoe','single'})
+        rows={'atk':([1,2],[4,7]),'spell':([1,2],[4,7]),'spell_fire':([2,3],[6,10]),'crit':([0.01,0.015],[0.025,0.04]),'dmg':([0.01,0.02],[0.04,0.06]),
+              'aoe':([0.02,0.03],[0.06,0.09]),'dot':([0.03,0.04],[0.08,0.12]),'atk_speed':([0.02,0.03],[0.05,0.08]),'cast_speed':([-0.01,-0.02],[-0.03,-0.05]),
+              'hp':([3,5],[12,20]),'armor':([1,2],[5,8]),'res_arcane':([2,3],[7,11]),'res_all':([1,1],[3,5]),'dmg_taken':([-0.01,-0.01],[-0.02,-0.04]),
+              'cc_resist':([0.03,0.04],[0.06,0.1]),'heal_taken':([0.03,0.04],[0.06,0.1]),'mana_regen':([0.2,0.4],[0.8,1.2]),'mana_max':([3,5],[10,15]),
+              'mana_on_hit':([1,1],[1,2]),'move':([0.02,0.03],[0.05,0.08])}
+        for k,(l1,l10) in rows.items():
+            self.assertEqual((A[k]['l1'],A[k]['l10']),(l1,l10),k)
+        self.assertEqual(A['move']['slots'],['feet'])
+        self.assertEqual((A['mana_regen']['weight'],A['mana_max']['weight']),(0.5,0.5))
+        self.assertEqual((g['caps'],g['off_lean'],g['team_lean']),({'cd_mult':-0.25,'dmg_taken':-0.2},0.25,0.6))
+        # Section 4: qualities and their affix counts.
+        Q=g['qualities']
+        self.assertEqual([q['id'] for q in Q],['white','blue','yellow','green','orange'])
+        self.assertEqual([q['affixes'] for q in Q],[[[0,1.0]],[[1,0.6],[2,0.4]],[[3,0.65],[4,0.35]],[[2,1.0]],[[2,1.0]]])
+        self.assertTrue(Q[4].get('upper_half'))
+        self.assertEqual((len(g['rare_first']),len(g['rare_second'])),(20,20))
+        # Sections 6 and 7: two sets of four, three legends.
+        self.assertEqual({k:[(p['name'],T[p['type']]['slot'],p['fixed']) for p in v['parts']] for k,v in g['sets'].items()},{
+            'frost_rite':[('霜纹兜帽','head','spell_frost'),('霜纹披肩','shoulder','cast_speed'),('霜纹法袍','chest','res_frost'),('霜纹魔杖','main','spell_frost')],
+            'pine_watch':[('松林战盔','head','armor'),('松林胸甲','chest','hp'),('松林战靴','feet','cc_resist'),('松林圆盾','off','dmg_taken')]})
+        self.assertEqual(g['sets']['frost_rite']['bonus']['2']['tags'],{'school_frost':0.15})
+        self.assertEqual((g['sets']['frost_rite']['bonus']['4']['stats'],g['sets']['frost_rite']['bonus']['4']['rules']),({'chill_pct':0.15},{'frost_crit':{'add':0.15}}))
+        self.assertEqual(g['sets']['pine_watch']['bonus']['2']['stats'],{'dmg_taken':-0.08})
+        self.assertEqual(g['sets']['pine_watch']['bonus']['4']['rules'],{'pine_guard':{'below':0.5,'ratio':0.2,'sec':6.0,'every':20.0}})
+        self.assertTrue(isclose(-0.2-g['sets']['frost_rite']['bonus']['4']['stats']['chill_pct'],-0.35),'冰冷 20% -> 35%')
+        L=g['legends']
+        self.assertEqual({k:(v['name'],v['type']) for k,v in L.items()},{'ember_heart':('余烬之心','necklace'),'cliff':('断崖','hammer'),'dawn_beads':('晨祷念珠','focus')})
+        self.assertTrue(isclose(at(T['hammer']['base']['atk'],10)*1.15,34.155) and isclose(at(T['focus']['base']['spell'],10)*1.15,9.4875),'x1.15 (34 / 10)')
+        self.assertEqual(L['ember_heart']['rules'],{'ember':{'burn_add':0.2,'burn_stacks':2}})
+        self.assertEqual(L['cliff']['rules'],{'cliff':{'cut':0.3,'max_hits':5,'school':'physical'}})
+        self.assertEqual(L['dawn_beads']['rules'],{'dawn':{'ratio':0.3,'sec':6.0}})
+        # Section 3 drop levels, section 8 chests (plan A).
+        self.assertEqual({k:(v['cap'],v.get('boss',False)) for k,v in g['stages'].items()},{'pine_01':(2,False),'pine_02':(4,False),'pine_03':(6,True),'pine_04':(8,False),'pine_05':(10,True)})
+        self.assertEqual(set(g['stages']),{x['id'] for x in read('battle')['stages']})
+        self.assertEqual(g['chapter2_caps'],[12,14,16,18,20])
+        self.assertEqual(g['level_roll'],[[0,0.5],[1,0.3],[2,0.2]])
+        C=g['chests']
+        self.assertEqual((C['plan'],C['normal']['odds'],C['boss']['floor'],C['replay']['odds'],C['replay']['pity']),
+            ('A',[0.55,0.42,0.027,0.002,0.001],[0,0,0.9,0.06,0.04],[0.52,0.45,0.025,0.003,0.002],40))
+        for o in (C['normal']['odds'],C['boss']['floor'],C['replay']['odds'],g['market']['odds']):
+            self.assertTrue(isclose(sum(o),1.0),o)
+        p=sum(C['replay']['odds'][2:])
+        self.assertTrue(isclose(p,0.03) and abs(p/(1-(1-p)**C['replay']['pity'])-0.043)<0.0006,'boss replay yellow+ with the pity ~4.3%')
+        # Sections 9 and 10: bag, market prices.
+        self.assertEqual((g['bag']['size'],g['bag']['stash'],g['bag']['quick_sell'],g['bag']['quick_default']),(40,10,[0,1,2],[0,1]))
+        M=g['market']
+        self.assertEqual((M['stage'],M['shelf'],M['base'],M['per_level'],M['round'],M['sell_div'],M['refresh_base'],M['refresh_per_level'],M['odds']),
+            ('pine_02',6,100,40,5,5,10,2,[0,0.72,0.24,0.025,0.015]))
+        price=lambda t,L: round((M['base']+M['per_level']*L)*T[t]['price']/M['round'])*M['round']
+        for t,row in (('helm',(140,300,500)),('mail',(170,360,600)),('sword',(170,360,600)),('ring',(180,390,650)),('amulet',(180,390,650)),('staff',(250,540,900))):
+            self.assertEqual(tuple(price(t,L) for L in (1,5,10)),row,t)
+            self.assertEqual(tuple(price(t,L)//M['sell_div'] for L in (1,5,10)),tuple(x//5 for x in row),t)
+        self.assertEqual([M['refresh_base']+M['refresh_per_level']*L for L in (1,5,10)],[12,20,30])
+        self.assertIn(M['stage'],{x['id'] for x in read('battle')['stages']})
+        # The old gear's conversion (docs/plans/C-99.md): scrap and each old copy by its quality.
+        self.assertEqual(g['convert'],{'scrap':2,'copy':[12,40,130,420,1300]})
     def test_classes(self):
         # KES-C-101 three classes and the first 12 skills (design KES-C-94 v2.1 sections 1, 2, 7).
         cl=read('classes'); ab=read('abilities')['abilities']; f=read('follow'); b=read('battle')
