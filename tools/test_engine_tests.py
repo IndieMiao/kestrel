@@ -283,6 +283,7 @@ class SideBySide(FailuresStillFail):
         for _,d in events: now+=d; peak=max(peak,now)
         print('SIDE peak=%d of jobs=%d serial=%s'%(peak,self.JOBS,sorted(engine_tests.SERIAL)))
         self.assertGreater(peak,1); self.assertLessEqual(peak,self.JOBS)
+        self.assertIn('tour_record',[r[0] for r in sorted(rows,key=lambda r:r[1])[:self.JOBS]],'tour_record starts first')
         self.assertIn('c32_perf',engine_tests.SERIAL)
         self.assertLessEqual(set(engine_tests.SERIAL),{s for s,_ in engine_tests.tests()})
         for stem in engine_tests.SERIAL:

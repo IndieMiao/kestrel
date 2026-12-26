@@ -191,7 +191,8 @@ def probe_user_dir(engine,folder):
 def run_parallel(engine,found,n):
     """KES-C-110: every test and tour_record n at a time, then SERIAL alone; each in its own user data folder."""
     serial=[(s,t) for s,t in found if s in SERIAL]
-    pool=[(s,t) for s,t in found if s not in SERIAL]+[('tour_record','TOUR_RECORD')]
+    # tour_record is one of the longest (about a minute here): started first, it does not run alone at the end.
+    pool=[('tour_record','TOUR_RECORD')]+[(s,t) for s,t in found if s not in SERIAL]
     print('ENGINE_TESTS jobs=%d (%s): %d tests %d at a time, then alone: %s'%(n,JOBS_ENV,len(pool),n,' '.join(s for s,_ in serial) or 'none'),flush=True)
     users=Path(tempfile.mkdtemp(prefix='kestrel-engine-users-'))
     took,failed,outputs={},{},{}
