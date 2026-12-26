@@ -199,8 +199,12 @@ class TransitionLayer extends Node2D:
         if view != null:
             view._draw_transition(self)
 
+# KES-C-107 hook: the flow this view drives (the dungeon experiment's view makes its own).
+func _new_flow():
+    return BattleFlow.new({}, {}, settings_path, save_dir)
+
 func _ready():
-    flow = BattleFlow.new({}, {}, settings_path, save_dir)
+    flow = _new_flow()
     fx = BattleFx.new(flow.ui.fx, flow.sim.hz)
     sfx = Sfx.new({}, flow.sim.hz)
     sprites = HeroSprites.new(HeroSprites.load_config(sprites_path), flow.sim.hz)
@@ -1012,7 +1016,8 @@ func _layer_units():
     for h in sim.heroes:
         list.append([h.p.y, "hero", h])
     for m in sim.mobs:
-        list.append([m.p.y, "mob", m])
+        if on_view(m.p):
+            list.append([m.p.y, "mob", m])
     for p in sim.pending:
         list.append([p.enemy.p.y, "ghost", p.enemy])
     for c in sim.covers:
@@ -1020,6 +1025,7 @@ func _layer_units():
             list.append([c.p.y, "cover", c])
     if not sim.boss_death.is_empty():
         list.append([sim.boss_death.p.y, "corpse", sim.boss_death])
+    _unit_extras(list)
     list.sort_custom(func(a, b): return a[0] < b[0])
     for it in list:
         match it[1]:
@@ -1029,6 +1035,19 @@ func _layer_units():
             "hero": _draw_hero(it[2])
             "mob": _draw_mob(it[2], 1.0)
             "ghost": _draw_mob(it[2], 0.5 if mob_sprites.has(str(it[2].unit)) else 0.35)
+            _: _draw_extra(it)
+
+# KES-C-111 hooks: more [foot y, kind, data] entries sorted in with the units (the dungeon's
+# standing scenery) and how to draw them. None by default.
+func _unit_extras(_list: Array):
+    pass
+
+func _draw_extra(_it: Array):
+    pass
+
+# KES-C-107 hook: whether a ground point is worth drawing (the dungeon culls off-screen enemies).
+func on_view(_p: Vector2) -> bool:
+    return true
 
 func _draw_barrel(b: Dictionary):
     var f := scr(b.p)
@@ -1123,9 +1142,9 @@ func _draw_boss_move():
     draw_polyline(closed(ring), Color(C_INK, 0.6), 7, true)
     draw_polyline(closed(ring), col, 3, true)
     if k < 1.0:
-        draw_set_transform(b, 0, Vector2(1, sim.cfg.y_scale))
+        _xf(b, Vector2(1, sim.cfg.y_scale))
         draw_arc(Vector2.ZERO, 44, -PI * 0.5, -PI * 0.5 + TAU * k, 40, col, 6)
-        draw_set_transform(Vector2.ZERO)
+        _xf0()
 
 # K05b rivet trial: each unbroken rivet's zone (rivet_radius on the ground) under the units.
 func _draw_rivet_zones():
@@ -1188,9 +1207,9 @@ func _draw_hero(h: Dictionary):
         return
     if down:
         # Placeholder: the hero lies flat, greyed.
-        draw_set_transform(f + Vector2(0, -8), 0, Vector2(1.4, 0.45))
+        _xf(f + Vector2(0, -8), Vector2(1.4, 0.45))
         draw_circle(Vector2.ZERO, 21, Color(HERO_COLORS.get(id, Color.WHITE), 0.45))
-        draw_set_transform(Vector2.ZERO)
+        _xf0()
         return
     _hero_bar(h, f.x, f.y - 48)
     var b := f + Vector2(0, -24) + jolt

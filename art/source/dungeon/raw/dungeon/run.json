@@ -1,0 +1,36 @@
+{
+ "card": "KES-C-111",
+ "theme": "dungeon",
+ "apicheck": {
+  "ok": true,
+  "problems": [],
+  "spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6"
+ },
+ "started_at": "2026-12-26T11:37:26Z",
+ "items": {
+  "puddle": "puddle-0012",
+  "rune": "rune-0013"
+ },
+ "balance_before": {
+  "credits_usd": 2.1651182876163,
+  "subscription": {
+   "status": "active",
+   "plan": "Tier 1: Pixel Apprentice",
+   "generations": 1622.662516645833,
+   "total": 2000.0
+  }
+ },
+ "balance_after": {
+  "credits_usd": 2.1651182876163,
+  "subscription": {
+   "status": "active",
+   "plan": "Tier 1: Pixel Apprentice",
+   "generations": 1620.662516645833,
+   "total": 2000.0
+  }
+ },
+ "finished_at": "2026-12-26T11:37:53Z",
+ "provider_requests": 4,
+ "spent_usd_run": 0.016,
+ "spent_usd_total": 0.312
+}

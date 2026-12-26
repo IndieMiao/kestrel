@@ -1,0 +1,158 @@
+{
+ "schema": 1,
+ "kind": "kestrel.dungeon_art",
+ "card": "KES-C-111",
+ "theme": "dungeon",
+ "items": {
+  "floor": {
+   "file": "floor.png",
+   "kind": "texture",
+   "size": [
+    48,
+    48
+   ],
+   "colors": 4,
+   "raw": "art/source/dungeon/raw/dungeon/floor/a0.png",
+   "raw_sha256": "02e356736cd57cd891188c2ead2f6afe270577920a1c7415936da20356dcd839",
+   "sha256": "4507d7fa5833e3c9e82c068b3031b7fe3f405309fe639f7c4c668b647c63fa5f",
+   "ledger_ids": [
+    "floor-0001"
+   ]
+  },
+  "wall_top": {
+   "file": "wall_top.png",
+   "kind": "texture",
+   "size": [
+    32,
+    32
+   ],
+   "colors": 3,
+   "raw": "art/source/dungeon/raw/dungeon/wall_top/a0.png",
+   "raw_sha256": "604b6184faed2a7887016b54cce4d948db056ac894d244a2017750870fd9bbfa",
+   "sha256": "432769f6e2ea975b532dba39a9cda30b2327164617533003d03d250e35e7dac7",
+   "ledger_ids": [
+    "wall_top-0003"
+   ]
+  },
+  "wall_face": {
+   "file": "wall_face.png",
+   "kind": "texture",
+   "size": [
+    32,
+    32
+   ],
+   "colors": 4,
+   "raw": "art/source/dungeon/raw/dungeon/wall_face/a0.png",
+   "raw_sha256": "5c0794e73ff0c0818c89ac7bca8ef83ccda63ae28b0fc089491b3fb4c433dba9",
+   "sha256": "2bd272e6fbe9dd016765dddbfc64503bb2cd059c7994280baaf7719dc62e8ff4",
+   "ledger_ids": [
+    "wall_face-0004"
+   ]
+  },
+  "pillar": {
+   "file": "pillar.png",
+   "kind": "prop",
+   "size": [
+    38,
+    61
+   ],
+   "colors": 5,
+   "raw": "art/source/dungeon/raw/dungeon/pillar/a0.png",
+   "raw_sha256": "115ee8f673bea562f866f0396dc76ad6567b6260cb9bb9582f3514668a21cfef",
+   "sha256": "544bc7f5aa21bbbc798ae40fdd342d45bd736e6370b32706a71317c396a5cba7",
+   "ledger_ids": [
+    "pillar-0002"
+   ]
+  },
+  "rubble": {
+   "file": "rubble.png",
+   "kind": "prop",
+   "size": [
+    32,
+    25
+   ],
+   "colors": 4,
+   "raw": "art/source/dungeon/raw/dungeon/rubble/a0.png",
+   "raw_sha256": "4913cf5130f0ad6f5744547ffcf5bcacb0a1c5e852bbd7a7181605280ccbde35",
+   "sha256": "e834006fc443f80a0b006bad491e48407c15fe8c79147ac00919469020cbf716",
+   "ledger_ids": [
+    "rubble-0005"
+   ]
+  },
+  "crates": {
+   "file": "crates.png",
+   "kind": "prop",
+   "size": [
+    38,
+    47
+   ],
+   "colors": 10,
+   "raw": "art/source/dungeon/raw/dungeon/crates/a0.png",
+   "raw_sha256": "628ec4d82915abfc17dfed964d9a43f1c68b84ea0f3d055c00ad5143b34b8cae",
+   "sha256": "5337d447a682568b231e713514df0eba20e22134439311b9cba324a96e2cb5ed",
+   "ledger_ids": [
+    "crates-0006"
+   ]
+  },
+  "puddle": {
+   "file": "puddle.png",
+   "kind": "prop",
+   "size": [
+    46,
+    28
+   ],
+   "colors": 6,
+   "raw": "art/source/dungeon/raw/dungeon/puddle/a1.png",
+   "raw_sha256": "7ef5ba456821c1af1665acfe0fde109c8b75956adcdbebeeddd29f3840aeb583",
+   "sha256": "d2046d7bb47aa01cd3c85b98c6e347daf9d7ad149e8ded996c706b3d794d4c11",
+   "ledger_ids": [
+    "puddle-0012"
+   ]
+  },
+  "door_post": {
+   "file": "door_post.png",
+   "kind": "prop",
+   "size": [
+    26,
+    48
+   ],
+   "colors": 12,
+   "raw": "art/source/dungeon/raw/dungeon/door_post/a0.png",
+   "raw_sha256": "27c8a3d8c11647ae3032e4a4c0d4e5dd7bed6d65d3f1f13ed5bd1c11a5df8b54",
+   "sha256": "2cceb935b3ab40f01f562c0481fc01942e51e11c6fdf3a8f22bd0823bf47a761",
+   "ledger_ids": [
+    "door_post-0009"
+   ]
+  },
+  "bones": {
+   "file": "bones.png",
+   "kind": "prop",
+   "size": [
+    29,
+    29
+   ],
+   "colors": 4,
+   "raw": "art/source/dungeon/raw/dungeon/bones/a0.png",
+   "raw_sha256": "0cf9713e7a7e27cb87bb063d696eec1dec6b397208d6de9a9dfc0514bd1d6bad",
+   "sha256": "b9d4e658a84912e36af401be24407a08bd220611f234b7d86f3c97b467135715",
+   "ledger_ids": [
+    "bones-0010"
+   ]
+  },
+  "rune": {
+   "file": "rune.png",
+   "kind": "prop",
+   "size": [
+    64,
+    48
+   ],
+   "colors": 12,
+   "raw": "art/source/dungeon/raw/dungeon/rune/a1.png",
+   "raw_sha256": "2e762f00d1b60bd75f9fbad0edd9fdbc4f56a47d9c7240b0862cd358bf05734f",
+   "sha256": "3165485e81c026ada046ce3db5add0d2bae6b8b0c02369cc035a858b9874719d",
+   "ledger_ids": [
+    "rune-0013"
+   ]
+  }
+ }
+}

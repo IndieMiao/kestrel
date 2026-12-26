@@ -1,0 +1,18 @@
+{
+ "attempt": 1,
+ "redo_reason": "KES-C-112 owner C-106#26: trees must read as trees (tall trunk and layered crown)",
+ "history": [
+  {
+   "raw": "a0",
+   "ledger_ids": [
+    "pillar-0017"
+   ],
+   "sha256": "e66f2f85f5d8dedcf7dc945354868937c1901091e10c89ba03cc43e320ea8418"
+  }
+ ],
+ "raw": "a1",
+ "ledger_ids": [
+  "pillar-0025"
+ ],
+ "sha256": "477c35994950ae5e236c01d9d7d8f411d78722d80285cc4b473ff08de93437b5"
+}

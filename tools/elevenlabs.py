@@ -53,6 +53,9 @@ PROFILE_PATH = ROOT / 'art/elevenlabs.json'
 CACHE = ROOT / 'art/source/elevenlabs'
 WORK = ROOT / 'art/work/elevenlabs'
 GAME_AUDIO = ROOT / 'game/assets/audio'
+# KES-C-114: game/assets/audio folders that are not ElevenLabs output, so install leaves them out of its check:
+# ambient/ holds the procedural loops of tools/ambient_gen.py (KES-C-113; test_elevenlabs.py regenerates and compares them).
+NOT_ELEVENLABS = {'ambient': 'tools/ambient_gen.py'}
 CLIPS_JSON = ROOT / 'game/data/audio_clips.json'
 LOOP_GD = ROOT / 'tools/music_loop.gd'
 MIXES_JSON = ROOT / 'art/source/sfx_mix/mixes.json'
@@ -964,7 +967,7 @@ def install(p, check=False, cache=CACHE, game_audio=GAME_AUDIO, clips_json=CLIPS
            'clips': clips}
     shipped = {c['file'].removeprefix('res://assets/audio/') for c in clips.values()}
     extra = [f for f in ([g for ext in ('mp3', 'res', 'wav') for g in game_audio.glob(f'*/*.{ext}')] if game_audio.is_dir() else [])
-             if f'{f.parent.name}/{f.name}' not in shipped]
+             if f'{f.parent.name}/{f.name}' not in shipped and f.parent.name not in NOT_ELEVENLABS]
     if check:
         have = json.loads(Path(clips_json).read_text(encoding='utf-8')) if Path(clips_json).is_file() else None
         if have != doc:

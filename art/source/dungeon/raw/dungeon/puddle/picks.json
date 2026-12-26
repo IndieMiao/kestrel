@@ -1,0 +1,18 @@
+{
+ "attempt": 1,
+ "redo_reason": "flat teal blob without detail",
+ "history": [
+  {
+   "raw": "a0",
+   "ledger_ids": [
+    "puddle-0007"
+   ],
+   "sha256": "06ca6f7ec26221ef94a524af4f9543bd3fca6f83e25265be9f88287a58341589"
+  }
+ ],
+ "raw": "a1",
+ "ledger_ids": [
+  "puddle-0012"
+ ],
+ "sha256": "7ef5ba456821c1af1665acfe0fde109c8b75956adcdbebeeddd29f3840aeb583"
+}

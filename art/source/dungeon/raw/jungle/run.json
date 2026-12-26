@@ -1,0 +1,38 @@
+{
+ "card": "KES-C-112",
+ "theme": "jungle",
+ "apicheck": {
+  "ok": true,
+  "problems": [],
+  "spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6"
+ },
+ "started_at": "2026-12-26T13:46:17Z",
+ "items": {
+  "pillar": "pillar-0025",
+  "pillar_b": "pillar_b-0026",
+  "edge_tree": "edge_tree-0027",
+  "edge_tree_b": "edge_tree_b-0028"
+ },
+ "balance_before": {
+  "credits_usd": 2.1651182876163,
+  "subscription": {
+   "status": "active",
+   "plan": "Tier 1: Pixel Apprentice",
+   "generations": 1582.662516645833,
+   "total": 2000.0
+  }
+ },
+ "balance_after": {
+  "credits_usd": 2.1651182876163,
+  "subscription": {
+   "status": "active",
+   "plan": "Tier 1: Pixel Apprentice",
+   "generations": 1578.662516645833,
+   "total": 2000.0
+  }
+ },
+ "finished_at": "2026-12-26T13:47:36Z",
+ "provider_requests": 6,
+ "spent_usd_run": 0.032,
+ "spent_usd_total": 0.648
+}

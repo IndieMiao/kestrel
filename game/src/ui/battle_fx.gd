@@ -127,7 +127,7 @@ func consume(sim, events: Array):
                 elif int(e.amount) > 0:
                     items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec), "pos": sim.center + Vector2(0, -40),
                         "text": "+%d 生命" % int(e.amount), "color": "9ff5a8"})
-            "boss_slam", "boss_aftershock", "boss_summon", "boss_sweep", "boss_barrage":
+            "boss_slam", "boss_aftershock", "boss_summon", "boss_sweep", "boss_barrage", "boss_leap", "boss_shift", "boss_charge":
                 # KES-C-31: where a boss skill lands. Circles burst, lines flash, a barrage
                 # flashes the whole screen.
                 for part in e.parts:

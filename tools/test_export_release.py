@@ -69,6 +69,30 @@ class ExportRelease(unittest.TestCase):
         # KES-C-104: 0.4.0 over 0.3.3 (versionCode 6); KES-C-105: 0.5.0 over 0.4.0 (versionCode 7) and 0.3.3.
         self.assertGreaterEqual(int(apk['version/code']),8)
 
+    def test_dungeon_not_an_experiment_build(self):
+        """KES-C-114: the dungeon is in the game (its map's 地下城 tab hands over to scenes/dungeon.tscn);
+        the release still starts on the game's own scene and home, under the release package name,
+        and the experiment's own export scripts and package are gone."""
+        proj=(ea.game/'project.godot').read_text(encoding='utf-8')
+        self.assertIn('run/main_scene="res://scenes/battle.tscn"',proj)
+        self.assertNotIn('dungeon.tscn',proj)
+        self.assertNotIn('dungeonlab',self.presets)
+        for p in er.PLATFORMS:
+            _,o=ea.preset_section(self.presets,er.PRESETS[p])
+            self.assertFalse(any('dungeon' in str(v) for v in o.values()),p)
+        tools=Path(__file__).resolve().parent
+        self.assertEqual(sorted(x.name for x in tools.glob('export_c1*.py')),[])
+        for name in ('export_release.py','export_android.py'):
+            t=(tools/name).read_text(encoding='utf-8')
+            self.assertNotIn('dungeonlab',t,name)
+            self.assertNotIn('dungeon.tscn',t,name)
+            self.assertNotIn('import export_c',t,name)
+        # The dungeon's scene, scripts and data are packed like the rest of the game.
+        f,_=ea.preset_section(self.presets,er.PRESETS['android'])
+        self.assertIn('data/*.json',f['include_filter'])
+        for d in ('scenes','src/ui','src/battle'):
+            self.assertNotIn(d,f['exclude_filter'])
+
     def test_ui_shows_version(self):
         import json
         ui=json.loads((ea.game/'data'/'ui.json').read_text(encoding='utf-8'))

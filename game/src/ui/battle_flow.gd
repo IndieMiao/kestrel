@@ -316,7 +316,7 @@ func new_run(id := "", t: Dictionary = {}):
     # hero brings the gear it wears.
     var opts: Dictionary = Progression.loadout(profile, data)
     opts.merge({"first_clear": first_clear_open() and not trial, "team": team, "seed": hash(run_id)}, true)
-    sim = BattleSim.new(data, stage_id, opts)
+    sim = _new_sim(opts)
     input = RallyInput.new(sim, layout("field"))
     input.set_lift_mode(lift_mode)
     input.set_stick(ui.get("stick", {}))
@@ -332,6 +332,10 @@ func new_run(id := "", t: Dictionary = {}):
     _guide_tick = sim.tick_count
     runs += 1
     huddle_guide = 0 if huddle_guide_due() else -1
+
+# KES-C-107 hook: the run's sim (the dungeon experiment's flow makes its own on its stages).
+func _new_sim(opts: Dictionary):
+    return BattleSim.new(data, stage_id, opts)
 
 # ---- time ----
 
@@ -1672,7 +1676,7 @@ func hud() -> Dictionary:
         if sim.goal_cfg.has("boss"):
             wave_label = text("goal_boss") % boss_percent()
             wave_icon = ""
-        else:
+        elif sim.goal_cfg.has("kills"):     # KES-C-107: the dungeon's clear goal labels itself (DungeonFlow)
             wave_label = text("goal_kills") % [sim.kills, int(sim.goal_cfg.kills)]
             wave_icon = "icon_skull"
     return {
