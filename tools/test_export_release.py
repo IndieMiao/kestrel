@@ -10,7 +10,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 import export_android as ea
 import export_release as er
 
-V='0.4.0'   # KES-C-104 (0.3.3 was KES-C-91, 0.3.2 KES-C-87, 0.3.1 KES-C-58, 0.3.0 KES-C-53, 0.2.0 KES-C-40, 0.1.0 KES-C-27)
+V='0.5.0'   # KES-C-105 (0.4.0 was KES-C-104, 0.3.3 KES-C-91, 0.3.2 KES-C-87, 0.3.1 KES-C-58, 0.3.0 KES-C-53, 0.2.0 KES-C-40, 0.1.0 KES-C-27)
 ELF=b'\x7fELF\x02\x01\x01'+b'\0'*11+struct.pack('<H',0x3E)+b'\0'*44
 MACHO_ARM64=b'\xcf\xfa\xed\xfe'+struct.pack('<I',er.ARM64)+b'\0'*56
 MACHO_X86=b'\xcf\xfa\xed\xfe'+struct.pack('<I',0x01000007)+b'\0'*56
@@ -66,13 +66,13 @@ class ExportRelease(unittest.TestCase):
         # KES-C-40: 0.2.0 installs over 0.1.0 (versionCode 1) as an upgrade, same package and debug signature;
         # KES-C-53: 0.3.0 over 0.2.0 (versionCode 2); KES-C-58: 0.3.1 over 0.3.0 (versionCode 3);
         # KES-C-87: 0.3.2 over 0.3.1 (versionCode 4); KES-C-91: 0.3.3 over 0.3.2 (versionCode 5);
-        # KES-C-104: 0.4.0 over 0.3.3 (versionCode 6).
-        self.assertGreaterEqual(int(apk['version/code']),7)
+        # KES-C-104: 0.4.0 over 0.3.3 (versionCode 6); KES-C-105: 0.5.0 over 0.4.0 (versionCode 7) and 0.3.3.
+        self.assertGreaterEqual(int(apk['version/code']),8)
 
     def test_ui_shows_version(self):
         import json
         ui=json.loads((ea.game/'data'/'ui.json').read_text(encoding='utf-8'))
-        self.assertEqual(ui['text']['map_version']%V,'版本 0.4.0')
+        self.assertEqual(ui['text']['map_version']%V,'版本 0.5.0')
 
     def test_notes(self):
         # 0.1.0 (KES-C-27) keeps its codename notes.
@@ -133,7 +133,7 @@ class ExportRelease(unittest.TestCase):
         # KES-C-104: 0.4.0, no codename, Android only; step one of KES-C-92 (skills and three classes):
         # every card merged since 0.3.3, the save wipe on installing over 0.3.3 (KES-C-92#12), the new gear
         # left switched off, known problems and what was not tested.
-        notes,code=er.release_notes(V)
+        notes,code=er.release_notes('0.4.0')
         self.assertEqual((notes.name,code),('0.4.0.md',''))
         text=notes.read_text(encoding='utf-8')
         for s in ('0.4.0','和 0.3.3 比','已知问题','没测的项目','本轮不出桌面包','允许安装未知来源应用','dev.kestrel.debug',
@@ -141,6 +141,20 @@ class ExportRelease(unittest.TestCase):
                   '布鲁诺 1 级','战士','法师','祭祀','蓝量','天赋树','集合','顶栏','enabled','脚本对局'):
             self.assertIn(s,text)
         for c in (97,99,100,101,102,103):
+            self.assertIn('KES-C-%d'%c,text)
+        self.assertIn(er.package_names('0.4.0')['android'],text)
+        # KES-C-105: 0.5.0, no codename, Android only; steps one and two of KES-C-92 against 0.3.3 (the owner
+        # never got 0.4.0): skills and classes, the save wipe, and the new gear switched on (eight slots,
+        # random affixes, sets and legends, chests, the bag, the gambling market; no workshop or forging).
+        notes,code=er.release_notes(V)
+        self.assertEqual((notes.name,code),('0.5.0.md',''))
+        text=notes.read_text(encoding='utf-8')
+        for s in ('0.5.0','和 0.3.3 比','已知问题','没测的项目','本轮不出桌面包','允许安装未知来源应用','dev.kestrel.debug',
+                  'versionCode 8','KES-C-105','KES-C-92#12','覆盖升级','游戏大改版','旧存档已重置','开始新档','profile.sav.old-v10',
+                  '布鲁诺 1 级','战士','法师','祭祀','蓝量','天赋树','集合','顶栏','enabled','脚本对局',
+                  '8 个槽位','词条','霜纹秘仪','松林守望','余烬之心','宝箱','背包','市场','工坊','锻造','合成','0.4.0'):
+            self.assertIn(s,text)
+        for c in (97,99,100,101,102,103,104):
             self.assertIn('KES-C-%d'%c,text)
         self.assertIn(er.package_names(V)['android'],text)
 

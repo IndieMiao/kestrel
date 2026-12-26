@@ -199,7 +199,7 @@ def verify_apk(apk,apksigner=None,expected=None):
         rep['signer']=cert[0] if cert else None
         if cp.returncode:
             problems.append('apksigner verify 失败：'+cp.stdout.strip()[-400:])
-        # C-27: the manifest's versionName must be the preset's (0.2.0 since KES-C-40, 0.3.0 since KES-C-53, 0.3.1 since KES-C-58, 0.3.2 since KES-C-87, 0.3.3 since KES-C-91, 0.4.0 since KES-C-104); aapt2 sits next to apksigner.
+        # C-27: the manifest's versionName must be the preset's (0.2.0 since KES-C-40, 0.3.0 since KES-C-53, 0.3.1 since KES-C-58, 0.3.2 since KES-C-87, 0.3.3 since KES-C-91, 0.4.0 since KES-C-104, 0.5.0 since KES-C-105); aapt2 sits next to apksigner.
         aapt2=Path(apksigner).parent/'aapt2'
         if aapt2.exists():
             badge=subprocess.run([str(aapt2),'dump','badging',str(apk)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8',errors='replace').stdout
