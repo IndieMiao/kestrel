@@ -9,7 +9,7 @@
   - tools/check.py and the remote check name no single engine test and both call engine_tests;
   - failures still fail: with a fake Godot, a test printing failures=1, no token, ERROR: or SCRIPT
     ERROR:, or exiting non-zero stops both tools/check.py's own run() and `engine_tests.py run`
-    (the remote test step) at that test with a non-zero exit; with every test passing both reach
+    (KES-C-109: the remote test step runs check.py --part test) at that test with a non-zero exit; with every test passing both reach
     tour_record and its recorder log check;
   - the merge host: two cards each add one test file onto the same base, merged with `git merge`
     and `git merge-tree --write-tree`: no conflict, and the merged tree finds both tests while
@@ -104,7 +104,8 @@ class RealTree(unittest.TestCase):
         self.assertEqual(sorted(set(re.findall(r'res://(?:tests/)?(\w+)\.gd',check))),['asset_pack_smoke','export_pack_probe'])
         self.assertNotIn('K02_FOLLOW',check)
         step=test_step((root/WORKFLOW).read_text(encoding='utf-8'))
-        self.assertIn('python3 tools/engine_tests.py run',step)
+        # KES-C-109: the test step runs check.py's test part, which calls run_all (tools/test_check_parts.py).
+        self.assertIn('python3 tools/check.py --part test',step)
         self.assertNotIn('res://tests/',step); self.assertNotIn('failures=0',step); self.assertNotIn('godot_run',step)
 
 class Rules(unittest.TestCase):
@@ -190,11 +191,11 @@ class FailuresStillFail(unittest.TestCase):
         shutil.rmtree(cls.tmp,ignore_errors=True)
     def runners(self):
         yield 'tools/check.py run()',check_py_run()
-        yield 'tools/engine_tests.py run (remote test step)',None
+        yield 'tools/engine_tests.py run',None
     def outcome(self,mode,runner):
         """(exit code or message, last script run) of run_all with the fake engine."""
         env=dict(os.environ,FAKE_MODE=mode,FAKE_TARGET=self.TARGET)
-        if runner is None:   # the remote test step: python3 tools/engine_tests.py run with GODOT_BIN set
+        if runner is None:   # python3 tools/engine_tests.py run with GODOT_BIN set
             cp=subprocess.run([sys.executable,'tools/engine_tests.py','run'],cwd=root,env=dict(env,GODOT_BIN=str(self.fake)),
                               stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8')
             out,code=cp.stdout,cp.returncode
@@ -249,7 +250,7 @@ class ParallelMerge(unittest.TestCase):
         cls.branch('card-b',{'game/tests/c902_beta.gd':test_script('C902_BETA','# KES-C-902 scratch test')})
         # The way before KES-C-81: each card adds its line right after the same line of the remote test step.
         wf=(r/WORKFLOW).read_text(encoding='utf-8')
-        anchor='          python3 tools/engine_tests.py run\n'
+        anchor='          python3 tools/check.py --part test 2>&1 | tee "$RUNNER_TEMP/check-test.log"\n'
         assert anchor in wf
         line="          godot_run '%s failures=0' --headless --path game --script res://tests/%s.gd\n"
         cls.branch('old-a',{WORKFLOW:wf.replace(anchor,anchor+line%('C901_ALPHA','c901_alpha'))})
