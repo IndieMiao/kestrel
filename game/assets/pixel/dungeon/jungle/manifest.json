@@ -1,0 +1,203 @@
+{
+ "schema": 1,
+ "kind": "kestrel.dungeon_art",
+ "card": "KES-C-111",
+ "theme": "jungle",
+ "items": {
+  "floor": {
+   "file": "floor.png",
+   "kind": "texture",
+   "size": [
+    48,
+    48
+   ],
+   "colors": 9,
+   "raw": "art/source/dungeon/raw/jungle/floor/a0.png",
+   "raw_sha256": "a09914cac8e606590acc36e9607e7111d5ba339180808267f2fa3b14f4b2bdeb",
+   "sha256": "b7df97ff5cedee4dc1f611bc844eb7d42ab815d1c95f0ea5901f1c4772fb4a7a",
+   "ledger_ids": [
+    "floor-0014"
+   ]
+  },
+  "wall_top": {
+   "file": "wall_top.png",
+   "kind": "texture",
+   "size": [
+    32,
+    32
+   ],
+   "colors": 6,
+   "raw": "art/source/dungeon/raw/jungle/wall_top/a0.png",
+   "raw_sha256": "c41dbf04e5fd7477b57d0e314e5da5e1bacae71f47cfd7c24335e2e7e43d0096",
+   "sha256": "f728d0f1199526babf5215252699e557e0c6c7b67760bd478355e054be4a3488",
+   "ledger_ids": [
+    "wall_top-0015"
+   ]
+  },
+  "wall_face": {
+   "file": "wall_face.png",
+   "kind": "texture",
+   "size": [
+    32,
+    32
+   ],
+   "colors": 7,
+   "raw": "art/source/dungeon/raw/jungle/wall_face/a0.png",
+   "raw_sha256": "dcbd87028000585bd474fff415cef1b682d66973f36714b6e7b7a7bb7100ad98",
+   "sha256": "22e6445e34b70a66a8a1fac0341061177d7152d2eb95cb8b0ea5ec8587480097",
+   "ledger_ids": [
+    "wall_face-0016"
+   ]
+  },
+  "pillar": {
+   "file": "pillar.png",
+   "kind": "prop",
+   "size": [
+    59,
+    105
+   ],
+   "colors": 8,
+   "raw": "art/source/dungeon/raw/jungle/pillar/a1.png",
+   "raw_sha256": "477c35994950ae5e236c01d9d7d8f411d78722d80285cc4b473ff08de93437b5",
+   "sha256": "e2a233f51da67ddb6fb86e7c6b382fcbc1c3c686e2b08623f9fe5501db3ec2d4",
+   "ledger_ids": [
+    "pillar-0025"
+   ]
+  },
+  "rubble": {
+   "file": "rubble.png",
+   "kind": "prop",
+   "size": [
+    37,
+    28
+   ],
+   "colors": 7,
+   "raw": "art/source/dungeon/raw/jungle/rubble/a0.png",
+   "raw_sha256": "ba28fdacd0857cbcdceb5d9bac2d45b953e0d15bb5f6d1bd0257cf6bd1cd6b30",
+   "sha256": "25babf3148ea2439b2228029e09af4d00c6c7cf66fd0d70cf25212f8d0a6aadb",
+   "ledger_ids": [
+    "rubble-0018"
+   ]
+  },
+  "crates": {
+   "file": "crates.png",
+   "kind": "prop",
+   "size": [
+    40,
+    48
+   ],
+   "colors": 9,
+   "raw": "art/source/dungeon/raw/jungle/crates/a0.png",
+   "raw_sha256": "93d6fb84476ca0e531060360102e5d3b3f6f7c838b524932b55a59404a80a7e9",
+   "sha256": "3794bd78111a8ba90c7f22652960e887b6cdd924d7e8302680165730801e8ebb",
+   "ledger_ids": [
+    "crates-0019"
+   ]
+  },
+  "puddle": {
+   "file": "puddle.png",
+   "kind": "prop",
+   "size": [
+    64,
+    30
+   ],
+   "colors": 10,
+   "raw": "art/source/dungeon/raw/jungle/puddle/a1.png",
+   "raw_sha256": "9e7a18b663355020a3d438b2b1335d30d91c48d64f1c0d174f9e25530fbde228",
+   "sha256": "19755103156ea5e2285b80adfe50ac2438570a27e07d44d84fba8ef76b1d59b2",
+   "ledger_ids": [
+    "puddle-0024"
+   ]
+  },
+  "door_post": {
+   "file": "door_post.png",
+   "kind": "prop",
+   "size": [
+    12,
+    46
+   ],
+   "colors": 11,
+   "raw": "art/source/dungeon/raw/jungle/door_post/a0.png",
+   "raw_sha256": "fc7cf8041fa50ee40d66b220b6c3e61904960c4372b6a0902ffb736d404545d3",
+   "sha256": "818a24b3148ad545a4fad04414e3fc2290cd9524033f71465365eeb9118bc6c9",
+   "ledger_ids": [
+    "door_post-0021"
+   ]
+  },
+  "bones": {
+   "file": "bones.png",
+   "kind": "prop",
+   "size": [
+    22,
+    21
+   ],
+   "colors": 12,
+   "raw": "art/source/dungeon/raw/jungle/bones/a0.png",
+   "raw_sha256": "14ad601b4dce86a232372ac45a502dbf31f5f70f67a2974e076629a2edf04d95",
+   "sha256": "01f313b829b784e6e7dc8d44ebff97661d3f66ceeca07acf1707c28dd0428afd",
+   "ledger_ids": [
+    "bones-0022"
+   ]
+  },
+  "rune": {
+   "file": "rune.png",
+   "kind": "prop",
+   "size": [
+    58,
+    48
+   ],
+   "colors": 9,
+   "raw": "art/source/dungeon/raw/jungle/rune/a0.png",
+   "raw_sha256": "3edf30e9e6d13c0ebaf66ed311f40ff7495b75011efe8c3e2cf380bac1e95ee8",
+   "sha256": "6180b3c99b97ac832e6dc0d5099aacedf04006639d105f8dc5c3fa455c03f81b",
+   "ledger_ids": [
+    "rune-0023"
+   ]
+  },
+  "pillar_b": {
+   "file": "pillar_b.png",
+   "kind": "prop",
+   "size": [
+    59,
+    103
+   ],
+   "colors": 9,
+   "raw": "art/source/dungeon/raw/jungle/pillar_b/a0.png",
+   "raw_sha256": "4e6bc0a0758748ce396d58c3521b1b697b383253922df45751629a170c8f6bd9",
+   "sha256": "5263348de3f4196a78b3c4e6ba995c32781b6024b8f7268d8070e7594574bd9e",
+   "ledger_ids": [
+    "pillar_b-0026"
+   ]
+  },
+  "edge_tree": {
+   "file": "edge_tree.png",
+   "kind": "prop",
+   "size": [
+    68,
+    111
+   ],
+   "colors": 7,
+   "raw": "art/source/dungeon/raw/jungle/edge_tree/a0.png",
+   "raw_sha256": "d435d5975c188aab35efc671089d8cca4a8e5601c0e0a7926901bb8896cefa32",
+   "sha256": "44940ce65dba64e432b8329a0d7e36667ea6895a9f6a6b0d3f2298263ddd2fa0",
+   "ledger_ids": [
+    "edge_tree-0027"
+   ]
+  },
+  "edge_tree_b": {
+   "file": "edge_tree_b.png",
+   "kind": "prop",
+   "size": [
+    64,
+    120
+   ],
+   "colors": 9,
+   "raw": "art/source/dungeon/raw/jungle/edge_tree_b/a0.png",
+   "raw_sha256": "3367ad7de1c6d472e50c5dd88a6704a2e55a7d1996f231894d76f10a8b920d62",
+   "sha256": "e8c4438902cd97b29677e496684333daa6ee13c5bfd3b3f510dd6bad4cffe5bc",
+   "ledger_ids": [
+    "edge_tree_b-0028"
+   ]
+  }
+ }
+}

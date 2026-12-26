@@ -250,17 +250,18 @@ func _update_target(h: Dictionary):
             _drop_target(h, "dead")
         else:
             var dc: float = m.p.distance_to(center)
-            if dc <= r:
+            var seen := _can_target(m)
+            if dc <= r and seen:
                 h.out_ticks = 0
                 return m
-            if dc <= r + cfg.lock_extra and h.out_ticks < ticks(cfg.lock_grace_sec):
+            if seen and dc <= r + cfg.lock_extra and h.out_ticks < ticks(cfg.lock_grace_sec):
                 h.out_ticks += 1
                 return m
             _drop_target(h, "range" if dc > r + cfg.lock_extra else "buffer")
     var best = null
     var best_d := INF
     for m in mobs:
-        if m.hp <= 0 or m.p.distance_to(center) > r:
+        if m.hp <= 0 or m.p.distance_to(center) > r or not _can_target(m):
             continue
         var d: float = m.p.distance_squared_to(h.p)
         if d < best_d or (d == best_d and m.id < best.id):
@@ -271,6 +272,10 @@ func _update_target(h: Dictionary):
         h.out_ticks = 0
         emit("target", {"hero": h.stats.id, "target": best.id})
     return best
+
+# KES-C-107 hook: a mob the squad may lock (the dungeon: one the rally point can see).
+func _can_target(_m) -> bool:
+    return true
 
 func _drop_target(h: Dictionary, reason: String):
     if h.target == NO_TARGET:

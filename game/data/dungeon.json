@@ -1,0 +1,946 @@
+{
+ "schema": 1,
+ "note": "KES-C-107 / C-111 / C-112 experiment (not merged): seeded random dungeon of big rooms (at least 1.5 screens wide) joined by narrow corridors, random scenery obstacles, a hand-made boss arena, enemy packs with alert / chase / leash. Ground units like follow.json; the view keeps the battle map's projection (y_scale); one screen is 720 x 1521 ground units = 12 x 25.4 tiles.",
+ "home_stage": "dungeon_01",
+ "first_seed": 1,
+ "text": {
+  "left": "剩余 %d",
+  "new_map": "换一张图",
+  "seed": "种子 %d",
+  "perf": "同屏怪 %d · 帧 %.1f ms",
+  "theme": "风格：%s",
+  "ambience": "氛围"
+ },
+ "team": {
+  "lead": "bruno",
+  "aids": [
+   "penny",
+   "nick"
+  ]
+ },
+ "map": {
+  "tile": 60,
+  "cols": 110,
+  "rows": 120,
+  "rooms": 7,
+  "attempts": 1500,
+  "room_w": [
+   20,
+   26
+  ],
+  "room_h": [
+   16,
+   24
+  ],
+  "room_gap": 5,
+  "corridor": 2,
+  "loop_chance": 0.3,
+  "loop_tiles": 44,
+  "reach_tiles": 14,
+  "tries": 16,
+  "margin": 3
+ },
+ "packs": {
+  "per_tiles": 110,
+  "min": 3,
+  "max": 5,
+  "gap": 11,
+  "size": [
+   2,
+   3
+  ],
+  "spacing": 75,
+  "weights": {
+   "goblin": 4,
+   "guard": 2,
+   "archer": 2,
+   "runner": 1
+  },
+  "note_c112": "KES-C-112: smaller packs spread over the room (C-111: per_tiles 200, min 2, max 3, gap 8, size 3-5, spacing 52)"
+ },
+ "ai": {
+  "alert_radius": 300,
+  "pack_radius": 420,
+  "leash_radius": 640,
+  "chase_speed_mult": 1.8,
+  "return_speed_mult": 2.4,
+  "return_heal": true,
+  "home_settle": 12,
+  "mob_radius": 20,
+  "mob_gap": 34,
+  "mob_push": 3.0,
+  "field_tiles": 48,
+  "lookahead": 4,
+  "straight_tiles": 10,
+  "chase_speed": {
+   "goblin": 250,
+   "guard": 190,
+   "archer": 210,
+   "runner": 360
+  },
+  "wander": {
+   "radius": 150,
+   "speed": 70,
+   "pause": [
+    0.8,
+    2.4
+   ],
+   "tries": 4,
+   "min_step": 30
+  },
+  "note_c112": "KES-C-112: chase_speed u/s per unit (C-111 was chase_speed_mult 1.8 x unit speed: goblin 140, guard 95, archer 112, runner 297; units not listed keep the mult); wander: an idle enemy strolls to a random floor point within radius of its spot at speed u/s, pausing pause[0]..pause[1] s between strolls"
+ },
+ "squad": {
+  "hero_radius": 18,
+  "center_radius": 40
+ },
+ "boss": {
+  "unit": "ogre",
+  "hp": 3200,
+  "hit": 0.75,
+  "kit": "dungeon_ogre",
+  "escort": {
+   "goblin": 2,
+   "archer": 1
+  },
+  "note_c112": "KES-C-112: hp 3200 (C-111: 1400) so the fight lasts long enough to see the arena moves; an experiment value, not stage tuning"
+ },
+ "boss_kits": {
+  "dungeon_ogre": {
+   "reach": 370,
+   "banner_sec": 2.0,
+   "death_sec": 2.5,
+   "on_phase": "pine_ogre_roar",
+   "passives": [
+    {
+     "id": "boss_haste_timer",
+     "level": 1
+    }
+   ],
+   "phases": [
+    {
+     "rest": 1.8,
+     "rotation": [
+      "charge",
+      "slam",
+      "leap",
+      "summon",
+      "shift",
+      "slam"
+     ]
+    },
+    {
+     "below": 0.6,
+     "rest": 1.6,
+     "rotation": [
+      "charge",
+      "sweep",
+      "leap",
+      "shift",
+      "summon",
+      "charge",
+      "slam"
+     ]
+    },
+    {
+     "below": 0.3,
+     "rest": 1.3,
+     "rotation": [
+      "charge",
+      "leap",
+      "shift",
+      "charge",
+      "sweep",
+      "summon",
+      "leap"
+     ],
+     "aftershock": true,
+     "skills": {
+      "charge": {
+       "windup": 0.9
+      },
+      "leap": {
+       "windup": 1.0
+      }
+     }
+    }
+   ],
+   "skills": {
+    "slam": "pine_ogre_slam",
+    "summon": "pine_ogre_summon",
+    "sweep": "pine_ogre_sweep",
+    "aftershock": "pine_ogre_aftershock",
+    "charge": "dungeon_ogre_charge",
+    "leap": "dungeon_ogre_leap",
+    "shift": "dungeon_ogre_shift"
+   },
+   "note": "KES-C-112: the boss uses the whole arena: charge (lane to the nearest hero up to a wall, stunned when it hits one), leap (onto the farthest hero), shift (leap to an arena spot away from it, then the sweep at once). gap: what it casts instead of a near move (slam, sweep, summon) when the nearest hero is beyond reach. The C-111 rivet trial is out (its rivets are battle-map spots, outside the arena).",
+   "gap": [
+    "charge",
+    "shift",
+    "leap"
+   ],
+   "body": 46
+  }
+ },
+ "stages": [
+  {
+   "id": "dungeon_01",
+   "name": "随机地下城",
+   "boss": false,
+   "star_time": 300,
+   "pay": {
+    "kill": 1,
+    "wave": 10,
+    "win": 60
+   },
+   "scale": {
+    "hp": 1.0,
+    "hit": 1.1,
+    "basic": 0.6,
+    "basic_cd": 1.4
+   },
+   "theme": "jungle"
+  },
+  {
+   "id": "dungeon_02",
+   "name": "地下城首领",
+   "boss": true,
+   "star_time": 360,
+   "pay": {
+    "kill": 1,
+    "wave": 10,
+    "win": 80
+   },
+   "scale": {
+    "hp": 1.0,
+    "hit": 1.1,
+    "basic": 0.6,
+    "basic_cd": 1.4
+   },
+   "theme": "dungeon"
+  }
+ ],
+ "chapter": {
+  "id": "dungeon",
+  "name": "地下城"
+ },
+ "view": {
+  "camera_screen": [
+   360,
+   800
+  ],
+  "camera_lerp": 10.0,
+  "minimap": [
+   578,
+   268,
+   130,
+   168
+  ],
+  "minimap_alpha": 0.78,
+  "arrow_margin": 40,
+  "perf_overlay": true,
+  "colors": {
+   "floor": "4a4256",
+   "floor2": "433b4f",
+   "wall_top": "2a2233",
+   "wall_face": "5c4a3c",
+   "wall_edge": "140c1c",
+   "void": "140c1c"
+  },
+  "minimap_tiles": [
+   24,
+   36
+  ],
+  "arrow": false,
+  "theme_button": [
+   578,
+   476,
+   130,
+   40
+  ],
+  "ambience_button": [
+   578,
+   522,
+   130,
+   40
+  ],
+  "note_c113": "KES-C-113: the minimap two thirds of C-112's (194 x 252 -> 130 x 168); the theme button and the 氛围 button (the ambience switches) under it.",
+  "minimap_dot": {
+   "radius": 3.0,
+   "color": "ff3b3b",
+   "boss": "ff9f1c",
+   "note": "KES-C-113: red dots for the enemies inside the minimap's window on explored cells (fog.gd dots)"
+  }
+ },
+ "obstacles": {
+  "per_tiles": 40,
+  "attempts_per": 14,
+  "wall_margin": 2,
+  "spacing": 2,
+  "door_clear": 3,
+  "start_clear": 5,
+  "kinds": {
+   "pillar": {
+    "size": [
+     2,
+     2
+    ],
+    "weight": 3,
+    "blocks_sight": true
+   },
+   "crates": {
+    "size": [
+     2,
+     2
+    ],
+    "weight": 2,
+    "blocks_sight": true
+   },
+   "rubble": {
+    "size": [
+     2,
+     2
+    ],
+    "weight": 2,
+    "blocks_sight": false
+   },
+   "puddle": {
+    "size": [
+     3,
+     2
+    ],
+    "weight": 2,
+    "blocks_sight": false
+   }
+  }
+ },
+ "boss_room": {
+  "note": "Hand-made boss arena (fixed, not random): one character a tile; legend names a tile kind or an obstacles.kinds entry (same-letter blocks are one obstacle). Joined from its door D to the random map.",
+  "legend": {
+   "#": "wall",
+   ".": "floor",
+   "D": "door",
+   "B": "boss",
+   "P": "pillar",
+   "C": "crates",
+   "R": "rubble",
+   "W": "puddle"
+  },
+  "layout": [
+   "############################",
+   "##########........##########",
+   "#######..............#######",
+   "#####..................#####",
+   "####....................####",
+   "###...WWW..........WWW...###",
+   "##....WWW..........WWW....##",
+   "##........................##",
+   "#....PP..............PP....#",
+   "#....PP......B.......PP....#",
+   "#..........................#",
+   "#..........................#",
+   "#..RR..................CC..#",
+   "#..RR..................CC..#",
+   "#..........................#",
+   "#....PP..............PP....#",
+   "#....PP..............PP....#",
+   "#..........................#",
+   "#..........................#",
+   "#..........................#",
+   "#..CC..................RR..#",
+   "#..CC..................RR..#",
+   "#..........................#",
+   "#....PP..............PP....#",
+   "#....PP..............PP....#",
+   "#..........................#",
+   "##........................##",
+   "##.........RR.............##",
+   "###........RR............###",
+   "####....................####",
+   "#####..................#####",
+   "#######..............#######",
+   "##########........##########",
+   "############.DD.############"
+  ]
+ },
+ "art": {
+  "dir": "res://assets/pixel/dungeon",
+  "scale": 3,
+  "cell_px": [
+   20,
+   14
+  ],
+  "face_rim_px": 3,
+  "decor_per_tiles": 170,
+  "decor": [
+   "bones"
+  ],
+  "note": "KES-C-111: ground textures and sprites from <dir>/<theme>/ (tools/dungeon_art.py). Each stage starts in its theme; the button under the minimap switches the run's theme (kept per stage in settings.cfg [dungeon] theme_<stage>).",
+  "themes": {
+   "jungle": {
+    "name": "丛林",
+    "void": "0d1a10",
+    "edge": "0a140c",
+    "fill_walls": true,
+    "variants": {
+     "pillar": [
+      "pillar",
+      "edge_tree",
+      "pillar_b"
+     ]
+    },
+    "edge_trees": {
+     "ids": [
+      "edge_tree",
+      "edge_tree_b",
+      "pillar",
+      "pillar_b"
+     ],
+     "every": [
+      2,
+      4
+     ],
+     "door_clear": 2
+    },
+    "canopy": {
+     "on": true,
+     "density": 0.62,
+     "front_rows": 1,
+     "min_r": [
+      9,
+      12
+     ],
+     "max_r": [
+      16,
+      24
+     ],
+     "bush_share": 0.45,
+     "greens": [
+      "071a0d",
+      "0d2e16",
+      "164320",
+      "22592a",
+      "347534",
+      "4f9338",
+      "86bd48"
+     ],
+     "trunk": "3b2416",
+     "ground": "0a1a0e",
+     "edge": "06100a",
+     "note": "KES-C-113: the jungle's wall tiles (the leaf wall that repeated wall_top all over) baked as layered canopies and bushes drawn one by one (seeded per map): each a cluster of blobs of its own size and shape, shaded from a dark back to a light top, the ones further back darker; bushes along the room edge overhang the wall face a little. Collision is the wall grid, unchanged. on false: C-112's repeated wall_top.",
+     "tints": [
+      [
+       0.0,
+       1.0
+      ],
+      [
+       0.035,
+       0.85
+      ],
+      [
+       -0.03,
+       0.9
+      ],
+      [
+       0.06,
+       0.75
+      ],
+      [
+       -0.015,
+       1.05
+      ]
+     ]
+    }
+   },
+   "dungeon": {
+    "name": "地下城",
+    "void": "140c1c",
+    "edge": "140c1c"
+   }
+  },
+  "prop_fade": {
+   "alpha": 0.45,
+   "enter_inset": 6,
+   "exit_grow": 26,
+   "hold_sec": 0.35,
+   "fade_sec": 0.22,
+   "outline": {
+    "color": "9be7ff",
+    "alpha": 0.85,
+    "fill": "3a6ea8",
+    "fill_alpha": 0.45,
+    "px": 3
+   },
+   "note": "KES-C-112: a standing prop whose sprite covers the rally point or a hero behind it fades to alpha. KES-C-113: no flicker: per prop a smoothed alpha (fade_sec to go all the way), entered when a point is inside the sprite inset by enter_inset, left only when no point is inside it grown by exit_grow for hold_sec. With 树后：轮廓 (ambience occlude = outline) the trees stay opaque and the heroes behind them are drawn over them as an outline (outline.color, px) and a see-through fill."
+  }
+ },
+ "slide": {
+  "note": "KES-C-111 wall sliding: a step that keeps less than keep of its progress (pushed back by a wall or corner) first looks for a side-step of at most nudge x the walker's radius after which it could go on (and takes it at full speed), else is tried turned by each of turns degrees both ways; the furthest along wins. turns [] is C-107's plain push-out.",
+  "turns": [
+   25,
+   45,
+   65
+  ],
+  "keep": 0.6,
+  "nudge": 1.6
+ },
+ "abilities": {
+  "dungeon_ogre_charge": {
+   "name": "冲锋",
+   "school": "physical",
+   "effect": "damage",
+   "trigger": "active",
+   "target": "nearest",
+   "shape": "charge",
+   "length": 1400,
+   "min_length": 240,
+   "width": 120,
+   "delivery": "melee",
+   "base": 44,
+   "windup": 1.1,
+   "telegraph": "shape",
+   "displace": {
+    "dir": "charge",
+    "speed": 1250
+   },
+   "on_wall": [
+    {
+     "buff": "dungeon_ogre_dazed",
+     "to": "self"
+    }
+   ],
+   "overshoot": 260
+  },
+  "dungeon_ogre_leap": {
+   "name": "跳砸",
+   "school": "physical",
+   "effect": "damage",
+   "trigger": "active",
+   "target": "farthest",
+   "shape": "leap",
+   "radius": 200,
+   "min_dist": 420,
+   "max_dist": 1200,
+   "delivery": "ground",
+   "base": 50,
+   "windup": 1.25,
+   "air": 0.6,
+   "telegraph": "shape",
+   "air_buffs": [
+    {
+     "buff": "dungeon_ogre_air",
+     "to": "self"
+    }
+   ],
+   "after_scale": 1.5
+  },
+  "dungeon_ogre_shift": {
+   "name": "换位",
+   "school": "physical",
+   "effect": "damage",
+   "trigger": "active",
+   "target": "spot",
+   "shape": "leap",
+   "radius": 130,
+   "min_dist": 380,
+   "max_dist": 700,
+   "delivery": "ground",
+   "base": 24,
+   "windup": 0.8,
+   "air": 0.5,
+   "telegraph": "shape",
+   "air_buffs": [
+    {
+     "buff": "dungeon_ogre_air",
+     "to": "self"
+    }
+   ],
+   "then": "sweep"
+  }
+ },
+ "buffs": {
+  "dungeon_ogre_dazed": {
+   "name": "撞晕",
+   "polarity": "debuff",
+   "effects": [
+    {
+     "type": "stun"
+    },
+    {
+     "type": "stat",
+     "stat": "dmg_taken",
+     "add": 0.3
+    }
+   ],
+   "duration": 1.8,
+   "stacking": "refresh",
+   "dispellable": false,
+   "boss_rule": "none"
+  },
+  "dungeon_ogre_air": {
+   "name": "腾空",
+   "polarity": "buff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "dmg_taken",
+     "add": -0.8
+    }
+   ],
+   "duration": "run",
+   "stacking": "refresh",
+   "dispellable": false,
+   "boss_rule": "none"
+  }
+ },
+ "tables_note": "KES-C-112: abilities / buffs rows join the skill and buff tables in the dungeon run only (DungeonSim.merge_tables, copies); abilities.json and buffs.json are not changed.",
+ "fog": {
+  "on": true,
+  "radius": 460,
+  "feather": 36,
+  "sub": 4,
+  "step": 12,
+  "dim": 0.55,
+  "soft": 0.18,
+  "color": "05070a",
+  "note": "KES-C-113 fog of war (src/battle/dungeon_fog.gd): the squad sees radius ground units round the rally point (on screen an ellipse, y_scale); what it has seen stays open, drawn dim (alpha dim) outside the circle; the edge softens over the inner soft share of the radius; never seen: opaque color, no ground, props or enemies. sub: sub cells per tile side; step: ground units the rally point moves before the next reveal. upload_ms: the fog texture is re-sent at most this often (ms).",
+  "upload_ms": 100
+ },
+ "ambience": {
+  "note": "KES-C-113 light and atmosphere, each switch on its own (settings.cfg [ambience] <id>, all on by default); 氛围 under the minimap or the pause panel opens the switches. View only: none of them changes the fight.",
+  "panel": [
+   20,
+   110,
+   680,
+   1130
+  ],
+  "groups": [
+   [
+    "view",
+    "视野"
+   ],
+   [
+    "all",
+    "通用"
+   ],
+   [
+    "jungle",
+    "丛林"
+   ],
+   [
+    "dungeon",
+    "地下城"
+   ],
+   [
+    "boss",
+    "首领与战斗"
+   ],
+   [
+    "sound",
+    "声音"
+   ]
+  ],
+  "items": [
+   {
+    "id": "fog",
+    "group": "view",
+    "name": "战争迷雾"
+   },
+   {
+    "id": "occlude",
+    "group": "view",
+    "name": "树后",
+    "modes": [
+     "fade",
+     "outline"
+    ],
+    "mode_names": {
+     "fade": "淡化树",
+     "outline": "显示轮廓"
+    },
+    "default": "fade"
+   },
+   {
+    "id": "canopy",
+    "group": "view",
+    "name": "新边界植被"
+   },
+   {
+    "id": "glow",
+    "group": "all",
+    "name": "小队柔光"
+   },
+   {
+    "id": "vignette",
+    "group": "all",
+    "name": "四角压暗"
+   },
+   {
+    "id": "shadows",
+    "group": "all",
+    "name": "软阴影"
+   },
+   {
+    "id": "grade",
+    "group": "all",
+    "name": "整体色调"
+   },
+   {
+    "id": "sun_spots",
+    "group": "jungle",
+    "name": "树冠光斑"
+   },
+   {
+    "id": "leaves",
+    "group": "jungle",
+    "name": "落叶"
+   },
+   {
+    "id": "fireflies",
+    "group": "jungle",
+    "name": "萤火虫"
+   },
+   {
+    "id": "mist",
+    "group": "jungle",
+    "name": "地面薄雾"
+   },
+   {
+    "id": "grass",
+    "group": "jungle",
+    "name": "草丛摆动"
+   },
+   {
+    "id": "torches",
+    "group": "dungeon",
+    "name": "火把火盆"
+   },
+   {
+    "id": "dust",
+    "group": "dungeon",
+    "name": "浮尘"
+   },
+   {
+    "id": "puddles",
+    "group": "dungeon",
+    "name": "水坑反光"
+   },
+   {
+    "id": "corners",
+    "group": "dungeon",
+    "name": "角落暗部"
+   },
+   {
+    "id": "cold_mist",
+    "group": "dungeon",
+    "name": "冷色地雾"
+   },
+   {
+    "id": "rune",
+    "group": "boss",
+    "name": "符文石台"
+   },
+   {
+    "id": "ult_dim",
+    "group": "boss",
+    "name": "预警压暗"
+   },
+   {
+    "id": "land_quake",
+    "group": "boss",
+    "name": "落地轻震"
+   },
+   {
+    "id": "hit_flash",
+    "group": "boss",
+    "name": "命中闪光"
+   },
+   {
+    "id": "sound",
+    "group": "sound",
+    "name": "环境音"
+   }
+  ],
+  "text": {
+   "title": "氛围效果",
+   "all_on": "全开",
+   "all_off": "全关",
+   "close": "关闭",
+   "on": "开",
+   "off": "关",
+   "button": "氛围",
+   "pause_button": "氛围效果"
+  },
+  "fx": {
+   "glow": {
+    "radius": 260,
+    "color": "ffe2a8",
+    "alpha": 0.3
+   },
+   "vignette": {
+    "inner": 0.5,
+    "alpha": 0.72,
+    "color": "000000"
+   },
+   "shadows": {
+    "alpha": 0.42,
+    "rings": 3,
+    "prop_w": 0.42,
+    "prop_h": 0.16,
+    "offset": [
+     10,
+     4
+    ]
+   },
+   "grade": {
+    "jungle": [
+     "ff8a2a",
+     0.12
+    ],
+    "dungeon": [
+     "10204a",
+     0.3
+    ]
+   },
+   "sun_spots": {
+    "every": 3,
+    "chance": 0.55,
+    "r": [
+     40,
+     80
+    ],
+    "color": "ffe9a0",
+    "alpha": 0.3,
+    "sway": 9,
+    "sway_hz": 0.25
+   },
+   "leaves": {
+    "count": 26,
+    "colors": [
+     "c96a2a",
+     "e0a03c",
+     "7fae3a",
+     "5a8a2c"
+    ],
+    "fall": [
+     40,
+     75
+    ],
+    "sway": 26
+   },
+   "fireflies": {
+    "count": 26,
+    "color": "d8ff6a",
+    "glow": "c8ff4a",
+    "speed": 22
+   },
+   "mist": {
+    "count": 9,
+    "r": [
+     180,
+     320
+    ],
+    "color": "cfe8d0",
+    "alpha": 0.17,
+    "drift": [
+     14,
+     4
+    ]
+   },
+   "grass": {
+    "every": 2,
+    "chance": 0.45,
+    "blades": [
+     3,
+     5
+    ],
+    "h": [
+     14,
+     24
+    ],
+    "wind": 3.0,
+    "push_r": 56,
+    "push": 14,
+    "recover_sec": 0.6,
+    "colors": [
+     "2f7a30",
+     "4fa03a",
+     "7cc44a"
+    ]
+   },
+   "torches": {
+    "every": [
+     4,
+     6
+    ],
+    "r": 280,
+    "color": "ffb054",
+    "alpha": 0.5,
+    "flicker": 0.28,
+    "braziers": 4,
+    "brazier_ring": 250
+   },
+   "dust": {
+    "count": 46,
+    "color": "e8dcc0",
+    "alpha": 0.75,
+    "speed": 8
+   },
+   "puddles": {
+    "drip_every": [
+     1.2,
+     3.0
+    ],
+    "ring_sec": 0.9,
+    "shine": "bfe6ff"
+   },
+   "corners": {
+    "depth": 2.4,
+    "alpha": 0.75
+   },
+   "cold_mist": {
+    "count": 8,
+    "r": [
+     160,
+     300
+    ],
+    "color": "8fb4e8",
+    "alpha": 0.2,
+    "drift": [
+     -10,
+     3
+    ]
+   },
+   "rune": {
+    "color": "7fd8ff",
+    "alpha": 0.7,
+    "hz": 0.6,
+    "r": 210
+   },
+   "ult_dim": {
+    "alpha": 0.4,
+    "color": "5a0008",
+    "rise_sec": 0.25,
+    "fall_sec": 0.4
+   },
+   "land_quake": {
+    "px": 9,
+    "sec": 0.38,
+    "ring_r": 260,
+    "ring_sec": 0.5
+   },
+   "hit_flash": {
+    "r": 58,
+    "sec": 0.14,
+    "color": "fff6d0",
+    "max": 8
+   },
+   "sound": {
+    "jungle": "res://assets/audio/ambient/jungle.wav",
+    "dungeon": "res://assets/audio/ambient/dungeon.wav",
+    "db": -14.0
+   }
+  }
+ }
+}

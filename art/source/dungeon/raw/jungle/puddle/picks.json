@@ -1,0 +1,18 @@
+{
+ "attempt": 1,
+ "redo_reason": "raised square island, narrower than its 3x2 footprint",
+ "history": [
+  {
+   "raw": "a0",
+   "ledger_ids": [
+    "puddle-0020"
+   ],
+   "sha256": "6274571e10388581117b566eb83464a37da3cc8f46f779cb1cebe6c963f774e0"
+  }
+ ],
+ "raw": "a1",
+ "ledger_ids": [
+  "puddle-0024"
+ ],
+ "sha256": "9e7a18b663355020a3d438b2b1335d30d91c48d64f1c0d174f9e25530fbde228"
+}

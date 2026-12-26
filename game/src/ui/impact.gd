@@ -202,7 +202,7 @@ func consume(sim, events: Array, last_pos: Dictionary, low_fx: bool):
                         _shake("proc", low_fx, float(cfg.shake.proc_cap))
                     "nova":
                         _shake("proc", low_fx, float(cfg.shake.proc_cap))
-            "boss_slam", "boss_aftershock", "boss_summon", "boss_sweep", "boss_barrage":
+            "boss_slam", "boss_aftershock", "boss_summon", "boss_sweep", "boss_barrage", "boss_leap", "boss_shift", "boss_charge":
                 var n := 0
                 for part in e.parts:
                     if n >= 6:

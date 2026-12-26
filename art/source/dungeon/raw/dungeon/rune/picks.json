@@ -1,0 +1,18 @@
+{
+ "attempt": 1,
+ "redo_reason": "hexagram star; want a neutral rune seal",
+ "history": [
+  {
+   "raw": "a0",
+   "ledger_ids": [
+    "rune-0011"
+   ],
+   "sha256": "abfebcd6996fe769aa82db0f48b4ae5e21c0b58d351af6ac6d2a8f10b121745c"
+  }
+ ],
+ "raw": "a1",
+ "ledger_ids": [
+  "rune-0013"
+ ],
+ "sha256": "2e762f00d1b60bd75f9fbad0edd9fdbc4f56a47d9c7240b0862cd358bf05734f"
+}

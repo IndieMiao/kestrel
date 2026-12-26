@@ -1049,6 +1049,8 @@ func _move_mobs():
         if m.tell != null or m.charge != null or m.trial != null or m.swing != null:
             continue
         var h := _mob_target(m)
+        if not _mob_engaged(m, h):
+            continue        # KES-C-107 hook: the dungeon's idle and returning enemies
         if m.shield:
             m.face_lock -= 1
             if m.face_lock <= 0 and h.p != m.p:
@@ -1060,11 +1062,8 @@ func _move_mobs():
             if m.face_lock <= 0 and h.p != m.p:
                 m.facing = (h.p - m.p).normalized()
                 m.face_lock = ticks(u.face_lock)
-        var d: float = m.p.distance_to(h.p)
         var reach := reach_of(u)
-        if d > reach and field.is_empty():
-            m.p = _clamp_edge(m.p.move_toward(h.p, minf(float(u.speed) * dt, d - reach)))
-            d = m.p.distance_to(h.p)
+        var d := _mob_walk(m, u, h, reach)
         # KES-C-97 priority: the first warned skill that fits, else the normal attack.
         var a := pick_slot(u, m.shots + 1, d) if d <= reach + 0.001 and m.cd == 0 else {}
         var b := basic_of(u)
@@ -1075,6 +1074,19 @@ func _move_mobs():
                 _start_tell(m, a, h)
         elif basic_on and not b.is_empty() and m.bcd == 0 and not h.down and d <= float(b.range) + 0.001:
             _start_basic(m, b, h)
+
+# KES-C-107 hooks. Whether an enemy acts on its target this tick (the dungeon: alerted, not
+# going home) and its walk toward it, returning the distance it attacks from: off the field
+# (timed waves) straight at the hero up to its reach; field enemies stand.
+func _mob_engaged(_m: Dictionary, _h: Dictionary) -> bool:
+    return true
+
+func _mob_walk(m: Dictionary, u: Dictionary, h: Dictionary, reach: float) -> float:
+    var d: float = m.p.distance_to(h.p)
+    if d > reach and field.is_empty():
+        m.p = _clamp_edge(m.p.move_toward(h.p, minf(float(u.speed) * dt, d - reach)))
+        d = m.p.distance_to(h.p)
+    return d
 
 # ---- KES-C-90 enemy normal attacks ----
 
@@ -1307,6 +1319,11 @@ func _boss_think(m: Dictionary):
     if sid == "trial":
         _start_trial(m, sk)
         return
+    _boss_cast(m, sid, sk, h)
+
+# The kit boss opens the warning of kit move sid (row sk) toward hero h (KES-C-112: split out of
+# _boss_think so the dungeon experiment can cast a move of its choice; unchanged).
+func _boss_cast(m: Dictionary, sid: String, sk: Dictionary, h: Dictionary):
     var n := int(m.casts.get(sid, 0))
     m.casts[sid] = n + 1
     var tell := {"attack_id": "%d:%d:%s" % [m.id, tick_count, sid], "skill": sid, "start_tick": tick_count,

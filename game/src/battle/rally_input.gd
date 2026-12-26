@@ -32,6 +32,7 @@ var pointer := NONE
 var origin := Vector2.ZERO        # stick base (screen) while a stick finger is down
 var knob := Vector2.ZERO          # last finger position (screen) while a stick finger is down
 var key_dir := Vector2.ZERO       # held arrow / WASD direction (screen, unnormalised)
+var cam := Vector2.ZERO           # KES-C-107: screen offset of the field (the dungeon's camera); finger goals undo it
 var recording := false
 var record_log: Array = []
 
@@ -156,7 +157,7 @@ func huddle() -> bool:
     return ok
 
 func _aim(p: Vector2):
-    sim.set_goal(Ground.to_ground(sim.cfg, p, lift()))
+    sim.set_goal(Ground.to_ground(sim.cfg, p - cam, lift()))
 
 func _record(entry: Dictionary):
     if recording:

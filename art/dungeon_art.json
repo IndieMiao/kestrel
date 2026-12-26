@@ -1,0 +1,198 @@
+{
+ "schema": 1,
+ "card": "KES-C-111",
+ "note": "KES-C-111 experiment (not merged): pixel art for the random dungeon's ground in two themes (dungeon, jungle) (seamless textures baked per map) and its obstacles, door posts and decor (sprites). PixelLab within the account balance (project memory budget/ai-generation); every attempt in art/source/dungeon/ledger.json. Outputs are snapped to the kestrel32 palette (art/pixelart.json) and alpha cut, then copied to game/assets/pixel/dungeon.",
+ "ledger": "art/source/dungeon/ledger.json",
+ "raw_dir": "art/source/dungeon/raw",
+ "out_dir": "game/assets/pixel/dungeon",
+ "image_style": "Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+ "prop_style": "High top-down view, single object centred, transparent background, no ground shadow, single color black outline.",
+ "themes": {
+  "dungeon": {
+   "textures": {
+    "floor": {
+     "size": 48,
+     "prompt": "dungeon floor of worn grey-purple stone flagstones with dark mortar lines and small cracks"
+    },
+    "wall_top": {
+     "size": 32,
+     "prompt": "top of a thick dungeon wall seen from above, dark rough rock and rubble"
+    },
+    "wall_face": {
+     "size": 32,
+     "prompt": "dungeon wall of dark grey-brown rough stone bricks"
+    }
+   },
+   "props": {
+    "pillar": {
+     "size": [
+      40,
+      64
+     ],
+     "seed": 111010,
+     "prompt": "A thick round grey stone dungeon pillar column with a square cracked base and a square top."
+    },
+    "rubble": {
+     "size": [
+      40,
+      32
+     ],
+     "seed": 111020,
+     "prompt": "A low pile of broken grey stone blocks and rocks fallen from the dungeon ceiling."
+    },
+    "crates": {
+     "size": [
+      40,
+      48
+     ],
+     "seed": 111030,
+     "prompt": "A stack of three old wooden crates with iron corners."
+    },
+    "puddle": {
+     "size": [
+      64,
+      32
+     ],
+     "seed": 111040,
+     "prompt": "A shallow puddle of dark murky water on grey stone floor tiles, irregular rounded edge with a few wet stones around it, light reflections, small ripples."
+    },
+    "door_post": {
+     "size": [
+      32,
+      48
+     ],
+     "seed": 111050,
+     "prompt": "A short square grey stone door post with a burning torch on top, orange flame."
+    },
+    "bones": {
+     "size": [
+      32,
+      32
+     ],
+     "seed": 111060,
+     "prompt": "A small scatter of old bones and a skull lying flat on the ground."
+    },
+    "rune": {
+     "size": [
+      64,
+      48
+     ],
+     "seed": 111070,
+     "prompt": "A large round carved stone floor seal with glowing red runes in two rings and a red eye symbol in the middle, flat on the ground, seen from above."
+    }
+   }
+  },
+  "jungle": {
+   "textures": {
+    "floor": {
+     "size": 48,
+     "prompt": "jungle forest floor of packed brown earth with small grass tufts, fallen green leaves and pebbles"
+    },
+    "wall_top": {
+     "size": 32,
+     "prompt": "dense dark green jungle canopy of big leaves and vines seen from above"
+    },
+    "wall_face": {
+     "size": 32,
+     "prompt": "thick wall of dark jungle tree trunks, roots and hanging vines"
+    }
+   },
+   "props": {
+    "pillar": {
+     "size": [
+      64,
+      112
+     ],
+     "seed": 112110,
+     "view": "low top-down",
+     "style": "@tree",
+     "detail": "medium detail",
+     "prompt": "A tall jungle tree: a straight thick brown trunk with bark lines and a few short roots at its foot, and a big layered crown of dark green and bright green leaf clusters on top, the crown much wider than the trunk."
+    },
+    "rubble": {
+     "size": [
+      40,
+      32
+     ],
+     "seed": 112020,
+     "prompt": "A low clump of green ferns and small grey rocks."
+    },
+    "crates": {
+     "size": [
+      40,
+      48
+     ],
+     "seed": 112030,
+     "prompt": "A big mossy grey boulder with green moss on top."
+    },
+    "puddle": {
+     "size": [
+      64,
+      32
+     ],
+     "seed": 112040,
+     "prompt": "A wide flat oval muddy jungle pond filling the whole picture, murky green water with lily pads, thin muddy edge with reeds, seen from above, flat on the ground."
+    },
+    "door_post": {
+     "size": [
+      32,
+      48
+     ],
+     "seed": 112050,
+     "prompt": "A short wooden tiki torch post wrapped in rope with a burning orange flame on top."
+    },
+    "bones": {
+     "size": [
+      32,
+      32
+     ],
+     "seed": 112060,
+     "prompt": "A small cluster of red and white jungle mushrooms and a few flowers on the ground."
+    },
+    "rune": {
+     "size": [
+      64,
+      48
+     ],
+     "seed": 112070,
+     "prompt": "A large round ancient carved stone platform overgrown with moss, glowing green runes in a ring and a green eye symbol in the middle, flat on the ground, seen from above."
+    },
+    "pillar_b": {
+     "size": [
+      64,
+      112
+     ],
+     "seed": 112120,
+     "view": "low top-down",
+     "style": "@tree",
+     "detail": "medium detail",
+     "prompt": "A tall tropical jungle tree with a slightly leaning brown trunk wrapped in green vines and a wide crown of big green leaves in three layers on top."
+    },
+    "edge_tree": {
+     "size": [
+      72,
+      120
+     ],
+     "seed": 112130,
+     "view": "low top-down",
+     "style": "@tree",
+     "detail": "medium detail",
+     "prompt": "A tall dense old jungle tree: a dark brown trunk with roots and a huge round crown of dark green leaf clusters with lighter green highlights, small ferns at its foot."
+    },
+    "edge_tree_b": {
+     "size": [
+      64,
+      120
+     ],
+     "seed": 112140,
+     "view": "low top-down",
+     "style": "@tree",
+     "detail": "medium detail",
+     "prompt": "A tall jungle palm tree with a thin curved ringed brown trunk and a big fan of long green palm leaves on top, a few ferns at its foot."
+    }
+   }
+  }
+ },
+ "tree_style": "Seen from the front and a little above (three-quarter view), standing upright, single object centred, transparent background, no ground shadow, single color black outline.",
+ "note_c112": "KES-C-112: the jungle's trees redrawn tall (trunk and layered crown, three-quarter view: view/style per prop); pillar_b is a second tree drawn on half the jungle pillars, edge_tree / edge_tree_b stand along the jungle's wall faces. Booked to KES-C-112 in the same ledger."
+}

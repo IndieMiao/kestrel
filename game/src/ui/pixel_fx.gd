@@ -78,7 +78,7 @@ func consume(sim, events: Array, last_pos: Dictionary):
                 add("scatter", e.pos, t, 0.0, -20)
             "cover_up", "cover_break":
                 add(str(e.type), e.pos, t, float(e.radius) * span_k)    # KES-C-67 rock dust
-            "boss_slam", "boss_aftershock", "boss_summon", "boss_sweep", "boss_barrage":
+            "boss_slam", "boss_aftershock", "boss_summon", "boss_sweep", "boss_barrage", "boss_leap", "boss_shift", "boss_charge":
                 var key := "boss_circle"
                 if e.type == "boss_aftershock":
                     key = "boss_aftershock"

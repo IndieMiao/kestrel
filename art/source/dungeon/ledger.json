@@ -1,0 +1,1576 @@
+{
+ "schema": 2,
+ "provider": "pixellab",
+ "stop_margin_usd": 0.25,
+ "entries": [
+  {
+   "theme": "dungeon",
+   "hero": "floor",
+   "unit": "dungeon.floor",
+   "step": "create-texture",
+   "take": 0,
+   "id": "floor-0001",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-texture",
+   "model": "create-texture",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "dungeon floor of worn grey-purple stone flagstones with dark mortar lines and small cracks",
+    "size": 48,
+    "target_palette": {
+     "colors": [
+      "#140c1c",
+      "#3b2d3f",
+      "#6b5a6e",
+      "#a89aa6",
+      "#f2ece4",
+      "#5a2e1e",
+      "#8c4a2c",
+      "#c77b45",
+      "#eab486",
+      "#ffe0b8",
+      "#6e1a26",
+      "#b4283a",
+      "#e8503c",
+      "#ff9070",
+      "#e07a1c",
+      "#f5b331",
+      "#fff07a",
+      "#c8962e",
+      "#1e3a2a",
+      "#2f6b3a",
+      "#5aa83c",
+      "#a8dc54",
+      "#1a4a5a",
+      "#2a8a8a",
+      "#5ee0d0",
+      "#1c2a6e",
+      "#2e52b8",
+      "#5a8ae8",
+      "#a0c8ff",
+      "#4a2468",
+      "#8a4ab8",
+      "#d68ae0"
+     ],
+     "name": "kestrel32"
+    }
+   },
+   "request_sha256": "143c98938c271cf81dadcb506dea65e22458deb3ff0622924f5501048a24046a",
+   "input_sha256": [],
+   "started_at": "2026-12-26T11:29:10Z",
+   "status": "ok",
+   "output_sha256": [
+    "02e356736cd57cd891188c2ead2f6afe270577920a1c7415936da20356dcd839"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 10.0
+   },
+   "cost_usd": 0.08,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 202,
+   "job_id": "24bd3fb9-97c9-4f86-8c58-b6443a733a7e",
+   "wait_s": 50.59,
+   "elapsed_s": 51.79,
+   "response_keys": [
+    "asset_id",
+    "billing_charged",
+    "billing_usage",
+    "creator_image_saved",
+    "generation_id",
+    "generation_started_at",
+    "height",
+    "image_id",
+    "image_url",
+    "images",
+    "job_kind",
+    "model",
+    "progress",
+    "prompt",
+    "status",
+    "type",
+    "width"
+   ]
+  },
+  {
+   "theme": "dungeon",
+   "hero": "pillar",
+   "unit": "dungeon.pillar",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "pillar-0002",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "A thick round grey stone dungeon pillar column with a square cracked base and a square top. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 40,
+     "height": 64
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 111010
+   },
+   "request_sha256": "ff6c7270c22d93c612107e55ca1d8e7617c184612c82e32ce82dceb77c53d380",
+   "input_sha256": [],
+   "started_at": "2026-12-26T11:30:02Z",
+   "status": "ok",
+   "output_sha256": [
+    "115ee8f673bea562f866f0396dc76ad6567b6260cb9bb9582f3514668a21cfef"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 14.14,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "dungeon",
+   "hero": "wall_top",
+   "unit": "dungeon.wall_top",
+   "step": "create-texture",
+   "take": 0,
+   "id": "wall_top-0003",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-texture",
+   "model": "create-texture",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "top of a thick dungeon wall seen from above, dark rough rock and rubble",
+    "size": 32,
+    "target_palette": {
+     "colors": [
+      "#140c1c",
+      "#3b2d3f",
+      "#6b5a6e",
+      "#a89aa6",
+      "#f2ece4",
+      "#5a2e1e",
+      "#8c4a2c",
+      "#c77b45",
+      "#eab486",
+      "#ffe0b8",
+      "#6e1a26",
+      "#b4283a",
+      "#e8503c",
+      "#ff9070",
+      "#e07a1c",
+      "#f5b331",
+      "#fff07a",
+      "#c8962e",
+      "#1e3a2a",
+      "#2f6b3a",
+      "#5aa83c",
+      "#a8dc54",
+      "#1a4a5a",
+      "#2a8a8a",
+      "#5ee0d0",
+      "#1c2a6e",
+      "#2e52b8",
+      "#5a8ae8",
+      "#a0c8ff",
+      "#4a2468",
+      "#8a4ab8",
+      "#d68ae0"
+     ],
+     "name": "kestrel32"
+    }
+   },
+   "request_sha256": "3833b7f979f032802be2fd36b28919b900178772f3c4cc7b8bfc0b7a563b65f1",
+   "input_sha256": [],
+   "started_at": "2026-12-26T11:31:42Z",
+   "status": "ok",
+   "output_sha256": [
+    "604b6184faed2a7887016b54cce4d948db056ac894d244a2017750870fd9bbfa"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 10.0
+   },
+   "cost_usd": 0.08,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 202,
+   "job_id": "2e4fca92-c5db-4aaa-a9b0-68a761b11af0",
+   "wait_s": 29.57,
+   "elapsed_s": 30.72,
+   "response_keys": [
+    "asset_id",
+    "billing_charged",
+    "billing_usage",
+    "creator_image_saved",
+    "generation_id",
+    "generation_started_at",
+    "height",
+    "image_id",
+    "image_url",
+    "images",
+    "job_kind",
+    "model",
+    "progress",
+    "prompt",
+    "status",
+    "type",
+    "width"
+   ]
+  },
+  {
+   "theme": "dungeon",
+   "hero": "wall_face",
+   "unit": "dungeon.wall_face",
+   "step": "create-texture",
+   "take": 0,
+   "id": "wall_face-0004",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-texture",
+   "model": "create-texture",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "dungeon wall of dark grey-brown rough stone bricks",
+    "size": 32,
+    "target_palette": {
+     "colors": [
+      "#140c1c",
+      "#3b2d3f",
+      "#6b5a6e",
+      "#a89aa6",
+      "#f2ece4",
+      "#5a2e1e",
+      "#8c4a2c",
+      "#c77b45",
+      "#eab486",
+      "#ffe0b8",
+      "#6e1a26",
+      "#b4283a",
+      "#e8503c",
+      "#ff9070",
+      "#e07a1c",
+      "#f5b331",
+      "#fff07a",
+      "#c8962e",
+      "#1e3a2a",
+      "#2f6b3a",
+      "#5aa83c",
+      "#a8dc54",
+      "#1a4a5a",
+      "#2a8a8a",
+      "#5ee0d0",
+      "#1c2a6e",
+      "#2e52b8",
+      "#5a8ae8",
+      "#a0c8ff",
+      "#4a2468",
+      "#8a4ab8",
+      "#d68ae0"
+     ],
+     "name": "kestrel32"
+    }
+   },
+   "request_sha256": "1a5a6aade53f9c99068399a7d5c17b2251252225c75c52a945bc68dfd0be7a90",
+   "input_sha256": [],
+   "started_at": "2026-12-26T11:32:13Z",
+   "status": "ok",
+   "output_sha256": [
+    "5c0794e73ff0c0818c89ac7bca8ef83ccda63ae28b0fc089491b3fb4c433dba9"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 10.0
+   },
+   "cost_usd": 0.08,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 202,
+   "job_id": "19bcc269-7e7d-4934-973b-776c02638593",
+   "wait_s": 20.89,
+   "elapsed_s": 22.34,
+   "response_keys": [
+    "asset_id",
+    "billing_charged",
+    "billing_usage",
+    "creator_image_saved",
+    "generation_id",
+    "generation_started_at",
+    "height",
+    "image_id",
+    "image_url",
+    "images",
+    "job_kind",
+    "model",
+    "progress",
+    "prompt",
+    "status",
+    "type",
+    "width"
+   ]
+  },
+  {
+   "theme": "dungeon",
+   "hero": "rubble",
+   "unit": "dungeon.rubble",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "rubble-0005",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "A low pile of broken grey stone blocks and rocks fallen from the dungeon ceiling. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 40,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 111020
+   },
+   "request_sha256": "d926f807d21cb5928048c65fc85af083b92fbf49125a5d623737f438a64878e5",
+   "input_sha256": [],
+   "started_at": "2026-12-26T11:32:35Z",
+   "status": "ok",
+   "output_sha256": [
+    "4913cf5130f0ad6f5744547ffcf5bcacb0a1c5e852bbd7a7181605280ccbde35"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 8.21,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "dungeon",
+   "hero": "crates",
+   "unit": "dungeon.crates",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "crates-0006",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "A stack of three old wooden crates with iron corners. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 40,
+     "height": 48
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 111030
+   },
+   "request_sha256": "ab222842a4d33470c10e01fd67603dcc15fe2f10beaeee98e7824d8596ebb4c1",
+   "input_sha256": [],
+   "started_at": "2026-12-26T11:32:43Z",
+   "status": "ok",
+   "output_sha256": [
+    "628ec4d82915abfc17dfed964d9a43f1c68b84ea0f3d055c00ad5143b34b8cae"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 9.66,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "dungeon",
+   "hero": "puddle",
+   "unit": "dungeon.puddle",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "puddle-0007",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "A flat shallow pool of dark blue water on the ground, wide oval, small ripples, nothing else. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 64,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 111040
+   },
+   "request_sha256": "65e38feb105d0fdbc8afa760077d36371a62066e25aa26e5a1fc1b2f0f66eda0",
+   "input_sha256": [],
+   "started_at": "2026-12-26T11:32:53Z",
+   "status": "ok",
+   "output_sha256": [
+    "06ca6f7ec26221ef94a524af4f9543bd3fca6f83e25265be9f88287a58341589"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 9.95,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "dungeon",
+   "hero": "door_post",
+   "unit": "dungeon.door_post",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "door_post-0008",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "A short square grey stone door post with a burning torch on top, orange flame. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 20,
+     "height": 40
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 111050
+   },
+   "request_sha256": "d309039c48f219d1cd71affcafc5c929e829e710ad19d1670bd00f536f75ad88",
+   "input_sha256": [],
+   "started_at": "2026-12-26T11:33:03Z",
+   "status": "http_error",
+   "output_sha256": [],
+   "usage": null,
+   "cost_usd": 0,
+   "cost_basis": "not_charged_4xx",
+   "http_status": 422,
+   "job_id": null,
+   "error": "HTTP 422: b'{\"detail\":[{\"type\":\"value_error\",\"loc\":[\"body\",\"image_size\"],\"msg\":\"Value error, canvas must be square when either side is below 32, got 20x40 \\xe2\\x80\\x94 use 20x20, or raise the short side to at least 32\",\"input\":{\"width\":20,\"height\":40},\"ctx\":{\"error\":{}}}]}'",
+   "elapsed_s": 0.94
+  },
+  {
+   "theme": "dungeon",
+   "hero": "door_post",
+   "unit": "dungeon.door_post",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "door_post-0009",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "A short square grey stone door post with a burning torch on top, orange flame. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 32,
+     "height": 48
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 111050
+   },
+   "request_sha256": "00b3fa20fb5b414d710ac9e27fca7c69c7cdff2a7a5a8fd61312fc18808745ce",
+   "input_sha256": [],
+   "started_at": "2026-12-26T11:35:22Z",
+   "status": "ok",
+   "output_sha256": [
+    "27c8a3d8c11647ae3032e4a4c0d4e5dd7bed6d65d3f1f13ed5bd1c11a5df8b54"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 11.47,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "dungeon",
+   "hero": "bones",
+   "unit": "dungeon.bones",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "bones-0010",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "A small scatter of old bones and a skull lying flat on the ground. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 111060
+   },
+   "request_sha256": "c80170a619100ac21b438e8a515ba41c0b92d3491db31cddff3e479ce267dfb6",
+   "input_sha256": [],
+   "started_at": "2026-12-26T11:35:34Z",
+   "status": "ok",
+   "output_sha256": [
+    "0cf9713e7a7e27cb87bb063d696eec1dec6b397208d6de9a9dfc0514bd1d6bad"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 11.44,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "dungeon",
+   "hero": "rune",
+   "unit": "dungeon.rune",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "rune-0011",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "A large red glowing magic summoning circle with runes painted flat on the ground, seen from above, no background. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 64,
+     "height": 48
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 111070
+   },
+   "request_sha256": "c5c2781c3390cb7cddfb67ca73762b64c5cea36f664e69d66d145ed40ddc6fab",
+   "input_sha256": [],
+   "started_at": "2026-12-26T11:35:45Z",
+   "status": "ok",
+   "output_sha256": [
+    "abfebcd6996fe769aa82db0f48b4ae5e21c0b58d351af6ac6d2a8f10b121745c"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 11.54,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "dungeon",
+   "hero": "puddle",
+   "unit": "dungeon.puddle",
+   "step": "create-image-pixen",
+   "take": 1,
+   "id": "puddle-0012",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "A shallow puddle of dark murky water on grey stone floor tiles, irregular rounded edge with a few wet stones around it, light reflections, small ripples. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 64,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 112040
+   },
+   "request_sha256": "64cb3834e192428841c09175b0cf98009b3171dfa8a286b9b6eac7ca51d1dab8",
+   "input_sha256": [],
+   "started_at": "2026-12-26T11:37:28Z",
+   "status": "ok",
+   "output_sha256": [
+    "7ef5ba456821c1af1665acfe0fde109c8b75956adcdbebeeddd29f3840aeb583"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 8.91,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "dungeon",
+   "hero": "rune",
+   "unit": "dungeon.rune",
+   "step": "create-image-pixen",
+   "take": 1,
+   "id": "rune-0013",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "A large round carved stone floor seal with glowing red runes in two rings and a red eye symbol in the middle, flat on the ground, seen from above. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 64,
+     "height": 48
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 112070
+   },
+   "request_sha256": "440fe8969a6101acb90009d5444c88e074be867d647a30d16e0dc787580c9f02",
+   "input_sha256": [],
+   "started_at": "2026-12-26T11:37:37Z",
+   "status": "ok",
+   "output_sha256": [
+    "2e762f00d1b60bd75f9fbad0edd9fdbc4f56a47d9c7240b0862cd358bf05734f"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 13.65,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "jungle",
+   "hero": "floor",
+   "unit": "jungle.floor",
+   "step": "create-texture",
+   "take": 0,
+   "id": "floor-0014",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-texture",
+   "model": "create-texture",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "jungle forest floor of packed brown earth with small grass tufts, fallen green leaves and pebbles",
+    "size": 48,
+    "target_palette": {
+     "colors": [
+      "#140c1c",
+      "#3b2d3f",
+      "#6b5a6e",
+      "#a89aa6",
+      "#f2ece4",
+      "#5a2e1e",
+      "#8c4a2c",
+      "#c77b45",
+      "#eab486",
+      "#ffe0b8",
+      "#6e1a26",
+      "#b4283a",
+      "#e8503c",
+      "#ff9070",
+      "#e07a1c",
+      "#f5b331",
+      "#fff07a",
+      "#c8962e",
+      "#1e3a2a",
+      "#2f6b3a",
+      "#5aa83c",
+      "#a8dc54",
+      "#1a4a5a",
+      "#2a8a8a",
+      "#5ee0d0",
+      "#1c2a6e",
+      "#2e52b8",
+      "#5a8ae8",
+      "#a0c8ff",
+      "#4a2468",
+      "#8a4ab8",
+      "#d68ae0"
+     ],
+     "name": "kestrel32"
+    }
+   },
+   "request_sha256": "3066441df74ac74ed43de6ee08c6f356862e02eb77d50ab358899dc6452021fe",
+   "input_sha256": [],
+   "started_at": "2026-12-26T12:10:07Z",
+   "status": "ok",
+   "output_sha256": [
+    "a09914cac8e606590acc36e9607e7111d5ba339180808267f2fa3b14f4b2bdeb"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 10.0
+   },
+   "cost_usd": 0.08,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 202,
+   "job_id": "b0705ecb-ab5b-4ec0-a305-629ffc2d4cda",
+   "wait_s": 20.65,
+   "elapsed_s": 22.42,
+   "response_keys": [
+    "asset_id",
+    "billing_charged",
+    "billing_usage",
+    "creator_image_saved",
+    "generation_id",
+    "generation_started_at",
+    "height",
+    "image_id",
+    "image_url",
+    "images",
+    "job_kind",
+    "model",
+    "progress",
+    "prompt",
+    "status",
+    "type",
+    "width"
+   ]
+  },
+  {
+   "theme": "jungle",
+   "hero": "wall_top",
+   "unit": "jungle.wall_top",
+   "step": "create-texture",
+   "take": 0,
+   "id": "wall_top-0015",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-texture",
+   "model": "create-texture",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "dense dark green jungle canopy of big leaves and vines seen from above",
+    "size": 32,
+    "target_palette": {
+     "colors": [
+      "#140c1c",
+      "#3b2d3f",
+      "#6b5a6e",
+      "#a89aa6",
+      "#f2ece4",
+      "#5a2e1e",
+      "#8c4a2c",
+      "#c77b45",
+      "#eab486",
+      "#ffe0b8",
+      "#6e1a26",
+      "#b4283a",
+      "#e8503c",
+      "#ff9070",
+      "#e07a1c",
+      "#f5b331",
+      "#fff07a",
+      "#c8962e",
+      "#1e3a2a",
+      "#2f6b3a",
+      "#5aa83c",
+      "#a8dc54",
+      "#1a4a5a",
+      "#2a8a8a",
+      "#5ee0d0",
+      "#1c2a6e",
+      "#2e52b8",
+      "#5a8ae8",
+      "#a0c8ff",
+      "#4a2468",
+      "#8a4ab8",
+      "#d68ae0"
+     ],
+     "name": "kestrel32"
+    }
+   },
+   "request_sha256": "7cc1e7cfd8cb0c83108b1833fb03342b5c9fe2359f044d8ef0f107ae7930cae2",
+   "input_sha256": [],
+   "started_at": "2026-12-26T12:10:29Z",
+   "status": "ok",
+   "output_sha256": [
+    "c41dbf04e5fd7477b57d0e314e5da5e1bacae71f47cfd7c24335e2e7e43d0096"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 10.0
+   },
+   "cost_usd": 0.08,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 202,
+   "job_id": "de8930c9-76ec-4747-bca2-82623d42f29a",
+   "wait_s": 18.78,
+   "elapsed_s": 19.97,
+   "response_keys": [
+    "asset_id",
+    "billing_charged",
+    "billing_usage",
+    "creator_image_saved",
+    "generation_id",
+    "generation_started_at",
+    "height",
+    "image_id",
+    "image_url",
+    "images",
+    "job_kind",
+    "model",
+    "progress",
+    "prompt",
+    "status",
+    "type",
+    "width"
+   ]
+  },
+  {
+   "theme": "jungle",
+   "hero": "wall_face",
+   "unit": "jungle.wall_face",
+   "step": "create-texture",
+   "take": 0,
+   "id": "wall_face-0016",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-texture",
+   "model": "create-texture",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "thick wall of dark jungle tree trunks, roots and hanging vines",
+    "size": 32,
+    "target_palette": {
+     "colors": [
+      "#140c1c",
+      "#3b2d3f",
+      "#6b5a6e",
+      "#a89aa6",
+      "#f2ece4",
+      "#5a2e1e",
+      "#8c4a2c",
+      "#c77b45",
+      "#eab486",
+      "#ffe0b8",
+      "#6e1a26",
+      "#b4283a",
+      "#e8503c",
+      "#ff9070",
+      "#e07a1c",
+      "#f5b331",
+      "#fff07a",
+      "#c8962e",
+      "#1e3a2a",
+      "#2f6b3a",
+      "#5aa83c",
+      "#a8dc54",
+      "#1a4a5a",
+      "#2a8a8a",
+      "#5ee0d0",
+      "#1c2a6e",
+      "#2e52b8",
+      "#5a8ae8",
+      "#a0c8ff",
+      "#4a2468",
+      "#8a4ab8",
+      "#d68ae0"
+     ],
+     "name": "kestrel32"
+    }
+   },
+   "request_sha256": "b2f702c2edc17899fc597c5b0aa52a85ea6e2cdd15cf683d18bf978cd58842c7",
+   "input_sha256": [],
+   "started_at": "2026-12-26T12:10:49Z",
+   "status": "ok",
+   "output_sha256": [
+    "dcbd87028000585bd474fff415cef1b682d66973f36714b6e7b7a7bb7100ad98"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 10.0
+   },
+   "cost_usd": 0.08,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 202,
+   "job_id": "6ac90977-8be2-435d-9795-c757d76e019f",
+   "wait_s": 24.31,
+   "elapsed_s": 25.33,
+   "response_keys": [
+    "asset_id",
+    "billing_charged",
+    "billing_usage",
+    "creator_image_saved",
+    "generation_id",
+    "generation_started_at",
+    "height",
+    "image_id",
+    "image_url",
+    "images",
+    "job_kind",
+    "model",
+    "progress",
+    "prompt",
+    "status",
+    "type",
+    "width"
+   ]
+  },
+  {
+   "theme": "jungle",
+   "hero": "pillar",
+   "unit": "jungle.pillar",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "pillar-0017",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "A thick jungle tree trunk with big roots at the base and a small round crown of dark green leaves on top. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 40,
+     "height": 64
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 112010
+   },
+   "request_sha256": "f4290cfc7f8c9de448c05f48ad9ef508d3fa5b375629f6b5a5e90fa3175a094e",
+   "input_sha256": [],
+   "started_at": "2026-12-26T12:11:14Z",
+   "status": "ok",
+   "output_sha256": [
+    "e66f2f85f5d8dedcf7dc945354868937c1901091e10c89ba03cc43e320ea8418"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 11.09,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "jungle",
+   "hero": "rubble",
+   "unit": "jungle.rubble",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "rubble-0018",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "A low clump of green ferns and small grey rocks. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 40,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 112020
+   },
+   "request_sha256": "91cc614a5476443a065fd898b49fdc143bc1c30d1f33e557f3bca704ab4ea560",
+   "input_sha256": [],
+   "started_at": "2026-12-26T12:11:25Z",
+   "status": "ok",
+   "output_sha256": [
+    "ba28fdacd0857cbcdceb5d9bac2d45b953e0d15bb5f6d1bd0257cf6bd1cd6b30"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 9.86,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "jungle",
+   "hero": "crates",
+   "unit": "jungle.crates",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "crates-0019",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "A big mossy grey boulder with green moss on top. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 40,
+     "height": 48
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 112030
+   },
+   "request_sha256": "079f19e704567fed1965904852cda430a34b0d20a3bdbd069cea2be339a995cb",
+   "input_sha256": [],
+   "started_at": "2026-12-26T12:11:35Z",
+   "status": "ok",
+   "output_sha256": [
+    "93d6fb84476ca0e531060360102e5d3b3f6f7c838b524932b55a59404a80a7e9"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 11.56,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "jungle",
+   "hero": "puddle",
+   "unit": "jungle.puddle",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "puddle-0020",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "A small muddy jungle pond of murky green water with two lily pads, irregular rounded edge with mud and reeds. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 64,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 112040
+   },
+   "request_sha256": "6c339376b3c8fec4612150126180a862595f67fd9c064568a11cd6c04d320b91",
+   "input_sha256": [],
+   "started_at": "2026-12-26T12:11:47Z",
+   "status": "ok",
+   "output_sha256": [
+    "6274571e10388581117b566eb83464a37da3cc8f46f779cb1cebe6c963f774e0"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 9.88,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "jungle",
+   "hero": "door_post",
+   "unit": "jungle.door_post",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "door_post-0021",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "A short wooden tiki torch post wrapped in rope with a burning orange flame on top. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 32,
+     "height": 48
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 112050
+   },
+   "request_sha256": "9715618dccf6baca847d24430d429e5a85486783be93c8bf9cd77e0d01755194",
+   "input_sha256": [],
+   "started_at": "2026-12-26T12:11:57Z",
+   "status": "ok",
+   "output_sha256": [
+    "fc7cf8041fa50ee40d66b220b6c3e61904960c4372b6a0902ffb736d404545d3"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 8.47,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "jungle",
+   "hero": "bones",
+   "unit": "jungle.bones",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "bones-0022",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "A small cluster of red and white jungle mushrooms and a few flowers on the ground. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 112060
+   },
+   "request_sha256": "45c7805ab12c9ad4d6940bbe4254a27829ad0549e427bad2e38b5e9eba11855d",
+   "input_sha256": [],
+   "started_at": "2026-12-26T12:12:05Z",
+   "status": "ok",
+   "output_sha256": [
+    "14ad601b4dce86a232372ac45a502dbf31f5f70f67a2974e076629a2edf04d95"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 7.13,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "jungle",
+   "hero": "rune",
+   "unit": "jungle.rune",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "rune-0023",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "A large round ancient carved stone platform overgrown with moss, glowing green runes in a ring and a green eye symbol in the middle, flat on the ground, seen from above. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 64,
+     "height": 48
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 112070
+   },
+   "request_sha256": "0ab31f85ed7456235444178a54f7653708cd504fbb776e5fae8d4788448bf7be",
+   "input_sha256": [],
+   "started_at": "2026-12-26T12:12:12Z",
+   "status": "ok",
+   "output_sha256": [
+    "3edf30e9e6d13c0ebaf66ed311f40ff7495b75011efe8c3e2cf380bac1e95ee8"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 10.37,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "jungle",
+   "hero": "puddle",
+   "unit": "jungle.puddle",
+   "step": "create-image-pixen",
+   "take": 1,
+   "id": "puddle-0024",
+   "card": "KES-C-111",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "A wide flat oval muddy jungle pond filling the whole picture, murky green water with lily pads, thin muddy edge with reeds, seen from above, flat on the ground. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 64,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 113040
+   },
+   "request_sha256": "f57901291c2ed4461a1899c20fb47b105ed7719a51a1586e4b66d8653e165c2f",
+   "input_sha256": [],
+   "started_at": "2026-12-26T12:13:43Z",
+   "status": "ok",
+   "output_sha256": [
+    "9e7a18b663355020a3d438b2b1335d30d91c48d64f1c0d174f9e25530fbde228"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 10.27,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "jungle",
+   "hero": "pillar",
+   "unit": "jungle.pillar",
+   "step": "create-image-pixen",
+   "take": 1,
+   "id": "pillar-0025",
+   "card": "KES-C-112",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "A tall jungle tree: a straight thick brown trunk with bark lines and a few short roots at its foot, and a big layered crown of dark green and bright green leaf clusters on top, the crown much wider than the trunk. Seen from the front and a little above (three-quarter view), standing upright, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 64,
+     "height": 112
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "medium detail",
+    "view": "low top-down",
+    "seed": 113110
+   },
+   "request_sha256": "f1b882cf678e58f0add20797684936a310a7424519831d3a5f60e22615fa2d05",
+   "input_sha256": [],
+   "started_at": "2026-12-26T13:46:18Z",
+   "status": "ok",
+   "output_sha256": [
+    "477c35994950ae5e236c01d9d7d8f411d78722d80285cc4b473ff08de93437b5"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 17.02,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "jungle",
+   "hero": "pillar_b",
+   "unit": "jungle.pillar_b",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "pillar_b-0026",
+   "card": "KES-C-112",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "A tall tropical jungle tree with a slightly leaning brown trunk wrapped in green vines and a wide crown of big green leaves in three layers on top. Seen from the front and a little above (three-quarter view), standing upright, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 64,
+     "height": 112
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "medium detail",
+    "view": "low top-down",
+    "seed": 112120
+   },
+   "request_sha256": "f4e6a39488efda23e5d3828ce98f2d8547e4b2ed0b74dbc547f9ac7b3a879382",
+   "input_sha256": [],
+   "started_at": "2026-12-26T13:46:35Z",
+   "status": "ok",
+   "output_sha256": [
+    "4e6bc0a0758748ce396d58c3521b1b697b383253922df45751629a170c8f6bd9"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 19.83,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "jungle",
+   "hero": "edge_tree",
+   "unit": "jungle.edge_tree",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "edge_tree-0027",
+   "card": "KES-C-112",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "A tall dense old jungle tree: a dark brown trunk with roots and a huge round crown of dark green leaf clusters with lighter green highlights, small ferns at its foot. Seen from the front and a little above (three-quarter view), standing upright, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 72,
+     "height": 120
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "medium detail",
+    "view": "low top-down",
+    "seed": 112130
+   },
+   "request_sha256": "e53de64d2652e45278bfa91dcdcc009d7032effc0d2a19f88f9e759b961a227c",
+   "input_sha256": [],
+   "started_at": "2026-12-26T13:46:55Z",
+   "status": "ok",
+   "output_sha256": [
+    "d435d5975c188aab35efc671089d8cca4a8e5601c0e0a7926901bb8896cefa32"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 22.23,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "jungle",
+   "hero": "edge_tree_b",
+   "unit": "jungle.edge_tree_b",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "edge_tree_b-0028",
+   "card": "KES-C-112",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6",
+   "request": {
+    "description": "A tall jungle palm tree with a thin curved ringed brown trunk and a big fan of long green palm leaves on top, a few ferns at its foot. Seen from the front and a little above (three-quarter view), standing upright, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 64,
+     "height": 120
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "medium detail",
+    "view": "low top-down",
+    "seed": 112140
+   },
+   "request_sha256": "349ed6b13403e31abf7a59d6156ea7a769431cdb671ce3c3e9c4e22f5d123e32",
+   "input_sha256": [],
+   "started_at": "2026-12-26T13:47:17Z",
+   "status": "ok",
+   "output_sha256": [
+    "3367ad7de1c6d472e50c5dd88a6704a2e55a7d1996f231894d76f10a8b920d62"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 17.14,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  }
+ ],
+ "spent_usd": 0.648,
+ "spent_by_card": {
+  "KES-C-111": 0.616,
+  "KES-C-112": 0.032
+ }
+}
