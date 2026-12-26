@@ -1,5 +1,5 @@
 extends "res://src/ui/battle_view.gd"
-# KES-C-107 experiment (not merged): the battle view over DungeonFlow. In a dungeon run the field
+# KES-C-107 (KES-C-116: the game's view, scenes/battle.tscn): the battle view over DungeonFlow. In a dungeon run the field
 # layers (ground to numbers) are drawn through a camera that follows the rally point (dungeon.json
 # view.camera_screen: where the rally point sits on screen; camera_lerp: how fast it catches up;
 # kept inside the map, whole pixels); the HUD stays put. Only the enemies on screen are drawn.
@@ -22,8 +22,18 @@ var on_screen := 0                   # enemies drawn in the last frame
 var arrow_drawn := 0                 # frames the off-screen arrow was drawn (tests)
 var mini_drawn := 0                  # frames the minimap was drawn (tests)
 
+# KES-C-116: scenes/battle.tscn is the game (the chapter's stages are dungeons); scenes/dungeon.tscn
+# sets lab: the experiment's own stages, its seed line and the perf line.
+@export var lab := false
+
 func _new_flow():
-    return DungeonFlow.new({}, {}, settings_path, save_dir)
+    return DungeonFlow.new(Content.field_stages(Content.load_all()) if field_stages else {}, {}, settings_path, save_dir, lab)
+
+func layers() -> Array:
+    return DLAYERS if flow != null and flow.dungeon_sim() else LAYERS
+
+func _hud_cam() -> Vector2:
+    return cam.round() if flow != null and flow.dungeon_sim() else Vector2.ZERO
 
 func dview() -> Dictionary:
     return flow.data.dungeon.view
@@ -287,7 +297,8 @@ func _minimap():
         draw_circle(to.call(x.p), float(dc.get("radius", 3.0)) * (1.6 if boss else 1.0), Color(str(dc.get("boss" if boss else "color", "ff3b3b"))))
     draw_circle(to.call(s.center), 4.5, C_MINT)
     draw_rect(r.grow(6), Color(C_WOOD, 0.9), false, 3)
-    dstr(Vector2(r.position.x - 6, r.end.y + 30), flow.seed_label(), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x + 12, 18, Color("cfc6d8"))
+    if flow.lab:
+        dstr(Vector2(r.position.x - 6, r.end.y + 30), flow.seed_label(), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x + 12, 18, Color("cfc6d8"))
     # KES-C-111: the theme button (tap: the other art theme on the same map).
     var tb: Rect2 = flow.theme_rect()
     draw_rect(tb, Color(C_INK, 0.8))
@@ -298,7 +309,7 @@ func _minimap():
     draw_rect(ab, Color(C_WOOD, 0.9), false, 3)
     dstr(Vector2(ab.position.x, ab.position.y + ab.size.y * 0.5 + 9), str(flow.data.dungeon.ambience.text.button), HORIZONTAL_ALIGNMENT_CENTER, ab.size.x, 20, Color.WHITE)
     mini_drawn += 1
-    if bool(dview().get("perf_overlay", false)):
+    if flow.lab and bool(dview().get("perf_overlay", false)):
         dstr(Vector2(8, 1230), str(flow.data.dungeon.text.perf) % [on_screen, frame_ms], HORIZONTAL_ALIGNMENT_LEFT, 400, 18, Color(1, 1, 1, 0.7))
 
 # With no enemy on screen: an arrow at the field's edge toward the nearest one.

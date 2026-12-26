@@ -8,6 +8,9 @@ extends SceneTree
 # with dodging (dodge) and print one line per run plus a summary for STATUS.md.
 # KES-C-51: the boss opens mid-field and walks its route (field.boss.path) in order after a
 # hint, never while a warning is up and never toward a hero (test_walk).
+# KES-C-116: the chapter's stages are dungeons now (tests/c116_chapter.gd); this is the field kit
+# (route walk, battle-map cover and rivets), so the flow and view parts run on 0.5.0's field (each
+# stage's dungeon block taken out, Content.field_stages, the fallback battle.json keeps).
 #   godot --headless --path game --script res://tests/c31_boss.gd
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
@@ -400,7 +403,7 @@ func test_death_show():
     check(q.outcome == "victory" and q.result().ticks == q.tick_count, "quitting during the death show keeps the win")
 
 func test_flow_death():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(Content.field_stages(Content.load_all()))
     f.new_run("pine_03")
     f.step()
     var b = f.sim.find_mob(f.sim.boss_id)
@@ -424,6 +427,7 @@ func test_glyphs():
 
 func test_view():
     var view = load("res://scenes/battle.tscn").instantiate()
+    view.field_stages = true
     view.save_dir = ""
     view.manual = true
     root.add_child(view)
@@ -452,13 +456,13 @@ func test_view():
                 warned = true
                 break
         await process_frame
-        check(warned and view.layer_log.size() == view.LAYERS.size(), "%s warning drawn" % sid)
+        check(warned and view.layer_log.size() == view.layers().size(), "%s warning drawn" % sid)
         for i in range(200):
             view.tick(1.0 / 60)
             if b.tell == null:
                 break
         await process_frame
-        check(view.layer_log.size() == view.LAYERS.size(), "%s landing drawn" % sid)
+        check(view.layer_log.size() == view.layers().size(), "%s landing drawn" % sid)
     var b = s.find_mob(s.boss_id)
     for i in range(200):
         view.tick(1.0 / 60)
@@ -467,19 +471,19 @@ func test_view():
     b.since_move = 99      # KES-C-51: the walk hint, then the walk
     view.tick(1.0 / 60)
     await process_frame
-    check(b.move != null and view.layer_log.size() == view.LAYERS.size(), "boss walk hint drawn")
+    check(b.move != null and view.layer_log.size() == view.layers().size(), "boss walk hint drawn")
     for i in range(s.ticks(float(s.kit.move.tell)) + 30):
         view.tick(1.0 / 60)
     await process_frame
-    check(b.move != null and b.p != b.move.from and view.layer_log.size() == view.LAYERS.size(), "boss walk drawn")
+    check(b.move != null and b.p != b.move.from and view.layer_log.size() == view.layers().size(), "boss walk drawn")
     b.hp = b.max_hp * 0.5
     view.tick(1.0 / 60)
     await process_frame
-    check(int(b.phase) == 1 and view.layer_log.size() == view.LAYERS.size(), "phase banner drawn (phase %d, overlay %s, outcome %s, layers %d)" % [int(b.phase), f.overlay, s.outcome, view.layer_log.size()])
+    check(int(b.phase) == 1 and view.layer_log.size() == view.layers().size(), "phase banner drawn (phase %d, overlay %s, outcome %s, layers %d)" % [int(b.phase), f.overlay, s.outcome, view.layer_log.size()])
     b.hp = 0
     view.tick(1.0 / 60)
     await process_frame
-    check(s.boss_dying() and view.layer_log.size() == view.LAYERS.size(), "death show drawn")
+    check(s.boss_dying() and view.layer_log.size() == view.layers().size(), "death show drawn")
     for i in range(s.ticks(float(s.kit.death_sec)) + 2):
         view.tick(1.0 / 60)
     await process_frame
@@ -491,6 +495,7 @@ func test_view():
 # boss sprite (tests/lib/boss_room.gd), with at least 30 u of slack.
 func test_room(stage_id: String):
     var view = load("res://scenes/battle.tscn").instantiate()
+    view.field_stages = true
     view.save_dir = ""
     view.manual = true
     root.add_child(view)

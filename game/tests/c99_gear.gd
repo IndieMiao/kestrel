@@ -940,7 +940,7 @@ func test_view():
     f.kit.chest_open = true
     view.queue_redraw()
     await process_frame
-    check(view.layer_log.size() == view.LAYERS.size() and f.kit.chest_model(f.result_lift()).cards.size() == 2,
+    check(view.layer_log.size() == view.layers().size() and f.kit.chest_model(f.result_lift()).cards.size() == 2,
         "the result with the boss chest's two items drawn")
     var rng := rng_of(4)
     for i in range(12):
@@ -952,7 +952,7 @@ func test_view():
     view.queue_redraw()
     await process_frame
     await process_frame
-    check(view.layer_log.size() == view.LAYERS.size() and f.overlay == "hero" and not f.hero_model().kit.is_empty(), "the kit 装备 segment drawn")
+    check(view.layer_log.size() == view.layers().size() and f.overlay == "hero" and not f.hero_model().kit.is_empty(), "the kit 装备 segment drawn")
     var boxes: Array = view.ui_boxes.slice(view.ui_overlay_from)
     var frames: Array = boxes.filter(func(x): return x.kind == "frame")
     var bad := []

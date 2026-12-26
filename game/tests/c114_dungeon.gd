@@ -41,7 +41,9 @@ func game_unchanged():
     var main := str(ProjectSettings.get_setting("application/run/main_scene"))
     check(main == "res://scenes/battle.tscn", "the main scene is the game's (%s)" % main)
     var f = BattleFlow.new({}, {}, CFG, "")
-    check(not f.data.has("dungeon"), "the game's content has no dungeon.json")
+    # KES-C-116: the chapter's stages are dungeons now, so the game's content reads dungeon.json
+    # (tests/c116_chapter.gd checks the game); still no lab stage in it.
+    check(f.data.has("dungeon"), "the game's content reads dungeon.json (KES-C-116)")
     check(f.stage_order() == PINE and f.stage_order() == Campaign.stage_order(Content.load_all().battle), "the stage order is the campaign's (%s)" % [f.stage_order()])
     check(not f.data.battle.stages.any(func(st): return str(st.id).begins_with("dungeon_")), "no dungeon stage among the game's stages")
     check(f.open_home() and f.open_map(), "the map opens")

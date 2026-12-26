@@ -387,14 +387,14 @@ func test_view():
         h.cd = NEVER
     s.team_hp = 99999
     await process_frame
-    check(s.covers.size() >= 2 and s.covers.all(func(c): return c.state == "hint") and view.layer_log.size() == view.LAYERS.size(),
+    check(s.covers.size() >= 2 and s.covers.all(func(c): return c.state == "hint") and view.layer_log.size() == view.layers().size(),
         "rock hints drawn")
     for i in range(200):
         view.tick(1.0 / 60)
         if s.covers.any(func(c): return c.state == "up"):
             break
     await process_frame      # the frame a rock starts to rise
-    check(s.covers_ready() and view.layer_log.size() == view.LAYERS.size(), "rocks drawn as they rise")
+    check(s.covers_ready() and view.layer_log.size() == view.layers().size(), "rocks drawn as they rise")
     place(s, boss_of(s).p + Vector2(0, 265))
     var warned := false
     for i in range(400):
@@ -405,17 +405,17 @@ func test_view():
             break
     await process_frame
     var w: Array = s.warnings().filter(func(x): return x.shape == "field")
-    check(warned and not w.is_empty() and view.holes(w[0]).size() == w[0].covers.size() and view.layer_log.size() == view.LAYERS.size(),
+    check(warned and not w.is_empty() and view.holes(w[0]).size() == w[0].covers.size() and view.layer_log.size() == view.layers().size(),
         "rocks and their shelters drawn under the barrage")
     f.low_fx = true
     view.tick(1.0 / 60)
     await process_frame
-    check(view.layer_log.size() == view.LAYERS.size(), "low effects: rocks and shelters drawn")
+    check(view.layer_log.size() == view.layers().size(), "low effects: rocks and shelters drawn")
     f.low_fx = false
     for i in range(200):
         view.tick(1.0 / 60)
         if boss_of(s).tell == null:
             break
     await process_frame
-    check(s.covers.is_empty() and view.layer_log.size() == view.LAYERS.size(), "rocks crumble on screen")
+    check(s.covers.is_empty() and view.layer_log.size() == view.layers().size(), "rocks crumble on screen")
     view.free()

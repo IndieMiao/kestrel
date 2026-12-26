@@ -195,6 +195,10 @@ func cue_names(view) -> Array:
 
 func make_view(home := false):
     var view = load("res://scenes/battle.tscn").instantiate()
+    # KES-C-116: the chapter's stages are dungeons now; the cue order checked here (wave start
+    # first, the boss track as the boss takes the field) is the field's, so the view plays 0.5.0's
+    # field (Content.field_stages, the fallback battle.json keeps).
+    view.field_stages = true
     view.save_dir = ""   # K06a: in-memory profile, never the player's save
     view.manual = true
     view.home_at_start = home   # KES-C-48: straight into 1-1 unless home is asked for

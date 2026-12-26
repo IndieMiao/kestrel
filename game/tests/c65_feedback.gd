@@ -83,6 +83,8 @@ func test_timing(stage: String, seen: int):
         for w in s.warnings():
             if w.shape == "spawn":
                 continue
+            if str(w.get("dash", "")) == "charge":
+                continue    # KES-C-116: the arena charge hurts along its lane as it rushes (the third version), not on end_tick
             var id := str(w.attack_id)
             var p: float = view.warn_progress(w)
             var r: Dictionary = shown.get(id, {"end": int(w.end_tick), "early": false, "first": s.tick_count})

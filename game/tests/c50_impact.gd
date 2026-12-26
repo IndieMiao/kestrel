@@ -8,8 +8,12 @@ extends SceneTree
 # shakes, warning outlines draw after (over) every particle and particles over a warning are
 # dimmed; low effects mode draws no shake, particles, rings or geometric decoration while
 # the warning layers and the hitstop stay. Headless (draw command counts, no rendering).
+# KES-C-116: the chapter's stages are dungeons now (tests/c116_chapter.gd); a real battle here is the field's crowd within its first 600 ticks, so this test
+# runs on 0.5.0's field (each stage's dungeon block taken out, Content.field_stages, the fallback
+# battle.json keeps).
 #   godot --headless --path game --script res://tests/c50_impact.gd
 const Impact = preload("res://src/ui/impact.gd")
+const Content = preload("res://src/battle/battle_content.gd")
 const PixelSparks = preload("res://src/ui/pixel_sparks.gd")
 const BattleFx = preload("res://src/ui/battle_fx.gd")
 const Upgrades = preload("res://src/battle/upgrades.gd")
@@ -294,6 +298,7 @@ func test_numbers():
 
 func new_view(low := false):
     var view = load("res://scenes/battle.tscn").instantiate()
+    view.field_stages = true
     view.manual = true
     view.home_at_start = false   # KES-C-48: straight into a battle
     view.save_dir = ""

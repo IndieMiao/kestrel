@@ -109,7 +109,7 @@ func arena():
             for x in range(str(layout[y]).length()):
                 var what: String = str(legend.get(str(layout[y])[x], "wall"))
                 var v: int = m.grid[(r.position.y + y) * m.cols + r.position.x + x]
-                var want := DungeonGen.WALL if what == "wall" else (DungeonGen.FLOOR if what in ["floor", "boss", "door"] else (DungeonGen.BLOCK if bool(dcfg.obstacles.kinds[what].blocks_sight) else DungeonGen.LOW))
+                var want := DungeonGen.WALL if what == "wall" else (DungeonGen.FLOOR if what in ["floor", "boss", "door", "rivet"] else (DungeonGen.BLOCK if bool(dcfg.obstacles.kinds[what].blocks_sight) else DungeonGen.LOW))
                 same = same and v == want
         check(same, "seed %d: the arena is the hand-made layout, tile for tile" % seed)
         check(m.walk[m.boss_spot.y * m.cols + m.boss_spot.x] >= 0, "seed %d: the boss spot is reachable from the start" % seed)

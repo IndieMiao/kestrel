@@ -4,6 +4,9 @@ extends SceneTree
 # back attack bonus (archers only), a back hit breaking a charging volley, facing lock
 # during the tell, 1-1 untouched by archer data, the 1-1 -> 1-2 flow (下一关, retry,
 # per-stage first clear) and the view drawing archer telegraphs without script errors.
+# KES-C-116: the chapter's stages are dungeons now (tests/c116_chapter.gd); 1-2 is judged here by the field's 40-kill goal and archers fighting at the start, so this test
+# runs on 0.5.0's field (each stage's dungeon block taken out, Content.field_stages, the fallback
+# battle.json keeps).
 #   godot --headless --path game --script res://tests/k05_battle.gd
 const GearSwitch = preload("res://src/meta/gear.gd")   # KES-C-100: the first clear badge only with the new gear off
 const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
@@ -260,7 +263,7 @@ func center(r: Rect2) -> Vector2:
     return r.get_center()
 
 func test_flow_next_stage():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(Content.field_stages(Content.load_all()))
     check(f.stage_id == "pine_01" and f.first_clear_open("pine_01") and f.first_clear_open("pine_02"), "starts at 1-1")
     var L: Dictionary = f.ui.layout
     var panel := BattleFlow.rect(L.result_panel)
@@ -301,6 +304,7 @@ func test_flow_next_stage():
 
 func test_view_archer():
     var view = load("res://scenes/battle.tscn").instantiate()
+    view.field_stages = true
     view.save_dir = ""   # K06a: in-memory profile, never the player's save
     view.manual = true
     root.add_child(view)
@@ -326,5 +330,5 @@ func test_view_archer():
     var n: int = view.draw_count
     await process_frame
     await process_frame
-    check(view.draw_count > n and view.layer_log.size() == view.LAYERS.size(), "view draws archer telegraphs")
+    check(view.draw_count > n and view.layer_log.size() == view.layers().size(), "view draws archer telegraphs")
     view.free()

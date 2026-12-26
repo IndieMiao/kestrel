@@ -504,7 +504,9 @@ func test_view_restart():
     root.add_child(again)
     var f = again.flow
     # KES-C-74: the shipped 1-1 pays its own win gold (stage pay), not the fixture's WIN.
-    var win1 := int(Content.find_stage(f.data.battle, "pine_01").get("pay", {}).get("win", WIN))
+    # KES-C-116: 1-1 is a dungeon now: its dungeon block's pay.
+    var st1: Dictionary = Content.find_stage(f.data.battle, "pine_01")
+    var win1 := int(st1.get("dungeon", st1).get("pay", {}).get("win", WIN))
     check(f.coins() == win1 and hero_xp(f.profile, "bruno") == 80 and not f.first_clear_open("pine_01") and f.campaign.cleared("pine_01"), "new scene: profile back")
     var home: Dictionary = f.home_model()
     check(f.overlay == "home" and home.coins == win1 and home.tickets == f.tickets() and home.tickets > 0 and home.go == "pine_02",
@@ -515,13 +517,13 @@ func test_view_restart():
     f.open_map()
     again.tick(1.0 / 60)
     await process_frame
-    check(f.overlay == "map" and again.layer_log.size() == again.LAYERS.size(), "map drawn")
+    check(f.overlay == "map" and again.layer_log.size() == again.layers().size(), "map drawn")
     # The notice overlay draws too.
     f.save_notice = "recovered"
     f.overlay = "notice"
     again.tick(1.0 / 60)
     await process_frame
-    check(again.layer_log.size() == again.LAYERS.size(), "notice drawn")
+    check(again.layer_log.size() == again.layers().size(), "notice drawn")
     root.remove_child(again)
     again.free()
     check(BattleFlow.SAVE_DIR == SaveStore.load_config().dir, "the game saves where save.json says")

@@ -1,5 +1,5 @@
 extends "res://src/battle/battle_sim.gd"
-# KES-C-107 experiment (not merged): BattleSim on a seeded random dungeon (src/battle/dungeon_gen.gd,
+# KES-C-107 (KES-C-116: the chapter's dungeons, formerly the experiment): BattleSim on a seeded random dungeon (src/battle/dungeon_gen.gd,
 # data/dungeon.json). Logic only, no Node or scene access.
 #
 # The stage comes from dungeon.json stages (options.dungeon_seed picks the map; same seed, same
@@ -57,22 +57,78 @@ var unsticks := 0                     # hero moves the wall rules took over (tes
 var wanders := 0                      # KES-C-112: strolls started by idle enemies (tests, report)
 var boss_moves := {}                  # ... kit moves the boss opened {sid: n} (tests, report)
 var dazes := 0                        # ... charges that ended on a wall (tests, report)
+var boss_woke := -1                   # KES-C-116: tick the boss first woke (-1: still asleep)
 var _wrng := RandomNumberGenerator.new()   # idle strolls
 var _brng := RandomNumberGenerator.new()   # the boss's arena spots
 
 func _init(content: Dictionary = {}, stage_id := "dungeon_01", options := {}):
     var base: Dictionary = content if not content.is_empty() else Content.load_all()
-    dcfg = base.dungeon if base.has("dungeon") else Content.read("dungeon")
-    for st in dcfg.stages:
-        if st.id == stage_id:
-            dstage = st
+    var d0: Dictionary = base.dungeon if base.has("dungeon") else Content.read("dungeon")
+    dstage = stage_entry(base, d0, stage_id)
     assert(not dstage.is_empty(), "unknown dungeon stage " + stage_id)
+    dcfg = stage_cfg(d0, dstage.get("over", {}))
     ai = dcfg.ai
     dseed = int(options.get("dungeon_seed", 1))
     map = options.get("dungeon_map", {})
     if map.is_empty():
         map = DungeonGen.generate(dcfg, dseed, bool(dstage.boss))
-    super(with_dungeon(base, dcfg, map, stage_id), stage_id, options)
+    super(with_dungeon(base, d0, map, stage_id), stage_id, options)
+
+# ---- KES-C-116: the chapter stages ----
+# A battle.json stage with a "dungeon" block is played as a dungeon (by BattleFlow); the block
+# holds the stage's own numbers: star_time, pay, scale, theme and, section by section, what
+# it changes of dungeon.json's map, packs, ai, obstacles, squad and boss (boss present: the stage
+# has the arena and that boss). A section's keys replace dungeon.json's (one level, so a
+# stage's packs.weights or boss.escort is its own). The stage's field and goal stay for the
+# plain BattleSim (the 0.5.0 field, kept as the fallback with the block taken out). dungeon.json
+# stages (dungeon_01, dungeon_02) stay as the experiment's own stages.
+const OVER_KEYS := ["map", "packs", "ai", "obstacles", "squad", "boss"]
+
+# The battle.json stage stage_id when it has a dungeon block, else {}.
+static func chapter_stage(base: Dictionary, stage_id: String) -> Dictionary:
+    if not base.has("battle"):
+        return {}
+    for s in base.battle.stages:
+        if str(s.id) == stage_id and s.get("dungeon") is Dictionary:
+            return s
+    return {}
+
+# True when stage_id is played as a dungeon: a chapter stage with a dungeon block or a
+# dungeon.json stage.
+static func is_dungeon_stage(base: Dictionary, stage_id: String) -> bool:
+    if not chapter_stage(base, stage_id).is_empty():
+        return true
+    var d: Dictionary = base.get("dungeon", {})
+    return d.get("stages", []).any(func(x): return str(x.id) == stage_id)
+
+# {id, name, boss, star_time, pay, scale, theme, reward, over}: the dungeon.json stage, or the
+# chapter stage's block (over: its section overrides).
+static func stage_entry(base: Dictionary, d: Dictionary, stage_id: String) -> Dictionary:
+    var cs := chapter_stage(base, stage_id)
+    if not cs.is_empty():
+        var b: Dictionary = cs.dungeon
+        var over := {}
+        for k in OVER_KEYS:
+            if b.has(k):
+                over[k] = b[k]
+        return {"id": str(cs.id), "name": str(cs.name), "boss": b.has("boss"), "star_time": b.star_time,
+            "pay": b.pay, "scale": b.scale, "theme": str(b.get("theme", "dungeon")), "reward": str(cs.get("reward", "")),
+            "over": over}
+    for x in d.get("stages", []):
+        if str(x.id) == stage_id:
+            return x
+    return {}
+
+# dungeon.json with a stage's section overrides on top (copies; one level per section).
+static func stage_cfg(d: Dictionary, over: Dictionary) -> Dictionary:
+    if over.is_empty():
+        return d
+    var c := d.duplicate()
+    for k in over:
+        var sec: Dictionary = d.get(k, {}).duplicate(true)
+        sec.merge(over[k], true)
+        c[k] = sec
+    return c
 
 # content with the dungeon's stage and boss kits in battle and the map's size and start in the
 # battle map (copies; the shared content is never changed).
@@ -84,7 +140,9 @@ static func with_dungeon(base: Dictionary, d: Dictionary, m: Dictionary, stage_i
     kits.merge(d.boss_kits, true)
     c.battle.boss_kits = kits
     merge_tables(c, base, d)
-    c.battle.stages = base.battle.stages.filter(func(s): return s.id != stage_id) + [stage_def(d, stage_id)]
+    c.battle.stages = base.battle.stages.map(func(s): return stage_def(d, stage_id, base) if s.id == stage_id else s)
+    if not c.battle.stages.any(func(s): return s.id == stage_id):
+        c.battle.stages = c.battle.stages + [stage_def(d, stage_id, base)]
     c.follow = base.follow.duplicate(true)
     var bm: Dictionary = c.follow.get("battle_map", {})
     var t: float = m.tile
@@ -106,17 +164,18 @@ static func merge_tables(c: Dictionary, base: Dictionary, d: Dictionary):
         t[k] = rows
         c[k] = t
 
-# The battle.json-style stage of a dungeon.json stage: field mode with no grid spawns.
-static func stage_def(d: Dictionary, stage_id: String) -> Dictionary:
-    var st: Dictionary = {}
-    for x in d.stages:
-        if x.id == stage_id:
-            st = x
+# The battle.json-style stage of a dungeon stage: field mode with no grid spawns, the whole map
+# to clear. A chapter stage keeps its name, reward (first clear) and dungeon block.
+static func stage_def(d: Dictionary, stage_id: String, base: Dictionary = {}) -> Dictionary:
+    var st := stage_entry(base, d, stage_id)
+    var dc := stage_cfg(d, st.get("over", {}))
     var field := {"initial": 0, "cap": 0, "respawn_sec": 9999, "order": ["goblin"], "milestones": [], "scale": st.scale}
     if bool(st.boss):
-        field.boss = {"unit": d.boss.unit, "pos": [0, 0], "hp": d.boss.hp, "hit": d.boss.hit, "kit": d.boss.kit}
-    return {"id": st.id, "name": st.name, "reward": "", "barrels": [], "goal": {"clear": true},
-        "star_time": st.star_time, "pay": st.pay, "field": field, "dungeon": true}
+        var b: Dictionary = dc.boss
+        field.boss = {"unit": b.unit, "pos": [0, 0], "hp": b.hp, "hit": b.hit, "kit": b.kit}
+    var cs := chapter_stage(base, stage_id)
+    return {"id": st.id, "name": st.name, "reward": str(st.get("reward", "")), "barrels": [], "goal": {"clear": true},
+        "star_time": st.star_time, "pay": st.pay, "field": field, "dungeon": cs.dungeon if not cs.is_empty() else true}
 
 func reset():
     super.reset()
@@ -128,6 +187,7 @@ func reset():
     wanders = 0
     boss_moves = {}
     dazes = 0
+    boss_woke = -1
     _wrng.seed = hash("dungeon-wander/%s/%d/%d" % [str(dstage.get("id", "")), dseed, int(opts.get("seed", 0))])
     _brng.seed = hash("dungeon-boss/%s/%d/%d" % [str(dstage.get("id", "")), dseed, int(opts.get("seed", 0))])
     _center_tile = Vector2i(-1, -1)
@@ -157,6 +217,8 @@ func _spawn_field():
         _ai_init(m, -1)
         mobs.append(m)
         emit("spawn", {"target": m.id, "unit": m.unit, "wave": -1, "pos": m.p, "boss": true})
+        if cover_on():
+            _cover_place()      # KES-C-116: the kit's rocks first, the escorts keep off them
         var k := 0
         var esc: Dictionary = dcfg.boss.escort
         var names: Array = esc.keys()
@@ -332,7 +394,11 @@ func _boss_think(m: Dictionary):
         else:
             _dash_tick(m)
             return
-    if not (boss_awake(m) or m.tell != null or m.trial != null or m.roar > 0):
+    var awake := boss_awake(m)
+    if awake and int(m.get("woke", -1)) < 0:
+        m.woke = tick_count         # KES-C-116: the fight starts (kit.timer_from "wake")
+        boss_woke = tick_count
+    if not (awake or m.tell != null or m.trial != null or m.roar > 0):
         return
     if not kit.has("gap"):
         super._boss_think(m)
@@ -355,11 +421,19 @@ func _boss_think(m: Dictionary):
     var rot: Array = _phase(m).rotation
     var sid: String = str(m.then) if str(m.then) != "" else str(rot[int(m.rot) % rot.size()])
     var forced := str(m.then) != ""
-    m.then = ""
-    if not forced and not _dash_move(sid) and m.p.distance_to(h.p) > float(kit.reach) + 0.001:
+    var gap: bool = not forced and not _dash_move(sid) and m.p.distance_to(h.p) > float(kit.reach) + 0.001
+    if gap:
         # Too far for this move: a gap closer instead; the rotation waits for it.
         var gaps: Array = kit.gap
         sid = str(gaps[int(m.gaps) % gaps.size()])
+    # KES-C-116 (the chapter's kits): a barrage waits for a standing set of rocks, as on the field.
+    var sk0: Dictionary = ab(unit(m).trial) if sid == "trial" else _kit_skill(m, sid)
+    if bool(sk0.get("cast_if", {}).get("cover_ready", false)) and cover_on() and not covers_ready():
+        if cover_next < 0 and covers.is_empty():
+            _cover_place()
+        return
+    m.then = ""
+    if gap:
         m.gaps += 1
     elif not forced:
         m.rot += 1
@@ -380,6 +454,39 @@ func _boss_think(m: Dictionary):
             _start_leap(m, sid, sk, h)
         _:
             _boss_cast(m, sid, sk, h)
+
+# ---- KES-C-116: the field kits' rivet trial and cover in the arena ----
+
+# The rivets on the arena's rivet tiles (boss_room legend "rivet"), else the row's own spots.
+func trial_spots(a: Dictionary) -> Array:
+    var ts: Array = map.get("rivets", [])
+    if ts.is_empty():
+        return super.trial_spots(a)
+    return ts.map(func(t): return DungeonGen.centre_of(map, t))
+
+# Rocks rise on the arena's floor (two tiles in from its edge), clear of walls and obstacles; the
+# kit's area (battle-map units) is not used.
+func _cover_spot_ok(p: Vector2, r: float, _area: Array) -> bool:
+    var ar := arena_rect()
+    if ar.size == Vector2i.ZERO:
+        return false
+    var t := DungeonGen.tile_of(map, p)
+    if not ar.grow(-2).has_point(t):
+        return false
+    return DungeonGen.resolve(map, p, r).distance_to(p) < 0.5
+
+func _cover_hide_ok(hide: Vector2) -> bool:
+    return in_arena(hide) and DungeonGen.resolve(map, hide, float(dcfg.squad.center_radius)).distance_to(hide) < 0.5
+
+func boss_fight() -> bool:
+    return boss_id >= 0 and boss_woke >= 0
+
+# KES-C-116: with kit.timer_from "wake" (the chapter kits) 越战越急 counts from when the boss first
+# woke, not from the start of the run (the squad clears the rooms first); -1 before that.
+func _passive_clock(m: Dictionary) -> int:
+    if str(kit.get("timer_from", "")) != "wake":
+        return super._passive_clock(m)
+    return tick_count - int(m.woke) if int(m.get("woke", -1)) >= 0 else -1
 
 func _dash_move(sid: String) -> bool:
     return kit.skills.has(sid) and str(ab(kit.skills[sid]).shape) in ["charge", "leap"]
@@ -540,6 +647,8 @@ func _dash_end(m: Dictionary, sk: Dictionary):
         "parts": [{"shape": tell.shape, "center": tell.get("center", m.p), "radius": float(tell.get("radius", 0.0)),
             "from": tell.get("from", Vector2.ZERO), "to": tell.get("to", Vector2.ZERO), "half_width": float(tell.get("half_width", 0.0))}]})
     m.cd = _rest_ticks(m)
+    if cover_on() and bool(kit.cover.get("on_arrive", false)):
+        _cover_refresh()        # KES-C-116: as after the field boss's walk, the rocks stay round it
     if dsh.kind == "charge" and bool(dsh.wall) and not sk.get("on_wall", []).is_empty():
         _apply_all(m, sk.on_wall, sk)
         m.stun = maxi(0, Combat.effect_left(m.combat, "stun"))

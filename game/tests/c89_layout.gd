@@ -5,8 +5,12 @@ extends SceneTree
 # bar was) opens the stick or aims the finger; the rally centre reaches the left, right and
 # bottom edges of the map and the top as far as the heroes go, the heroes staying on screen
 # and below the band.
+# KES-C-116: the chapter's stages are dungeons now (tests/c116_chapter.gd); the screen-to-map layout here is the field's one-screen map, so this test
+# runs on 0.5.0's field (each stage's dungeon block taken out, Content.field_stages, the fallback
+# battle.json keeps).
 #   godot --headless --path game --script res://tests/c89_layout.gd
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
+const Content = preload("res://src/battle/battle_content.gd")
 const Slots = preload("res://tests/lib/slots.gd")
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
@@ -39,7 +43,7 @@ func run():
     quit(1 if failures else 0)
 
 func flow(stage := "pine_01"):
-    var f = BattleFlow.new({}, {}, SETTINGS, "")
+    var f = BattleFlow.new(Content.field_stages(Content.load_all()), {}, SETTINGS, "")
     f.new_run(stage)
     f.sim.up.on = false          # no level-up panel in the middle of a measurement
     return f
@@ -151,6 +155,7 @@ func test_edges():
 
 func new_view():
     var view = load("res://scenes/battle.tscn").instantiate()
+    view.field_stages = true
     view.manual = true
     view.home_at_start = false
     view.save_dir = ""

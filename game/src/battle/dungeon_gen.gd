@@ -10,7 +10,8 @@ extends RefCounted
 #   spanning tree over their centres plus a few extra corridors (loop_chance for pairs closer
 #   than loop_tiles); corridors are L shaped and `corridor` tiles wide. The arena is stamped over
 #   the corridors (its walls win) and joined from its door ('D') straight down, then across, to
-#   the nearest room below it.
+#   the nearest room below it. KES-C-116: legend "rivet" tiles are floor whose spots the map keeps
+#   (map.rivets, tiles): the rivet trial of the chapter's ogre kits stands its rivets there.
 # - The map is cropped to the carved area plus a wall margin.
 # - The start room is the room nearest the map centre; a map needs a room at least reach_tiles
 #   away left, right, above and below the start, every room (and the arena) reachable from it and
@@ -121,11 +122,13 @@ static func _one(cfg: Dictionary, rng: RandomNumberGenerator, boss: bool) -> Dic
         var hy := _hug(rooms, _legs(a, b, cw, false))
         _corridor(grid, cols, rows, a, b, cw, hx < hy or (hx == hy and coin))
     var arena_obs: Array = []
+    var rivet_tiles: Array = []
     var boss_spot := Vector2i(-1, -1)
     if boss:
         var st := _stamp(cfg, grid, cols, arena, layout)
         arena_obs = st.obstacles
         boss_spot = st.boss
+        rivet_tiles = st.rivets
         # Door: straight down from its middle, then across to the nearest room below.
         var door: Vector2i = st.door
         var target := -1
@@ -166,6 +169,8 @@ static func _one(cfg: Dictionary, rng: RandomNumberGenerator, boss: bool) -> Dic
         o.rect = Rect2i(o.rect.position - off, o.rect.size)
     if boss:
         boss_spot -= off
+    for i in range(rivet_tiles.size()):
+        rivet_tiles[i] = rivet_tiles[i] - off
     cols = ncols
     rows = nrows
     grid = g2
@@ -193,7 +198,7 @@ static func _one(cfg: Dictionary, rng: RandomNumberGenerator, boss: bool) -> Dic
     return {"cols": cols, "rows": rows, "tile": float(mc.tile), "grid": grid, "rooms": rooms, "start": start,
         "boss_room": n_rooms if boss else -1, "boss_spot": boss_spot, "edges": edges, "tree_edges": tree, "ways": ways,
         "four_ways": ways.values().all(func(v): return v), "connected": connected, "packs": [],
-        "obstacles": arena_obs, "doors": []}
+        "obstacles": arena_obs, "doors": [], "rivets": rivet_tiles}
 
 # The arena's layout written onto the grid at rect r. Returns its obstacles (same-letter blocks),
 # the boss spot and the door's middle tile (on the bottom edge).
@@ -204,6 +209,7 @@ static func _stamp(cfg: Dictionary, grid: PackedByteArray, cols: int, r: Rect2i,
     var obs: Array = []
     var boss := r.position
     var door_cells: Array = []
+    var rivets: Array = []
     for y in range(layout.size()):
         var row: String = layout[y]
         for x in range(row.length()):
@@ -221,6 +227,9 @@ static func _stamp(cfg: Dictionary, grid: PackedByteArray, cols: int, r: Rect2i,
                 "door":
                     grid[t.y * cols + t.x] = FLOOR
                     door_cells.append(t)
+                "rivet":
+                    grid[t.y * cols + t.x] = FLOOR      # KES-C-116: a rivet trial spot (floor)
+                    rivets.append(t)
                 _:
                     grid[t.y * cols + t.x] = BLOCK if bool(kinds[what].blocks_sight) else LOW
                     if not seen.has(t):
@@ -241,7 +250,7 @@ static func _stamp(cfg: Dictionary, grid: PackedByteArray, cols: int, r: Rect2i,
         for c in door_cells:
             sum += c
         door = Vector2i(sum.x / door_cells.size(), door_cells[0].y)
-    return {"obstacles": obs, "boss": boss, "door": door}
+    return {"obstacles": obs, "boss": boss, "door": door, "rivets": rivets}
 
 static func _carve(grid: PackedByteArray, cols: int, rows: int, r: Rect2i):
     for y in range(maxi(1, r.position.y), mini(rows - 1, r.end.y)):

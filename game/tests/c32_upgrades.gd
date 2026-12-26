@@ -424,7 +424,7 @@ func test_view():
         view.tick(1.0 / 60)
         n += 1
     await process_frame
-    check(f.overlay == "levelup" and view.layer_log.size() == view.LAYERS.size(), "level-up panel drawn")
+    check(f.overlay == "levelup" and view.layer_log.size() == view.layers().size(), "level-up panel drawn")
     check(BattleView_ui_action("pick:edge") == "choice", "picking a card plays the choice cue")
     # Everything evolved at once: draws every effect.
     LevelUp.flow(f)
@@ -437,7 +437,7 @@ func test_view():
         if i % 30 == 0:
             await process_frame
     await process_frame
-    check(view.layer_log.size() == view.LAYERS.size() and f.overlay in ["", "result"], "all upgrades evolved: drawn")
+    check(view.layer_log.size() == view.layers().size() and f.overlay in ["", "result"], "all upgrades evolved: drawn")
     root.remove_child(view)
     view.free()
 

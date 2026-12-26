@@ -957,12 +957,23 @@ func _passives(m: Dictionary):
         if str(a.get("event", "")) != "timer":
             continue
         var due := 0
-        if tick_count >= ticks(float(a.start_sec)):
-            due = 1 + (tick_count - ticks(float(a.start_sec))) / ticks(float(a.every_sec))
+        var clock := _passive_clock(m)
+        if clock >= ticks(float(a.start_sec)):
+            due = 1 + (clock - ticks(float(a.start_sec))) / ticks(float(a.every_sec))
         while int(m.timers.get(a.id, 0)) < due:
             m.timers[a.id] = int(m.timers.get(a.id, 0)) + 1
             for x in a.get("applies", []):
                 Combat.apply_buff(data, m.combat, str(x.buff), {"hz": hz, "level": int(a.level), "source": m.id})
+
+# KES-C-116: the boss fight is on (the view's boss track): a boss on the field. The dungeon's
+# boss stands asleep in its arena from the start, so there it is from when it woke.
+func boss_fight() -> bool:
+    return boss_id >= 0
+
+# KES-C-116 hook: the battle time (ticks) the boss's passive timers count; the dungeon's chapter
+# kits count from when the boss woke (kit.timer_from "wake").
+func _passive_clock(_m: Dictionary) -> int:
+    return tick_count
 
 # A mob's buffs count down (a frozen one's wait, as its stun did before KES-C-97); damage over
 # time due this tick hurts it. m.stun mirrors the ticks left of its stun for the view and tests.
@@ -1188,14 +1199,20 @@ func _start_trial(m: Dictionary, a: Dictionary):
     m.shots += 1
     m.ab = a
     var rivets: Array = []
-    for i in range(a.rivets.size()):
-        rivets.append({"id": i, "p": pair(a.rivets[i]), "hold": 0, "broken": false})
+    var spots := trial_spots(a)
+    for i in range(spots.size()):
+        rivets.append({"id": i, "p": spots[i], "hold": 0, "broken": false})
     m.trial = {"id": "%d:%d:trial" % [m.id, tick_count], "start_tick": tick_count,
         "end_tick": tick_count + ticks(float(a.duration)), "rivets": rivets, "fail": null,
         "radius": float(a.rivet_radius), "hold": ticks(float(a.rivet_hold)), "ability": str(a.id)}
     _apply_all(m, a.get("applies", []), a)
     emit("trial_start", {"target": m.id, "unit": m.unit, "end_tick": m.trial.end_tick,
         "rivets": rivets.map(func(r): return r.p), "radius": float(a.rivet_radius)})
+
+# KES-C-116 hook: where the trial row's rivets stand (the row's battle-map spots; the dungeon puts
+# them on its arena's rivet tiles).
+func trial_spots(a: Dictionary) -> Array:
+    return a.get("rivets", []).map(func(q): return pair(q))
 
 # Buffs a row puts on the enemy itself ("to": "self"; heroes take none yet).
 func _apply_all(m: Dictionary, list: Array, a: Dictionary):
@@ -1466,6 +1483,14 @@ func _cover_refresh():
     cover_next = -1
     _cover_place()
 
+# KES-C-116 hooks: a rock's spot inside the cover area (the battle map's area rect; the dungeon:
+# its arena, on floor) and the rally point able to stand at hide.
+func _cover_spot_ok(p: Vector2, _r: float, area: Array) -> bool:
+    return not (p.x < float(area[0]) or p.y < float(area[1]) or p.x > float(area[2]) or p.y > float(area[3]))
+
+func _cover_hide_ok(hide: Vector2) -> bool:
+    return Ground.clamp_goal(cfg, hide) == hide
+
 # A new set of count rocks at random spots (fewer when the field is too crowded), each behind
 # hint_sec of warning. Spots: ring[0]..ring[1] from the boss, within spread_deg of the line from
 # the boss to the rally point (between the boss and the squad; when tries spots there are not
@@ -1493,8 +1518,8 @@ func _cover_place():
         if not x.done:
             keep.append([x.p, clear])
     var t: Dictionary = ab(unit(b).trial) if unit(b).has("trial") else {}      # KES-C-97: the trial row's rivets
-    for q in t.get("rivets", []):
-        keep.append([pair(q), clear + float(t.rivet_radius)])
+    for q in (trial_spots(t) if not t.is_empty() else []):
+        keep.append([q, clear + float(t.rivet_radius)])
     var face: float = (center - b.p).angle() if center != b.p else PI * 0.5   # toward the squad
     var placed: Array = []
     for k in range(int(cc.tries) * 2):
@@ -1505,7 +1530,7 @@ func _cover_place():
         var d := _cover_rng.randf_range(float(cc.ring[0]), float(cc.ring[1]))
         var a: float = face + deg_to_rad(_cover_rng.randf_range(-spread, spread))
         var p: Vector2 = b.p + Vector2.RIGHT.rotated(a) * d
-        if p.x < float(area[0]) or p.y < float(area[1]) or p.x > float(area[2]) or p.y > float(area[3]):
+        if not _cover_spot_ok(p, r, area):
             continue
         if not boss_path.is_empty() and path_dist(p) < r + clear:
             continue
@@ -1514,7 +1539,7 @@ func _cover_place():
         if placed.any(func(q): return p.distance_to(q) < float(cc.gap)):
             continue
         var hide: Vector2 = p + (p - b.p).normalized() * (r + float(cc.hide_depth))
-        if Ground.clamp_goal(cfg, hide) != hide:
+        if not _cover_hide_ok(hide):
             continue        # the rally point could not stand in the shelter
         placed.append(p)
     var hint := ticks(float(cc.hint_sec))

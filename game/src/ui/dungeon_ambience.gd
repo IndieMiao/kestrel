@@ -1,5 +1,5 @@
 extends RefCounted
-# KES-C-113 experiment (not merged): light and atmosphere over the dungeon view, each effect on its
+# KES-C-113 (KES-C-116: the chapter's dungeons, formerly the experiment): light and atmosphere over the dungeon view, each effect on its
 # own switch (dungeon.json ambience; DungeonFlow.amb_on). View only: nothing here touches the sim.
 #
 # The view calls update(dt, ...) once per frame (real seconds; 0 while a panel is open) and three

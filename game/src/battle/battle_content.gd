@@ -31,7 +31,19 @@ static func load_all() -> Dictionary:
         "classes": read("classes"),       # KES-C-101 three classes and the heroes' class
         "talent_trees": read("talent_trees"),   # ... the skill talent trees
         "gear": read("gear"),             # KES-C-99 new gear (behind gear.json enabled): slots, affixes, sets, chests, market
+        "dungeon": read("dungeon"),       # KES-C-116 the chapter's dungeon stages (battle.json stages[].dungeon on top)
     }
+
+# KES-C-116: content whose chapter stages are 0.5.0's field again (each stage's dungeon block
+# taken out; copies). The fallback, and the tests that check the field itself.
+static func field_stages(base: Dictionary) -> Dictionary:
+    var c := base.duplicate()
+    c.battle = base.battle.duplicate()
+    c.battle.stages = base.battle.stages.map(func(s):
+        var x: Dictionary = s.duplicate()
+        x.erase("dungeon")
+        return x)
+    return c
 
 static func find_stage(battle: Dictionary, stage_id: String) -> Dictionary:
     for s in battle.stages:

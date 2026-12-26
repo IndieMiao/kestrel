@@ -263,6 +263,49 @@ class Validation(unittest.TestCase):
         self.assertTrue(g['rows']>0 and g['dy']>0 and g['cols'] and g['cols_odd'] and fr['slot_gap']>0 and fr['stride']>0)
         self.assertGreater(fr['clear_radius'],read('follow')['radius']+read('follow')['lock_extra'],
             'respawns land outside the rally circle, so standing still runs dry')
+    def test_chapter_dungeon(self):
+        # KES-C-116: the chapter's five stages are dungeons (battle.json stages[].dungeon on top of
+        # dungeon.json); field and goal stay as the 0.5.0 field, the fallback without the block.
+        b,d,ab=read('battle'),read('dungeon'),read('abilities')['abilities']
+        ab.update(d['abilities'])
+        keys={'theme','star_time','pay','scale','map','packs','ai','obstacles','squad','boss'}
+        blocks=[s['dungeon'] for s in b['stages']]
+        self.assertEqual([x['theme'] for x in blocks],['jungle','jungle','dungeon','jungle','dungeon'])
+        for s,x in zip(b['stages'],blocks):
+            self.assertTrue(set(x)<=keys and x['theme'] in d['art']['themes'],s['id'])
+            self.assertEqual(set(x['pay']),{'kill','win'},s['id']+': coins per kill and the win only')
+            self.assertTrue(all(isinstance(v,int) and v>0 for v in x['pay'].values()))
+            self.assertTrue(set(x['scale'])<={'hp','hit','basic','basic_cd'} and all(0<v<=4 for v in x['scale'].values()),s['id'])
+            self.assertTrue(0<x['star_time']<=600,s['id'])
+            for k in ('map','packs','ai','obstacles','squad','boss'):
+                self.assertTrue(set(x.get(k,{}))<=set(d[k]),s['id']+' '+k+' overrides dungeon.json keys only')
+            # The stage's own enemies: its 0.5.0 line-up (field.order), no other unit.
+            self.assertEqual(set(x['packs']['weights']),set(s['field']['order']),s['id']+' enemy line-up')
+            self.assertEqual('boss' in x,'boss' in s['goal'],s['id']+' boss stage')
+            if 'boss' in x:
+                kit=d['boss_kits'][x['boss']['kit']]
+                old=b['boss_kits'][s['field']['boss']['kit']]
+                self.assertEqual(x['boss']['unit'],'ogre')
+                self.assertTrue(set(x['boss']['escort'])<=set(s['field']['order']))
+                self.assertNotIn('move',kit,'the walk along battle-map spots is out')
+                self.assertEqual(kit['timer_from'],'wake')
+                self.assertEqual(len(kit['phases']),len(old['phases']))
+                for ph,op in zip(kit['phases'],old['phases']):
+                    self.assertEqual(ph.get('below'),op.get('below'))
+                    self.assertTrue(set(op['rotation'])<=set(ph['rotation']),'the field kit\'s moves stay')
+                    self.assertTrue({'charge','leap'}<=set(ph['rotation']))
+                for k,v in old['skills'].items():
+                    self.assertEqual(kit['skills'][k],v)
+                self.assertTrue(all(kit['skills'][k] in ab for k in kit['skills']))
+                self.assertTrue(set(kit['gap'])<=set(kit['skills']))
+        # Later stages: at least as many rooms and at least as strong enemies.
+        rooms=[x.get('map',{}).get('rooms',d['map']['rooms']) for x in blocks]
+        self.assertEqual(rooms,sorted(rooms))
+        hp=[x['scale'].get('hp',1) for x in blocks]
+        self.assertEqual(hp,sorted(hp))
+        lay=d['boss_room']['layout']
+        self.assertEqual(sum(r.count('T') for r in lay),2,'two rivet spots in the arena')
+        self.assertEqual(d['boss_room']['legend']['T'],'rivet')
     def test_skill_system(self):
         """KES-C-97: the skill and buff system's tables against design KES-C-93 v3.1 (sections 1, 2, 4-8)."""
         cb=read('combat'); ab=read('abilities')['abilities']; bf=read('buffs')['buffs']; b=read('battle')
