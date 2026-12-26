@@ -22,6 +22,7 @@ extends SceneTree
 #   godot --headless --path game --script res://tests/k03b_autoplay.gd
 # Screenshots (needs a display, not --headless; e.g. xvfb-run):
 #   godot --path game --script res://tests/k03b_autoplay.gd -- --shots /tmp/k03b
+const GearSwitch = preload("res://src/meta/gear.gd")   # KES-C-100: the first clear badge only with the new gear off
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
 const Ground = preload("res://src/battle/ground.gd")
@@ -86,8 +87,8 @@ func run():
     if m1.outcome == "victory":
         var w1: int = flow.sim.result().waves_cleared
         check(m1.total == 30 and m1.kills >= 30 and w1 == 3 and m1.gold == m1.kills * 2 + w1 * 10 + 40
-            and m1.xp == Heroes.stage_xp(flow.data, "pine_01", true, true) and m1.first_clear_name == "双翼徽记",
-            "1-1 victory: 30 kills, kill (2 each) + milestone (10) + win gold (40, KES-C-74), 80 XP for Bruno (KES-C-101), first clear badge")
+            and m1.xp == Heroes.stage_xp(flow.data, "pine_01", true, true) and m1.first_clear_name == ("" if GearSwitch.on(flow.data) else "双翼徽记"),
+            "1-1 victory: 30 kills, kill (2 each) + milestone (10) + win gold (40, KES-C-74), 80 XP for Bruno (KES-C-101), first clear badge (KES-C-100: none with the new gear on)")
         check(m1.gold == flow.coins(), "1-1 gold booked into the wallet")
     print("K03B_RUN scripted outcome=%s reason=%s time=%.2fs hp=%d/%d kills=%d/%d gold=%d xp=%d first=%s presses=%d next_wave=%d draws=%d" % [
         m1.outcome, m1.reason, m1.time, m1.hp, m1.max_hp, m1.kills, m1.total, m1.gold, m1.xp,
@@ -123,7 +124,7 @@ func run():
     var m3: Dictionary = flow.result_model()
     check(r3.outcome == "victory" and flow.overlay == "result", "scripted finger clears 1-2")
     check(m3.stage_label == "1-2 突破盾墙" and m3.total == 40 and m3.kills >= 40, "1-2 result names the stage and the 40 kill goal (KES-C-47)")
-    check(m3.first_clear_name == "延时引信" and m3.gold == m3.kills * 1 + 3 * 10 + 65
+    check(m3.first_clear_name == ("" if GearSwitch.on(flow.data) else "延时引信") and m3.gold == m3.kills * 1 + 3 * 10 + 65
         and m3.xp == Heroes.stage_xp(flow.data, "pine_02", true, true), "1-2 victory preview (KES-C-74: 1 a kill, 10 a milestone, win 65; KES-C-101: 120 XP)")
     check(m3.slot_line == "解锁第 2 个英雄位：佩妮 加入左援！回据点点「编队」调整" and flow.profile.team_slots == 2
         and flow.roster.team.aids == ["penny", null], "1-2 first clear opens the second slot, Penny joins")
@@ -175,7 +176,7 @@ func run():
     check(r5.outcome == "victory" and m5.stage_label == "1-3 攻陷松林要塞" and m5.reason_text == "要塞攻陷", "scripted finger clears 1-3")
     var w5: int = flow.sim.result().waves_cleared
     check(m5.total == 0 and flow.sim.boss_dead and m5.gold == m5.kills * 1 + w5 * 10 + 65 and m5.xp == Heroes.stage_xp(flow.data, "pine_03", true, true)   # KES-C-74 1-3 pay
-        and m5.first_clear_name == "感应线圈", "1-3 victory: boss down, kill + milestone + win gold")
+        and m5.first_clear_name == ("" if GearSwitch.on(flow.data) else "感应线圈"), "1-3 victory: boss down, kill + milestone + win gold")
     var trial_fail := trials_broken(stats5)
     check(trial_fail == "", "rivet trial met and broken: " + trial_fail)
     check(m5.stars.clear and m5.best_count == Campaign.count(m5.stars), "1-3 stars judged on the result")

@@ -985,13 +985,13 @@ func chest_model(lift: float) -> Dictionary:
         var na: int = it.get("affixes", []).size() + it.get("fixed", []).size()
         var to := str(d.get("to", "bag"))
         var tag := t("drop_stash_tag") if to == "stash" else ("" if to == "sold" else (t("levelup_new") if bool(it.get("new", false)) else ""))
-        var sub := t("kit_card_sold") % int(d.get("coins", 0)) if to == "sold" else t("kit_card_sub") % [slot_name(str(d.slot)), na]
+        var sub := t("kit_card_sold") % int(d.get("coins", 0)) if to == "sold" else t("kit_card_sub") % [int(d.level), na]
         cards.append({"uid": str(d.uid), "name": str(d.name), "q": int(d.q), "level": int(d.level), "icon": slot_icon(str(d.slot)), "sub": sub,
             "tag": tag, "rect": Rect2(x0 + i * (cw + gap), y + float(C.card_y), cw, float(C.card_h)), "exists": not it.is_empty()})
     var bag: Array = Gear.g(f.profile).get("bag", [])
     var boss := kind == "boss"
     return {"kind": kind, "boss": boss, "open": chest_open, "best_q": best if best >= Gear.YELLOW else -1,
-        "rect": Rect2(360.0 - float(C.box_w) * 0.5, y, float(C.box_w), float(C.h)), "area": Rect2(84, y, 552, float(C.h)),
+        "rect": Rect2(360.0 - float(C.box_w) * 0.5, y, float(C.box_w), float(C.h)), "area": Rect2(96, y, 528, float(C.h)),
         "title": t("kit_boss_chest") if boss else t("kit_chest"), "tap": t("kit_chest_tap"), "cards": cards,
         "bag_line": t("bag_count") % [bag.size(), Gear.bag_size(f.data)]}
 

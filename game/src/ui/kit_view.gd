@@ -29,15 +29,15 @@ func item_cell(v, c: Dictionary, picked := false, ticked := false):
     if picked:
         r.position.y -= 2
     v.box(r, C_FILL_HI if picked else C_FILL, v.kit_color(int(c.q)), 6.0)
-    v.icon(str(c.icon), r.position + Vector2(r.size.x * 0.5, r.size.y * 0.42), Color.WHITE, 2)
+    v.icon(str(c.icon), r.position + Vector2(r.size.x * 0.5, r.size.y * 0.36), Color.WHITE, 2)
     var s := "Lv%d" % int(c.level)
     v.dstr(Vector2(r.position.x, r.end.y - 16), s, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 14, 18, Color.WHITE)
     if bool(c.get("new", false)):
-        v._tag(r.position + Vector2(4, -12), v.flow.text("levelup_new"), "new", 26.0)
+        v._tag(r.position + Vector2(4, -14), v.flow.text("levelup_new"), "new")
     if bool(c.get("lock", false)):
         v.icon("icon_lock", r.position + Vector2(r.size.x - 20, 20), Color.WHITE, 1)
     if ticked:
-        var tr := Rect2(r.end.x - 34, r.position.y - 8, 34, 34)
+        var tr := Rect2(r.end.x - 42, r.position.y + 8, 34, 34)
         v.draw_rect(tr, v.C_INK)
         v.draw_rect(tr.grow(-3), C_GOOD)
         v.icon("icon_check", tr.get_center(), Color.WHITE, 1)
@@ -180,12 +180,14 @@ func popup(v, kit):
             item(v, kit.item_model())
             if kit.pop == "sell_one":
                 v._dim()
+                v.ui_popup_from = v.ui_boxes.size()     # the confirm over the detail is probed on its own
                 confirm(v, kit.confirm_model())
         "quick", "quick_yellow":
             v._dim()
             quick(v, kit.quick_model())
             if kit.pop == "quick_yellow":
                 v._dim()
+                v.ui_popup_from = v.ui_boxes.size()
                 confirm(v, kit.confirm_model())
         "buy", "sell_yellow":
             v._dim()
@@ -265,7 +267,7 @@ func item(v, m: Dictionary):
         var cw := (w - 24.0) / 3.0
         for i in range(cm.rows.size()):
             var row: Dictionary = cm.rows[i]
-            var cr := Rect2(x0 + (i % 3) * (cw + 12.0), y + (i / 3) * 52.0, cw, 44)
+            var cr := Rect2(x0 + (i % 3) * (cw + 12.0), y + (i / 3) * 56.0, cw, 48)
             v.box(cr, Color("10233a"))
             var col: Color = C_GREY if row.grey else (C_GOOD if row.better else C_BAD)
             var s := "%s %s" % [str(row.label), str(row.value)]
@@ -275,7 +277,7 @@ func item(v, m: Dictionary):
             var sx := ci.get_center().x - (sw + 22.0) * 0.5
             v.dstr(Vector2(sx, ci.get_center().y + k * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, k, col)
             arrow(v, Vector2(sx + sw + 14.0, ci.get_center().y), row.better, col)
-        y += ceilf(cm.rows.size() / 3.0) * 52.0 + 4.0
+        y += ceilf(cm.rows.size() / 3.0) * 56.0 + 4.0
     if not m.set.is_empty():
         var st: Dictionary = m.set
         var head := "%s %d/%d" % [str(st.name), int(st.have), int(st.need)]
@@ -439,9 +441,9 @@ func market(v, kit):
             v.box(r, C_FILL)
             var ic := r.position + Vector2(r.size.x * 0.5, 64)
             v.icon(str(c.icon), ic, Color(0.55, 0.6, 0.7), 2)
-            v.dstr(ic + Vector2(14, 14), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color("ffd94a"))
+            v.dstr(ic + Vector2(30, 14), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color("ffd94a"))
             v.center_label(Rect2(r.position.x + 8, r.position.y + 104, r.size.x - 16, 36), str(c.line), 24, Color.WHITE)
-            v.chip(Rect2(r.get_center().x - 70, r.position.y + 144, 140, 44), "icon_gold", v.num(int(c.price)),
+            v.chip(Rect2(r.get_center().x - 70, r.position.y + 142, 140, 48), "icon_gold", v.num(int(c.price)),
                 Color("ffd166") if c.afford else C_BAD)
         notice_line(v, R(L.kit_mnotice), str(m.notice), bool(m.notice_ok))
         v.button(R(L.kit_odds), fl.text("kit_odds"), 30, "normal")
@@ -492,16 +494,15 @@ func chest_area(v, m: Dictionary):
         var cr: Rect2 = c.rect
         var qc: Color = v.kit_color(int(c.q))
         v.box(cr, Color("13283f"), qc, 6.0)
-        var ib := Rect2(cr.position.x + 12, cr.position.y + 18, 66, 84)
+        var ib := Rect2(cr.position.x + 9, cr.get_center().y - 33, 66, 66)
         v.box(ib, Color("10233a"), qc, 4.0)
-        v.icon(str(c.icon), ib.get_center() + Vector2(0, -10), Color.WHITE, 2)
-        v.dstr(Vector2(ib.position.x, ib.end.y - 8), "Lv%d" % int(c.level), HORIZONTAL_ALIGNMENT_CENTER, ib.size.x, 18, Color.WHITE)
-        var tx := ib.end.x + 10
-        var tw := cr.end.x - tx - 10
+        v.icon(str(c.icon), ib.get_center(), Color.WHITE, 2)
+        var tx := ib.end.x + 8
+        var tw := cr.end.x - tx - 8
         v.dstr(Vector2(tx, cr.position.y + 50), str(c.name), HORIZONTAL_ALIGNMENT_LEFT, -1, v.fit(str(c.name), 24, tw), qc)
         v.dstr(Vector2(tx, cr.position.y + 88), str(c.sub), HORIZONTAL_ALIGNMENT_LEFT, -1, v.fit(str(c.sub), 18, tw), C_DIM)
         if str(c.tag) != "":
-            v._tag(cr.position + Vector2(8, -14), str(c.tag), "new" if str(c.tag) == fl.text("levelup_new") else "plain", 28.0)
+            v._tag(cr.position + Vector2(8, -16), str(c.tag), "new" if str(c.tag) == fl.text("levelup_new") else "plain")
 
 # The rewards as a row of small chips (coins, XP, tickets) instead of the old cells (design 11.5).
 func reward_chips(v, cells: Array, y: float):
