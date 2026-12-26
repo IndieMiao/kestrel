@@ -40,9 +40,14 @@ const ORANGE := 4
 static func cfg(data: Dictionary) -> Dictionary:
     return data.get("gear", {})
 
-# The switch: the new gear is in play (gear.json enabled).
+# test_off: a test seam like Unlocks.all_open, never set by the game. Engine tests whose subject is
+# the old three-slot gear, the workshop or the first clear badges (all still there behind the
+# switch) set it, so they keep checking that path now that gear.json ships the switch on (KES-C-100).
+static var test_off := false
+
+# The switch: the new gear is in play (gear.json enabled; on since KES-C-100).
 static func on(data: Dictionary) -> bool:
-    return bool(cfg(data).get("enabled", false))
+    return not test_off and bool(cfg(data).get("enabled", false))
 
 static func q_count(data: Dictionary) -> int:
     return cfg(data).get("qualities", []).size()
@@ -849,15 +854,17 @@ static func buy(b: Dictionary, req: String, i: int, data: Dictionary) -> Diction
 const CONVERT_REQ := "convert-gear"
 
 # True when the body still has old gear or scrap to turn into coins and has not been converted.
+# KES-C-100 (review V-332 #3): "converted" is kit.converted, kept for good; ops keeps only the last
+# OPS_KEEP receipts, so the convert-gear receipt alone is only read for files converted before it.
 static func needs_convert(b: Dictionary, data: Dictionary) -> bool:
-    if not on(data) or not find_op(b, CONVERT_REQ).is_empty():
+    if not on(data) or bool(g(b).get("converted", false)) or not find_op(b, CONVERT_REQ).is_empty():
         return false
     var v := old_value(b, data)
     return int(v.copies) > 0 or int(v.scrap) > 0
 
 # The old gear (every copy of gear.stock, worn or not) and the scrap become coins (old_value) in a
 # copy of b: gear {stock, worn} and scrap emptied, the kit kept, receipt convert-gear {coins,
-# scrap, copies} in ops. Once per profile (the receipt).
+# scrap, copies} in ops and kit.converted set (KES-C-100). Once per profile.
 static func convert(b: Dictionary, data: Dictionary) -> Dictionary:
     var n: Dictionary = b.duplicate(true)
     var v := old_value(b, data)
@@ -867,6 +874,7 @@ static func convert(b: Dictionary, data: Dictionary) -> Dictionary:
     n.gear = {"stock": {}, "worn": {}}
     if not (n.get("kit") is Dictionary):
         n.kit = fresh_gear()
+    n.kit["converted"] = true
     if not (n.get("ops") is Array):
         n.ops = []
     n.ops.append({"req": CONVERT_REQ, "op": "convert", "coins": int(v.coins), "scrap": int(v.scrap), "copies": int(v.copies)})
@@ -930,6 +938,8 @@ static func check(b: Dictionary) -> String:
             return "kit." + k
     if not (gr.get("worn") is Dictionary) or not _count(gr.get("next")) or not (gr.get("pity") is Dictionary):
         return "kit.worn"
+    if gr.has("converted") and not (gr.converted is bool):
+        return "kit.converted"
     var seen_u := {}
     for u in gr.bag + gr.stash:
         if seen_u.has(u) or not gr.items.has(u):

@@ -35,7 +35,12 @@ func check(ok: bool, what: String):
         failures += 1
         printerr("FAIL ", what)
 
+# KES-C-100: gear.json ships the new gear on; this test checks the old three-slot gear, workshop and
+# first clear badges (still there behind the switch), so it runs with the switch off (Gear.test_off).
+const GearSwitch = preload("res://src/meta/gear.gd")
+
 func _initialize():
+    GearSwitch.test_off = true
     run.call_deferred()
 
 func run():

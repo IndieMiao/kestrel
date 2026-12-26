@@ -5,6 +5,7 @@ extends SceneTree
 # during the tell, 1-1 untouched by archer data, the 1-1 -> 1-2 flow (下一关, retry,
 # per-stage first clear) and the view drawing archer telegraphs without script errors.
 #   godot --headless --path game --script res://tests/k05_battle.gd
+const GearSwitch = preload("res://src/meta/gear.gd")   # KES-C-100: the first clear badge only with the new gear off
 const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
@@ -276,7 +277,7 @@ func test_flow_next_stage():
     f.step()
     var m: Dictionary = f.result_model()
     check(f.overlay == "result" and m.next == "pine_02" and m.stage_label == "1-1 冲出营道", "1-1 win offers 1-2")
-    check(m.reason_text == "攻破营道" and m.first_clear_name == "双翼徽记", "1-1 result text unchanged")
+    check(m.reason_text == "攻破营道" and m.first_clear_name == ("" if GearSwitch.on(f.data) else "双翼徽记"), "1-1 result text unchanged (KES-C-100: no badge with the new gear on)")
     check(f.press(center(f.result_buttons().next) + Vector2(0, -60), 0) == "blocked", "press beside the buttons is swallowed")
     check(f.press(center(f.result_buttons().next), 0) == "next", "next button")
     check(f.stage_id == "pine_02" and f.sim.stage.id == "pine_02" and f.overlay == "" and f.sim.tick_count == 0 and f.runs == 3,
@@ -293,7 +294,7 @@ func test_flow_next_stage():
     f.sim._finish("victory", "clear")
     f.step()
     m = f.result_model()
-    check(m.stage_label == "1-2 突破盾墙" and m.reason_text == "盾墙已破" and m.first_clear_name == "延时引信", "1-2 victory result")
+    check(m.stage_label == "1-2 突破盾墙" and m.reason_text == "盾墙已破" and m.first_clear_name == ("" if GearSwitch.on(f.data) else "延时引信"), "1-2 victory result")
     check(m.total == 40 and m.next == "pine_03", "1-2 win: kill goal 40 (KES-C-47), 1-3 next (KES-C-30)")
     check(f.press(center(f.result_buttons().retry), 0) == "retry" and f.sim.stage.id == "pine_02" and f.sim.opts.first_clear == false,
         "replay 1-2 without a second first clear")

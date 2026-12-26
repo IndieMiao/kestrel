@@ -127,6 +127,7 @@ static func out(s, h: Dictionary, ab: Dictionary, bonus := 0.0) -> Array:
     var k := scale_of(s, heal) * float(ab.get("out_mult", 1.0))
     for p in parts:
         p.value = float(p.value) * k
+        p["extra"] = extra     # KES-C-100: this cast's dmg_bonus share on top of the hero's (dot_factor)
     return parts
 
 # A hero hit request on m from h with value (steps 1-3 done), tag and the on-hit work in on.
@@ -370,8 +371,12 @@ static func cast(s, h: Dictionary, ab: Dictionary, t: Dictionary, hits: Array):
 
 # ---- kinds ----
 
-static func _school_on(ab: Dictionary, crit: bool) -> Dictionary:
-    return {"ab": ab, "school": str(ab.get("school", "physical")), "crit": crit}
+# extra: the cast's dmg_bonus share out() added (blood lust, 元素过载, gear tags), for dot_factor.
+static func _school_on(ab: Dictionary, crit: bool, extra = null) -> Dictionary:
+    var on := {"ab": ab, "school": str(ab.get("school", "physical")), "crit": crit}
+    if extra != null:
+        on["extra"] = float(extra)
+    return on
 
 static func _nova(s, h: Dictionary, ab: Dictionary, bonus: float, hits: Array, e: Dictionary):
     var parts := out(s, h, ab, bonus)
@@ -410,7 +415,7 @@ static func _nova_hits(s, h: Dictionary, ab: Dictionary, p: Dictionary, hits: Ar
     for m in s.mobs:
         if m.hp <= 0 or m.p.distance_to(h.p) > r:
             continue
-        var on := _school_on(ab, bool(p.crit))
+        var on := _school_on(ab, bool(p.crit), float(p.get("extra", 0.0)))
         hits.append(hit(s, h, m, str(ab.id), float(p.value), "skill", on))
         n += 1
     s.emit("blast", {"kind": str(ab.id), "root_id": -1, "source_id": str(h.stats.id), "pos": h.p, "radius": r})
@@ -471,14 +476,14 @@ static func _advance_dash(s, h: Dictionary, hits: Array):
                     and s._seg_dist(x.p, prev, h.p) <= float(ab.get("path_width", 50.0)):
                 dd.path[x.id] = true
                 var pp: Dictionary = out(s, h, ab, float(dd.bonus))[0]
-                hits.append(hit(s, h, x, "charge_path", float(pp.value) * float(ab.path_ratio), "skill", _school_on(ab, bool(pp.crit))))
+                hits.append(hit(s, h, x, "charge_path", float(pp.value) * float(ab.path_ratio), "skill", _school_on(ab, bool(pp.crit), float(pp.get("extra", 0.0)))))
     if s.tick_count < int(dd.end):
         return
     h.dash = null
     s.emit("skill_end", {"hero": str(h.stats.id), "skill": str(ab.id)})
     if m != null and m.hp > 0:
         var p: Dictionary = out(s, h, ab, float(dd.bonus))[0]
-        var on := _school_on(ab, bool(p.crit))
+        var on := _school_on(ab, bool(p.crit), float(p.get("extra", 0.0)))
         on["stun"] = float(ab.get("stun_sec", 0.0))
         hits.append(hit(s, h, m, "charge", float(p.value), "skill", on))
     var shock := rule(h, "charge_shock")
@@ -571,7 +576,7 @@ static func _bolt(s, h: Dictionary, ab: Dictionary, m: Dictionary, bonus: float,
             var v := float(parts[i].value)
             if float(ab.get("focus_step", 0.0)) > 0.0:
                 v *= 1.0 + float(ab.focus_step) * i          # 专注: each part +15 % on the one before
-            var on := _school_on(ab, bool(parts[i].crit))
+            var on := _school_on(ab, bool(parts[i].crit), float(parts[i].get("extra", 0.0)))
             on["retarget"] = bool(ab.get("retarget", false))
             _fly(s, h, tm, hit(s, h, tm, str(ab.id), v, "skill", on), spd, gap * i)
         return
@@ -584,7 +589,7 @@ static func _bolt(s, h: Dictionary, ab: Dictionary, m: Dictionary, bonus: float,
             e["volley"] = true
     for i in range(n):
         var p: Dictionary = parts[0] if i == 0 else out(s, h, ab, bonus)[0]
-        var on := _school_on(ab, bool(p.crit))
+        var on := _school_on(ab, bool(p.crit), float(p.get("extra", 0.0)))
         on["primary"] = true
         _fly(s, h, m, hit(s, h, m, str(ab.id), float(p.value), "skill", on), spd, gap * i)
 
@@ -744,7 +749,7 @@ static func tick(s, hits: Array):
                 var parts := out(s, h2, ab, float(fx.bonus))
                 for m in s.mobs:
                     if m.hp > 0 and m.p.distance_to(fx.pos) <= r:
-                        hits.append(hit(s, h2, m, str(ab.id), float(parts[0].value), "skill", _school_on(ab, bool(parts[0].crit))))
+                        hits.append(hit(s, h2, m, str(ab.id), float(parts[0].value), "skill", _school_on(ab, bool(parts[0].crit), float(parts[0].get("extra", 0.0)))))
                 s.emit("blast", {"kind": str(ab.id), "root_id": -1, "source_id": str(h2.stats.id), "pos": fx.pos, "radius": r})
                 s.emit("up_fx", {"fx": "meteor", "pos": fx.pos, "radius": r})
                 var gs := float(ab.get("fire_ground_sec", 0.0))
@@ -792,6 +797,22 @@ static func stun(s, m: Dictionary, sec: float, h: Dictionary):
             m.cd = s._unit_cd(m)
         s.emit("stun", {"target": m.id, "unit": m.unit, "source": str(h.stats.id), "sec": sec})
 
+# KES-C-100 (review V-332 #2, design KES-C-95 section 4: damage bonuses add up and apply once): the
+# 持续伤害 tag of h's gear joins the cast's dmg_bonus sum for the burn or poison it leaves. The hit
+# value a dot is made from already holds 1 + B (B: the hero's dmg_bonus and this skill's tag bonus),
+# so the dot's share is scaled by (1 + B + dot) / (1 + B) rather than multiplied by 1 + dot on top.
+# B includes the cast's extra share (on.extra, review V-334).
+static func dot_factor(s, h: Dictionary, ab: Dictionary, on := {}) -> float:
+    var dt := float(h.get("gear_tags", {}).get("dot", 0.0))
+    if dt == 0.0:
+        return 1.0
+    var fl := float(s.data.combat.rules.bonus_floor)
+    # The cast's own share as out() added it (blood lust, 元素过载 and the gear tags); a hit made
+    # without out() falls back to the gear tags alone.
+    var extra := float(on.get("extra", 0.0)) if on.has("extra") else Gear.tag_bonus(h.get("gear_tags", {}), ab)
+    var b := Combat.stat(s.data, h.combat, "dmg_bonus") + extra
+    return (1.0 + maxf(fl, b + dt)) / (1.0 + maxf(fl, b))
+
 # r: the applied hit (amount in), m: the enemy it landed on.
 static func landed(s, m: Dictionary, r: Dictionary, applied: Array):
     var on: Dictionary = r.get("on", {})
@@ -813,7 +834,7 @@ static func landed(s, m: Dictionary, r: Dictionary, applied: Array):
             var py := rule(h, "pyro")
             if bool(on.get("crit", false)) and not py.is_empty():
                 ratio *= float(py.mult)
-            ratio *= 1.0 + float(h.get("gear_tags", {}).get("dot", 0.0))
+            ratio *= dot_factor(s, h, ab, on)
             var bc := {"hz": s.hz, "value": value, "ratio": ratio, "level": int(ab.get("level", 1)), "source": str(h.stats.id)}
             if int(em.get("burn_stacks", 1)) > 1:
                 bc["stacking"] = "stack"
@@ -825,9 +846,9 @@ static func landed(s, m: Dictionary, r: Dictionary, applied: Array):
                 "level": int(ab.get("level", 1)), "source": str(h.stats.id)})
         "nature":
             var pc := {"hz": s.hz, "value": value, "level": int(ab.get("level", 1)), "source": str(h.stats.id)}
-            var dt := float(h.get("gear_tags", {}).get("dot", 0.0))
-            if dt != 0.0:
-                pc["ratio"] = float(Combat._effect(Combat.buff_def(s.data, "poison"), "dot").get("ratio", 0.0)) * (1.0 + dt)
+            var dk := dot_factor(s, h, ab, on)
+            if dk != 1.0:
+                pc["ratio"] = float(Combat._effect(Combat.buff_def(s.data, "poison"), "dot").get("ratio", 0.0)) * dk
             if ab.has("poison_max"):
                 pc["max_stacks"] = int(ab.poison_max)
             Combat.apply_buff(s.data, m.combat, "poison", pc)
@@ -840,7 +861,7 @@ static func landed(s, m: Dictionary, r: Dictionary, applied: Array):
         if float(ab.get("splash_radius", 0.0)) > 0.0:
             for x in s.mobs:
                 if x != m and x.hp > 0 and x.p.distance_to(m.p) <= float(ab.splash_radius):
-                    s._pending_hero_hits.append(hit(s, h, x, "fireball_splash", value * float(ab.splash_ratio), "skill", _school_on(ab, false)))
+                    s._pending_hero_hits.append(hit(s, h, x, "fireball_splash", value * float(ab.splash_ratio), "skill", _school_on(ab, false, on.get("extra"))))
         var sc := rule(h, "star_chain")
         if not sc.is_empty():
             # 星链: the fireball jumps on to jumps more enemies within range, each jump decay less.
@@ -852,7 +873,7 @@ static func landed(s, m: Dictionary, r: Dictionary, applied: Array):
                 if nx == null:
                     break
                 seen[nx.id] = true
-                s._pending_hero_hits.append(hit(s, h, nx, "star_chain", value * pow(1.0 - float(sc.decay), k + 1), "skill", _school_on(ab, false)))
+                s._pending_hero_hits.append(hit(s, h, nx, "star_chain", value * pow(1.0 - float(sc.decay), k + 1), "skill", _school_on(ab, false, on.get("extra"))))
                 at = nx.p
                 pts.append(at)
             if pts.size() > 1:
@@ -866,7 +887,7 @@ static func landed(s, m: Dictionary, r: Dictionary, applied: Array):
             if nx2 == null:
                 break
             seen2[nx2.id] = true
-            s._pending_hero_hits.append(hit(s, h, nx2, "thorns", value, "skill", _school_on(ab, false)))
+            s._pending_hero_hits.append(hit(s, h, nx2, "thorns", value, "skill", _school_on(ab, false, on.get("extra"))))
             at2 = nx2.p
             pts2.append(at2)
         if pts2.size() > 1:

@@ -8,6 +8,7 @@ extends SceneTree
 # judgment at the thresholds, best-per-item across retries, unlocks, the map flow and the
 # view drawing boss, rivets, field warning, result stars and map without script errors.
 #   godot --headless --path game --script res://tests/k05b_battle.gd
+const GearSwitch = preload("res://src/meta/gear.gd")   # KES-C-100: the first clear badge only with the new gear off
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
 const BattleSim = preload("res://src/battle/battle_sim.gd")
@@ -398,7 +399,7 @@ func test_com05_boss_flow():
     setup_com05(s)
     f.step()
     var m: Dictionary = f.result_model()
-    check(f.overlay == "result" and m.outcome == "victory" and m.first_clear_name == "感应线圈", "flow: 1-3 victory with first clear")
+    check(f.overlay == "result" and m.outcome == "victory" and m.first_clear_name == ("" if GearSwitch.on(f.data) else "感应线圈"), "flow: 1-3 victory with first clear (KES-C-100: no badge with the new gear on)")
     check(m.gold == 67 and m.stars.clear and m.best_count == 1, "flow: one reward, clear star")
     check(f.step().is_empty() and f.result_model() == m, "flow: nothing more after the result")
     check(not f.first_clear_open("pine_03") and f.campaign.cleared("pine_03"), "flow: first clear used, stage won")

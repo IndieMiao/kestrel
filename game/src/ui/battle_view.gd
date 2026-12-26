@@ -183,6 +183,8 @@ var _voice := 0
 var _result_cued := 0          # flow.runs whose result cue has played
 const TavernView = preload("res://src/ui/tavern_view.gd")
 var _tavern_view = TavernView.new()   # K07 / K07b tavern drawer (formal and dev test pool)
+const KitView = preload("res://src/ui/kit_view.gd")
+var _kit_view = KitView.new()         # KES-C-100 gear screens (paper doll, bag, market, chest)
 var trans                      # KES-C-70 PixelTransition
 var transitions_path: String = PixelTransition.CONFIG_PATH
 var transitions_on := false    # set in _ready: on in the game, off for manual (headless) tests unless they ask
@@ -2443,6 +2445,10 @@ func _layer_overlay():
             _prepare_panel()
         "hero":
             _hero_panel()
+        "bag":
+            _kit_view.bag(self, flow.kit)        # KES-C-100 背包
+        "market":
+            _kit_view.market(self, flow.kit)     # KES-C-100 市场
         "workshop":
             _workshop_panel()
         "tree":
@@ -2603,14 +2609,23 @@ func _result_panel():
     var cells: Array = m.cells
     var per := int(C.per_row)
     var cy := float(C.y) - lift
-    for row in range(ceili(cells.size() / float(per))):
-        var n := mini(per, cells.size() - row * per)
-        var x0 := x + (r.size.x - n * float(C.w) - (n - 1) * float(C.gap)) * 0.5
-        for j in range(n):
-            var cell: Dictionary = cells[row * per + j]
-            _reward_cell(Rect2(x0 + j * (float(C.w) + float(C.gap)), cy, float(C.w), float(C.h)), cell)
-        cy += float(C.h) + float(C.gap)
-    cy = maxf(cy + 4.0, float(C.y) - lift + float(C.h) + 12.0)
+    var kit_chest := {}
+    if flow.kit_on():
+        # KES-C-100 (design 11.5): coins, XP and tickets as small chips, then the chest (closed until
+        # tapped; its items are already in the bag).
+        _kit_view.reward_chips(self, cells, cy)
+        kit_chest = flow.kit.chest_model(lift)
+        _kit_view.chest_area(self, kit_chest)
+        cy = (kit_chest.rect.end.y if not kit_chest.is_empty() else cy + 48.0) + 8.0
+    else:
+        for row in range(ceili(cells.size() / float(per))):
+            var n := mini(per, cells.size() - row * per)
+            var x0 := x + (r.size.x - n * float(C.w) - (n - 1) * float(C.gap)) * 0.5
+            for j in range(n):
+                var cell: Dictionary = cells[row * per + j]
+                _reward_cell(Rect2(x0 + j * (float(C.w) + float(C.gap)), cy, float(C.w), float(C.h)), cell)
+            cy += float(C.h) + float(C.gap)
+        cy = maxf(cy + 4.0, float(C.y) - lift + float(C.h) + 12.0)
     if not m.unlocks.items.is_empty():
         cy += _unlock_strip(Rect2(ix + 8, cy + 2, iw - 16, 60), m.unlocks) + 8.0
     if m.slot_line != "":
@@ -2631,6 +2646,8 @@ func _result_panel():
         button(b.retry, flow.text("retry"), 30, "normal", "", Color.WHITE, "icon_retry")
         if b.has("next"):
             button(b.next, flow.text("next_stage"), 30, "normal", "", Color.WHITE, "icon_stage")
+        if flow.kit_on():
+            _kit_view.popup(self, flow.kit)
         return
     if b.main_kind == "next":
         button(b.main, flow.text("next_stage"), 36, "primary", "", Color.WHITE, "icon_stage")
@@ -2638,6 +2655,8 @@ func _result_panel():
     else:
         button(b.main, flow.text("retry"), 36, "primary", "", Color.WHITE, "icon_retry")
     button(b.home, flow.text("to_home"), 30, "normal", "", Color.WHITE, "icon_fort")
+    if flow.kit_on():
+        _kit_view.popup(self, flow.kit)     # KES-C-100: a chest item's detail
 
 # KES-C-80 新功能 strip on the result: the first feature's icon, the yellow 新功能 tag and the
 # names of what this first clear opened; with 酒馆 a second line with the tickets saved up.
@@ -3143,7 +3162,9 @@ func _hero_panel():
     var m: Dictionary = flow.hero_model()
     var L: Dictionary = flow.ui.layout
     screen_bg()
-    page_header(flow.text("tab_hero"), "icon_hero", [["icon_gold", num(m.coins)], ["icon_scrap", num(m.scrap)]])
+    var kit_on: bool = not m.get("kit", {}).is_empty()
+    # KES-C-100: no scrap with the new gear.
+    page_header(flow.text("tab_hero"), "icon_hero", [["icon_gold", num(m.coins)]] if kit_on else [["icon_gold", num(m.coins)], ["icon_scrap", num(m.scrap)]])
     var star_n := int(flow.data.progression.get("star_damage", []).size())
     for i in range(mini(m.tabs.size(), L.hero_tabs.size())):
         _hero_card(BattleFlow.rect(L.hero_tabs[i]), m.tabs[i], m.stars_on, star_n)
@@ -3155,10 +3176,16 @@ func _hero_panel():
         "skills":
             _hero_skills(m.skills)
         "gear":
-            if not m.get("kit", {}).is_empty():
-                _kit_gear(m.kit, m)     # KES-C-99: the new gear (switch on)
+            if kit_on:
+                _kit_view.doll(self, m.kit, m)     # KES-C-100: the paper doll (switch on)
             else:
                 _hero_gear(m)
+    if kit_on:
+        # KES-C-100: 市场 in 工坊's place; on 装备 the green button is 背包 n/40.
+        if not _kit_view.bottom(self, m, str(m.seg) == "gear"):
+            _talent_button(m)
+        _kit_view.popup(self, flow.kit)
+        return
     var wr: Rect2 = flow.layout("hero_ws")
     if m.ws_open:
         button(wr, flow.text("workshop"), 30, "secondary", "", Color.WHITE, "icon_anvil")
@@ -3166,6 +3193,9 @@ func _hero_panel():
         # KES-C-80: 工坊 opens with 1-5; grey until then, the lock tag says where.
         button(wr, flow.text("workshop"), 30, "off", "", Color.WHITE, "icon_anvil")
         lock_tag(Vector2(wr.end.x - 2, wr.position.y - 14), str(m.ws_code))
+    _talent_button(m)
+
+func _talent_button(m: Dictionary):
     var tr: Rect2 = flow.layout("hero_talent")
     var tin := _btn_bg(tr, "primary" if m.talent_open else "off")
     parts_row(tin, [m.talent_text, {"icon": "icon_talent_point"}, str(m.talent_free)] if m.talent_open else [m.talent_text],
@@ -3470,39 +3500,6 @@ func _bag_cell(r: Rect2, c: Dictionary):
 func kit_color(q: int) -> Color:
     var qc: Array = flow.ui.get("kit_quality_colors", [])
     return Color(str(qc[q])) if q >= 0 and q < qc.size() else Color.WHITE
-
-# KES-C-99 the hero page's 装备 segment with the new gear switched on (interim until KES-C-100):
-# the eight slots (icon and the worn item's level in its quality colour, the picked slot
-# outlined), the bag cells (level and type in the item's quality colour), the detail area with its
-# one action (穿上 / 卸下), the last result and 一键换装.
-func _kit_gear(k: Dictionary, m: Dictionary):
-    var L: Dictionary = flow.ui.layout
-    for s in k.slots:
-        var r: Rect2 = BattleFlow.rect(L.kit_slots[s.slot])
-        var on: bool = s.gear != ""
-        var foc: bool = k.slot_sel == s.slot
-        box(r, Color("1c3652"), ui_color("edge", "select") if foc else (kit_color(s.q) if on else C_BTN_EDGE), 5.0 if foc else (4.0 if on else 3.0))
-        icon(str(flow.ui.kit_slot_icons.get(s.slot, "icon_chest")), r.position + Vector2(30, r.size.y * 0.5), Color.WHITE if on else Color(0.3, 0.32, 0.4), 1)
-        var nm: String = "Lv%d" % int(s.level) if on else str(s.label)
-        dstr(r.position + Vector2(52, r.size.y * 0.5 + 9), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fit(nm, 24, r.size.x - 60),
-            kit_color(s.q) if on else Color("8aa2b8"))
-    label(BattleFlow.rect(L.kit_bag_title).position + Vector2(0, 30), k.bag_line, 24, Color("7bead3"))
-    for i in range(mini(k.cards.size(), L.kit_bag.size())):
-        var c: Dictionary = k.cards[i]
-        var r: Rect2 = BattleFlow.rect(L.kit_bag[i])
-        box(r, Color("1c3652"), ui_color("edge", "select") if c.focus else kit_color(c.q), 6.0 if c.focus else 4.0)
-        icon(str(c.icon), r.position + Vector2(r.size.x * 0.5, 38), Color.WHITE, 2)
-        center_label(Rect2(box_inner(r).position.x, r.position.y + 58, box_inner(r).size.x, 30), c.base, 24, kit_color(c.q))
-    var dr: Rect2 = BattleFlow.rect(L.hero_detail)
-    _dashed(dr, C_BTN_EDGE)
-    if k.detail != "":
-        var ar: Rect2 = flow.layout("hero_act")
-        dmstr(dr.position + Vector2(16, 30), k.detail, HORIZONTAL_ALIGNMENT_LEFT, ar.position.x - dr.position.x - 28, 24, 5, kit_color(int(k.detail_q)))
-        if k.act.kind != "":
-            button(ar, k.act.text, 24, "normal")
-    if m.notice != "":
-        center_label(BattleFlow.rect(L.hero_notice), m.notice, 24, Color("9ff5a8") if m.notice_ok else Color("ff9c8a"))
-    button(flow.layout("hero_auto"), flow.text("hero_auto"), 30, "normal")
 
 func quality_color(q: int) -> Color:
     var qc: Array = flow.ui.get("quality_colors", [])

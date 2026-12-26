@@ -19,6 +19,8 @@ EXPECTED = {
     'icon_scrap', 'icon_talent_point', 'icon_shard', 'icon_attack', 'icon_cooldown', 'icon_speed',
     'icon_radius', 'icon_wave', 'icon_stage', 'icon_retry', 'icon_armor', 'icon_badge', 'icon_hero',
     'icon_team', 'icon_codex', 'icon_settings', 'icon_back', 'icon_crown', 'icon_fort', 'icon_check',
+    # KES-C-100 new gear: slot icons, market and bag
+    'icon_helm', 'icon_pauldron', 'icon_boot', 'icon_necklace', 'icon_ring', 'icon_market', 'icon_bag',
 }
 
 
@@ -27,9 +29,9 @@ class BuildTest(unittest.TestCase):
     def setUpClass(cls):
         cls.icons = ui_icons.build()
 
-    def test_twenty_named_icons(self):
+    def test_named_icons(self):
         self.assertEqual(set(self.icons), EXPECTED)
-        self.assertEqual(len(self.icons), 20)
+        self.assertEqual(len(self.icons), 27)
 
     def test_size_24(self):
         for name, (w, h, rgba) in self.icons.items():
@@ -88,7 +90,7 @@ class DiskTest(unittest.TestCase):
     def test_check_passes(self):
         report = ui_icons.check()
         self.assertTrue(report['ok'], report)
-        self.assertEqual(report['icons'], 20)
+        self.assertEqual(report['icons'], 27)
         self.assertEqual(report['provider_requests'], 0)
         self.assertEqual(report['mismatched'], [])
 
@@ -111,8 +113,9 @@ class DiskTest(unittest.TestCase):
             out = Path(d) / 'sheet.png'
             names = ui_icons.sheet(out)
             w, h, _ = pngio.read_rgba(str(out))
-            self.assertEqual(len(names), 20)
-            self.assertEqual((w, h), (5 * 96 + 6 * 8, 4 * 96 + 5 * 8))
+            self.assertEqual(len(names), 27)
+            rows = (27 + 4) // 5
+            self.assertEqual((w, h), (5 * 96 + 6 * 8, rows * 96 + (rows + 1) * 8))
 
 
 if __name__ == '__main__':

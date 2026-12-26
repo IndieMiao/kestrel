@@ -9,16 +9,41 @@ extends RefCounted
 # is not the opening itself (menus, growth, saves on a new profile) set it, so every feature is
 # open and no intro is queued; tests/c80_unlocks.gd checks the real table.
 static var all_open := false
+const Gear = preload("res://src/meta/gear.gd")
 
 static func cfg(data: Dictionary) -> Dictionary:
     return data.get("unlocks", {})
+
+# KES-C-100: with the new gear on (Gear.on) the table's "kit" block applies: the features in
+# kit.drop are gone (工坊), kit.features join right after the feature they name in "after" (市场
+# after 关卡星章, both on 1-2) and kit.intros replace the intros of the same feature (英雄: put on the
+# chest's item instead of the badge). Off, the table is used as written.
+static func features(data: Dictionary) -> Array:
+    var all: Array = cfg(data).get("features", [])
+    var kit: Dictionary = cfg(data).get("kit", {})
+    if kit.is_empty() or not Gear.on(data):
+        return all
+    var drop: Array = kit.get("drop", [])
+    var out: Array = all.filter(func(f): return not drop.has(str(f.id)))
+    for f in kit.get("features", []):
+        var at := -1
+        for i in range(out.size()):
+            if str(out[i].id) == str(f.get("after", "")):
+                at = i
+        var row: Dictionary = f.duplicate()
+        row.erase("after")
+        if at < 0:
+            out.append(row)
+        else:
+            out.insert(at + 1, row)
+    return out
 
 static func won(b: Dictionary, stage_id: String) -> bool:
     var e = b.get("stages", {}).get(stage_id)
     return e is Dictionary and (bool(e.get("first", false)) or (e.get("stars") is Dictionary and bool(e.stars.get("clear", false))))
 
 static func feature(data: Dictionary, id: String) -> Dictionary:
-    for f in cfg(data).get("features", []):
+    for f in features(data):
         if str(f.id) == id:
             return f
     return {}
@@ -36,8 +61,8 @@ static func is_open(b: Dictionary, id: String, data: Dictionary) -> bool:
 # Open features in table order.
 static func open_ids(b: Dictionary, data: Dictionary) -> Array:
     if all_open:
-        return cfg(data).get("features", []).map(func(f): return str(f.id))
-    return cfg(data).get("features", []).filter(func(f): return won(b, str(f.stage))).map(func(f): return str(f.id))
+        return features(data).map(func(f): return str(f.id))
+    return features(data).filter(func(f): return won(b, str(f.stage))).map(func(f): return str(f.id))
 
 # Features open in after and not in before, in table order (what one settlement opened).
 static func opened(before: Dictionary, after: Dictionary, data: Dictionary) -> Array:
@@ -49,6 +74,12 @@ static func tab_feature(data: Dictionary, tab: String) -> String:
     return str(cfg(data).get("tabs", {}).get(tab, ""))
 
 static func intro(data: Dictionary, id: String) -> Dictionary:
+    if Gear.on(data):
+        var kit: Dictionary = cfg(data).get("kit", {})
+        if kit.get("intros", {}).has(id):
+            return kit.intros[id]
+        if kit.get("drop", []).has(id):
+            return {}         # 工坊's intro goes with it
     return cfg(data).get("intros", {}).get(id, {})
 
 # Of the given features, those with a first-time intro (steps or a tab dot), in order.

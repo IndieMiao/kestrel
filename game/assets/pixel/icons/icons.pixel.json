@@ -42,6 +42,24 @@
    "frames": 1,
    "sha256": "e57410b76a32242295e3aaa15f036cd728f912c4f077bc91ddec052e7848d99a"
   },
+  "icon_bag": {
+   "file": "icon_bag.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "db4d6646c92613086d4f8271924654d9c0aa05e769c320f402746f21a0fb4332"
+  },
+  "icon_boot": {
+   "file": "icon_boot.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "ad5407275118a6c41ad7359fffe0b6ec4921c8be69aae7420a50fdae4bba9d1c"
+  },
   "icon_check": {
    "file": "icon_check.png",
    "size": [
@@ -87,6 +105,15 @@
    "frames": 1,
    "sha256": "a87fc6a37632fe38d650e310ae25bb34502f6767c0f535d447b7c00ae5a3e473"
   },
+  "icon_helm": {
+   "file": "icon_helm.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "eaf96323234adf5cb2c3dc758d62044e9fad142a68c6d4b4223bcf7e3090c1c5"
+  },
   "icon_hero": {
    "file": "icon_hero.png",
    "size": [
@@ -95,6 +122,33 @@
    ],
    "frames": 1,
    "sha256": "98294ea37dbcafcee46cf1958bddeaedb3553188272b634b7ba022792f811e31"
+  },
+  "icon_market": {
+   "file": "icon_market.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "5d3b9ab8e68e9196adac6ddad4367837b42e10e30fbff40cdaeb4a9179cb8b34"
+  },
+  "icon_necklace": {
+   "file": "icon_necklace.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "96aba1b97a6464dd7817193020bfbbf74733320c50d44f962a0361c31aad92d9"
+  },
+  "icon_pauldron": {
+   "file": "icon_pauldron.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "32e127fe1c2b9109bc0773440e5be3340eba4b90c2ae57630302cd7f73ff90ac"
   },
   "icon_radius": {
    "file": "icon_radius.png",
@@ -113,6 +167,15 @@
    ],
    "frames": 1,
    "sha256": "a3903a210c9cb29229684b05e3237824430c3f9de2b56e978765dac1dcc2cbec"
+  },
+  "icon_ring": {
+   "file": "icon_ring.png",
+   "size": [
+    24,
+    24
+   ],
+   "frames": 1,
+   "sha256": "d5b4fe0b349983aee734f0e8c7c574743b9818eef24082a0a5501dcdc57d40e6"
   },
   "icon_scrap": {
    "file": "icon_scrap.png",
