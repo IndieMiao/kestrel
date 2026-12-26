@@ -330,15 +330,15 @@ func odds(v, m: Dictionary):
     v.box(br, Color("13283f"), Color("6f9ac0"), 6.0)
     var inner: Rect2 = v.box_inner(br)
     v.center_label(Rect2(inner.position.x, br.position.y + 24, inner.size.x, 56), str(m.title), 36, C_WARN)
-    var y := br.position.y + 100
+    var y := br.position.y + 96
     for r in m.rows:
         var rr := Rect2(inner.position.x + 24, y, inner.size.x - 48, 56)
         v.box(rr, C_FILL, v.kit_color(int(r.q)), 4.0)
         var ri: Rect2 = v.box_inner(rr)
         v.dstr(Vector2(ri.position.x + 12, ri.get_center().y + 9), str(r.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, v.kit_color(int(r.q)))
         v.dstr(Vector2(ri.position.x, ri.get_center().y + 9), str(r.value), HORIZONTAL_ALIGNMENT_RIGHT, ri.size.x - 12, 24, Color.WHITE)
-        y += 68
-    v.button(Rect2(br.get_center().x - 110, br.end.y - 120, 220, 96), v.flow.text("kit_close"), 30, "normal")
+        y += 66
+    v.button(m.close, v.flow.text("kit_close"), 30, "normal")
 
 func filter(v, kit):
     var fl = v.flow
@@ -476,18 +476,22 @@ func chest_area(v, m: Dictionary):
     var glow: Color = v.kit_color(int(m.best_q)) if int(m.best_q) >= 0 else Color(0, 0, 0, 0)
     var r: Rect2 = m.rect
     if not m.open:
-        chest(v, Vector2(r.get_center().x, r.position.y + 58), 140.0 if m.boss else 112.0, m.boss, false, glow)
-        v.center_label(Rect2(r.position.x, r.position.y + 112, r.size.x, 32), str(m.title), 24, Color("ffd166") if m.boss else Color.WHITE)
+        chest(v, Vector2(r.get_center().x, r.position.y + 52), 140.0 if m.boss else 112.0, m.boss, false, glow)
+        # The chest's name and the 点开宝箱 tag on one line under it.
+        var k: int = v.fs(24)
+        var nw: float = v.font.get_string_size(str(m.title), HORIZONTAL_ALIGNMENT_LEFT, -1, k).x
         var tw: float = v.font.get_string_size(str(m.tap), HORIZONTAL_ALIGNMENT_LEFT, -1, v.fs(18)).x + 28
-        var tr := Rect2(r.get_center().x - tw * 0.5, r.position.y + 146, tw, 32)
+        var x0: float = r.get_center().x - (nw + 12.0 + tw) * 0.5
+        v.dstr(Vector2(x0, r.position.y + 124 + k * 0.36), str(m.title), HORIZONTAL_ALIGNMENT_LEFT, -1, k, Color("ffd166") if m.boss else Color.WHITE)
+        var tr := Rect2(x0 + nw + 12.0, r.position.y + 108, tw, 32)
         v.draw_rect(tr, Color("10233a"))
         v.draw_rect(tr.grow(-1.5), Color("ffd166"), false, 3)
         v.center_label(tr, str(m.tap), 18, Color("ffd166"))
         return
-    var top := Vector2(r.get_center().x, r.position.y + 26)
+    var top := Vector2(r.get_center().x, r.position.y + 16)
     if glow.a > 0.0:
-        v.draw_rect(Rect2(top.x - 50, r.position.y, 100, float(fl.ui.layout.kit_chest.card_y) + 8), Color(glow, 0.18))
-    chest(v, top, 70.0, m.boss, true, glow)
+        v.draw_rect(Rect2(top.x - 40, r.position.y, 80, float(fl.ui.layout.kit_chest.card_y)), Color(glow, 0.18))
+    chest(v, top, 42.0, m.boss, true, glow)
     var area: Rect2 = m.area
     v.dstr(Vector2(area.position.x, area.position.y + 30), str(m.bag_line), HORIZONTAL_ALIGNMENT_RIGHT, area.size.x, 18, C_DIM)
     for c in m.cards:
@@ -499,8 +503,8 @@ func chest_area(v, m: Dictionary):
         v.icon(str(c.icon), ib.get_center(), Color.WHITE, 2)
         var tx := ib.end.x + 8
         var tw := cr.end.x - tx - 8
-        v.dstr(Vector2(tx, cr.position.y + 50), str(c.name), HORIZONTAL_ALIGNMENT_LEFT, -1, v.fit(str(c.name), 24, tw), qc)
-        v.dstr(Vector2(tx, cr.position.y + 88), str(c.sub), HORIZONTAL_ALIGNMENT_LEFT, -1, v.fit(str(c.sub), 18, tw), C_DIM)
+        v.dstr(Vector2(tx, cr.position.y + 48), str(c.name), HORIZONTAL_ALIGNMENT_LEFT, -1, v.fit(str(c.name), 24, tw), qc)
+        v.dstr(Vector2(tx, cr.position.y + 86), str(c.sub), HORIZONTAL_ALIGNMENT_LEFT, -1, v.fit(str(c.sub), 18, tw), C_DIM)
         if str(c.tag) != "":
             v._tag(cr.position + Vector2(8, -16), str(c.tag), "new" if str(c.tag) == fl.text("levelup_new") else "plain")
 

@@ -30,6 +30,7 @@ const Content = preload("res://src/battle/battle_content.gd")
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Combat = preload("res://src/battle/combat.gd")
+const HeroSkills = preload("res://src/battle/hero_skills.gd")
 const Gear = preload("res://src/meta/gear.gd")
 const Heroes = preload("res://src/meta/heroes.gd")
 const Profile = preload("res://src/meta/profile.gd")
@@ -230,6 +231,7 @@ func test_dot_once():
     c.gear.enabled = true
     var nick := {"nick": lo(c, "nick", 3, {"fireball": 1}, ["fireball"])}
     var res := {}
+    var factor: Array = [0.0, 1.0]
     var f = flow()
     for k in ["dmg", "dmg_dot"]:
         var aff: Array = [["dmg", 0.2]] if k == "dmg" else [["dmg", 0.2], ["dot", 0.1]]
@@ -248,11 +250,18 @@ func test_dot_once():
         for i in range(40):
             s.step()
             s.drain_events()
+        if k == "dmg_dot":
+            # Review V-334: the cast's own extra share (blood lust, 元素过载) is in the sum too.
+            var hh: Dictionary = s.heroes[0]
+            var base := Combat.stat(c, hh.combat, "dmg_bonus")
+            factor = [HeroSkills.dot_factor(s, hh, {"school": "fire"}, {"extra": 0.25}), (1.0 + base + 0.25 + 0.1) / (1.0 + base + 0.25)]
         var b := Combat.buff(m.combat, "burn")
         res[k] = float(b.get("per_tick", 0.0)) * int(b.get("stacks", 0)) / maxf(1.0, float(b.get("value", 1.0))) * 3.0
     var want := 0.3 * (1.0 + 0.2 + 0.1) / 1.2
+    res["factor"] = factor
     check(absf(float(res.dmg) - 0.3) < 0.01 and absf(float(res.dmg_dot) - want) < 0.004 and absf(float(res.dmg_dot) - 0.33) > 0.003,
         "持续伤害 adds into the damage bonus once: %s (want %.3f, not 0.330)" % [res, want])
+    check(absf(float(factor[0]) - float(factor[1])) < 0.0001, "the cast's extra share joins the sum: %s" % [factor])
     f.quit()
 
 # ---- the paper doll ----
@@ -484,7 +493,9 @@ func test_market():
     var card: Dictionary = f.kit.market_model().cards[0]
     var bag0: int = Gear.g(f.profile).bag.size()
     coins = f.coins()
-    check(tap(f, card.rect) == "ask" and f.kit.confirm_model().title == "花 %d 金币买下？" % int(card.price), "a card asks: %s" % f.kit.confirm_model().title)
+    check(tap(f, card.rect) == "ask" and f.kit.confirm_model().title == "花 %d 金币买下？" % int(card.price) and f.kit.confirm_model().line == card.line,
+        "a card asks, naming it as the card does: %s / %s" % [f.kit.confirm_model().title, f.kit.confirm_model().line])
+    check(f.kit.market_model().cards.all(func(c): return c.line.split(" · ")[0] != c.line.split(" · ")[1] if c.line.split(" · ").size() > 1 else true), "no 项链 · 项链")
     check(tap(f, f.rect(f.ui.layout.kit_confirm.no)) == "cancel" and f.coins() == coins, "取消: nothing spent")
     tap(f, card.rect)
     check(tap(f, f.rect(f.ui.layout.kit_confirm.yes)) == "buy" and f.coins() == coins - int(card.price) and Gear.g(f.profile).bag.size() == bag0 + 1, "买下: coins and the item at once")
@@ -596,6 +607,18 @@ func screen(view, what: String, popup := false):
     check(int(kinds.get("primary", 0)) <= 1 and int(kinds.get("secondary", 0)) <= 2, "%s: one primary, at most two secondary buttons (%s)" % [what, kinds])
     for ic in UiProbe.icons(view, from):
         check(concept_icons.has(ic), "%s: icon %s is in the one-icon-one-concept table" % [what, ic])
+    # Review V-334: no button drawn over a text that is not its own (a button covering a row).
+    var boxes: Array = view.ui_boxes.slice(from)
+    for i in range(boxes.size()):
+        var b: Dictionary = boxes[i]
+        if b.kind != "frame" or not b.has("button"):
+            continue
+        for j in range(boxes.size()):
+            var tx: Dictionary = boxes[j]
+            # (a corner tag sitting on a button's edge, 免费 or the stage lock, is the tag's own frame)
+            var on_tag: bool = boxes.any(func(x): return x.kind == "frame" and x.name == "tag" and x.rect.grow(0.5).encloses(tx.get("rect", Rect2())))
+            if tx.kind == "text" and not on_tag and tx.rect.grow(-0.5).intersects(b.rect) and not b.rect.grow(0.5).encloses(tx.rect):
+                check(false, "%s: a button %s over the text '%s' %s" % [what, b.rect, tx.s, tx.rect])
 
 func test_screens():
     var view = new_view()

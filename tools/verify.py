@@ -984,7 +984,11 @@ class Validation(unittest.TestCase):
             self.assertTrue(inside(box) and all(within(r,box) for r in taps),'popup targets inside their box')
         self.assertEqual(len(L['kit_filter_cells']),1+len(gc['slots']),'全部 and the eight slots')
         self.assertEqual(len(L['kit_quick']['rows']),len(gc['bag']['quick_sell']))
-        self.assertTrue(inside(L['kit_odds_box']))
+        # 概率: one row per published quality (top 96, 66 apart, 56 high), 关闭 under the last one (review V-334).
+        ob,oc=L['kit_odds_box'],L['kit_odds_close']
+        nrows=sum(1 for x in gc['market']['odds'] if x>0)
+        self.assertTrue(inside(ob) and within(oc,ob) and oc[2]>=96 and oc[3]>=96)
+        self.assertLessEqual(ob[1]+96+(nrows-1)*66+56,oc[1],'关闭 under the last odds row')
         # 背包 and 市场 (L2 of the hero page): 40 cells, the header's 返回.
         self.assertEqual(len(L['kit_grid']),gc['bag']['size'])
         self.assertEqual(len(L['kit_mgrid']),gc['bag']['size'])

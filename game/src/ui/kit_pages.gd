@@ -670,7 +670,7 @@ func confirm_model() -> Dictionary:
             out.merge({"title": t("kit_ask_yellow") % count_q(msel, Gear.YELLOW), "line": t("kit_ask_gain") % price_of(msel), "yes": t("kit_sell")}, true)
         "buy":
             var e := shelf_entry(buy_i)
-            out.merge({"title": t("kit_ask_buy") % int(e.get("price", 0)), "line": "%s · %s" % [slot_name(str(e.get("slot", ""))), str(e.get("name", ""))],
+            out.merge({"title": t("kit_ask_buy") % int(e.get("price", 0)), "line": shelf_line(e),
                 "yes": t("kit_buy"), "yes_kind": "primary"}, true)
     return out
 
@@ -841,14 +841,19 @@ func shelf_entry(i: int) -> Dictionary:
     var v := Gear.shelf_view(f.profile, f.data)
     return v[i] if i >= 0 and i < v.size() else {}
 
+# A shelf item as the card and the buy confirm name it: the type for a weapon ("法杖"), else the slot
+# ("项链"), then the lean ("法术").
+func shelf_line(e: Dictionary) -> String:
+    var what := str(e.get("name", "")) if str(e.get("slot", "")) == "main" else slot_name(str(e.get("slot", "")))
+    return "%s · %s" % [what, str(gcfg().get("lean_names", {}).get(str(e.get("lean", "")), ""))]
+
 func market_model() -> Dictionary:
     var S: Array = L("kit_shelf")
     var cards: Array = []
     var v := Gear.shelf_view(f.profile, f.data)
     for i in range(mini(v.size(), S.size())):
         var e: Dictionary = v[i]
-        cards.append({"i": i, "slot": str(e.slot), "icon": slot_icon(str(e.slot)), "line": "%s · %s" % [str(e.name) if str(e.slot) == "main" else slot_name(str(e.slot)),
-            str(gcfg().get("lean_names", {}).get(str(e.lean), ""))], "price": int(e.price), "sold": bool(e.sold), "rect": R(S[i]),
+        cards.append({"i": i, "slot": str(e.slot), "icon": slot_icon(str(e.slot)), "line": shelf_line(e), "price": int(e.price), "sold": bool(e.sold), "rect": R(S[i]),
             "afford": f.coins() >= int(e.price)})
     var mk: Dictionary = Gear.g(f.profile).get("market", {})
     var free := bool(mk.get("free", false))
@@ -950,7 +955,7 @@ func odds_model() -> Dictionary:
             var pct := float(odds[q]) * 100.0
             rows.append({"q": q, "name": Gear.quality_name(f.data, q) + " · " + str(gcfg().qualities[q].get("title", "")),
                 "value": ("%.0f%%" if absf(pct - roundf(pct)) < 0.05 else "%.1f%%") % pct})
-    return {"title": t("kit_odds_title"), "rows": rows, "box": R(L("kit_odds_box")), "line": t("kit_odds_line")}
+    return {"title": t("kit_odds_title"), "rows": rows, "box": R(L("kit_odds_box")), "close": R(L("kit_odds_close")), "line": t("kit_odds_line")}
 
 # ---- the result's chest ----
 
