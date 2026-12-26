@@ -90,25 +90,14 @@ jobs:
       - name: test
         run: |
           set -euo pipefail
-          python3 tools/verify.py
-          python3 tools/test_assets.py
-          python3 tools/test_pixelart.py
-          python3 tools/test_export_android.py
-          python3 tools/test_export_release.py
-          python3 tools/test_record_tour.py
-          python3 tools/test_elevenlabs.py
-          python3 tools/test_sfx_mix.py
-          python3 tools/test_status_union.py
-          python3 tools/test_ui_icons.py
-          python3 tools/ui_icons.py check
-          python3 tools/test_engine_tests.py
-          python3 tools/elevenlabs.py install --check
-          # KES-C-81: every engine test in game/tests, the same list as tools/check.py (tools/engine_tests.py).
-          python3 tools/engine_tests.py run
+          # KES-C-109: the Python tests and every engine test (tools/engine_tests.py, KES-C-81), once.
+          # The lint step runs the rest of tools/check.py; locally `python3 tools/check.py` runs both parts.
+          python3 tools/check.py --part test 2>&1 | tee "$RUNNER_TEMP/check-test.log"
+          grep -qx 'KESTREL TEST PART PASS' "$RUNNER_TEMP/check-test.log"
       - name: lint
         run: |
           set -euo pipefail
-          python3 tools/check.py 2>&1 | tee "$RUNNER_TEMP/check.log"
+          python3 tools/check.py --part lint 2>&1 | tee "$RUNNER_TEMP/check.log"
           grep -qx 'KESTREL BASELINE PASS' "$RUNNER_TEMP/check.log"
       - name: deps
         run: |

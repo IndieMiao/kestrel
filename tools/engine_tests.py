@@ -1,7 +1,8 @@
 """KES-C-81: the engine (Godot) test list, found in game/tests instead of written out by hand.
 
-tools/check.py and the remote check (.github/workflows/cardigan-check.yml, test step) both run
-run_all() below, so they run the same tests. Adding a test is adding its file; nothing else.
+tools/check.py runs run_all() below (KES-C-109: in its test part, which is the remote check's test
+step, .github/workflows/cardigan-check.yml; the lint step does not run them again). Adding a test is
+adding its file; nothing else.
 
 Every top-level game/tests/*.gd is put in exactly one class, in this order:
   1. tool by name: the stem ends in _shots, _writer or _sheet (screenshot evidence tools,
