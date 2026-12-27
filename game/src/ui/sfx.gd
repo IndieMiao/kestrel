@@ -26,6 +26,7 @@ extends RefCounted
 # the run has a boss.
 const WAVES := ["sine", "square", "triangle", "saw", "noise"]
 const LOG_MAX := 256
+const WavLoop = preload("res://src/ui/wav_loop.gd")
 
 var cfg: Dictionary
 var hz := 60
@@ -128,13 +129,13 @@ func _clip(id: String):
         if w == null or w.get_length() <= 0.0:
             problems.append("%s: %s is not a usable WAV" % [id, path])
             return null
-        return w
+        return WavLoop.clamp_end(w)    # KES-C-117: a smpl loop chunk ending at the frame count
     if path.get_extension() == "res":
         var w = ResourceLoader.load(path, "AudioStreamWAV")
         if not (w is AudioStreamWAV) or w.get_length() <= 0.0 or (bool(c.get("loop", false)) and w.loop_mode == AudioStreamWAV.LOOP_DISABLED):
             problems.append("%s: %s is not a usable AudioStreamWAV" % [id, path])
             return null
-        return w
+        return WavLoop.clamp_end(w)    # KES-C-117: a loop saved ending at the frame count
     var bytes := FileAccess.get_file_as_bytes(path)
     # Check the MPEG frame sync / ID3 tag first: the decoder logs an engine error on junk.
     var looks_mp3 := bytes.size() > 4 and ((bytes[0] == 0xFF and (bytes[1] & 0xE0) == 0xE0)

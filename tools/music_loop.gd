@@ -19,7 +19,7 @@ func _init():
         return
     s.loop_mode = AudioStreamWAV.LOOP_FORWARD
     s.loop_begin = 0
-    s.loop_end = frames
+    s.loop_end = frames - 1    # KES-C-117: the mixer reads the frame after its position; frames would read one past the data
     var err := ResourceSaver.save(s, args[1])
     if err != OK:
         printerr("cannot save ", args[1], ": ", err)
