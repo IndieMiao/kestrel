@@ -259,6 +259,11 @@ func test_off():
 
 func new_view():
     var view = load("res://scenes/battle.tscn").instantiate()
+    # KES-C-116: the chapter's stages are dungeons now; the view part needs archers, runners and
+    # guards hitting the squad within its window, which the field gives at once (a dungeon run
+    # meets them only when its map puts them on the way), so it plays 0.5.0's field
+    # (Content.field_stages, the fallback battle.json keeps).
+    view.field_stages = true
     view.manual = true
     view.home_at_start = false
     view.save_dir = ""
