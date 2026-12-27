@@ -5,7 +5,7 @@ extends RefCounted
 # (tests/lib/dungeon_pilot.gd: the nearest pack, the arena last, the 1-3 boss finger in the arena,
 # reaction 9 ticks), the first level-up card. Beside them the same stage on 0.5.0's field (the
 # stage without its dungeon block) played by the 走位 finger (tests/lib/c39_play.gd, reaction 9
-# ticks, no time cap) for the coins it paid. Scripted hands stand for no real player.
+# ticks, no time cap; the first two seeds) for the coins it paid. Scripted hands stand for no real player.
 const DungeonSim = preload("res://src/battle/dungeon_sim.gd")
 const DungeonGen = preload("res://src/battle/dungeon_gen.gd")
 const Content = preload("res://src/battle/battle_content.gd")
@@ -74,6 +74,9 @@ static func runs(data: Dictionary, stages: Array, seeds: Array) -> Array:
         var f: Array = []
         for sd in seeds:
             d.append(dungeon(data, id, sd))
+        # The 0.5.0 field on the first two seeds only (its pay barely moves: a fixed kill goal, the
+        # boss stages a few kills either way), to keep the remote check's load down.
+        for sd in seeds.slice(0, 2):
             f.append(field(id, sd))
         var dw := wins(d)
         var fw := wins(f)
@@ -84,9 +87,9 @@ static func runs(data: Dictionary, stages: Array, seeds: Array) -> Array:
             mean(dw, "gold"), d.reduce(func(a, r): return a + int(r.downs), 0), int(st.dungeon.star_time)])
         print("C116_RUN %s field_0.5.0 wins=%d/%d kills=%.1f time=%.1fs coins=%.1f" % [id, fw.size(), f.size(), mean(fw, "kills"), mean(fw, "time"), mean(fw, "gold")])
         for k in range(d.size()):
-            print("C116_ROW %s seed=%d %s t=%.0f mobs=%d kills=%d coins=%d downs=%d hp=%d/%d boss_moves=%s | field %s t=%.0f coins=%d" % [id, seeds[k],
+            print("C116_ROW %s seed=%d %s t=%.0f mobs=%d kills=%d coins=%d downs=%d hp=%d/%d boss_moves=%s%s" % [id, seeds[k],
                 d[k].outcome, d[k].time, d[k].mobs, d[k].kills, d[k].gold, d[k].downs, d[k].hp, d[k].max_hp, var_to_str(d[k].boss_moves).replace("\n", ""),
-                f[k].outcome, f[k].time, f[k].gold])
+                " | field %s t=%.0f coins=%d" % [f[k].outcome, f[k].time, f[k].gold] if k < f.size() else ""])
         out.append([dw.size() * 3 >= d.size() * 2, "%s: the scripted pilot clears at least two runs in three (%d/%d)" % [id, dw.size(), d.size()]])
         if not dw.is_empty() and not fw.is_empty():
             var ratio := mean(dw, "gold") / mean(fw, "gold")
