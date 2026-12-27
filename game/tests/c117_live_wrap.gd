@@ -34,4 +34,6 @@ func run():
                 p.get_playback_position() if p != null else -1.0, p.stream.loop_end if p != null and p.stream != null else -1])
         await process_frame
     print("LIVE survived 40 s")
+    v.queue_free()
+    await create_timer(0.1).timeout
     quit()

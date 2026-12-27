@@ -28,7 +28,7 @@ func run():
     clip_loops()
     only_helper_sets_loop_end()
     await ambient_loops()
-    await process_frame     # one more frame, or the ambient player's last playback shows as leaked at quit
+    await create_timer(0.1).timeout     # let the audio thread drop the ambient player's last playback (else 'leaked' at quit)
     print("C117_AUDIO_LOOPS failures=", failures)
     quit(1 if failures > 0 else 0)
 
