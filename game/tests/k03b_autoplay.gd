@@ -19,11 +19,15 @@ extends SceneTree
 # blank spot of the field far from the squad (tests/lib/stick_hand.gd) and slides the knob
 # toward the policy's goal; the stick is drawn while it is held and gone once it lifts.
 # The view draws on real frames in between, so draw code runs too.
+# KES-C-116: the chapter's stages are dungeons now (tests/c116_chapter.gd); this end-to-end run is judged by the field's kill goals, milestones and the 1-3 rivets on the battle map (the game's dungeon end to end: tests/c116_chapter.gd), so this test
+# runs on 0.5.0's field (each stage's dungeon block taken out, Content.field_stages, the fallback
+# battle.json keeps).
 #   godot --headless --path game --script res://tests/k03b_autoplay.gd
 # Screenshots (needs a display, not --headless; e.g. xvfb-run):
 #   godot --path game --script res://tests/k03b_autoplay.gd -- --shots /tmp/k03b
 const GearSwitch = preload("res://src/meta/gear.gd")   # KES-C-100: the first clear badge only with the new gear off
 const Unlocks = preload("res://src/meta/unlocks.gd")
+const Content = preload("res://src/battle/battle_content.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
 const Ground = preload("res://src/battle/ground.gd")
 const Campaign = preload("res://src/meta/campaign.gd")
@@ -61,6 +65,7 @@ func run():
     DirAccess.remove_absolute(SETTINGS)
     view.settings_path = SETTINGS   # KES-C-64: default switches (stick control), not the player's
     view.manual = true
+    view.field_stages = true
     root.add_child(view)
     flow = view.flow
     # KES-C-48: the game opens on home; "出战" starts 1-1.
@@ -202,7 +207,7 @@ func run():
         and flow.sim.team_hp == flow.sim.max_hp and flow.runs == 9, "map can replay 1-1")
     check(view.draw_count > 0, "view drew frames (%d)" % view.draw_count)
     check(view.stick_drawn > 0, "the floating stick was drawn while held (%d frames)" % view.stick_drawn)
-    check(view.layer_log.size() == view.LAYERS.size(), "all layers drawn")
+    check(view.layer_log.size() == view.layers().size(), "all layers drawn")
     view.free()
     print("K03B_AUTOPLAY failures=", failures)
     quit(1 if failures else 0)

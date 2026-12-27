@@ -1,16 +1,17 @@
 extends "res://src/ui/battle_flow.gd"
-# KES-C-107 experiment (not merged): BattleFlow with the random dungeon stages of data/dungeon.json.
+# KES-C-116: the game's flow (scenes/battle.tscn, DungeonView): BattleFlow plus what the dungeon
+# runs show on top: the art theme of the ground, the fog of war and the ambience switches. The
+# chapter's stages (battle.json stages with a dungeon block) are dungeons in BattleFlow itself
+# (random map per run, 重试 the same map, the whole map to clear, the profile's team and the
+# normal settlement); this class only adds the view side.
 #
-# The dungeon stages join battle.json as a first chapter (地下城, open from the start, never
-# locked); 出战 on home starts dungeon.json home_stage. A dungeon run is a trial with dungeon.json
-# team (the three heroes, the profile's levels and gear where it has them): it books nothing.
-# Every new run from home, the map or the result's 换一张图 takes the next seed (kept in settings.cfg
-# [dungeon] next_seed, so a restart goes on from there); 重试 keeps the seed, so the same map comes
-# again. The HUD's progress reads 剩余 n (enemies left on the map).
-const DungeonSim = preload("res://src/battle/dungeon_sim.gd")
+# lab (KES-C-107 experiment, scenes/dungeon.tscn and the experiment tests): dungeon.json's own
+# stages (dungeon_01, dungeon_02) join as a first chapter (地下城, always open); 出战 on home
+# starts dungeon.json home_stage; a run there is a trial with dungeon.json team (nothing is
+# booked) and the result's main button is 换一张图 (the same stage on the next seed).
 const CampaignBase = preload("res://src/meta/campaign.gd")
 
-# Dungeon stages are always open; the campaign stages keep their own chain (1-1 of the pine
+# Lab: dungeon stages are always open; the campaign stages keep their own chain (1-1 of the pine
 # chapter open, each next one after the one before), as if the dungeon chapter were not there.
 class DungeonCampaign extends "res://src/meta/campaign.gd":
     func unlocked(stage_id: String) -> bool:
@@ -20,23 +21,22 @@ class DungeonCampaign extends "res://src/meta/campaign.gd":
         var i := rest.find(stage_id)
         return i == 0 or (i > 0 and cleared(rest[i - 1]))
 
-var dungeon_seed := 1             # seed of the current (or last) dungeon run
+var lab := true                   # the experiment's own stages and rules (see above)
 var theme := ""                   # KES-C-111: art theme of the current dungeon run (jungle / dungeon)
-var next_seed := 1                # seed the next new dungeon run takes
-var _keep_seed := false
 
-func _init(content: Dictionary = {}, ui_cfg: Dictionary = {}, settings := SETTINGS_PATH, save_dir := ""):
-    super(with_stages(content if not content.is_empty() else Content.load_all()), ui_cfg, settings, save_dir)
-    var best: Dictionary = campaign.best
-    campaign = DungeonCampaign.new(stage_order())
-    campaign.best = best
-    next_seed = int(_settings().get_value("dungeon", "next_seed", int(data.dungeon.get("first_seed", 1))))
-    dungeon_seed = next_seed
+func _init(content: Dictionary = {}, ui_cfg: Dictionary = {}, settings := SETTINGS_PATH, save_dir := "", lab_stages := true):
+    lab = lab_stages
+    var c: Dictionary = content if not content.is_empty() else Content.load_all()
+    super(with_stages(c) if lab else c, ui_cfg, settings, save_dir)
+    if lab:
+        var best: Dictionary = campaign.best
+        campaign = DungeonCampaign.new(stage_order())
+        campaign.best = best
 
 # content with dungeon.json and its stages as the first chapter (copies).
 static func with_stages(base: Dictionary) -> Dictionary:
     var c := base.duplicate()
-    var d: Dictionary = Content.read("dungeon")
+    var d: Dictionary = base.dungeon if base.has("dungeon") else Content.read("dungeon")
     c.dungeon = d
     c.battle = base.battle.duplicate()
     var kits: Dictionary = base.battle.boss_kits.duplicate()
@@ -52,57 +52,34 @@ static func with_stages(base: Dictionary) -> Dictionary:
     c.battle.chapters = [{"id": d.chapter.id, "name": d.chapter.name, "stages": ids}] + base.battle.chapters
     return c
 
-func is_dungeon(id: String) -> bool:
+# A dungeon.json stage (the experiment's own).
+func is_lab(id: String) -> bool:
     return id.begins_with("dungeon_")
 
-func dungeon_sim() -> bool:
-    return sim != null and sim.get("map") != null and not sim.map.is_empty()
-
 func home_stage() -> String:
-    return str(data.dungeon.home_stage)
+    return str(data.dungeon.home_stage) if lab else super.home_stage()
 
 func new_run(id := "", t: Dictionary = {}):
     var sid := id if id != "" else stage_id
-    if is_dungeon(sid):
-        if not _keep_seed:
-            dungeon_seed = next_seed
-            next_seed += 1
-            var c := _settings()
-            c.set_value("dungeon", "next_seed", next_seed)
-            c.save(settings_path)
-        if t.is_empty():
-            t = data.dungeon.team.duplicate(true)
-    _keep_seed = false
+    if lab and is_lab(sid) and t.is_empty():
+        t = data.dungeon.team.duplicate(true)
     super.new_run(id, t)
-
-func retry():
-    _keep_seed = true
-    super.retry()
 
 func _new_sim(opts: Dictionary):
     if is_dungeon(stage_id):
         theme = theme_for(stage_id)
-        opts["dungeon_seed"] = dungeon_seed
-        return DungeonSim.new(data, stage_id, opts)
     return super._new_sim(opts)
 
-# The result's main button on a dungeon run (won or lost): 换一张图, the same stage on the next seed.
+# Lab: the result's main button on a lab run (won or lost): 换一张图, the same stage on the next seed.
 func next_stage_id() -> String:
-    if dungeon_sim() and sim.outcome != "":
+    if lab and dungeon_sim() and is_lab(stage_id) and sim.outcome != "":
         return stage_id
     return super.next_stage_id()
 
 func text(key: String) -> String:
-    if key == "next_stage" and dungeon_sim():
+    if key == "next_stage" and lab and dungeon_sim() and is_lab(stage_id):
         return str(data.dungeon.text.new_map)
     return super.text(key)
-
-func hud() -> Dictionary:
-    var h := super.hud()
-    if dungeon_sim():
-        h.wave_label = str(data.dungeon.text.left) % sim.mobs_left()
-        h.wave_icon = "icon_skull"
-    return h
 
 func seed_label() -> String:
     return str(data.dungeon.text.seed) % dungeon_seed
@@ -115,10 +92,7 @@ func themes() -> Array:
     return data.dungeon.art.themes.keys()
 
 func theme_for(id: String) -> String:
-    var def := "dungeon"
-    for st in data.dungeon.stages:
-        if st.id == id:
-            def = str(st.get("theme", def))
+    var def := str(DungeonSim.stage_entry(data, data.dungeon, id).get("theme", "dungeon"))
     var t := str(_settings().get_value("dungeon", "theme_" + id, def))
     return t if themes().has(t) else def
 

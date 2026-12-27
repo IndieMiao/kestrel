@@ -1,5 +1,5 @@
 extends RefCounted
-# KES-C-113 experiment (not merged): fog of war over a dungeon map (data/dungeon.json fog).
+# KES-C-113 (KES-C-116: the chapter's dungeons, formerly the experiment): fog of war over a dungeon map (data/dungeon.json fog).
 #
 # The map is cut into sub cells (fog.sub per tile side, 4: one sub cell 15 x 15 ground units).
 # Every tick the flow calls reveal(center) with the rally point: each sub cell whose centre lies

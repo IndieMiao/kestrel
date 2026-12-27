@@ -706,20 +706,20 @@ func test_view():
     play(f)
     view.tick(1.0 / 60)
     await process_frame
-    check(view.layer_log.size() == view.LAYERS.size(), "result with drops drawn")
+    check(view.layer_log.size() == view.layers().size(), "result with drops drawn")
     f.open_home()
     f.open_hero("bruno")
     f.hero_pick("edge")
     f.grow_craft("edge")
     view.tick(1.0 / 60)
     await process_frame
-    check(view.layer_log.size() == view.LAYERS.size() and f.overlay == "hero", "hero page drawn")
+    check(view.layer_log.size() == view.layers().size() and f.overlay == "hero", "hero page drawn")
     f.back()
     f.open_tree("bruno")
     f.tree_tap("w_charge")
     view.tick(1.0 / 60)
     await process_frame
-    check(view.layer_log.size() == view.LAYERS.size() and f.overlay == "tree", "talent tree drawn")
+    check(view.layer_log.size() == view.layers().size() and f.overlay == "tree", "talent tree drawn")
     root.remove_child(view)
     view.free()
 

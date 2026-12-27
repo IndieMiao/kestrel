@@ -14,7 +14,11 @@ extends SceneTree
 # Checks that it never stalls (no frame over STALL_MS) and the screen really is full; the
 # frame time numbers depend on the machine and are only printed (STATUS.md). Enemy HP x20
 # keeps the field full while everything fires.
+# KES-C-116: the chapter's stages are dungeons now (tests/c116_chapter.gd); the stress fills the field by raising its cap and respawn, so this test
+# runs on 0.5.0's field (each stage's dungeon block taken out, Content.field_stages, the fallback
+# battle.json keeps).
 const Upgrades = preload("res://src/battle/upgrades.gd")
+const Content = preload("res://src/battle/battle_content.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
 const STALL_MS := 1000.0
@@ -52,6 +56,7 @@ func run():
     DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
     Engine.max_fps = 0
     var view = load("res://scenes/battle.tscn").instantiate()
+    view.field_stages = true
     view.manual = true
     view.home_at_start = false   # KES-C-48: straight into 1-1
     view.save_dir = ""

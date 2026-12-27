@@ -117,6 +117,7 @@ extends RefCounted
 # ui.json huddle.guide_sec of battle time; either way it is over for good (settings.cfg [guide]
 # huddle).
 const BattleSim = preload("res://src/battle/battle_sim.gd")
+const DungeonSim = preload("res://src/battle/dungeon_sim.gd")   # KES-C-116 the chapter's dungeon stages
 const Upgrades = preload("res://src/battle/upgrades.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
 const Content = preload("res://src/battle/battle_content.gd")
@@ -197,6 +198,9 @@ var _guide_prev := Vector2.ZERO
 var _guide_tick := 0
 var falling_left := 0.0           # KES-C-52: seconds until the result panel shows after a wipe
 var kit                           # KES-C-100 KitPages: the paper doll, bag, market and chest screens (new gear on)
+var dungeon_seed := 1             # KES-C-116: map seed of the current (or last) dungeon run
+var next_seed := 1                # ... the seed the next new dungeon run takes (settings.cfg [dungeon] next_seed)
+var _keep_seed := false           # ... 重试 plays the same map again
 
 static func load_ui(path := "res://data/ui.json") -> Dictionary:
     var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -222,6 +226,8 @@ func _init(content: Dictionary = {}, ui_cfg: Dictionary = {}, settings := SETTIN
         huddle_side = str(hcfg.get("side", "right"))
     huddle_seen = bool(_settings().get_value("guide", "huddle", false))
     stage_id = str(ui.stage)
+    next_seed = int(_settings().get_value("dungeon", "next_seed", int(data.get("dungeon", {}).get("first_seed", 1))))
+    dungeon_seed = next_seed
     kit = KitPages.new(self)
     for h in data.roster:
         hero_names[h.id] = h.name
@@ -308,6 +314,7 @@ func new_run(id := "", t: Dictionary = {}):
         save()
     trial = not t.is_empty()
     trial_team = t.duplicate(true)
+    _next_map()
     run_id = new_id("trial" if trial else "run")
     receipt = {}
     kit.new_run()
@@ -333,9 +340,34 @@ func new_run(id := "", t: Dictionary = {}):
     runs += 1
     huddle_guide = 0 if huddle_guide_due() else -1
 
-# KES-C-107 hook: the run's sim (the dungeon experiment's flow makes its own on its stages).
+# KES-C-107 hook: the run's sim. KES-C-116: a stage with a dungeon block (battle.json, the
+# chapter's stages) or a dungeon.json stage is a DungeonSim on this run's map seed.
 func _new_sim(opts: Dictionary):
+    if is_dungeon(stage_id):
+        opts["dungeon_seed"] = dungeon_seed
+        return DungeonSim.new(data, stage_id, opts)
     return BattleSim.new(data, stage_id, opts)
+
+# KES-C-116: stage id is played as a dungeon (random map, the whole map to clear).
+func is_dungeon(id: String) -> bool:
+    return data.has("dungeon") and DungeonSim.is_dungeon_stage(data, id)
+
+func dungeon_sim() -> bool:
+    return sim != null and sim.get("map") != null and not sim.map.is_empty()
+
+# A new dungeon run takes the next seed (kept in settings.cfg [dungeon] next_seed, so a restart
+# goes on from there): every run from home, the map, 下一关 a new map; 重试 the same one.
+func _next_map():
+    if not is_dungeon(stage_id):
+        _keep_seed = false
+        return
+    if not _keep_seed:
+        dungeon_seed = next_seed
+        next_seed += 1
+        var c := _settings()
+        c.set_value("dungeon", "next_seed", next_seed)
+        c.save(settings_path)
+    _keep_seed = false
 
 # ---- time ----
 
@@ -458,6 +490,10 @@ func guide_model() -> Dictionary:
         if m.hp > 0 and m.p.distance_to(sim.center) < bd:
             bd = m.p.distance_to(sim.center)
             to = m.p
+    if dungeon_sim() and bd < INF and not (bd <= float(g.reach) * 3.0 and sim.can_see(sim.center, to)):
+        # KES-C-116: in a dungeon the nearest enemy may be rooms away (or in the fog): the hand only
+        # shows the way toward it, reach long.
+        to = sim.center + (to - sim.center).normalized() * float(g.reach)
     return {"from": sim.center, "to": to, "text": text("guide_stick" if control == RallyInput.STICK and ui.text.has("guide_stick") else "guide_drag"),
         "again": guide_moved >= float(g.drag_px)}
 
@@ -855,6 +891,7 @@ func retry():
         _abandon()
         if sim.outcome == "victory" and not trial:
             campaign.record(stage_id, rated_stars())   # KES-C-45: retry during the boss death show keeps the clear
+    _keep_seed = true          # KES-C-116: the same map again
     new_run("", trial_team if trial else {})
 
 # KES-C-74: every stage in play order, chapter after chapter (battle.json chapters).
@@ -1676,8 +1713,11 @@ func hud() -> Dictionary:
         if sim.goal_cfg.has("boss"):
             wave_label = text("goal_boss") % boss_percent()
             wave_icon = ""
-        elif sim.goal_cfg.has("kills"):     # KES-C-107: the dungeon's clear goal labels itself (DungeonFlow)
+        elif sim.goal_cfg.has("kills"):
             wave_label = text("goal_kills") % [sim.kills, int(sim.goal_cfg.kills)]
+            wave_icon = "icon_skull"
+        elif dungeon_sim():     # KES-C-116: the clear goal: enemies left on the map
+            wave_label = str(data.dungeon.text.left) % sim.mobs_left()
             wave_icon = "icon_skull"
     return {
         "waves": waves, "wave_label": wave_label, "wave_icon": wave_icon,
@@ -1754,6 +1794,8 @@ func _build_result() -> Dictionary:
             total += int(n)
     if not sim.field.is_empty():
         total = int(sim.goal_cfg.get("kills", 0))   # field: the kill goal (0: boss stage)
+    if dungeon_sim():
+        total = int(sim.total_mobs)                 # KES-C-116: every enemy on the map
     var kill_gold := 0
     var wave_gold := 0
     var win_gold := 0
@@ -1825,7 +1867,7 @@ func _build_result() -> Dictionary:
         "drops_line": text("drops") % "、".join(drop_parts) if not drop_parts.is_empty() else "",
         "slot_line": slot_line(),
         "star_row": star_rows(),
-        "boss": not sim.field.is_empty() and sim.goal_cfg.has("boss"),
+        "boss": not sim.field.is_empty() and (sim.goal_cfg.has("boss") or (dungeon_sim() and sim.boss_id >= 0)),
         "cells": result_cells(first, int(receipt.get("coins", r.gold)), int(receipt.get("xp", r.xp)), int(receipt.get("tickets", 0)),
             receipt.get("drops", []), int(receipt.get("scrap", 0))),
     }

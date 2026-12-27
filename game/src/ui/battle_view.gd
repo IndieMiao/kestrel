@@ -76,6 +76,7 @@ extends Node2D
 # standing. Its first battle dims the screen but for a spotlight on it and one line (C-72 guide
 # style) while the battle runs on, until the first press or guide_sec. Space presses it on desktop.
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
+const Content = preload("res://src/battle/battle_content.gd")   # KES-C-116 field_stages
 const BattleFx = preload("res://src/ui/battle_fx.gd")
 const Shapes = preload("res://src/ui/shapes.gd")
 const Ground = preload("res://src/battle/ground.gd")
@@ -199,9 +200,17 @@ class TransitionLayer extends Node2D:
         if view != null:
             view._draw_transition(self)
 
+# KES-C-116: tests that check 0.5.0's field through the view set this before _ready (the chapter's
+# stages without their dungeon blocks, Content.field_stages).
+var field_stages := false
+
 # KES-C-107 hook: the flow this view drives (the dungeon experiment's view makes its own).
 func _new_flow():
-    return BattleFlow.new({}, {}, settings_path, save_dir)
+    return BattleFlow.new(Content.field_stages(Content.load_all()) if field_stages else {}, {}, settings_path, save_dir)
+
+# KES-C-116: the layers a frame draws, in order (layer_log of a whole frame).
+func layers() -> Array:
+    return LAYERS
 
 func _ready():
     flow = _new_flow()
@@ -440,7 +449,7 @@ func _cue(ev: Array, extra: Array = [], delta := 0.0):
 # scene crossfades over music_fade_sec, the result panel fades the track out under its jingle.
 # Sound off (pause panel) stops both players at once.
 func _music(delta := 0.0):
-    var want: String = sfx.music_scene(flow.overlay, flow.sim.boss_id >= 0) if flow.sfx_on else ""
+    var want: String = sfx.music_scene(flow.overlay, flow.sim.boss_fight()) if flow.sfx_on else ""
     if want == "" or sfx.music(want) == null:
         want = ""
     if not flow.sfx_on:
@@ -2169,11 +2178,16 @@ func _pulse() -> float:
 
 # KES-C-45 drag guide: a dashed arrow from the squad to the nearest enemy, a fingertip
 # sliding along it and one line of text in a dark box above the squad.
+# KES-C-116 hook: the screen offset of the field under the HUD (the dungeon view's camera), for HUD
+# marks that point at ground spots.
+func _hud_cam() -> Vector2:
+    return Vector2.ZERO
+
 func _drag_guide(g: Dictionary):
     if g.is_empty():
         return
-    var a: Vector2 = scr(g.from)
-    var b: Vector2 = scr(g.to)
+    var a: Vector2 = scr(g.from) + _hud_cam()
+    var b: Vector2 = scr(g.to) + _hud_cam()
     var col := Color("ffe08a")
     if a.distance_to(b) > 40:
         var dir := (b - a).normalized()
@@ -2209,8 +2223,8 @@ func _boss_bar():
     var sim = flow.sim
     for m in sim.mobs:
         var u: Dictionary = sim.bcfg.units[m.unit]
-        if not u.has("trial"):
-            continue
+        if not u.has("trial") or (m.id == sim.boss_id and not sim.boss_fight()):
+            continue        # KES-C-116: the dungeon's boss bar from when it wakes
         var r: Rect2 = BattleFlow.rect(flow.ui.layout.boss_bar)
         draw_rect(r.grow(3), Color(0, 0, 0, 0.6))
         # KES-C-79: no skull here (the skull only means kills).

@@ -202,7 +202,12 @@ func test_guide():
     for m in f.sim.mobs:
         if m.p.distance_to(f.sim.center) < near.distance_to(f.sim.center):
             near = m.p
-    check(g.to == near and g.from == f.sim.center, "the guide points from the squad to the nearest enemy")
+    # KES-C-116: 1-1 is a dungeon now; with the nearest enemy rooms away (or out of sight) the hand
+    # points the way toward it, reach long (BattleFlow.guide_model).
+    var reach := float(f.ui.drag_guide.reach)
+    var seen: bool = near.distance_to(f.sim.center) <= reach * 3.0 and f.sim.can_see(f.sim.center, near)
+    var want: Vector2 = near if seen or not f.dungeon_sim() else f.sim.center + (near - f.sim.center).normalized() * reach
+    check(g.to.is_equal_approx(want) and g.from == f.sim.center, "the guide points from the squad toward the nearest enemy")
     # Drag: the rally point travels past drag_px and the guide goes.
     var start: Vector2 = f.sim.center
     check(f.press(Vector2(360, 900), 1) == "rally", "finger down on the field")
@@ -327,9 +332,9 @@ func test_view():
     f.sim.up.on = false
     view.tick(1.0 / 60)
     await process_frame
-    check(not f.hud().guide.is_empty() and view.layer_log.size() == view.LAYERS.size(), "view draws the drag guide")
+    check(not f.hud().guide.is_empty() and view.layer_log.size() == view.layers().size(), "view draws the drag guide")
     f.sim.tick_count = 200 * 60
     view.tick(2.0 / 60)
     await process_frame
-    check(f.overlay == "" and not f.hud().star_ok and view.layer_log.size() == view.LAYERS.size(), "view draws the dimmed timer at 3:20, no time-out")
+    check(f.overlay == "" and not f.hud().star_ok and view.layer_log.size() == view.layers().size(), "view draws the dimmed timer at 3:20, no time-out")
     view.free()

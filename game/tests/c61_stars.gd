@@ -288,14 +288,15 @@ func test_screens():
     # Result: the fielded heroes' stars.
     f.back()
     f.new_run("pine_01")
-    f.sim.goal_cfg.kills = 1
+    # KES-C-116: 1-1 is a dungeon now (the whole map to clear, no kill goal to lower to 1): the run
+    # is won at once instead.
+    f.step()
+    f.sim._finish("victory", "clear")
     var guard := 0
     while f.overlay != "result" and guard < 6000:
-        if f.sim.mobs.size() > 0:
-            f.sim.set_goal(f.sim.mobs[0].p)
         f.advance(1.0 / 60.0)
         guard += 1
-    check(f.overlay == "result", "a 1-kill 1-1 reaches the result")
+    check(f.overlay == "result", "a won 1-1 reaches the result")
     var rows: Array = f.result_model().get("star_row", [])
     check(rows.size() == 3 and rows[0].hero == "bruno" and rows[0].star == 3 and rows[0].damage == 6 and rows[0].hp == 6
         and rows[1].star == 1 and rows[1].damage == 0, "result carries each fielded hero's star bonus %s" % [rows])
@@ -334,11 +335,10 @@ func test_screens():
         "5★ titles never touch the bonus")
     f.back()
     f.new_run("pine_01")
-    f.sim.goal_cfg.kills = 1
+    f.step()
+    f.sim._finish("victory", "clear")      # KES-C-116: as above, 1-1 is a dungeon now
     guard = 0
     while f.overlay != "result" and guard < 6000:
-        if f.sim.mobs.size() > 0:
-            f.sim.set_goal(f.sim.mobs[0].p)
         f.advance(1.0 / 60.0)
         guard += 1
     f.open_home()

@@ -584,7 +584,8 @@ func test_replay():
         ev.append_array(f.step())
     var log: Array = JSON.parse_string(JSON.stringify(f.input.record_log))
     check(log.filter(func(e): return e.op == "huddle").size() == 2, "both presses are in the log")
-    var s = BattleSim.new(f.data, f.stage_id, f.sim.opts)
+    # KES-C-116: the run's own sim class (1-1 is a dungeon now: the same map seed is in the opts).
+    var s = f.sim.get_script().new(f.data, f.stage_id, f.sim.opts)
     s.up.on = false
     var inp = RallyInput.new(s, f.layout("field"))
     inp.set_stick(f.ui.stick)

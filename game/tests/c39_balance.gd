@@ -11,6 +11,9 @@ extends SceneTree
 # tests/c39_builds.gd, so each engine test stays well inside the 90 s limit; the runs, C39_*
 # lines and judgements are shared in tests/lib/c39_rows.gd. Scripted fingers do not stand for
 # a real hand (docs/plans/C-39.md). Prints C39_* lines for that file.
+# KES-C-116: the chapter's stages are dungeons now (tests/c116_chapter.gd); 1-4 and 1-5 here are judged by the field's kill goal, milestones and boss route, so this test
+# runs on 0.5.0's field (each stage's dungeon block taken out, Content.field_stages, the fallback
+# battle.json keeps).
 #   godot --headless --path game --script res://tests/c39_balance.gd
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
@@ -85,7 +88,7 @@ func fresh_dir(name: String) -> String:
     return d
 
 func flow(dir: String):
-    return BattleFlow.new({}, {}, ROOT.path_join("settings_%d.cfg" % OS.get_process_id()), dir)
+    return BattleFlow.new(Content.field_stages(Content.load_all()), {}, ROOT.path_join("settings_%d.cfg" % OS.get_process_id()), dir)
 
 func shortcut_win(f):
     f.sim.team_hp = f.sim.max_hp

@@ -383,7 +383,7 @@ func test_probe():
         "nick": {"weapon": w("edge", 4), "armor": w("plate", 4), "badge": w("coil", 0)}}
     f.open_home()
     await frame(view)
-    check(view.layer_log.size() == view.LAYERS.size() and f.overlay == "home", "home drawn")
+    check(view.layer_log.size() == view.layers().size() and f.overlay == "home", "home drawn")
     var L: Dictionary = f.ui.layout
     var band := BattleFlow.rect(L.home_heroes.left).merge(BattleFlow.rect(L.home_heroes.right))
     check_inside(view, "home hero cards (gold gear on everyone)", 24, band)

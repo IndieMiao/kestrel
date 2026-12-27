@@ -451,13 +451,13 @@ func test_view():
     f.open_hero("bruno")
     view.tick(1.0 / 60)
     await process_frame
-    check(view.layer_log.size() == view.LAYERS.size(), "hero page with qualities drawn")
+    check(view.layer_log.size() == view.layers().size(), "hero page with qualities drawn")
     await shot(view, "hero")
     f.open_workshop()
     f.ws_select("edge", 0)
     view.tick(1.0 / 60)
     await process_frame
-    check(view.layer_log.size() == view.LAYERS.size() and f.overlay == "workshop", "workshop drawn")
+    check(view.layer_log.size() == view.layers().size() and f.overlay == "workshop", "workshop drawn")
     await shot(view, "workshop_select")
     f.ws_merge()
     view.tick(1.0 / 60)

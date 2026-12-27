@@ -17,6 +17,7 @@ const Ground = preload("res://src/battle/ground.gd")
 const UiFont = preload("res://src/ui/ui_font.gd")
 const Finger = preload("res://tests/lib/scripted_finger.gd")
 const Slots = preload("res://tests/lib/slots.gd")
+const Content = preload("res://src/battle/battle_content.gd")
 const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages for wave UI checks
 const FIELD_PT := Vector2(360, 900)
 var failures := 0
@@ -82,7 +83,9 @@ func until(f, cond: Callable, max_ticks := 6000, finger := false) -> bool:
 # KES-C-30 shipped 1-1: a field stage (45 s since KES-C-39), the HUD counts kills toward the goal and shows
 # one segment per kill milestone; there is no "下一波" in field stages.
 func test_hud_field():
-    var f = BattleFlow.new()
+    # KES-C-116: the field's HUD (kills toward the goal): 1-1 on 0.5.0's field (Content.field_stages,
+    # the fallback battle.json keeps); the dungeon's 剩余 n: tests/c116_chapter.gd.
+    var f = BattleFlow.new(Content.field_stages(Content.load_all()))
     var h: Dictionary = f.hud()
     check(f.sim.stage.id == "pine_01" and not f.sim.field.is_empty(), "1-1 is a field stage")
     check(h.wave_label == "0/30" and h.wave_icon == "icon_skull" and h.waves == ["pending", "pending", "pending"] and h.timer == "0:00", "field HUD at start (KES-C-66: timer counts up)")
@@ -512,7 +515,7 @@ func test_view_layers():
     await process_frame
     await process_frame
     var order: Array = view.layer_log
-    check(view.draw_count > 0 and order.size() == view.LAYERS.size(), "view drew every layer")
+    check(view.draw_count > 0 and order.size() == view.layers().size(), "view drew every layer")
     var at := func(l): return order.find(l)
     check(at.call("rally_circle") < at.call("danger_fill"), "red warning fill above the engage circle")
     check(at.call("danger_fill") < at.call("units") and at.call("units") < at.call("warn_outline"), "outline above units")
@@ -679,7 +682,7 @@ func test_view_home():
     view.tick(1.0 / 60)
     check(f.sim.tick_count == 0 and view.music_scene == "home" and view.music_wanted, "home: no battle time, home theme (KES-C-49)")
     await process_frame
-    check(view.layer_log.size() == view.LAYERS.size(), "home drawn")
+    check(view.layer_log.size() == view.layers().size(), "home drawn")
     var L: Dictionary = f.ui.layout
     var walk := [center(L.home_settings), center(L.settings_buttons.back), center(L.home_chapter), center(L.page_back),
         center(L.home_tabs.hero), center(L.page_back), center(L.home_tabs.talent), center(L.page_back),

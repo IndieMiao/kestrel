@@ -48,6 +48,11 @@ func new_view(low := false):
     view.home_at_start = false
     view.save_dir = ""
     view.settings_path = "user://c65_feedback_settings.cfg"
+    # KES-C-116: the chapter's stages are dungeons now; this test counts enough warnings in a long
+    # fight and a whole boss battle under fixed windows, which a dungeon run (over once its map is
+    # cleared, its fights wherever the map puts them) does not give, so the view plays 0.5.0's
+    # field (Content.field_stages, the fallback battle.json keeps).
+    view.field_stages = true
     root.add_child(view)
     view.flow.set_low_fx(low)
     return view

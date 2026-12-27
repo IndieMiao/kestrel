@@ -8,7 +8,9 @@ const DungeonGen = preload("res://src/battle/dungeon_gen.gd")
 const HOLD := 0.85
 
 static func goal(f):
-    var s = f.sim
+    return goal_of(f.sim)
+
+static func goal_of(s):
     if s.outcome != "" or s.mobs.is_empty():
         return null
     var away = dodge(s)
@@ -26,8 +28,12 @@ static func goal(f):
     var best = null
     var bd := 1 << 30
     var last_boss: bool = s.mobs.size() > 1     # the boss last
+    # KES-C-116: and the whole arena last (its escorts wake the boss) while the rest has enemies.
+    var arena_last: bool = s.has_method("in_arena") and s.mobs.any(func(x): return x.id != s.boss_id and not s.in_arena(x.p))
     for m in s.mobs:
         if last_boss and m.id == s.boss_id:
+            continue
+        if arena_last and s.in_arena(m.p):
             continue
         var t := DungeonGen.tile_of(map, m.p)
         if not DungeonGen.floor_at(map, t):
@@ -38,7 +44,9 @@ static func goal(f):
             best = m
     if best == null:
         return s.mobs[0].p
-    if s.can_see(s.center, best.p):
+    # KES-C-116: straight only when the rally point's circle can walk there (low obstacles, a
+    # puddle or rubble, do not block the sight line but do block the walk).
+    if DungeonGen.clear_path(map, s.center, best.p, float(s.dcfg.squad.center_radius)):
         return best.p
     var mt := DungeonGen.tile_of(map, best.p)
     if s.get_meta("pilot_mt", Vector2i(-9, -9)) != mt:
@@ -81,3 +89,43 @@ static func pick(f) -> bool:
     if f.overlay != "levelup":
         return false
     return str(f.press(f.levelup_rects()[0].get_center(), -1)).begins_with("pick:")
+
+# ---- KES-C-116 the chapter's stages (tests/lib/scripted_finger.gd hands a dungeon run over here) ----
+const BossFinger = preload("res://tests/lib/boss_finger.gd")
+
+# goal() until the squad stands in the arena or the boss is awake (it may fight at its door); then the 1-3 boss finger
+# (tests/lib/boss_finger.gd dodge: out of every red area after `seen` ticks, behind a rock for a
+# barrage, the rivets during a trial, a downed hero, else under the boss), the spot pushed out
+# of the walls. Stands for no real hand.
+static func goal_boss(f, seen := 9):
+    return boss_goal_of(f.sim, seen)
+
+static func boss_goal_of(s, seen := 9):
+    var b = s.find_mob(s.boss_id) if s.boss_id >= 0 else null
+    if b == null or s.outcome != "" or not (s.in_arena(s.center) or s.boss_fight()):
+        return goal_of(s)
+    var g = BossFinger.dodge(s, seen)
+    if g == null:
+        return null
+    return DungeonGen.resolve(s.map, g, float(s.dcfg.squad.center_radius))
+
+# The rally point toward g at most its speed a tick, so it stops on g (no overshoot); null stands.
+# Held on a corner (under 12 units in a second while steering): a second to one side.
+static func steer(s, g):
+    var st: Dictionary = s.get_meta("pilot_stuck", {"p": s.center, "t": s.tick_count, "side": 0, "dir": Vector2.ZERO})
+    if s.tick_count < int(st.side) and g != null:
+        s.set_drive(st.dir)
+        return
+    if g == null or s.center.distance_to(g) < 1.0:
+        s.set_drive(Vector2.ZERO)
+        s.set_meta("pilot_stuck", {"p": s.center, "t": s.tick_count, "side": 0, "dir": Vector2.ZERO})
+        return
+    if s.tick_count - int(st.t) >= s.hz:
+        if s.center.distance_to(st.p) < 12.0 and s.center.distance_to(g) > 40.0:
+            var side: Vector2 = (g - s.center).normalized().orthogonal() * (1.0 if (s.tick_count / s.hz) % 2 == 0 else -1.0)
+            s.set_meta("pilot_stuck", {"p": s.center, "t": s.tick_count + s.hz, "side": s.tick_count + s.hz, "dir": side})
+            s.set_drive(side)
+            return
+        s.set_meta("pilot_stuck", {"p": s.center, "t": s.tick_count, "side": 0, "dir": Vector2.ZERO})
+    var step: float = float(s.cfg.anchor_speed) * s.dt
+    s.set_drive((g - s.center) / maxf(step, s.center.distance_to(g)) * minf(1.0, s.center.distance_to(g) / step))

@@ -468,7 +468,10 @@ func test_flow_stars_and_map():
     f.quit()
     var m: Dictionary = f.result_model()
     check(Campaign.count(m.stars) == 0 and m.best_count == 0, "1-1 defeat: 0 stars")
-    check(m.star_labels == {"clear": "通关", "hp": "无人倒下", "time": "66 秒内"}, "star labels (KES-C-101: 1-1 star_time 66; KES-C-37 wording without ≥ ≤; KES-C-59: 无人倒下)")
+    # KES-C-116: 1-1 is a dungeon now; its time star is the dungeon block's line (60 s, was the field's 66).
+    var line := int(f.sim.star_time())
+    check(line == int(Content.find_stage(f.data.battle, "pine_01").dungeon.star_time) and m.star_labels == {"clear": "通关", "hp": "无人倒下", "time": "%d 秒内" % line},
+        "star labels (KES-C-116: 1-1 dungeon star_time %d; KES-C-37 wording without ≥ ≤; KES-C-59: 无人倒下)" % line)
     check(f.result_buttons().has("home") and not f.result_buttons().has("next"), "defeat: retry + 回据点")
     check(to_map(f) and f.overlay == "map", "map opens from home (KES-C-79)")
     var nodes: Array = f.map_model()
@@ -582,7 +585,7 @@ func test_view():
     view.tick(1.0 / 60)
     await process_frame
     await process_frame
-    check(view.layer_log.size() == view.LAYERS.size(), "boss trial drawn")
+    check(view.layer_log.size() == view.layers().size(), "boss trial drawn")
     m.trial.rivets[0].broken = true
     s.tick_count = m.trial.end_tick
     view.tick(1.0 / 60)
@@ -594,7 +597,7 @@ func test_view():
     m.stun = 120
     view.tick(1.0 / 60)
     await process_frame
-    check(view.layer_log.size() == view.LAYERS.size(), "stunned boss drawn")
+    check(view.layer_log.size() == view.layers().size(), "stunned boss drawn")
     s._finish("victory", "clear")
     view.tick(1.0 / 60)
     await process_frame
@@ -602,5 +605,5 @@ func test_view():
     check(view.press(center(f.result_buttons().home), 0) == "home" and view.press(f.layout("home_chapter").get_center(), 0) == "map", "map from the view (回据点, chapter card)")
     await process_frame
     await process_frame
-    check(f.overlay == "map" and view.layer_log.size() == view.LAYERS.size(), "map drawn")
+    check(f.overlay == "map" and view.layer_log.size() == view.layers().size(), "map drawn")
     view.free()

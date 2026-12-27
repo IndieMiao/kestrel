@@ -1,14 +1,21 @@
 extends RefCounted
-# Scripted 1-1 finger shared by K03 runs and K04 regressions: one decision per tick from
+# Scripted 1-1 finger shared by K03 runs and K04 regressions (KES-C-116: on a dungeon run it hands
+# over to tests/lib/dungeon_pilot.gd): one decision per tick from
 # the visible state (positions, telegraphs). Walks into enemies, dodges red telegraphs,
 # flanks guards, uses the barrel and (optionally) calls the next wave. On a stage with a
 # boss kit (KES-C-31) it hands over to tests/lib/boss_finger.gd. KES-C-59: only living
 # heroes are kept out of the red; with nothing to dodge it walks the rally point onto a
 # downed hero that can still be revived and holds it there.
 const BossFinger = preload("res://tests/lib/boss_finger.gd")
+const DungeonPilot = preload("res://tests/lib/dungeon_pilot.gd")
 
 # seen (KES-C-39): reaction delay in ticks; a red telegraph younger than that is not dodged yet.
 static func active(s, call_waves := true, seen := 0):
+    if s.get("map") != null and not s.map.is_empty():
+        # KES-C-116: the chapter's stages are dungeons: the dungeon autopilot (walls, packs, the
+        # arena boss with the boss finger) instead.
+        DungeonPilot.steer(s, DungeonPilot.boss_goal_of(s, seen))
+        return
     if call_waves and s.can_call_next_wave():
         s.call_next_wave()
     if not s.kit.is_empty():

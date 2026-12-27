@@ -1,5 +1,5 @@
 extends RefCounted
-# KES-C-111 experiment (not merged): the dungeon map baked into one pixel-art image. Used by the
+# KES-C-111 (KES-C-116: the chapter's dungeons, formerly the experiment): the dungeon map baked into one pixel-art image. Used by the
 # view (src/ui/dungeon_view.gd) and the map sheets (tests/c111_map_sheet.gd).
 #
 # dungeon.json art: textures and sprites from art.dir/<theme> (tools/dungeon_art.py, PixelLab,

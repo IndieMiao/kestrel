@@ -20,6 +20,10 @@ extends SceneTree
 # the game is changed; the in-memory profile never touches the player's save. A title card and
 # a bottom strip mark the picture as a virtual screen, not a physical display; taps show as
 # rings, the steering thumb (KES-C-64: on the floating stick, away from the squad) as a dot.
+# KES-C-116: the chapter's stages are dungeons now (tests/c116_chapter.gd); this tour's captions,
+# kill counts, boss walk and rocks are the field's, so it plays 0.5.0's field (each stage's dungeon
+# block taken out, Content.field_stages, the fallback battle.json keeps). The dungeon clips are
+# tools/record_c113.py's (and KES-C-115's).
 #   godot --headless --path game --script res://tests/tour_record.gd      (flow check only)
 # Recorded by tools/record_tour.py (Movie Maker under xvfb-run), which passes:
 #   -- --fps 30 --commit <sha> --machine <host> --screen "<virtual screen>" --version <v> [--sound]
@@ -95,6 +99,7 @@ func _initialize():
 
 func run():
     view = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
+    view.field_stages = true    # KES-C-116: this tour is the 0.3.x field cut (see the header)
     view.save_dir = ""   # in-memory profile, never the player's save
     DirAccess.remove_absolute(SETTINGS)
     view.settings_path = SETTINGS   # KES-C-64: default switches (stick control), not the player's

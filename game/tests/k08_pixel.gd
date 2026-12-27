@@ -10,8 +10,12 @@ extends SceneTree
 # warning's hatching is drawn again over them, and a
 # missing background, icon or mob set falls back to the placeholder with one warning each while
 # a battle runs on.
+# KES-C-116: the chapter's stages are dungeons now (tests/c116_chapter.gd); the late-game crowd here is the field's, so this test
+# runs on 0.5.0's field (each stage's dungeon block taken out, Content.field_stages, the fallback
+# battle.json keeps).
 #   godot --headless --path game --script res://tests/k08_pixel.gd
 const PixelArt = preload("res://src/ui/pixel_art.gd")
+const Content = preload("res://src/battle/battle_content.gd")
 const MobSprites = preload("res://src/ui/mob_sprites.gd")
 const PixelFx = preload("res://src/ui/pixel_fx.gd")
 const HeroSprites = preload("res://src/ui/hero_sprites.gd")
@@ -289,6 +293,7 @@ func test_missing():
 
 func new_view(cfg_path := ""):
     var view = load("res://scenes/battle.tscn").instantiate()
+    view.field_stages = true
     view.manual = true
     view.home_at_start = false   # KES-C-48: straight into 1-1
     view.save_dir = ""

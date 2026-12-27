@@ -5,8 +5,12 @@ extends SceneTree
 # 操控 on the pause panel and in 设置 switches back to finger follow (saved); arrow keys and
 # WASD move the squad in either mode. Recorded stick input replays to the same events.
 # Last, 1-1 to 1-5 in a row on one flow, steered by the stick only (tests/lib/stick_hand.gd).
+# KES-C-116: the chapter's stages are dungeons now (tests/c116_chapter.gd); the stick checks here measure the circle on the field's one-screen map and steer 1-1 to 1-5 by its screen policy (the dungeon's stick, walls and camera: tests/c111_dungeon.gd, c113_dungeon.gd), so this test
+# runs on 0.5.0's field (each stage's dungeon block taken out, Content.field_stages, the fallback
+# battle.json keeps).
 #   godot --headless --path game --script res://tests/c64_stick.gd
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
+const Content = preload("res://src/battle/battle_content.gd")
 const RallyInput = preload("res://src/battle/rally_input.gd")
 const SquadSim = preload("res://src/battle/squad_sim.gd")
 const Ground = preload("res://src/battle/ground.gd")
@@ -43,7 +47,7 @@ func run():
     quit(1 if failures else 0)
 
 func flow():
-    var f = BattleFlow.new({}, {}, settings, "")
+    var f = BattleFlow.new(Content.field_stages(Content.load_all()), {}, settings, "")
     f.new_run("pine_01")
     f.sim.up.on = false          # no level-up panel in the middle of a measurement
     return f
@@ -193,21 +197,21 @@ func test_settings():
     f.release(0)
     f.retry()
     check(f.input.control == RallyInput.FINGER, "retry keeps the control")
-    var g = BattleFlow.new({}, {}, settings, "")
+    var g = BattleFlow.new(Content.field_stages(Content.load_all()), {}, settings, "")
     check(g.control == RallyInput.FINGER and g.input.control == RallyInput.FINGER, "a restart reads the saved control")
     # 设置 from home switches it back.
     g.open_home()
     check(g.press(at(L.home_settings), 0) == "settings", "设置 opens")
     check(g.press(at(L.settings_buttons.control), 0) == "control" and g.control == RallyInput.STICK, "操控 in 设置 switches to the stick")
     check(g.overlay == "settings", "the settings panel stays open")
-    var h = BattleFlow.new({}, {}, settings, "")
+    var h = BattleFlow.new(Content.field_stages(Content.load_all()), {}, settings, "")
     check(h.control == RallyInput.STICK, "saved back to the stick")
     # A bad saved value falls back to the default.
     c = ConfigFile.new()
     c.load(settings)
     c.set_value("input", "control", "wheel")
     c.save(settings)
-    check(BattleFlow.new({}, {}, settings, "").control == str(f.ui.control_default), "an unknown saved control falls back to the default")
+    check(BattleFlow.new(Content.field_stages(Content.load_all()), {}, settings, "").control == str(f.ui.control_default), "an unknown saved control falls back to the default")
     DirAccess.remove_absolute(settings)
 
 # ---- 4. arrow keys / WASD ----
@@ -321,6 +325,7 @@ func drag(view, id: int, p: Vector2):
 
 func test_view():
     var view = load("res://scenes/battle.tscn").instantiate()
+    view.field_stages = true
     view.save_dir = ""
     view.settings_path = settings
     view.manual = true
@@ -406,7 +411,7 @@ func play(f, stats: Dictionary):
         f.release(0)
 
 func test_all_stages():
-    var f = BattleFlow.new({}, {}, settings, "")
+    var f = BattleFlow.new(Content.field_stages(Content.load_all()), {}, settings, "")
     var line: Array = []
     for id in f.stage_order():
         f.new_run(id)

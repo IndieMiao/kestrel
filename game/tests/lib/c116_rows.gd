@@ -1,0 +1,101 @@
+extends RefCounted
+# KES-C-116 scripted runs of the chapter's dungeon stages (tests/c116_runs.gd 1-1 and 1-2, c116_fort_runs 1-3,
+# c116_late_runs 1-4, c116_throne_runs 1-5): the team and heroes a player has on first reaching each
+# stage (tests/lib/c39_play.gd stage_team, tests/lib/hero_path.gd), the dungeon autopilot
+# (tests/lib/dungeon_pilot.gd: the nearest pack, the arena last, the 1-3 boss finger in the arena,
+# reaction 9 ticks), the first level-up card. Beside them the same stage on 0.5.0's field (the
+# stage without its dungeon block) played by the 走位 finger (tests/lib/c39_play.gd, reaction 9
+# ticks, no time cap; the first two seeds) for the coins it paid. Scripted hands stand for no real player.
+const DungeonSim = preload("res://src/battle/dungeon_sim.gd")
+const DungeonGen = preload("res://src/battle/dungeon_gen.gd")
+const Content = preload("res://src/battle/battle_content.gd")
+const Play = preload("res://tests/lib/c39_play.gd")
+const HeroPath = preload("res://tests/lib/hero_path.gd")
+const LevelUp = preload("res://tests/lib/levelup.gd")
+const Pilot = preload("res://tests/lib/dungeon_pilot.gd")
+const PINE := ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"]
+const CAP_SEC := 600
+
+# One dungeon run: {outcome, time, mobs, kills, gold, downs, hp, max_hp, boss_moves}.
+static func dungeon(data: Dictionary, stage: String, seed: int) -> Dictionary:
+    var s := DungeonSim.new(data, stage, {"dungeon_seed": seed, "team": Play.stage_team(stage, data),
+        "heroes": HeroPath.stage_heroes(stage, data), "seed": seed})
+    while s.outcome == "" and s.tick_count < 60 * CAP_SEC:
+        LevelUp.sim(s, [])
+        Pilot.steer(s, Pilot.boss_goal_of(s, 9))
+        s.step()
+        s.drain_events()
+    var r: Dictionary = s.result()
+    r["mobs"] = s.total_mobs
+    r["boss_moves"] = s.boss_moves.duplicate()
+    return r
+
+# One 0.5.0 field run of the stage (the content without the dungeon blocks).
+static func field(stage: String, seed: int) -> Dictionary:
+    return Play.play(stage, {"style": "active", "seed": seed, "seen": 9, "cap_sec": 0, "content": Content.field_stages(Content.load_all())})
+
+static func wins(rows: Array) -> Array:
+    return rows.filter(func(r): return r.outcome == "victory")
+
+static func mean(rows: Array, key: String) -> float:
+    if rows.is_empty():
+        return 0.0
+    var t := 0.0
+    for r in rows:
+        t += float(r[key])
+    return t / rows.size()
+
+# Enemies on the map (the boss not counted) of each stage, mean over seeds: the map alone.
+static func map_mobs(data: Dictionary, seeds: Array) -> Array:
+    var out: Array = []
+    for id in PINE:
+        var n := 0
+        for sd in seeds:
+            var st: Dictionary = DungeonSim.stage_entry(data, data.dungeon, id)
+            var m := DungeonGen.generate(DungeonSim.stage_cfg(data.dungeon, st.over), sd, bool(st.boss))
+            for p in m.packs:
+                n += p.units.size()
+            if bool(st.boss):
+                for k in DungeonSim.stage_cfg(data.dungeon, st.over).boss.escort.values():
+                    n += int(k)
+        out.append(float(n) / seeds.size())
+    return out
+
+# The runs of stages; returns [[ok, what], ...] for the caller's check(). Prints C116_RUN lines.
+static func runs(data: Dictionary, stages: Array, seeds: Array) -> Array:
+    var out: Array = []
+    var mm := map_mobs(data, seeds)
+    print("C116_MAP_MOBS seeds=%s %s" % [seeds, mm.map(func(x): return "%.1f" % x)])
+    for i in range(mm.size() - 1):
+        out.append([mm[i + 1] > mm[i], "more enemies on %s's maps than on %s's (%.1f vs %.1f)" % [PINE[i + 1], PINE[i], mm[i + 1], mm[i]]])
+    for id in stages:
+        var st: Dictionary = Content.find_stage(data.battle, id)
+        var d: Array = []
+        var f: Array = []
+        for sd in seeds:
+            d.append(dungeon(data, id, sd))
+        # The 0.5.0 field on the first two seeds only (its pay barely moves: a fixed kill goal, the
+        # boss stages a few kills either way), to keep the remote check's load down.
+        for sd in seeds.slice(0, 2):
+            f.append(field(id, sd))
+        var dw := wins(d)
+        var fw := wins(f)
+        var times: Array = dw.map(func(r): return r.time)
+        print("C116_RUN %s dungeon wins=%d/%d mobs=%.1f (%d..%d) time=%.1fs (%s) coins=%.1f downs=%d star_time=%d" % [id, dw.size(), d.size(),
+            mean(d, "mobs"), d.map(func(r): return r.mobs).min(), d.map(func(r): return r.mobs).max(), mean(dw, "time"),
+            "..".join([str(roundi(times.min())), str(roundi(times.max()))]) if not times.is_empty() else "-",
+            mean(dw, "gold"), d.reduce(func(a, r): return a + int(r.downs), 0), int(st.dungeon.star_time)])
+        print("C116_RUN %s field_0.5.0 wins=%d/%d kills=%.1f time=%.1fs coins=%.1f" % [id, fw.size(), f.size(), mean(fw, "kills"), mean(fw, "time"), mean(fw, "gold")])
+        for k in range(d.size()):
+            print("C116_ROW %s seed=%d %s t=%.0f mobs=%d kills=%d coins=%d downs=%d hp=%d/%d boss_moves=%s%s" % [id, seeds[k],
+                d[k].outcome, d[k].time, d[k].mobs, d[k].kills, d[k].gold, d[k].downs, d[k].hp, d[k].max_hp, var_to_str(d[k].boss_moves).replace("\n", ""),
+                " | field %s t=%.0f coins=%d" % [f[k].outcome, f[k].time, f[k].gold] if k < f.size() else ""])
+        out.append([dw.size() * 3 >= d.size() * 2, "%s: the scripted pilot clears at least two runs in three (%d/%d)" % [id, dw.size(), d.size()]])
+        if not dw.is_empty() and not fw.is_empty():
+            var ratio := mean(dw, "gold") / mean(fw, "gold")
+            out.append([absf(ratio - 1.0) <= 0.2, "%s: a win pays within 20%% of 0.5.0's (%.0f vs %.0f, %+.0f%%)" % [id, mean(dw, "gold"), mean(fw, "gold"), (ratio - 1.0) * 100.0]])
+            out.append([float(st.dungeon.star_time) >= mean(dw, "time"), "%s: the pilot's mean win is inside the time star (%.0f s <= %d s)" % [id, mean(dw, "time"), int(st.dungeon.star_time)]])
+        if st.dungeon.has("boss"):
+            out.append([dw.all(func(r): return int(r.boss_moves.get("charge", 0)) + int(r.boss_moves.get("leap", 0)) + int(r.boss_moves.get("shift", 0)) > 0),
+                "%s: every won run saw the arena moves" % id])
+    return out
