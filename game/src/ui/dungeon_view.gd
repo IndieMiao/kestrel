@@ -463,7 +463,7 @@ func _amb_sound(want: bool):
         var w: AudioStreamWAV = null
         if FileAccess.file_exists(path):
             w = AudioStreamWAV.load_from_buffer(FileAccess.get_file_as_bytes(path))
-        _amb_player.stream = WavLoop.loop_whole(w)    # KES-C-117: ends at frames - 1
+        _amb_player.stream = WavLoop.loop_whole(w)    # KES-C-117: no read past the data at the wrap
         _amb_player.volume_db = float(sc.get("db", -14.0))
         if AudioServer.get_bus_index("Music") >= 0:
             _amb_player.bus = "Music"

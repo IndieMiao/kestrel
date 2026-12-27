@@ -1,15 +1,16 @@
 extends SceneTree
 # KES-C-117: every looping AudioStreamWAV the game plays wraps inside its data. The 0.6.0 Android
 # build died in the audio thread each time the 16 s dungeon / jungle ambient loop wrapped: the loop
-# ended at the frame count (loop_end = frames) and the mixer read the frame after it, one frame
-# past the sample buffer (docs/plans/C-117.md). Headless: the frame counts are taken from the data
-# here, not from src/ui/wav_loop.gd, so the old setting fails these checks.
+# ended at the frame count (loop_end = frames) and the mixer read the sample at index loop_end, one
+# frame past the sample buffer (docs/plans/C-117.md). Headless: the frame counts are taken from the
+# data here, not from src/ui/wav_loop.gd, so the old setting fails these checks.
 #   godot --headless --path game --script res://tests/c117_audio_loops.gd
 const DungeonFlow = preload("res://src/ui/dungeon_flow.gd")
 const Sfx = preload("res://src/ui/sfx.gd")
 const WavLoop = preload("res://src/ui/wav_loop.gd")
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const CFG := "user://c117_audio_loops.cfg"
+const MARGIN := 16     # frames a PCM loop keeps readable after its end (the mixer was measured to read 1)
 var failures := 0
 
 func check(ok: bool, what: String):
@@ -40,11 +41,22 @@ func data_frames(w: AudioStreamWAV) -> int:
         return w.data.size() / ch
     return roundi(w.get_length() * w.mix_rate)
 
-# The mixer reads loop_end + 1 at the wrap: loop_end must stay below the last frame index + 1.
+# The mixer reads the sample at index loop_end at the wrap: loop_end must stay below the frame count.
 func inside(w: AudioStreamWAV, what: String):
     var n := data_frames(w)
     check(w.loop_end <= n - 1, "%s: loop end %d stays inside its %d frames (at most %d)" % [what, w.loop_end, n, n - 1])
     check(w.loop_begin >= 0 and w.loop_begin < w.loop_end, "%s: loop %d..%d is not empty" % [what, w.loop_begin, w.loop_end])
+
+# A PCM loop over a whole clip of `frames` frames: it ends at the clip's end, at least MARGIN
+# frames stay readable after it, and those are the loop's first frames (an exact seam).
+func padded(w: AudioStreamWAV, frames: int, what: String):
+    var bpf := (2 if w.stereo else 1) * (2 if w.format == AudioStreamWAV.FORMAT_16_BITS else 1)
+    var n := data_frames(w)
+    check(w.loop_mode == AudioStreamWAV.LOOP_FORWARD and w.loop_begin == 0 and w.loop_end == frames,
+        "%s: loops forward over all %d frames (%d..%d)" % [what, frames, w.loop_begin, w.loop_end])
+    check(n - w.loop_end >= mini(MARGIN, frames), "%s: %d frames readable after the loop end (at least %d)" % [what, n - w.loop_end, mini(MARGIN, frames)])
+    var tail := n - w.loop_end
+    check(w.data.slice(w.loop_end * bpf, n * bpf) == w.data.slice(0, tail * bpf), "%s: the frames after the end repeat the loop start" % what)
 
 func pcm(frames: int, stereo: bool, fmt: int) -> AudioStreamWAV:
     var w := AudioStreamWAV.new()
@@ -53,22 +65,25 @@ func pcm(frames: int, stereo: bool, fmt: int) -> AudioStreamWAV:
     w.mix_rate = 22050
     var b := PackedByteArray()
     b.resize(frames * (2 if stereo else 1) * (2 if fmt == AudioStreamWAV.FORMAT_16_BITS else 1))
+    for i in b.size():
+        b[i] = (i * 7 + 3) % 251
     w.data = b
     return w
 
 func helper():
     for c in [[352800, false, AudioStreamWAV.FORMAT_16_BITS], [1000, true, AudioStreamWAV.FORMAT_16_BITS],
-            [777, false, AudioStreamWAV.FORMAT_8_BITS], [500, true, AudioStreamWAV.FORMAT_8_BITS]]:
+            [777, false, AudioStreamWAV.FORMAT_8_BITS], [500, true, AudioStreamWAV.FORMAT_8_BITS], [10, false, AudioStreamWAV.FORMAT_16_BITS]]:
         var w := pcm(c[0], c[1], c[2])
         check(WavLoop.frames(w) == c[0], "helper: %d frames counted (%d)" % [c[0], WavLoop.frames(w)])
         WavLoop.loop_whole(w)
-        check(w.loop_mode == AudioStreamWAV.LOOP_FORWARD and w.loop_begin == 0 and w.loop_end == c[0] - 1,
-            "helper: the whole loop of %d frames is 0..%d (%d..%d)" % [c[0], c[0] - 1, w.loop_begin, w.loop_end])
+        padded(w, c[0], "helper %d frames" % c[0])
         check(WavLoop.problem(w) == "", "helper: no problem after loop_whole (%s)" % WavLoop.problem(w))
-        w.loop_end = c[0]     # the 0.6.0 setting
-        check(WavLoop.problem(w) != "", "helper: loop_end = frames is reported")
-        WavLoop.clamp_end(w)
-        check(w.loop_end == c[0] - 1, "helper: clamp_end pulls frames back to frames - 1 (%d)" % w.loop_end)
+        var old := pcm(c[0], c[1], c[2])
+        old.loop_mode = AudioStreamWAV.LOOP_FORWARD
+        old.loop_end = c[0]     # the 0.6.0 setting
+        check(WavLoop.problem(old) != "", "helper: loop_end = frames without padding is reported")
+        WavLoop.clamp_end(old)
+        check(old.loop_end == c[0] - 1 and WavLoop.problem(old) == "", "helper: clamp_end pulls frames back to frames - 1 (%d)" % old.loop_end)
     var off := pcm(100, false, AudioStreamWAV.FORMAT_16_BITS)
     check(WavLoop.problem(off) == "" and WavLoop.clamp_end(off).loop_end == 0, "helper: a stream without a loop is left alone")
     check(WavLoop.loop_whole(null) == null and WavLoop.clamp_end(null) == null, "helper: null passes through")
@@ -149,9 +164,9 @@ func ambient_loops():
         if not (w is AudioStreamWAV):
             continue
         seen[theme] = true
-        check(w.loop_mode == AudioStreamWAV.LOOP_FORWARD, "ambient %s: loops forward" % theme)
+        var file := AudioStreamWAV.load_from_buffer(FileAccess.get_file_as_bytes(str(f.data.dungeon.ambience.fx.sound[theme])))
         inside(w, "ambient %s" % theme)
-        check(w.loop_begin == 0 and w.loop_end == data_frames(w) - 1, "ambient %s: loops over the whole clip (0..%d of %d)" % [theme, w.loop_end, data_frames(w)])
+        padded(w, data_frames(file), "ambient %s" % theme)
         plays_past_wrap(w, "ambient %s" % theme)
         w = null
     check(seen.size() == 2, "ambient: both themes checked %s" % [seen.keys()])
