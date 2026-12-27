@@ -1,6 +1,6 @@
 extends RefCounted
-# KES-C-116 scripted runs of the chapter's dungeon stages (tests/c116_runs.gd 1-1 .. 1-3,
-# tests/c116_late_runs.gd 1-4 and 1-5): the team and heroes a player has on first reaching each
+# KES-C-116 scripted runs of the chapter's dungeon stages (tests/c116_runs.gd 1-1 and 1-2, c116_fort_runs 1-3,
+# c116_late_runs 1-4, c116_throne_runs 1-5): the team and heroes a player has on first reaching each
 # stage (tests/lib/c39_play.gd stage_team, tests/lib/hero_path.gd), the dungeon autopilot
 # (tests/lib/dungeon_pilot.gd: the nearest pack, the arena last, the 1-3 boss finger in the arena,
 # reaction 9 ticks), the first level-up card. Beside them the same stage on 0.5.0's field (the
