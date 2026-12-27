@@ -399,6 +399,7 @@ func _draw_mob_sprite(m: Dictionary, alpha: float):
 
 # ---- KES-C-113: fog of war, tree occlusion without flicker, light and atmosphere ----
 const DungeonAmbience = preload("res://src/ui/dungeon_ambience.gd")
+const WavLoop = preload("res://src/ui/wav_loop.gd")
 const DLAYERS := ["ground", "amb_ground", "decals", "rally_circle", "danger_fill", "units", "xray", "skills",
     "amb_air", "fog", "amb_grade", "amb_light", "amb_vignette", "warn_outline", "numbers", "hud", "overlay"]
 const DSHAKEN := ["ground", "amb_ground", "decals", "rally_circle", "danger_fill", "units", "xray", "skills",
@@ -462,11 +463,7 @@ func _amb_sound(want: bool):
         var w: AudioStreamWAV = null
         if FileAccess.file_exists(path):
             w = AudioStreamWAV.load_from_buffer(FileAccess.get_file_as_bytes(path))
-        if w != null:
-            w.loop_mode = AudioStreamWAV.LOOP_FORWARD
-            w.loop_begin = 0
-            w.loop_end = int(w.get_length() * w.mix_rate)
-        _amb_player.stream = w
+        _amb_player.stream = WavLoop.loop_whole(w)    # KES-C-117: no read past the data at the wrap
         _amb_player.volume_db = float(sc.get("db", -14.0))
         if AudioServer.get_bus_index("Music") >= 0:
             _amb_player.bus = "Music"
