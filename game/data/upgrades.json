@@ -5,6 +5,8 @@
   "offer": {"count": 3, "owned_weight": 2.0, "evolve_weight": 3.0},
   "max_level": 4,
   "freeze_boss": false,
+  "main_line": false,
+  "note_main_line": "KES-C-129 (KES-C-119 plan A): main_line false turns the cards off on the main line (the chapter's dungeon stages, battle.json stages with a dungeon block); there the kills give the heroes their own XP instead (progression.json hero_levels.kill_share). true brings the cards back there. The cards, their code and data stay (a later trial mode may use them); the 0.5.0 field and the lab's dungeon stages keep them.",
   "fallback": {"id": "mend", "name": "急救", "desc": "每名英雄回复 {pct}% 生命，倒下的英雄带 {revive_pct}% 生命扶起", "pct": 15, "revive_pct": 30},
   "upgrades": [
     {"id": "wide", "name": "号令扩圈", "evolve": "统御之环", "weight": 10, "color": "62feda",

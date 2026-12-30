@@ -276,6 +276,13 @@ func goal_met() -> bool:
 func _scatter():
     boss_death.scattered = true     # the rest of the map stays to be cleared
 
+# KES-C-129: the chapter's stages (a battle.json dungeon block) are the main line; the lab's are not.
+func main_line() -> bool:
+    return stage.get("dungeon") is Dictionary
+
+func kill_total() -> int:
+    return total_mobs
+
 func progress() -> float:
     if outcome == "victory":
         return 1.0

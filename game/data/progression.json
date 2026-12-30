@@ -7,7 +7,9 @@
   "first":{"pine_01":80,"pine_02":120,"pine_03":220,"pine_04":200,"pine_05":320},
   "replay":0.5,
   "defeat_max":0.3,
-  "catch_up":2.0
+  "catch_up":2.0,
+  "kill_share":0.6,
+  "note_kill_share":"KES-C-129 主线（第一章地下城关）里击杀就给英雄经验：本局胜利该拿的经验（首通 first 或重刷 replay 倍）里 kill_share 这一份随击杀进度（已杀 / 地图总怪数）在局内拿到，英雄升级飘字、不暂停；胜利结算的总量不变（剩下的在结算时补齐），失败按 defeat_max 结算但不少于局内已拿到的。0 关闭。"
  },
  "gear":[
   ["edge","锋刃","weapon","穿戴者普攻伤害 +15%"],

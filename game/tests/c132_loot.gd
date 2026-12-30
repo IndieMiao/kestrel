@@ -99,6 +99,10 @@ func test_view():
     var bm: Array = f.hud().boons
     check(bm.size() == 1 and str(bm[0].text).contains(str(bm[0].name)) and int(bm[0].left_s) <= 30, "the chip names the boon and its seconds (%s)" % [bm[0].text if not bm.is_empty() else ""])
     check(bm.is_empty() or not Rect2(bm[0].rect).intersects(BattleFlow.rect(f.ui.layout.boss_bar).grow(12)), "the chip stays clear of the boss bar")
+    # KES-C-129's level-up lines stack from layout.hero_toast; three of them stay above the chips.
+    var ht: Rect2 = BattleFlow.rect(f.ui.layout.hero_toast)
+    var three := Rect2(ht.position, Vector2(ht.size.x, ht.size.y * 3 + 12))
+    check(bm.is_empty() or not Rect2(bm[0].rect).intersects(three), "the chip stays clear of three level-up lines (%s, %s)" % [bm[0].rect if not bm.is_empty() else "", three])
     f.quit()
     for i in range(10):
         v.tick(1.0 / 60.0)

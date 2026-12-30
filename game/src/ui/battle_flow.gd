@@ -56,7 +56,9 @@ extends RefCounted
 # (levelup_model()); a card press picks it (press returns "pick:<id>") and the battle goes
 # on, or the next queued level-up opens. Like every overlay it swallows other touches; the
 # pause button and device back do nothing until a card is taken. hud() adds the run level
-# and XP bar.
+# and XP bar. KES-C-129: not on the chapter's dungeon stages (upgrades.json main_line false, so
+# neither the panel nor the bar); there the kills level the heroes (src/battle/hero_xp.gd) and
+# hud().hero_toasts holds a line per new level, the battle going on.
 # KES-C-45: hud() carries the drag guide (guide_model(): on the first stage until it is
 # first cleared, until the rally point has travelled drag_guide.drag_px, and again after
 # idle_sec without moving). The result's headline names a defeat's reason in big type
@@ -328,7 +330,8 @@ func new_run(id := "", t: Dictionary = {}):
     # K06b: talents and level apply to every team, a trial one included; KES-C-60: each fielded
     # hero brings the gear it wears.
     var opts: Dictionary = Progression.loadout(profile, data)
-    opts.merge({"first_clear": first_clear_open() and not trial, "team": team, "seed": hash(run_id)}, true)
+    # KES-C-129: a trial books no XP, so its kills give none either.
+    opts.merge({"first_clear": first_clear_open() and not trial, "team": team, "seed": hash(run_id), "hero_xp": not trial}, true)
     sim = _new_sim(opts)
     input = RallyInput.new(sim, layout("field"))
     input.set_lift_mode(lift_mode)
@@ -1854,6 +1857,7 @@ func hud() -> Dictionary:
         "level_on": Upgrades.enabled(sim), "level": int(sim.up.get("level", 1)),
         "xp": int(sim.up.get("xp", 0)), "xp_need": Upgrades.need(sim) if Upgrades.enabled(sim) else 0,
         "boons": boons_model(),
+        "hero_toasts": hero_toasts(),
     }
 
 # KES-C-132: the shrine boons running now, for the HUD chips under the top bar: [{kind, name, line,
@@ -1870,6 +1874,19 @@ func boons_model() -> Array:
         b["text"] = text("boon") % [b.name, b.left_s]
         b["rect"] = Rect2(float(L.x), float(L.y) + i * (float(L.h) + float(L.gap)), float(L.w), float(L.h))
         out.append(b)
+    return out
+
+# KES-C-129: one line at the top for each hero level the kills gave in the last ui.json
+# fx.hero_toast_sec of battle time ("布鲁诺 升到 4 级 · 天赋点 +1"), newest last; age 0..1. The
+# battle goes on (sim ticks: the lines wait while a panel is open).
+func hero_toasts() -> Array:
+    var out: Array = []
+    var span: int = sim.ticks(float(ui.fx.get("hero_toast_sec", 2.5)))
+    for u in sim.hx.get("ups", []):
+        var age: int = sim.tick_count - int(u.tick)
+        if age < span:
+            out.append({"hero": str(u.hero), "level": int(u.level), "age": float(age) / span,
+                "text": text("hero_level_up") % [hero_names.get(str(u.hero), str(u.hero)), int(u.level), 1]})
     return out
 
 # Goal boss HP left in whole percent (0 once it is down).
