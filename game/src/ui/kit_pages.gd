@@ -41,6 +41,9 @@ extends RefCounted
 #     the result's chest cards and 本局拾取 cells better for a hero of the team; the detail's comparison
 #     head says 综合 +x %; 一键换装 ▲n (grey with nothing to change) and 全队换装 (the team one after
 #     another, loose unlocked items only).
+#   - KES-C-140 (design KES-C-134 v2 section 5, plan R-A): an item picked up in a run better for a fielded
+#     hero names it in the float text (pick_better, flow annotates the pickup event); the result's row under
+#     本局拾取 "▲ n 件比身上好 · 全部换上" (wear_model): 全队换装 with only this run's items, saved at once.
 # Rects are ui.json layout kit_*; texts ui.json text kit_*.
 const Gear = preload("res://src/meta/gear.gd")
 const GearScore = preload("res://src/meta/gear_score.gd")
@@ -67,6 +70,9 @@ var _plans := {}               # KES-C-137: {hero: GearScore.plan()} as asked fo
 var _board_key = null          # what _board and _plans were worked out for (the kit, heroes, team and data)
 var _seen_ref = null           # the profile and [frame, kit.next, bag, stash sizes] board() last checked
 var _seen_quick: Array = []
+var wear_note := ""            # KES-C-140: what the result's 全部换上 did (its row shows it), "" before
+var wear_ok := true
+var _run_who := {}             # KES-C-140: {hero: [GearScore.who, worn_map]} read once a run for the pickup hints
 
 func _init(flow):
     f = flow
@@ -119,6 +125,9 @@ func reset():
 func new_run():
     reset()
     chest_open = false
+    wear_note = ""
+    wear_ok = true
+    _run_who = {}
 
 # ---- the hero's numbers and what it can use ----
 
@@ -224,6 +233,23 @@ func mark(u: String, hero := "", among: Array = []) -> Dictionary:
 # Better for a hero of the team (the result's chest and 本局拾取).
 func team_better(u: String) -> bool:
     return not better_for(u, team_ids()).is_empty()
+
+# KES-C-140 (design KES-C-134 v2 section 5, plan R-A): the fielded hero an item picked up in the run (not
+# in the kit yet) is better for than what it wears, the most raised one; "" for nobody. Each hero's
+# numbers and worn kit are read once a run (the profile does not change until the settlement).
+func pick_better(it: Dictionary) -> String:
+    if it.is_empty() or not Gear.on(f.data) or GearScore.cfg(f.data).is_empty():
+        return ""
+    var top := ""
+    var best := -INF
+    for h in team_ids():
+        if not _run_who.has(h):
+            _run_who[h] = [GearScore.who(f.profile, f.data, h), GearScore.worn_map(f.profile, h)]
+        var g := GearScore.gain(f.data, _run_who[h][0], _run_who[h][1], it)
+        if bool(g.better) and float(g.gain) > best:
+            best = float(g.gain)
+            top = h
+    return top
 
 # A loose item better for hero in slot s.
 func slot_better(hero: String, s: String) -> bool:
@@ -1125,7 +1151,8 @@ func chest_model(lift: float) -> Dictionary:
     var n := items.size()
     var cw := float(C.card_w)
     var gap := float(C.gap)
-    var x0 := 360.0 - (n * cw + (n - 1) * gap) * 0.5
+    var cx := float(L("kit_wear").side_cx) if wear_side() else 360.0      # KES-C-140: 全部换上 beside it
+    var x0 := cx - (n * cw + (n - 1) * gap) * 0.5
     var cards: Array = []
     for i in range(n):
         var d: Dictionary = items[i]
@@ -1140,7 +1167,7 @@ func chest_model(lift: float) -> Dictionary:
     var bag: Array = Gear.g(f.profile).get("bag", [])
     var boss := kind == "boss"
     return {"kind": kind, "boss": boss, "open": chest_open, "best_q": best if best >= Gear.YELLOW else -1,
-        "rect": Rect2(360.0 - float(C.box_w) * 0.5, y, float(C.box_w), float(C.h)), "area": Rect2(96, y, 528, float(C.h)),
+        "rect": Rect2(cx - float(C.box_w) * 0.5, y, float(C.box_w), float(C.h)), "area": Rect2(96, y, 528, float(C.h)),
         "title": t("kit_boss_chest") if boss else t("kit_chest"), "tap": t("kit_chest_tap"), "cards": cards,
         "bag_line": t("bag_count") % [bag.size(), Gear.bag_size(f.data)]}
 
@@ -1149,6 +1176,9 @@ func chest_model(lift: float) -> Dictionary:
 func press_result(p: Vector2, lift: float) -> String:
     if pop != "":
         return press_pop(p)
+    var wm := wear_model(lift)
+    if not wm.is_empty() and int(wm.n) > 0 and wm.button.has_point(p):
+        return wear_all()
     var m := chest_model(lift)
     if m.is_empty():
         return ""
@@ -1161,6 +1191,95 @@ func press_result(p: Vector2, lift: float) -> String:
         if c.rect.has_point(p) and c.exists:
             return open_item(str(c.uid), "result")
     return ""
+
+# ---- KES-C-140 the result's 全部换上 (design KES-C-134 v2 section 5, plan R-A) ----
+
+# This run's own items as booked (the chest's and 本局拾取's, the elites' among them) still loose and
+# unlocked: what 全部换上 may put on.
+func run_items() -> Array:
+    var out: Array = []
+    if f.trial:
+        return out
+    for d in f.receipt.get("drops", []) + f.receipt.get("finds", []):
+        if not (d is Dictionary) or str(d.get("uid", "")) == "" or str(d.get("to", "bag")) == "sold":
+            continue
+        var u := str(d.uid)
+        var it := item(u)
+        if not it.is_empty() and Gear.place(f.profile, u) in ["bag", "stash"] and not bool(it.get("lock", false)) and not out.has(u):
+            out.append(u)
+    return out
+
+# Of them, the ones better for a hero of the team (the ▲ n of the row).
+func run_better() -> Array:
+    return run_items().filter(func(u): return team_better(str(u)))
+
+# The row under 本局拾取: {n, line, ok, side, rect, button (Rect2(): none), button_text}; {} when there is
+# nothing better and 全部换上 was not pressed (no row). Its place is where the view draws it: under the chest
+# (or the reward chips) and the 本局拾取 strip with its sold line. On a first clear whose 新功能 strip and
+# slot line fill the panel (本局拾取 is a chip) there is no room under them: it stands beside the chest's one
+# card (side; the chest moves left), a short count over the button.
+func wear_model(lift: float) -> Dictionary:
+    if f.trial or not Gear.on(f.data) or f.receipt.is_empty():
+        return {}
+    var n := run_better().size()
+    if n == 0 and wear_note == "":
+        return {}
+    var W: Dictionary = L("kit_wear")
+    var side := wear_side()
+    var r: Rect2
+    var b := Rect2()
+    if side:
+        var C: Dictionary = L("kit_chest")
+        var y0 := float(C.y) - lift + float(C.card_y)
+        r = Rect2(float(W.side_x), y0, float(W.side_w), float(C.card_h))
+        if n > 0:
+            b = Rect2(r.position.x, r.end.y - float(W.side_btn_h), r.size.x, float(W.side_btn_h))
+    else:
+        r = Rect2(float(W.x), wear_y(lift), float(W.w), float(W.h))
+        if n > 0:
+            b = Rect2(r.end.x - float(W.btn_w), r.position.y + (r.size.y - float(W.btn_h)) * 0.5, float(W.btn_w), float(W.btn_h))
+    var line := t("kit_wear_side" if side else "kit_wear_line") % n
+    var ok := true
+    if wear_note != "" and (n == 0 or not wear_ok):
+        line = wear_note        # what the press did (all on), or why nothing moved (the button stays)
+        ok = wear_ok
+    return {"n": n, "line": line, "ok": ok, "side": side, "rect": r, "button": b, "button_text": t("kit_wear_all")}
+
+# Beside the chest: 本局拾取 folded into a chip with the slot line under the 新功能 strip, the chest with one
+# card (the panel has no row left under them).
+func wear_side() -> bool:
+    if not bool(f.result_model().get("haul", {}).get("chip", false)) or f.slot_line() == "" or chest_items().size() != 1:
+        return false
+    return wear_note != "" or not run_better().is_empty()
+
+func wear_y(lift: float) -> float:
+    var C: Dictionary = L("result_cells")
+    var W: Dictionary = L("kit_wear")
+    var ch := chest_model(lift)
+    var y: float = (ch.rect.end.y if not ch.is_empty() else float(C.y) - lift + 48.0) + 8.0
+    var hm: Dictionary = f.result_model().get("haul", {})
+    if not hm.is_empty() and not bool(hm.get("chip", false)):
+        y += float(W.haul_h) + (float(W.sold_h) if str(hm.get("sold_line", "")) != "" else 0.0) + 8.0
+    return y
+
+# 全部换上: one 全队换装 with only this run's items (GearScore.team_equip pool), saved at once; what comes
+# off goes to the bag. The row then says who put on how many (or why nothing moved).
+func wear_all() -> String:
+    var r := GearScore.team_equip(f.profile, team_ids(), f.data, run_items())
+    var per := {}
+    var order: Array = []
+    for c in r.get("changes", []):
+        if not per.has(c.hero):
+            per[c.hero] = 0
+            order.append(str(c.hero))
+        per[c.hero] += 1
+    var parts: Array = order.map(func(h): return t("kit_team_part") % [hero_name(h), int(per[h])])
+    var side := wear_side()
+    var res := apply_free(r, t("kit_wear_side_done") % r.get("changes", []).size() if side else t("kit_wear_done") % "、".join(parts))
+    wear_ok = res == "ok"
+    wear_note = f.grow_notice
+    f.refresh_haul()
+    return "wear_all" if res == "ok" else res
 
 # ---- intro targets (unlocks.json kit intros) ----
 

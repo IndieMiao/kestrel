@@ -11,7 +11,8 @@
   "plate_format": "%s的 %s",
   "names": {"goblin": "哥布林", "guard": "盾兵", "archer": "弓手", "runner": "突袭兵"},
   "units": ["goblin", "guard", "archer", "runner"],
-  "drop": {"gold": 15, "gear": 1, "odds": "normal", "quality_up": 1},
+  "drop": {"gold": 15, "gear": 1, "odds": "normal", "quality_up": 1, "ground": true},
+  "note_drop": "KES-C-140 (design KES-C-134 v2 section 5, plan R-A): ground true: on a stage with ground loot (dungeon.json props) the item is rolled at the elite's death on the settlement's own stream (the same item as rolling it at the settlement) and lands where it died, to be picked up like a prop's drop; it is booked with the settlement whether or not it was picked up (a loss too, as before). false: rolled at the settlement only (KES-C-130).",
   "stages": {
     "pine_01": {"affixes": [1], "units": ["goblin", "archer", "runner"]},
     "pine_02": {"affixes": [1, 1], "units": ["goblin", "archer", "runner"]},

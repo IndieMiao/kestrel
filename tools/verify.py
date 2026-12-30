@@ -359,7 +359,7 @@ class Validation(unittest.TestCase):
         self.assertEqual(e['schema'],1)
         self.assertEqual(set(e['affixes']),{'frenzy','armored','fire','frost','summon','guardian'})
         self.assertTrue(e['hp_mult']==4.0 and e['hit_mult']==1.3 and e['size']==1.3)
-        self.assertEqual(e['drop'],{'gold':15,'gear':1,'odds':'normal','quality_up':1})
+        self.assertEqual(e['drop'],{'gold':15,'gear':1,'odds':'normal','quality_up':1,'ground':True})  # KES-C-140 ground: dropped at the death
         self.assertIn(e['drop']['odds'],g['chests'])
         for c in ('outline','plate'):
             self.assertRegex(e[c],r'^[0-9a-f]{6}$')
@@ -1126,6 +1126,17 @@ class Validation(unittest.TestCase):
         self.assertTrue(max(D[x][0]+D[x][2] for x in ('head','shoulder','chest','feet'))<=fig[0] and fig[0]+fig[2]<=D['neck'][0],'the hero between the columns')
         ks=L['kit_stats']
         self.assertTrue(ks['y'][0]>=L['kit_set'][1]+L['kit_set'][3] and ks['y'][1]+ks['h']<=L['kit_notice'][1] and ks['x'][2]+ks['w']<=696,'six numbers under the set line')
+        # KES-C-140 the result's 全部换上 row (under 本局拾取) and its place beside the chest's one card: inside the
+        # result panel, the button on the row's right end, apart from the card; its texts.
+        W,C,rp=L['kit_wear'],L['kit_chest'],L['result_panel']
+        self.assertTrue(rp[0]<W['x'] and W['x']+W['w']<rp[0]+rp[2] and W['btn_w']<W['w']//2 and W['btn_h']<=W['h'],'全部换上 row inside the panel: %s'%W)
+        card_end=W['side_cx']+C['card_w']/2
+        self.assertTrue(card_end<=W['side_x'] and W['side_x']+W['side_w']<rp[0]+rp[2] and W['side_btn_h']<=C['card_h'] and W['side_cx']-C['box_w']/2>rp[0],
+            '全部换上 beside the chest: %s'%W)
+        self.assertEqual(W['haul_h'],56,'the 本局拾取 strip height as battle_view draws it')
+        for k in ('kit_wear_line','kit_wear_all','kit_wear_done','kit_wear_side','kit_wear_side_done'):
+            self.assertTrue(u['text'][k],k)
+        self.assertTrue(u['text']['kit_wear_line'].startswith('▲') and u['text']['kit_wear_side'].startswith('▲'),'the count line starts with the triangle the view draws')
         # The item detail and the other popups: their targets inside the box, at least 48 dp, apart.
         P=L['kit_item']
         def within(r,box):

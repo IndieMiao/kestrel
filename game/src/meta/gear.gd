@@ -572,29 +572,39 @@ static func book_chest(n: Dictionary, run_id: String, stage: String, win: bool, 
 # one item at the stage's level (drop_level) on its own stream (profile_id, run_id and the drop's key), so
 # the same run always books the same items. Each goes through give() (bag, stash, then a white or blue
 # over a full stash sold for coins). Returns the give() receipts, each with its key and kind.
+# KES-C-140: an elite's drop rolled in the run already (roll_drop, on the ground) comes with its item.
 static func book_drops(n: Dictionary, run_id: String, stage: String, drops: Array, ids: Array, data: Dictionary) -> Array:
     var out: Array = []
-    var cap := stage_cap(data, stage)
     if drops.is_empty() or cfg(data).is_empty():
         return out
-    var ch: Dictionary = cfg(data).chests
     var classes := team_classes(data, ids)
     for d in drops:
         var it: Dictionary = d.get("item", {})
         if it.is_empty():
-            if cap <= 0:
+            it = roll_drop(str(n.get("profile_id", "")), run_id, stage, d, classes, data)
+            if it.is_empty():
                 continue
-            var rng := RandomNumberGenerator.new()
-            rng.seed = hash("%s/%s/%s/drop" % [str(n.get("profile_id", "")), run_id, str(d.get("key", ""))])
-            var odds := odds_up(ch.get(str(d.get("odds", "normal")), ch.normal).odds, int(d.get("up", 0)))
-            var lv := drop_level(rng, data, cap)
-            var q := find_up(rng, _pick(rng, odds), float(d.get("find", 0.0)))     # KES-C-138 寻宝 (the team's, at the kill)
-            it = roll_item(rng, data, {"level": lv, "q": q}, classes)
         var r := give(n, it, data)
         r["key"] = str(d.get("key", ""))
         r["kind"] = str(d.get("kind", ""))
         out.append(r)
     return out
+
+# The item of one drop row {key, odds, up, find} (an elite's): at the stage's level on its own stream
+# (profile_id, run_id and the row's key), {} when the stage has no drop level or gear is off. The one
+# roll for it: the settlement's (book_drops) and, KES-C-140, the run's at the elite's death (DungeonLoot
+# elite_drop, the sim given the same profile_id and run_id), so rolling it early gives the same item.
+static func roll_drop(profile_id: String, run_id: String, stage: String, d: Dictionary, classes: Array, data: Dictionary) -> Dictionary:
+    var cap := stage_cap(data, stage)
+    if cap <= 0 or cfg(data).is_empty():
+        return {}
+    var ch: Dictionary = cfg(data).chests
+    var rng := RandomNumberGenerator.new()
+    rng.seed = hash("%s/%s/%s/drop" % [profile_id, run_id, str(d.get("key", ""))])
+    var odds := odds_up(ch.get(str(d.get("odds", "normal")), ch.normal).odds, int(d.get("up", 0)))
+    var lv := drop_level(rng, data, cap)
+    var q := find_up(rng, _pick(rng, odds), float(d.get("find", 0.0)))     # KES-C-138 寻宝 (the team's, at the kill)
+    return roll_item(rng, data, {"level": lv, "q": q}, classes)
 
 # Quality odds with every quality raised k steps (the top one keeps what would go past it).
 static func odds_up(odds: Array, k: int) -> Array:

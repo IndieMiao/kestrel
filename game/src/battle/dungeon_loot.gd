@@ -168,7 +168,7 @@ static func reset(s):
     s.shrines = []
     s.ground = []
     s.boons = {}
-    s.picked = {"gold": 0, "herbs": 0, "heal": 0, "items": [], "opened": {}, "shrines": [], "spawned": 0, "swept": 0, "bonus": 0}
+    s.picked = {"gold": 0, "herbs": 0, "heal": 0, "items": [], "opened": {}, "shrines": [], "spawned": 0, "swept": 0, "bonus": 0, "elites": 0}
     s._loot_id = 0
     s.gold_carry = 0.0
     if not s.props_on:
@@ -311,6 +311,30 @@ static func open_prop(s, pr: Dictionary):
         s.ground.append(g)
         s.emit("loot_drop", {"loot": int(g.id), "kind": g.kind, "pos": to, "from": pr.p, "q": int(g.get("item", {}).get("q", -1))})
 
+# KES-C-140 (design KES-C-134 v2 section 5, plan R-A): an elite's drop row (Elites.on_kill) on a stage with
+# ground loot and elites.json drop.ground on: its item is rolled now by Gear.roll_drop on the settlement's
+# stream (the sim's opts profile_id and run_id), kept on the row ("item", booked by the settlement as it is,
+# picked up or not) and dropped where the elite died; picking it up only shows it (pick: not part of the
+# props' items, the row books it). The spot is drawn on its own stream, never the item's.
+static func elite_drop(s, row: Dictionary, at: Vector2):
+    if not bool(s.get("props_on")) or not bool(s.data.get("elites", {}).get("drop", {}).get("ground", false)) or not Gear.on(s.data):
+        return
+    var it := Gear.roll_drop(str(s.opts.get("profile_id", "")), str(s.opts.get("run_id", "")), str(s.stage.get("id", "")), row,
+        Gear.team_classes(s.data, s.lineup_ids()), s.data)
+    if it.is_empty():
+        return
+    row["item"] = it
+    var pc: Dictionary = s.pcfg
+    var rng := _rng(s, str(row.key))
+    var sc: Array = pc.get("scatter", [36, 70])
+    var a := rng.randf() * TAU
+    var to := DungeonGen.resolve(s.map, at + Vector2(cos(a), sin(a)) * rng.randf_range(float(sc[0]), float(sc[1])) * 0.5, 14.0)
+    var g := {"kind": "gear", "item": it, "elite": str(row.key), "id": s._loot_id, "p": to, "from": at,
+        "ready": s.tick_count + s.ticks(float(pc.pickup.delay_sec))}
+    s._loot_id += 1
+    s.ground.append(g)
+    s.emit("loot_drop", {"loot": int(g.id), "kind": "gear", "pos": to, "from": at, "q": int(it.q), "elite": true})
+
 static func _gold(s, kd: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
     var g: Array = kd.get("gold", [1, 1])
     return {"kind": "gold", "amount": maxi(1, rng.randi_range(int(g[0]), int(g[1])))}
@@ -407,8 +431,12 @@ static func pick(s, g: Dictionary, who: String):
             s.picked.heal = int(s.picked.heal) + n
             e["amount"] = n
         "gear":
-            s.picked.items.append(g.item.duplicate(true))
-            e.merge({"q": int(g.item.q), "name": str(g.item.name), "slot": str(g.item.slot)}, true)
+            # KES-C-140: an elite's item is booked from its row (s.elite_drops), so it is counted apart.
+            if g.has("elite"):
+                s.picked.elites = int(s.picked.get("elites", 0)) + 1
+            else:
+                s.picked.items.append(g.item.duplicate(true))
+            e.merge({"q": int(g.item.q), "name": str(g.item.name), "slot": str(g.item.slot), "item": g.item, "elite": g.has("elite")}, true)
     s.emit("pickup", e)
 
 # What is still on the ground at a victory joins the haul.
@@ -477,6 +505,7 @@ static func boons_view(s) -> Array:
 
 # The run's haul for result(): coins (gold) and items picked up, herbs picked up and the HP they gave
 # (heal), props opened by kind, shrines used, enemies that climbed out (spawned), drops picked up by the
-# victory (swept) and the extra kill coins of 财富 (bonus; already in the kill coins).
+# victory (swept), the extra kill coins of 财富 (bonus; already in the kill coins) and KES-C-140 the elites'
+# items picked up (elites; not in items: the settlement books them from result().elite_drops).
 static func haul(s) -> Dictionary:
     return s.picked.duplicate(true)

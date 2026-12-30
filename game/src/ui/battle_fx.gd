@@ -26,6 +26,7 @@ var number_seq := 0      # KES-C-50: numbers alternate their sideways drift by t
 var heavy_tags: Array = []   # KES-C-50 impact.json heavy_tags: these hits get the bigger number
 var school_colors := {}      # KES-C-102 ui.json school_colors (the view sets it): heal numbers
 var kit_colors: Array = []      # KES-C-132 ui.json kit_quality_colors (the view sets it): picked-up items
+const BETTER := "6fdc6f"        # KES-C-140: the 更好 green (KitView C_GOOD) of a picked-up item's "▲name"
 
 func _init(fx_cfg: Dictionary, tick_hz := 60):
     fx = fx_cfg
@@ -132,7 +133,11 @@ func consume(sim, events: Array):
                         var qc: Array = kit_colors
                         col = str(qc[int(e.q)]) if int(e.q) < qc.size() else "ffffff"
                 if txt != "":
-                    items.append({"kind": "text", "t0": t, "dur": ticks(fx.coin_sec) * 2, "pos": e.pos + Vector2(0, -50), "text": txt, "color": col})
+                    var it := {"kind": "text", "t0": t, "dur": ticks(fx.coin_sec) * 2, "pos": e.pos + Vector2(0, -50), "text": txt, "color": col}
+                    if str(e.get("better_name", "")) != "":
+                        # KES-C-140: better for a fielded hero (BattleFlow annotates the event): a green "▲name" after it.
+                        it.merge({"tail": "▲" + str(e.better_name), "tail_color": BETTER}, true)
+                    items.append(it)
             "shrine":
                 items.append({"kind": "text", "t0": t, "dur": ticks(fx.coin_sec) * 3, "pos": e.pos + Vector2(0, -120),
                     "text": "%s神龛" % str(e.name), "color": "fff2b0"})

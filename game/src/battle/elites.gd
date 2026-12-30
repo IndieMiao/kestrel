@@ -12,6 +12,10 @@ extends RefCounted
 # and a name plate "<affixes>的 <name>". Its death pays drop.gold ("elite:<id>" in the ledger) and
 # puts {key, kind, unit, odds, up, find (KES-C-138 寻宝, only when the team has some)} on s.elite_drops:
 # the settlement turns each into one item (Gear.book_drops, the normal chest's odds one quality up), on a loss too, as the gold.
+# KES-C-140 (design KES-C-134 v2 section 5, plan R-A): on a stage with ground loot (DungeonSim props_on) the
+# item is rolled at the death instead, on the settlement's own stream (Gear.roll_drop: the sim is given the
+# profile_id and run_id), so it is the same item; the row carries it ("item") and it lands on the ground
+# to be picked up (DungeonLoot.elite_drop). The row is booked as before whether or not it was picked up.
 # Affixes (elites.json affixes): frenzy (attack interval and chase speed), armored (front hits
 # taken less, the guard's facing check), fire (a trail of burning patches while chasing), frost (a
 # red-warned circle on itself every few seconds, chill on the heroes it hits), summon (goblins
@@ -20,6 +24,7 @@ extends RefCounted
 # the tick it first chased or was hurt to its death): the scripted runs' report.
 const Combat = preload("res://src/battle/combat.gd")
 const DungeonGen = preload("res://src/battle/dungeon_gen.gd")
+const DungeonLoot = preload("res://src/battle/dungeon_loot.gd")
 const IDS := ["frenzy", "armored", "fire", "frost", "summon", "guardian"]
 
 static func cfg(data: Dictionary) -> Dictionary:
@@ -363,6 +368,7 @@ static func on_kill(s, m: Dictionary):
         if fd > 0.0:
             row["find"] = fd        # KES-C-138 寻宝: the team's chance, rolled with the item at the settlement
         s.elite_drops.append(row)
+        DungeonLoot.elite_drop(s, row, m.p)     # KES-C-140: with ground loot, rolled now and dropped where it died
     var from := int(m.elite.engaged)
     var sec: float = float(int(s.tick_count) - from) / float(s.hz) if from >= 0 else 0.0
     s.elite_log.kills.append({"id": m.id, "unit": str(m.unit), "affixes": m.elite.affixes.duplicate(), "sec": sec, "tick": s.tick_count})
