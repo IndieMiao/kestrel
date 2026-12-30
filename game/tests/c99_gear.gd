@@ -1,7 +1,7 @@
 extends SceneTree
 # KES-C-99 0.5.0 gear, plan A (design KES-C-95 v2, Q-145) on the real content (data/gear.json)
 # with the switch on (and its off state in test_switch):
-#   - the tables: eight slots, the types and their base formula (two-handed x1.8), the 28 affixes
+#   - the tables: eight slots, the types and their base formula (two-handed x1.8), the 28 affixes (38 with KES-C-138's second batch)
 #     and the slots they may roll on (section 2's table), five qualities and their affix counts;
 #   - rolled items: slot, two-hand share, base value and affix ranges at the level, affix count by
 #     quality, no repeat, lean; set pieces (fixed set affix + 2) and legends (x1.15, upper half);
@@ -226,7 +226,7 @@ func test_tables():
         var one := "wand" if t == "staff" else "sword"
         var k := str(cfg.types[t].base.keys()[0])
         check(near(float(cfg.types[t].base[k][0]), float(cfg.types[one].base[k][0]) * 1.8) and near(float(cfg.types[t].base[k][1]), float(cfg.types[one].base[k][1]) * 1.8), "%s base = one-handed x1.8" % t)
-    check(cfg.affixes.size() == 28, "28 affixes")
+    check(cfg.affixes.size() == 38, "38 affixes (KES-C-99's 28 and KES-C-138's 10)")
     # Section 2 (by slot, the inverse of section 5's "能出在哪些槽").
     var spells := ["spell_frost", "spell_fire", "spell_arcane", "spell_nature", "spell_heal"]
     var res := ["res_frost", "res_fire", "res_arcane", "res_nature"]
@@ -239,6 +239,14 @@ func test_tables():
         "ring": ["atk", "spell", "crit", "dmg", "atk_speed", "res_all", "mana_on_hit"] + spells + res,
         "main": ["atk", "spell", "crit", "dmg", "aoe", "single", "atk_speed", "mana_on_hit"] + spells,
         "off": ["atk", "spell", "dot", "cast_speed", "hp", "armor", "res_all", "dmg_taken", "mana_regen"] + spells + res}
+    # KES-C-138 (design KES-C-134 v2 section 6, P-A): the second batch's ten and their slots.
+    var second := {"crit_dmg": ["main", "neck", "ring"], "heal_bonus": ["main", "off", "neck"], "heal_crit": ["head", "neck", "ring"],
+        "burn": ["main", "off", "neck", "ring"], "chill": ["shoulder", "off", "ring"], "shield": ["chest", "off", "shoulder"],
+        "elite_dmg": ["main", "neck", "ring"], "kill_heal": ["main", "ring", "chest"], "find": ["head", "neck", "ring"],
+        "gold_find": ["feet", "neck", "ring"]}
+    for id in second:
+        for slot in second[id]:
+            want[slot].append(id)
     for slot in want:
         var got: Array = Gear.affix_pool(data, slot, "", []).map(func(p): return p[0])
         var w: Array = want[slot]

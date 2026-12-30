@@ -87,7 +87,8 @@ static func setup(s, h: Dictionary):
         "combat": cast, "rules": Heroes.rules(s.data, id, lo), "gear_tags": gb.get("tags", {}), "gear_rules": gb.get("rules", {}),
         "pine_next": 0, "cliff_cast": -1, "cliff_hits": 0, "dawn_shields": {}, "casts": 0, "since_free": 0, "free_next": false, "dash": null,
         "fireballs": 0, "undying_used": false, "revival_used": false, "angel_next": {}, "rng": rng,
-        "base_speed": float(h.stats.speed)}, true)
+        "base_speed": float(h.stats.speed),
+        "elite_dmg": Gear.hook(gb, "elite_dmg"), "kill_heal": roundi(Gear.hook(gb, "kill_heal"))}, true)     # KES-C-138
     h.stats.range = float(h.basic.range)
     h.stats.cd = float(h.basic.cooldown)
 
@@ -143,11 +144,28 @@ static func hit(s, h: Dictionary, m: Dictionary, tag: String, value: float, kind
             on = on.duplicate()
             on["crit"] = true
             on["gear_crit"] = true
+    var ed := float(h.get("elite_dmg", 0.0))
+    if ed > 0.0 and (m.has("elite") or s.is_boss(m)):
+        # KES-C-138 对精英和首领伤害 joins step 2's sum: the value holds x (1 + B), B the hero's dmg_bonus
+        # and this cast's own share (on.extra, when the caller passes it) floored like the formula; it now
+        # holds x (1 + B + ed). A burn or poison it leaves takes its share of this value, so it carries it too.
+        var b := Combat.stat(s.data, h.combat, "dmg_bonus") + float(on.get("extra", 0.0))
+        var bf := 1.0 + maxf(float(s.data.combat.rules.bonus_floor), b)
+        value *= (bf + ed) / maxf(0.1, bf)
     var r: Dictionary = s._hit(s._root(), str(h.stats.id), m, tag, value, h.p, false, kind)
     r["on"] = on
     if bool(on.get("crit", false)):
         r["crit"] = true
     return r
+
+# KES-C-138 击杀回血: after the kill of m (BattleSim._cleanup), the living hero whose hit felled it heals
+# its gear's kill_heal (a "heal" event tagged kill_heal, the "+n" over the hero). A kill no hero landed
+# (a barrel, a burn of a hero who is down) heals nobody.
+static func on_kill(s, m: Dictionary):
+    var h := hero(s, str(m.get("last_src", "")))
+    if h.is_empty() or h.down or int(h.get("kill_heal", 0)) <= 0:
+        return
+    heal_hero(s, h, h, int(h.kill_heal), "kill_heal")
 
 # ---- normal attacks ----
 
@@ -974,6 +992,21 @@ static func on_fall(s, h: Dictionary):
         p.revival_used = true
         s.raise_hero(h, float(rv.ratio), "revival")
         return
+
+# KES-C-136: every buff on a hero counts down in battle, one tick a step, and comes off when its
+# time is up (before, only the ones enemies put on it did; war cry, blessing, shield wall, sprint,
+# guard, ring guard, undying's invuln and the shrines' boons stayed to the end of the run). The
+# time is the one apply_buff gave it (the ability's buff_sec, else the buffs.json row's duration,
+# else combat.json rules.buff_default_sec); a run-long row ("duration": "run") stays. A down hero's
+# count goes on too. No row puts damage over time on a hero, so none is dealt here. Event
+# "root_end" when the web's root runs out (KES-C-131).
+static func tick_buffs(s):
+    for h in s.heroes:
+        if h.combat.get("buffs", []).is_empty():
+            continue
+        var r := Combat.tick_buffs(s.data, h.combat, s.hz)
+        if "root" in r.expired:
+            s.emit("root_end", {"hero": str(h.stats.id), "pos": h.p})
 
 # A poison tick (source: a hero) with 自然之力 heals the lowest ally ratio of the tick.
 static func dot_tick(s, d: Dictionary, loss: int):

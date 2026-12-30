@@ -131,7 +131,8 @@ func hero_lean(hero: String) -> String:
     return str(gcfg().get("class_lean", {}).get(k, ""))
 
 # Why a stat does nothing for the hero ("" when it is of use): an attack stat on a caster, a spell
-# stat on a fighter, a school's spell power on a hero with no skill of that school.
+# stat on a fighter, a school's spell power (or a school's own stat, kit_stat_school) on a hero with
+# no skill of that school.
 func stat_why(hero: String, stat: String, kind := "") -> String:
     var lean := hero_lean(hero)
     var nm := hero_name(hero)
@@ -142,10 +143,10 @@ func stat_why(hero: String, stat: String, kind := "") -> String:
         return t("kit_why_phys") % nm
     if k == "spell" and lean == "phys":
         return t("kit_why_spell") % nm
-    if stat.begins_with("spell_"):
-        var sch := stat.substr(6)
-        if not hero_schools(hero).has(sch):
-            return t("kit_why_school") % [nm, str(f.ui.text.get("kit_school_" + sch, sch))]
+    var sch := stat.substr(6) if stat.begins_with("spell_") else str(f.ui.get("kit_stat_school", {}).get(stat, ""))
+    if sch != "" and not hero_schools(hero).has(sch):
+        # KES-C-138: also 治疗效果 / 治疗暴击 (heal), 灼烧 (fire) and 冰冷减速 (frost), ui.json kit_stat_school.
+        return t("kit_why_school") % [nm, str(f.ui.text.get("kit_school_" + sch, sch))]
     return ""
 
 # One stat value as shown: percentages with one decimal (whole when it is whole), else whole or one decimal.
@@ -164,7 +165,8 @@ static func fmt(v: float, dec: int, sign := true) -> String:
 
 func stat_dec(stat: String) -> int:
     if stat in ["crit", "dmg_bonus", "aoe", "single", "dot", "atk_speed", "cd_mult", "dmg_taken", "cc_resist", "heal_taken", "move_pct",
-            "chill_pct"] or stat.begins_with("school_"):
+            "chill_pct", "crit_mult", "heal_bonus", "heal_crit", "burn_pct", "shield_pct", "elite_dmg", "find", "gold_find"] \
+            or stat.begins_with("school_"):     # KES-C-138: the second batch's percentages (kill_heal is whole HP)
         return 3
     return 1 if stat == "mana_regen" else 0
 

@@ -85,8 +85,10 @@ static func runs(data: Dictionary, stages: Array, seeds: Array) -> Array:
         for sd in seeds:
             d.append(dungeon(data, id, sd))
         # The 0.5.0 field on the first two seeds only (its pay barely moves: a fixed kill goal, the
-        # boss stages a few kills either way), to keep the remote check's load down.
-        for sd in seeds.slice(0, 2):
+        # boss stages a few kills either way), to keep the remote check's load down. KES-C-136:
+        # FIELD_RUNS=n (environment) plays the 走位 finger on the first n seeds instead.
+        var nf := int(OS.get_environment("FIELD_RUNS")) if OS.get_environment("FIELD_RUNS") != "" else 2
+        for sd in seeds.slice(0, nf):
             f.append(field(id, sd))
         var dw := wins(d)
         var fw := wins(f)

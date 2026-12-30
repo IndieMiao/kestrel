@@ -19,7 +19,7 @@ extends RefCounted
 # a two-hander pushes the off hand out, an off hand a two-hander, a legend already worn on another
 # slot refuses) and scoring the result counts a set made or broken. An item is better for a hero when
 # that raises the score by at least "better" (1 point), or by anything at all when it pushes nothing
-# out (fill_empty: an empty slot takes any item of use).
+# out (fill_empty: an empty slot takes any item of use that has no lean or the hero's own).
 const Gear = preload("res://src/meta/gear.gd")
 const Heroes = preload("res://src/meta/heroes.gd")
 
@@ -165,7 +165,12 @@ static func gain(data: Dictionary, w: Dictionary, worn: Dictionary, it: Dictiona
         return {"gain": 0.0, "ok": false, "empty": false, "better": false}
     var d := score(data, w, after) - score(data, w, worn)
     var empty := pushed(data, worn, it).is_empty()
-    return {"gain": d, "ok": true, "empty": empty, "better": is_better(data, d, empty)}
+    return {"gain": d, "ok": true, "empty": empty, "better": is_better(data, d, empty and lean_fits(w, it))}
+
+# An item of no lean or of the hero's own: only these fill an empty slot on the strength of any gain
+# (a warrior's empty main hand does not take a wand for its crit; review V-397).
+static func lean_fits(w: Dictionary, it) -> bool:
+    return it is Dictionary and str(it.get("lean", "")) in ["", str(w.lean)]
 
 static func is_better(data: Dictionary, d: float, empty: bool) -> bool:
     if d >= better_at(data) - EPS:
@@ -261,7 +266,7 @@ static func _best_in(data: Dictionary, w: Dictionary, worn: Dictionary, items: A
         if s > top + EPS:
             top = s
             pick = after
-    if pick == null or not is_better(data, top - base, not worn.has(slot)):
+    if pick == null or not is_better(data, top - base, not worn.has(slot) and lean_fits(w, pick[slot])):
         return null
     return {"worn": pick}
 
@@ -312,7 +317,8 @@ static func _best_weapons(data: Dictionary, w: Dictionary, worn: Dictionary, ite
     if pick == null:
         return null
     # Nothing pushed out (both weapons worn still worn): an empty hand filled, as gain() counts it.
-    var kept: bool = (main == null or _used(pick, str(main.uid))) and (off == null or _used(pick, str(off.uid)))
+    var kept: bool = (main == null or _used(pick, str(main.uid))) and (off == null or _used(pick, str(off.uid))) \
+        and ["main", "off"].all(func(k): return not pick.has(k) or _used(worn, str(pick[k].uid)) or lean_fits(w, pick[k]))
     if not is_better(data, best - base, kept):
         return null
     return pick

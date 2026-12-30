@@ -162,6 +162,14 @@ func test_wand():
     var sw := give(e, make("sword", 9, Gear.WHITE, [], {"atk": 16}))
     var re := Gear.auto_equip(e, "bruno", data)
     check(re.ok and str(Gear.worn_of(re.body, "bruno").main) == sw and Gear.place(re.body, w2) == "bag", "an empty main hand: the sword, not the wand")
+    # Review V-397: with no sword at all, a wand with a crit affix (of use to a warrior) still does not
+    # fill Bruno's empty main hand: an empty slot takes any gain only from an item of his lean or none.
+    var z := body()
+    var cw := give(z, make("wand", 9, Gear.BLUE, [["crit", 0.03]], {"spell": 16}, {"lean": "spell"}))
+    var gz := gain(z, "bruno", cw)
+    check(float(gz.gain) > 0.0 and float(gz.gain) < 0.01 and not gz.better and not Gear.auto_equip(z, "bruno", data).ok,
+        "an empty main hand: a crit wand gains a little but is not 更好 for Bruno (%s)" % [gz])
+    check(gain(z, "nick", cw).better, "(and is for Nick)")
 
 func test_jewel_and_hood():
     var b := body()

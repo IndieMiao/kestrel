@@ -10,8 +10,8 @@ extends RefCounted
 # drawn by weight, different elites different affixes while there are any left.
 # What: HP x hp_mult, hits and normal attacks x hit_mult, drawn size x size with a bright outline
 # and a name plate "<affixes>的 <name>". Its death pays drop.gold ("elite:<id>" in the ledger) and
-# puts {key, kind, unit, odds, up} on s.elite_drops: the settlement turns each into one item
-# (Gear.book_drops, the normal chest's odds one quality up), on a loss too, as the gold.
+# puts {key, kind, unit, odds, up, find (KES-C-138 寻宝, only when the team has some)} on s.elite_drops:
+# the settlement turns each into one item (Gear.book_drops, the normal chest's odds one quality up), on a loss too, as the gold.
 # Affixes (elites.json affixes): frenzy (attack interval and chase speed), armored (front hits
 # taken less, the guard's facing check), fire (a trail of burning patches while chasing), frost (a
 # red-warned circle on itself every few seconds, chill on the heroes it hits), summon (goblins
@@ -356,9 +356,13 @@ static func on_kill(s, m: Dictionary):
     var d: Dictionary = cfg(s.data).drop
     var key := "elite:%d" % m.id
     s._grant(key, int(d.gold))
+    var fd: float = s.team_gear("find")
     for k in range(int(d.gear)):
-        s.elite_drops.append({"key": key if k == 0 else "%s/%d" % [key, k], "kind": "elite", "unit": str(m.unit),
-            "odds": str(d.odds), "up": int(d.quality_up)})
+        var row := {"key": key if k == 0 else "%s/%d" % [key, k], "kind": "elite", "unit": str(m.unit),
+            "odds": str(d.odds), "up": int(d.quality_up)}
+        if fd > 0.0:
+            row["find"] = fd        # KES-C-138 寻宝: the team's chance, rolled with the item at the settlement
+        s.elite_drops.append(row)
     var from := int(m.elite.engaged)
     var sec: float = float(int(s.tick_count) - from) / float(s.hz) if from >= 0 else 0.0
     s.elite_log.kills.append({"id": m.id, "unit": str(m.unit), "affixes": m.elite.affixes.duplicate(), "sec": sec, "tick": s.tick_count})

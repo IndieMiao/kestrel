@@ -309,7 +309,7 @@ static func boss_rule(def: Dictionary) -> String:
 
 # Puts buff id on target. ctx: hz (ticks a second, 60), level (the source ability's), source,
 # value (damage over time: the triggering hit's step 3 number), ratio (overrides the dot share),
-# duration (overrides the table's), amount (a shield's absorb; else ability: the shield is worked
+# duration (overrides the table's; a row without one: combat.json rules.buff_default_sec, KES-C-136), amount (a shield's absorb; else ability: the shield is worked
 # out like a heal from ability and caster), only (schools a shield blocks), stacking and
 # max_stacks (override the table's for this source).
 # Returns {ok, reason ("immune", "tenacity", "weaker"), buff}.
@@ -330,7 +330,7 @@ static func apply_buff(data: Dictionary, target: Dictionary, id: String, ctx := 
             var ci := _effect(b.def, "cc_immune")
             if not ci.is_empty() and ci.get("kinds", []).any(func(k): return ctl.has(k)):
                 return {"ok": false, "reason": "tenacity"}
-    var dur = ctx.get("duration", def.get("duration", 1.0))
+    var dur = ctx.get("duration", def.get("duration", data.get("combat", {}).get("rules", {}).get("buff_default_sec", 6.0)))
     var left := NO_TICK
     var cc := stat(data, target, "cc_resist") if rule == "cc" else 0.0
     if str(dur) != "run":
