@@ -105,7 +105,7 @@ STUB='''import json,os,sys
 open(os.environ['C109_LOG'],'a',encoding='utf-8').write(json.dumps(['py']+sys.argv)+'\\n')
 print(json.dumps({'ok':True,'provider_requests':0,'icons':27,'files':[1,2,3,4,5],'frames':272,'tasks':[1,2,3,4,5],
     'frames_checked':272,'outputs':[1,2,3,4,5,6],'metadata':'res://stub.anim.json','heroes':['a','b','c','d'],
-    'mobs':[1,2,3,4,5,6,7],'props':{'bg':1,'ui':1,'proj':1,'fx':1},'font':{'ok':True}}))
+    'mobs':[1,2,3,4,5,6,7,8,9],'props':{'bg':1,'ui':1,'proj':1,'fx':1},'font':{'ok':True}}))
 '''
 FAKE_GODOT='''#!%s
 import json,os,sys
