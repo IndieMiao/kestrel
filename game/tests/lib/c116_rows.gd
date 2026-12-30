@@ -10,7 +10,7 @@ extends RefCounted
 # the kills level the heroes, nothing to pick). C116_XP lines: each win's XP (0.6.0's stage XP), the
 # XP the kills gave and the levels they announced. A stage in A5_RETUNE is not cleared two runs in
 # three by the pilot without the cards (docs/plans/C-129.md); until the difficulty is retuned (KES-C-119
-# plan A, A5) the check there is the same stage with main_line true (0.6.0's rules: the map, the
+# plan A, A5: KES-C-133) the check there is the same stage with main_line true (0.6.0's rules: the map, the
 # pilot and the stage still as KES-C-116 left them), and the main-line wins are printed.
 const DungeonSim = preload("res://src/battle/dungeon_sim.gd")
 const DungeonGen = preload("res://src/battle/dungeon_gen.gd")
