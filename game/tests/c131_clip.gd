@@ -13,7 +13,7 @@ extends SceneTree
 #   图鉴        the codex with the four new entries met.
 # Test set-up (said on the title and in the strip): the stage's own map and squad, its enemies taken off
 # and the scene's put in front of the squad; the bomber's HP raised (200) so it reaches the squad; the
-# squad stands (no stick) unless the strip says it moves. Title card and strip say "非实体屏幕";
+# squad stands (no stick) unless the strip says it moves; the kill XP (KES-C-129) is off. Title card and strip say "非实体屏幕";
 # the sound is not recorded.
 #   godot --path game --resolution 720x1280 --script res://tests/c131_clip.gd -- --shots <dir>
 #   python3 tools/record_c131.py   (the mp4; --screen gamescope on a machine without Xvfb)
@@ -116,6 +116,9 @@ func stage(id: String):
     flow.sim.reset()
     view.tick(1.0 / HZ)
     var s = flow.sim
+    # KES-C-129's kill XP counts against the map's enemies; with the scene's few it would level the
+    # heroes up on every kill, so it is off here (test set-up, not what a run gives).
+    s.hx["on"] = false
     # One idle goblin far off (the map's farthest enemy) keeps the run going between the scene's enemies.
     var keep: Dictionary = s.mobs[0]
     for m in s.mobs:
