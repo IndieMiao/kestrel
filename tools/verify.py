@@ -1103,6 +1103,14 @@ class Validation(unittest.TestCase):
             self.assertTrue(all(isinstance(v,str) and v for v in u[k].values()),k)
         stat_keys={a['stat'] for a in gc['affixes'].values()}-{'res_all'}
         self.assertTrue(stat_keys<=set(u['kit_short']),'a short name for every affix stat: %s'%(stat_keys-set(u['kit_short'])))
+        # KES-C-138: a comparison chip holds "<short> <value>" at 24 px in about 150 px (CJK 24, the rest 12), so a
+        # percentage stat's short name is at most two characters ("+10.3%" is six); 击杀回血 shows whole HP.
+        pct={a['stat'] for a in gc['affixes'].values() if a.get('dec',0)>=3}
+        for k in pct:
+            self.assertTrue(len(u['kit_short'][k])*24+12+6*12<=150,'%s: %s too long for a chip'%(k,u['kit_short'][k]))
+        ss={k:v for k,v in u['kit_stat_school'].items() if k!='note'}
+        self.assertEqual(ss,{'heal_bonus':'heal','heal_crit':'heal','burn_pct':'fire','chill_pct':'frost'})
+        self.assertTrue(all('kit_school_'+v in u['text'] for v in ss.values()))
         base_keys={k for t in gc['types'].values() for k in t['base']}
         self.assertTrue(base_keys<=set(u['kit_stat_names']),'a name for every base stat')
         # The paper doll: four slots down each side of the hero, between the switch and the bottom row.
@@ -1411,10 +1419,11 @@ class Validation(unittest.TestCase):
         self.assertEqual((g['base_roll'],g['legend_base_mult'],g['two_hand_mult'],g['main_one_hand']),([0.9,1.1],1.15,1.6,0.6))
         # Section 5: 28 affixes, each on a KES-C-93 stat (or a skill tag), its 1 / 10 ranges.
         A=g['affixes']
-        self.assertEqual(len(A),28)
+        self.assertEqual(len(A),38)   # KES-C-138: + the second batch's 10 (below)
         stats=set(cm['stats']['ranges'])
+        HOOK={'elite_dmg','kill_heal','find','gold_find'}
         for k,a in A.items():
-            self.assertTrue(a['stat'] in stats or a.get('tag') or a['stat']=='res_all',k)
+            self.assertTrue(a['stat'] in stats or a.get('tag') or a['stat']=='res_all' or (a.get('hook') and a['stat'] in HOOK),k)
             self.assertTrue(set(a['slots'])<=set(S) and a['slots'] and a['prefix'],k)
         self.assertEqual({k for k,a in A.items() if a.get('tag')},{'aoe','single','dot'})
         self.assertEqual({k for k,a in A.items() if a.get('two_hand')},{'atk','spell','dmg','aoe','single'})
@@ -1428,6 +1437,38 @@ class Validation(unittest.TestCase):
         self.assertEqual(A['move']['slots'],['feet'])
         self.assertEqual((A['mana_regen']['weight'],A['mana_max']['weight']),(0.5,0.5))
         self.assertEqual((g['caps'],g['off_lean'],g['team_lean']),({'cd_mult':-0.25,'dmg_taken':-0.2},0.25,0.6))
+        # KES-C-138 (design KES-C-134 v2 section 6, P-A; values docs/plans/C-138.md): the first 28 rows exactly
+        # as KES-C-99 left them (their order too, the affix pool walks the table in order), then 10 more.
+        first=list(A)[:28]
+        self.assertEqual(hashlib.sha256(json.dumps({k:A[k] for k in sorted(first)},ensure_ascii=False,sort_keys=True).encode()).hexdigest(),
+                         '6aa6c1b05263fb1fb5757f91528ac830d0a1b103f9d1bf12db302cc73dd13e2c','the first 28 affixes unchanged')
+        second={'crit_dmg':('crit_mult',[0.04,0.06],[0.1,0.15],['main','neck','ring'],None),
+                'heal_bonus':('heal_bonus',[0.02,0.03],[0.06,0.09],['main','off','neck'],'spell'),
+                'heal_crit':('heal_crit',[0.01,0.015],[0.025,0.04],['head','neck','ring'],'spell'),
+                'burn':('burn_pct',[0.05,0.08],[0.15,0.25],['main','off','neck','ring'],'spell'),
+                'chill':('chill_pct',[0.01,0.02],[0.03,0.05],['shoulder','off','ring'],'spell'),
+                'shield':('shield_pct',[0.03,0.05],[0.08,0.12],['chest','off','shoulder'],None),
+                'elite_dmg':('elite_dmg',[0.03,0.05],[0.08,0.12],['main','neck','ring'],None),
+                'kill_heal':('kill_heal',[1,2],[3,5],['main','ring','chest'],None),
+                'find':('find',[0.02,0.03],[0.05,0.08],['head','neck','ring'],None),
+                'gold_find':('gold_find',[0.04,0.06],[0.1,0.15],['feet','neck','ring'],None)}
+        self.assertEqual(list(A)[28:],list(second))
+        for k,(st,l1,l10,sl,kind) in second.items():
+            a=A[k]
+            self.assertEqual((a['stat'],a['l1'],a['l10'],sorted(a['slots']),a.get('kind'),a['weight']),(st,l1,l10,sorted(sl),kind,1.0),k)
+            self.assertFalse(a.get('two_hand') or a.get('tag'),k)
+            self.assertEqual(bool(a.get('hook')),st in HOOK,k)
+            self.assertEqual(a.get('dec',0),0 if k=='kill_heal' else 3,k)
+            self.assertTrue(l1[0]<=l1[1] and l10[0]<=l10[1] and l1[1]<=l10[1],k)
+        self.assertEqual(len({a['prefix'] for a in A.values()}),len(A),'one blue-name prefix per affix')
+        # The caps the design names: 暴击伤害 within combat.json's crit_mult 2.0 and 冰冷减速 within chill_pct 0.5 (Combat.stat
+        # clamps); 寻宝 and 拾取金币 summed over the team at most 30 % and 50 %.
+        rg=cm['stats']['ranges']
+        self.assertEqual((rg['crit_mult'],rg['chill_pct'],cm['rules']['crit_mult_max']),([1.5,2.0],[0,0.5],2.0))
+        self.assertEqual(g['team_caps'],{'find':0.3,'gold_find':0.5})
+        lv10=lambda k:A[k]['l10'][1]
+        self.assertTrue(lv10('find')<g['team_caps']['find'] and lv10('gold_find')<g['team_caps']['gold_find'],'one Lv10 piece stays under the team caps')
+        self.assertTrue(1.5+3*lv10('crit_dmg')<=2.0,'three Lv10 暴击伤害 pieces (main, neck, ring) alone stay within 2.0; talents or higher levels meet the cap')
         # Section 4: qualities and their affix counts.
         Q=g['qualities']
         self.assertEqual([q['id'] for q in Q],['white','blue','yellow','green','orange'])
