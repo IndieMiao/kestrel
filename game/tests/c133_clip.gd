@@ -115,7 +115,7 @@ func run():
     view.tick(1.0 / HZ)
     var s = flow.sim
     facts.first_room = Rows.first_room(s.map)
-    caption = "%s · 种子 %d：%d 只怪，第一个房间 %s" % [s.stage.name, seed, s.total_mobs, room_line(facts.first_room)]
+    caption = "种子 %d · 第一个房间：%s" % [seed, room_line(facts.first_room)]
     await play(4.0)
     var t := 0
     while flow.sim.outcome == "" and t < LIMIT_SEC * HZ:
@@ -213,8 +213,12 @@ func room_line(units: Array) -> String:
     var n := {}
     for u in units:
         n[u] = int(n.get(u, 0)) + 1
+    # The dangers first (V-393: the caption was cut at the screen edge before the shaman and the guard).
+    var order: Array = ["shaman", "guard", "bomber", "archer", "spider", "runner", "goblin", "skeleton"]
+    var keys: Array = n.keys()
+    keys.sort_custom(func(a, b): return order.find(a) < order.find(b))
     var parts: Array = []
-    for u in n:
+    for u in keys:
         parts.append("%s×%d" % [str(names.get(u, u)), n[u]])
     return "、".join(parts)
 

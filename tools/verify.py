@@ -306,7 +306,8 @@ class Validation(unittest.TestCase):
             self.assertTrue(set(x)<=keys and x['theme'] in d['art']['themes'],s['id'])
             self.assertEqual(set(x['pay']),{'kill','win'},s['id']+': coins per kill and the win only')
             self.assertTrue(all(isinstance(v,int) and v>0 for v in x['pay'].values()))
-            self.assertTrue(set(x['scale'])<={'hp','hit','basic','basic_cd'} and all(0<v<=4 for v in x['scale'].values()),s['id'])
+            # KES-C-133: red-warning hits up to x8 (1-4 is at 6: Penny's heals soak a steady stream, only big dodgeable hits tell).
+            self.assertTrue(set(x['scale'])<={'hp','hit','basic','basic_cd'} and all(0<v<=(8 if k=='hit' else 4) for k,v in x['scale'].items()),s['id'])
             self.assertTrue(0<x['star_time']<=600,s['id'])
             for k in ('map','packs','ai','obstacles','squad','boss'):
                 self.assertTrue(set(x.get(k,{}))<=set(d[k]),s['id']+' '+k+' overrides dungeon.json keys only')
@@ -410,7 +411,8 @@ class Validation(unittest.TestCase):
             'ogre':{"hp":620,"speed":45,"side":"boss","slots":["ogre_hammer"],"trial":"ogre_trial","aftershock":{"ability":"ogre_aftershock","below":0.5}}}
         for k,v in pinned.items():
             self.assertEqual(b['units'][k],v,k+' as in 0.6.0')
-        self.assertEqual([(s['dungeon']['boss']['hp'],s['dungeon']['boss']['hit']) for s in b['stages'] if 'boss' in s['dungeon']],[(3000,1.2),(5600,1.2)])
+        # KES-C-133 (A5) raised 1-5's boss hit scale (a stage number) from 0.6.0's 1.2 to 1.8; the ogre itself is as in 0.6.0.
+        self.assertEqual([(s['dungeon']['boss']['hp'],s['dungeon']['boss']['hit']) for s in b['stages'] if 'boss' in s['dungeon']],[(3000,1.2),(5600,1.8)])
     def test_skill_system(self):
         """KES-C-97: the skill and buff system's tables against design KES-C-93 v3.1 (sections 1, 2, 4-8)."""
         cb=read('combat'); ab=read('abilities')['abilities']; bf=read('buffs')['buffs']; b=read('battle')
