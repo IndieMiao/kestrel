@@ -398,10 +398,11 @@ static func set_slot(b: Dictionary, hero: String, i: int, skill, data: Dictionar
 
 # ---- battle loadout ----
 
-# What BattleSim needs of one hero: {level, stars, nodes, slots, class}.
+# What BattleSim needs of one hero: {level, xp, stars, nodes, slots} (KES-C-129: xp, so the
+# battle can tell when the kills' XP takes it to the next level).
 static func loadout_of(b: Dictionary, hero: String, data: Dictionary) -> Dictionary:
     var e := entry(b, hero, data)
-    return {"level": int(e.level), "stars": int(e.stars), "nodes": e.nodes.duplicate(), "slots": clean_slots(e, data, hero)}
+    return {"level": int(e.level), "xp": int(e.xp), "stars": int(e.stars), "nodes": e.nodes.duplicate(), "slots": clean_slots(e, data, hero)}
 
 # A node counts in battle when it has points and, for an exclusive, its skill is equipped.
 static func active_nodes(data: Dictionary, hero: String, lo: Dictionary) -> Dictionary:

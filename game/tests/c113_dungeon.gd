@@ -427,7 +427,8 @@ func ambience_draws():
     f.set_amb("sound", false)
     await frames(v, 2)
     check(not v.amb_playing, "ambience: switched off, it stops")
-    for th in ["jungle", "dungeon"]:
+    # KES-C-120: one loop per sound key (the dungeon; the jungle's sparse pick, none by default)
+    for th in f.data.dungeon.ambience.fx.sound.keys().filter(func(k): return not k in ["db", "bus"]):
         var w := AudioStreamWAV.load_from_buffer(FileAccess.get_file_as_bytes(str(f.data.dungeon.ambience.fx.sound[th])))
         check(w != null and w.get_length() > 10.0, "ambience: the %s loop loads (%.1f s)" % [th, w.get_length() if w != null else 0.0])
     v.queue_free()

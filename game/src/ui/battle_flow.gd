@@ -56,7 +56,9 @@ extends RefCounted
 # (levelup_model()); a card press picks it (press returns "pick:<id>") and the battle goes
 # on, or the next queued level-up opens. Like every overlay it swallows other touches; the
 # pause button and device back do nothing until a card is taken. hud() adds the run level
-# and XP bar.
+# and XP bar. KES-C-129: not on the chapter's dungeon stages (upgrades.json main_line false, so
+# neither the panel nor the bar); there the kills level the heroes (src/battle/hero_xp.gd) and
+# hud().hero_toasts holds a line per new level, the battle going on.
 # KES-C-45: hud() carries the drag guide (guide_model(): on the first stage until it is
 # first cleared, until the rally point has travelled drag_guide.drag_px, and again after
 # idle_sec without moving). The result's headline names a defeat's reason in big type
@@ -152,6 +154,8 @@ var huddle_side := "right"        # KES-C-103: "right" | "left", settings.cfg [i
 var huddle_seen := false          # KES-C-103: the one-time 集合 guide has run, settings.cfg [guide] huddle
 var huddle_guide := -1            # ... battle ticks it has shown this run, -1 when it is not up
 var sfx_on := true
+var music_level := 10             # KES-C-120 设置 volumes 0..ui.volume_max, settings.cfg [audio] music_level / sfx_level
+var sfx_level := 10
 var low_fx := false               # KES-C-37 low effects mode (pause panel), settings.cfg [video] low_fx
 var settings_path := SETTINGS_PATH
 var stage_id := ""
@@ -218,6 +222,8 @@ func _init(content: Dictionary = {}, ui_cfg: Dictionary = {}, settings := SETTIN
     lift_mode = bool(ui.lift_default)
     settings_path = settings
     sfx_on = bool(_settings().get_value("audio", "sfx_on", bool(ui.sfx_default)))
+    music_level = _level(_settings().get_value("audio", "music_level", ui.get("music_level_default", 10)))
+    sfx_level = _level(_settings().get_value("audio", "sfx_level", ui.get("sfx_level_default", 10)))
     low_fx = bool(_settings().get_value("video", "low_fx", bool(ui.get("low_fx_default", false))))
     control = str(_settings().get_value("input", "control", str(ui.get("control_default", RallyInput.STICK))))
     if not control in RallyInput.MODES:
@@ -324,7 +330,8 @@ func new_run(id := "", t: Dictionary = {}):
     # K06b: talents and level apply to every team, a trial one included; KES-C-60: each fielded
     # hero brings the gear it wears.
     var opts: Dictionary = Progression.loadout(profile, data)
-    opts.merge({"first_clear": first_clear_open() and not trial, "team": team, "seed": hash(run_id)}, true)
+    # KES-C-129: a trial books no XP, so its kills give none either.
+    opts.merge({"first_clear": first_clear_open() and not trial, "team": team, "seed": hash(run_id), "hero_xp": not trial}, true)
     sim = _new_sim(opts)
     input = RallyInput.new(sim, layout("field"))
     input.set_lift_mode(lift_mode)
@@ -918,6 +925,25 @@ func set_sfx(on: bool):
     c.set_value("audio", "sfx_on", on)
     c.save(settings_path)
 
+# KES-C-120: the music and sound volumes of 设置 (0 silent .. ui.volume_max), saved like the switch;
+# the sound switch still silences both.
+func _level(v) -> int:
+    return clampi(int(v) if (v is int or v is float) else int(ui.get("volume_max", 10)), 0, int(ui.get("volume_max", 10)))
+
+func set_volume(kind: String, level: int) -> int:
+    level = _level(level)
+    if kind == "music":
+        music_level = level
+    else:
+        sfx_level = level
+    var c := _settings()
+    c.set_value("audio", kind + "_level", level)
+    c.save(settings_path)
+    return level
+
+func volume(kind: String) -> int:
+    return music_level if kind == "music" else sfx_level
+
 # KES-C-37: low effects drops decorative effects and screen flashes; warnings, ranges and
 # landing marks stay. Saved like the sound switch.
 func set_low_fx(on: bool):
@@ -1261,6 +1287,10 @@ func _press_settings(p: Vector2) -> String:
     if rect(b.sfx).has_point(p):
         set_sfx(not sfx_on)
         return "sfx"
+    for kind in ["music", "sfx"]:
+        var v := _press_volume(kind, p)
+        if v != "":
+            return v
     if rect(b.fx).has_point(p):
         set_low_fx(not low_fx)
         return "fx"
@@ -1274,6 +1304,24 @@ func _press_settings(p: Vector2) -> String:
         overlay = "home"
         return "back"
     return "blocked"
+
+# KES-C-120: a volume row of 设置: - one step down, + one up, a tap on the bar sets the level
+# under the finger (the left end silent). "" when p is not on the row.
+func _press_volume(kind: String, p: Vector2) -> String:
+    var b: Dictionary = ui.layout.settings_buttons
+    var top := int(ui.get("volume_max", 10))
+    if b.has(kind + "_down") and rect(b[kind + "_down"]).has_point(p):
+        set_volume(kind, volume(kind) - 1)
+        return kind + "_volume"
+    if b.has(kind + "_up") and rect(b[kind + "_up"]).has_point(p):
+        set_volume(kind, volume(kind) + 1)
+        return kind + "_volume"
+    var bars: Dictionary = ui.layout.get("settings_volume", {})
+    if bars.has(kind) and rect(bars[kind]).has_point(p):
+        var r := rect(bars[kind])
+        set_volume(kind, roundi(clampf((p.x - r.position.x) / r.size.x, 0.0, 1.0) * top))
+        return kind + "_volume"
+    return ""
 
 # ---- bestiary (KES-C-71) ----
 
@@ -1808,7 +1856,21 @@ func hud() -> Dictionary:
         "huddle": huddle_model(), "huddle_guide": huddle_guide_model(),
         "level_on": Upgrades.enabled(sim), "level": int(sim.up.get("level", 1)),
         "xp": int(sim.up.get("xp", 0)), "xp_need": Upgrades.need(sim) if Upgrades.enabled(sim) else 0,
+        "hero_toasts": hero_toasts(),
     }
+
+# KES-C-129: one line at the top for each hero level the kills gave in the last ui.json
+# fx.hero_toast_sec of battle time ("布鲁诺 升到 4 级 · 天赋点 +1"), newest last; age 0..1. The
+# battle goes on (sim ticks: the lines wait while a panel is open).
+func hero_toasts() -> Array:
+    var out: Array = []
+    var span: int = sim.ticks(float(ui.fx.get("hero_toast_sec", 2.5)))
+    for u in sim.hx.get("ups", []):
+        var age: int = sim.tick_count - int(u.tick)
+        if age < span:
+            out.append({"hero": str(u.hero), "level": int(u.level), "age": float(age) / span,
+                "text": text("hero_level_up") % [hero_names.get(str(u.hero), str(u.hero)), int(u.level), 1]})
+    return out
 
 # Goal boss HP left in whole percent (0 once it is down).
 func boss_percent() -> int:
