@@ -3154,8 +3154,10 @@ func _map():
             _lock(r.position + Vector2(56, r.size.y * 0.5))
             dstr(r.position + Vector2(108, 56), n.label, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color("8aa2b8"))
             dstr(r.position + Vector2(108, 104), n.lock_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("8aa2b8"))
-        elif n.nightmare:
-            box(r, NM_FILL, ui_color("edge", "select") if n.current else NM_EDGE, 6.0 if n.current else 3.0)
+        else:
+            var fill := NM_FILL if n.nightmare else Color("1c3652")      # KES-C-142: dark red rows on 噩梦
+            var edge := NM_EDGE if n.nightmare else C_BTN_EDGE
+            box(r, fill, ui_color("edge", "select") if n.current else edge, 6.0 if n.current else 3.0)
             icon("icon_stage", r.position + Vector2(56, r.size.y * 0.5), Color.WHITE, 2)
             dstr(r.position + Vector2(108, 56), n.label, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color.WHITE)
             var keys := ["clear", "hp", "time"]

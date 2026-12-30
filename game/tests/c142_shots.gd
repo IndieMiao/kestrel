@@ -8,12 +8,14 @@ extends SceneTree
 #   map_before    选关 before 1-5 is won: no switch
 #   map_normal    选关 after 1-5: the 普通 / 噩梦 switch under the chapter tab, the normal rows below it
 #   map_nightmare 选关 on 噩梦: dark red rows with Lv 11 .. 15 plates, 噩梦 1-2 open after 1-1, 出战 噩梦 1-2 in red
-#   battle        噩梦 1-2 a few seconds in (map seed 3): the same map rules, more and harder enemies, two elites in view
+#   battle        噩梦 1-2 (map seed 3), the 走位 autopilot on the sim until an elite (two affixes) is in the fight
 #   pause         the pause panel on 噩梦 1-2 ("噩梦 1-2 突破盾墙" under 暂停)
 #   result        噩梦 1-1's result ("噩梦 1-1 冲出营道 · 攻破营道", its chest at level 9 .. 11)
 # Each shot prints C142_SHOTS <name> with what the page model says.
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const Showcase = preload("res://src/meta/showcase.gd")
+const Pilot = preload("res://tests/lib/dungeon_pilot.gd")
+const Loot = preload("res://tests/lib/loot_pilot.gd")
 var out := ""
 var view
 var f
@@ -85,8 +87,12 @@ func run():
     check(f.map_mode == "nightmare" and m.go == "出战 噩梦 1-2", "the map on 噩梦 with 出战 噩梦 1-2")
     f.next_seed = 3
     view.press(f.layout("map_go").get_center(), 1)
-    for k in range(60 * 4):
+    # The 走位 autopilot steers the squad (straight on the sim, no touch) until a fight with an elite is on screen.
+    for k in range(60 * 40):
+        Pilot.steer(f.sim, Loot.goal_of(f.sim, 9))
         view.tick(1.0 / 60.0)
+        if k > 60 * 8 and f.sim.mobs.any(func(m): return m.has("elite") and m.p.distance_to(f.sim.center) < 260.0):
+            break
     await shot("battle", "stage=%s mobs=%d elites=%d" % [f.stage_id, f.sim.mobs.size(), f.sim.elite_log.elites.size()])
     f.pause()
     await shot("pause", "label=%s" % f.stage_label())

@@ -46,14 +46,21 @@ static func sim_of(data: Dictionary, b: Dictionary, stage: String, seed: int):
     return DungeonSim.new(data, stage, opts)
 
 # Plays one run with the 走位 finger to its end (or CAP_SEC); returns the sim.
+# The damage the team took, by unit ("ogre" the boss; normal attacks under "<unit>:basic"), is kept on
+# the sim's meta "c142_dmg".
 static func play(s):
+    var dmg := {}
     while s.outcome == "" and s.tick_count < 60 * CAP_SEC:
         LevelUp.sim(s, [])
         Pilot.steer(s, Loot.goal_of(s, SEEN, Loot.REACH_TILES, true))
         s.step()
-        s.drain_events()
+        for e in s.drain_events():
+            if e.type == "team_damage":
+                var k := str(e.get("unit", "?")) + (":basic" if e.has("basic") else "")
+                dmg[k] = int(dmg.get(k, 0)) + int(e.damage) + int(e.absorbed)
     if s.outcome == "":
         s.quit_battle()
+    s.set_meta("c142_dmg", dmg)
     return s
 
 # The routine after a booked run: every owned hero's free points along PATH, then 全队换装.
@@ -87,7 +94,7 @@ static func row_of(s, r: Dictionary, stage: String, seed: int, receipt := {}) ->
     return {"stage": stage, "seed": seed, "outcome": str(r.outcome), "time": float(r.time), "hp": int(r.hp),
         "max_hp": int(r.max_hp), "hp_pct": float(r.hp) / maxf(1.0, float(r.max_hp)), "kills": int(r.kills),
         "mobs": int(s.total_mobs), "downs": int(r.get("downs", 0)), "elites": s.elite_log.elites.size(),
-        "coins": int(receipt.get("coins", 0)), "items": items.size(),
+        "coins": int(receipt.get("coins", 0)), "items": items.size(), "dmg": s.get_meta("c142_dmg", {}),
         "quals": items.map(func(x): return int(x.get("item", x).get("q", x.get("q", -1))))}
 
 # A new profile through the normal chapter: each stage until won (at most MAX_TRIES runs), seeds from seed0.
@@ -154,6 +161,6 @@ static func team_text(b: Dictionary, data: Dictionary) -> String:
     return ",".join(parts)
 
 static func print_row(tag: String, r: Dictionary, b: Dictionary, data: Dictionary):
-    print("%s %s seed=%d %s t=%.0f hp=%d/%d (%.0f%%) kills=%d/%d downs=%d elites=%d coins=%d items=%d q=%s team=%s" % [tag,
+    print("%s %s seed=%d %s t=%.0f hp=%d/%d (%.0f%%) kills=%d/%d downs=%d elites=%d coins=%d items=%d q=%s team=%s dmg=%s" % [tag,
         r.stage, r.seed, r.outcome, r.time, r.hp, r.max_hp, r.hp_pct * 100.0, r.kills, r.mobs, r.downs, r.elites,
-        r.coins, r.items, str(r.quals).replace(" ", ""), team_text(b, data)])
+        r.coins, r.items, str(r.quals).replace(" ", ""), team_text(b, data), JSON.stringify(r.dmg)])

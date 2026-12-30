@@ -34,6 +34,7 @@ var screen := "虚拟屏幕"
 var stage := "pine_01_nm"
 var farm := 0
 var team_line := ""
+var unlocked_for_clip: Array = []
 var seed := 1
 var overlay: Node2D
 var caption := ""
@@ -88,8 +89,15 @@ func run():
     var body: Dictionary = c.body
     if farm > 0:
         body = C142.farm(flow.data, body, farm, C142.FARM, 1001, false).body
+    # The nightmare stages before the one recorded count as won (test set-up, only to unlock it; said on the title).
+    var gate := str(flow.nightmare_gates().get(stage, ""))
+    while gate != "" and flow.Nightmare.is_nightmare(flow.data, gate) and not body.stages.has(gate):
+        body.stages[gate] = {"first": true, "stars": {"clear": true, "hp": false, "time": false}}
+        unlocked_for_clip.append(flow.stage_code(gate))
+        gate = str(flow.nightmare_gates().get(gate, ""))
     flow.profile = body
     flow._apply_profile()
+    check(flow.campaign.unlocked(stage), "%s is unlocked for the clip" % stage)
     team_line = C142.team_text(body, flow.data)
     flow.next_seed = seed
     await hold(3.5)
@@ -263,6 +271,7 @@ func _draw_overlay():
             ["%s · 种子 %d" % [stage, seed], 28, Color.WHITE],
             ["测试设置：脚本打通普通 1-5" + ("，再刷噩梦 1-1、1-2 共 %d 局并全队换装" % farm if farm > 0 else "（刚开放噩梦）"), 22, Color.WHITE],
             [team_line, 22, Color("9fb4c8")],
+            ["（为解锁记为已通关：%s）" % "、".join(unlocked_for_clip) if not unlocked_for_clip.is_empty() else "", 22, Color("9fb4c8")],
             ["氛围效果全开（默认）", 26, Color.WHITE],
             ["合成触摸自动操作（走位手指：红圈出现 9 帧后躲开），录屏无声音", 22, Color("9fb4c8")]]
         var y := 330.0

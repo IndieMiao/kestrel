@@ -361,6 +361,32 @@ class Validation(unittest.TestCase):
         lay=d['boss_room']['layout']
         self.assertEqual(sum(r.count('T') for r in lay),2,'two rivet spots in the arena')
         self.assertEqual(d['boss_room']['legend']['T'],'rivet')
+    def test_nightmare(self):
+        # KES-C-142 (B6, design KES-C-134 v2 section 8 plan N-A): battle.json nightmare and each chapter stage's
+        # nightmare block (src/battle/nightmare.gd makes the twins). Defaults tuned by the 走位 runs of
+        # docs/plans/C-142.md; every number may change.
+        b,u=read('battle'),read('unlocks')
+        n=b['nightmare']
+        self.assertEqual((n['on'],n['suffix'],n['label'],n['unlock'],n['pay']),(True,'_nm','噩梦','nightmare',1.5))
+        self.assertEqual(set(n),{'note','on','suffix','label','unlock','pay','props'})
+        f={x['id']:x['stage'] for x in u['features']}
+        chapter=[c for c in b['chapters'] if c['stages']][0]['stages']
+        self.assertEqual(f[n['unlock']],chapter[-1],'噩梦 opens with the first clear of 1-5')
+        rows=[s for s in b['stages'] if 'nightmare' in s]
+        self.assertEqual([s['id'] for s in rows],chapter,'every chapter stage has a nightmare twin')
+        want={'pine_01':{'hp':2.8,'hit':3.5,'packs_min':1},'pine_02':{'hp':3.0,'hit':3.6,'packs_min':1},
+            'pine_03':{'hp':3.2,'hit':3.8,'boss_hp':3.5,'boss_hit':12,'packs_min':1},'pine_04':{'hp':4.0,'hit':4.6,'packs_min':1},
+            'pine_05':{'hp':3.6,'hit':3.8,'boss_hp':2.5,'packs_min':1}}
+        self.assertEqual({s['id']:s['nightmare'] for s in rows},want)
+        for s in rows:
+            k=s['nightmare']
+            self.assertTrue(set(k)<={'hp','hit','basic','boss_hp','boss_hit','packs_min','pack_size'},s['id'])
+            self.assertTrue(all(1<=k[x]<=16 for x in ('hp','hit','basic','boss_hp','boss_hit') if x in k),s['id'])
+            self.assertEqual('boss_hp' in k,'boss' in s['dungeon'],s['id']+' boss HP only on a boss stage')
+            self.assertTrue(0<=k.get('packs_min',0)<=2 and 0<=k.get('pack_size',0)<=2)
+            self.assertFalse(s['id'].endswith(n['suffix']))
+        # Harder than the normal stage everywhere (design: 怪更硬, at least twice the HP and more damage).
+        self.assertTrue(all(s['nightmare']['hp']>=2 and s['nightmare']['hit']>1 for s in rows))
     def test_elites(self):
         # KES-C-130: elite packs (data/elites.json, docs/plans/C-130.md); the four mobs and the ogre keep
         # their 0.6.0 numbers (an elite multiplies its own copy, the tables are not changed).

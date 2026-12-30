@@ -352,10 +352,12 @@ func screens():
     f.open_map()
     await screen(view, "map 普通 with the switch")
     check(UiProbe.texts(view).has("普通") and UiProbe.texts(view).has("噩梦") and not UiProbe.texts(view).has("Lv 11"), "the switch, no caps on 普通")
+    check(UiProbe.texts(view).has("1-1 冲出营道") and UiProbe.texts(view).has("1-5 食人魔王座") and UiProbe.texts(view).has("出战 1-5"), "普通: the stage rows drawn (%s)" % [UiProbe.texts(view)])
     f.set_map_mode("nightmare")
     await screen(view, "map 噩梦")
     var t: Array = UiProbe.texts(view)
-    check(t.has("Lv 11") and t.has("Lv 15") and t.has("出战 噩梦 1-1") and t.has("通关 噩梦 1-1"), "caps, 出战 噩梦 1-1 and the lock line (%s)" % [t])
+    check(t.has("Lv 11") and t.has("Lv 15") and t.has("出战 噩梦 1-1") and t.has("通关 噩梦 1-1") and t.has("1-1 冲出营道") and t.has("1-5 食人魔王座"),
+        "rows, caps, 出战 噩梦 1-1 and the lock line (%s)" % [t])
     check(int(UiProbe.button_kinds(view).get("danger", 0)) >= 2, "噩梦 lit red and 出战 red")
     f.map_go()
     f.pause()
