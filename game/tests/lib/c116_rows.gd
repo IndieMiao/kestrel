@@ -17,9 +17,11 @@ const PINE := ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"]
 const CAP_SEC := 600
 
 # One dungeon run: {outcome, time, mobs, kills, gold, downs, hp, max_hp, boss_moves}.
-static func dungeon(data: Dictionary, stage: String, seed: int) -> Dictionary:
+static func dungeon(data: Dictionary, stage: String, seed: int, elites := false) -> Dictionary:
+    # KES-C-130: the 0.6.0 dungeon, without the elites (their runs: tests/lib/c130_rows.gd); the
+    # chapter's difficulty with them is KES-C-133's (A5) to tune.
     var s := DungeonSim.new(data, stage, {"dungeon_seed": seed, "team": Play.stage_team(stage, data),
-        "heroes": HeroPath.stage_heroes(stage, data), "seed": seed})
+        "heroes": HeroPath.stage_heroes(stage, data), "seed": seed, "elites": elites})
     while s.outcome == "" and s.tick_count < 60 * CAP_SEC:
         LevelUp.sim(s, [])
         Pilot.steer(s, Pilot.boss_goal_of(s, 9))

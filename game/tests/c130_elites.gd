@@ -229,7 +229,7 @@ func frost():
     m.ai = "chase"
     near_heroes(s, m.p)
     var h: Dictionary = s.heroes[0]
-    check(not Elites.think(s, m, h) and m.tell == null, "frost: not at once (first after 2 s)")
+    check(not Elites.think(s, m, h) and m.tell == null, "frost: not at once (first after 1 s)")
     m.elite.next_frost = s.tick_count
     check(Elites.think(s, m, h) and m.tell != null, "frost: the circle goes up")
     var t: Dictionary = m.tell
@@ -300,7 +300,7 @@ func summon():
     near_heroes(s, m.p, 120.0)
     var h: Dictionary = s.heroes[0]
     Elites.think(s, m, h)
-    check(s.pending.is_empty(), "summon: not at once (first after 3 s)")
+    check(s.pending.is_empty(), "summon: not at once (first after 1.5 s)")
     m.elite.next_summon = s.tick_count
     Elites.think(s, m, h)
     var mine := s.pending.filter(func(p): return int(p.enemy.get("summoned_by", -1)) == m.id)
@@ -448,7 +448,7 @@ func the_game():
     check(f.overlay == "result", "the result (%s)" % f.overlay)
     var r: Dictionary = f.result_model()
     check(r.finds.size() == 1 and str(r.finds_line).begins_with("精英掉落："), "the result names the elite's item (%s)" % r.finds_line)
-    check(int(r.gold) == s.kills * 2 + 90 + 15, "1-1 pays its kills, the win and the elite's 15 (%d)" % r.gold)
+    check(int(r.gold) == s.kills * 2 + 90 + 15 and int(r.elite_gold) == 15 and int(r.win_gold) == 90, "1-1 pays its kills, the win and the elite's 15 (%d)" % r.gold)
     check(f.profile.kit.items.has(str(r.finds[0].uid)) or str(r.finds[0].to) == "sold", "the item is in the profile")
     v.queue_free()
     await process_frame

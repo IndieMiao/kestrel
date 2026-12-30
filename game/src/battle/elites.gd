@@ -72,7 +72,7 @@ static func promote(s):
     var rng := RandomNumberGenerator.new()
     rng.seed = hash("elites/%s/%d" % [str(s.stage.get("id", "")), int(s.dseed)])
     var c := cfg(s.data)
-    var units: Array = c.get("units", [])
+    var units: Array = plan.get("units", c.get("units", []))
     var escort: bool = int(plan.get("escort", 0)) > 0 and int(s.boss_id) >= 0
     var n_packs := want.size() - (1 if escort else 0)
     var picks: Array = []      # mob dicts, in the order of want

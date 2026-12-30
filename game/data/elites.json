@@ -13,19 +13,19 @@
   "units": ["goblin", "guard", "archer", "runner"],
   "drop": {"gold": 15, "gear": 1, "odds": "normal", "quality_up": 1},
   "stages": {
-    "pine_01": {"affixes": [1]},
-    "pine_02": {"affixes": [1, 1]},
+    "pine_01": {"affixes": [1], "units": ["goblin", "archer", "runner"]},
+    "pine_02": {"affixes": [1, 1], "units": ["goblin", "archer", "runner"]},
     "pine_03": {"affixes": [1, 1], "escort": 1},
     "pine_04": {"affixes": [2, 1, 1]},
     "pine_05": {"affixes": [2, 2, 2], "escort": 1}
   },
-  "note_stages": "affixes: one entry per elite on the map, its number of affixes; the elites stand in the packs farthest from the start room (one a room while rooms last; 1-1's single elite in the last room). escort 1: the last entry is one of the boss's escorts instead of a pack enemy.",
+  "note_stages": "affixes: one entry per elite on the map, its number of affixes; the elites stand in the packs farthest from the start room (one a room while rooms last; 1-1's single elite in the last room). escort 1: the last entry is one of the boss's escorts instead of a pack enemy. units: which enemies may turn elite there (else the top-level units); 1-1 and 1-2 are fought by one hero, who always hits a guard on its shield (x0.3), so no guard elites there (a guard elite would be about x13 HP from the front).",
   "affixes": {
     "frenzy": {"name": "狂暴", "weight": 1, "cd_mult": 0.6667, "speed_mult": 1.3},
     "armored": {"name": "坚甲", "weight": 1, "taken": 0.6, "front_deg": 120},
     "fire": {"name": "火径", "weight": 1, "ability": "elite_fire_trail", "every": 28, "radius": 30, "sec": 3.0, "tick": 0.5},
-    "frost": {"name": "冰环", "weight": 1, "ability": "elite_frost_ring", "every": 8.0, "first": 2.0, "reach_add": 60, "buff": "chill", "buff_sec": 2.0},
-    "summon": {"name": "召唤", "weight": 1, "unit": "goblin", "count": 2, "max": 4, "every": 10.0, "first": 3.0, "ring": 70, "warn_sec": 0.6, "gold": 0},
+    "frost": {"name": "冰环", "weight": 1, "ability": "elite_frost_ring", "every": 8.0, "first": 1.0, "reach_add": 60, "buff": "chill", "buff_sec": 2.0},
+    "summon": {"name": "召唤", "weight": 1, "unit": "goblin", "count": 2, "max": 4, "every": 10.0, "first": 1.5, "ring": 70, "warn_sec": 0.6, "gold": 0},
     "guardian": {"name": "护主", "weight": 1, "taken": 0.7}
   },
   "note_affixes": "frenzy: attack cycle and normal attack interval x cd_mult (attack speed +50 %), chase speed x speed_mult. armored: hits from inside the front_deg arc of its facing (the guard's front check) x taken; from behind, full. fire: while it walks, a patch of radius every that many units, lasting sec; a hero standing in one is hurt by the ability row every tick seconds; the patches go out when the elite dies. frost: every `every` s (first after `first` s of chasing) while the nearest hero is within the row's radius + reach_add, a circle on itself warned for the row's windup (red), heroes hit are chilled buff_sec. summon: every `every` s (first after `first` s of chasing) count goblins climb out round it (ring units, after warn_sec of spawn warning) while fewer than max of its own are alive; they pay gold each, not the stage's kill pay. guardian: while it lives, the rest of its pack (and its summons) take x taken, a line drawn to each.",

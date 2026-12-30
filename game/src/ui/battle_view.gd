@@ -1448,8 +1448,12 @@ func _draw_mob_sprite(m: Dictionary, alpha: float):
     if elite:
         # KES-C-130: an elite's outline is bright and two art pixels wide.
         var oc := elite_color("outline")
+        var sil := _silhouette(d.texture, d.region)
         for o in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2), Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-            draw_texture_rect_region(d.texture, Rect2(d.rect.position + o * art.scale, d.rect.size), d.region, Color(oc, alpha))
+            if sil != null:
+                draw_texture_rect_region(sil, Rect2(d.rect.position + o * art.scale, d.rect.size), Rect2(Vector2.ZERO, d.region.size), Color(oc, alpha))
+            else:
+                draw_texture_rect_region(d.texture, Rect2(d.rect.position + o * art.scale, d.rect.size), d.region, Color(oc, alpha))
     elif ol > 0.0:
         for o in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
             draw_texture_rect_region(d.texture, Rect2(d.rect.position + o * art.scale, d.rect.size), d.region, Color(0, 0, 0, ol))
@@ -1525,8 +1529,33 @@ func _elite_plate(m: Dictionary, y: float, x: float, alpha: float):
     elite_plates += 1
     elite_last_plate = t
 
-# Fire trails (a low flickering orange disc each, fading out) and the guardian's lines from it to
-# each of its pack, both on the ground under the units.
+# A white copy of a sprite frame (alpha kept), so a modulate draws it in one solid colour: the
+# elite's outline. Cached per texture and region; null when the texture's pixels cannot be read
+# (the headless renderer), then the outline falls back to the tinted frame.
+var _sil := {}
+var _sil_img := {}
+func _silhouette(tex: Texture2D, region: Rect2) -> Texture2D:
+    var key := "%d/%s" % [tex.get_rid().get_id(), region]
+    if _sil.has(key):
+        return _sil[key]
+    var tk := tex.get_rid().get_id()
+    if not _sil_img.has(tk):
+        _sil_img[tk] = tex.get_image()
+    var img: Image = _sil_img[tk]
+    var t: Texture2D = null
+    if img != null and not img.is_empty():
+        var sub := img.get_region(Rect2i(region))
+        if sub.is_compressed():
+            sub.decompress()
+        sub.convert(Image.FORMAT_RGBA8)
+        for y in range(sub.get_height()):
+            for x in range(sub.get_width()):
+                sub.set_pixel(x, y, Color(1, 1, 1, sub.get_pixel(x, y).a))
+        t = ImageTexture.create_from_image(sub)
+    _sil[key] = t
+    return t
+
+# Fire trails (a low flickering orange disc each, fading out) on the ground under the units.
 func _draw_elite_ground():
     var sim = flow.sim
     for fp in sim.elite_fire:
@@ -1540,6 +1569,10 @@ func _draw_elite_ground():
         draw_circle(Vector2.ZERO, float(fp.radius) * 0.55, Color(1.0, 0.8, 0.25, 0.55 * left * fl))
         _xf0()
         elite_fire_drawn += 1
+
+# The guardian's lines from it to each of its pack, over the units (they stand close together).
+func _draw_guard_lines():
+    var sim = flow.sim
     var col := elite_color("outline")
     var pulse := 0.65 + 0.35 * sin(float(sim.tick_count) * 0.15)
     for ln in Elites.guard_lines(sim):
@@ -1549,6 +1582,8 @@ func _draw_elite_ground():
         var b := scr(ln[1]) + Vector2(0, -24)
         draw_line(a, b, Color(C_INK, 0.6), 6)
         draw_line(a, b, Color(col, pulse), 3)
+        draw_circle(b, 6, Color(C_INK, 0.7))
+        draw_circle(b, 4, Color(col, pulse))
         elite_lines_drawn += 1
 
 # A hero chilled by a frost circle: an icy ring at its foot.
@@ -1574,6 +1609,7 @@ func fx_now() -> int:
 func _layer_skills():
     var sim = flow.sim
     var now: int = fx_now()
+    _draw_guard_lines()         # KES-C-130
     for e in sim.effects:
         var c := scr(e.center)
         _xf(c, Vector2(1, sim.cfg.y_scale))

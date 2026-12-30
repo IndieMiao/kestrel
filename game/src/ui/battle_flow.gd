@@ -1878,6 +1878,7 @@ func _build_result() -> Dictionary:
     var wave_gold := 0
     var win_gold := 0
     var end_gold := 0
+    var elite_gold := 0
     for k in sim.ledger:
         var g := int(sim.ledger[k])
         if str(k).begins_with("kill:"):
@@ -1886,6 +1887,8 @@ func _build_result() -> Dictionary:
             wave_gold += g
         elif str(k) == "end":
             end_gold += g
+        elif str(k).begins_with("elite:"):
+            elite_gold += g             # KES-C-130
         else:
             win_gold += g
     var worst := ""
@@ -1945,7 +1948,7 @@ func _build_result() -> Dictionary:
         "stage": stage_id, "stage_label": stage_label(), "next": next_stage_id(),
         "time": r.time, "hp": r.hp, "max_hp": sim.max_hp, "kills": r.kills, "total": total,
         "gold": int(receipt.get("coins", r.gold)), "kill_gold": kill_gold, "wave_gold": wave_gold, "win_gold": win_gold,
-        "end_gold": end_gold, "xp": int(receipt.get("xp", r.xp)),
+        "end_gold": end_gold, "elite_gold": elite_gold, "xp": int(receipt.get("xp", r.xp)),
         "tickets": int(receipt.get("tickets", 0)),
         "first_clear": first, "first_clear_name": first_name,
         "run_id": run_id, "save_failed": save_dirty, "coins_total": coins(), "heroes_xp": receipt.get("heroes_xp", {}),
