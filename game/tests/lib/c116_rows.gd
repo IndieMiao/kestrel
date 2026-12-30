@@ -28,6 +28,7 @@ const A5_RETUNE := []
 # hard red-warning hits); this pilot walks past them, so its clear rate there is printed, and checked
 # with the looting pilot in tests/c132_runs.gd (two runs in three) and tests/c133_report.gd.
 const LOOT_CHECKED := ["pine_04"]
+const FIELD_SEEDS := [1, 2]
 
 # One dungeon run: {outcome, time, mobs, kills, gold, downs, hp, max_hp, boss_moves}.
 static func dungeon(data: Dictionary, stage: String, seed: int, elites := false) -> Dictionary:
@@ -91,7 +92,9 @@ static func runs(data: Dictionary, stages: Array, seeds: Array) -> Array:
             d.append(dungeon(data, id, sd))
         # The 0.5.0 field on the first two seeds only (its pay barely moves: a fixed kill goal, the
         # boss stages a few kills either way), to keep the remote check's load down.
-        for sd in seeds.slice(0, 2):
+        # KES-C-133: always seeds 1 and 2 (c116_throne_runs_b runs the dungeon on seeds 3 and 4; the field it
+        # compares with stays the same one).
+        for sd in FIELD_SEEDS:
             f.append(field(id, sd))
         var dw := wins(d)
         var fw := wins(f)

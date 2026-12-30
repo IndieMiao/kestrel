@@ -5,6 +5,8 @@ extends SceneTree
 # is 1.5..2.5) and coins, every map has props. Prints C132_RUN / C132_ROW lines for docs/plans/C-132.md;
 # SEEDS=a,b,c (environment) runs other seeds (the report's ten: SEEDS=1,2,3,4,5,6,7,8,9,10).
 #   godot --headless --path game --script res://tests/c132_throne_runs.gd
+# KES-C-133: 1-5's bigger packs made the two seeds (each with and without props) run past the 90 s engine test
+# limit on the remote check; seed 1 here, seed 2 in c132_throne_runs_b.
 const Content = preload("res://src/battle/battle_content.gd")
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const Rows = preload("res://tests/lib/c132_rows.gd")
@@ -17,7 +19,7 @@ func check(ok: bool, what: String):
 
 func _initialize():
     Unlocks.all_open = true
-    var seeds: Array = [1, 2]
+    var seeds: Array = [1]
     if OS.get_environment("SEEDS") != "":
         seeds = Array(OS.get_environment("SEEDS").split(",")).map(func(x): return int(x))
     for r in Rows.runs(Content.load_all(), ["pine_05"], seeds):
