@@ -282,7 +282,7 @@
   "slot_locked":"通关 %s 解锁","stage_code":"%d-%d",
   "slot_open_line":"解锁第 %d 个英雄位（%s）！回据点点「编队」编入英雄",
   "slot_join_line":"解锁第 %d 个英雄位：%s 加入%s！回据点点「编队」调整",
-  "drops":"掉落：%s","drop_new":"%s（新）","drop_scrap":"%s→锻材 +%d","drop_stash":"%s（暂存）","drop_sold":"%s→金币 +%d","drop_stash_tag":"暂存",
+  "drops":"掉落：%s","elite_finds":"精英掉落：%s","drop_new":"%s（新）","drop_scrap":"%s→锻材 +%d","drop_stash":"%s（暂存）","drop_sold":"%s→金币 +%d","drop_stash_tag":"暂存",
   "hero_star":"%d★","star_damage":"伤害+%d%%","star_hp_bonus":"生命+%d%%",
   "slot_weapon":"武器","slot_armor":"护甲","slot_badge":"徽记",
   "grow_equipped":"已装备 · 点按卸下","grow_craft":"锻造 -%d 锻材",

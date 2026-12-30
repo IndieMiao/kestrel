@@ -150,6 +150,7 @@ const Gear = preload("res://src/meta/gear.gd")
 const Upgrades = preload("res://src/battle/upgrades.gd")
 const HeroSkills = preload("res://src/battle/hero_skills.gd")    # KES-C-101
 const Heroes = preload("res://src/meta/heroes.gd")
+const Elites = preload("res://src/battle/elites.gd")    # KES-C-130
 
 var data: Dictionary = {}
 var bcfg: Dictionary = {}
@@ -229,6 +230,9 @@ var huddle_count := 0        # presses that took effect this run
 var huddle_offsets: Array = []   # Vector2 huddle place per slot index (lead, left, right)
 var _abs := {}               # KES-C-97 resolved ability rows of this battle ("id@level")
 var _cfg_base := {}          # follow config before upgrades changed radius or speed
+var elite_drops: Array = []  # KES-C-130 drops of the elites killed: {key, kind, unit, odds, up} (the settlement rolls them)
+var elite_fire: Array = []   # ... burning patches of the fire trails {p, radius, start_tick, end_tick, owner}
+var elite_log := {}          # ... affix triggers, elites and their kill times (Elites.reset)
 
 # content: Content.load_all() dictionary (or empty for the default). stage_id picks the stage.
 # options: gear ({hero: {id: quality}}, KES-C-60; an Array of IDs is worn by the lead at the
@@ -385,6 +389,7 @@ func reset():
     _next_root = 0
     _huddle_reset()
     Upgrades.reset(self, up_on)
+    Elites.reset(self)
 
 # KES-C-101: max HP of each of the heroes ids at its level, stars and tree (grow.heroes {id:
 # Heroes.loadout_of}; a hero missing there is a new one at grow.level and grow.stars[id]) with
@@ -757,10 +762,12 @@ func step():
     _steer(anchor)   # KES-C-64: a full stick moves at the same (boosted) speed
     center = center.move_toward(goal, anchor * dt)
     _move_mobs()
+    Elites.tick(self)       # KES-C-130: fire trails, the heroes' elite chills
     for h in heroes:
         if not h.down and h.dash == null:
             # KES-C-101: blessing's move_pct; a charging warrior moves with its dash (HeroSkills).
-            h.stats.speed = float(h.base_speed) * (1.0 + Upgrades.speed_add(self) + Combat.stat(data, h.combat, "move_pct"))
+            # KES-C-130: an elite's frost chill slows it.
+            h.stats.speed = float(h.base_speed) * (1.0 + Upgrades.speed_add(self) + Combat.stat(data, h.combat, "move_pct")) * Elites.hero_move(h)
             _think_and_move(h)
     apply_separation()
     _huddle_tick()
@@ -1062,6 +1069,8 @@ func _move_mobs():
         var h := _mob_target(m)
         if not _mob_engaged(m, h):
             continue        # KES-C-107 hook: the dungeon's idle and returning enemies
+        if m.has("elite") and Elites.think(self, m, h):
+            continue        # KES-C-130: its frost circle went up this tick
         if m.shield:
             m.face_lock -= 1
             if m.face_lock <= 0 and h.p != m.p:
@@ -1103,6 +1112,8 @@ func _mob_walk(m: Dictionary, u: Dictionary, h: Dictionary, reach: float) -> flo
 
 # Wind-up toward hero h; the attack cycle (cd) runs from here. b: the unit's basic row (KES-C-97).
 func _start_basic(m: Dictionary, b: Dictionary, h: Dictionary):
+    if m.has("elite"):
+        Elites.on_attack(self, m)
     m.bcd = ticks(float(b.cooldown) * float(m.basic_cd) * pace_of("enemy_cd"))
     m.swing = {"attack_id": "%d:%d:basic" % [m.id, tick_count], "basic": basic_label(b), "hero": h,
         "start_tick": tick_count, "end_tick": tick_count + ticks(float(b.windup))}
@@ -1156,6 +1167,8 @@ func bolt_pos(bolt: Dictionary) -> Vector2:
 # A warned skill (row a) toward hero h: circle on its foot or the line toward it, locked now.
 func _start_tell(m: Dictionary, a: Dictionary, h: Dictionary):
     var u := unit(m)
+    if m.has("elite"):
+        Elites.on_attack(self, m)
     m.ab = a
     m.shots += 1
     var tell := {"attack_id": "%d:%d" % [m.id, tick_count], "shape": str(a.shape), "end_tick": tick_count + ticks(float(a.windup) * pace_of("enemy_tell")),
@@ -1293,7 +1306,7 @@ func haste_mult() -> float:
 # KES-C-45: an enemy's attack cooldown (KES-C-97: the cooldown of the warned skill it cast last)
 # with the field pace.
 func _unit_cd(m: Dictionary) -> int:
-    return ticks(float(m.ab.get("cooldown", 0.0)) * pace_of("enemy_cd"))
+    return ticks(float(m.ab.get("cooldown", 0.0)) * pace_of("enemy_cd") * float(m.get("cd_mult", 1.0)))     # KES-C-130 frenzy
 
 func _phase(m: Dictionary) -> Dictionary:
     return kit.phases[int(m.phase)]
@@ -1890,6 +1903,7 @@ func _hurt(h: Dictionary, m: Dictionary, tell: Dictionary):
         var before := int(h.hp)
         _lose(h, m, tell, dmg)
         HeroSkills.after_loss(self, h, before)
+    Elites.on_hurt(self, h, tell)       # KES-C-130: the frost circle's chill
     Upgrades.on_team_hit(self, m)
 
 # One hero loses amount to an enemy attack: its shield soaks first, then HP; at 0 it falls.
@@ -1948,6 +1962,8 @@ func _from_back(m: Dictionary, from: Vector2, back_deg: float) -> bool:
 # ogre_trial_guard during the rivet trial, its ogre_down while stunned); 1 without buffs.
 func _defense(m: Dictionary, from: Vector2, ignore_front: bool, force_break: bool) -> Array:
     var tf := _taken(m)
+    if m.has("elite") or m.has("guard_by"):
+        tf *= Elites.taken(self, m, from)       # KES-C-130 armored, guardian
     if not m.shield:
         var u := unit(m)
         if u.has("back_bonus") and _from_back(m, from, float(u.back_deg)):
@@ -2060,8 +2076,9 @@ func _cleanup():
         if m.hp > 0:
             continue
         kills += 1
-        _grant("kill:%d" % m.id, pay("kill", "kill_gold"))
+        _grant("kill:%d" % m.id, Elites.kill_pay(self, m, pay("kill", "kill_gold")))
         emit("kill", {"target": m.id, "unit": m.unit, "wave": m.wave})
+        Elites.on_kill(self, m)     # KES-C-130: an elite's gold and drop
         Upgrades.on_kill(self, m)
         mobs.remove_at(i)
         for h in heroes:
@@ -2235,4 +2252,6 @@ func result() -> Dictionary:
         "choice": choice, "stars": stars(), "drops": drops(), "level": int(up.get("level", 1)),
         "upgrades": up.get("stacks", {}).duplicate(), "picks": up.get("picks", []).map(func(x): return x.pick),
         "max_hp": max_hp, "downs": downs, "heroes": heroes.map(func(h): return {"id": h.stats.id, "hp": h.hp,
-            "max_hp": h.max_hp, "downs": h.downs, "revives": h.revives, "casts": int(h.casts)})}
+            "max_hp": h.max_hp, "downs": h.downs, "revives": h.revives, "casts": int(h.casts)}),
+        # KES-C-130: the elites' drops (booked by the settlement), their gold and the affix report.
+        "elite_drops": elite_drops.duplicate(true), "elite_gold": Elites.gold(self), "elites": elite_log.duplicate(true)}

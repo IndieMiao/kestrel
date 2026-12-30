@@ -33,6 +33,7 @@ static func load_all() -> Dictionary:
         "gear": read("gear"),             # KES-C-99 new gear (behind gear.json enabled): slots, affixes, sets, chests, market
         "dungeon": read("dungeon"),       # KES-C-116 the chapter's dungeon stages (battle.json stages[].dungeon on top)
         "showcase": read("showcase"),     # KES-C-122: hero arrival show and the 编队 guide
+        "elites": read("elites"),         # KES-C-130: elite packs and their affixes
     }
 
 # KES-C-116: content whose chapter stages are 0.5.0's field again (each stage's dungeon block

@@ -1927,7 +1927,19 @@ func _build_result() -> Dictionary:
             drop_parts.append(text("drop_scrap") % [nm, int(d.scrap)])
         else:
             drop_parts.append(nm)
+    # KES-C-130: the elites' items (booked on any outcome), named as the chest's are.
+    var find_parts: Array = []
+    for d in receipt.get("finds", []):
+        match str(d.get("to", "bag")):
+            "stash":
+                find_parts.append(text("drop_stash") % str(d.name))
+            "sold":
+                find_parts.append(text("drop_sold") % [str(d.name), int(d.get("coins", 0))])
+            _:
+                find_parts.append(str(d.name))
     return {
+        "finds": receipt.get("finds", []).duplicate(true),
+        "finds_line": text("elite_finds") % "、".join(find_parts) if not find_parts.is_empty() else "",
         "outcome": r.outcome, "reason": r.reason, "title": text(r.outcome), "reason_text": reason_text,
         "headline": text("headline_" + r.reason) if r.outcome == "defeat" else text(r.outcome),
         "stage": stage_id, "stage_label": stage_label(), "next": next_stage_id(),
