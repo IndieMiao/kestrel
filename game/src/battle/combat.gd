@@ -211,6 +211,11 @@ static func incoming(data: Dictionary, value: float, school_id: String, target: 
         absorbed = _soak(target, total, school_id)
     return {"total": total, "absorbed": absorbed, "loss": total - absorbed, "heal": 0}
 
+# KES-C-131: what target's shield buffs soak of amount (used up shields come off); the hit itself
+# is worked out elsewhere (an enemy hit by a hero or by the bomber's blast).
+static func absorb(target: Dictionary, amount: int, school_id: String) -> int:
+    return _soak(target, amount, school_id)
+
 static func _soak(target: Dictionary, amount: int, school_id: String) -> int:
     var left := amount
     var shields: Array = []

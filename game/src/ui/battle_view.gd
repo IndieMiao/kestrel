@@ -90,6 +90,7 @@ const PixelFx = preload("res://src/ui/pixel_fx.gd")
 const Impact = preload("res://src/ui/impact.gd")
 const BattleSimRef = preload("res://src/battle/battle_sim.gd")   # in_danger for any warning shape
 const Upgrades = preload("res://src/battle/upgrades.gd")
+const MobKits = preload("res://src/battle/mob_kits.gd")     # KES-C-131 piles, webs, shaman marks
 const Elites = preload("res://src/battle/elites.gd")    # KES-C-130
 const PixelTransition = preload("res://src/ui/pixel_transition.gd")
 
@@ -168,6 +169,10 @@ var draw_count := 0
 var stick_drawn := 0           # KES-C-64: frames the floating stick was drawn (tests)
 var huddle_drawn := ""         # KES-C-103: state of the 集合 button drawn in the last frame ("" none, tests)
 var huddle_guide_drawn := 0    # KES-C-103: frames the 集合 guide spotlight was drawn (tests)
+var webs_drawn := 0            # KES-C-131: webbed heroes drawn (tests; counts up)
+var mob_wards_drawn := 0       # KES-C-131: shield bubbles and rage marks on enemies drawn (tests; counts up)
+var piles_drawn := 0           # KES-C-131: bone piles drawn (tests; counts up)
+var pile_rings_drawn := 0      # KES-C-131: their countdown rings drawn (tests; counts up)
 var layer_log: Array = []      # layers drawn in the last frame, in order
 # KES-C-52 layout probe (tests): with ui_probe on, each frame records every text, icon and frame
 # it draws as {"kind": "text"|"icon"|"frame", "rect", "inner" (frames: where text may go),
@@ -1068,6 +1073,9 @@ func _layer_units():
     for c in sim.covers:
         if c.state == "up":
             list.append([c.p.y, "cover", c])
+    for pl in sim.piles:
+        if on_view(pl.p):
+            list.append([pl.p.y, "pile", pl])
     if not sim.boss_death.is_empty():
         list.append([sim.boss_death.p.y, "corpse", sim.boss_death])
     _unit_extras(list)
@@ -1077,6 +1085,7 @@ func _layer_units():
             "corpse": _draw_boss_death(it[2])
             "barrel": _draw_barrel(it[2])
             "cover": _draw_cover(it[2])
+            "pile": _draw_pile(it[2])
             "hero": _draw_hero(it[2])
             "mob": _draw_mob(it[2], 1.0)
             "ghost": _draw_mob(it[2], 0.5 if mob_sprites.has(str(it[2].unit)) else 0.35)
@@ -1086,6 +1095,34 @@ func _layer_units():
 # standing scenery) and how to draw them. None by default.
 func _unit_extras(_list: Array):
     pass
+
+# KES-C-131: a skeleton's bone pile: its down row played out and held (a geometric heap without the
+# sprite set); its countdown ring is drawn later, over the ambience (_pile_rings).
+func _draw_pile(pl: Dictionary):
+    var sim = flow.sim
+    var f := scr(pl.p)
+    piles_drawn += 1
+    shadow(f, 20)
+    if mob_sprites.has(str(pl.unit)):
+        var d: Dictionary = mob_sprites.pile_info(pl, sim.tick_count, f)
+        draw_texture_rect_region(d.texture, d.rect, d.region, Color(1, 1, 1, 1))
+    else:
+        for q in [Vector2(-12, -4), Vector2(8, -6), Vector2(-2, -12), Vector2(12, 2), Vector2(-8, 4)]:
+            draw_line(f + q, f + q + Vector2(10, -3), Color("e8e2cf"), 4)
+
+# KES-C-131: each pile's ring over the ambience and the fog (drawn with the warning outlines, so a
+# dark dungeon corner never hides how soon it stands up).
+func _pile_rings():
+    var sim = flow.sim
+    for pl in sim.piles:
+        if not on_view(pl.p):
+            continue
+        var k := MobKits.pile_progress(sim, pl)
+        pile_rings_drawn += 1
+        _xf(scr(pl.p), Vector2(1, sim.cfg.y_scale))
+        draw_arc(Vector2.ZERO, 30, 0, TAU, 40, Color(C_INK, 0.7), 8)
+        draw_arc(Vector2.ZERO, 30, -PI * 0.5, -PI * 0.5 + TAU * k, 40, Color("f2ece4"), 5)
+        _xf0()
 
 func _draw_extra(_it: Array):
     pass
@@ -1249,6 +1286,7 @@ func _draw_hero(h: Dictionary):
         rect.position += jolt
         draw_texture_rect_region(d.texture, rect, d.region, hit_mod)
         if not down:
+            _web(h, f)
             _hero_bar(h, f.x, minf(d.rect.position.y, d.rect.end.y) + 3 * art.scale)
         return
     if down:
@@ -1284,6 +1322,27 @@ func _draw_hero(h: Dictionary):
         _:
             draw_circle(b, 16, col)
     label(b + Vector2(-8, 9), HERO_LETTER.get(id, "?"), 22, Color.WHITE)
+    _web(h, f)
+
+# KES-C-131: a hero the spider's web roots: white strands round its feet, thinning as it runs out.
+func _web(h: Dictionary, f: Vector2):
+    var left: int = MobKits.root_left(h)
+    if left <= 0:
+        return
+    webs_drawn += 1
+    var b: Dictionary = MobKits.foe_buff(h, "root")
+    var k := clampf(float(left) / maxf(1.0, float(b.get("full", left))), 0.0, 1.0)
+    var col := Color(0.96, 0.96, 0.92, 0.45 + 0.5 * k)
+    var c := f + Vector2(0, -14)
+    for i in range(6):
+        var a := TAU * i / 6.0 + 0.3
+        draw_line(c, c + Vector2(cos(a) * 30, sin(a) * 20), col, 2)
+    for r in [12.0, 22.0]:
+        var pts := PackedVector2Array()
+        for i in range(7):
+            var a := TAU * i / 6.0 + 0.3
+            pts.append(c + Vector2(cos(a) * r * 1.35, sin(a) * r * 0.9))
+        draw_polyline(pts, col, 2)
 
 # KES-C-59: a hero's own HP bar over its head, the mobs' bar style (ink rim, 36 x 6) in the
 # hero colour of ui.json hero_bar, its shield as a light strip along the top.
@@ -1487,6 +1546,7 @@ func _draw_mob_sprite(m: Dictionary, alpha: float):
                 draw_polyline(arc, Color(0.85, 0.15, 0.12, alpha), 4)
     if int(m.get("frozen", 0)) > 0:
         draw_polyline(closed(Shapes.regular(b, 34, 6, PI / 6)), Color(0.85, 0.97, 1.0, 0.9 * alpha), 3)
+    _ward_marks(m, b, top, alpha)
     if m.trial != null:
         var tr: Dictionary = m.trial
         var left := 0.0
@@ -1610,6 +1670,26 @@ func _draw_elite_chill(h: Dictionary):
     draw_arc(Vector2.ZERO, 26, 0, TAU, 32, Color(0.62, 0.9, 1.0, 0.95), 4)
     _xf0()
 
+# KES-C-131: the shaman's gifts on an enemy: its shield as a pale cyan bubble (thinner as it is
+# used up), its rage as small orange flames over its head. Nothing without them.
+func _ward_marks(m: Dictionary, b: Vector2, top: float, alpha: float):
+    var bs: Array = m.combat.get("buffs", [])
+    if bs.is_empty():
+        return
+    var sh := MobKits.mob_buff(m, "shield")
+    if not sh.is_empty() and int(sh.get("absorb", 0)) > 0:
+        var k := clampf(float(sh.absorb) / 15.0, 0.25, 1.0)
+        draw_arc(b, 30, 0, TAU, 32, Color(0.55, 0.92, 1.0, 0.25 * alpha), 10)
+        draw_arc(b, 30, 0, TAU, 32, Color(0.75, 0.97, 1.0, (0.5 + 0.4 * k) * alpha), 2.0 + 3.0 * k)
+        mob_wards_drawn += 1
+    if not MobKits.mob_buff(m, "rage").is_empty():
+        for i in range(3):
+            var x := b.x + (i - 1) * 12.0
+            var y := top - 20.0 - (4.0 if posmod(flow.sim.tick_count / 6 + i, 2) == 0 else 0.0)
+            draw_colored_polygon(PackedVector2Array([Vector2(x - 5, y + 8), Vector2(x, y - 6), Vector2(x + 5, y + 8)]),
+                Color(1.0, 0.45, 0.12, alpha))
+        mob_wards_drawn += 1
+
 # KES-C-52: the clock one-shot effects (bursts, swings, numbers, flashes) play on: the sim tick,
 # plus real time once the battle has ended, so they finish while the team falls instead of
 # freezing over it. The same clock the hero sprites use for their down animation.
@@ -1721,6 +1801,11 @@ func _layer_skills():
             "shield":
                 var c := scr(it.pos) + Vector2(0, -24)
                 draw_arc(c, 60 + 20 * a, 0, TAU, 48, Color(0.75, 0.9, 1, 1 - a), 4)
+            "ward":
+                # KES-C-131: the shaman's ward spreads as a green ring out to its reach.
+                _xf(scr(it.pos), Vector2(1, sim.cfg.y_scale))
+                draw_arc(Vector2.ZERO, float(it.radius) * (0.15 + 0.85 * a), 0, TAU, 64, Color(0.45, 1.0, 0.6, 1 - a), 5)
+                _xf0()
             "blast":
                 var c := scr(it.pos)
                 _xf(c, Vector2(1, sim.cfg.y_scale))
@@ -2013,6 +2098,7 @@ func _zigzag(a: Vector2, b: Vector2, col: Color):
 # before the hit, and for the last final_sec the outline thickens. The same in both effect
 # modes (warnings are never decoration).
 func _layer_warn_outline():
+    _pile_rings()
     var wc: Dictionary = flow.ui.warn
     var front_col := Color(str(wc.front_color))
     var final_ticks: int = flow.sim.ticks(float(wc.final_sec))

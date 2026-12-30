@@ -1,0 +1,9 @@
+{
+ "take": 1,
+ "rejected": [
+  {
+   "take": 0,
+   "reason": "KES-C-131: legs touched the 32 px canvas edge in 18 frames (edge_pixels); compact take"
+  }
+ ]
+}

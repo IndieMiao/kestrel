@@ -1,0 +1,30 @@
+{
+ "hit.W": {
+  "dir": "hit_W_a0",
+  "ledger_ids": [
+   "skeleton-0340"
+  ],
+  "animator": "text"
+ },
+ "idle.W": {
+  "dir": "idle_W_a0",
+  "ledger_ids": [
+   "skeleton-0341"
+  ],
+  "animator": "text"
+ },
+ "attack.W": {
+  "dir": "attack_W_a0",
+  "ledger_ids": [
+   "skeleton-0342"
+  ],
+  "animator": "text"
+ },
+ "down.W": {
+  "dir": "down_W_a0",
+  "ledger_ids": [
+   "skeleton-0343"
+  ],
+  "animator": "text"
+ }
+}

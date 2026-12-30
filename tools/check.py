@@ -78,8 +78,8 @@ try:
         print('ASSET_PIPELINE offline validate+pack OK')
         # K08a: game/assets/sprites must equal a fresh pack of the reviewed art/source sets (art/install.json).
         report=json.loads(run(sys.executable,'tools/assets.py','install','--check'))
-        # KES-C-37: the old-school 32 px heroes, the six mobs and the boss, four prop groups and the pixel font.
-        assert report['ok'] and report['provider_requests']==0 and len(report['heroes'])==4 and len(report['mobs'])==7,report
+        # KES-C-37: the old-school 32 px heroes, the mobs (KES-C-131: eight) and the boss, four prop groups and the pixel font.
+        assert report['ok'] and report['provider_requests']==0 and len(report['heroes'])==4 and len(report['mobs'])==9,report
         assert set(report['props'])=={'bg','ui','proj','fx'} and report['font']['ok'],report
         installed=['res://assets/sprites/%s/%s.pixel32.anim.json'%(h,h) for h in report['heroes']]
         print('ASSET_INSTALL game/assets/sprites matches art/source OK')

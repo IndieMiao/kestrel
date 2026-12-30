@@ -12,6 +12,9 @@ extends RefCounted
 # thorns, spirit), frost marks, crit numbers and a banner for each pick and evolution.
 # KES-C-90: mob_physical / mob_magic on a hero hit by an enemy normal attack; its number
 # (team_hit with basic) is drawn smaller and in the attack's colour.
+# KES-C-131: the shaman's ward (a green ring out to its reach, a shield ring on each ally, "护盾 ·
+# 狂怒" over the shaman), the bomber's blast (a blast like the heroes'), "定身" on a webbed hero, the
+# skeleton's pile (dust), its standing up ("复活") and its pile breaking (dust, "碎骨").
 const Impact = preload("res://src/ui/impact.gd")
 var fx: Dictionary
 var hz := 60
@@ -200,6 +203,24 @@ func consume(sim, events: Array):
                     items.append({"kind": "banner", "t0": t, "dur": ticks(fx.coin_sec) * 3, "pos": sim.center,
                         "text": ("进化 · " + str(u.evolve)) if e.type == "evolve" else "%s Lv%d" % [str(u.name), int(e.level)],
                         "color": str(u.get("color", "ffffff")), "evolve": e.type == "evolve"})
+            "mob_ward":
+                items.append({"kind": "ward", "t0": t, "dur": ticks(fx.blast_sec) * 2, "pos": e.pos, "radius": float(e.radius)})
+                for p in e.get("at", []):
+                    items.append({"kind": "shield", "t0": t, "dur": ticks(fx.team_hit_sec), "pos": p})
+                items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec) * 2, "pos": e.pos + Vector2(0, -60),
+                    "text": "护盾 · 狂怒", "color": "7dffa0"})
+            "hero_rooted":
+                items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec) * 2, "pos": e.pos + Vector2(0, -60),
+                    "text": "定身", "color": "f0f0e8"})
+            "bone_pile":
+                items.append({"kind": "puff", "t0": t, "dur": ticks(fx.coin_sec), "pos": e.pos})
+            "bone_rise":
+                items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec) * 2, "pos": e.pos + Vector2(0, -60),
+                    "text": "复活", "color": "e8e2cf"})
+            "bone_shatter":
+                items.append({"kind": "puff", "t0": t, "dur": ticks(fx.coin_sec), "pos": e.pos})
+                items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec), "pos": e.pos + Vector2(0, -40),
+                    "text": "碎骨", "color": "e8e2cf"})
             "enemy_miss":
                 items.append({"kind": "text", "t0": t, "dur": ticks(fx.dodge_sec), "pos": sim.center + Vector2(0, -40),
                     "text": "躲开", "color": "9ff5ff"})

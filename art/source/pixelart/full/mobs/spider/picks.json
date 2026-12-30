@@ -1,0 +1,36 @@
+{
+ "hit.W": {
+  "dir": "hit_W_a0",
+  "ledger_ids": [
+   "spider-0345"
+  ],
+  "animator": "text"
+ },
+ "idle.W": {
+  "dir": "idle_W_a4",
+  "ledger_ids": [
+   "spider-0346",
+   "spider-0350",
+   "spider-0351",
+   "spider-0353"
+  ],
+  "animator": "text"
+ },
+ "attack.W": {
+  "dir": "attack_W_a0",
+  "ledger_ids": [
+   "spider-0347",
+   "spider-0349",
+   "spider-0352",
+   "spider-0354"
+  ],
+  "animator": "text"
+ },
+ "down.W": {
+  "dir": "down_W_a0",
+  "ledger_ids": [
+   "spider-0348"
+  ],
+  "animator": "text"
+ }
+}

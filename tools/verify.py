@@ -22,9 +22,10 @@ def unit_view(u,ab,bf):
     out={k:v for k,v in u.items() if k not in ('slots','basic','trial','aftershock')}
     rows=[ab[ref_id(r)] for r in u['slots']]
     main=rows[-1]
-    out.update(hit=main['base'],reach=main['range'],cd=main['cooldown'],tell=main['windup'],shape=main['shape'])
-    if main['shape']=='circle': out['radius']=main['radius']
-    else: out.update(length=main['length'],width=main['width'],charge_speed=main['displace']['speed'])
+    out.update(hit=main.get('base',0),reach=main['range'],cd=main['cooldown'],tell=main['windup'],shape=main.get('shape',main.get('effect')))
+    if main.get('shape')=='circle': out['radius']=main['radius']
+    elif main.get('shape')=='line': out.update(length=main['length'],width=main['width'],charge_speed=main['displace']['speed'])
+    else: out['radius']=main['radius']     # KES-C-131 the shaman's ward: no hit, a radius round itself
     for r in rows[:-1]:
         if r.get('tell_flag')=='volley':
             out['volley']={'every':r['cast_if']['nth']['every'],'tell':r['windup'],'radius':r['radius'],'hit':r['base'],
@@ -309,8 +310,22 @@ class Validation(unittest.TestCase):
             self.assertTrue(0<x['star_time']<=600,s['id'])
             for k in ('map','packs','ai','obstacles','squad','boss'):
                 self.assertTrue(set(x.get(k,{}))<=set(d[k]),s['id']+' '+k+' overrides dungeon.json keys only')
-            # The stage's own enemies: its 0.5.0 line-up (field.order), no other unit.
-            self.assertEqual(set(x['packs']['weights']),set(s['field']['order']),s['id']+' enemy line-up')
+            # The stage's own enemies: its 0.5.0 line-up (field.order) and (KES-C-131) the new enemies of
+            # its theme and place: the bomber from 1-1's later rooms on, the shaman from 1-2 on, the
+            # spider in the jungle stages from 1-2, the skeleton in the dungeon stages; each one ensured
+            # on every map of the stage.
+            pk=x['packs']
+            late=set(pk.get('late',{}).get('weights',{}))
+            units=set(pk['weights'])|late
+            new=units-set(s['field']['order'])
+            self.assertTrue(set(s['field']['order'])<=set(pk['weights']),s['id']+' 0.5.0 line-up kept')
+            self.assertTrue(new<={'shaman','bomber','spider','skeleton'},s['id']+' enemy line-up')
+            want_new={'bomber'}|({'shaman'} if s['id']!='pine_01' else set())|({'spider'} if x['theme']=='jungle' and s['id']!='pine_01' else set())|({'skeleton'} if x['theme']=='dungeon' else set())
+            self.assertEqual(new,want_new,s['id']+' new enemies (C-119 v2 2.4)')
+            self.assertEqual(set(pk.get('ensure',{})),new,s['id']+' every new enemy on every map')
+            if s['id']=='pine_01':
+                self.assertEqual(late,{'bomber'},'1-1: the bomber only in the later rooms')
+                self.assertNotIn('bomber',pk['weights'])
             self.assertEqual('boss' in x,'boss' in s['goal'],s['id']+' boss stage')
             if 'boss' in x:
                 kit=d['boss_kits'][x['boss']['kit']]
@@ -426,8 +441,8 @@ class Validation(unittest.TestCase):
         self.assertEqual((a['mana_max'],a['regen'],a['on_hit'],a['cost'],a['cooldown'],a['reserve'],a['tick_sec']),
             (100,{'caster':10,'warrior':5},{'warrior':6},[10,35],[4,20],[0,0],0.25))
         self.assertEqual((bb['regen'],bb['on_hit'],bb['start']['warrior'],bb['cost'],bb['cooldown']),({'caster':10,'warrior':0},{'warrior':10},0.0,[25,60],[1,6]))
-        effects={'damage','heal','shield','buff','displace','summon','trial'}
-        targets={'nearest','farthest','weakest_enemy','densest','random','self','weakest_ally','team','all_enemies','same_spot','lowest_hp','lowest_ally'}
+        effects={'damage','heal','shield','buff','displace','summon','trial','ward'}     # KES-C-131 ward: the shaman's
+        targets={'nearest','farthest','weakest_enemy','densest','random','self','weakest_ally','team','all_enemies','same_spot','lowest_hp','lowest_ally','allies'}
         shapes={'single','circle','cone','line','chain','field','same'}
         open_sch={k for k,v in sch.items() if not v.get('placeholder')}
         for id,r in ab.items():
@@ -445,7 +460,7 @@ class Validation(unittest.TestCase):
             self.assertTrue(0<=r.get('mana_cost',0)<=100 and 0<=r.get('mana_reserve',0)<=100 and 0<=r.get('cooldown',0)<=60 and 0<=r.get('windup',0)<=3,id)
             self.assertLessEqual(len(r.get('applies',[])),4,id)
             for x in r.get('applies',[])+r.get('on_break',[]):
-                self.assertIn(x['buff'],bf,id); self.assertIn(x.get('to','target'),('target','self','team'),id)
+                self.assertIn(x['buff'],bf,id); self.assertIn(x.get('to','target'),('target','self','team','allies'),id)
                 self.assertTrue(0<x.get('chance',1)<=1,id)
             if 'displace' in r: self.assertIn(r['displace']['dir'],('charge','push','pull'),id)
             if 'summon' in r: self.assertTrue(r['summon']['unit'] in b['units'] and 1<=r['summon']['count']<=6,id)
@@ -504,7 +519,12 @@ class Validation(unittest.TestCase):
         f=battle_map(read('follow'))
         self.assertEqual(set(b['spawn_order']),set(b['units']))
         for uid,u in b['units'].items():
-            self.assertTrue(u['hp']>0 and u['speed']>=0 and u['hit']>0 and u['reach']>0 and u['cd']>0 and u['tell']>0,uid)
+            if u['shape']=='ward':
+                # KES-C-131 the shaman: no hit of its own, it shields and enrages the allies round it.
+                self.assertTrue(u['hp']>0 and u['reach']>0 and u['cd']>0 and u['radius']>0,uid)
+                continue
+            # KES-C-131 the bomber blows itself up: no cooldown after its one warned blast.
+            self.assertTrue(u['hp']>0 and u['speed']>=0 and u['hit']>0 and u['reach']>0 and (u['cd']>0 or uid=='bomber') and u['tell']>0,uid)
             self.assertIn(u['shape'],['circle','line'],uid)
             if u['shape']=='circle':
                 self.assertGreater(u['radius'],0,uid)
@@ -514,7 +534,8 @@ class Validation(unittest.TestCase):
         # KES-C-90 enemy normal attacks: every rank-and-file unit has one (melee physical, the ranged
         # archer magic with a bolt speed), the boss none; it reaches the melee hero's attack range.
         kinds={uid:u['basic']['kind'] for uid,u in b['units'].items() if 'basic' in u}
-        self.assertEqual(kinds,{'goblin':'physical','guard':'physical','runner':'physical','archer':'magic'})
+        self.assertEqual(kinds,{'goblin':'physical','guard':'physical','runner':'physical','archer':'magic',
+            'shaman':'magic','spider':'physical','skeleton':'physical'})     # KES-C-131: the bomber only blows up
         for uid,u in b['units'].items():
             if 'basic' not in u: continue
             ba=u['basic']
@@ -560,7 +581,11 @@ class Validation(unittest.TestCase):
         slowest=min(x['speed'] for x in f['heroes'].values())
         self.assertLess((v['radius']+f['radius'])/slowest,v['tell'],'volley circle can be left before it lands')
         for uid,u in b['units'].items():
-            if uid!='archer':
+            if uid=='spider':
+                # KES-C-131: the spider aims like the archer (the dashed line), no back bonus or volley.
+                self.assertFalse({'back_bonus','volley'}&set(u),uid)
+                self.assertTrue(u['aim'] and u['face_lock']>0,uid)
+            elif uid!='archer':
                 self.assertFalse({'aim','face_lock','back_bonus','volley'}&set(u),uid+' keeps the 1-1 rules')
         # K05b ogre boss: rivet trial (weak point) and aftershock; 02 table row unchanged.
         o=b['units']['ogre']
@@ -1564,6 +1589,8 @@ class Validation(unittest.TestCase):
         for s in b['stages']:
             fd=s.get('field',{})
             units|=set(fd.get('order',[]))
+            pk=s.get('dungeon',{}).get('packs',{})      # KES-C-131: the chapter's dungeon packs
+            units|=set(pk.get('weights',{}))|set(pk.get('late',{}).get('weights',{}))
             if 'boss' in fd:
                 units.add(fd['boss']['unit'])
                 for sk in b['boss_kits'][fd['boss']['kit']]['skills'].values():

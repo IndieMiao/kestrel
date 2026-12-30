@@ -19,7 +19,7 @@
   "block":{"frames":4,"fps":12,"loop":false},
   "cast":{"frames":8,"fps":12,"loop":false}
  },
- "mobs":["goblin","guard","archer","runner","shaman","bomber","ogre"],
+ "mobs":["goblin","guard","archer","runner","shaman","bomber","spider","skeleton","ogre"],
  "mobs_note":"KES-C-36: mob and boss subjects validate like heroes (asset ids mob.<id>... / boss.<id>...) on a subset of directions and actions",
  "checks":{"edge_pixels":"error","duplicate_frames":"error",
   "foot":{"tolerance_px":2,"band_px":12,"alpha_min":128,"actions":["idle","run","block"]},

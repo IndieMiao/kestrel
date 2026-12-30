@@ -76,10 +76,31 @@ static func promote(s):
     var escort: bool = int(plan.get("escort", 0)) > 0 and int(s.boss_id) >= 0
     var n_packs := want.size() - (1 if escort else 0)
     var picks: Array = []      # mob dicts, in the order of want
-    for pi in far_packs(s, n_packs):
+    # KES-C-131: a pack may now hold only enemies that never turn elite (the new four, the guards of
+    # 1-1 / 1-2). Then the next farthest pack of the same room stands in for it; a room with none
+    # is passed over for the next room; past one a room, the farthest packs left (far_packs order).
+    var order := far_packs(s, s.map.packs.size())
+    var has_cand := func(pi: int) -> bool:
+        return s.mobs.any(func(x): return int(x.get("pack", -2)) == pi and units.has(str(x.unit)) and not x.has("elite"))
+    var chosen: Array = []
+    var rooms := {}
+    for pi in order:
+        var room := int(s.map.packs[pi].room)
+        if chosen.size() >= n_packs or rooms.has(room):
+            continue
+        for pj in order:       # this room's packs, farthest first
+            if int(s.map.packs[pj].room) == room and has_cand.call(pj):
+                chosen.append(pj)
+                rooms[room] = true
+                break
+    for pi in order:
+        if chosen.size() >= n_packs:
+            break
+        if not chosen.has(pi) and has_cand.call(pi):
+            chosen.append(pi)
+    for pi in chosen:
         var cand: Array = s.mobs.filter(func(x): return int(x.get("pack", -2)) == pi and units.has(str(x.unit)) and not x.has("elite"))
-        if not cand.is_empty():
-            picks.append(cand[rng.randi() % cand.size()])
+        picks.append(cand[rng.randi() % cand.size()])
     if escort:
         var ep: int = s.map.packs.size()
         var cand: Array = s.mobs.filter(func(x): return int(x.get("pack", -2)) == ep and units.has(str(x.unit)))

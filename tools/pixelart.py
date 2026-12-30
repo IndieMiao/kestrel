@@ -662,7 +662,7 @@ def char_profile(p, sid, take=0):
                base_canvas=[k['size'], k['size']], base_dir=k['base_dir'], view=p['view'], outline=p['outline'],
                detail=p['detail'], directions=k['directions'], rotation_order=prov['rotation_order'],
                direction_words=prov['direction_words'], animator={'default': 'text'},
-               actions={a: {'prompt': f['actions'][a]} for a in k['actions']},
+               actions={a: {'prompt': s.get('prompts', {}).get(a, f['actions'][a])} for a in k['actions']},   # KES-C-131: a subject may word an action its own way
                palette=p['palette']['colors'], palette_name=p['palette']['name'], alpha_cut=p['alpha_cut'],
                asset_kind=k['asset_kind'], brief_ref='art/pixelart.json#full.subjects.',
                ledger_tags={'phase': 'full', 'kind': s['kind']})

@@ -54,8 +54,9 @@ static func generate(cfg: Dictionary, seed: int, boss := false) -> Dictionary:
     out.seed = seed
     out.boss = boss
     _place_obstacles(cfg, out, rng)
-    _place_packs(cfg, out, rng)
     out.walk = bfs(out.grid, out.cols, out.rows, _mid(out.rooms[out.start]), -1)
+    _place_packs(cfg, out, rng)
+    _ensure_units(cfg, out, seed)
     return out
 
 static func _one(cfg: Dictionary, rng: RandomNumberGenerator, boss: bool) -> Dictionary:
@@ -438,15 +439,18 @@ static func _rect_dist(f: Rect2i, c: Vector2i) -> float:
 
 static func _place_packs(cfg: Dictionary, m: Dictionary, rng: RandomNumberGenerator):
     var pc: Dictionary = cfg.packs
-    var names: Array = pc.weights.keys()
-    names.sort()
-    var total := 0.0
-    for n in names:
-        total += float(pc.weights[n])
-    var tile: float = m.tile
+    var late := room_late(cfg, m)
     for ri in range(m.rooms.size()):
         if ri == m.start or ri == m.boss_room:
             continue
+        # KES-C-131: a farther room (late) adds packs.late.weights to the stage's own; the picks
+        # take one draw per unit either way, so where packs stand does not change.
+        var wt := room_weights(pc, late.has(ri))
+        var names: Array = wt.keys()
+        names.sort()
+        var total := 0.0
+        for nm in names:
+            total += float(wt[nm])
         var r: Rect2i = m.rooms[ri]
         var n := clampi(int(round(r.get_area() / float(pc.per_tiles))), int(pc.min), int(pc.max))
         var spots: Array = []
@@ -470,12 +474,82 @@ static func _place_packs(cfg: Dictionary, m: Dictionary, rng: RandomNumberGenera
                 var x := rng.randf() * total
                 var pick: String = names[-1]
                 for nm in names:
-                    x -= float(pc.weights[nm])
+                    x -= float(wt[nm])
                     if x < 0.0:
                         pick = nm
                         break
                 units.append([pick, resolve(m, _spot(m, r, centre, u, float(pc.spacing), rng), float(cfg.ai.mob_radius) + 2.0)])
             m.packs.append({"room": ri, "center": centre, "units": units})
+
+# KES-C-131: the unit weights of a room: packs.weights, plus packs.late.weights in a late room.
+static func room_weights(pc: Dictionary, late: bool) -> Dictionary:
+    var wt: Dictionary = pc.weights.duplicate()
+    if late:
+        var lw: Dictionary = pc.get("late", {}).get("weights", {})
+        for k in lw:
+            wt[k] = float(wt.get(k, 0.0)) + float(lw[k])
+    return wt
+
+# KES-C-131: the pack rooms whose walk from the start is in the farthest share (packs.late.from:
+# 0.5 = the farther half; rooms ranked by walk distance, the nearest 0, the farthest 1); {} without
+# packs.late.
+static func room_late(cfg: Dictionary, m: Dictionary) -> Dictionary:
+    var lt: Dictionary = cfg.packs.get("late", {})
+    if lt.is_empty():
+        return {}
+    var depth := []
+    for ri in range(m.rooms.size()):
+        if ri == m.start or ri == m.boss_room:
+            continue
+        var r: Rect2i = m.rooms[ri]
+        var best := 1 << 30
+        for y in range(r.position.y, r.end.y):
+            for x in range(r.position.x, r.end.x):
+                var d: int = m.walk[y * m.cols + x]
+                if d >= 0 and d < best:
+                    best = d
+        depth.append([best, ri])
+    depth.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+    var out := {}
+    for i in range(depth.size()):
+        var k := float(i) / float(maxi(1, depth.size() - 1)) if depth.size() > 1 else 1.0
+        if k >= float(lt.get("from", 0.5)) - 0.0001:
+            out[depth[i][1]] = true
+    return out
+
+# KES-C-131 packs.ensure {unit: n}: a map with fewer than n of that unit turns other units of its
+# packs into it (in rooms whose weights have it, never a unit ensure asks for), picked on their own
+# random stream, so the rest of the map stays as it was. Each new enemy is on every default map.
+static func _ensure_units(cfg: Dictionary, m: Dictionary, seed: int):
+    var pc: Dictionary = cfg.packs
+    var want: Dictionary = pc.get("ensure", {})
+    if want.is_empty():
+        return
+    var rng := RandomNumberGenerator.new()
+    rng.seed = hash("dungeon-ensure/%d%s" % [seed, "/boss" if m.boss else ""])
+    var late := room_late(cfg, m)
+    var names: Array = want.keys()
+    names.sort()
+    for u in names:
+        var have := 0
+        for p in m.packs:
+            for x in p.units:
+                if str(x[0]) == u:
+                    have += 1
+        while have < int(want[u]):
+            var cands: Array = []
+            for pi in range(m.packs.size()):
+                var p: Dictionary = m.packs[pi]
+                if not room_weights(pc, late.has(int(p.room))).has(u):
+                    continue
+                for ui in range(p.units.size()):
+                    if not want.has(str(p.units[ui][0])):
+                        cands.append([pi, ui])
+            if cands.is_empty():
+                break
+            var c: Array = cands[rng.randi() % cands.size()]
+            m.packs[c[0]].units[c[1]][0] = u
+            have += 1
 
 static func _free_round(m: Dictionary, t: Vector2i, r: int) -> bool:
     for dy in range(-r, r + 1):

@@ -281,19 +281,21 @@ func last_stage():
     f._roster_from_profile()
     f.roster.set_team({"lead": "bruno", "aids": ["penny", "nick"]})
     f.profile = Profile.with_team(f.profile, f.roster.team)
-    # KES-C-132: on the map as this card made it (no props): with props seed 1 passes a 疾风 shrine whose
-    # boon is still on when the ogre wakes, and it falls before its leap (tests/c132_loot.gd has the props).
+    # KES-C-132: on the map as this card made it (no props): with props a 疾风 shrine's boon can still be on
+    # when the ogre wakes, and it falls before its leap (tests/c132_loot.gd has the props).
     f.data = f.data.duplicate()
     f.data.dungeon = f.data.dungeon.duplicate(true)
     f.data.dungeon.props.on = false
-    f.next_seed = 1
+    # KES-C-131: map 3 (the new enemies changed who stands in map 1's packs; on it the ogre fell
+    # before it leapt or shifted, a charge only). The checks are as before.
+    f.next_seed = 3
     f.new_run("pine_05")
-    f.sim.opts["seed"] = 1
+    f.sim.opts["seed"] = 3
     f.sim.reset()
     check(f.theme == "dungeon" and f.fog_on(), "1-5 in the dungeon art, fog on")
     var n: int = await pilot_run(v, 400)
     var s = f.sim
-    check(s.outcome == "victory" and s.boss_dead and s.mobs.is_empty(), "1-5 seed 1: the ogre down, the map cleared (%s after %.0f s, %d left)" % [s.outcome, n / 60.0, s.mobs_left()])
+    check(s.outcome == "victory" and s.boss_dead and s.mobs.is_empty(), "1-5 seed 3: the ogre down, the map cleared (%s after %.0f s, %d left)" % [s.outcome, n / 60.0, s.mobs_left()])
     check(int(s.boss_moves.get("charge", 0)) > 0 and int(s.boss_moves.get("leap", 0)) + int(s.boss_moves.get("shift", 0)) > 0, "1-5: the arena moves came (%s)" % [s.boss_moves])
     check(v.fog_drawn > 0 and v.mini_drawn > 0, "1-5: the fog and the minimap drawn")
     check(f.overlay == "result" and Profile.first_done(f.profile, "pine_05"), "1-5: the result, booked")
