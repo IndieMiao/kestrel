@@ -16,6 +16,7 @@ const C_CARD := Color("24304a")
 const C_TEXT2 := Color("cfe3f5")
 const C_WARN := Color("ff9c8a")
 const C_GOLD := Color("ffd166")
+const Showcase = preload("res://src/meta/showcase.gd")
 
 static func R(a: Array) -> Rect2:
     return Rect2(a[0], a[1], a[2], a[3])
@@ -141,10 +142,20 @@ func _card(v: Node2D, r: Rect2, it: Dictionary, big: bool, fill := 1.0):
     if it.kind == "new" and not big:
         v._tag(r.position + Vector2(r.size.x - 66, 8), t_new(v), "new")
 
+# KES-C-122: a duplicate in the ten pull's summary: greyed, with the 已拥有 mark (its line says the shards).
+func _owned(v: Node2D, r: Rect2, t):
+    v.draw_rect(r.grow(-6), Color(0.05, 0.05, 0.1, 0.35))
+    var tr := Rect2(r.position.x + 14, r.position.y + 112, 84, 28)     # under the portrait, clear of the three lines
+    v.draw_rect(tr, Color("8a2232"))
+    v.center_label(tr, str(Showcase.cfg_of(t.data).get("text", {}).get("owned", "")), 18, Color("ffe0e0"))
+
 func t_new(v: Node2D) -> String:
     return v.flow.text("levelup_new")
 
 func _reveal(v: Node2D, t):
+    if t.get("show") != null:
+        v.show_view.draw(v, t.show)      # KES-C-122: the hero arrival show
+        return
     var m: Dictionary = t.order_model()
     _header(v, t)
     if not m.highlight.is_empty():
@@ -156,6 +167,8 @@ func _summary(v: Node2D, t):
     _header(v, t)
     for i in range(m.items.size()):
         _card(v, R(t.cfg.layout.slots[i]), m.items[i], false)
+        if t.get("show") == null and t.showcase_on() and m.items[i].kind != "new":
+            _owned(v, R(t.cfg.layout.slots[i]), t)
     v.button(t.layout("ok"), t.text("ok"), 32, "primary")
 
 func _detail(v: Node2D, t):

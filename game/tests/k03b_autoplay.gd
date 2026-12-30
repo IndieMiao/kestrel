@@ -25,6 +25,7 @@ extends SceneTree
 #   godot --headless --path game --script res://tests/k03b_autoplay.gd
 # Screenshots (needs a display, not --headless; e.g. xvfb-run):
 #   godot --path game --script res://tests/k03b_autoplay.gd -- --shots /tmp/k03b
+const Showcase = preload("res://src/meta/showcase.gd")   # KES-C-122 test seam
 const GearSwitch = preload("res://src/meta/gear.gd")   # KES-C-100: the first clear badge only with the new gear off
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const Content = preload("res://src/battle/battle_content.gd")
@@ -49,6 +50,7 @@ func check(ok: bool, what: String):
         printerr("FAIL ", what)
 
 func _initialize():
+    Showcase.off = true     # KES-C-122: the hero show and its 编队 guide are tests/c122_showcase.gd's subject
     Unlocks.all_open = true      # KES-C-80: every feature open, no intros (tests/c80_unlocks.gd checks the opening)
     var args := OS.get_cmdline_user_args()
     var i := args.find("--shots")

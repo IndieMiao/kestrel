@@ -13,6 +13,7 @@ extends SceneTree
 #   - old saves (schema 8 and schema 1): KES-C-101 kept aside, a new profile with nothing open;
 #   - every screen and the intro bubble through the layout probe (KES-C-52 / KES-C-79).
 #   godot --headless --path game --script res://tests/c80_unlocks.gd
+const Showcase = preload("res://src/meta/showcase.gd")   # KES-C-122 test seam
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Profile = preload("res://src/meta/profile.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
@@ -40,6 +41,7 @@ func check(ok: bool, what: String):
 const GearSwitch = preload("res://src/meta/gear.gd")
 
 func _initialize():
+    Showcase.off = true     # KES-C-122: the hero show and its 编队 guide are tests/c122_showcase.gd's subject
     GearSwitch.test_off = true
     run.call_deferred()
 

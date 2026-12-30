@@ -21,11 +21,19 @@ extends RefCounted
 #
 # A pull is booked and saved before anything is shown, so skipping or leaving never draws
 # again or loses a card; a failed save keeps the old body and shows why.
+#
+# KES-C-122: with config "showcase" true (the formal recruit.json; the dev pool keeps the
+# old timed frame) and data/showcase.json on, "reveal" plays the hero show (src/meta/showcase.gd,
+# show): a single pull shows its card (a new hero's tier show, or the duplicate's shards), a ten
+# pull shows each new hero in draw order, then the summary. It holds on each card until a tap;
+# 跳过 or device back skips the rest. A new hero queues the one-time 编队 guide in the booked body
+# (Showcase.queue_guide); 替换主将 / 放入援军 drop it again (the player placed the hero already).
 const Tavern = preload("res://src/meta/tavern.gd")
 const Profile = preload("res://src/meta/profile.gd")
 const RosterState = preload("res://src/meta/roster_state.gd")
 const TeamRules = preload("res://src/meta/team_rules.gd")
 const Campaign = preload("res://src/meta/campaign.gd")
+const Showcase = preload("res://src/meta/showcase.gd")   # KES-C-122
 const CONFIG_PATH := "res://data/recruit.json"
 
 var cfg: Dictionary               # recruit.json (or dev_tavern.json for the dev pool)
@@ -46,6 +54,7 @@ var new_order_id: Callable
 var hero_names := {}
 var hero_tier := {}
 var _rng := RandomNumberGenerator.new()
+var show = null                   # KES-C-122 Showcase while "reveal" plays it (null: the old timed frame)
 
 static func load_config(path := CONFIG_PATH) -> Dictionary:
     var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -133,6 +142,10 @@ func pull(count: int) -> String:
             return "tickets"
         notice = r.code
         return r.code
+    if showcase_on():
+        for it in r.order.items:
+            if str(it.kind) == "new":
+                Showcase.queue_guide(r.body, str(it.hero), data)
     var w: Dictionary = _commit(r.body)
     if not w.ok:
         notice = text("save_failed")
@@ -143,8 +156,24 @@ func pull(count: int) -> String:
     _start_reveal()
     return "pulled"
 
+# KES-C-122: the hero show plays the tavern's reveal.
+func showcase_on() -> bool:
+    return bool(cfg.get("showcase", false)) and Showcase.on(data)
+
 func _start_reveal():
     var items: Array = order.items
+    if showcase_on():
+        var entries: Array = []
+        for it in items:
+            if items.size() == 1 or str(it.kind) == "new":
+                entries.append(Showcase.entry(data, tcfg, str(it.hero), it, "tavern"))
+        if entries.is_empty():
+            _after_reveal()
+            return
+        show = Showcase.new(Showcase.cfg_of(data))
+        show.start(entries)
+        state = "reveal"
+        return
     highlight = Tavern.best_index(items, true)
     if highlight < 0:
         _after_reveal()
@@ -155,17 +184,27 @@ func _start_reveal():
 func _after_reveal():
     highlight = -1
     reveal_left = 0.0
+    var shown := show != null
+    show = null
     if (order.items as Array).size() == 1:
+        if shown and str(order.items[0].kind) != "new":
+            state = "main"       # KES-C-122: the show already said what the duplicate became
+            return
         open_detail(0, "main")
     else:
         state = "summary"
 
 func skip():
     if state == "reveal":
+        if show != null:
+            show.skip_all()
         _after_reveal()
 
 func advance(seconds: float):
     if state != "reveal":
+        return
+    if show != null:
+        show.advance(seconds)      # KES-C-122: holds on each card until a tap
         return
     reveal_left -= seconds
     if reveal_left <= 0.0:
@@ -196,6 +235,7 @@ func place(where: String) -> String:
         notice = text("placed_bad") % str(r.code)
         return "rejected"
     var n: Dictionary = Profile.with_team(body, cand)
+    Showcase.drop_guide(n, str(it.hero))     # KES-C-122: placed by the player, no 编队 guide
     var w: Dictionary = _commit(n)
     if not w.ok:
         notice = text("save_failed")
@@ -224,6 +264,15 @@ func press(p: Vector2) -> String:
     var L: Dictionary = cfg.layout
     match state:
         "reveal":
+            if show != null:
+                # KES-C-122: 跳过 skips the rest; a tap anywhere else ends the card or goes on.
+                if show.rect("skip").has_point(p):
+                    skip()
+                    return "skip"
+                var what: String = show.tap()
+                if what == "done":
+                    _after_reveal()
+                return "show_" + what
             if layout("skip").has_point(p):
                 skip()
                 return "skip"

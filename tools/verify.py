@@ -1665,6 +1665,28 @@ class Validation(unittest.TestCase):
         self.assertTrue(n['outline_px']%a['scale']==0 and 0<n['fade_from']<1 and n['hop_sec']+n['rebound_sec']<ui['fx']['number_sec'])
         for c in n['colors'].values():
             self.assertIn(c.lower(),pal)
+    def test_showcase(self):
+        # KES-C-122: the hero arrival show and its 编队 guide (docs/plans/C-122.md).
+        c=read('showcase')
+        n=c['new']
+        self.assertEqual(set(n),{'SR','SSR','UR'})
+        for k in ('sec','rays','sparks','flash'):
+            self.assertTrue(n['SR'][k]<n['SSR'][k]<n['UR'][k],'%s grows with the tier'%k)
+        self.assertTrue(n['SR']['shake']<=n['SSR']['shake']<n['UR']['shake'])
+        self.assertEqual([n[t]['gate'] for t in ('SR','SSR','UR')],[False,False,True])
+        for t,x in n.items():
+            self.assertTrue(0<x['charge']<=x['burst']<x['burst']+c['land_sec']+c['text_at']['stars']<=x['sec']+1e-6,t)
+            for col in x['colors']:
+                self.assertRegex(col,r'^[0-9a-f]{6}$')
+        self.assertTrue(c['dupe']['sec']<n['SR']['sec'] and c['dupe']['stamp']<c['dupe']['fly'])
+        steps=c['guide']['steps']
+        self.assertEqual(steps[0]['at'],'home')
+        ui=read('ui')
+        for st in steps:
+            self.assertIn(st['at'],('home','prepare'))
+            self.assertTrue(st['target'].startswith('hero:') or st['target'] in ui['layout'],st['target'])
+        self.assertTrue(read('recruit')['showcase'])
+        self.assertNotIn('showcase',read('dev_tavern'))
     def test_transitions(self):
         # KES-C-70 pixel screen transitions: data/transitions.json (view only). One kind per
         # change of screen, each its own pattern; short (no phase drags, presses are dropped

@@ -185,6 +185,8 @@ var _result_cued := 0          # flow.runs whose result cue has played
 const TavernView = preload("res://src/ui/tavern_view.gd")
 var _tavern_view = TavernView.new()   # K07 / K07b tavern drawer (formal and dev test pool)
 const KitView = preload("res://src/ui/kit_view.gd")
+const ShowcaseView = preload("res://src/ui/showcase_view.gd")
+var show_view = ShowcaseView.new()    # KES-C-122: the hero arrival show (gift and tavern)
 var _kit_view = KitView.new()         # KES-C-100 gear screens (paper doll, bag, market, chest)
 var trans                      # KES-C-70 PixelTransition
 var transitions_path: String = PixelTransition.CONFIG_PATH
@@ -294,7 +296,7 @@ func tick(delta: float):
     fx.consume(flow.sim, ev)
     sprites.observe(flow.sim, ev, delta)
     mob_sprites.observe(flow.sim, ev)
-    _cue(ev, [], delta)
+    _cue(ev, _show_cues(), delta)
     _watch_scene()
     var c: Vector2 = flow.sim.center
     if c.is_equal_approx(_last_center):
@@ -403,6 +405,23 @@ func draw_is_rare(tavern) -> bool:
         return false
     var items: Array = tavern.order.get("items", [])
     return items.any(func(it): return str(it.get("tier", "")) in sfx.cfg.get("rare_tiers", []))
+
+# KES-C-122: the playing show's moments as UI cues (showcase.json sounds: event -> sfx.json ui
+# action; "burst_<tier>" before "burst").
+func _show_cues() -> Array:
+    var sh = flow.show if flow.showing() else (flow.tavern.show if flow.overlay == "tavern" and flow.tavern != null and flow.tavern.get("show") != null else null)
+    if sh == null:
+        return []
+    var out: Array = []
+    var snd: Dictionary = sh.cfg.get("sounds", {})
+    sfx.enabled = flow.sfx_on
+    for e in sh.drain_events():
+        var act := str(snd.get(str(e.type) + "_" + str(e.tier), snd.get(str(e.type), "")))
+        if act != "":
+            var cue: String = sfx.ui_cue(act, flow.sim.tick_count)
+            if cue != "" and not out.has(cue):
+                out.append(cue)
+    return out
 
 static func ui_action(what: String) -> String:
     if what in SILENT_PRESSES:
@@ -2472,6 +2491,8 @@ func _layer_overlay():
         "result":
             _dim()
             _result_panel()
+            if flow.showing():
+                show_view.draw(self, flow.show)     # KES-C-122: the gift's show over the result
         "map":
             _map()
         "prepare":
