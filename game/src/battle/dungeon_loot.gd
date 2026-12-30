@@ -170,6 +170,7 @@ static func reset(s):
     s.boons = {}
     s.picked = {"gold": 0, "herbs": 0, "heal": 0, "items": [], "opened": {}, "shrines": [], "spawned": 0, "swept": 0, "bonus": 0}
     s._loot_id = 0
+    s.gold_carry = 0.0
     if not s.props_on:
         return
     var pc: Dictionary = s.pcfg
@@ -314,7 +315,8 @@ static func _gold(s, kd: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
     var g: Array = kd.get("gold", [1, 1])
     return {"kind": "gold", "amount": maxi(1, rng.randi_range(int(g[0]), int(g[1])))}
 
-# One item at the stage's drop level, quality by gear_odds raised q_up steps; {} when the stage has
+# One item at the stage's drop level, quality by gear_odds raised q_up steps (and KES-C-138 寻宝: one more
+# with the team's chance); {} when the stage has
 # no drop level (the lab's stages) or gear is off.
 static func _gear(s, kd: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
     var data: Dictionary = s.data
@@ -323,6 +325,7 @@ static func _gear(s, kd: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
         return {}
     var odds: Array = Gear.cfg(data).chests[str(s.pcfg.get("gear_odds", "normal"))].odds
     var q := mini(Gear.ORANGE, Gear._pick(rng, odds) + int(kd.get("q_up", 0)))
+    q = Gear.find_up(rng, q, s.team_gear("find"))      # KES-C-138 寻宝 (no roll when the team has none)
     var item := Gear.roll_item(rng, data, {"level": Gear.drop_level(rng, data, cap), "q": q}, Gear.team_classes(data, s.lineup_ids()))
     return {"kind": "gear", "item": item}
 
@@ -385,6 +388,13 @@ static func pick(s, g: Dictionary, who: String):
     match str(g.kind):
         "gold":
             var n := int(g.amount) * gold_mult(s)
+            var gf: float = s.team_gear("gold_find")
+            if gf > 0.0:
+                # KES-C-138 拾取金币: + the team's share; the part of a coin left over is kept for the next
+                # pickup (gold_carry), so small piles add up to what the share says.
+                var raw: float = float(n) * (1.0 + gf) + float(s.gold_carry)
+                n = floori(raw + 0.000001)
+                s.gold_carry = maxf(0.0, raw - float(n))
             s._grant("pick:%d" % int(g.id), n)
             s.picked.gold = int(s.picked.gold) + n
             e["amount"] = n

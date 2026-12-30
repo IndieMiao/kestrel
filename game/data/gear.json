@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "enabled": true,
- "note": "KES-C-99 装备系统（enabled 是接入开关，默认 false：关闭时游戏照旧用三格装备、工坊和锻材；KES-C-100 界面合并时改成 true。设计稿 KES-C-95 v2，所有者在 Q-145 选方案甲·宝箱为主、市场补缺）。slots 八个槽位；types 装备类型（base 是基础属性 [1 级数值, 每级增量]，按 1 级 + 每级 ×（等级 - 1）再 × base_roll 随机、取整；hands 2 为双手，占住副手；price 是市场的部位系数；lean 是类型自带的倾向）；affixes 首批 28 条词条（l1／l10 是 1 级和 10 级的取值范围，按等级线性插值，超过 10 级沿同一条线；dec 是保留的小数位，百分比按小数写、保留到 0.1%；two_hand 的词条在双手武器上范围 × two_hand_mult；kind 是倾向修正：phys 词条在法术倾向装备上权重 × off_lean，spell 词条在物理倾向装备上权重 × off_lean；tag 的词条按技能标签加增伤）；qualities 五种品质和词条数；sets 套装；legends 橙装；stages 各关掉落等级上限和首领关；chests 宝箱品质概率（白、蓝、黄、绿、橙）；bag 背包；market 赌博市场；convert 旧装备和锻材折金币（KES-C-99 实现卡提出的默认值，见 docs/plans/C-99.md）。",
+ "note": "KES-C-99 装备系统（enabled 是接入开关，默认 false：关闭时游戏照旧用三格装备、工坊和锻材；KES-C-100 界面合并时改成 true。设计稿 KES-C-95 v2，所有者在 Q-145 选方案甲·宝箱为主、市场补缺）。slots 八个槽位；types 装备类型（base 是基础属性 [1 级数值, 每级增量]，按 1 级 + 每级 ×（等级 - 1）再 × base_roll 随机、取整；hands 2 为双手，占住副手；price 是市场的部位系数；lean 是类型自带的倾向）；affixes 词条，首批 28 条、KES-C-138 第二批 10 条（l1／l10 是 1 级和 10 级的取值范围，按等级线性插值，超过 10 级沿同一条线；dec 是保留的小数位，百分比按小数写、保留到 0.1%；two_hand 的词条在双手武器上范围 × two_hand_mult；kind 是倾向修正：phys 词条在法术倾向装备上权重 × off_lean，spell 词条在物理倾向装备上权重 × off_lean；tag 的词条按技能标签加增伤；hook 的词条不是 combat.json 的属性，由战斗或掉落代码单独读：elite_dmg 打精英和首领时加进伤害公式第 2 步、kill_heal 这名英雄每击杀一只怪回复的生命、find 本局捡到的装备品质再升一档的概率、gold_find 本局捡到的金币加成；find、gold_find 按全队上阵英雄合计，不超过 team_caps）；qualities 五种品质和词条数；sets 套装；legends 橙装；stages 各关掉落等级上限和首领关；chests 宝箱品质概率（白、蓝、黄、绿、橙）；bag 背包；market 赌博市场；convert 旧装备和锻材折金币（KES-C-99 实现卡提出的默认值，见 docs/plans/C-99.md）；score 装备分的换算表和职业权重（KES-C-137，见 docs/plans/C-137.md）。",
  "slots": [
   "head",
   "shoulder",
@@ -910,11 +910,223 @@
    "prefix": "轻灵的",
    "weight": 1.0,
    "dec": 3
+  },
+  "crit_dmg": {
+   "name": "暴击伤害",
+   "stat": "crit_mult",
+   "l1": [
+    0.04,
+    0.06
+   ],
+   "l10": [
+    0.1,
+    0.15
+   ],
+   "slots": [
+    "main",
+    "neck",
+    "ring"
+   ],
+   "prefix": "残暴的",
+   "weight": 1.0,
+   "dec": 3
+  },
+  "heal_bonus": {
+   "name": "治疗效果",
+   "stat": "heal_bonus",
+   "l1": [
+    0.02,
+    0.03
+   ],
+   "l10": [
+    0.06,
+    0.09
+   ],
+   "slots": [
+    "main",
+    "off",
+    "neck"
+   ],
+   "prefix": "慈悲的",
+   "weight": 1.0,
+   "dec": 3,
+   "kind": "spell"
+  },
+  "heal_crit": {
+   "name": "治疗暴击",
+   "stat": "heal_crit",
+   "l1": [
+    0.01,
+    0.015
+   ],
+   "l10": [
+    0.025,
+    0.04
+   ],
+   "slots": [
+    "head",
+    "neck",
+    "ring"
+   ],
+   "prefix": "圣洁的",
+   "weight": 1.0,
+   "dec": 3,
+   "kind": "spell"
+  },
+  "burn": {
+   "name": "灼烧伤害",
+   "stat": "burn_pct",
+   "l1": [
+    0.05,
+    0.08
+   ],
+   "l10": [
+    0.15,
+    0.25
+   ],
+   "slots": [
+    "main",
+    "off",
+    "neck",
+    "ring"
+   ],
+   "prefix": "灼热的",
+   "weight": 1.0,
+   "dec": 3,
+   "kind": "spell"
+  },
+  "chill": {
+   "name": "冰冷减速",
+   "stat": "chill_pct",
+   "l1": [
+    0.01,
+    0.02
+   ],
+   "l10": [
+    0.03,
+    0.05
+   ],
+   "slots": [
+    "shoulder",
+    "off",
+    "ring"
+   ],
+   "prefix": "凛冽的",
+   "weight": 1.0,
+   "dec": 3,
+   "kind": "spell"
+  },
+  "shield": {
+   "name": "护盾强度",
+   "stat": "shield_pct",
+   "l1": [
+    0.03,
+    0.05
+   ],
+   "l10": [
+    0.08,
+    0.12
+   ],
+   "slots": [
+    "chest",
+    "off",
+    "shoulder"
+   ],
+   "prefix": "坚壁的",
+   "weight": 1.0,
+   "dec": 3
+  },
+  "elite_dmg": {
+   "name": "对精英和首领伤害",
+   "stat": "elite_dmg",
+   "l1": [
+    0.03,
+    0.05
+   ],
+   "l10": [
+    0.08,
+    0.12
+   ],
+   "slots": [
+    "main",
+    "neck",
+    "ring"
+   ],
+   "prefix": "猎首的",
+   "weight": 1.0,
+   "dec": 3,
+   "hook": true
+  },
+  "kill_heal": {
+   "name": "击杀回血",
+   "stat": "kill_heal",
+   "l1": [
+    1,
+    2
+   ],
+   "l10": [
+    3,
+    5
+   ],
+   "slots": [
+    "main",
+    "ring",
+    "chest"
+   ],
+   "prefix": "嗜血的",
+   "weight": 1.0,
+   "hook": true
+  },
+  "find": {
+   "name": "寻宝",
+   "stat": "find",
+   "l1": [
+    0.02,
+    0.03
+   ],
+   "l10": [
+    0.05,
+    0.08
+   ],
+   "slots": [
+    "head",
+    "neck",
+    "ring"
+   ],
+   "prefix": "寻宝者的",
+   "weight": 1.0,
+   "dec": 3,
+   "hook": true
+  },
+  "gold_find": {
+   "name": "拾取金币",
+   "stat": "gold_find",
+   "l1": [
+    0.04,
+    0.06
+   ],
+   "l10": [
+    0.1,
+    0.15
+   ],
+   "slots": [
+    "feet",
+    "neck",
+    "ring"
+   ],
+   "prefix": "贪婪的",
+   "weight": 1.0,
+   "dec": 3,
+   "hook": true
   }
  },
  "caps": {
   "cd_mult": -0.25,
   "dmg_taken": -0.2
+ },
+ "team_caps": {
+  "find": 0.3,
+  "gold_find": 0.5
  },
  "res_all": [
   "res_frost",
@@ -1347,5 +1559,357 @@
    420,
    1300
   ]
+ },
+ "score": {
+  "note": "KES-C-137 装备分（设计稿 KES-C-134 第 2 版第 2 节，方案 G-A，所有者在 Q-193 选定；数值都是可调的默认值，见 docs/plans/C-137.md）。把一名英雄整身装备的属性（含套装奖励）换算成这名英雄不穿装备时输出 dps、生存 tough、治疗 heal 各提高的百分比，按职业权重 weights 加起来就是装备分（0.14 显示为「综合 +14%」）。stats 每个属性一行或几行：to 算进哪一项；how：per 除以英雄自己的 of 属性，flat 直接乘 k，neg 取负再乘 k（越小越好的属性），crit 乘（暴击倍数 - 1），crit_mult 乘暴击率，hp 除以最大生命，armor／resist 除以（该属性 + 100）；k 系数，默认 1；lean 只对该倾向的职业算（gear.json class_lean），school 只对有该系技能的英雄算，用不上的算 0。回蓝、蓝上限、命中回蓝按「相对职业原本的回蓝 10／蓝上限 100／命中回蓝 6，再 × 0.1」折成 k。ignore 里的属性（寻宝、拾取金币：只影响收获，不让它们把战斗装挤下去）算 0。对精英和首领伤害 × 0.3；击杀回血按每次回复量 ÷ 最大生命。rules 是套装和传奇规则类效果的折算值（v），没列的按 rule_default；英雄用不上的规则（没有那一系技能）按折算值的 rule_waste（一半）倒扣，免得把别的职业的传奇当成「更好」。better：换上后装备分高出这么多（1 个百分点）才算「更好」；fill_empty：顶不下任何东西的（空槽）只要有用就算更好；passes：一键换装逐槽比较的轮数。",
+  "better": 0.01,
+  "fill_empty": true,
+  "passes": 3,
+  "weights": {
+   "warrior": {
+    "dps": 0.5,
+    "tough": 0.5
+   },
+   "mage": {
+    "dps": 0.75,
+    "tough": 0.25
+   },
+   "priest": {
+    "heal": 0.5,
+    "dps": 0.2,
+    "tough": 0.3
+   }
+  },
+  "stats": {
+   "atk": [
+    {
+     "to": "dps",
+     "how": "per",
+     "of": "atk",
+     "lean": "phys"
+    }
+   ],
+   "spell": [
+    {
+     "to": "dps",
+     "how": "per",
+     "of": "spell",
+     "lean": "spell"
+    },
+    {
+     "to": "heal",
+     "how": "per",
+     "of": "spell",
+     "school": "heal"
+    }
+   ],
+   "spell_frost": [
+    {
+     "to": "dps",
+     "how": "per",
+     "k": 0.5,
+     "of": "spell",
+     "school": "frost"
+    }
+   ],
+   "spell_fire": [
+    {
+     "to": "dps",
+     "how": "per",
+     "k": 0.5,
+     "of": "spell",
+     "school": "fire"
+    }
+   ],
+   "spell_arcane": [
+    {
+     "to": "dps",
+     "how": "per",
+     "k": 0.5,
+     "of": "spell",
+     "school": "arcane"
+    }
+   ],
+   "spell_nature": [
+    {
+     "to": "dps",
+     "how": "per",
+     "k": 0.5,
+     "of": "spell",
+     "school": "nature"
+    }
+   ],
+   "spell_heal": [
+    {
+     "to": "heal",
+     "how": "per",
+     "k": 0.5,
+     "of": "spell",
+     "school": "heal"
+    }
+   ],
+   "crit": [
+    {
+     "to": "dps",
+     "how": "crit"
+    },
+    {
+     "to": "heal",
+     "how": "crit",
+     "school": "heal"
+    }
+   ],
+   "crit_mult": [
+    {
+     "to": "dps",
+     "how": "crit_mult"
+    },
+    {
+     "to": "heal",
+     "how": "crit_mult",
+     "school": "heal"
+    }
+   ],
+   "dmg_bonus": [
+    {
+     "to": "dps",
+     "how": "flat"
+    }
+   ],
+   "atk_speed": [
+    {
+     "to": "dps",
+     "how": "flat",
+     "k": 0.6,
+     "lean": "phys"
+    }
+   ],
+   "cd_mult": [
+    {
+     "to": "dps",
+     "how": "neg",
+     "k": 0.6
+    },
+    {
+     "to": "heal",
+     "how": "neg",
+     "k": 0.6,
+     "school": "heal"
+    }
+   ],
+   "aoe": [
+    {
+     "to": "dps",
+     "how": "flat",
+     "k": 0.3
+    }
+   ],
+   "single": [
+    {
+     "to": "dps",
+     "how": "flat",
+     "k": 0.3
+    }
+   ],
+   "dot": [
+    {
+     "to": "dps",
+     "how": "flat",
+     "k": 0.3
+    },
+    {
+     "to": "heal",
+     "how": "flat",
+     "k": 0.3,
+     "school": "heal"
+    }
+   ],
+   "school_frost": [
+    {
+     "to": "dps",
+     "how": "flat",
+     "k": 0.5,
+     "school": "frost"
+    }
+   ],
+   "burn_pct": [
+    {
+     "to": "dps",
+     "how": "flat",
+     "k": 0.3,
+     "school": "fire"
+    }
+   ],
+   "chill_pct": [
+    {
+     "to": "dps",
+     "how": "flat",
+     "k": 0.1,
+     "school": "frost"
+    }
+   ],
+   "hp": [
+    {
+     "to": "tough",
+     "how": "hp"
+    }
+   ],
+   "armor": [
+    {
+     "to": "tough",
+     "how": "armor"
+    }
+   ],
+   "res_frost": [
+    {
+     "to": "tough",
+     "how": "resist",
+     "k": 0.15
+    }
+   ],
+   "res_fire": [
+    {
+     "to": "tough",
+     "how": "resist",
+     "k": 0.15
+    }
+   ],
+   "res_arcane": [
+    {
+     "to": "tough",
+     "how": "resist",
+     "k": 0.15
+    }
+   ],
+   "res_nature": [
+    {
+     "to": "tough",
+     "how": "resist",
+     "k": 0.15
+    }
+   ],
+   "dmg_taken": [
+    {
+     "to": "tough",
+     "how": "neg"
+    }
+   ],
+   "heal_taken": [
+    {
+     "to": "tough",
+     "how": "flat",
+     "k": 0.2
+    }
+   ],
+   "cc_resist": [
+    {
+     "to": "tough",
+     "how": "flat",
+     "k": 0.2
+    }
+   ],
+   "shield_pct": [
+    {
+     "to": "tough",
+     "how": "flat",
+     "k": 0.2
+    }
+   ],
+   "heal_bonus": [
+    {
+     "to": "heal",
+     "how": "flat"
+    }
+   ],
+   "heal_crit": [
+    {
+     "to": "heal",
+     "how": "crit"
+    }
+   ],
+   "heal_crit_mult": [
+    {
+     "to": "heal",
+     "how": "crit_mult"
+    }
+   ],
+   "move_pct": [
+    {
+     "to": "dps",
+     "how": "flat",
+     "k": 0.1
+    }
+   ],
+   "mana_regen": [
+    {
+     "to": "dps",
+     "how": "flat",
+     "k": 0.01
+    }
+   ],
+   "mana_max": [
+    {
+     "to": "dps",
+     "how": "flat",
+     "k": 0.001
+    }
+   ],
+   "mana_on_hit": [
+    {
+     "to": "dps",
+     "how": "flat",
+     "k": 0.0167,
+     "lean": "phys"
+    }
+   ],
+   "elite_dmg": [
+    {
+     "to": "dps",
+     "how": "flat",
+     "k": 0.3
+    }
+   ],
+   "kill_heal": [
+    {
+     "to": "tough",
+     "how": "hp"
+    }
+   ]
+  },
+  "ignore": [
+   "find",
+   "gold_find"
+  ],
+  "rules": {
+   "ember": {
+    "to": "dps",
+    "v": 0.08,
+    "school": "fire"
+   },
+   "cliff": {
+    "to": "dps",
+    "v": 0.08,
+    "school": "physical"
+   },
+   "dawn": {
+    "to": "heal",
+    "v": 0.08,
+    "school": "heal"
+   },
+   "frost_crit": {
+    "to": "dps",
+    "v": 0.08,
+    "school": "frost"
+   },
+   "pine_guard": {
+    "to": "tough",
+    "v": 0.08
+   }
+  },
+  "rule_default": {
+   "to": "dps",
+   "v": 0.08
+  },
+  "rule_waste": 0.5
  }
 }

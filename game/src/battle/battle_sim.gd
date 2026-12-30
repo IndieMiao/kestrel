@@ -290,6 +290,11 @@ static func kit_mods(content: Dictionary, kit, t: Dictionary) -> Dictionary:
 func gear_of(hero) -> Dictionary:
     return mods.get("kit", {}).get(str(hero), {})
 
+# KES-C-138: the fielded heroes' team stat key of their new gear (寻宝 find, 拾取金币 gold_find), summed
+# and capped (Gear.team_stat); 0 when nobody wears any.
+func team_gear(key: String) -> float:
+    return Gear.team_stat(data, mods.get("kit", {}).values(), key)
+
 # KES-C-60: one of hero's own gear modifiers (Progression.hero_mods), fallback when it has none.
 func hmod(hero, key: String, fallback = 0.0):
     return mods.get("heroes", {}).get(str(hero), {}).get(key, fallback)
@@ -2110,6 +2115,7 @@ func _cleanup():
         Elites.on_kill(self, m)     # KES-C-130: an elite's gold and drop
         Upgrades.on_kill(self, m)
         HeroXp.on_kill(self, m)
+        HeroSkills.on_kill(self, m)     # KES-C-138: 击杀回血 of the hero that felled it
         mobs.remove_at(i)
         for h in heroes:
             if h.target == m.id:

@@ -24,7 +24,8 @@ extends RefCounted
 # booked twice gives nothing twice); buy() takes the coins and gives the item in one body.
 # Spending (sell, quick_sell, refresh, buy) takes a request ID like Progression: {ok, body,
 # receipt, code, args, duplicate}; a request ID already in body.ops returns the stored receipt.
-# equip / unequip / auto_equip / take_stash / seen / set_lock cost nothing and take none.
+# equip / unequip / auto_equip / take_stash / seen / set_lock cost nothing and take none
+# (KES-C-137: auto_equip and 全队换装 are scored in gear_score.gd).
 #
 # In battle (hero_bonus): the stats only add to the KES-C-93 section 1 stats (combat.json) and the
 # percentages join the existing sums; 范围 / 单体 / 持续伤害 and the frost set's 冰系 are tag
@@ -367,6 +368,28 @@ static func tag_bonus(tags: Dictionary, ab: Dictionary) -> float:
 static func is_single(ab: Dictionary) -> bool:
     return str(ab.get("shape", "single")) == "single"
 
+# KES-C-138 hook stats (gear.json affixes with hook): what one hero's gear bonus (hero_bonus) gives of
+# key (elite_dmg, kill_heal), 0 without it. They ride in bonus.stats like the others; only the battle
+# and the drops read them.
+static func hook(bonus: Dictionary, key: String) -> float:
+    return float(bonus.get("stats", {}).get(key, 0.0))
+
+# KES-C-138: the team's sum of key (find, gold_find) over the fielded heroes' gear bonuses, at most
+# gear.json team_caps[key] (寻宝 30 %, 拾取金币 50 %).
+static func team_stat(data: Dictionary, bonuses: Array, key: String) -> float:
+    var v := 0.0
+    for b in bonuses:
+        v += hook(b, key)
+    var cap = cfg(data).get("team_caps", {}).get(key, null)
+    return minf(v, float(cap)) if cap != null else v
+
+# KES-C-138 寻宝: q one quality up with chance find (rolled on rng only when find > 0, so a team
+# without it rolls exactly as before); orange stays orange.
+static func find_up(rng: RandomNumberGenerator, q: int, find: float) -> int:
+    if find <= 0.0 or q >= ORANGE:
+        return q
+    return q + 1 if rng.randf() < find else q
+
 # ---- profile reads ----
 
 static func g(b: Dictionary) -> Dictionary:
@@ -544,11 +567,11 @@ static func book_chest(n: Dictionary, run_id: String, stage: String, win: bool, 
 # KES-C-132 (the shape KES-C-130 gives it, PM C-132#7: the one way in for drops found in a run): the run's
 # own drops booked into n in place on any outcome, after the chest. A drop {key, kind, item} (KES-C-132:
 # picked up from the ground, rolled in the run so it showed with its name and quality) is given as it
-# is; a drop {key, kind, odds (a chests row, "normal"), up (qualities raised, at most orange)} (KES-C-130:
-# an elite's) rolls one item at the stage's level (drop_level) on its own stream (profile_id, run_id and
-# the drop's key), so the same run always books the same items. Each goes through give() (bag, stash,
-# then a white or blue over a full stash sold for coins). Returns the give() receipts, each with its key
-# and kind.
+# is; a drop {key, kind, odds (a chests row, "normal"), up (qualities raised, at most orange), find (KES-C-138
+# 寻宝: the team's chance of one quality more, only there when it had some)} (KES-C-130: an elite's) rolls
+# one item at the stage's level (drop_level) on its own stream (profile_id, run_id and the drop's key), so
+# the same run always books the same items. Each goes through give() (bag, stash, then a white or blue
+# over a full stash sold for coins). Returns the give() receipts, each with its key and kind.
 static func book_drops(n: Dictionary, run_id: String, stage: String, drops: Array, ids: Array, data: Dictionary) -> Array:
     var out: Array = []
     var cap := stage_cap(data, stage)
@@ -564,7 +587,9 @@ static func book_drops(n: Dictionary, run_id: String, stage: String, drops: Arra
             var rng := RandomNumberGenerator.new()
             rng.seed = hash("%s/%s/%s/drop" % [str(n.get("profile_id", "")), run_id, str(d.get("key", ""))])
             var odds := odds_up(ch.get(str(d.get("odds", "normal")), ch.normal).odds, int(d.get("up", 0)))
-            it = roll_item(rng, data, {"level": drop_level(rng, data, cap), "q": _pick(rng, odds)}, classes)
+            var lv := drop_level(rng, data, cap)
+            var q := find_up(rng, _pick(rng, odds), float(d.get("find", 0.0)))     # KES-C-138 寻宝 (the team's, at the kill)
+            it = roll_item(rng, data, {"level": lv, "q": q}, classes)
         var r := give(n, it, data)
         r["key"] = str(d.get("key", ""))
         r["kind"] = str(d.get("kind", ""))
@@ -748,41 +773,19 @@ static func unequip(b: Dictionary, hero: String, slot: String, data: Dictionary)
     n.kit.bag.append(uid)
     return _res(true, n, "", [], {"back": [uid]})
 
-# A simple ranking for 一键换装: quality, then level, then the number of affixes.
+# A simple ranking (quality, then level, then the number of affixes): the market's 卖出 grid order.
+# KES-C-137: no longer what 一键换装 goes by (it put a wand on a warrior); that is the 装备分.
 static func score(it: Dictionary) -> int:
     if it.is_empty():
         return -1
     return int(it.q) * 10000 + int(it.level) * 100 + it.get("affixes", []).size() + it.get("fixed", []).size()
 
-# 一键换装: per slot, the best loose item (bag or stash) when it beats what the hero wears (a
-# two-handed weapon chosen leaves the off hand empty). Returns {ok, body, changes [{slot, uid,
+# 一键换装 (KES-C-137): by the 装备分 of src/meta/gear_score.gd (the hero's class, sets and legends
+# counted; one-hander plus off hand weighed against a two-hander; locked items stay where they are).
+# Loaded when called: gear_score.gd preloads this file. Returns {ok, body, changes [{slot, uid,
 # name}], code ("nothing_better", "bag_full")}.
 static func auto_equip(b: Dictionary, hero: String, data: Dictionary) -> Dictionary:
-    var n := b
-    var changes: Array = []
-    var code := ""
-    for slot in cfg(data).get("slots", []):
-        var w := worn_of(n, hero)
-        if slot == "off" and w.has("main") and two_hand(data, item(n, str(w.main))):
-            continue
-        var best := ""
-        var top := score(item(n, str(w.get(slot, ""))))
-        for u in g(n).get("bag", []) + g(n).get("stash", []):
-            var it := item(n, str(u))
-            if str(it.get("slot", "")) == slot and score(it) > top:
-                best = str(u)
-                top = score(it)
-        if best == "":
-            continue
-        var r := equip(n, hero, best, data)
-        if r.ok:
-            n = r.body
-            changes.append({"slot": slot, "uid": best, "name": str(item(n, best).name)})
-        else:
-            code = str(r.code)
-    if changes.is_empty():
-        return _res(false, b, code if code != "" else "nothing_better", [], {"changes": []})
-    return _res(true, n, "", [], {"changes": changes})
+    return load("res://src/meta/gear_score.gd").auto_equip(b, hero, data)
 
 # ---- market (plan A) ----
 
@@ -819,11 +822,23 @@ static func _new_shelf(n: Dictionary, data: Dictionary):
     for need in needs:
         if items.any(func(x): return need.has(str(x.slot))):
             continue
+        var at := -1
         for i in range(items.size()):
             if not special.has(str(items[i].slot)) and int(items[i].q) <= YELLOW:
-                items[i] = roll_item(rng, data, {"level": int(mk.level), "q": int(items[i].q),
-                    "slot": str(need[rng.randi_range(0, need.size() - 1)])}, classes)
+                at = i
                 break
+        if at < 0:
+            # KES-C-138: no ordinary piece outside the weapon and jewellery slots (they were all set pieces
+            # or legends, or there were none): a spare ordinary piece of the other kind, so it still has one.
+            for i in range(items.size()):
+                var sl := str(items[i].slot)
+                var group: Array = needs[0] if needs[0].has(sl) else needs[1]
+                if int(items[i].q) <= YELLOW and not need.has(sl) and items.filter(func(x): return group.has(str(x.slot))).size() > 1:
+                    at = i
+                    break
+        if at >= 0:
+            items[at] = roll_item(rng, data, {"level": int(mk.level), "q": int(items[at].q),
+                "slot": str(need[rng.randi_range(0, need.size() - 1)])}, classes)
     mk.shelf = []
     for x in items:
         mk.shelf.append({"item": x, "price": gamble_price(data, str(x.type), int(x.level)), "sold": false})
