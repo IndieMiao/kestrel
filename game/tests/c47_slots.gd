@@ -13,6 +13,7 @@ extends SceneTree
 #      their frames.
 #   5. The scripted runs are tests/c47_runs.gd (KES-C-101: split out for the 90 s engine test limit).
 #   godot --headless --path game --script res://tests/c47_slots.gd
+const Showcase = preload("res://src/meta/showcase.gd")   # KES-C-122 test seam
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const BattleSim = preload("res://src/battle/battle_sim.gd")
@@ -34,6 +35,7 @@ func check(ok: bool, what: String):
         printerr("FAIL ", what)
 
 func _initialize():
+    Showcase.off = true     # KES-C-122: the hero show and its 编队 guide are tests/c122_showcase.gd's subject
     Unlocks.all_open = true      # KES-C-80: every feature open, no intros (tests/c80_unlocks.gd checks the opening)
     run.call_deferred()
 

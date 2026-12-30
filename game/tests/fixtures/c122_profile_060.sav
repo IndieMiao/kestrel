@@ -1,0 +1,753 @@
+KESTREL-SAVE 7e59dbf56d7ba0430d1499c07625ee484615deaebc54db6293724ff52c57e01b 11568
+{
+ "bestiary": {},
+ "content": "1.0.0",
+ "gear": {
+  "stock": {},
+  "worn": {}
+ },
+ "heroes": {
+  "loans": {},
+  "owned": {
+   "astra": {
+    "shards": 0,
+    "stars": 1
+   },
+   "bruno": {
+    "level": 9,
+    "nodes": {
+     "w_whirlwind": 1
+    },
+    "shards": 20,
+    "slots": [
+     "whirlwind",
+     null,
+     null
+    ],
+    "stars": 3,
+    "xp": 12
+   },
+   "nick": {
+    "level": 7,
+    "nodes": {
+     "m_fireball": 1
+    },
+    "shards": 0,
+    "slots": [
+     "fireball",
+     null,
+     null
+    ],
+    "stars": 3,
+    "xp": 128
+   },
+   "penny": {
+    "level": 9,
+    "nodes": {
+     "p_heal": 1
+    },
+    "shards": 0,
+    "slots": [
+     "heal",
+     null,
+     null
+    ],
+    "stars": 3,
+    "xp": 32
+   }
+  }
+ },
+ "intros": [
+  "codex"
+ ],
+ "kit": {
+  "bag": [
+   "g1",
+   "g2",
+   "g3",
+   "g4",
+   "g5",
+   "g6",
+   "g7"
+  ],
+  "items": {
+   "g1": {
+    "affixes": [
+     [
+      "crit",
+      0.013
+     ]
+    ],
+    "base": {
+     "crit": 0.01
+    },
+    "fixed": [],
+    "lean": "spell",
+    "level": 1,
+    "lock": false,
+    "name": "锋利的戒指",
+    "new": true,
+    "q": 1,
+    "slot": "ring",
+    "type": "ring",
+    "uid": "g1"
+   },
+   "g2": {
+    "affixes": [],
+    "base": {
+     "armor": 5,
+     "hp": 5
+    },
+    "fixed": [],
+    "lean": "spell",
+    "level": 4,
+    "lock": false,
+    "name": "披肩",
+    "new": true,
+    "q": 0,
+    "slot": "shoulder",
+    "type": "mantle",
+    "uid": "g2"
+   },
+   "g3": {
+    "affixes": [
+     [
+      "cast_speed",
+      -0.022
+     ],
+     [
+      "res_arcane",
+      7
+     ],
+     [
+      "res_nature",
+      6
+     ]
+    ],
+    "base": {
+     "armor": 7,
+     "hp": 8
+    },
+    "fixed": [],
+    "lean": "phys",
+    "level": 6,
+    "lock": false,
+    "name": "狼烬 · 肩甲",
+    "new": true,
+    "q": 2,
+    "slot": "shoulder",
+    "type": "pauldron",
+    "uid": "g3"
+   },
+   "g4": {
+    "affixes": [
+     [
+      "res_frost",
+      7
+     ]
+    ],
+    "base": {
+     "crit": 0.022
+    },
+    "fixed": [],
+    "lean": "spell",
+    "level": 6,
+    "lock": false,
+    "name": "御寒的戒指",
+    "new": true,
+    "q": 1,
+    "slot": "ring",
+    "type": "ring",
+    "uid": "g4"
+   },
+   "g5": {
+    "affixes": [
+     [
+      "res_fire",
+      9
+     ],
+     [
+      "res_arcane",
+      9
+     ]
+    ],
+    "base": {
+     "res_arcane": 9,
+     "res_fire": 9,
+     "res_frost": 8,
+     "res_nature": 10
+    },
+    "fixed": [],
+    "lean": "spell",
+    "level": 8,
+    "lock": false,
+    "name": "防火的项链",
+    "new": true,
+    "q": 1,
+    "slot": "neck",
+    "type": "necklace",
+    "uid": "g5"
+   },
+   "g6": {
+    "affixes": [
+     [
+      "res_nature",
+      10
+     ],
+     [
+      "heal_taken",
+      0.098
+     ],
+     [
+      "dmg_taken",
+      -0.032
+     ]
+    ],
+    "base": {
+     "armor": 16,
+     "hp": 29
+    },
+    "fixed": [],
+    "lean": "spell",
+    "level": 10,
+    "lock": false,
+    "name": "月誓 · 法袍",
+    "new": true,
+    "q": 2,
+    "slot": "chest",
+    "type": "robe",
+    "uid": "g6"
+   },
+   "g7": {
+    "affixes": [],
+    "base": {
+     "armor": 12,
+     "hp": 10
+    },
+    "fixed": [],
+    "lean": "spell",
+    "level": 10,
+    "lock": false,
+    "name": "披肩",
+    "new": true,
+    "q": 0,
+    "slot": "shoulder",
+    "type": "mantle",
+    "uid": "g7"
+   }
+  },
+  "market": {
+   "free": true,
+   "level": 0,
+   "seq": 0,
+   "shelf": []
+  },
+  "next": 8,
+  "pity": {},
+  "stash": [],
+  "worn": {}
+ },
+ "ledger": [
+  {
+   "chest": "normal",
+   "coins": 90,
+   "drops": [
+    {
+     "coins": 0,
+     "level": 1,
+     "name": "锋利的戒指",
+     "q": 1,
+     "slot": "ring",
+     "to": "bag",
+     "type": "ring",
+     "uid": "g1"
+    }
+   ],
+   "first": "",
+   "first_key": "",
+   "gift": "",
+   "heroes_xp": {
+    "bruno": {
+     "catch_up": false,
+     "from": 1,
+     "to": 3,
+     "xp": 80
+    }
+   },
+   "met_new": [],
+   "outcome": "victory",
+   "rated": false,
+   "run": "run-6ef16c0a194fd731",
+   "scrap": 0,
+   "slot_hero": "",
+   "slots": 0,
+   "stage": "pine_01",
+   "tickets": 11,
+   "unlocks": [
+    "hero",
+    "talent"
+   ],
+   "xp": 80
+  },
+  {
+   "chest": "normal",
+   "coins": 80,
+   "drops": [
+    {
+     "coins": 0,
+     "level": 4,
+     "name": "披肩",
+     "q": 0,
+     "slot": "shoulder",
+     "to": "bag",
+     "type": "mantle",
+     "uid": "g2"
+    }
+   ],
+   "first": "",
+   "first_key": "",
+   "gift": "penny",
+   "heroes_xp": {
+    "bruno": {
+     "catch_up": false,
+     "from": 3,
+     "to": 4,
+     "xp": 120
+    }
+   },
+   "met_new": [],
+   "outcome": "victory",
+   "rated": false,
+   "run": "run-3de6359e039e7313",
+   "scrap": 0,
+   "slot_hero": "penny",
+   "slots": 2,
+   "stage": "pine_02",
+   "tickets": 11,
+   "unlocks": [
+    "team",
+    "stars",
+    "market"
+   ],
+   "xp": 120
+  },
+  {
+   "chest": "boss",
+   "coins": 60,
+   "drops": [
+    {
+     "coins": 0,
+     "level": 6,
+     "name": "狼烬 · 肩甲",
+     "q": 2,
+     "slot": "shoulder",
+     "to": "bag",
+     "type": "pauldron",
+     "uid": "g3"
+    },
+    {
+     "coins": 0,
+     "level": 6,
+     "name": "御寒的戒指",
+     "q": 1,
+     "slot": "ring",
+     "to": "bag",
+     "type": "ring",
+     "uid": "g4"
+    }
+   ],
+   "first": "",
+   "first_key": "",
+   "gift": "",
+   "heroes_xp": {
+    "bruno": {
+     "catch_up": false,
+     "from": 4,
+     "to": 6,
+     "xp": 220
+    },
+    "penny": {
+     "catch_up": true,
+     "from": 1,
+     "to": 6,
+     "xp": 440
+    }
+   },
+   "met_new": [],
+   "outcome": "victory",
+   "rated": true,
+   "run": "run-df8b2ffcc21e597f",
+   "scrap": 0,
+   "slot_hero": "",
+   "slots": 0,
+   "stage": "pine_03",
+   "tickets": 17,
+   "unlocks": [
+    "codex"
+   ],
+   "xp": 220
+  },
+  {
+   "chest": "normal",
+   "coins": 90,
+   "drops": [
+    {
+     "coins": 0,
+     "level": 8,
+     "name": "防火的项链",
+     "q": 1,
+     "slot": "neck",
+     "to": "bag",
+     "type": "necklace",
+     "uid": "g5"
+    }
+   ],
+   "first": "",
+   "first_key": "",
+   "gift": "nick",
+   "heroes_xp": {
+    "bruno": {
+     "catch_up": false,
+     "from": 6,
+     "to": 7,
+     "xp": 200
+    },
+    "penny": {
+     "catch_up": false,
+     "from": 6,
+     "to": 7,
+     "xp": 200
+    }
+   },
+   "met_new": [],
+   "outcome": "victory",
+   "rated": true,
+   "run": "run-44ae9a0be45dd5d8",
+   "scrap": 0,
+   "slot_hero": "nick",
+   "slots": 3,
+   "stage": "pine_04",
+   "tickets": 17,
+   "unlocks": [
+    "tavern",
+    "hero_star"
+   ],
+   "xp": 200
+  },
+  {
+   "chest": "boss",
+   "coins": 60,
+   "drops": [
+    {
+     "coins": 0,
+     "level": 10,
+     "name": "月誓 · 法袍",
+     "q": 2,
+     "slot": "chest",
+     "to": "bag",
+     "type": "robe",
+     "uid": "g6"
+    },
+    {
+     "coins": 0,
+     "level": 10,
+     "name": "披肩",
+     "q": 0,
+     "slot": "shoulder",
+     "to": "bag",
+     "type": "mantle",
+     "uid": "g7"
+    }
+   ],
+   "first": "",
+   "first_key": "",
+   "gift": "",
+   "heroes_xp": {
+    "bruno": {
+     "catch_up": false,
+     "from": 7,
+     "to": 9,
+     "xp": 320
+    },
+    "nick": {
+     "catch_up": true,
+     "from": 1,
+     "to": 7,
+     "xp": 640
+    },
+    "penny": {
+     "catch_up": false,
+     "from": 7,
+     "to": 9,
+     "xp": 320
+    }
+   },
+   "met_new": [],
+   "outcome": "victory",
+   "rated": true,
+   "run": "run-47409277ffaed395",
+   "scrap": 0,
+   "slot_hero": "",
+   "slots": 0,
+   "stage": "pine_05",
+   "tickets": 17,
+   "unlocks": [
+    "chapter2"
+   ],
+   "xp": 320
+  }
+ ],
+ "ops": [],
+ "profile_id": "p-ccf1260db0abd604",
+ "rev": 13,
+ "schema": 11,
+ "settled": [
+  "run-6ef16c0a194fd731",
+  "run-3de6359e039e7313",
+  "run-df8b2ffcc21e597f",
+  "run-44ae9a0be45dd5d8",
+  "run-47409277ffaed395"
+ ],
+ "stages": {
+  "pine_01": {
+   "first": true,
+   "stars": {
+    "clear": true,
+    "hp": false,
+    "time": false
+   }
+  },
+  "pine_02": {
+   "first": true,
+   "stars": {
+    "clear": true,
+    "hp": false,
+    "time": false
+   }
+  },
+  "pine_03": {
+   "first": true,
+   "stars": {
+    "clear": true,
+    "hp": true,
+    "time": true
+   }
+  },
+  "pine_04": {
+   "first": true,
+   "stars": {
+    "clear": true,
+    "hp": true,
+    "time": true
+   }
+  },
+  "pine_05": {
+   "first": true,
+   "stars": {
+    "clear": true,
+    "hp": true,
+    "time": true
+   }
+  }
+ },
+ "tavern": {
+  "orders": [
+   {
+    "after": {
+     "miss_high": 0,
+     "miss_ur": 6
+    },
+    "before": {
+     "miss_high": 0,
+     "miss_ur": 0
+    },
+    "cost": 10,
+    "family": "standard",
+    "items": [
+     {
+      "hero": "bruno",
+      "kind": "star_up",
+      "miss_high": 1,
+      "miss_ur": 1,
+      "n": 1,
+      "roll": 9999,
+      "shards": 0,
+      "stars": 2,
+      "tier": "SR",
+      "universal": 0
+     },
+     {
+      "hero": "penny",
+      "kind": "star_up",
+      "miss_high": 0,
+      "miss_ur": 2,
+      "n": 2,
+      "roll": 1000,
+      "shards": 0,
+      "stars": 2,
+      "tier": "SSR",
+      "universal": 0
+     },
+     {
+      "hero": "penny",
+      "kind": "shards",
+      "miss_high": 0,
+      "miss_ur": 3,
+      "n": 3,
+      "roll": 1000,
+      "shards": 20,
+      "stars": 2,
+      "tier": "SSR",
+      "universal": 0
+     },
+     {
+      "hero": "astra",
+      "kind": "new",
+      "miss_high": 0,
+      "miss_ur": 0,
+      "n": 4,
+      "roll": 0,
+      "shards": 0,
+      "stars": 1,
+      "tier": "UR",
+      "universal": 0
+     },
+     {
+      "hero": "nick",
+      "kind": "star_up",
+      "miss_high": 0,
+      "miss_ur": 1,
+      "n": 5,
+      "roll": 1000,
+      "shards": 0,
+      "stars": 2,
+      "tier": "SSR",
+      "universal": 0
+     },
+     {
+      "hero": "bruno",
+      "kind": "shards",
+      "miss_high": 1,
+      "miss_ur": 2,
+      "n": 6,
+      "roll": 9999,
+      "shards": 20,
+      "stars": 2,
+      "tier": "SR",
+      "universal": 0
+     },
+     {
+      "hero": "nick",
+      "kind": "shards",
+      "miss_high": 0,
+      "miss_ur": 3,
+      "n": 7,
+      "roll": 1000,
+      "shards": 20,
+      "stars": 2,
+      "tier": "SSR",
+      "universal": 0
+     },
+     {
+      "hero": "bruno",
+      "kind": "star_up",
+      "miss_high": 1,
+      "miss_ur": 4,
+      "n": 8,
+      "roll": 9999,
+      "shards": 0,
+      "stars": 3,
+      "tier": "SR",
+      "universal": 0
+     },
+     {
+      "hero": "penny",
+      "kind": "star_up",
+      "miss_high": 0,
+      "miss_ur": 5,
+      "n": 9,
+      "roll": 1000,
+      "shards": 0,
+      "stars": 3,
+      "tier": "SSR",
+      "universal": 0
+     },
+     {
+      "hero": "nick",
+      "kind": "star_up",
+      "miss_high": 0,
+      "miss_ur": 6,
+      "n": 10,
+      "roll": 1000,
+      "shards": 0,
+      "stars": 3,
+      "tier": "SSR",
+      "universal": 0
+     }
+    ],
+    "order": "order-af038c0e017b8abb",
+    "pool": "standard",
+    "ticket": "blue",
+    "version": 1
+   },
+   {
+    "after": {
+     "miss_high": 1,
+     "miss_ur": 7
+    },
+    "before": {
+     "miss_high": 0,
+     "miss_ur": 6
+    },
+    "cost": 1,
+    "family": "standard",
+    "items": [
+     {
+      "hero": "bruno",
+      "kind": "shards",
+      "miss_high": 1,
+      "miss_ur": 7,
+      "n": 1,
+      "roll": 9999,
+      "shards": 20,
+      "stars": 3,
+      "tier": "SR",
+      "universal": 0
+     }
+    ],
+    "order": "order-16b2c29b81b23681",
+    "pool": "standard",
+    "ticket": "blue",
+    "version": 1
+   }
+  ],
+  "pity": {
+   "standard": {
+    "miss_high": 1,
+    "miss_ur": 7
+   }
+  },
+  "placed": [
+   "order-af038c0e017b8abb",
+   "order-16b2c29b81b23681"
+  ],
+  "universal": {
+   "SR": 0,
+   "SSR": 0,
+   "UR": 0
+  }
+ },
+ "team": {
+  "aids": [
+   "penny",
+   "nick"
+  ],
+  "lead": "bruno"
+ },
+ "team_slots": 3,
+ "wallet": {
+  "blue": 19,
+  "coins": 380,
+  "scrap": 0
+ }
+}

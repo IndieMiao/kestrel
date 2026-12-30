@@ -15,6 +15,7 @@ extends SceneTree
 # runs on 0.5.0's field (each stage's dungeon block taken out, Content.field_stages, the fallback
 # battle.json keeps).
 #   godot --headless --path game --script res://tests/c39_balance.gd
+const Showcase = preload("res://src/meta/showcase.gd")   # KES-C-122 test seam
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
 const Content = preload("res://src/battle/battle_content.gd")
@@ -45,6 +46,7 @@ func check(ok: bool, what: String):
 const GearSwitch = preload("res://src/meta/gear.gd")
 
 func _initialize():
+    Showcase.off = true     # KES-C-122: the hero show and its 编队 guide are tests/c122_showcase.gd's subject
     GearSwitch.test_off = true
     Unlocks.all_open = true      # KES-C-80: every feature open, no intros (tests/c80_unlocks.gd checks the opening)
     data = Content.load_all()

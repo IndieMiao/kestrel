@@ -26,6 +26,7 @@ extends SceneTree
 #     more, nothing overlapping, at most one green and two wood buttons, icons from the concept
 #     table), and every string of these screens in the bundled font.
 #   godot --headless --path game --script res://tests/c100_kit_ui.gd
+const Showcase = preload("res://src/meta/showcase.gd")   # KES-C-122 test seam
 const Content = preload("res://src/battle/battle_content.gd")
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
@@ -56,6 +57,7 @@ func check(ok: bool, what: String):
         printerr("FAIL ", what)
 
 func _initialize():
+    Showcase.off = true     # KES-C-122: the hero show and its 编队 guide are tests/c122_showcase.gd's subject
     run.call_deferred()
 
 func run():

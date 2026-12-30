@@ -4,6 +4,7 @@
  "keep":{"orders":50,"placed":200},
  "record_rows":12,
  "anim_sec":{"SR":0.6,"SSR":1.2,"UR":2.5},
+ "showcase":true,
  "pools":[
   {"id":"standard","name":"常驻招募","ticket":"blue","family":"standard","version":1,
    "heroes":{"SR":["bruno"],"SSR":["penny","nick"],"UR":["astra"]}}

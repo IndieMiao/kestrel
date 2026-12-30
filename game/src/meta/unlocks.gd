@@ -74,6 +74,11 @@ static func tab_feature(data: Dictionary, tab: String) -> String:
     return str(cfg(data).get("tabs", {}).get(tab, ""))
 
 static func intro(data: Dictionary, id: String) -> Dictionary:
+    # KES-C-122: "hero:<id>" is the one-time 编队 guide after a new hero (data/showcase.json
+    # guide; its "%s" is the hero's name, filled in by the flow).
+    if id.begins_with("hero:"):
+        var sc: Dictionary = data.get("showcase", {})
+        return sc.get("guide", {}) if bool(sc.get("enabled", false)) else {}
     if Gear.on(data):
         var kit: Dictionary = cfg(data).get("kit", {})
         if kit.get("intros", {}).has(id):

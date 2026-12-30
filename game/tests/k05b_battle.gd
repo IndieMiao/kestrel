@@ -8,6 +8,7 @@ extends SceneTree
 # judgment at the thresholds, best-per-item across retries, unlocks, the map flow and the
 # view drawing boss, rivets, field warning, result stars and map without script errors.
 #   godot --headless --path game --script res://tests/k05b_battle.gd
+const Showcase = preload("res://src/meta/showcase.gd")   # KES-C-122 test seam
 const GearSwitch = preload("res://src/meta/gear.gd")   # KES-C-100: the first clear badge only with the new gear off
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const WaveContent = preload("res://tests/lib/wave_content.gd")  # KES-C-30: old timed-wave stages
@@ -26,6 +27,7 @@ func check(ok: bool, what: String):
         printerr("FAIL ", what)
 
 func _initialize():
+    Showcase.off = true     # KES-C-122: the hero show and its 编队 guide are tests/c122_showcase.gd's subject
     Unlocks.all_open = true      # KES-C-80: every feature open, no intros (tests/c80_unlocks.gd checks the opening)
     run.call_deferred()
 

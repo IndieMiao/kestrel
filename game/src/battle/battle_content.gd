@@ -32,6 +32,7 @@ static func load_all() -> Dictionary:
         "talent_trees": read("talent_trees"),   # ... the skill talent trees
         "gear": read("gear"),             # KES-C-99 new gear (behind gear.json enabled): slots, affixes, sets, chests, market
         "dungeon": read("dungeon"),       # KES-C-116 the chapter's dungeon stages (battle.json stages[].dungeon on top)
+        "showcase": read("showcase"),     # KES-C-122: hero arrival show and the 编队 guide
     }
 
 # KES-C-116: content whose chapter stages are 0.5.0's field again (each stage's dungeon block

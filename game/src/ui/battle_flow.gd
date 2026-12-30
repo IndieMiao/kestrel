@@ -133,6 +133,7 @@ const Bestiary = preload("res://src/meta/bestiary.gd")
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const Heroes = preload("res://src/meta/heroes.gd")      # KES-C-101
 const KitPages = preload("res://src/ui/kit_pages.gd")   # KES-C-100 gear screens (new gear on)
+const Showcase = preload("res://src/meta/showcase.gd")  # KES-C-122: hero arrival show
 const SLOT_KEYS := ["lead", "left", "right"]
 const SETTINGS_PATH := "user://settings.cfg"
 const SAVE_DIR := "user://save"
@@ -201,6 +202,7 @@ var kit                           # KES-C-100 KitPages: the paper doll, bag, mar
 var dungeon_seed := 1             # KES-C-116: map seed of the current (or last) dungeon run
 var next_seed := 1                # ... the seed the next new dungeon run takes (settings.cfg [dungeon] next_seed)
 var _keep_seed := false           # ... 重试 plays the same map again
+var show = null                   # KES-C-122: the gift hero's show over the result (Showcase), null when none
 
 static func load_ui(path := "res://data/ui.json") -> Dictionary:
     var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -376,6 +378,8 @@ func _next_map():
 func advance(seconds: float) -> Array:
     if overlay == "tavern":
         tavern.advance(seconds)
+    if showing():
+        show.advance(seconds)
     if overlay == "falling":
         _fall(seconds)
     if overlay != "":
@@ -387,6 +391,8 @@ func advance(seconds: float) -> Array:
 func step() -> Array:
     if overlay == "falling":
         _fall(1.0 / float(sim.hz))
+    if showing():
+        show.advance(1.0 / float(sim.hz))
     if overlay != "":
         return []
     sim.step()
@@ -435,6 +441,7 @@ func _open_result():
     input.clear()
     var before: Dictionary = campaign.stars_of(stage_id)
     _settle()
+    _start_gift_show()
     var best: Dictionary = before if trial else campaign.record(stage_id, rated_stars())
     _result = _build_result()
     _result.merge({"best_before": before, "best": best, "best_count": Campaign.count(best)}, true)
@@ -456,8 +463,36 @@ func _settle() -> Dictionary:
         roster.set_team(profile.team)      # KES-C-47: a hero may have joined the new slot
         if new_slot() >= 0:
             team_hint = new_slot()
+        var gift := str(receipt.get("gift", ""))
+        if gift != "" and Showcase.on(data) and not Unlocks.all_open:
+            # KES-C-122: the gift's one-time 编队 guide goes first; it starts on 编队 itself, so the
+            # 编队 feature's own intro (1-2: 新功能：编队, the same button) is folded into it.
+            Showcase.queue_guide(profile, gift, data, true)
+            profile.intros = profile.intros.filter(func(x): return x != "team")
         save()
     return receipt
+
+# ---- KES-C-122: the gift hero's show over the result ----
+
+# A first clear that gave a hero (team.json gifts) plays its show over the result panel; the
+# panel is under it all along (the result's sound and booking are unchanged).
+func _start_gift_show():
+    show = null
+    var gift := str(receipt.get("gift", ""))
+    if trial or gift == "" or not Showcase.on(data):
+        return
+    show = Showcase.new(Showcase.cfg_of(data))
+    show.start([Showcase.entry(data, Content.read("tavern"), gift, {"kind": "new"}, "gift")])
+
+func showing() -> bool:
+    return show != null and show.active() and overlay in ["result", "falling"]
+
+# A press while the show is up: 跳过 ends it, anything else ends the card or goes on.
+func _show_press(p: Vector2) -> String:
+    if show.rect("skip").has_point(p):
+        show.skip_all()
+        return "show_skip"
+    return "show_" + show.tap()
 
 # KES-C-80: this run's stars as booked: before 关卡星章 opened only the clear star counts.
 func rated_stars() -> Dictionary:
@@ -525,6 +560,8 @@ func press(p: Vector2, id: int) -> String:
         "falling":
             return "blocked"
         "result":
+            if showing():
+                return _show_press(p)
             if kit_on():
                 # KES-C-100: the chest (tap: open; a card: its detail) and its popups come first.
                 var kp: String = kit.press_result(p, result_lift())
@@ -713,6 +750,9 @@ func back() -> String:
             pause()
             return "pause"
         "result":
+            if showing():
+                show.skip_all()      # KES-C-122: back skips the gift's show first
+                return "show_skip"
             if kit_on() and kit.pop != "":
                 kit.close()          # KES-C-100: back closes the chest item's detail first
                 return "cancel"
@@ -1385,6 +1425,9 @@ func _intro_done(id: String):
 func result_intro() -> String:
     if trial or overlay not in ["result", "falling"]:
         return ""
+    var g := "hero:" + str(receipt.get("gift", ""))
+    if str(receipt.get("gift", "")) != "" and profile.get("intros", []).has(g):
+        return g          # KES-C-122: 回据点编队 for the gift's guide
     for id in receipt.get("unlocks", []):
         if Unlocks.intro(data, str(id)).has("steps") and profile.get("intros", []).has(id):
             return str(id)
@@ -1440,7 +1483,12 @@ func intro_model() -> Dictionary:
         var r := intro_target(str(st.target))
         if r.has_area():
             var t := str(st.text)
-            return {"id": intro_id, "text": t % tickets() if "%d" in t else t, "rect": r, "step": intro_step, "steps": steps.size()}
+            var hero := Showcase.guide_hero(intro_id)
+            if "%s" in t:
+                t = t % hero_names.get(hero, hero)      # KES-C-122: the guide names its hero
+            elif "%d" in t:
+                t = t % tickets()
+            return {"id": intro_id, "text": t, "rect": r, "step": intro_step, "steps": steps.size()}
         intro_step += 1
     return {}
 
@@ -1483,7 +1531,37 @@ func intro_target(t: String) -> Rect2:
             if tavern != null and tavern == formal_tavern and tavern.state == "main":
                 return tavern.layout(parts[1])
             return Rect2()
+        "hero":
+            return _guide_target(parts[1])
     return layout(t) if L.has(t) and L[t] is Array else Rect2()
+
+# KES-C-122 编队 guide targets on the prepare screen, for the guide's hero: "slot" (its slot,
+# when it is in the draft), "swap" (when it is not and no open slot is empty or picked: the slot
+# to replace, the last open one), "card" (its card while it is not in the draft).
+func _guide_target(what: String) -> Rect2:
+    var hero := Showcase.guide_hero(intro_id)
+    if hero == "" or overlay != "prepare":
+        return Rect2()
+    var L: Dictionary = ui.layout
+    var ids := TeamRules.slots(draft)
+    var at := ids.find(hero)
+    match what:
+        "slot":
+            return rect(L.prepare_slots[SLOT_KEYS[at]]) if at >= 0 else Rect2()
+        "swap":
+            if at >= 0 or pick_slot >= 0:
+                return Rect2()
+            for i in range(SLOT_KEYS.size()):
+                if roster.slot_open(i) and ids[i] == null:
+                    return Rect2()
+            for i in range(SLOT_KEYS.size() - 1, -1, -1):
+                if roster.slot_open(i):
+                    return rect(L.prepare_slots[SLOT_KEYS[i]])
+            return Rect2()
+        "card":
+            var k := selectable().find(hero)
+            return rect(L.prepare_cards[k]) if at < 0 and k >= 0 and k < L.prepare_cards.size() else Rect2()
+    return Rect2()
 
 # Before a press reaches the page (KES-C-72 方案 A 引导: 点中目标进下一步，点空白跳过): an intro
 # whose step waits on another page was left there (it ends); a press on the step's target

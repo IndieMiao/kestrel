@@ -1,0 +1,26 @@
+{
+ "schema":1,
+ "note":"KES-C-122：获得英雄的演出与编队引导（src/meta/showcase.gd 计时，src/ui/showcase_view.gd 画面）。首通送英雄（team.json gifts）在结算页之上播；正式酒馆（recruit.json showcase true）单抽播这张卡，十连依次播每张新卡再进十连总览。new 是第一次获得：按稀有度分档，sec 总时长，charge 蓄力到 burst 爆开，rays 光束条数，sparks 粒子数，shake 震屏像素，gate 金门（只有 UR），colors 蓄力光球依次变的颜色（SR 蓝，SSR 蓝转紫，UR 蓝转紫再转金）。dupe 是重复卡：没有蓄力和爆开，卡片滑入、盖“已拥有”章、头像化成碎片飞进碎片条。点屏幕：演出中直接到结尾，结尾再点进下一张；跳过：剩下的全部跳过。guide 是获得新英雄后的一次性编队引导，借存档里原有的 intros 队列（项目 hero:<英雄> 一项），走完、点空白跳过或在酒馆里已经编入都会出队，只出现一次。数值都可以改。",
+ "enabled":true,
+ "scale":{"new":8,"dupe":5},
+ "new":{
+  "SR":{"sec":1.9,"charge":0.45,"burst":0.5,"rays":8,"sparks":28,"shake":0,"flash":0.45,"gate":false,"colors":["4fb3ff"],"title":"新英雄"},
+  "SSR":{"sec":2.8,"charge":1.0,"burst":1.1,"rays":12,"sparks":56,"shake":6,"flash":0.75,"gate":false,"colors":["4fb3ff","b98cff"],"title":"新英雄"},
+  "UR":{"sec":4.2,"charge":1.9,"burst":2.0,"rays":18,"sparks":110,"shake":12,"flash":1.0,"gate":true,"colors":["4fb3ff","b98cff","ffd166"],"title":"传说英雄降临"}
+ },
+ "land_sec":0.32,
+ "sounds":{"burst_SR":"draw","burst":"draw_rare","land_UR":"gold","stamp":"click","shards":"gold"},
+ "text_at":{"name":0.3,"tier":0.55,"cls":0.75,"stars":0.9},
+ "dupe":{"sec":1.6,"stamp":0.25,"fly":0.55,"fly_sec":0.6,"shards_n":10},
+ "text":{
+  "gift":"首通奖励","tavern":"酒馆招募","owned":"已拥有","shards":"碎片 +%d","shards_line":"碎片 %d/%d",
+  "star_up":"碎片 +%d · 升星 %d★","stars_max":"%d★ 满星","universal":"%s 通用碎片 +%d","skip":"跳过","next":"继续","count":"%d / %d"
+ },
+ "layout":{"skip":[500,40,200,90],"next":[210,1110,300,100],"hero_y":560,"name_y":740,"tier_y":860,"cls_y":940,"stars_y":1010,"bar":[160,930,400,26]},
+ "guide":{"result":"回据点编队","steps":[
+  {"at":"home","target":"home_team","text":"%s 加入了，去编队"},
+  {"at":"prepare","target":"hero:slot","text":"%s 已在队伍里"},
+  {"at":"prepare","target":"hero:swap","text":"先点要换下的位置"},
+  {"at":"prepare","target":"hero:card","text":"再点 %s"},
+  {"at":"prepare","target":"prepare_start","text":"带上新英雄出战"}]}
+}
