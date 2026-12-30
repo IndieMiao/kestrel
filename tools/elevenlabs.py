@@ -13,6 +13,9 @@ Dry-run by default: no network, no credentials, provider_requests 0.
   loop [--cue <id>|all]        cut a seamless loop from each accepted music original (offline; needs ffmpeg or
                                macOS afconvert, and GODOT_BIN): game/assets/audio/music/<cue>.res plus
                                art/source/elevenlabs/loops.json
+  ambient [--cue <id>|all]     KES-C-120: turn each accepted ambient original (cues with ambient: <theme>) into the
+                               seamless game loop game/assets/audio/ambient/<theme>.wav plus art/source/elevenlabs/ambient.json
+                               (offline; needs ffmpeg or macOS afconvert)
   install [--check]            copy the accepted originals to game/assets/audio/ (importer "keep"), point music at
                                its loop, ship the layered WAVs of tools/sfx_mix.py (KES-C-69) in place of the
                                originals they replace, and write game/data/audio_clips.json; --check only compares
@@ -53,9 +56,11 @@ PROFILE_PATH = ROOT / 'art/elevenlabs.json'
 CACHE = ROOT / 'art/source/elevenlabs'
 WORK = ROOT / 'art/work/elevenlabs'
 GAME_AUDIO = ROOT / 'game/assets/audio'
-# KES-C-114: game/assets/audio folders that are not ElevenLabs output, so install leaves them out of its check:
-# ambient/ holds the procedural loops of tools/ambient_gen.py (KES-C-113; test_elevenlabs.py regenerates and compares them).
-NOT_ELEVENLABS = {'ambient': 'tools/ambient_gen.py'}
+# KES-C-114: game/assets/audio folders that are not ElevenLabs output, so install leaves them out of its check.
+# KES-C-120: none any more; ambient/ held the procedural loops of tools/ambient_gen.py until the third version of
+# this card, now the ElevenLabs ambient loops of `ambient` (ambient.json).
+NOT_ELEVENLABS = {}
+AMBIENT_JSON = CACHE / 'ambient.json'
 CLIPS_JSON = ROOT / 'game/data/audio_clips.json'
 LOOP_GD = ROOT / 'tools/music_loop.gd'
 MIXES_JSON = ROOT / 'art/source/sfx_mix/mixes.json'
@@ -103,11 +108,12 @@ def jobs(p, only='all'):
     out = []
     for cid, c in p['cues'].items():
         style = p.get('layer_style', p['style']) if c.get('layer') else p['style']     # KES-C-69 layers
+        style = c.get('style', style)        # KES-C-120: the ambient loops have a style of their own (no 16-bit)
         body = {'text': f"{c['text']}; {style}", 'duration_seconds': float(c['sec']),
                 'prompt_influence': float(c.get('prompt_influence', p['prompt_influence'])),
                 'model_id': p['sfx_model'], 'loop': bool(c.get('loop', False))}
         out.append({'cue': cid, 'kind': 'sfx', 'path': SFX_PATH, 'sec': float(c['sec']), 'loop': body['loop'],
-                    'body': body})
+                    'ambient': c.get('ambient'), 'body': body})
     for cid, c in p.get('music', {}).items():
         body = {'prompt': c['text'], 'music_length_ms': int(c['sec'] * 1000), 'model_id': p['music_model'],
                 'force_instrumental': True}
@@ -390,9 +396,11 @@ def accept_check(p, job, data, path=None, decoder=mono_pcm):
         info.update(peak_dbfs=None, lead_silence_sec=None, decoded=False)
     else:
         info.update(level(*dec), decoded=True)
-        if info['peak_dbfs'] is None or info['peak_dbfs'] < a['min_peak_dbfs']:
-            probs.append(f'too quiet: peak {info["peak_dbfs"]} dBFS < {a["min_peak_dbfs"]}')
-        elif job['kind'] == 'sfx' and info['lead_silence_sec'] > a['max_lead_silence_sec']:
+        # KES-C-120: an ambient bed comes out soft and is evened out afterwards (ambient), so its floor is lower.
+        floor = a.get('ambient_min_peak_dbfs', a['min_peak_dbfs']) if job.get('ambient') else a['min_peak_dbfs']
+        if info['peak_dbfs'] is None or info['peak_dbfs'] < floor:
+            probs.append(f'too quiet: peak {info["peak_dbfs"]} dBFS < {floor}')
+        elif job['kind'] == 'sfx' and not job.get('ambient') and info['lead_silence_sec'] > a['max_lead_silence_sec']:
             probs.append(f'{info["lead_silence_sec"]} s of silence before the sound')
     return probs, info
 
@@ -903,6 +911,108 @@ def make_loops(p, only='all', cache=CACHE, work=WORK, game_audio=GAME_AUDIO, dec
     return {'loops': out, 'provider_requests': 0}
 
 
+# ---------------------------------------------------------------- ambient loops (KES-C-120)
+def load_ambient(cache=CACHE):
+    f = Path(cache) / 'ambient.json'
+    return json.loads(f.read_text(encoding='utf-8')).get('loops', {}) if f.is_file() else {}
+
+
+def ambient_loop(pcm, channels, rate, trim_sec, xfade_sec, start_sec=None):
+    """A seamless loop from a whole take: drop trim_sec at both ends (encoder padding, any fade; start_sec instead at
+    the start when given), keep frames [a, b) and crossfade the material right after b into the first xfade frames
+    (constant gain), so the end of the body runs on into its start. Returns (body, a, b, xfade frames)."""
+    n = len(pcm) // channels
+    x = round(xfade_sec * rate)
+    a = round((trim_sec if start_sec is None else start_sec) * rate)
+    b = n - round(trim_sec * rate) - x
+    if b - a < 2 * x:
+        raise ValueError('take too short for the crossfade')
+    body = pcm[a * channels:b * channels]
+    for i in range(x):
+        fi = math.sin(math.pi / 2 * (i + 0.5) / x) ** 2        # 0 -> 1: from the material after b into the body
+        for c in range(channels):
+            k = i * channels + c
+            tail = pcm[(b + i) * channels + c]
+            body[k] = max(-32768, min(32767, round(tail * (1 - fi) + body[k] * fi)))
+    return body, a, b, x
+
+
+def lowpass(pcm, channels, rate, hz, passes=1):
+    """RBJ biquad low-pass (Q 0.707) on interleaved 16-bit PCM, in place; passes in series (12 dB/octave each)."""
+    w0 = 2 * math.pi * hz / rate
+    alpha = math.sin(w0) / (2 * 0.7071)
+    cw = math.cos(w0)
+    a0 = 1 + alpha
+    b0, b1, b2 = (1 - cw) / 2 / a0, (1 - cw) / a0, (1 - cw) / 2 / a0
+    a1, a2 = -2 * cw / a0, (1 - alpha) / a0
+    n = len(pcm) // channels
+    for c in range(channels):
+        xs = [float(pcm[i * channels + c]) for i in range(n)]
+        for _ in range(passes):
+            x1 = x2 = y1 = y2 = 0.0
+            out = []
+            for x in xs:
+                y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+                x2, x1, y2, y1 = x1, x, y1, y
+                out.append(y)
+            xs = out
+        for i in range(n):
+            pcm[i * channels + c] = max(-32768, min(32767, round(xs[i])))
+    return pcm
+
+
+def make_ambient(p, only='all', cache=CACHE, game_audio=GAME_AUDIO, decoder=decode_pcm):
+    """Write the game's ambient loop for every accepted ambient original (profile ambient) and ambient.json."""
+    cache, cfg = Path(cache), p['ambient']
+    acc = accepted(Ledger(cache / 'ledger.json', p))
+    loops = load_ambient(cache)
+    out = {}
+    rate, ch = int(cfg['rate']), int(cfg['channels'])
+    for cid, c in p['cues'].items():
+        theme = c.get('ambient')
+        if not theme or (only != 'all' and cid != only):
+            continue
+        src = cache / f'{cid}.mp3'
+        if cid not in acc or not src.is_file():
+            out[cid] = 'no accepted original'
+            continue
+        dec = decoder(src, rate, ch)
+        if dec is None:
+            raise SystemExit('ambient needs ffmpeg or afconvert to decode the original')
+        pcm, name = dec
+        if c.get('ambient_lowpass_hz'):          # before the cut, so the crossfade joins filtered material
+            lowpass(pcm, ch, rate, float(c['ambient_lowpass_hz']), int(c.get('ambient_lowpass_passes', 1)))
+        body, a, b, x = ambient_loop(pcm, ch, rate, cfg['trim_sec'], cfg['crossfade_sec'], c.get('ambient_start_sec'))
+        lo, hi = cfg['gain_db_range']
+        before = db(rms(body))
+        gain = round(max(lo, min(hi, float(c.get('ambient_target_rms_dbfs', cfg['target_rms_dbfs'])) - before)), 1)
+        g = 10 ** (gain / 20)
+        for i in range(len(body)):
+            body[i] = max(-32768, min(32767, round(body[i] * g)))
+        m = seam(body, ch, rate)
+        dst = Path(game_audio) / 'ambient' / f'{theme}.wav'
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        with wave.open(str(dst), 'wb') as w:
+            w.setnchannels(ch)
+            w.setsampwidth(2)
+            w.setframerate(rate)
+            w.writeframes(body.tobytes())
+        dst.with_name(dst.name + '.import').write_text('[remap]\n\nimporter="keep"\n', encoding='utf-8')
+        data = dst.read_bytes()
+        loops[cid] = {'theme': theme, 'source': src.name, 'source_sha256': sha(src.read_bytes()), 'decoder': name,
+                      'rate': rate, 'channels': ch, 'lowpass_hz': c.get('ambient_lowpass_hz'),
+                      'lowpass_passes': int(c.get('ambient_lowpass_passes', 1)) if c.get('ambient_lowpass_hz') else 0,
+                      'start_frame': a, 'end_frame': b, 'crossfade_frames': x,
+                      'frames': len(body) // ch, 'sec': round(len(body) / ch / rate, 3), 'source_rms_dbfs': before,
+                      'gain_db': gain, 'seam': m, 'peak_dbfs': db(max(abs(v) for v in body) or 1),
+                      'file': f'res://assets/audio/ambient/{dst.name}', 'sha256': sha(data), 'bytes': len(data)}
+        out[cid] = loops[cid]
+    write_json(cache / 'ambient.json', {'schema': 1, 'note': 'Written by tools/elevenlabs.py ambient (KES-C-120): each '
+               'ambient loop is frames [start, end) of its accepted original with the frames after end crossfaded into '
+               'its start, evened out by gain_db; see art/elevenlabs.json ambient_note.', 'loops': loops})
+    return {'ambient': out, 'provider_requests': 0}
+
+
 # ---------------------------------------------------------------- install into the game
 def load_mixes(mixes_json=MIXES_JSON, mix_profile=None):
     """KES-C-69 layered WAVs from tools/sfx_mix.py (mixes.json rows) and the originals they retire."""
@@ -932,8 +1042,9 @@ def install(p, check=False, cache=CACHE, game_audio=GAME_AUDIO, clips_json=CLIPS
             problems.append(f'{f.name} missing or differs from mixes.json; run tools/sfx_mix.py build')
     for f in sorted(cache.glob('*.mp3')):
         if f.stem in retired or (f.stem not in music and (f.stem in mixes or f.stem in mix_retired
-                                                          or p['cues'].get(f.stem, {}).get('layer'))):
-            continue        # KES-C-69: layers and mixed cues ship as the WAVs above
+                                                          or p['cues'].get(f.stem, {}).get('layer')
+                                                          or p['cues'].get(f.stem, {}).get('ambient'))):
+            continue        # KES-C-69: layers and mixed cues ship as the WAVs above; KES-C-120: ambient as its loop
         data = f.read_bytes()
         info = mp3_info(data)
         sub = 'music' if f.stem in music else 'sfx'
@@ -966,6 +1077,20 @@ def install(p, check=False, cache=CACHE, game_audio=GAME_AUDIO, clips_json=CLIPS
            'back to the synthesized tones in sfx.json.',
            'clips': clips}
     shipped = {c['file'].removeprefix('res://assets/audio/') for c in clips.values()}
+    # KES-C-120: the ambient loops (ambient.json) are not clips (dungeon.json names them) but ship from here too.
+    for cid, lp in load_ambient(cache).items():
+        if cid not in p['cues'] or not p['cues'][cid].get('ambient'):
+            continue        # retired loops (their records stay in ambient.json) are not shipped
+        srcs = [(cid, lp['source_sha256'])]
+        rel = lp['file'].removeprefix('res://assets/audio/')
+        shipped.add(rel)
+        f = game_audio / rel
+        for scid, ssha in srcs:
+            src = cache / f'{scid}.mp3'
+            if not src.is_file() or ssha != sha(src.read_bytes()):
+                problems.append(f'{cid}: ambient.json was made from another take of {scid}; run ambient again')
+        if not f.is_file() or sha(f.read_bytes()) != lp['sha256']:
+            problems.append(f'{f.name} missing or differs from ambient.json; run ambient again')
     extra = [f for f in ([g for ext in ('mp3', 'res', 'wav') for g in game_audio.glob(f'*/*.{ext}')] if game_audio.is_dir() else [])
              if f'{f.parent.name}/{f.name}' not in shipped and f.parent.name not in NOT_ELEVENLABS]
     if check:
@@ -1047,6 +1172,7 @@ def main(argv=None):
     d.add_argument('--credits', type=int, required=True, help='signed correction, e.g. -7250')
     d.add_argument('--note', required=True)
     sp.add_parser('loop').add_argument('--cue', default='all')
+    sp.add_parser('ambient').add_argument('--cue', default='all')
     sp.add_parser('install').add_argument('--check', action='store_true')
     sp.add_parser('verify')
     sp.add_parser('report')
@@ -1065,6 +1191,8 @@ def main(argv=None):
         out = adjust(p, args.cue, args.credits, args.note)
     elif args.cmd == 'loop':
         out = make_loops(p, args.cue)
+    elif args.cmd == 'ambient':
+        out = make_ambient(p, args.cue)
     elif args.cmd == 'install':
         out = install(p, args.check)
     elif args.cmd == 'verify':

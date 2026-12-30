@@ -1,0 +1,90 @@
+{
+ "schema": 1,
+ "note": "Written by tools/elevenlabs.py ambient (KES-C-120): each ambient loop is frames [start, end) of its accepted original with the frames after end crossfaded into its start, evened out by gain_db; see art/elevenlabs.json ambient_note.",
+ "loops": {
+  "ambient_jungle": {
+   "theme": "jungle",
+   "source": "ambient_jungle.mp3",
+   "source_sha256": "2b26e7b4c6cd914028a30312cc16a0d8b608f0a86b81026e26e101a0e537a5da",
+   "decoder": "ffmpeg",
+   "rate": 44100,
+   "channels": 2,
+   "lowpass_hz": 6000,
+   "lowpass_passes": 2,
+   "start_frame": 4410,
+   "end_frame": 1252440,
+   "crossfade_frames": 66150,
+   "frames": 1248030,
+   "sec": 28.3,
+   "source_rms_dbfs": -58.7,
+   "gain_db": 30.7,
+   "seam": {
+    "before_dbfs": -31.2,
+    "after_dbfs": -31.05,
+    "step_ratio": 0.68,
+    "min_dbfs_near_wrap": -32.51,
+    "body_dbfs": -30.63
+   },
+   "peak_dbfs": -7.92,
+   "file": "res://assets/audio/ambient/jungle.wav",
+   "sha256": "b068625bb16ec9acd83e9daef39897f122e3ba2edee0bb75915c76c57cd7d15f",
+   "bytes": 4992164
+  },
+  "ambient_dungeon": {
+   "theme": "dungeon",
+   "source": "ambient_dungeon.mp3",
+   "source_sha256": "70618cc032af01934b8c14d605290b0b4ba591acc6ec85080ce1b45c562583fe",
+   "decoder": "ffmpeg",
+   "rate": 44100,
+   "channels": 2,
+   "lowpass_hz": null,
+   "lowpass_passes": 0,
+   "start_frame": 264600,
+   "end_frame": 1252440,
+   "crossfade_frames": 66150,
+   "frames": 987840,
+   "sec": 22.4,
+   "source_rms_dbfs": -50.41,
+   "gain_db": 22.4,
+   "seam": {
+    "before_dbfs": -31.99,
+    "after_dbfs": -26.83,
+    "step_ratio": 1.0,
+    "min_dbfs_near_wrap": -41.14,
+    "body_dbfs": -29.12
+   },
+   "peak_dbfs": -11.83,
+   "file": "res://assets/audio/ambient/dungeon.wav",
+   "sha256": "3ceec836f1837514860861ba3483d9497fdf6222cc14489f3baeb783674ea127",
+   "bytes": 3951404
+  },
+  "ambient_jungle_wind": {
+   "theme": "jungle",
+   "source": "ambient_jungle_wind.mp3",
+   "source_sha256": "f3718912f6115ec0bf9ee10ed33e0bee12ddafbb6333fae1694db1adc30c3869",
+   "decoder": "ffmpeg",
+   "rate": 44100,
+   "channels": 2,
+   "lowpass_hz": 3000,
+   "lowpass_passes": 2,
+   "start_frame": 4410,
+   "end_frame": 1252440,
+   "crossfade_frames": 66150,
+   "frames": 1248030,
+   "sec": 28.3,
+   "source_rms_dbfs": -54.19,
+   "gain_db": 19.2,
+   "seam": {
+    "before_dbfs": -38.57,
+    "after_dbfs": -39.08,
+    "step_ratio": 0.32,
+    "min_dbfs_near_wrap": -40.99,
+    "body_dbfs": -36.83
+   },
+   "peak_dbfs": -11.95,
+   "file": "res://assets/audio/ambient/jungle.wav",
+   "sha256": "9ce0e2c121fedb3b62576b354ce756684715b2b9f0a6c64b14d54bb1be58949f",
+   "bytes": 4992164
+  }
+ }
+}
