@@ -695,7 +695,7 @@ func test_view_home():
     check(f.overlay == "home", "back on home")
     check(view.press(center(f.ui.layout.home_go), 1) == "go" and f.overlay == "", "出战")
     view.tick(1.0 / 60)
-    check(f.sim.tick_count > 0 and view.music_scene == "stage", "battle runs with the stage track (KES-C-49)")
+    check(f.sim.tick_count > 0 and view.music_scene == "stage_" + f.theme, "battle runs with its theme's stage track (KES-C-49, KES-C-120: %s)" % view.music_scene)
     f.pause()
     f.quit()
     view.tick(1.0 / 60)

@@ -1161,9 +1161,9 @@
     "max": 8
    },
    "sound": {
-    "jungle": "res://assets/audio/ambient/jungle.wav",
     "dungeon": "res://assets/audio/ambient/dungeon.wav",
-    "db": -14.0
+    "db": -14.0,
+    "bus": "sfx"
    }
   }
  }

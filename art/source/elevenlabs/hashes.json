@@ -1,4 +1,24 @@
 {
+ "ambient_dungeon.mp3": {
+  "sha256": "70618cc032af01934b8c14d605290b0b4ba591acc6ec85080ce1b45c562583fe",
+  "bytes": 481114
+ },
+ "ambient_gust_a.mp3": {
+  "sha256": "cb5c3569fe9c77c156cd3106d1907bd53801ce1bde45f51bb28ab6188e4128f2",
+  "bytes": 97009
+ },
+ "ambient_gust_b.mp3": {
+  "sha256": "6a740996b52b334586358bc2fbd8ef5ef60890c32c7f6f217da4b22559c0b77b",
+  "bytes": 81127
+ },
+ "ambient_jungle.mp3": {
+  "sha256": "2b26e7b4c6cd914028a30312cc16a0d8b608f0a86b81026e26e101a0e537a5da",
+  "bytes": 481114
+ },
+ "ambient_jungle_wind.mp3": {
+  "sha256": "f3718912f6115ec0bf9ee10ed33e0bee12ddafbb6333fae1694db1adc30c3869",
+  "bytes": 481114
+ },
  "battle_bgm.mp3": {
   "sha256": "38881f0c69efa0ca0aeb7dee27de04094443011fcf4eb1d3803a97fd01c10877",
   "bytes": 960514
@@ -47,6 +67,14 @@
   "sha256": "72473006641e422e1bebd2323c134e5ef8c6154f3f9d0d110c0762747890095b",
   "bytes": 33061
  },
+ "dungeon_bgm.mp3": {
+  "sha256": "fb575d3ceb6b41cc10db127c8d27f42f5e37814e1a32347efcbc1149216b03dd",
+  "bytes": 1440749
+ },
+ "dungeon_boss_bgm.mp3": {
+  "sha256": "23d9f4ad7df9e5ab5b4c689f9e91fe1efd46ef645e2b954ad68a298b00e05ab8",
+  "bytes": 1440749
+ },
  "evolve.mp3": {
   "sha256": "2306d96926bc8dae393d97478220dc9761e07ab94825189dd40d5e69207fd567",
   "bytes": 29300
@@ -90,6 +118,18 @@
  "hurt_body.mp3": {
   "sha256": "071ef2d2f1df5add08994f53887ce4424fe86199da0a97f8cc051a9168b3b994",
   "bytes": 10492
+ },
+ "jungle_bgm.mp3": {
+  "sha256": "c2b9d93dd10f43c72d9dab065d43b935eda84bd855d99acdaa95c8ee4429f7a1",
+  "bytes": 1440749
+ },
+ "jungle_dark2_bgm.mp3": {
+  "sha256": "d6d5b08af83db8eec069387928cc6378a95b283b52af4cbf29b970cf27ea05e2",
+  "bytes": 1440749
+ },
+ "jungle_dark_bgm.mp3": {
+  "sha256": "c36b0a7fb40ec859a58ae59664aedd7ea82d54cf66f95b465e1d7840f7c23a64",
+  "bytes": 1440749
  },
  "levelup_offer.mp3": {
   "sha256": "daf4fd61aed8ab17cc05a717b6322e8b99626de5df9c46c365d0b0aa2b079ae3",

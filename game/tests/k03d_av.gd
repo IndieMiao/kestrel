@@ -381,14 +381,21 @@ func test_music_scenes():
         check(s.music_scene(o, false) == "home" and s.music_scene(o, true) == "home", "menu overlay %s: home theme" % o)
     check(s.music_scene("result", false) == "" and s.music_scene("result", true) == "", "result panel: no track")
     check(s.music_scene("falling", false) == "" and s.music_scene("falling", true) == "", "KES-C-52 wipe fall: the track fades out")
-    check(s.cfg.music.stage != s.cfg.music.boss and s.cfg.music.boss != s.cfg.music.home, "three different tracks")
+    var ids: Array = s.cfg.music.values()
+    check(ids.filter(func(x): return ids.count(x) > 1).is_empty(), "a different track for each scene %s" % [s.cfg.music])
+    # KES-C-120: a run in an art theme plays that theme's own stage track; the boss track is shared.
+    check(s.music_scene("", false, "jungle") == "stage_jungle" and s.music_scene("pause", false, "dungeon") == "stage_dungeon",
+        "jungle / dungeon runs: their own stage tracks")
+    check(s.music_scene("", true, "jungle") == "boss" and s.music_scene("", true, "dungeon") == "boss", "a woken boss: the boss track in either theme")
+    check(s.music_scene("", false, "lava") == "stage" and s.music_scene("", false, "") == "stage", "a theme without a track: the plain stage track")
+    check(s.music_scene("map", false, "jungle") == "home" and s.music_scene("result", false, "jungle") == "", "menus and the result ignore the theme")
 
 # The installed tracks: QOA AudioStreamWAV looping forward over every frame; mixed across the
 # loop point there is no quiet gap and no sample step beyond the largest in the music nearby.
 func test_installed_music_loops():
     var s = Sfx.new()
     var files := {}
-    for scene in ["stage", "boss", "home"]:
+    for scene in s.cfg.music:
         var id: String = s.cfg.music[scene]
         var m = s.music(scene)
         check(m is AudioStreamWAV, "%s track %s is an AudioStreamWAV loop" % [scene, id])
@@ -425,14 +432,14 @@ func test_installed_music_loops():
         check(step <= usual, "%s: no click at the loop point (step %.3f, largest nearby %.3f)" % [id, step, usual])
         print("K03D_AV loop %s %.2f s quietest %.1f dBFS step %.3f/%.3f gain %+.1f dB" % [id, m.get_length(),
             linear_to_db(quiet), step, usual, s.music_gain_db(scene)])
-    check(files.size() == 3, "three different track files")
+    check(files.size() == s.cfg.music.size(), "a track file of its own for each of the %d scenes" % s.cfg.music.size())
 
 func test_view_music_scenes():
     DirAccess.remove_absolute(SETTINGS)
     var view = make_view()
     var f = view.flow
     view.sfx = Sfx.new(with_clips({"stage_bgm": {"file": TONE, "loop": true, "gain_db": -2.0},
-        "boss_bgm": {"file": TONE, "loop": true, "gain_db": 1.5}, "home_bgm": {"file": TONE, "loop": true}}), f.sim.hz)
+        "dungeon_boss_bgm": {"file": TONE, "loop": true, "gain_db": 1.5}, "home_bgm": {"file": TONE, "loop": true}}), f.sim.hz)
     var stage = view.sfx.music("stage")
     var boss = view.sfx.music("boss")
     var home = view.sfx.music("home")

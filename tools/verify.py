@@ -1114,8 +1114,14 @@ class Validation(unittest.TestCase):
         # L3 popups: 设置 (switches, KES-C-103 集合 side, dev pool, 关闭) in its own taller panel.
         pn=L['settings_panel']
         self.assertTrue(pn[1]>=0 and pn[1]+pn[3]<=1280 and pn[0]>=0 and pn[0]+pn[2]<=720)
-        self.assertEqual(set(L['settings_buttons']),{'control','lift','sfx','fx','huddle','dev','back'})
-        sb=list(L['settings_buttons'].values())
+        # KES-C-120: a music and a sound volume row (-, the bar, +) under the sound switch.
+        self.assertEqual(set(L['settings_buttons']),{'control','lift','sfx','music_down','music_up','sfx_down','sfx_up','fx','huddle','dev','back'})
+        self.assertEqual(set(L['settings_volume']),{'music','sfx'})
+        for k,bar in L['settings_volume'].items():
+            dn,up=L['settings_buttons'][k+'_down'],L['settings_buttons'][k+'_up']
+            self.assertTrue(dn[1]==bar[1]==up[1] and dn[0]+dn[2]<=bar[0] and bar[0]+bar[2]<=up[0],k)
+            self.assertTrue(t['volume_'+k],k)
+        sb=list(L['settings_buttons'].values())+list(L['settings_volume'].values())
         for i,r in enumerate(sb):
             self.assertTrue(pn[0]<=r[0] and r[0]+r[2]<=pn[0]+pn[2] and pn[1]<=r[1] and r[1]+r[3]<=pn[1]+pn[3] and r[3]>=96,'设置 button inside the panel: %s'%r)
             for r2 in sb[i+1:]:
@@ -1870,8 +1876,24 @@ class Validation(unittest.TestCase):
             self.assertIn(k,cues); self.assertTrue(set(rep)<=cues|set(s['variants']),k)
         self.assertTrue(set(s['music'].values())<=set(prof['music']))
         # KES-C-49: separate stage, boss and home tracks; overlays pick the scene, a change crossfades.
-        self.assertEqual(set(s['music']),{'stage','boss','home'})
-        self.assertEqual(len(set(s['music'].values())),3)
+        # KES-C-120: the jungle and dungeon stages each have their own stage track (stage_<theme>, every art
+        # theme of dungeon.json), one boss track; 设置 volume levels from silent to 0 dB, one per ui.json step.
+        dun,u=read('dungeon'),read('ui')
+        # KES-C-135 (owner Q-181): no candidate tracks or ambience picks of the experiment; only the dungeon has an
+        # ambient loop, the jungle none.
+        mbase={'stage','boss','home'}|{'stage_'+k for k in dun['art']['themes']}
+        self.assertEqual(set(s['music']),mbase)
+        items={it['id'] for it in dun['ambience']['items']}
+        for th in dun['art']['themes']:
+            self.assertNotIn(th+'_music',items); self.assertNotIn(th+'_amb',items)
+        snd={k for k in dun['ambience']['fx']['sound'] if k not in ('db','bus')}
+        self.assertEqual(snd,{'dungeon'})
+        self.assertEqual(len(set(s['music'].values())),len(s['music']))
+        lv=s['volume_levels_db']
+        self.assertEqual(len(lv),u['volume_max']+1)
+        self.assertTrue(lv[0]<=-60 and lv[-1]==0 and all(a<b for a,b in zip(lv,lv[1:])),lv)
+        self.assertTrue(0<=u['music_level_default']<=u['volume_max'] and 0<=u['sfx_level_default']<=u['volume_max'])
+        self.assertIn(dun['ambience']['fx']['sound']['bus'],s['buses'])
         self.assertEqual(set(s['music_overlays']),{'battle','home'})
         self.assertTrue(set(s['music_overlays']['battle']).isdisjoint(s['music_overlays']['home']))
         self.assertIn('',s['music_overlays']['battle']); self.assertIn('map',s['music_overlays']['home'])
