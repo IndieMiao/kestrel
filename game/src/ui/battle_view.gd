@@ -466,9 +466,11 @@ func _cue(ev: Array, extra: Array = [], delta := 0.0):
 # KES-C-49: the stage track loops while a battle runs or is paused, the boss track once the
 # boss is on the field, the home theme on the map and menus (sfx.music_scene); a change of
 # scene crossfades over music_fade_sec, the result panel fades the track out under its jingle.
-# Sound off (pause panel) stops both players at once.
+# Sound off (pause panel) stops both players at once. KES-C-120: a jungle or dungeon run plays
+# its theme's own stage track (_music_theme); the 设置 volumes sit on the buses.
 func _music(delta := 0.0):
-    var want: String = sfx.music_scene(flow.overlay, flow.sim.boss_fight()) if flow.sfx_on else ""
+    _bus_levels()
+    var want: String = sfx.music_scene(flow.overlay, flow.sim.boss_fight(), _music_theme()) if flow.sfx_on else ""
     if want == "" or sfx.music(want) == null:
         want = ""
     if not flow.sfx_on:
@@ -500,6 +502,18 @@ func _music(delta := 0.0):
     music_wanted = music_player.stream != null
     if audible and music_wanted and not music_player.playing:
         music_player.play()
+
+# KES-C-120: the art theme whose own stage / boss track a battle plays ("" none; DungeonView: the run's theme).
+func _music_theme() -> String:
+    return ""
+
+# KES-C-120: the 设置 music and sound volumes on the Music and Sfx buses, set when they change.
+var bus_levels := []
+func _bus_levels():
+    var now := [flow.music_level, flow.sfx_level]
+    if now != bus_levels:
+        bus_levels = now
+        Sfx.set_bus_levels(sfx.cfg, buses, flow.music_level, flow.sfx_level)
 
 func _notification(what):
     if flow == null:
@@ -3019,6 +3033,8 @@ func _settings_panel():
         button(BattleFlow.rect(b.control), _control_text(), 30, "normal")
     button(BattleFlow.rect(b.lift), flow.text("lift_on") if flow.lift_mode else flow.text("lift_off"), 30, "normal")
     button(BattleFlow.rect(b.sfx), flow.text("sfx_on") if flow.sfx_on else flow.text("sfx_off"), 30, "normal")
+    for kind in ["music", "sfx"]:
+        _volume_row(kind)
     button(BattleFlow.rect(b.fx), flow.text("fx_low") if flow.low_fx else flow.text("fx_full"), 30, "normal")
     var last: Rect2 = BattleFlow.rect(b.fx)
     if b.has("huddle"):
@@ -3029,6 +3045,28 @@ func _settings_panel():
         button(BattleFlow.rect(b.dev), flow.text("dev_pool"), 24, "normal")
     button(BattleFlow.rect(b.back), flow.text("close"), 30, "normal")
 
+
+# KES-C-120 a volume row of 设置: - and + buttons around the name, the level and a bar of
+# ui.volume_max cells (lit up to the level; dimmed while the sound switch is off).
+func _volume_row(kind: String):
+    var b: Dictionary = flow.ui.layout.settings_buttons
+    var bars: Dictionary = flow.ui.layout.get("settings_volume", {})
+    if not (b.has(kind + "_down") and b.has(kind + "_up") and bars.has(kind)):
+        return
+    button(BattleFlow.rect(b[kind + "_down"]), "-", 36, "normal")
+    button(BattleFlow.rect(b[kind + "_up"]), "+", 36, "normal")
+    var r := BattleFlow.rect(bars[kind])
+    var level: int = flow.volume(kind)
+    var top := int(flow.ui.get("volume_max", 10))
+    box(r, Color("13283f"))
+    var dim := 1.0 if flow.sfx_on else 0.45
+    center_label(Rect2(r.position.x, r.position.y + 6, r.size.x, 44), "%s %d" % [flow.text("volume_" + kind), level], 26,
+        Color(Color("cfe3f5"), dim))
+    var cells := Rect2(r.position.x + 14, r.position.y + 58, r.size.x - 28, 22)
+    var w := cells.size.x / top
+    for i in range(top):
+        var c := Rect2(cells.position.x + i * w + 1, cells.position.y, w - 2, cells.size.y)
+        draw_rect(c, Color(Color("7bead3"), dim) if i < level else Color("2a3d52"))
 
 # KES-C-79 / KES-C-71 图鉴 (L1): the shared header, the count met, the detail of the selected
 # entry (its sprite, name, 小怪 / 首领, stages, description, tip), the tiles below (sprite and

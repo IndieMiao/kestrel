@@ -88,10 +88,11 @@ func helper():
     check(WavLoop.problem(off) == "" and WavLoop.clamp_end(off).loop_end == 0, "helper: a stream without a loop is left alone")
     check(WavLoop.loop_whole(null) == null and WavLoop.clamp_end(null) == null, "helper: null passes through")
 
-# The three music tracks (QOA .res, saved with loop_end = frames by KES-C-49) as Sfx hands them out.
+# The music tracks (QOA .res, saved with loop_end = frames by KES-C-49; KES-C-120 adds the jungle,
+# dungeon and new boss ones, saved with frames - 1) as Sfx hands them out.
 func music_loops():
     var s = Sfx.new()
-    for scene in ["stage", "boss", "home"]:
+    for scene in s.cfg.music:
         var m = s.music(scene)
         check(m is AudioStreamWAV, "music %s: a looping AudioStreamWAV" % scene)
         if m is AudioStreamWAV:
@@ -147,7 +148,7 @@ func ambient_loops():
     root.add_child(v)
     var f = v.flow
     var seen := {}
-    for theme in ["jungle", "dungeon"]:
+    for theme in ["dungeon"]:     # KES-C-135: the jungle plays no ambience
         f.next_seed = 2
         f.new_run("dungeon_02")
         f.step()
@@ -169,7 +170,7 @@ func ambient_loops():
         padded(w, data_frames(file), "ambient %s" % theme)
         plays_past_wrap(w, "ambient %s" % theme)
         w = null
-    check(seen.size() == 2, "ambient: both themes checked %s" % [seen.keys()])
+    check(seen.size() == 1, "ambient: the dungeon loop checked %s" % [seen.keys()])
     f.sfx_on = false
     v.tick(1.0 / 60.0)
     check(not v.amb_playing, "ambient: the sound off stops the loop")

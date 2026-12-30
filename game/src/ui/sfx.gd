@@ -334,14 +334,33 @@ func music_gain_db(scene: String) -> float:
 
 # KES-C-49: the music scene for a flow overlay: "home" on the map and menu overlays, "boss" in
 # a battle once its boss is on the field, "stage" in any other battle, "" (no music) elsewhere
-# (the result panel plays its jingle).
-func music_scene(overlay: String, has_boss: bool) -> String:
+# (the result panel plays its jingle). KES-C-120: a battle in an art theme takes "stage_<theme>"
+# / "boss_<theme>" when sfx.json music has that scene (jungle and dungeon stages), else the plain one.
+func music_scene(overlay: String, has_boss: bool, theme := "") -> String:
     var by: Dictionary = cfg.get("music_overlays", {})
     if overlay in by.get("battle", []):
-        return "boss" if has_boss else "stage"
+        var scene := "boss" if has_boss else "stage"
+        return scene + "_" + theme if theme != "" and cfg.get("music", {}).has(scene + "_" + theme) else scene
     if overlay in by.get("home", []):
         return "home"
     return ""
+
+# KES-C-120: the bus gain of a volume level (settings 0..10, sfx.json volume_levels_db; 0 mutes).
+static func level_db(c: Dictionary, level: int) -> float:
+    var steps: Array = c.get("volume_levels_db", [])
+    if steps.is_empty():
+        return 0.0
+    return float(steps[clampi(level, 0, steps.size() - 1)])
+
+# KES-C-120: the music and sound volumes of 设置 on the Music and Sfx buses (setup_buses names),
+# level 0 mutes the bus.
+static func set_bus_levels(c: Dictionary, names: Dictionary, music_level: int, sfx_level: int):
+    for pair in [[names.get("music", ""), music_level], [names.get("sfx", ""), sfx_level]]:
+        var i := AudioServer.get_bus_index(str(pair[0]))
+        if i <= 0:          # no bus of its own (Master): leave the master volume alone
+            continue
+        AudioServer.set_bus_volume_db(i, level_db(c, int(pair[1])))
+        AudioServer.set_bus_mute(i, int(pair[1]) <= 0)
 
 func _log(tick: int, id: String):
     played.append([tick, id])
