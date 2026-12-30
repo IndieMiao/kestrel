@@ -17,6 +17,8 @@ class DungeonCampaign extends "res://src/meta/campaign.gd":
     func unlocked(stage_id: String) -> bool:
         if stage_id.begins_with("dungeon_"):
             return true
+        if gates.has(stage_id):
+            return super.unlocked(stage_id)
         var rest: Array = order.filter(func(x): return not str(x).begins_with("dungeon_"))
         var i := rest.find(stage_id)
         return i == 0 or (i > 0 and cleared(rest[i - 1]))
@@ -32,6 +34,7 @@ func _init(content: Dictionary = {}, ui_cfg: Dictionary = {}, settings := SETTIN
         var best: Dictionary = campaign.best
         campaign = DungeonCampaign.new(stage_order())
         campaign.best = best
+        campaign.gates = nightmare_gates()
 
 # content with dungeon.json and its stages as the first chapter (copies).
 static func with_stages(base: Dictionary) -> Dictionary:

@@ -2761,7 +2761,9 @@ func _layer_overlay():
             _dim()
             var r: Rect2 = flow.layout("panel")
             panel(r)
-            center_label(Rect2(r.position, Vector2(r.size.x, 100)), flow.text("pause"), 40, Color("ffc865"))
+            # KES-C-142: the stage under the title ("噩梦 1-2 突破盾墙" on a nightmare stage), above 继续.
+            center_label(Rect2(r.position, Vector2(r.size.x, 100)), flow.text("pause"), 40, Color("ffc865"), 4.0)
+            center_label(Rect2(r.position + Vector2(0, 74), Vector2(r.size.x, 28)), flow.stage_label(), 24, Color("cfe3f5"))
             var b: Dictionary = flow.ui.layout.panel_buttons
             # KES-C-79: 继续 is the main action; 重试 secondary; 退出 red (it asks first).
             button(BattleFlow.rect(b.resume), flow.text("resume"), 30, "primary")
@@ -3140,17 +3142,20 @@ func _star(c: Vector2, r: float, now: bool, held: bool):
 func _map():
     var m: Dictionary = flow.map_page()
     screen_bg()
+    if m.nightmare:
+        draw_rect(Rect2(Vector2.ZERO, Vector2(720, 1280)), NM_TINT)     # KES-C-142: the page goes dark red in 噩梦
     page_header(flow.text("map"), "icon_stage")
     _chapter_tabs(m.chapters)
+    _map_modes(m.modes)
     for n in m.nodes:
         var r: Rect2 = n.rect
         if not n.unlocked:
-            _dashed(r, ui_color("edge", "locked"))
+            _dashed(r, NM_LOCKED if n.nightmare else ui_color("edge", "locked"))
             _lock(r.position + Vector2(56, r.size.y * 0.5))
             dstr(r.position + Vector2(108, 56), n.label, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color("8aa2b8"))
             dstr(r.position + Vector2(108, 104), n.lock_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("8aa2b8"))
-        else:
-            box(r, Color("1c3652"), ui_color("edge", "select") if n.current else C_BTN_EDGE, 6.0 if n.current else 3.0)
+        elif n.nightmare:
+            box(r, NM_FILL, ui_color("edge", "select") if n.current else NM_EDGE, 6.0 if n.current else 3.0)
             icon("icon_stage", r.position + Vector2(56, r.size.y * 0.5), Color.WHITE, 2)
             dstr(r.position + Vector2(108, 56), n.label, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color.WHITE)
             var keys := ["clear", "hp", "time"]
@@ -3160,7 +3165,34 @@ func _map():
                     _star(at, 16, false, n.stars[keys[k]])
         if n.boss:
             _tag(r.position + Vector2(r.size.x - 96, 16), flow.text("boss_tag"), "boss")
-    button(flow.layout("map_go"), m.go, 36, "primary" if m.can_go else "off")
+        if n.nightmare:
+            _cap_plate(r, str(n.cap_text), n.unlocked)
+    button(flow.layout("map_go"), m.go, 36, ("danger" if m.nightmare else "primary") if m.can_go else "off")
+
+# KES-C-142 噩梦 colours: the page tint, a nightmare stage row's fill and edge, a locked row's dashes.
+const NM_TINT := Color(0.42, 0.04, 0.08, 0.38)
+const NM_FILL := Color("3a1620")
+const NM_EDGE := Color("b0464a")
+const NM_LOCKED := Color("7a3a40")
+
+# KES-C-142: the 普通 / 噩梦 switch under the chapter tabs (nothing while it is hidden): the side on show
+# lit (噩梦 red), the other plain.
+func _map_modes(modes: Array):
+    for md in modes:
+        var r: Rect2 = md.rect
+        var kind := ("danger" if md.id == "nightmare" else "secondary") if md.on else "normal"
+        button(r, str(md.text), 24, kind)
+
+# KES-C-142: a nightmare stage row's drop level cap on its right ("Lv 11" after a small chest), under the
+# 首领 tag of a boss stage.
+func _cap_plate(r: Rect2, s: String, lit: bool):
+    var k := 22
+    var w := 44.0 + font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs(k)).x + 16.0
+    var pr := Rect2(r.end.x - w - 16, r.position.y + r.size.y - 60, w, 44)
+    box(pr, Color("2a1018"), NM_EDGE if lit else NM_LOCKED, 3.0)
+    _kit_view.chest(self, Vector2(pr.position.x + 24, pr.get_center().y), 22.0, false, false, Color(0, 0, 0, 0))
+    dstr(Vector2(pr.position.x + 44, pr.get_center().y + fs(k) * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, k,
+        Color("ffd8c0") if lit else Color("8aa2b8"))
 
 # KES-C-74: one chip per chapter under the header, one line each. The chapter on show is the
 # wood chip; another open one plain; a locked one grey with the padlock; one without stages

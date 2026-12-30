@@ -136,6 +136,7 @@ const Unlocks = preload("res://src/meta/unlocks.gd")
 const Heroes = preload("res://src/meta/heroes.gd")      # KES-C-101
 const KitPages = preload("res://src/ui/kit_pages.gd")   # KES-C-100 gear screens (new gear on)
 const Showcase = preload("res://src/meta/showcase.gd")  # KES-C-122: hero arrival show
+const Nightmare = preload("res://src/battle/nightmare.gd")  # KES-C-142 噩梦
 const SLOT_KEYS := ["lead", "left", "right"]
 const SETTINGS_PATH := "user://settings.cfg"
 const SAVE_DIR := "user://save"
@@ -192,6 +193,7 @@ var hero_sel := ""                # KES-C-60 hero page: the hero whose gear is s
 var hero_focus := ""              # ... the template whose effect the page describes (KES-C-99 kit: an item's uid)
 var hero_slot_sel := ""           # ... KES-C-99 kit: the slot the bag cells are filtered to ("" all)
 var map_sel := ""                 # KES-C-79 stage the map has picked for 出战
+var map_mode := ""                # KES-C-142: "" the normal stages, "nightmare" their nightmare twins
 var team_hint := -1               # KES-C-79 the slot a result opened (red dot on 编队 until the prepare screen opens), -1 none
 var beast_sel := ""               # KES-C-71 codex: the entry the detail panel shows
 var after_notice := ""            # overlay under the start notice once it is closed ("" | "home")
@@ -246,6 +248,7 @@ func _init(content: Dictionary = {}, ui_cfg: Dictionary = {}, settings := SETTIN
         heroes_info[h.id] = h
     roster = RosterState.new(data)
     campaign = Campaign.new(stage_order())
+    campaign.gates = nightmare_gates()
     store = SaveStore.new(save_dir)
     var opened: Dictionary = store.open_profile(data, new_id.bind("p"))
     profile = opened.body
@@ -619,6 +622,10 @@ func press(p: Vector2, id: int) -> String:
                 return "back"
             if layout("map_go").has_point(p):
                 return map_go()
+            for md in mode_model():         # KES-C-142 普通 / 噩梦
+                if md.rect.has_point(p):
+                    set_map_mode(str(md.id))
+                    return "mode:" + ("nightmare" if md.id == "nightmare" else "normal")
             for c in chapter_model():
                 if c.rect.has_point(p):
                     if c.soon:
@@ -998,6 +1005,12 @@ func stage_order() -> Array:
 func next_stage_id() -> String:
     if sim.outcome != "victory" or trial:
         return ""
+    if Nightmare.is_nightmare(data, stage_id):
+        # KES-C-142: a nightmare stage leads to the next one of its own chain, never back to the normal ones.
+        for id in campaign.gates:
+            if str(campaign.gates[id]) == stage_id:
+                return str(id)
+        return ""
     var order: Array = stage_order()
     var i := order.find(stage_id)
     return str(order[i + 1]) if i >= 0 and i + 1 < order.size() else ""
@@ -1015,9 +1028,64 @@ func open_map() -> bool:
     if overlay != "home":
         return false
     overlay = "map"
-    map_sel = home_stage()
-    map_chapter = maxi(0, Campaign.locate(data.battle, map_sel)[0])   # KES-C-74: the chapter of 出战's stage
+    # KES-C-142: after a nightmare run the map opens on the nightmare stages.
+    map_mode = "nightmare" if nightmare_open() and Nightmare.is_nightmare(data, stage_id) else ""
+    map_sel = mode_stage(map_mode)
+    map_chapter = maxi(0, Campaign.locate(data.battle, Nightmare.normal_of(data, map_sel))[0])   # KES-C-74: the chapter of 出战's stage
     input.clear()
+    return true
+
+# ---- KES-C-142 噩梦 (battle.json nightmare, src/battle/nightmare.gd) ----
+
+# {nightmare stage: the stage whose clear unlocks it}: 噩梦 1-1 after the stage that opens the feature
+# (unlocks.json nightmare, 1-5), each next one after the one before.
+func nightmare_gates() -> Dictionary:
+    return Nightmare.gates(data, Campaign.chapters(data.battle), Unlocks.stage_of(data, Nightmare.feature_id(data)))
+
+# The 普通 / 噩梦 switch is shown: the feature is open, some stage has a nightmare twin and the first one
+# is unlocked (the same thing in play: both wait for the first clear of 1-5).
+func nightmare_open() -> bool:
+    var f := Nightmare.feature_id(data)
+    return f != "" and feature_open(f) and not campaign.gates.is_empty() and campaign.unlocked(str(campaign.gates.keys()[0]))
+
+# The stages of a chapter as the map shows them in mode (the nightmare twins in 噩梦).
+func mode_stages(chapter: Dictionary, mode: String) -> Array:
+    return Nightmare.twins(data, chapter.stages) if mode == "nightmare" else chapter.stages
+
+# The stage the map picks on entering mode: 出战's for the normal stages; in 噩梦, as 出战 does, the first
+# unlocked one not yet won, and once all are won the last one played (else the last one).
+func mode_stage(mode: String) -> String:
+    if mode != "nightmare":
+        return home_stage()
+    var last := ""
+    for c in Campaign.chapters(data.battle):
+        for id in mode_stages(c, mode):
+            if campaign.unlocked(id):
+                last = id
+                if not campaign.cleared(id):
+                    return id
+    if Nightmare.is_nightmare(data, stage_id) and campaign.unlocked(stage_id):
+        return stage_id
+    return last if last != "" else str(campaign.gates.keys()[0])
+
+# The switch under the chapter tabs (ui.json layout map_modes: two halves), [] while it is hidden.
+func mode_model() -> Array:
+    if not nightmare_open():
+        return []
+    var r := layout("map_modes")
+    var w := r.size.x * 0.5
+    return [{"id": "", "text": text("mode_normal"), "on": map_mode == "", "rect": Rect2(r.position, Vector2(w, r.size.y))},
+        {"id": "nightmare", "text": text("mode_nightmare"), "on": map_mode == "nightmare",
+            "rect": Rect2(r.position + Vector2(w, 0), Vector2(w, r.size.y))}]
+
+func set_map_mode(mode: String) -> bool:
+    if mode == map_mode or (mode == "nightmare" and not nightmare_open()):
+        return false
+    map_mode = mode
+    map_sel = mode_stage(mode)
+    var at: int = Campaign.locate(data.battle, Nightmare.normal_of(data, map_sel))[0]
+    if at >= 0:
+        map_chapter = at
     return true
 
 # 出战 on the map: the picked stage.
@@ -1046,6 +1114,9 @@ func result_buttons() -> Dictionary:
 func stage_label(id := "") -> String:
     if id == "":
         id = stage_id
+    var base := Nightmare.normal_of(data, id)
+    if base != id:
+        return text("nightmare_stage") % stage_label(base)     # KES-C-142: "噩梦 1-2 突破盾墙"
     var at: Array = Campaign.locate(data.battle, id)
     if at[0] < 0:
         return id      # chapters only list stages battle.json has (Campaign.chapters)
@@ -1064,22 +1135,33 @@ func star_labels() -> Dictionary:
 func map_model() -> Array:
     var out: Array = []
     var all: Array = Campaign.chapters(data.battle)
-    var ids: Array = all[clampi(map_chapter, 0, all.size() - 1)].stages
+    var ids: Array = mode_stages(all[clampi(map_chapter, 0, all.size() - 1)], map_mode)
     var order := stage_order()
+    var nm := map_mode == "nightmare"
     for k in range(ids.size()):
         var id: String = ids[k]
         var i := order.find(id)
-        var lock := "" if campaign.unlocked(id) or i <= 0 else text("stage_need") % stage_code(str(order[i - 1]))
-        out.append({"id": id, "label": stage_label(id), "stars": campaign.stars_of(id),
+        var lock := ""
+        if not campaign.unlocked(id):
+            # KES-C-142: a nightmare stage names the stage its gate waits for ("通关 噩梦 1-1", 1-1's "通关 1-5").
+            if campaign.gates.has(id):
+                lock = text("stage_need") % stage_code(str(campaign.gates[id]))
+            elif i > 0:
+                lock = text("stage_need") % stage_code(str(order[i - 1]))
+        # KES-C-142: in 噩梦 the rows keep the plain "1-2 突破盾墙" (the dark red frame says which) and
+        # carry the stage's drop level cap (gear.json stages cap) for the small plate on the right.
+        out.append({"id": id, "label": stage_label(Nightmare.normal_of(data, id)), "stars": campaign.stars_of(id),
             "count": Campaign.count(campaign.stars_of(id)), "unlocked": campaign.unlocked(id),
             "cleared": campaign.cleared(id), "current": id == map_sel, "boss": is_boss_stage(id), "lock_text": lock,
+            "nightmare": nm, "cap": Gear.stage_cap(data, id) if nm else 0,
+            "cap_text": text("nightmare_cap") % Gear.stage_cap(data, id) if nm else "",
             "rect": map_node_rect(k, ids.size())})
     return out
 
 # KES-C-74: rect of stage k (0 = first) of a chapter of n stages: map_stage_h high with
 # map_stage_gap between, from the bottom of map_stages up; shorter when n would not fit.
 func map_node_rect(k: int, n: int) -> Rect2:
-    var area := layout("map_stages")
+    var area := layout("map_stages_modes" if nightmare_open() else "map_stages")    # KES-C-142: below the switch
     var gap := float(ui.layout.map_stage_gap)
     var h := minf(float(ui.layout.map_stage_h), (area.size.y - gap * (n - 1)) / maxf(1.0, n))
     return Rect2(area.position.x, area.end.y - (k + 1) * h - k * gap, area.size.x, h)
@@ -1096,15 +1178,17 @@ func chapter_model() -> Array:
     var preview := feature_code(str(Unlocks.cfg(data).get("chapter2", {}).get("opens", "")))
     for i in range(all.size()):
         var c: Dictionary = all[i]
-        var soon: bool = c.stages.is_empty()
+        var ids: Array = mode_stages(c, map_mode)      # KES-C-142: in 噩梦 the chapter's nightmare stages
+        var soon: bool = ids.is_empty()
+        var open: bool = not soon and campaign.unlocked(str(ids[0]))
         # KES-C-80: a chapter without stages says 下一轮开放 once its preview opened (unlocks.json
         # chapter2.opens, 1-5), before that the stage that opens the preview ("通关 1-5").
         var soon_name := text("chapter_soon") if preview == "" else text("stage_need") % preview
         out.append({"index": i, "id": c.id, "title": text("chapter_tab") % chapter_num(i),
-            "name": soon_name if soon else c.name, "open": campaign.chapter_open(c),
-            "soon": soon, "locked": not soon and not campaign.chapter_open(c), "shown": i == map_chapter,
-            "stars": c.stages.reduce(func(a, id): return a + Campaign.count(campaign.stars_of(id)), 0),
-            "max_stars": c.stages.size() * Campaign.KEYS.size(),
+            "name": soon_name if soon else c.name, "open": open,
+            "soon": soon, "locked": not soon and not open, "shown": i == map_chapter,
+            "stars": ids.reduce(func(a, id): return a + Campaign.count(campaign.stars_of(id)), 0),
+            "max_stars": ids.size() * Campaign.KEYS.size(),
             "rect": Rect2(area.position.x + i * (w + gap), area.position.y, w, area.size.y)})
     return out
 
@@ -1127,7 +1211,7 @@ func is_boss_stage(id: String) -> bool:
 
 # KES-C-79 map: the chapter tabs (KES-C-74) and 出战 with the picked stage.
 func map_page() -> Dictionary:
-    return {"chapters": chapter_model(), "nodes": map_model(),
+    return {"chapters": chapter_model(), "nodes": map_model(), "modes": mode_model(), "nightmare": map_mode == "nightmare",
         "go": text("go_stage") % stage_code(map_sel), "can_go": campaign.unlocked(map_sel),
         "stars_on": feature_open("stars")}      # KES-C-80: stage stars once 关卡星章 is open
 
@@ -1795,6 +1879,9 @@ func new_slot() -> int:
 
 # "1-2": the chapter and stage number of a stage, as in stage_label.
 func stage_code(id: String) -> String:
+    var base := Nightmare.normal_of(data, id)
+    if base != id:
+        return text("nightmare_stage") % stage_code(base)      # KES-C-142: "噩梦 1-2"
     var at: Array = Campaign.locate(data.battle, id)
     return text("stage_code") % [at[0] + 1, at[1] + 1] if at[0] >= 0 else id
 
@@ -2016,8 +2103,9 @@ func _build_result() -> Dictionary:
     if r.outcome == "defeat":
         hint = str(ui.hints.get(worst, "")) if r.reason == "hp" and worst != "" else ""
     var reason_text := text("reason_" + r.reason)
-    if r.reason == "clear" and ui.get("stage_clear", {}).has(stage_id):
-        reason_text = str(ui.stage_clear[stage_id])
+    var clear_id := Nightmare.normal_of(data, stage_id)     # KES-C-142: a nightmare stage says its stage's line
+    if r.reason == "clear" and ui.get("stage_clear", {}).has(clear_id):
+        reason_text = str(ui.stage_clear[clear_id])
     # The first clear shown is what the profile booked, not the run's own preview.
     var first := str(receipt.get("first", ""))
     var table := Progression.gear_table(data)

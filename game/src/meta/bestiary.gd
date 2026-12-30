@@ -58,6 +58,8 @@ static func stage_units(stage: Dictionary, battle: Dictionary, abilities := {}, 
 static func stages_of(unit: String, data: Dictionary) -> Array:
     var out: Array = []
     for s in data.battle.stages:
+        if s.has("nightmare_of"):
+            continue        # KES-C-142: a nightmare stage is its stage again (the codex lists the normal ones)
         if stage_units(s, data.battle, data.get("abilities", {})).has(unit):
             out.append(str(s.id))
     return out
