@@ -155,6 +155,8 @@ func test_result_layout():
         var what := "1-4 %s, full bag" % ("first clear (新功能, slot line)" if first else "replay")
         check(int(m.sold) == 3 and int(m.sold_coins) > 0, "%s: three sold (%d for %d)" % [what, int(m.sold), int(m.sold_coins)])
         await probe(v, what)
+        var inner: Rect2 = v.frame_inner("panel", BattleFlow.rect(f.ui.layout.result_panel))
+        check(inner.grow(0.5).encloses(v._kit_view.chips_rect), "%s: the reward chips stay inside the panel (%s in %s)" % [what, v._kit_view.chips_rect, inner])
         if first:
             check(bool(m.chip) and str(m.chip_text).contains("卖3") and str(m.chip_text).contains(str(m.sold_coins)), "%s: the chip says how many and for how much (%s)" % [what, m.chip_text])
         else:

@@ -6,7 +6,7 @@ extends SceneTree
 # (a victory), a defeat that kept its haul and a full bag sold for coins. Not a physical screen:
 # Xvfb + Mesa llvmpipe.
 #   xvfb-run -a -s "-screen 0 720x1280x24" godot --path game --resolution 720x1280 \
-#     --script res://tests/c132_shots.gd -- <out dir> [fullbag | shrines]   (only the full bag's result / the four shrines)
+#     --script res://tests/c132_shots.gd -- <out dir> [fullbag | shrines | crowded]   (only the full bag's result / the four shrines / the crowded first clear)
 const Content = preload("res://src/battle/battle_content.gd")
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const Profile = preload("res://src/meta/profile.gd")
@@ -51,6 +51,8 @@ func run():
         await shrine_kinds()
     if only in ["", "fullbag"]:
         await full_bag("pine_04", 1)
+    if only in ["", "crowded"]:
+        await crowded()
     if only == "":
         for k in ["leaves", "trash", "crate", "bones", "chest", "shrine", "boon", "loot", "rage", "wind", "ward", "wealth"]:
             check(taken.has(k), "a shot of " + k)
@@ -191,3 +193,39 @@ func full_bag(id: String, seed: int):
     var hm: Dictionary = f.result_model().get("haul", {})
     check(f.overlay == "result" and int(hm.get("sold", 0)) > 0 and not f.showing(), "the full bag's result: items sold (%s)" % hm.get("sold_line", ""))
     await shot("c132-result-%s-fullbag" % id)
+
+# 1-4's first clear (the 新功能 strip and the slot line fill the panel) with a full bag: 本局拾取 is the
+# chip "×n 卖k +m" (review V-376). Test set-up: three items picked up are put on the run.
+func crowded():
+    var v2 = load("res://scenes/battle.tscn").instantiate()
+    v2.save_dir = ""
+    v2.settings_path = "user://c132_shots_crowded.cfg"
+    v2.manual = true
+    root.remove_child(view)
+    root.add_child(v2)
+    var g = v2.flow
+    for st in ["pine_01", "pine_02", "pine_03"]:
+        g.profile.stages[st] = {"stars": {"clear": true, "hp": true, "time": false}, "first": true}
+    g.profile.team_slots = 2
+    g._apply_profile()
+    var rng := RandomNumberGenerator.new()
+    rng.seed = 132
+    while Gear.g(g.profile).bag.size() < Gear.bag_size(g.data) or Gear.g(g.profile).stash.size() < Gear.stash_size(g.data):
+        Gear.give(g.profile, Gear.roll_item(rng, g.data, {"level": 2, "q": 0}), g.data)
+    g.new_run("pine_04")
+    for i in range(3):
+        g.sim.picked.items.append(Gear.roll_item(rng, g.data, {"level": 8, "q": i % 2}))
+    g.sim.tick_count = 1800
+    g.sim._finish("victory", "clear")
+    g.step()
+    if g.showing():
+        g.show.skip_all()
+    for i in range(10):
+        v2.tick(1.0 / HZ)
+    var m: Dictionary = g.result_model().haul
+    check(bool(m.chip) and str(m.chip_text).contains("卖"), "the crowded first clear: the chip (%s)" % m.chip_text)
+    var keep = f
+    f = g
+    view = v2
+    await shot("c132-result-pine_04-first-crowded")
+    f = keep

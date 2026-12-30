@@ -509,15 +509,22 @@ func chest_area(v, m: Dictionary):
             v._tag(cr.position + Vector2(8, -16), str(c.tag), "new" if str(c.tag) == fl.text("levelup_new") else "plain")
 
 # The rewards as a row of small chips (coins, XP, tickets) instead of the old cells (design 11.5).
+var chips_rect := Rect2()       # the reward chips row last drawn (tests)
 func reward_chips(v, cells: Array, y: float):
     var parts: Array = cells.filter(func(c): return not c.get("gear", false))
-    var least := 140.0 if parts.size() <= 3 else 108.0     # KES-C-132: four chips (本局拾取) still fit the panel
-    var ws: Array = parts.map(func(c): return maxf(least, v._parts_width([{"icon": str(c.icon)}, str(c.text)], v.fs(24), 1) + 40.0))
+    # KES-C-132: with a fourth chip (本局拾取 on a crowded first clear) the chips are packed tighter
+    # (less padding and gap, no minimum width) so the row stays inside the panel.
+    var four: bool = parts.size() > 3
+    var least := 140.0 if not four else 0.0
+    var pad := 40.0 if not four else 26.0
+    var gap := 12.0 if not four else 8.0
+    var ws: Array = parts.map(func(c): return maxf(least, v._parts_width([{"icon": str(c.icon)}, str(c.text)], v.fs(24), 1) + pad))
     var total := 0.0
     for w in ws:
         total += float(w)
-    total += 12.0 * maxf(0.0, parts.size() - 1)
+    total += gap * maxf(0.0, parts.size() - 1)
     var x := 360.0 - total * 0.5
+    chips_rect = Rect2(x, y, total, 48)
     for i in range(parts.size()):
         v.chip(Rect2(x, y, float(ws[i]), 48), str(parts[i].icon), str(parts[i].text), Color("ffd166") if str(parts[i].icon) == "icon_gold" else Color.WHITE)
-        x += float(ws[i]) + 12.0
+        x += float(ws[i]) + gap
