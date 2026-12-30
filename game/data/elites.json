@@ -16,11 +16,11 @@
   "stages": {
     "pine_01": {"affixes": [1], "units": ["goblin", "archer", "runner"]},
     "pine_02": {"affixes": [1, 1], "units": ["goblin", "archer", "runner"]},
-    "pine_03": {"affixes": [1, 1], "escort": 1},
+    "pine_03": {"affixes": [1, 1, 1], "escort": 1},
     "pine_04": {"affixes": [2, 1, 1]},
-    "pine_05": {"affixes": [2, 2, 2], "escort": 1}
+    "pine_05": {"affixes": [2, 2, 2, 2], "escort": 1}
   },
-  "note_stages": "affixes: one entry per elite on the map, its number of affixes; the elites stand in the packs farthest from the start room (one a room while rooms last; 1-1's single elite in the last room). escort 1: the last entry is one of the boss's escorts instead of a pack enemy. units: which enemies may turn elite there (else the top-level units); 1-1 and 1-2 are fought by one hero, who always hits a guard on its shield (x0.3), so no guard elites there (a guard elite would be about x13 HP from the front).",
+  "note_stages": "affixes: one entry per elite on the map, its number of affixes; the elites stand in the packs farthest from the start room (one a room while rooms last; 1-1's single elite in the last room). escort 1: the last entry is one of the boss's escorts, on top of the pack elites (KES-C-133: design KES-C-119 2.4 read as 1-3 two pack elites plus the boss, 1-5 three; the escort elite is extra). units: which enemies may turn elite there (else the top-level units); 1-1 and 1-2 are fought by one hero, who always hits a guard on its shield (x0.3), so no guard elites there (a guard elite would be about x13 HP from the front).",
   "affixes": {
     "frenzy": {"name": "狂暴", "weight": 1, "cd_mult": 0.6667, "speed_mult": 1.3},
     "armored": {"name": "坚甲", "weight": 1, "taken": 0.6, "front_deg": 120},

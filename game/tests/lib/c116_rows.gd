@@ -22,7 +22,13 @@ const Pilot = preload("res://tests/lib/dungeon_pilot.gd")
 const Heroes = preload("res://src/meta/heroes.gd")
 const PINE := ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"]
 const CAP_SEC := 600
-const A5_RETUNE := ["pine_02"]
+# KES-C-133 (A5) retuned 1-2: it is off the list again (the pilot clears it without the cards).
+const A5_RETUNE := []
+# KES-C-133: 1-4 is retuned for a player who also picks up the herbs and shrines on the way (big packs,
+# hard red-warning hits); this pilot walks past them, so its clear rate there is printed, and checked
+# with the looting pilot in tests/c132_runs.gd (two runs in three) and tests/c133_report.gd.
+const LOOT_CHECKED := ["pine_04"]
+const FIELD_SEEDS := [1, 2]
 
 # One dungeon run: {outcome, time, mobs, kills, gold, downs, hp, max_hp, boss_moves}.
 static func dungeon(data: Dictionary, stage: String, seed: int, elites := false) -> Dictionary:
@@ -86,9 +92,11 @@ static func runs(data: Dictionary, stages: Array, seeds: Array) -> Array:
             d.append(dungeon(data, id, sd))
         # The 0.5.0 field on the first two seeds only (its pay barely moves: a fixed kill goal, the
         # boss stages a few kills either way), to keep the remote check's load down. KES-C-136:
-        # FIELD_RUNS=n (environment) plays the 走位 finger on the first n seeds instead.
-        var nf := int(OS.get_environment("FIELD_RUNS")) if OS.get_environment("FIELD_RUNS") != "" else 2
-        for sd in seeds.slice(0, nf):
+        # FIELD_RUNS=n (environment) plays the 走位 finger on the first n seeds instead. KES-C-133: by default
+        # seeds 1 and 2 (c116_throne_runs_b runs the dungeon on seeds 3 and 4; the field it compares with
+        # stays the same one).
+        var fs: Array = seeds.slice(0, int(OS.get_environment("FIELD_RUNS"))) if OS.get_environment("FIELD_RUNS") != "" else FIELD_SEEDS
+        for sd in fs:
             f.append(field(id, sd))
         var dw := wins(d)
         var fw := wins(f)
@@ -114,7 +122,9 @@ static func runs(data: Dictionary, stages: Array, seeds: Array) -> Array:
                 d[k].outcome, d[k].time, d[k].mobs, d[k].kills, d[k].gold, d[k].downs, d[k].hp, d[k].max_hp, var_to_str(d[k].boss_moves).replace("\n", ""),
                 var_to_str(d[k].get("kit", {})).replace("\n", "").replace(" ", ""),
                 " | field %s t=%.0f coins=%d" % [f[k].outcome, f[k].time, f[k].gold] if k < f.size() else ""])
-        if cards.is_empty():
+        if LOOT_CHECKED.has(id):
+            print("C116_RUN %s: clear rate %d/%d printed only (checked with the looting pilot, tests/c132_runs.gd)" % [id, dw.size(), d.size()])
+        elif cards.is_empty():
             out.append([dw.size() * 3 >= d.size() * 2, "%s: the scripted pilot clears at least two runs in three (%d/%d)" % [id, dw.size(), d.size()]])
         else:
             out.append([wins(cards).size() * 3 >= cards.size() * 2, "%s with the cards on: the pilot clears at least two runs in three (%d/%d)" % [id,

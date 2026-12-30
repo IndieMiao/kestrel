@@ -306,7 +306,8 @@ class Validation(unittest.TestCase):
             self.assertTrue(set(x)<=keys and x['theme'] in d['art']['themes'],s['id'])
             self.assertEqual(set(x['pay']),{'kill','win'},s['id']+': coins per kill and the win only')
             self.assertTrue(all(isinstance(v,int) and v>0 for v in x['pay'].values()))
-            self.assertTrue(set(x['scale'])<={'hp','hit','basic','basic_cd'} and all(0<v<=4 for v in x['scale'].values()),s['id'])
+            # KES-C-133: red-warning hits up to x8 (1-4 is at 6: Penny's heals soak a steady stream, only big dodgeable hits tell).
+            self.assertTrue(set(x['scale'])<={'hp','hit','basic','basic_cd'} and all(0<v<=(8 if k=='hit' else 4) for k,v in x['scale'].items()),s['id'])
             self.assertTrue(0<x['star_time']<=600,s['id'])
             for k in ('map','packs','ai','obstacles','squad','boss'):
                 self.assertTrue(set(x.get(k,{}))<=set(d[k]),s['id']+' '+k+' overrides dungeon.json keys only')
@@ -322,10 +323,19 @@ class Validation(unittest.TestCase):
             self.assertTrue(new<={'shaman','bomber','spider','skeleton'},s['id']+' enemy line-up')
             want_new={'bomber'}|({'shaman'} if s['id']!='pine_01' else set())|({'spider'} if x['theme']=='jungle' and s['id']!='pine_01' else set())|({'skeleton'} if x['theme']=='dungeon' else set())
             self.assertEqual(new,want_new,s['id']+' new enemies (C-119 v2 2.4)')
-            self.assertEqual(set(pk.get('ensure',{})),new,s['id']+' every new enemy on every map')
+            # KES-C-133: 1-2 and 1-4 also ensure archers (the volley is their clearest dodge check).
+            self.assertEqual(set(pk.get('ensure',{}))-({'archer'} if s['id'] in ('pine_02','pine_04') else set()),new,s['id']+' every new enemy on every map')
             if s['id']=='pine_01':
-                self.assertEqual(late,{'bomber'},'1-1: the bomber only in the later rooms')
+                self.assertEqual(late,{'bomber'},'1-1: the bomber weighted in the later rooms')
                 self.assertNotIn('bomber',pk['weights'])
+            # KES-C-133 (C-119 v2 2.4 第 2 条): 1-1's first danger is a bomber (two in every room, so the
+            # first fight has one); 1-2's first room has a shaman and a guard.
+            first=pk.get('first',{})
+            self.assertTrue(set(first)<={'rooms','units'} and set(first.get('units',{}))<=units,s['id']+' first-room units')
+            if s['id']=='pine_01':
+                self.assertTrue(first['units'].get('bomber',0)>=1 and first.get('rooms',1)>=d['map']['rooms'],'1-1: a bomber in every room')
+            if s['id']=='pine_02':
+                self.assertTrue(first['units'].get('shaman',0)>=1 and first['units'].get('guard',0)>=1,'1-2: a shaman and a guard in the first room')
             self.assertEqual('boss' in x,'boss' in s['goal'],s['id']+' boss stage')
             if 'boss' in x:
                 kit=d['boss_kits'][x['boss']['kit']]
@@ -369,9 +379,10 @@ class Validation(unittest.TestCase):
         self.assertEqual(set(e['stages']),set(stages))
         # The design's counts: 1-1 one, 1-2 two, 1-3 two and the boss, 1-4 three (one with two
         # affixes), 1-5 three with two affixes and the boss; a boss stage turns one escort elite.
-        self.assertEqual([len(e['stages'][s]['affixes']) for s in stages],[1,2,2,3,3])
+        # KES-C-133: the escort elite is on top of the pack elites (1-3 two and the escort, 1-5 three and the escort).
+        self.assertEqual([len(e['stages'][s]['affixes']) for s in stages],[1,2,3,3,4])
         self.assertEqual(sorted(e['stages']['pine_04']['affixes']),[1,1,2])
-        self.assertEqual(e['stages']['pine_05']['affixes'],[2,2,2])
+        self.assertEqual(e['stages']['pine_05']['affixes'],[2,2,2,2])
         for s in b['stages']:
             st=e['stages'][s['id']]
             self.assertEqual(st.get('escort',0)==1,'boss' in s['dungeon'],s['id'])
@@ -400,7 +411,8 @@ class Validation(unittest.TestCase):
             'ogre':{"hp":620,"speed":45,"side":"boss","slots":["ogre_hammer"],"trial":"ogre_trial","aftershock":{"ability":"ogre_aftershock","below":0.5}}}
         for k,v in pinned.items():
             self.assertEqual(b['units'][k],v,k+' as in 0.6.0')
-        self.assertEqual([(s['dungeon']['boss']['hp'],s['dungeon']['boss']['hit']) for s in b['stages'] if 'boss' in s['dungeon']],[(3000,1.2),(5600,1.2)])
+        # KES-C-133 (A5) raised 1-5's boss hit scale (a stage number) from 0.6.0's 1.2 to 1.8; the ogre itself is as in 0.6.0.
+        self.assertEqual([(s['dungeon']['boss']['hp'],s['dungeon']['boss']['hit']) for s in b['stages'] if 'boss' in s['dungeon']],[(3000,1.2),(5600,1.8)])
     def test_skill_system(self):
         """KES-C-97: the skill and buff system's tables against design KES-C-93 v3.1 (sections 1, 2, 4-8)."""
         cb=read('combat'); ab=read('abilities')['abilities']; bf=read('buffs')['buffs']; b=read('battle')
@@ -1150,11 +1162,15 @@ class Validation(unittest.TestCase):
         self.assertTrue(all(within(r,K['panel']) for r in [K['worn'],K['close']]+K['cells']))
         for box,taps in ((L['kit_confirm']['box'],[L['kit_confirm']['no'],L['kit_confirm']['yes']]),
                          (L['kit_filter_box'],L['kit_filter_cells']),
-                         (L['kit_quick']['panel'],L['kit_quick']['rows']+[L['kit_quick']['no'],L['kit_quick']['yes']])):
+                         (L['kit_quick']['panel'],L['kit_quick']['rows']+[L['kit_quick']['keep'],L['kit_quick']['no'],L['kit_quick']['yes']])):
             targets('gear popup',taps)
             self.assertTrue(inside(box) and all(within(r,box) for r in taps),'popup targets inside their box')
         self.assertEqual(len(L['kit_filter_cells']),1+len(gc['slots']),'全部 and the eight slots')
         self.assertEqual(len(L['kit_quick']['rows']),len(gc['bag']['quick_sell']))
+        # KES-C-139: the 已锁定 line between 保留更好的 and the buttons.
+        Q=L['kit_quick']
+        self.assertTrue(Q['keep'][1]+Q['keep'][3]<Q['locked_y']-16 and Q['locked_y']+16<Q['no'][1] and t['kit_keep_better'].count('%d')==1)
+        self.assertTrue(t['haul_auto_sold'].count('%d')==2 and t['haul_both_sold'].count('%d')==3)
         # 概率: one row per published quality (top 96, 66 apart, 56 high), 关闭 under the last one (review V-334).
         ob,oc=L['kit_odds_box'],L['kit_odds_close']
         nrows=sum(1 for x in gc['market']['odds'] if x>0)
@@ -1218,7 +1234,9 @@ class Validation(unittest.TestCase):
         pn=L['settings_panel']
         self.assertTrue(pn[1]>=0 and pn[1]+pn[3]<=1280 and pn[0]>=0 and pn[0]+pn[2]<=720)
         # KES-C-120: a music and a sound volume row (-, the bar, +) under the sound switch.
-        self.assertEqual(set(L['settings_buttons']),{'control','lift','sfx','music_down','music_up','sfx_down','sfx_up','fx','huddle','dev','back'})
+        # KES-C-139: 结算时自动卖 (auto_sell) under the 集合 side.
+        self.assertEqual(set(L['settings_buttons']),{'control','lift','sfx','music_down','music_up','sfx_down','sfx_up','fx','huddle','auto_sell','dev','back'})
+        self.assertTrue(t['auto_sell'].count('%s')==1 and all(t['auto_sell_'+m['id']] for m in gc['bag']['auto_sell']['modes']))
         self.assertEqual(set(L['settings_volume']),{'music','sfx'})
         for k,bar in L['settings_volume'].items():
             dn,up=L['settings_buttons'][k+'_down'],L['settings_buttons'][k+'_up']
@@ -1540,6 +1558,15 @@ class Validation(unittest.TestCase):
         self.assertTrue(isclose(p,0.03) and abs(p/(1-(1-p)**C['replay']['pity'])-0.043)<0.0006,'boss replay yellow+ with the pity ~4.3%')
         # Sections 9 and 10: bag, market prices.
         self.assertEqual((g['bag']['size'],g['bag']['stash'],g['bag']['quick_sell'],g['bag']['quick_default']),(40,10,[0,1,2],[0,1]))
+        # KES-C-139 (plan F-A): 保留更好的 ticked by default; 结算时自动卖 关 / 白装 / 白蓝装, default off, white and blue only.
+        A=g['bag']['auto_sell']
+        self.assertIs(g['bag']['keep_better'],True)
+        self.assertEqual([(m['id'],m['q']) for m in A['modes']],[('off',[]),('white',[0]),('white_blue',[0,1])])
+        self.assertEqual(A['default'],'off')
+        ids=[m['id'] for m in A['modes']]
+        self.assertTrue(len(set(ids))==len(ids) and A['default'] in ids)
+        for m in A['modes']:
+            self.assertTrue(all(q in (0,1) for q in m['q']),'auto sell only white and blue: %s'%m)
         M=g['market']
         self.assertEqual((M['stage'],M['shelf'],M['base'],M['per_level'],M['round'],M['sell_div'],M['refresh_base'],M['refresh_per_level'],M['odds']),
             ('pine_02',6,100,40,5,5,10,2,[0,0.72,0.24,0.025,0.015]))

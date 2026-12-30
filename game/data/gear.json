@@ -1736,7 +1736,17 @@
   "quick_default": [
    0,
    1
-  ]
+  ],
+  "keep_better": true,
+  "auto_sell": {
+   "note": "KES-C-139 结算时自动卖 (settings.cfg [gear] auto_sell, not the save): the modes in the order 设置 cycles them, each with the qualities a run's new items (chest and finds) of are sold at the settlement unless better for an owned hero; only white and blue may be listed",
+   "default": "off",
+   "modes": [
+    {"id": "off", "q": []},
+    {"id": "white", "q": [0]},
+    {"id": "white_blue", "q": [0, 1]}
+   ]
+  }
  },
  "market": {
   "stage": "pine_02",

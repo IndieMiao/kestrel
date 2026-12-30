@@ -8,6 +8,8 @@ extends SceneTree
 # C116_RUN / C116_ROW lines for docs/plans/C-116.md. SEEDS=a,b,c (environment) runs other seeds
 # (the report's ten: SEEDS=1,2,3,4,5,6,7,8,9,10).
 #   godot --headless --path game --script res://tests/c116_throne_runs.gd
+# KES-C-133: 1-5's bigger packs made the four seeds run past the 90 s engine test limit on the remote check
+# (about 3x this machine's time with the other tests alongside); seeds 1, 2 here, 3, 4 in c116_throne_runs_b.
 const Content = preload("res://src/battle/battle_content.gd")
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const Rows = preload("res://tests/lib/c116_rows.gd")
@@ -20,7 +22,7 @@ func check(ok: bool, what: String):
 
 func _initialize():
     Unlocks.all_open = true
-    var seeds: Array = [1, 2, 3, 4]
+    var seeds: Array = [1, 2]
     if OS.get_environment("SEEDS") != "":
         seeds = Array(OS.get_environment("SEEDS").split(",")).map(func(x): return int(x))
     for r in Rows.runs(Content.load_all(), ["pine_05"], seeds):

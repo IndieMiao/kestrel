@@ -6,14 +6,17 @@ extends RefCounted
 # moves a thumb on the stick toward the same point (tests/lib/stick_hand.gd).
 const DungeonGen = preload("res://src/battle/dungeon_gen.gd")
 const HOLD := 0.85
+const SEEN := 9          # KES-C-133: reaction (ticks) before a red warning on a hero is dodged
+const DRAG := 300.0      # ... and how far past that hero the rally point is dragged
 
 static func goal(f):
     return goal_of(f.sim)
 
-static func goal_of(s):
+# dodging false (KES-C-133 原地 finger): never steps out of a red warning.
+static func goal_of(s, dodging := true):
     if s.outcome != "" or s.mobs.is_empty():
         return null
-    var away = dodge(s)
+    var away = dodge(s) if dodging else null
     if away != null:
         return away
     for m in s.mobs:
@@ -55,8 +58,53 @@ static func goal_of(s):
     var q := DungeonGen.descend(map, s.get_meta("pilot_to"), s.center, 5, float(s.dcfg.squad.center_radius))
     return best.p if q == Vector2.INF else q
 
-# Out of a red warning the rally point stands in: away from a circle's centre, sideways off a line.
+# Out of a red warning: first (KES-C-133) a warning on a hero's foot, then one on the rally point.
+# Before KES-C-133 only the rally point was looked at, and a melee hero fighting at the leash stayed in
+# the red (1-1, 1-2: the 走位 finger took nearly what the 原地 one did).
 static func dodge(s):
+    var g = evade(s)
+    if g != null:
+        return g
+    return dodge_center(s)
+
+# KES-C-133: away from the red warnings (SEEN ticks old) covering a living hero: the rally point DRAG past
+# the hero, the direction turned up to 90 degrees either way until the walk there is clear; null: none.
+static func evade(s):
+    var push := Vector2.ZERO
+    var who = null
+    var memo: Dictionary = s.get_meta("c133_evade", {})
+    for w in BossFinger.threats(s, SEEN):
+        for h in s.living():
+            if not BossFinger.point_hit([w], h.p):     # the foot or a step (MARGIN) round it in the red
+                continue
+            # One way per warning (the first look decides), so the drag does not flip as the circle moves.
+            var key := "%s/%s" % [str(w.get("attack_id", w.get("enemy", ""))), str(h.stats.id)]
+            if not memo.has(key):
+                var from: Vector2 = h.p
+                match str(w.shape):
+                    "circle":
+                        from = w.center
+                    "line":
+                        from = Geometry2D.get_closest_point_to_segment(h.p, w.from, w.to)
+                var d: Vector2 = h.p - from
+                if d.length() < 8.0:
+                    var m = s.find_mob(int(w.get("enemy", -1)))
+                    d = (h.p - m.p) if m != null else (h.p - s.center)
+                memo[key] = d.normalized() if d.length() > 0.5 else Vector2.DOWN
+            push += memo[key]
+            who = h
+    s.set_meta("c133_evade", memo)
+    if who == null or push == Vector2.ZERO:
+        return null
+    var r := float(s.dcfg.squad.center_radius)
+    for a in [0.0, 0.5, -0.5, 1.0, -1.0, 1.57, -1.57]:
+        var q: Vector2 = DungeonGen.resolve(s.map, who.p + push.normalized().rotated(a) * DRAG, r)
+        if DungeonGen.clear_path(s.map, s.center, q, r):
+            return q
+    return DungeonGen.resolve(s.map, who.p + push.normalized() * DRAG, r)
+
+# Out of a red warning the rally point stands in: away from a circle's centre, sideways off a line.
+static func dodge_center(s):
     for w in s.warnings():
         var c: Vector2 = s.center
         match str(w.get("shape", "")):
@@ -107,7 +155,26 @@ static func boss_goal_of(s, seen := 9):
     var g = BossFinger.dodge(s, seen)
     if g == null:
         return null
-    return DungeonGen.resolve(s.map, g, float(s.dcfg.squad.center_radius))
+    return routed(s, DungeonGen.resolve(s.map, g, float(s.dcfg.squad.center_radius)))
+
+# KES-C-133: a goal the rally point cannot walk to straight (the boss finger reviving a hero round a
+# corner, the boss off its arena) goes by the walk field instead (as the looting pilot does); a corner
+# held the squad for the rest of a 1-5 run before.
+static func routed(s, g):
+    if g == null:
+        return null
+    var r := float(s.dcfg.squad.center_radius)
+    if DungeonGen.clear_path(s.map, s.center, g, r):
+        return g
+    var gt := DungeonGen.tile_of(s.map, g)
+    if not DungeonGen.in_map(s.map, gt):
+        return g
+    if s.get_meta("c133_gt", Vector2i(-9, -9)) != gt:
+        s.set_meta("c133_gt", gt)
+        s.set_meta("c133_field", DungeonGen.bfs(s.map.grid, s.map.cols, s.map.rows, gt, -1))
+    var q := DungeonGen.descend(s.map, s.get_meta("c133_field"), s.center, 5, r)
+    return g if q == Vector2.INF else q
+
 
 # The rally point toward g at most its speed a tick, so it stops on g (no overshoot); null stands.
 # Held on a corner (under 12 units in a second while steering): a second to one side.

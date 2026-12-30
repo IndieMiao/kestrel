@@ -3397,6 +3397,9 @@ func _settings_panel():
     if b.has("huddle"):
         last = BattleFlow.rect(b.huddle)
         button(last, flow.text("huddle_left") if flow.huddle_side == "left" else flow.text("huddle_right"), 30, "normal")
+    if flow.auto_sell_shown():         # KES-C-139 结算时自动卖 (关 / 白装 / 白蓝装)
+        last = BattleFlow.rect(b.auto_sell)
+        button(last, flow.auto_sell_text(), 30, "normal")
     center_label(Rect2(r.position.x, last.end.y + 16, r.size.x, 40), flow.version_line(), 24, Color("8aa2b8"))
     if flow.dev_tavern_available():
         button(BattleFlow.rect(b.dev), flow.text("dev_pool"), 24, "normal")

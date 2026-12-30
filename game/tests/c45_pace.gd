@@ -249,9 +249,12 @@ func test_timer_and_headline():
     f.sim.tick_count = roundi(star * 60) - 1
     f.step()
     check(f.hud().star_ok, "inside the star time the timer is lit")
-    f.sim.tick_count = 70 * 60 - 1
+    # KES-C-133: ten seconds past the stage's star time (1-1's is 75 s now), not a fixed 1:10.
+    var past := roundi(star) + 10
+    f.sim.tick_count = past * 60 - 1
     f.step()
-    check(f.hud().timer == "1:10" and not f.hud().star_ok, "1:10 counted up, past the star time (66 s, %s)" % f.hud().timer)
+    var lbl := "%d:%02d" % [past / 60, past % 60]
+    check(f.hud().timer == lbl and not f.hud().star_ok, "%s counted up, past the star time (%d s, %s)" % [lbl, roundi(star), f.hud().timer])
     # Well past every old limit (125 s): still running, no defeat on time.
     f.sim.tick_count = 300 * 60
     f.step()

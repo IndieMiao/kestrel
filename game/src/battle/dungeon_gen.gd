@@ -56,6 +56,7 @@ static func generate(cfg: Dictionary, seed: int, boss := false) -> Dictionary:
     _place_obstacles(cfg, out, rng)
     out.walk = bfs(out.grid, out.cols, out.rows, _mid(out.rooms[out.start]), -1)
     _place_packs(cfg, out, rng)
+    _first_units(cfg, out, seed)
     _ensure_units(cfg, out, seed)
     return out
 
@@ -497,6 +498,16 @@ static func room_late(cfg: Dictionary, m: Dictionary) -> Dictionary:
     var lt: Dictionary = cfg.packs.get("late", {})
     if lt.is_empty():
         return {}
+    var depth := room_depths(m)
+    var out := {}
+    for i in range(depth.size()):
+        var k := float(i) / float(maxi(1, depth.size() - 1)) if depth.size() > 1 else 1.0
+        if k >= float(lt.get("from", 0.5)) - 0.0001:
+            out[depth[i][1]] = true
+    return out
+
+# The pack rooms (not the start, not the arena) nearest first: [[walk from the start, room], ...].
+static func room_depths(m: Dictionary) -> Array:
     var depth := []
     for ri in range(m.rooms.size()):
         if ri == m.start or ri == m.boss_room:
@@ -510,12 +521,56 @@ static func room_late(cfg: Dictionary, m: Dictionary) -> Dictionary:
                     best = d
         depth.append([best, ri])
     depth.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
-    var out := {}
-    for i in range(depth.size()):
-        var k := float(i) / float(maxi(1, depth.size() - 1)) if depth.size() > 1 else 1.0
-        if k >= float(lt.get("from", 0.5)) - 0.0001:
-            out[depth[i][1]] = true
-    return out
+    return depth
+
+# KES-C-133 packs.first {rooms: k, units: {unit: n}}: each of the k pack rooms nearest the start (by
+# walk; default 1) holds at least n of each unit: other units of its packs turn into them (never one
+# first asks for), one a pack in turn from the pack nearest the start, picked on their own random
+# stream; packs.ensure leaves the units it set alone (m.first_set). Where packs stand and how many
+# units each has does not change.
+static func _first_units(cfg: Dictionary, m: Dictionary, seed: int):
+    var fc: Dictionary = cfg.packs.get("first", {})
+    var want: Dictionary = fc.get("units", {})
+    if want.is_empty():
+        return
+    m.first_set = []
+    var rng := RandomNumberGenerator.new()
+    rng.seed = hash("dungeon-first/%d%s" % [seed, "/boss" if m.boss else ""])
+    var names: Array = want.keys()
+    names.sort()
+    var depth := room_depths(m)
+    for k in range(mini(int(fc.get("rooms", 1)), depth.size())):
+        var room: int = depth[k][1]
+        var order: Array = []
+        for pi in range(m.packs.size()):
+            if int(m.packs[pi].room) == room:
+                var t := tile_of(m, m.packs[pi].center)
+                order.append([int(m.walk[t.y * m.cols + t.x]), pi])
+        order.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+        var turn := 0
+        for u in names:
+            var have := 0
+            for o in order:
+                for x in m.packs[o[1]].units:
+                    if str(x[0]) == u:
+                        have += 1
+            while have < int(want[u]):
+                var slot = null
+                for i in range(order.size()):
+                    var pi: int = order[(turn + i) % order.size()][1]
+                    var cands: Array = []
+                    for ui in range(m.packs[pi].units.size()):
+                        if not want.has(str(m.packs[pi].units[ui][0])):
+                            cands.append(ui)
+                    if not cands.is_empty():
+                        slot = [pi, cands[rng.randi() % cands.size()]]
+                        turn += i + 1
+                        break
+                if slot == null:
+                    break
+                m.packs[slot[0]].units[slot[1]][0] = u
+                m.first_set.append(slot)
+                have += 1
 
 # KES-C-131 packs.ensure {unit: n}: a map with fewer than n of that unit turns other units of its
 # packs into it (in rooms whose weights have it, never a unit ensure asks for), picked on their own
@@ -543,7 +598,7 @@ static func _ensure_units(cfg: Dictionary, m: Dictionary, seed: int):
                 if not room_weights(pc, late.has(int(p.room))).has(u):
                     continue
                 for ui in range(p.units.size()):
-                    if not want.has(str(p.units[ui][0])):
+                    if not want.has(str(p.units[ui][0])) and not m.get("first_set", []).has([pi, ui]):
                         cands.append([pi, ui])
             if cands.is_empty():
                 break
