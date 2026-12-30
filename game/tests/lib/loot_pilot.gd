@@ -45,7 +45,11 @@ static func target(s, reach_tiles: int):
     var from: PackedInt32Array = s.get_meta("loot_from")
     var spots: Array = []
     for g in s.ground:
-        spots.append(g.p)
+        # KES-C-140: an elite's item lands where it died and is booked whether or not it is picked up, so
+        # the pilot does not detour for it (its walks stay those of before the card; the squad standing
+        # there picks most of them up anyway).
+        if not g.has("elite"):
+            spots.append(g.p)
     for p in s.props:
         if not p.open and not p.locked:
             spots.append(p.p)

@@ -198,11 +198,15 @@ func elite_drop():
     if g.is_empty():
         return
     caption = "精英倒下：它的装备掉在地上发光"
-    await play(0.8)
+    # Shot while it pops out (it can be picked up after dungeon.json pickup.delay_sec, 0.35 s): a squad
+    # standing next to it picks it up right after, so the walk below only runs when it is still lying.
+    await play(0.15)
     await shot("c140-elite-drop")
     caption = "走过去捡起：飘字是装备名，对上阵英雄更好时后面跟绿色 ▲英雄名"
-    var e := await walk_to(g[0].p, 8.0)
-    check(not e.is_empty() and bool(e.get("elite", false)), "the elite's item picked up")
+    var left: Array = s.ground.filter(func(x): return x.has("elite"))
+    if facts.elite_pickups == 0 and not left.is_empty():
+        await walk_to(left[0].p, 8.0)
+    check(facts.elite_pickups > 0, "the elite's item picked up")
     await play(0.25)
     await shot("c140-elite-pickup")
     await play(1.5)
