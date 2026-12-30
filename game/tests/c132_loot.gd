@@ -157,6 +157,9 @@ func test_result_layout():
             f.show.skip_all()
         var m: Dictionary = f.result_model().haul
         var what := "1-4 %s, full bag" % ("first clear (新功能, slot line)" if first else "replay")
+        var rm: Dictionary = f.result_model()
+        check(int(rm.pick_gold) == 12 and int(rm.win_gold) == int(Content.find_stage(data.battle, "pine_04").dungeon.pay.win),
+            "%s: the coins picked up are their own part of the coins, not the win's (%d, %d)" % [what, int(rm.pick_gold), int(rm.win_gold)])
         check(int(m.sold) == 3 and int(m.sold_coins) > 0, "%s: three sold (%d for %d)" % [what, int(m.sold), int(m.sold_coins)])
         await probe(v, what)
         var inner: Rect2 = v.frame_inner("panel", BattleFlow.rect(f.ui.layout.result_panel))

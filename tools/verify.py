@@ -336,6 +336,56 @@ class Validation(unittest.TestCase):
         lay=d['boss_room']['layout']
         self.assertEqual(sum(r.count('T') for r in lay),2,'two rivet spots in the arena')
         self.assertEqual(d['boss_room']['legend']['T'],'rivet')
+    def test_elites(self):
+        # KES-C-130: elite packs (data/elites.json, docs/plans/C-130.md); the four mobs and the ogre keep
+        # their 0.6.0 numbers (an elite multiplies its own copy, the tables are not changed).
+        e,b,ab,bf=read('elites'),read('battle'),read('abilities')['abilities'],read('buffs')['buffs']
+        g=read('gear')
+        self.assertEqual(e['schema'],1)
+        self.assertEqual(set(e['affixes']),{'frenzy','armored','fire','frost','summon','guardian'})
+        self.assertTrue(e['hp_mult']==4.0 and e['hit_mult']==1.3 and e['size']==1.3)
+        self.assertEqual(e['drop'],{'gold':15,'gear':1,'odds':'normal','quality_up':1})
+        self.assertIn(e['drop']['odds'],g['chests'])
+        for c in ('outline','plate'):
+            self.assertRegex(e[c],r'^[0-9a-f]{6}$')
+        self.assertTrue(set(e['units'])<=set(b['units']) and 'ogre' not in e['units'])
+        self.assertEqual(set(e['names']),set(e['units']))
+        stages=[s['id'] for s in b['stages'] if 'dungeon' in s]
+        self.assertEqual(set(e['stages']),set(stages))
+        # The design's counts: 1-1 one, 1-2 two, 1-3 two and the boss, 1-4 three (one with two
+        # affixes), 1-5 three with two affixes and the boss; a boss stage turns one escort elite.
+        self.assertEqual([len(e['stages'][s]['affixes']) for s in stages],[1,2,2,3,3])
+        self.assertEqual(sorted(e['stages']['pine_04']['affixes']),[1,1,2])
+        self.assertEqual(e['stages']['pine_05']['affixes'],[2,2,2])
+        for s in b['stages']:
+            st=e['stages'][s['id']]
+            self.assertEqual(st.get('escort',0)==1,'boss' in s['dungeon'],s['id'])
+            self.assertTrue(all(1<=k<=2 for k in st['affixes']))
+        for k,x in e['affixes'].items():
+            self.assertTrue(x['name'] and x['weight']>0,k)
+        a=e['affixes']
+        self.assertTrue(abs(1/a['frenzy']['cd_mult']-1.5)<0.01 and a['frenzy']['speed_mult']==1.3,'攻速 +50%, 移速 +30%')
+        self.assertEqual(a['armored']['taken'],0.6)
+        self.assertEqual(a['armored']['front_deg'],b['guard_front_deg'],'the guard\'s front check')
+        self.assertEqual(a['fire']['sec'],3.0)
+        self.assertEqual((a['frost']['every'],a['frost']['buff'],a['frost']['buff_sec']),(8.0,'chill',2.0))
+        self.assertIn(a['frost']['buff'],bf)
+        self.assertEqual(e['abilities'][a['frost']['ability']]['windup'],1.0,'red circle 1 s first')
+        self.assertEqual((a['summon']['unit'],a['summon']['count'],a['summon']['max'],a['summon']['every']),('goblin',2,4,10.0))
+        self.assertEqual(a['guardian']['taken'],0.7)
+        for k in ('fire','frost'):
+            self.assertIn(a[k]['ability'],e['abilities'])
+            self.assertNotIn(a[k]['ability'],ab,'elite rows are their own, not the shared table\'s')
+        missing=json.loads((base/'art'/'source'/'pixelart'/'font'/'font.json').read_text(encoding='utf-8'))['missing_in_source']
+        self.assertEqual([c for c in missing if c in json.dumps(e,ensure_ascii=False)],[],'elite texts only use characters the pixel font has')
+        pinned={'goblin':{"hp":36,"speed":78,"slots":["goblin_strike"],"basic":"goblin_basic"},
+            'guard':{"hp":90,"speed":53,"shield":True,"slots":["guard_strike"],"basic":"guard_basic"},
+            'archer':{"hp":42,"speed":62,"aim":True,"face_lock":0.6,"back_deg":180,"back_bonus":1.5,"slots":["archer_volley","archer_shot"],"basic":"archer_basic"},
+            'runner':{"hp":25,"speed":165,"slots":["runner_thrust"],"basic":"runner_basic"},
+            'ogre':{"hp":620,"speed":45,"side":"boss","slots":["ogre_hammer"],"trial":"ogre_trial","aftershock":{"ability":"ogre_aftershock","below":0.5}}}
+        for k,v in pinned.items():
+            self.assertEqual(b['units'][k],v,k+' as in 0.6.0')
+        self.assertEqual([(s['dungeon']['boss']['hp'],s['dungeon']['boss']['hit']) for s in b['stages'] if 'boss' in s['dungeon']],[(3000,1.2),(5600,1.2)])
     def test_skill_system(self):
         """KES-C-97: the skill and buff system's tables against design KES-C-93 v3.1 (sections 1, 2, 4-8)."""
         cb=read('combat'); ab=read('abilities')['abilities']; bf=read('buffs')['buffs']; b=read('battle')
