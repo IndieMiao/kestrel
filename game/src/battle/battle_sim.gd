@@ -295,6 +295,11 @@ func gear_of(hero) -> Dictionary:
 func team_gear(key: String) -> float:
     return Gear.team_stat(data, mods.get("kit", {}).values(), key)
 
+# KES-C-141: a legend rule that works for the whole team (寻宝者之戒 seeker, 神龛行者 shrine_walker) when a
+# fielded hero wears it (Gear.team_rule), {} otherwise.
+func team_rule(key: String) -> Dictionary:
+    return Gear.team_rule(mods.get("kit", {}).values(), key)
+
 # KES-C-60: one of hero's own gear modifiers (Progression.hero_mods), fallback when it has none.
 func hmod(hero, key: String, fallback = 0.0):
     return mods.get("heroes", {}).get(str(hero), {}).get(key, fallback)

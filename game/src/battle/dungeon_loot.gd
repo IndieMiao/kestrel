@@ -16,6 +16,9 @@ extends RefCounted
 #   ("pickup"), shrines are used ("shrine") and run out ("shrine_end").
 # Rolls: one RandomNumberGenerator per prop, seeded by the run seed, the stage, the map seed and the
 # prop, so what a prop gives never depends on what else happened first.
+# KES-C-141 team legends (BattleSim.team_rule): 寻宝者之戒 (seeker) gives a prop one more drop with its chance
+# (its own stream, so the first drop is what it was) and adds its share to the coins picked up; 神龛行者
+# (shrine_walker) makes the shrines' boons last sec_add seconds longer and heals the team when one is used.
 const Gear = preload("res://src/meta/gear.gd")
 const Combat = preload("res://src/battle/combat.gd")
 const DungeonGen = preload("res://src/battle/dungeon_gen.gd")
@@ -299,6 +302,20 @@ static func open_prop(s, pr: Dictionary):
                 _spawn(s, uid, pr)
             else:
                 out.append(_gold(s, kd, rng))    # KES-C-131's skeleton not in yet: coins
+    var sk: Dictionary = s.team_rule("seeker")
+    if not sk.is_empty():
+        var r2 := _rng(s, "prop:%d/seeker" % int(pr.id))
+        if r2.randf() < float(sk.get("extra", 0.0)):
+            # 寻宝者之戒: one more drop off the prop's table on its own stream; nothing climbs out of it (coins instead).
+            var more: String = Gear._weighted(r2, kd.drops)
+            var x := {}
+            match more:
+                "herb":
+                    x = {"kind": "herb", "heal": float(pc.herb.heal)}
+                "gear":
+                    x = _gear(s, kd, r2)
+            out.append(x if not x.is_empty() else _gold(s, kd, r2))
+            s.emit("gear_proc", {"gear": "seeker", "prop": int(pr.id), "kind": str(out[-1].kind)})
     s.picked.opened[pr.kind] = int(s.picked.opened.get(pr.kind, 0)) + 1
     s.emit("prop_open", {"prop": int(pr.id), "kind": pr.kind, "pos": pr.p, "drop": what if not out.is_empty() or what == "spawn" else "none"})
     var sc: Array = pc.get("scatter", [36, 70])
@@ -350,7 +367,8 @@ static func _gear(s, kd: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
     var odds: Array = Gear.cfg(data).chests[str(s.pcfg.get("gear_odds", "normal"))].odds
     var q := mini(Gear.ORANGE, Gear._pick(rng, odds) + int(kd.get("q_up", 0)))
     q = Gear.find_up(rng, q, s.team_gear("find"))      # KES-C-138 寻宝 (no roll when the team has none)
-    var item := Gear.roll_item(rng, data, {"level": Gear.drop_level(rng, data, cap), "q": q}, Gear.team_classes(data, s.lineup_ids()))
+    var item := Gear.roll_item(rng, data, {"level": Gear.drop_level(rng, data, cap), "q": q, "prefer": Gear.stage_legends(data, str(s.stage.id))},
+        Gear.team_classes(data, s.lineup_ids()))
     return {"kind": "gear", "item": item}
 
 static func _spawn(s, uid: String, pr: Dictionary):
@@ -412,7 +430,8 @@ static func pick(s, g: Dictionary, who: String):
     match str(g.kind):
         "gold":
             var n := int(g.amount) * gold_mult(s)
-            var gf: float = s.team_gear("gold_find")
+            # KES-C-138 拾取金币 (the affixes, capped) and KES-C-141 寻宝者之戒's share on top of the cap.
+            var gf: float = s.team_gear("gold_find") + float(s.team_rule("seeker").get("gold", 0.0))
             if gf > 0.0:
                 # KES-C-138 拾取金币: + the team's share; the part of a coin left over is kept for the next
                 # pickup (gold_carry), so small piles add up to what the share says.
@@ -474,14 +493,27 @@ static func _shrines(s):
         sh.used = true
         sh.used_tick = s.tick_count
         var kd: Dictionary = sc.kinds[sh.kind]
-        var end: int = s.tick_count + s.ticks(float(sc.sec))
+        var sec := shrine_sec(s)
+        var end: int = s.tick_count + s.ticks(sec)
         s.boons[sh.kind] = end
         var buff := str(kd.get("buff", ""))
         if buff != "":
             for h in s.living():
-                Combat.apply_buff(s.data, h.combat, buff, {"hz": s.hz, "duration": float(sc.sec), "source": "shrine"})
+                Combat.apply_buff(s.data, h.combat, buff, {"hz": s.hz, "duration": sec, "source": "shrine"})
         s.picked.shrines.append(sh.kind)
         s.emit("shrine", {"shrine": int(sh.id), "kind": sh.kind, "pos": sh.p, "end_tick": end, "name": str(kd.name)})
+        var sw: Dictionary = s.team_rule("shrine_walker")
+        if float(sw.get("heal", 0.0)) > 0.0:
+            # 神龛行者: the team heals heal of each one's max HP ("heal" events tagged shrine_walker).
+            for h in s.living():
+                var got: int = s.heal(h, roundi(float(h.max_hp) * float(sw.heal)))
+                s.emit("heal", {"hero": str(h.stats.id), "target": str(h.stats.id), "amount": got, "want": roundi(float(h.max_hp) * float(sw.heal)),
+                    "tag": "shrine_walker", "pos": h.p, "crit": false})
+            s.emit("gear_proc", {"gear": "shrine_walker", "shrine": int(sh.id)})
+
+# How long a shrine's boon lasts: dungeon.json shrines sec, plus 神龛行者's sec_add when a fielded hero wears it.
+static func shrine_sec(s) -> float:
+    return float(s.pcfg.get("shrines", {}).get("sec", 0.0)) + float(s.team_rule("shrine_walker").get("sec_add", 0.0))
 
 # Coins are worth this many times while 财富 runs.
 static func gold_mult(s) -> int:
@@ -500,7 +532,7 @@ static func boons_view(s) -> Array:
     for k in keys:
         var kd: Dictionary = sc.kinds[k]
         out.append({"kind": k, "name": str(kd.name), "line": str(kd.get("line", "")), "color": str(kd.get("color", "ffffff")),
-            "left": maxf(0.0, float(int(s.boons[k]) - s.tick_count) / s.hz), "full": float(sc.sec)})
+            "left": maxf(0.0, float(int(s.boons[k]) - s.tick_count) / s.hz), "full": shrine_sec(s)})
     return out
 
 # The run's haul for result(): coins (gold) and items picked up, herbs picked up and the HP they gave

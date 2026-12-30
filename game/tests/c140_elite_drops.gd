@@ -102,7 +102,7 @@ func kill_all(s):
     for m in elites_of(s):
         kill(s, m)
 
-# The settlement's roll of an elite's drop as it was before this card (KES-C-130 / KES-C-138 Gear.book_drops).
+# The settlement's roll of an elite's drop as it was before this card (KES-C-130 / KES-C-138 / KES-C-141 Gear.book_drops).
 func old_roll(pid: String, run_id: String, stage: String, d: Dictionary, classes: Array) -> Dictionary:
     var cap := Gear.stage_cap(data, stage)
     var ch: Dictionary = Gear.cfg(data).chests
@@ -111,7 +111,7 @@ func old_roll(pid: String, run_id: String, stage: String, d: Dictionary, classes
     var odds := Gear.odds_up(ch.get(str(d.get("odds", "normal")), ch.normal).odds, int(d.get("up", 0)))
     var lv := Gear.drop_level(rng, data, cap)
     var q := Gear.find_up(rng, Gear._pick(rng, odds), float(d.get("find", 0.0)))
-    return Gear.roll_item(rng, data, {"level": lv, "q": q}, classes)
+    return Gear.roll_item(rng, data, {"level": lv, "q": q, "prefer": Gear.stage_legends(data, stage)}, classes)
 
 func strip(r: Dictionary) -> Dictionary:
     var x: Dictionary = r.duplicate(true)
