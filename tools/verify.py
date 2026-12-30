@@ -434,6 +434,10 @@ class Validation(unittest.TestCase):
         self.assertEqual((ru['dot_crit'],ru['shield_crit'],ru['split_hits']),(False,False,True),'C-97 defaults: no crit on dots and shields, multi-hit splits')
         self.assertEqual(set(ru['boss']['immune']),{'knockback','taunt'}); self.assertEqual(ru['boss']['cc_resist'],0.5)
         self.assertIn(ru['boss']['tenacity'],bf); self.assertEqual(bf[ru['boss']['tenacity']]['duration'],6.0)
+        # KES-C-136: a row without a duration lasts this long; the buffs heroes take all have their own and run out.
+        self.assertEqual(ru['buff_default_sec'],6.0)
+        for id in ('war_cry','blessing','blessing_mana','war_song','sprint','shield_wall','guard_ally','ring_guard','invuln','root','chill'):
+            self.assertIsInstance(bf[id]['duration'],(int,float),id+': a hero buff runs out (KES-C-136)')
         self.assertEqual(cb['ai'],{'hero':{'think_sec':0.25,'gap_sec':0.5},'mob':{'think_sec':0,'gap_sec':0}})
         mp=cb['mana']
         self.assertEqual(mp['plan'],'A','Q-144: plan A, cooldown first')

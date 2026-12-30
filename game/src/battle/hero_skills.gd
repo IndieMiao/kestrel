@@ -975,6 +975,21 @@ static func on_fall(s, h: Dictionary):
         s.raise_hero(h, float(rv.ratio), "revival")
         return
 
+# KES-C-136: every buff on a hero counts down in battle, one tick a step, and comes off when its
+# time is up (before, only the ones enemies put on it did; war cry, blessing, shield wall, sprint,
+# guard, ring guard, undying's invuln and the shrines' boons stayed to the end of the run). The
+# time is the one apply_buff gave it (the ability's buff_sec, else the buffs.json row's duration,
+# else combat.json rules.buff_default_sec); a run-long row ("duration": "run") stays. A down hero's
+# count goes on too. No row puts damage over time on a hero, so none is dealt here. Event
+# "root_end" when the web's root runs out (KES-C-131).
+static func tick_buffs(s):
+    for h in s.heroes:
+        if h.combat.get("buffs", []).is_empty():
+            continue
+        var r := Combat.tick_buffs(s.data, h.combat, s.hz)
+        if "root" in r.expired:
+            s.emit("root_end", {"hero": str(h.stats.id), "pos": h.p})
+
 # A poison tick (source: a hero) with 自然之力 heals the lowest ally ratio of the tick.
 static func dot_tick(s, d: Dictionary, loss: int):
     if str(d.get("buff", "")) != "poison" or loss <= 0:
