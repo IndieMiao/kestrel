@@ -193,7 +193,9 @@ func first_stage():
     check(f.overlay == "result", "1-1: the result (%s)" % f.overlay)
     var r: Dictionary = f.result_model()
     var pay: Dictionary = Content.find_stage(content.battle, "pine_01").dungeon.pay
-    check(r.gold == s.kills * int(pay.kill) + int(pay.win) and r.wave_gold == 0, "1-1 pays %d kills x %d + %d (%d)" % [s.kills, int(pay.kill), int(pay.win), r.gold])
+    # KES-C-130: and each elite killed its own 15 (elites.json drop.gold).
+    var eg: int = s.elite_log.kills.size() * int(content.elites.drop.gold)
+    check(r.gold == s.kills * int(pay.kill) + int(pay.win) + eg and r.wave_gold == 0 and eg > 0, "1-1 pays %d kills x %d + %d + the elites' %d (%d)" % [s.kills, int(pay.kill), int(pay.win), eg, r.gold])
     check(r.total == s.total_mobs and r.kills == s.kills, "the result counts the map's enemies (%d/%d)" % [r.kills, r.total])
     check(f.coins() == coins0 + int(r.gold), "the coins booked (%d -> %d)" % [coins0, f.coins()])
     check(Profile.first_done(f.profile, "pine_01") and Profile.stars(f.profile, "pine_01").clear, "first clear and the clear star booked")

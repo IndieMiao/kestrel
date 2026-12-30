@@ -91,6 +91,7 @@ const Impact = preload("res://src/ui/impact.gd")
 const BattleSimRef = preload("res://src/battle/battle_sim.gd")   # in_danger for any warning shape
 const Upgrades = preload("res://src/battle/upgrades.gd")
 const MobKits = preload("res://src/battle/mob_kits.gd")     # KES-C-131 piles, webs, shaman marks
+const Elites = preload("res://src/battle/elites.gd")    # KES-C-130
 const PixelTransition = preload("res://src/ui/pixel_transition.gd")
 
 const LAYERS := ["ground", "decals", "rally_circle", "danger_fill", "units", "skills",
@@ -1026,6 +1027,7 @@ func _layer_rally_circle():
 # KES-C-65: a light red wash over the area (no hatching: the units in it stay plain to see)
 # and the countdown fill growing to the rim; both under the units.
 func _layer_danger_fill():
+    _draw_elite_ground()        # KES-C-130: fire trails and guardian lines under the units
     var wc: Dictionary = flow.ui.warn
     for w in flow.sim.warnings():
         if w.shape == "spawn":
@@ -1262,6 +1264,7 @@ func _draw_hero(h: Dictionary):
     var sim = flow.sim
     var id: String = h.stats.id
     var f := scr(h.p)
+    _draw_elite_chill(h)        # KES-C-130
     var sprite: bool = sprites.has(id)
     var down: bool = h.get("down", false)
     if down:
@@ -1384,6 +1387,18 @@ func _draw_mob(m: Dictionary, alpha: float):
     if mob_sprites.has(str(m.unit)):
         _draw_mob_sprite(m, alpha)
         return
+    if m.has("elite") and not m.has("elite_drawn"):
+        # KES-C-130: the placeholder elite drawn bigger round its foot, a bright ring, its plate.
+        var ef := scr(m.p)
+        var k := elite_size()
+        var em: Dictionary = m.duplicate()
+        em["elite_drawn"] = true
+        draw_arc(ef + Vector2(0, -20), 24.0 * k, 0, TAU, 32, Color(elite_color("outline"), alpha), 4)
+        draw_set_transform(ef * (1.0 - k), 0, Vector2(k, k))
+        _draw_mob(em, alpha)
+        draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+        _elite_plate(m, ef.y - 60.0 * k, ef.x, alpha)
+        return
     var sim = flow.sim
     var f := scr(m.p)
     shadow(f, 18, Color(0, 0, 0, 0.3 * alpha))
@@ -1486,6 +1501,10 @@ func _draw_mob_sprite(m: Dictionary, alpha: float):
             var rr: float = 60.0 + fmod(sim.tick_count * 3.0 + k * 30.0, 90.0)
             draw_arc(b, rr, 0, TAU, 40, Color(1, 0.3, 0.2, 1.0 - (rr - 60.0) / 90.0), 4)
     var d: Dictionary = mob_sprites.draw_info(sim, m, f)
+    var elite: bool = m.has("elite")
+    if elite:
+        d = d.duplicate()
+        d.rect = elite_rect(d.rect)         # KES-C-130: bigger round its foot
     var mod := Color(1, 1, 1, alpha)
     if fx.flashing(m.id, sim.tick_count):
         # KES-C-50: white for the first frames of a hit, then bright until the flash ends.
@@ -1499,7 +1518,16 @@ func _draw_mob_sprite(m: Dictionary, alpha: float):
     # One-art-pixel dark outline (the sprite four times, black, offset by a grid step) so mobs
     # and the grey-armoured boss stand out from busy backgrounds.
     var ol := float(art.cfg.get("mob_outline_alpha", 0.0)) * alpha
-    if ol > 0.0:
+    if elite:
+        # KES-C-130: an elite's outline is bright and two art pixels wide.
+        var oc := elite_color("outline")
+        var sil := _silhouette(d.texture, d.region)
+        for o in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2), Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+            if sil != null:
+                draw_texture_rect_region(sil, Rect2(d.rect.position + o * art.scale, d.rect.size), Rect2(Vector2.ZERO, d.region.size), Color(oc, alpha))
+            else:
+                draw_texture_rect_region(d.texture, Rect2(d.rect.position + o * art.scale, d.rect.size), d.region, Color(oc, alpha))
+    elif ol > 0.0:
         for o in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
             draw_texture_rect_region(d.texture, Rect2(d.rect.position + o * art.scale, d.rect.size), d.region, Color(0, 0, 0, ol))
     draw_texture_rect_region(d.texture, d.rect, d.region, mod)
@@ -1532,11 +1560,114 @@ func _draw_mob_sprite(m: Dictionary, alpha: float):
             draw_colored_polygon(Shapes.star(Vector2(b.x, top) + Vector2(cos(a) * 36, -6 + sin(a) * 8), 9), C_STAR)
     if alpha < 1.0:
         return       # a spawn about to appear: no HP bar yet
-    var w := 60.0 if boss else 36.0
+    var w := 60.0 if boss else (48.0 if elite else 36.0)
     var frac := clampf(float(m.hp) / float(m.get("max_hp", u.hp)), 0.0, 1.0)
     var bar := Rect2(Vector2(roundf(f.x - w * 0.5), top - 12), Vector2(w, 6))
     draw_rect(bar.grow(3), Color(C_INK, 0.8 * alpha))
     draw_rect(Rect2(bar.position, Vector2(roundf(w * frac), 6)), Color(1, 0.35, 0.3, alpha))
+    if elite:
+        _elite_plate(m, top - 22, f.x, alpha)
+
+# ---- KES-C-130 elites (data/elites.json) ----
+
+var elite_plates := 0           # name plates drawn (tests)
+var elite_last_plate := ""      # ... the last one's text
+var elite_fire_drawn := 0       # fire patches drawn (tests)
+var elite_lines_drawn := 0      # guardian lines drawn (tests)
+
+func elite_cfg() -> Dictionary:
+    return flow.data.get("elites", {})
+
+func elite_size() -> float:
+    return float(elite_cfg().get("size", 1.3))
+
+func elite_color(k: String) -> Color:
+    return Color(str(elite_cfg().get(k, "ffd84a")))
+
+# A sprite rect (a mirrored one has a negative width, same left edge) grown by the elite size round
+# the middle of its bottom edge, the foot.
+func elite_rect(r: Rect2) -> Rect2:
+    var k := elite_size()
+    var w := absf(r.size.x)
+    var cx := r.position.x + w * 0.5
+    var bottom := r.position.y + r.size.y
+    return Rect2(Vector2(roundf(cx - w * k * 0.5), roundf(bottom - r.size.y * k)), Vector2(r.size.x * k, r.size.y * k).round())
+
+# The name plate over an elite's HP bar: its affixes and name, bright on a dark outline; baseline y.
+func _elite_plate(m: Dictionary, y: float, x: float, alpha: float):
+    var t := str(m.elite.name)
+    var k := fs(20)
+    var p := Vector2(x - 120.0, y).round()
+    draw_string_outline(font, p, t, HORIZONTAL_ALIGNMENT_CENTER, 240, k, maxi(4, k / 5), Color(C_INK, alpha))
+    dstr(p, t, HORIZONTAL_ALIGNMENT_CENTER, 240, 20, Color(elite_color("plate"), alpha))
+    elite_plates += 1
+    elite_last_plate = t
+
+# A white copy of a sprite frame (alpha kept), so a modulate draws it in one solid colour: the
+# elite's outline. Cached per texture and region; null when the texture's pixels cannot be read
+# (the headless renderer), then the outline falls back to the tinted frame.
+var _sil := {}
+var _sil_img := {}
+func _silhouette(tex: Texture2D, region: Rect2) -> Texture2D:
+    var key := "%d/%s" % [tex.get_rid().get_id(), region]
+    if _sil.has(key):
+        return _sil[key]
+    var tk := tex.get_rid().get_id()
+    if not _sil_img.has(tk):
+        _sil_img[tk] = tex.get_image()
+    var img: Image = _sil_img[tk]
+    var t: Texture2D = null
+    if img != null and not img.is_empty():
+        var sub := img.get_region(Rect2i(region))
+        if sub.is_compressed():
+            sub.decompress()
+        sub.convert(Image.FORMAT_RGBA8)
+        for y in range(sub.get_height()):
+            for x in range(sub.get_width()):
+                sub.set_pixel(x, y, Color(1, 1, 1, sub.get_pixel(x, y).a))
+        t = ImageTexture.create_from_image(sub)
+    _sil[key] = t
+    return t
+
+# Fire trails (a low flickering orange disc each, fading out) on the ground under the units.
+func _draw_elite_ground():
+    var sim = flow.sim
+    for fp in sim.elite_fire:
+        if not on_view(fp.p):
+            continue
+        var left := clampf(float(int(fp.end_tick) - sim.tick_count) / maxf(1.0, float(int(fp.end_tick) - int(fp.start_tick))), 0.0, 1.0)
+        var c := scr(fp.p)
+        var fl := 0.85 + 0.15 * sin(float(sim.tick_count) * 0.5 + fp.p.x)
+        _xf(c, Vector2(1, sim.cfg.y_scale))
+        draw_circle(Vector2.ZERO, float(fp.radius), Color(1.0, 0.42, 0.1, 0.45 * left * fl))
+        draw_circle(Vector2.ZERO, float(fp.radius) * 0.55, Color(1.0, 0.8, 0.25, 0.55 * left * fl))
+        _xf0()
+        elite_fire_drawn += 1
+
+# The guardian's lines from it to each of its pack, over the units (they stand close together).
+func _draw_guard_lines():
+    var sim = flow.sim
+    var col := elite_color("outline")
+    var pulse := 0.65 + 0.35 * sin(float(sim.tick_count) * 0.15)
+    for ln in Elites.guard_lines(sim):
+        if not (on_view(ln[0]) or on_view(ln[1])):
+            continue
+        var a := scr(ln[0]) + Vector2(0, -30)
+        var b := scr(ln[1]) + Vector2(0, -24)
+        draw_line(a, b, Color(C_INK, 0.6), 6)
+        draw_line(a, b, Color(col, pulse), 3)
+        draw_circle(b, 6, Color(C_INK, 0.7))
+        draw_circle(b, 4, Color(col, pulse))
+        elite_lines_drawn += 1
+
+# A hero chilled by a frost circle: an icy ring at its foot.
+func _draw_elite_chill(h: Dictionary):
+    if h.get("down", false) or not Elites.chilled(h):
+        return
+    var f := scr(h.p)
+    _xf(f, Vector2(1, 0.5))
+    draw_arc(Vector2.ZERO, 26, 0, TAU, 32, Color(0.62, 0.9, 1.0, 0.95), 4)
+    _xf0()
 
 # KES-C-131: the shaman's gifts on an enemy: its shield as a pale cyan bubble (thinner as it is
 # used up), its rage as small orange flames over its head. Nothing without them.
@@ -1572,6 +1703,7 @@ func fx_now() -> int:
 func _layer_skills():
     var sim = flow.sim
     var now: int = fx_now()
+    _draw_guard_lines()         # KES-C-130
     for e in sim.effects:
         var c := scr(e.center)
         _xf(c, Vector2(1, sim.cfg.y_scale))
@@ -2793,6 +2925,8 @@ func _result_panel():
                 _reward_cell(Rect2(x0 + j * (float(C.w) + float(C.gap)), cy, float(C.w), float(C.h)), cell)
             cy += float(C.h) + float(C.gap)
         cy = maxf(cy + 4.0, float(C.y) - lift + float(C.h) + 12.0)
+    if str(m.get("finds_line", "")) != "":
+        cy += icon_row(Rect2(ix, cy, iw, 32), "icon_chest", m.finds_line, 24, elite_color("plate")) + 4.0     # KES-C-130
     if not m.unlocks.items.is_empty():
         cy += _unlock_strip(Rect2(ix + 8, cy + 2, iw - 16, 60), m.unlocks) + 8.0
     if m.slot_line != "":
