@@ -3,6 +3,7 @@ extends SceneTree
 # section 3, plan G-A) in the game (scenes/battle.tscn) with the new gear on. On macOS it opens a
 # window (a real display, not a phone); on Linux run it under Xvfb.
 #   godot --path game --resolution 720x1280 --script res://tests/c137_shots.gd -- <out dir>
+# Without a display, "-- --dry" walks the same steps headless and saves nothing.
 # Writes (PNG, 720x1280; the profile lives in memory only):
 #   home            据点: the team cards with the green triangle (Bruno: a better helm; Nick: a wand)
 #   doll            英雄 · 装备 for Bruno (white sword, white helm): the head slot's triangle, the cards'
@@ -13,7 +14,7 @@ extends SceneTree
 #   bag             背包 sorted by 更好: triangles and class glyphs (战 / 祭 / 法)
 #   doll_auto       after 一键换装: the helm on, the sword kept, the button grey
 #   doll_team       after 全队换装: the notice names what each hero put on
-#   result          a won 1-5 (boss chest, two items) opened, and 本局拾取 with an item better for Bruno
+#   result          a won 1-4 (its chest) opened, and 本局拾取 with an item better for Bruno
 #                   (the 本局拾取 entries are booked by the tool through Gear.give, not picked up in play)
 # Each shot prints C137_SHOTS <name> with what the page model says.
 const Unlocks = preload("res://src/meta/unlocks.gd")
@@ -23,6 +24,7 @@ var out := ""
 var view
 var f
 var failures := 0
+var dry := false
 
 func _initialize():
     run.call_deferred()
@@ -36,10 +38,11 @@ func shot(name: String, note := ""):
     view.queue_redraw()
     await process_frame
     await process_frame
-    var img: Image = root.get_texture().get_image()
-    check(img.get_size() == Vector2i(720, 1280), "%s is 720x1280 (got %s; pass --resolution 720x1280)" % [name, img.get_size()])
-    img.save_png(out.path_join(name + ".png"))
-    print("C137_SHOTS ", name, " overlay=", f.overlay, " pop=", f.kit.pop, " ", note)
+    if not dry:
+        var img: Image = root.get_texture().get_image()
+        check(img.get_size() == Vector2i(720, 1280), "%s is 720x1280 (got %s; pass --resolution 720x1280)" % [name, img.get_size()])
+        img.save_png(out.path_join(name + ".png"))
+    print("C137_SHOTS ", name, " (dry)" if dry else "", " overlay=", f.overlay, " pop=", f.kit.pop, " ", note)
 
 func tap(r: Rect2) -> String:
     return view.press(r.get_center(), 1)
@@ -65,12 +68,14 @@ func wear(hero: String, uid: String):
 
 func run():
     var args := OS.get_cmdline_user_args()
-    if args.is_empty() or DisplayServer.get_name() == "headless":
-        printerr("usage (needs a display): -- <out dir>")
+    dry = args.has("--dry")
+    if args.is_empty() or (not dry and DisplayServer.get_name() == "headless"):
+        printerr("usage (needs a display): -- <out dir>   or   -- --dry")
         quit(2)
         return
-    out = args[0]
-    DirAccess.make_dir_recursive_absolute(out)
+    if not dry:
+        out = args[0]
+        DirAccess.make_dir_recursive_absolute(out)
     view = load("res://scenes/battle.tscn").instantiate()
     view.manual = true
     view.save_dir = ""
@@ -129,9 +134,9 @@ func run():
     await shot("doll_auto", "notice=%s auto_n=%d" % [f.grow_notice, int(f.hero_model().kit.auto_n)])
     check(tap(f.layout("kit_team")) == "team", "全队换装")
     await shot("doll_team", "notice=%s" % f.grow_notice)
-    # A won 1-5: the boss chest opened, 本局拾取 with a sword better for Bruno and one sold over a full bag.
+    # A won 1-4: the chest opened, 本局拾取 with an axe better for Bruno and plain boots.
     f.quit()
-    f.new_run("pine_05")
+    f.new_run("pine_04")
     f.sim.tick_count = 1800
     f.sim._finish("victory", "clear")
     f.step()
@@ -139,6 +144,10 @@ func run():
     var plain := give(make("boots", 8, 0, [], {"armor": 4, "hp": 8}))
     f.receipt["finds"] = [{"uid": big, "name": "裂刃 · 战斧", "q": 2, "slot": "main", "to": "bag", "coins": 0, "key": "c137/a", "kind": "prop"},
         {"uid": plain, "name": "靴子", "q": 0, "slot": "feet", "to": "bag", "coins": 0, "key": "c137/b", "kind": "prop"}]
+    var keep: Dictionary = f._result      # the result model is built once at settlement: again with these finds
+    f._result = f._build_result()
+    for k in ["best_before", "best", "best_count"]:
+        f._result[k] = keep[k]
     tap(f.kit.chest_model(f.result_lift()).rect)
     await shot("result", "cards=%s haul=%s" % [f.kit.chest_model(f.result_lift()).cards.map(func(c): return [c.name, c.better]),
         f.result_model().haul.get("items", []).map(func(x): return [x.name, x.better])])
