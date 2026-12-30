@@ -721,14 +721,21 @@ func _loot_extras(list: Array):
     if not bool(s.get("props_on")):
         return
     for p in s.props:
-        if on_view(p.p):
+        if _loot_seen(p.p):
             list.append([p.p.y, "lprop", p])
     for sh in s.shrines:
-        if on_view(sh.p):
+        if _loot_seen(sh.p):
             list.append([sh.p.y, "shrine", sh])
     for g in s.ground:
-        if on_view(g.p):
+        if _loot_seen(g.p):
             list.append([g.p.y + 1.0, "drop", g])
+
+# On screen and not under fog never explored (as on_view, without counting it as an enemy drawn).
+func _loot_seen(p: Vector2) -> bool:
+    var q := scr(p) + cam.round()
+    if not (q.x > -80 and q.x < 800 and q.y > 120 and q.y < 1400):
+        return false
+    return not (flow.fog_on() and not flow.run_fog().explored(p))
 
 # A soft glow ellipse round c (screen), rings fading out.
 func _glow(c: Vector2, rx: float, ry: float, col: Color, a: float):

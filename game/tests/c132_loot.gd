@@ -20,7 +20,9 @@ extends SceneTree
 #     coins and the receipt says how many and for how much; a run booked twice gives nothing twice;
 #   - the same run seed gives the same drops;
 #   - a real 0.6.0 save (tests/fixtures/c122_profile_060.sav) opens without a notice, a run with a
-#     haul is booked on it, and after a restart the items are in its bag and the rest is as it was.
+#     haul is booked on it, and after a restart the items are in its bag and the rest is as it was;
+#   - the game's view (scenes/battle.tscn) draws the props, a drop, a shrine and its boon chip (clear of
+#     the boss bar, gone under the result) and the result's 本局拾取.
 #   godot --headless --path game --script res://tests/c132_loot.gd
 const DungeonSim = preload("res://src/battle/dungeon_sim.gd")
 const DungeonGen = preload("res://src/battle/dungeon_gen.gd")
@@ -55,8 +57,55 @@ func _initialize():
     test_sweep_and_seed()
     test_settle()
     test_save_060()
+    test_view.call_deferred()
+
+func finish():
     print("C132_LOOT failures=", failures)
     quit(1 if failures else 0)
+
+# ---- the game's view draws it all ----
+
+func test_view():
+    var v = load("res://scenes/battle.tscn").instantiate()
+    v.manual = true
+    v.save_dir = ""
+    v.settings_path = ROOT.path_join("view_settings.cfg")
+    v.home_at_start = false
+    root.add_child(v)
+    await process_frame
+    var f = v.flow
+    f.next_seed = 2
+    f.new_run("pine_01")
+    var s = f.sim
+    v.tick(1.0 / 60.0)
+    var lv = s.props.filter(func(x): return x.kind == "leaves")[0]
+    put(s, lv.p + Vector2(60, 0))
+    quiet(s, lv.p)
+    s.ground.append({"kind": "gear", "item": items(1, 2)[0], "id": 970, "p": lv.p + Vector2(0, 160), "from": lv.p, "ready": 1 << 30, "prop": lv.id})
+    for i in range(30):
+        v.tick(1.0 / 60.0)
+    v.queue_redraw()
+    await process_frame
+    check(v.lprops_drawn > 0 and v.drops_drawn > 0, "the view draws props (%d) and a drop on the ground (%d)" % [v.lprops_drawn, v.drops_drawn])
+    var sh = s.shrines[0]
+    put(s, sh.p)
+    for i in range(30):
+        v.tick(1.0 / 60.0)
+    v.queue_redraw()
+    await process_frame
+    check(v.shrines_drawn > 0 and v.boons_drawn == 1, "the shrine is drawn and its boon chip is on the HUD (%d, %d)" % [v.shrines_drawn, v.boons_drawn])
+    var bm: Array = f.hud().boons
+    check(bm.size() == 1 and str(bm[0].text).contains(str(bm[0].name)) and int(bm[0].left_s) <= 30, "the chip names the boon and its seconds (%s)" % [bm[0].text if not bm.is_empty() else ""])
+    check(bm.is_empty() or not Rect2(bm[0].rect).intersects(BattleFlow.rect(f.ui.layout.boss_bar).grow(12)), "the chip stays clear of the boss bar")
+    f.quit()
+    for i in range(10):
+        v.tick(1.0 / 60.0)
+    v.queue_redraw()
+    await process_frame
+    check(f.overlay == "result" and v.haul_drawn and not f.result_model().haul.is_empty(), "the result draws 本局拾取")
+    check(f.hud().boons.is_empty(), "no boon chip over the result")
+    DirAccess.remove_absolute(v.settings_path)
+    finish()
 
 func sim(stage: String, seed := 1, opts := {}, content := {}):
     var o := {"dungeon_seed": seed, "team": Play.stage_team(stage, data), "heroes": HeroPath.stage_heroes(stage, data), "seed": seed}
