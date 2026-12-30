@@ -1139,11 +1139,15 @@ class Validation(unittest.TestCase):
         self.assertTrue(all(within(r,K['panel']) for r in [K['worn'],K['close']]+K['cells']))
         for box,taps in ((L['kit_confirm']['box'],[L['kit_confirm']['no'],L['kit_confirm']['yes']]),
                          (L['kit_filter_box'],L['kit_filter_cells']),
-                         (L['kit_quick']['panel'],L['kit_quick']['rows']+[L['kit_quick']['no'],L['kit_quick']['yes']])):
+                         (L['kit_quick']['panel'],L['kit_quick']['rows']+[L['kit_quick']['keep'],L['kit_quick']['no'],L['kit_quick']['yes']])):
             targets('gear popup',taps)
             self.assertTrue(inside(box) and all(within(r,box) for r in taps),'popup targets inside their box')
         self.assertEqual(len(L['kit_filter_cells']),1+len(gc['slots']),'全部 and the eight slots')
         self.assertEqual(len(L['kit_quick']['rows']),len(gc['bag']['quick_sell']))
+        # KES-C-139: the 已锁定 line between 保留更好的 and the buttons.
+        Q=L['kit_quick']
+        self.assertTrue(Q['keep'][1]+Q['keep'][3]<Q['locked_y']-16 and Q['locked_y']+16<Q['no'][1] and t['kit_keep_better'].count('%d')==1)
+        self.assertTrue(t['haul_auto_sold'].count('%d')==2 and t['haul_both_sold'].count('%d')==3)
         # 概率: one row per published quality (top 96, 66 apart, 56 high), 关闭 under the last one (review V-334).
         ob,oc=L['kit_odds_box'],L['kit_odds_close']
         nrows=sum(1 for x in gc['market']['odds'] if x>0)
@@ -1207,7 +1211,9 @@ class Validation(unittest.TestCase):
         pn=L['settings_panel']
         self.assertTrue(pn[1]>=0 and pn[1]+pn[3]<=1280 and pn[0]>=0 and pn[0]+pn[2]<=720)
         # KES-C-120: a music and a sound volume row (-, the bar, +) under the sound switch.
-        self.assertEqual(set(L['settings_buttons']),{'control','lift','sfx','music_down','music_up','sfx_down','sfx_up','fx','huddle','dev','back'})
+        # KES-C-139: 结算时自动卖 (auto_sell) under the 集合 side.
+        self.assertEqual(set(L['settings_buttons']),{'control','lift','sfx','music_down','music_up','sfx_down','sfx_up','fx','huddle','auto_sell','dev','back'})
+        self.assertTrue(t['auto_sell'].count('%s')==1 and all(t['auto_sell_'+m['id']] for m in gc['bag']['auto_sell']['modes']))
         self.assertEqual(set(L['settings_volume']),{'music','sfx'})
         for k,bar in L['settings_volume'].items():
             dn,up=L['settings_buttons'][k+'_down'],L['settings_buttons'][k+'_up']
@@ -1529,6 +1535,15 @@ class Validation(unittest.TestCase):
         self.assertTrue(isclose(p,0.03) and abs(p/(1-(1-p)**C['replay']['pity'])-0.043)<0.0006,'boss replay yellow+ with the pity ~4.3%')
         # Sections 9 and 10: bag, market prices.
         self.assertEqual((g['bag']['size'],g['bag']['stash'],g['bag']['quick_sell'],g['bag']['quick_default']),(40,10,[0,1,2],[0,1]))
+        # KES-C-139 (plan F-A): 保留更好的 ticked by default; 结算时自动卖 关 / 白装 / 白蓝装, default off, white and blue only.
+        A=g['bag']['auto_sell']
+        self.assertIs(g['bag']['keep_better'],True)
+        self.assertEqual([(m['id'],m['q']) for m in A['modes']],[('off',[]),('white',[0]),('white_blue',[0,1])])
+        self.assertEqual(A['default'],'off')
+        ids=[m['id'] for m in A['modes']]
+        self.assertTrue(len(set(ids))==len(ids) and A['default'] in ids)
+        for m in A['modes']:
+            self.assertTrue(all(q in (0,1) for q in m['q']),'auto sell only white and blue: %s'%m)
         M=g['market']
         self.assertEqual((M['stage'],M['shelf'],M['base'],M['per_level'],M['round'],M['sell_div'],M['refresh_base'],M['refresh_per_level'],M['odds']),
             ('pine_02',6,100,40,5,5,10,2,[0,0.72,0.24,0.025,0.015]))

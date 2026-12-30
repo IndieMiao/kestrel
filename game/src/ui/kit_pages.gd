@@ -58,6 +58,7 @@ var hint := ""                 # why the tapped grey affix does nothing for the 
 var bag_filter := ""           # 背包 部位 filter ("" all)
 var bag_sort := "q"            # "q" quality first, "level" level first, "better" (KES-C-137) the most better first
 var quick: Array = []          # 一键卖出 qualities ticked
+var keep_better := true        # KES-C-139 一键卖出 保留更好的 (ticked on every open, gear.json bag.keep_better)
 var mtab := "gamble"           # 市场: gamble or sell
 var msel: Array = []           # 市场 卖出: the uids ticked
 var buy_i := -1                # the shelf item the buy confirm asks about
@@ -174,7 +175,7 @@ func stat_dec(stat: String) -> int:
 
 # The owned heroes (any of them may wear gear), in the class table's order.
 func score_heroes() -> Array:
-    return f.data.get("classes", {}).get("heroes", {}).keys().filter(func(h): return Heroes.owned(f.profile, str(h))).map(func(h): return str(h))
+    return GearScore.owned(f.profile, f.data)
 
 # The team's owned heroes (上阵), battle order.
 func team_ids() -> Array:
@@ -797,7 +798,7 @@ func confirm_model() -> Dictionary:
             var it := item(uid)
             out.merge({"title": t("kit_ask_sell_one") % str(it.get("name", "")), "line": t("kit_ask_gain") % Gear.sell_price(f.data, it), "yes": t("kit_sell")}, true)
         "quick_yellow":
-            var l := Gear.quick_list(f.profile, quick, f.data)
+            var l := quick_now()
             out.merge({"title": t("kit_ask_yellow") % count_q(l, Gear.YELLOW), "line": t("kit_ask_gain") % price_of(l), "yes": t("kit_sell")}, true)
         "sell_yellow":
             out.merge({"title": t("kit_ask_yellow") % count_q(msel, Gear.YELLOW), "line": t("kit_ask_gain") % price_of(msel), "yes": t("kit_sell")}, true)
@@ -895,6 +896,7 @@ func press_bag(p: Vector2) -> String:
             set_notice(t("kit_err_nothing"), false)
             return "rejected"
         quick = default_quick()
+        keep_better = bool(gcfg().get("bag", {}).get("keep_better", true))
         pop = "quick"
         return "quick"
     for c in bag_model().cells:
@@ -919,23 +921,43 @@ func take_stash() -> String:
     set_notice(t("kit_ok_take_stash") % moved, true)
     return "take"
 
-# 一键卖出 rows: [{q, name, n, coins, on, rect}] for the qualities it may sell, the locked count, the total.
+# KES-C-139 保留更好的: the loose items better for an owned hero (the 更好 board), kept out of 一键卖出 while ticked.
+func better_uids() -> Array:
+    var bd := board()
+    return bd.keys().filter(func(u): return not better_for(str(u)).is_empty()).map(func(u): return str(u))
+
+func quick_keep() -> Array:
+    return better_uids() if keep_better else []
+
+# What 卖出 sells now: the ticked qualities, less the better ones while 保留更好的 is ticked.
+func quick_now() -> Array:
+    return Gear.quick_list(f.profile, quick, f.data, quick_keep())
+
+# 一键卖出 rows: [{q, name, n, coins, on, rect}] for the qualities it may sell (what each would sell, the
+# better ones left out while 保留更好的 is ticked), the 保留更好的 row (KES-C-139: {on, n (the better ones of
+# the ticked qualities it keeps), text, rect}), the locked count, the total.
 func quick_model() -> Dictionary:
     var P: Dictionary = L("kit_quick")
     var rows: Array = []
     var allowed: Array = gcfg().get("bag", {}).get("quick_sell", [0, 1, 2])
+    var keep := quick_keep()
     for i in range(allowed.size()):
         var q := int(allowed[i])
-        var l := Gear.quick_list(f.profile, [q], f.data)
+        var l := Gear.quick_list(f.profile, [q], f.data, keep)
         rows.append({"q": q, "name": Gear.quality_name(f.data, q), "n": l.size(), "coins": price_of(l), "on": quick.has(q), "rect": R(P.rows[i]),
             "count": t("kit_count") % l.size()})
     var locked := 0
     for u in Gear.g(f.profile).get("bag", []) + Gear.g(f.profile).get("stash", []):
         if bool(item(str(u)).get("lock", false)):
             locked += 1
-    var picked := Gear.quick_list(f.profile, quick, f.data)
-    return {"rows": rows, "locked": locked, "locked_line": t("kit_locked_n") % locked, "n": picked.size(), "coins": price_of(picked),
-        "panel": R(P.panel), "no": R(P.no), "yes": R(P.yes), "sell_text": t("kit_sell_n") % picked.size(), "title": t("kit_quick")}
+    var picked := Gear.quick_list(f.profile, quick, f.data, keep)
+    var kept: int = Gear.quick_list(f.profile, quick, f.data).size() - Gear.quick_list(f.profile, quick, f.data, better_uids()).size()
+    var out := {"rows": rows, "locked": locked, "locked_line": t("kit_locked_n") % locked, "n": picked.size(), "coins": price_of(picked),
+        "panel": R(P.panel), "no": R(P.no), "yes": R(P.yes), "sell_text": t("kit_sell_n") % picked.size(), "title": t("kit_quick"),
+        "locked_y": float(P.get("locked_y", P.panel[1] + 412))}
+    if P.has("keep"):
+        out["keep"] = {"on": keep_better, "n": kept, "text": t("kit_keep_better") % kept, "rect": R(P.keep)}
+    return out
 
 func _press_quick(p: Vector2) -> String:
     var m := quick_model()
@@ -946,10 +968,13 @@ func _press_quick(p: Vector2) -> String:
             else:
                 quick.append(int(r.q))
             return "tick"
+    if m.has("keep") and m.keep.rect.has_point(p):
+        keep_better = not keep_better
+        return "keep"
     if m.yes.has_point(p):
         if int(m.n) == 0:
             return "off"
-        if count_q(Gear.quick_list(f.profile, quick, f.data), Gear.YELLOW) > 0:
+        if count_q(quick_now(), Gear.YELLOW) > 0:
             pop = "quick_yellow"
             return "ask"
         return quick_sell_now()
@@ -959,7 +984,7 @@ func _press_quick(p: Vector2) -> String:
     return "blocked"
 
 func quick_sell_now() -> String:
-    var r := Gear.quick_sell(f.profile, f.new_id("req"), quick, f.data)
+    var r := Gear.quick_sell(f.profile, f.new_id("req"), quick, f.data, quick_keep())
     var res := apply_op(r, t("kit_ok_sell") % [r.get("receipt", {}).get("items", []).size(), int(r.get("receipt", {}).get("coins", 0))])
     close()
     return "quick_sell" if res == "ok" else res

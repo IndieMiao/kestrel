@@ -422,6 +422,8 @@ func test_bag():
     check(tap(f, L(f, "kit_stash_take")) == "rejected" and f.grow_notice == "背包已满", "收进背包 with a full bag says so")
     # 一键卖出: 白 and 蓝 by default, the locked one kept.
     check(tap(f, L(f, "kit_quick_btn")) == "quick" and f.kit.quick == [0, 1], "一键卖出 (白 蓝 ticked)")
+    # KES-C-139: 保留更好的 is ticked on open; untick it for the old rule (c139_full_bag.gd tests keeping).
+    check(f.kit.quick_model().keep.on and tap(f, f.rect(f.ui.layout.kit_quick.keep)) == "keep" and not f.kit.quick_model().keep.on, "保留更好的 off")
     var qm: Dictionary = f.kit.quick_model()
     var whites: Array = (Gear.g(f.profile).bag + Gear.g(f.profile).stash).filter(func(u): return int(Gear.item(f.profile, u).q) <= 1 and u != locked)
     var worth := 0
@@ -444,6 +446,8 @@ func test_bag():
     tap(f, f.rect(f.ui.layout.kit_quick.rows[0]))      # 白 off
     tap(f, f.rect(f.ui.layout.kit_quick.rows[1]))      # 蓝 off
     tap(f, f.rect(f.ui.layout.kit_quick.rows[2]))      # 黄 on
+    check(f.kit.keep_better, "保留更好的 ticked again on every open")
+    tap(f, f.rect(f.ui.layout.kit_quick.keep))         # KES-C-139: 保留更好的 off (the old rule)
     check(f.kit.quick == [2], "ticks: 黄 only: %s" % [f.kit.quick])
     var yel: int = f.kit.quick_model().n
     check(tap(f, f.rect(f.ui.layout.kit_quick.yes)) == "ask" and f.kit.pop == "quick_yellow" and f.kit.confirm_model().title == "卖出 %d 件黄装？" % yel, "黄 asks again")

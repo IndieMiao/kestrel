@@ -514,6 +514,52 @@ static func give(n: Dictionary, it: Dictionary, data: Dictionary, sell_full := t
     return {"uid": uid, "to": to, "coins": coins, "name": str(x.name), "q": int(x.q), "level": int(x.level),
         "slot": str(x.slot), "type": str(x.type)}
 
+# ---- KES-C-139 结算时自动卖 (design KES-C-134 v2 section 4, plan F-A) ----
+
+# The modes of 结算时自动卖 in the order 设置 cycles them (gear.json bag.auto_sell): [{id, q}].
+static func auto_sell_modes(data: Dictionary) -> Array:
+    return cfg(data).get("bag", {}).get("auto_sell", {}).get("modes", [])
+
+static func auto_sell_default(data: Dictionary) -> String:
+    return str(cfg(data).get("bag", {}).get("auto_sell", {}).get("default", "off"))
+
+static func auto_sell_ids(data: Dictionary) -> Array:
+    return auto_sell_modes(data).map(func(m): return str(m.get("id", "")))
+
+# The qualities mode sells (white and blue only, whatever the table says); [] for off or a mode not in the table.
+static func auto_sell_q(data: Dictionary, mode: String) -> Array:
+    for m in auto_sell_modes(data):
+        if str(m.get("id", "")) == mode:
+            return m.get("q", []).map(func(q): return int(q)).filter(func(q): return q <= BLUE)
+    return []
+
+# Sells, in n in place, this settlement's new items (receipts: give() receipts of the chest and the
+# finds) of qualities that are still in the bag or stash, unless their uid is in keep (better for a
+# hero) or locked: each gone from the kit, its price into the wallet, its receipt turned into a sold
+# one ({to "sold", coins, auto true}) like a white or blue over a full stash. The items the bag held
+# before the run are never in receipts, so never sold. Returns the coins.
+static func auto_sell(n: Dictionary, receipts: Array, qualities: Array, keep: Array, data: Dictionary) -> int:
+    var qs: Array = qualities.map(func(q): return int(q)).filter(func(q): return q <= BLUE)
+    var total := 0
+    if qs.is_empty():
+        return 0
+    for r in receipts:
+        var u := str(r.get("uid", ""))
+        if not str(r.get("to", "")) in ["bag", "stash"] or keep.has(u) or not _loose(n, u):
+            continue
+        var it := item(n, u)
+        if it.is_empty() or not qs.has(int(it.q)) or bool(it.get("lock", false)):
+            continue
+        var coins := sell_price(data, it)
+        _take_out(n, u)
+        n.kit.items.erase(u)
+        n.wallet.coins = int(n.wallet.coins) + coins
+        r["to"] = "sold"
+        r["coins"] = coins
+        r["auto"] = true
+        total += coins
+    return total
+
 static func _take_out(n: Dictionary, uid: String):
     n.kit.bag.erase(uid)
     n.kit.stash.erase(uid)
@@ -688,22 +734,23 @@ static func sell(b: Dictionary, req: String, uids: Array, data: Dictionary) -> D
     return _done(n, {"req": req, "op": "sell", "coins": coins, "items": uids.map(func(u): return str(u))})
 
 # The bag and stash items 一键卖出 would sell for qualities (only those in bag.quick_sell: white,
-# blue, yellow; green and orange never), locked ones left out.
-static func quick_list(b: Dictionary, qualities: Array, data: Dictionary) -> Array:
+# blue, yellow; green and orange never), locked ones left out, and (KES-C-139 保留更好的) the uids in
+# keep left out (the caller works out which are better for a hero: GearScore.better_any).
+static func quick_list(b: Dictionary, qualities: Array, data: Dictionary, keep: Array = []) -> Array:
     var allowed: Array = cfg(data).get("bag", {}).get("quick_sell", [WHITE, BLUE, YELLOW]).map(func(q): return int(q))
     var qs: Array = qualities.filter(func(q): return allowed.has(int(q))).map(func(q): return int(q))
     var out: Array = []
     for u in g(b).get("bag", []) + g(b).get("stash", []):
         var it := item(b, str(u))
-        if not it.is_empty() and qs.has(int(it.q)) and not bool(it.get("lock", false)):
+        if not it.is_empty() and qs.has(int(it.q)) and not bool(it.get("lock", false)) and not keep.has(str(u)):
             out.append(str(u))
     return out
 
-static func quick_sell(b: Dictionary, req: String, qualities: Array, data: Dictionary) -> Dictionary:
+static func quick_sell(b: Dictionary, req: String, qualities: Array, data: Dictionary, keep: Array = []) -> Dictionary:
     var r := _replay(b, req)
     if not r.is_empty():
         return r
-    var list := quick_list(b, qualities, data)
+    var list := quick_list(b, qualities, data, keep)
     if list.is_empty():
         return _reject(b, "nothing")
     var res := sell(b, req, list, data)
