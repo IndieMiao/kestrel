@@ -228,13 +228,14 @@ static func _summon(s, m: Dictionary):
             at = DungeonGen.resolve(s.map, at, float(s.ai.mob_radius))
         var x: Dictionary = s._make_enemy(str(sm.unit), at, -1)
         x.summoned_by = m.id
+        x.summoned = true       # the summons' common mark (KES-C-129: no hero XP for summons)
         if has(m, "guardian"):
             x.guard_by = m.id
         x.merge({"ai": "chase", "home": at, "pack": int(m.pack), "seen_hp": x.hp, "stroll": null, "rest": 0}, true)
         s.alerts += 1
         s.pending.append({"enemy": x, "activate_tick": now + warn})
         s.emit("spawn_warn", {"target": x.id, "unit": x.unit, "pos": at, "radius": float(sm.ring) * 0.5, "end_tick": now + warn, "summon": true})
-        s.emit("spawn", {"target": x.id, "unit": x.unit, "wave": -1, "pos": at, "summoned_by": m.id})
+        s.emit("spawn", {"target": x.id, "unit": x.unit, "wave": -1, "pos": at, "summoned": true, "summoned_by": m.id})
         _count(s, "summon", "hits")      # summon: "hits" counts the goblins that climbed out
 
 # Each tick after the enemies moved: the fire trails (laid while chasing, burning heroes in them

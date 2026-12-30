@@ -304,7 +304,7 @@ func summon():
     m.elite.next_summon = s.tick_count
     Elites.think(s, m, h)
     var mine := s.pending.filter(func(p): return int(p.enemy.get("summoned_by", -1)) == m.id)
-    check(mine.size() == 2 and mine.all(func(p): return p.enemy.unit == "goblin" and p.enemy.ai == "chase"), "summon: two goblins climb out")
+    check(mine.size() == 2 and mine.all(func(p): return p.enemy.unit == "goblin" and p.enemy.ai == "chase" and bool(p.enemy.get("summoned", false))), "summon: two goblins climb out, marked summoned")
     check(s.warnings().filter(func(w): return w.shape == "spawn").size() == 2, "summon: a spawn warning first")
     check(int(m.elite.next_summon) == s.tick_count + 600, "summon: the next 10 s later")
     m.elite.next_summon = s.tick_count
