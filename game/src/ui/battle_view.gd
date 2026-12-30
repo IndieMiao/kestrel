@@ -2090,6 +2090,7 @@ func _layer_hud():
         draw_rect(Rect2(xr.position, Vector2(xr.size.x * clampf(float(h.xp) / maxf(1, h.xp_need), 0, 1), xr.size.y)), ui_color("bar", "xp"))
         dstr(Vector2(24, xr.end.y + 1), flow.text("level") % h.level, HORIZONTAL_ALIGNMENT_LEFT, 70, 18, Color("9fe8ff"))
     _boss_bar()
+    _hero_toasts(h.get("hero_toasts", []))
     for i in range(h.avatars.size()):
         _hero_chip(hero_chip_rect(i), h.avatars[i])
     _boss_banner()
@@ -2290,6 +2291,18 @@ func _phase_color(i: int) -> Color:
 func _phase_name(i: int) -> String:
     var names: Array = flow.ui.boss.phase_names
     return str(names[clampi(i, 0, names.size() - 1)])
+
+# KES-C-129: a hero's level from kills, one line each under the top band (ui.json hero_toast),
+# fading in and out; the battle does not stop for it.
+func _hero_toasts(list: Array):
+    var base: Rect2 = BattleFlow.rect(flow.ui.layout.hero_toast)
+    for i in range(list.size()):
+        var t: Dictionary = list[i]
+        var a := clampf(minf(float(t.age) * 8.0, (1.0 - float(t.age)) * 4.0), 0.0, 1.0)
+        var r := Rect2(base.position + Vector2(0, i * (base.size.y + 6) - 10.0 * float(t.age)), base.size)
+        draw_rect(r, Color(C_INK, 0.72 * a))
+        draw_rect(Rect2(r.position, Vector2(6, r.size.y)), Color(C_STAR, a))
+        center_label(r, str(t.text), 26, Color(C_STAR.lightened(0.4), a))
 
 # KES-C-31: a wide band across the field for banner_sec after a phase change, and
 # "首领倒下" through the death show.

@@ -5,6 +5,9 @@ extends SceneTree
 # with its level and an evolved form at the top, and different builds finish the same
 # stage with clearly different times and HP left.
 # Prints C32_EFFECT lines (one per upgrade) and C32_BUILD lines (STATUS.md comparison).
+# KES-C-129: the game's 1-1 is a main-line dungeon, where the cards are off (upgrades.json
+# main_line false); the panel, flow and view checks here turn main_line on (cards_on()), which is
+# the switch bringing them back.
 #   godot --headless --path game --script res://tests/c32_upgrades.gd
 const BattleSim = preload("res://src/battle/battle_sim.gd")
 const BattleFlow = preload("res://src/ui/battle_flow.gd")
@@ -24,6 +27,13 @@ func check(ok: bool, what: String):
     if not ok:
         failures += 1
         printerr("FAIL ", what)
+
+# KES-C-129: the content with the cards on the main line too.
+func cards_on() -> Dictionary:
+    var c := Content.load_all().duplicate()
+    c.upgrades = c.upgrades.duplicate()
+    c.upgrades.main_line = true
+    return c
 
 func _initialize():
     run.call_deferred()
@@ -385,7 +395,7 @@ func test_freeze():
 # ---- flow and view ----
 
 func test_flow_panel():
-    var f = BattleFlow.new()
+    var f = BattleFlow.new(cards_on())
     f.press(Vector2(360, 900), 1)
     var n := 0
     while f.overlay != "levelup" and n < MAX_TICKS:
@@ -418,6 +428,8 @@ func test_view():
     view.settings_path = "user://c32_settings.cfg"
     root.add_child(view)
     var f = view.flow
+    f.data = cards_on()      # KES-C-129: the switch on, then a new 1-1 run
+    f.new_run("pine_01")
     var n := 0
     while f.overlay != "levelup" and n < MAX_TICKS:
         Finger.active(f.sim)
