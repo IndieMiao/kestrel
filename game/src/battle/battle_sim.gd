@@ -113,6 +113,9 @@ extends "res://src/battle/squad_sim.gd"
 # kills give run XP, every level-up pauses the battle with three upgrades to pick from
 # (levelup_pending(), pick()); the milestone wave choice is gone there. options.upgrades
 # false turns them off (mechanics tests that pin the KES-C-30 field numbers).
+# KES-C-129: the chapter's dungeon stages (main_line()) have them only with upgrades.json
+# main_line true (off by default; the cards, their code and data stay). There the kills give the
+# fielded heroes their own XP instead (src/battle/hero_xp.gd, "hero_level" events, no pause).
 #
 # KES-C-97 skill and buff system (src/battle/combat.gd; data/abilities.json, buffs.json,
 # combat.json): every enemy attack is a row of the skill table. A unit lists its warned skills
@@ -151,6 +154,7 @@ const Upgrades = preload("res://src/battle/upgrades.gd")
 const HeroSkills = preload("res://src/battle/hero_skills.gd")    # KES-C-101
 const Heroes = preload("res://src/meta/heroes.gd")
 const MobKits = preload("res://src/battle/mob_kits.gd")   # KES-C-131 shaman, bomber, spider, skeleton
+const HeroXp = preload("res://src/battle/hero_xp.gd")     # KES-C-129
 
 var data: Dictionary = {}
 var bcfg: Dictionary = {}
@@ -221,6 +225,7 @@ var basic_on := false        # KES-C-90 enemy normal attacks in this battle
 var basic_rules := {}        # ... battle.json field_rules.basic
 var bolts: Array = []        # ... magic bolts in flight: {attack_id, basic, mob, hero, from, start_tick, end_tick, damage}
 var up := {}                 # KES-C-32 run upgrades state (Upgrades.reset)
+var hx := {}                 # KES-C-129 hero XP from kills (HeroXp.reset)
 var huddle_cfg := {}         # KES-C-103 battle.json huddle (empty or on false: no 集合)
 var huddle_state := ""       # "" | "gather" | "hold"
 var huddle_start := -1       # tick of the last press
@@ -298,7 +303,7 @@ func lineup_ids() -> Array:
 func reset():
     _abs = {}
     var up_on: bool = not bcfg.is_empty() and stage.has("field") and bool(opts.get("upgrades", true)) \
-        and data.has("upgrades")
+        and data.has("upgrades") and (not main_line() or bool(data.upgrades.get("main_line", true)))
     if _cfg_base.is_empty():
         _cfg_base = cfg
     # Upgrades change the circle radius and speeds of this battle only: work on a copy.
@@ -390,6 +395,16 @@ func reset():
     _next_root = 0
     _huddle_reset()
     Upgrades.reset(self, up_on)
+    HeroXp.reset(self)
+
+# KES-C-129: a stage of the main line (the chapter's dungeons, DungeonSim); the 0.5.0 field and
+# the timed waves are not.
+func main_line() -> bool:
+    return false
+
+# KES-C-129: the enemies a run kills to clear the stage (hero XP from kills is earned in step).
+func kill_total() -> int:
+    return int(goal_cfg.get("kills", 1))
 
 # KES-C-101: max HP of each of the heroes ids at its level, stars and tree (grow.heroes {id:
 # Heroes.loadout_of}; a hero missing there is a new one at grow.level and grow.stars[id]) with
@@ -1601,6 +1616,7 @@ func _boss_resolve(m: Dictionary):
             for k in range(int(sk.summon.get("count", 1))):
                 var c := _clamp_edge(part.center)
                 var x := _make_enemy(str(sk.summon.unit), c, -1)
+                x["summoned"] = true        # KES-C-129: no hero XP for it
                 mobs.append(x)
                 emit("spawn", {"target": x.id, "unit": x.unit, "wave": -1, "pos": x.p, "summoned": true})
     _cover_crumble(tell)
@@ -2076,6 +2092,7 @@ func _cleanup():
         _grant("kill:%d" % m.id, pay("kill", "kill_gold"))
         emit("kill", {"target": m.id, "unit": m.unit, "wave": m.wave})
         Upgrades.on_kill(self, m)
+        HeroXp.on_kill(self, m)
         mobs.remove_at(i)
         for h in heroes:
             if h.target == m.id:
@@ -2195,7 +2212,9 @@ func _finish(result: String, reason: String):
         _grant("end", int(data.progression.defeat_gold))
     # KES-C-101: XP each fielded hero earns (before the catch-up the profile adds): the stage's
     # first clear XP on its first victory, a share on replays, a share of the progress on a loss.
-    xp = Heroes.stage_xp(data, str(stage.id), result == "victory", bool(opts.get("first_clear", false)), progress())
+    # KES-C-129: a defeat never books less than the kills already gave (HeroXp.booked).
+    xp = HeroXp.booked(self, Heroes.stage_xp(data, str(stage.id), result == "victory", bool(opts.get("first_clear", false)), progress()),
+        result == "victory")
     if result == "victory":
         _grant("win", pay("win", "win_gold"))
         for k in range(int(data.progression.win_random_gear)):
@@ -2247,5 +2266,6 @@ func result() -> Dictionary:
         "waves_cleared": waves.filter(func(w): return w.cleared).size(), "first_clear": first_clear_reward,
         "choice": choice, "stars": stars(), "drops": drops(), "level": int(up.get("level", 1)),
         "upgrades": up.get("stacks", {}).duplicate(), "picks": up.get("picks", []).map(func(x): return x.pick),
-        "max_hp": max_hp, "downs": downs, "kit": kit_counts.duplicate(), "heroes": heroes.map(func(h): return {"id": h.stats.id, "hp": h.hp,
+        "max_hp": max_hp, "downs": downs, "kit": kit_counts.duplicate(), "kill_xp": int(hx.get("got", 0)), "hero_ups": hx.get("ups", []).duplicate(true),
+        "heroes": heroes.map(func(h): return {"id": h.stats.id, "hp": h.hp,
             "max_hp": h.max_hp, "downs": h.downs, "revives": h.revives, "casts": int(h.casts)})}

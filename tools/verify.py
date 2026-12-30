@@ -1263,6 +1263,10 @@ class Validation(unittest.TestCase):
         self.assertEqual(sum(need(L) for L in range(1,30)),22040)
         self.assertEqual(hl['first'],{'pine_01':80,'pine_02':120,'pine_03':220,'pine_04':200,'pine_05':320})
         self.assertEqual(set(hl['first']),{x['id'] for x in b['stages']})
+        # KES-C-129 (KES-C-119 plan A, A1): on the main line the kills give kill_share of a win's stage XP
+        # on the way (0 off, at most all of it); the settlement's total stays the stage XP above.
+        self.assertTrue(isinstance(hl['kill_share'],(int,float)) and 0<=hl['kill_share']<=1,hl.get('kill_share'))
+        self.assertEqual(hl['kill_share'],0.6)
         lv,xp=1,0
         for st in ('pine_01','pine_02','pine_03','pine_04','pine_05'):
             xp+=hl['first'][st]
@@ -1750,6 +1754,9 @@ class Validation(unittest.TestCase):
         u=read('upgrades'); b=read('battle'); ui=read('ui'); L=ui['layout']
         ups=u['upgrades']; maxl=u['max_level']
         self.assertGreaterEqual(len(ups),20,'about 20 upgrades')
+        # KES-C-129: off on the main line (the chapter's dungeon stages) by the data switch; the cards stay.
+        self.assertIs(u['main_line'],False)
+        self.assertTrue(all(isinstance(x.get('dungeon'),dict) for x in b['stages']),'main line = the chapter stages with a dungeon block')
         self.assertGreaterEqual(maxl,3,'at least two stacks before the evolved form')
         ids=[x['id'] for x in ups]
         self.assertEqual(len(ids),len(set(ids)))

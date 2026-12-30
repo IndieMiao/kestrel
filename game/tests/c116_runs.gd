@@ -7,6 +7,8 @@ extends SceneTree
 # stages have more enemies on their maps; a boss stage's won runs all saw the arena moves. Prints
 # C116_RUN / C116_ROW lines for docs/plans/C-116.md. SEEDS=a,b,c (environment) runs other seeds
 # (the report's ten: SEEDS=1,2,3,4,5,6,7,8,9,10).
+# KES-C-129: the main line without the 三选一; 1-2 is checked with the cards on until A5 retunes it
+# (tests/lib/c116_rows.gd A5_RETUNE, docs/plans/C-129.md).
 #   godot --headless --path game --script res://tests/c116_runs.gd
 const Content = preload("res://src/battle/battle_content.gd")
 const Unlocks = preload("res://src/meta/unlocks.gd")
