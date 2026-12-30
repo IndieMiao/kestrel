@@ -175,7 +175,8 @@ static func affix_range(data: Dictionary, id: String, level: int, hands: int) ->
     return r
 
 # One item. spec: level, q, and optionally slot (a set piece or legend then fits that slot when
-# one does), lean, set, legend. classes: the team's classes for the lean roll.
+# one does), lean, set, legend, prefer (KES-C-141: the stage's preferred legends, stage_legends).
+# classes: the team's classes for the lean roll.
 static func roll_item(rng: RandomNumberGenerator, data: Dictionary, spec: Dictionary, classes: Array = []) -> Dictionary:
     var c := cfg(data)
     var level := maxi(1, int(spec.get("level", 1)))
@@ -222,10 +223,22 @@ static func roll_item(rng: RandomNumberGenerator, data: Dictionary, spec: Dictio
         if ids.is_empty():
             q = YELLOW
         else:
-            var lid2: String = ids[rng.randi_range(0, ids.size() - 1)]
+            var pref: Array = spec.get("prefer", [])
+            var lid2: String
+            if pref.is_empty():
+                lid2 = ids[rng.randi_range(0, ids.size() - 1)]
+            else:
+                # KES-C-141 每关偏好掉落: the stage's legends weigh legend_prefer (x3), the rest 1; which
+                # orange it is, never whether it is one.
+                var pw := float(c.get("legend_prefer", 1.0))
+                lid2 = str(_weighted(rng, ids.map(func(x): return [x, pw if pref.has(x) else 1.0])))
             var lg: Dictionary = c.legends[lid2]
             t = str(lg.type)
             lean = str(lg.get("lean", ""))
+            if lean == "":
+                # KES-C-141: a legend for anyone (寻宝者之戒, 神龛行者) takes a lean like an ordinary piece of
+                # its slot, so its random affixes suit the team.
+                lean = str(spec.get("lean", "")) if str(spec.get("lean", "")) != "" else roll_lean(rng, data, classes)
             name = str(lg.name)
             it["legend"] = lid2
             for f in lg.get("fixed", []):
@@ -390,6 +403,16 @@ static func find_up(rng: RandomNumberGenerator, q: int, find: float) -> int:
         return q
     return q + 1 if rng.randf() < find else q
 
+# KES-C-141: a legend or set rule key as the fielded heroes wear it (寻宝者之戒, 神龛行者 work for the whole
+# team): the first hero's params in bonuses that has it, {} when nobody does. Two heroes wearing it do
+# not add up.
+static func team_rule(bonuses: Array, key: String) -> Dictionary:
+    for b in bonuses:
+        var r = b.get("rules", {}).get(key, null)
+        if r is Dictionary and not r.is_empty():
+            return r
+    return {}
+
 # ---- profile reads ----
 
 static func g(b: Dictionary) -> Dictionary:
@@ -513,6 +536,10 @@ static func stage_cap(data: Dictionary, stage: String) -> int:
 static func is_boss_stage(data: Dictionary, stage: String) -> bool:
     return bool(stage_info(data, stage).get("boss", false))
 
+# KES-C-141 每关偏好掉落: the legends stage prefers (gear.json stages legends), [] for none. Shown nowhere.
+static func stage_legends(data: Dictionary, stage: String) -> Array:
+    return Array(stage_info(data, stage).get("legends", [])).map(func(x): return str(x))
+
 # A drop's level: the cap minus 0 / 1 / 2 (level_roll), at least 1.
 static func drop_level(rng: RandomNumberGenerator, data: Dictionary, cap: int) -> int:
     return maxi(1, cap - int(_weighted(rng, cfg(data).get("level_roll", [[0, 1.0]]))))
@@ -544,6 +571,7 @@ static func book_chest(n: Dictionary, run_id: String, stage: String, win: bool, 
     var classes := team_classes(data, ids)
     var specs: Array = []
     var kind := "normal"
+    var pref := stage_legends(data, stage)
     if is_boss_stage(data, stage) and first_win:
         kind = "boss"
         specs.append({"level": cap, "q": _pick(rng, ch.boss.floor)})
@@ -561,6 +589,7 @@ static func book_chest(n: Dictionary, run_id: String, stage: String, win: bool, 
         specs.append({"level": drop_level(rng, data, cap), "q": _pick(rng, ch.normal.odds)})
     var out: Array = []
     for sp in specs:
+        sp["prefer"] = pref
         out.append(give(n, roll_item(rng, data, sp, classes), data))
     return {"kind": kind, "items": out}
 
@@ -589,7 +618,7 @@ static func book_drops(n: Dictionary, run_id: String, stage: String, drops: Arra
             var odds := odds_up(ch.get(str(d.get("odds", "normal")), ch.normal).odds, int(d.get("up", 0)))
             var lv := drop_level(rng, data, cap)
             var q := find_up(rng, _pick(rng, odds), float(d.get("find", 0.0)))     # KES-C-138 寻宝 (the team's, at the kill)
-            it = roll_item(rng, data, {"level": lv, "q": q}, classes)
+            it = roll_item(rng, data, {"level": lv, "q": q, "prefer": stage_legends(data, stage)}, classes)
         var r := give(n, it, data)
         r["key"] = str(d.get("key", ""))
         r["kind"] = str(d.get("kind", ""))

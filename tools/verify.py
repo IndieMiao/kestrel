@@ -1475,17 +1475,42 @@ class Validation(unittest.TestCase):
         self.assertEqual([q['affixes'] for q in Q],[[[0,1.0]],[[1,0.6],[2,0.4]],[[3,0.65],[4,0.35]],[[2,1.0]],[[2,1.0]]])
         self.assertTrue(Q[4].get('upper_half'))
         self.assertEqual((len(g['rare_first']),len(g['rare_second'])),(20,20))
-        # Sections 6 and 7: two sets of four, three legends.
+        # Sections 6 and 7: two sets of four, three legends (KES-C-141: + a third set and six legends, below).
         self.assertEqual({k:[(p['name'],T[p['type']]['slot'],p['fixed']) for p in v['parts']] for k,v in g['sets'].items()},{
             'frost_rite':[('霜纹兜帽','head','spell_frost'),('霜纹披肩','shoulder','cast_speed'),('霜纹法袍','chest','res_frost'),('霜纹魔杖','main','spell_frost')],
-            'pine_watch':[('松林战盔','head','armor'),('松林胸甲','chest','hp'),('松林战靴','feet','cc_resist'),('松林圆盾','off','dmg_taken')]})
+            'pine_watch':[('松林战盔','head','armor'),('松林胸甲','chest','hp'),('松林战靴','feet','cc_resist'),('松林圆盾','off','dmg_taken')],
+            'grove_chant':[('林泉兜帽','head','spell_heal'),('林泉披肩','shoulder','mana_regen'),('林泉法袍','chest','hp'),('林泉法器','off','heal_bonus')]})
         self.assertEqual(g['sets']['frost_rite']['bonus']['2']['tags'],{'school_frost':0.15})
         self.assertEqual((g['sets']['frost_rite']['bonus']['4']['stats'],g['sets']['frost_rite']['bonus']['4']['rules']),({'chill_pct':0.15},{'frost_crit':{'add':0.15}}))
         self.assertEqual(g['sets']['pine_watch']['bonus']['2']['stats'],{'dmg_taken':-0.08})
         self.assertEqual(g['sets']['pine_watch']['bonus']['4']['rules'],{'pine_guard':{'below':0.5,'ratio':0.2,'sec':6.0,'every':20.0}})
         self.assertTrue(isclose(-0.2-g['sets']['frost_rite']['bonus']['4']['stats']['chill_pct'],-0.35),'冰冷 20% -> 35%')
         L=g['legends']
-        self.assertEqual({k:(v['name'],v['type']) for k,v in L.items()},{'ember_heart':('余烬之心','necklace'),'cliff':('断崖','hammer'),'dawn_beads':('晨祷念珠','focus')})
+        self.assertEqual({k:(v['name'],v['type']) for k,v in L.items()},{'ember_heart':('余烬之心','necklace'),'cliff':('断崖','hammer'),'dawn_beads':('晨祷念珠','focus'),
+            'rift_boots':('裂地战靴','boots'),'meteor_staff':('陨星法杖','staff'),'abyss_ring':('寒渊指环','ring'),'thorn_crown':('荆棘冠冕','hood'),
+            'seeker_ring':('寻宝者之戒','ring'),'shrine_walker':('神龛行者','amulet')})
+        # KES-C-141 (design KES-C-134 v2 section 7, L-A; values docs/plans/C-141.md): the first three legends and two sets exactly as
+        # KES-C-99 left them, then 林泉圣咏 and six legends, one rule each; every stage prefers two (x legend_prefer when it drops orange).
+        fp=lambda x:hashlib.sha256(json.dumps(x,ensure_ascii=False,sort_keys=True).encode()).hexdigest()
+        self.assertEqual(list(L)[:3],['ember_heart','cliff','dawn_beads'])
+        self.assertEqual(fp({k:L[k] for k in list(L)[:3]}),'2cce479888402afe412605899b2777b41650099b00b5b75406346cac6391e9c9','the first three legends unchanged')
+        self.assertEqual(fp({k:g['sets'][k] for k in ('frost_rite','pine_watch')}),'a658e0a669834d23a26350890d9159e6307b694ac15323db797ce6a2deec41fb','the first two sets unchanged')
+        gc=g['sets']['grove_chant']
+        self.assertEqual((gc['name'],gc['lean'],gc['bonus']['2']['stats'],gc['bonus']['4']['rules']),('林泉圣咏','spell',{'heal_bonus':0.15},{'grove':{'cap':0.15,'sec':4.0}}))
+        new={'rift_boots':('phys','hp',{'rift':{'ratio':0.5}}),'meteor_staff':('spell','spell_fire',{'meteor_ground':{'sec':3.0,'every':0.5,'ratio':0.1}}),
+             'abyss_ring':('spell','spell_frost',{'abyss':{'cut':0.5}}),'thorn_crown':('spell','spell_nature',{'thorn_crown':{'extra':1,'ratio':0.6}}),
+             'seeker_ring':('','crit',{'seeker':{'extra':0.3,'gold':0.4}}),'shrine_walker':('','hp',{'shrine_walker':{'sec_add':15.0,'heal':0.2}})}
+        self.assertEqual(list(L)[3:],list(new))
+        for k,(lean,fx,rules) in new.items():
+            v=L[k]
+            self.assertEqual((v['lean'],[f['affix'] for f in v['fixed']],v['rules']),(lean,[fx],rules),k)
+            self.assertTrue(fx in A and v['text'] and v['fixed'][0]['l1'][0]<=v['fixed'][0]['l1'][1]<=v['fixed'][0]['l10'][1],k)
+        self.assertEqual(sum(1 for v in L.values() if v['lean']=='phys'),2)   # warriors: 断崖, 裂地战靴
+        self.assertEqual(g['legend_prefer'],3.0)
+        pref={k:v['legends'] for k,v in g['stages'].items()}
+        self.assertTrue(all(len(v)==2 and set(v)<=set(L) for v in pref.values()),pref)
+        self.assertEqual(set(sum(pref.values(),[])),set(L),'every legend is preferred somewhere')
+        self.assertEqual(pref['pine_03'],['cliff','rift_boots'])
         self.assertTrue(isclose(at(T['hammer']['base']['atk'],10)*1.15,34.155) and isclose(at(T['focus']['base']['spell'],10)*1.15,9.4875),'x1.15 (34 / 10)')
         self.assertEqual(L['ember_heart']['rules'],{'ember':{'burn_add':0.2,'burn_stacks':2}})
         self.assertEqual(L['cliff']['rules'],{'cliff':{'cut':0.3,'max_hits':5,'school':'physical'}})

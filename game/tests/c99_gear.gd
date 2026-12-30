@@ -4,7 +4,8 @@ extends SceneTree
 #   - the tables: eight slots, the types and their base formula (two-handed x1.8), the 28 affixes (38 with KES-C-138's second batch)
 #     and the slots they may roll on (section 2's table), five qualities and their affix counts;
 #   - rolled items: slot, two-hand share, base value and affix ranges at the level, affix count by
-#     quality, no repeat, lean; set pieces (fixed set affix + 2) and legends (x1.15, upper half);
+#     quality, no repeat, lean; set pieces (fixed set affix + 2) and legends (x1.15, upper half; three sets and
+#     nine legends with KES-C-141's, whose own rules are tested in c141_legends.gd);
 #   - wearing: two-handed takes the off hand, an off hand puts a two-hander back, a full bag
 #     refuses, one item on one hero (taken off the other), 一键换装;
 #   - battle: stats and caps, the sets' 2 / 4 pieces on one hero, 余烬之心, 断崖, 晨祷念珠, 松林守望
@@ -338,7 +339,7 @@ func test_sets_legends_roll():
         if not ok:
             check(false, "set piece: fixed + 2 random: %s" % [it])
             break
-    check(parts.size() == 8 and parts.values().all(func(c): return c > 25), "8 set pieces, each turns up: %s" % [parts])
+    check(parts.size() == 12 and parts.values().all(func(c): return c > 15), "12 set pieces (KES-C-141's 林泉圣咏 the third set), each turns up: %s" % [parts])
     var seen := {}
     for i in range(300):
         var it := Gear.roll_item(r, data, {"level": 10, "q": Gear.ORANGE})
@@ -356,7 +357,7 @@ func test_sets_legends_roll():
         if not ok:
             check(false, "legend: x1.15 base, fixed stats, 2 upper-half affixes: %s" % [it])
             break
-    check(seen.size() == 3, "three legends: %s" % [seen.keys()])
+    check(seen.size() == 9, "nine legends (KES-C-141's six more): %s" % [seen.keys()])
     var cliff := Gear.roll_item(r, data, {"level": 10, "q": Gear.ORANGE, "legend": "cliff"})
     check(cliff.name == "断崖" and int(cfg.types[cliff.type].get("hands", 1)) == 2 and near(float(cliff.fixed[0][1]), 0.1), "断崖: two-handed hammer, 范围 +10%")
     var em := Gear.roll_item(r, data, {"level": 10, "q": Gear.ORANGE, "legend": "ember_heart"})
