@@ -28,6 +28,7 @@ extends SceneTree
 # Recorded by tools/record_tour.py (Movie Maker under xvfb-run), which passes:
 #   -- --fps 30 --commit <sha> --machine <host> --screen "<virtual screen>" --version <v> [--sound]
 const Unlocks = preload("res://src/meta/unlocks.gd")
+const Showcase = preload("res://src/meta/showcase.gd")   # KES-C-122 test seam
 const RallyInput = preload("res://src/battle/rally_input.gd")
 const ScreenPolicy = preload("res://tests/lib/screen_policy.gd")
 const StickHand = preload("res://tests/lib/stick_hand.gd")   # KES-C-64: steering is the floating stick
@@ -79,6 +80,7 @@ func check(ok: bool, what: String):
 
 func _initialize():
     Unlocks.all_open = true      # KES-C-80: every feature open, no intros (tests/c80_unlocks.gd checks the opening)
+    Showcase.off = true          # KES-C-122: the tour's 1-2 result as before (the hero show is tests/c122_showcase.gd's subject)
     var args := OS.get_cmdline_user_args()
     for k in range(0, args.size() - 1):
         match args[k]:
