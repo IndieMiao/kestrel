@@ -22,7 +22,8 @@ const Pilot = preload("res://tests/lib/dungeon_pilot.gd")
 const Heroes = preload("res://src/meta/heroes.gd")
 const PINE := ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"]
 const CAP_SEC := 600
-const A5_RETUNE := ["pine_02"]
+# KES-C-133 (A5) retuned 1-2: it is off the list again (the pilot clears it without the cards).
+const A5_RETUNE := []
 
 # One dungeon run: {outcome, time, mobs, kills, gold, downs, hp, max_hp, boss_moves}.
 static func dungeon(data: Dictionary, stage: String, seed: int, elites := false) -> Dictionary:

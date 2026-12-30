@@ -8,13 +8,15 @@ const DungeonGen = preload("res://src/battle/dungeon_gen.gd")
 const Pilot = preload("res://tests/lib/dungeon_pilot.gd")
 const REACH_TILES := 14
 
-static func goal_of(s, seen := 9, reach_tiles := REACH_TILES):
+# evade false (KES-C-133 原地 finger): the same walk and looting, but it never steps out of a red
+# warning; in the boss fight it walks to the boss (escorts first) and stands there.
+static func goal_of(s, seen := 9, reach_tiles := REACH_TILES, evade := true):
     if s.outcome != "" or s.mobs.is_empty():
         return null
     var b = s.find_mob(s.boss_id) if s.boss_id >= 0 else null
     if b != null and (s.in_arena(s.center) or s.boss_fight()):
-        return Pilot.boss_goal_of(s, seen)
-    var away = Pilot.dodge(s)
+        return Pilot.boss_goal_of(s, seen) if evade else Pilot.goal_of(s, false)
+    var away = Pilot.dodge(s) if evade else null
     if away != null:
         return away
     for m in s.mobs:
@@ -22,7 +24,7 @@ static func goal_of(s, seen := 9, reach_tiles := REACH_TILES):
             return null
     var t = target(s, reach_tiles)
     if t == null:
-        return Pilot.boss_goal_of(s, seen)
+        return Pilot.boss_goal_of(s, seen) if evade else Pilot.goal_of(s, false)
     if s.center.distance_to(t) < 6.0:
         return null
     if DungeonGen.clear_path(s.map, s.center, t, float(s.dcfg.squad.center_radius)):
