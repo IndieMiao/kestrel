@@ -1412,7 +1412,8 @@ func home_model() -> Dictionary:
             h.merge({"hero": id, "name": hero_names[id], "tier": str(heroes_info[id].tier),
                 "skill": "、".join(slot_names(str(id))), "level": hero_level(str(id)),
                 "loan": roster.status(id) not in ["owned", ""], "star": Progression.hero_star(profile, str(id), data),
-                "slots": hero_slots(str(id)) if feature_open("hero") and not kit_on() else []}, true)     # KES-C-80: gear from 1-1 on (KES-C-99: the kit's slots are on the hero page)
+                "slots": hero_slots(str(id)) if feature_open("hero") and not kit_on() else [],     # KES-C-80: gear from 1-1 on (KES-C-99: the kit's slots are on the hero page)
+                "better": kit_on() and feature_open("hero") and kit.hero_better(str(id))}, true)      # KES-C-137: better gear to put on
         team.append(h)
     var go := home_stage()
     var tabs: Array = []
@@ -2051,7 +2052,7 @@ func _build_result() -> Dictionary:
 # KES-C-132 本局拾取 on the result: the run's own items as booked (the receipt's finds, Gear.book_drops:
 # in the bag, the stash, or sold over a full stash; the elites' join them once KES-C-130 is in) and the
 # coins and herbs picked up, {} off a dungeon with props. {title, gold
-# (coins picked up), herbs, items [{name, q, slot, icon, to, coins}], sold, sold_coins, sold_line,
+# (coins picked up), herbs, items [{name, q, slot, icon, to, coins, uid, better (KES-C-137)}], sold, sold_coins, sold_line,
 # empty, chip / chip_text (a first clear's 新功能 strip and slot line fill the panel: one reward chip instead)}.
 func haul_model(r: Dictionary) -> Dictionary:
     if not dungeon_sim() or (not bool(sim.get("props_on")) and receipt.get("finds", []).is_empty()):
@@ -2069,8 +2070,10 @@ func haul_model(r: Dictionary) -> Dictionary:
         if to == "sold":
             sold += 1
             sold_coins += int(d.get("coins", 0))
+        # KES-C-137: better (green triangle) for a hero of the team while it is still loose.
         items.append({"name": str(d.name), "q": int(d.q), "slot": str(d.slot), "to": to, "coins": int(d.get("coins", 0)),
-            "icon": str(ui.get("kit_slot_icons", {}).get(str(d.slot), "icon_chest"))})
+            "icon": str(ui.get("kit_slot_icons", {}).get(str(d.slot), "icon_chest")), "uid": str(d.get("uid", "")),
+            "better": to != "sold" and kit_on() and not trial and str(d.get("uid", "")) != "" and kit.team_better(str(d.uid))})
     var gold := int(receipt.get("pick_gold", h.get("gold", 0)))
     var herbs := int(h.get("herbs", 0))
     # A first clear whose 新功能 strip or slot line fills the panel (with the chest) shows the haul as one
@@ -3234,7 +3237,9 @@ func hero_model() -> Dictionary:
             "star": star, "star_text": text("hero_star") % star, "lead": false, "level": int(he.level),
             "level_text": text("ov_level") % int(he.level), "cls_glyph": cname.left(1), "rarity": Heroes.rarity(data, id),
             # KES-C-102: a red dot while the hero has a free talent point (once 技能天赋 is open).
-            "dot": tab_open("talent") and Heroes.owned(profile, id) and Heroes.points_free(he, data, id) > 0})
+            "dot": tab_open("talent") and Heroes.owned(profile, id) and Heroes.points_free(he, data, id) > 0,
+            # KES-C-137: a green triangle while 一键换装 has something better for the hero (apart from the dot).
+            "better": kit_on() and kit.hero_better(id)})
     var cards: Array = []
     for id in Progression.gear_ids(data):
         var g: Dictionary = table[id]

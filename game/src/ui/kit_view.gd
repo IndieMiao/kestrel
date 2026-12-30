@@ -22,8 +22,17 @@ static func R(a: Array) -> Rect2:
 
 # ---- shared pieces ----
 
+# KES-C-137 更好: a green disc with a dark up triangle centred on c (radius r), drawn over a corner.
+func better_badge(v, c: Vector2, r := 13.0):
+    v.draw_circle(c, r + 3.0, v.C_INK)
+    v.draw_circle(c, r, C_GOOD)
+    var h := r * 0.5
+    v.draw_colored_polygon(PackedVector2Array([c + Vector2(-h - 1, h * 0.8), c + Vector2(h + 1, h * 0.8), c + Vector2(0, -h)]), Color("10233a"))
+
 # One item cell: quality rim, slot icon, Lv at the bottom right, 新 at the top left, the lock at the
-# top right; picked (lifted, lighter, white triangle) or ticked (a check in the corner).
+# top right; picked (lifted, lighter, white triangle) or ticked (a check in the corner). KES-C-137: better
+# for someone, the green triangle on the top right corner (the lock moves down) and that hero's class
+# glyph at the bottom left.
 func item_cell(v, c: Dictionary, picked := false, ticked := false):
     var r: Rect2 = c.rect
     if picked:
@@ -34,8 +43,15 @@ func item_cell(v, c: Dictionary, picked := false, ticked := false):
     v.dstr(Vector2(r.position.x, r.end.y - 16), s, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 14, 18, Color.WHITE)
     if bool(c.get("new", false)):
         v._tag(r.position + Vector2(4, -14), v.flow.text("levelup_new"), "new")
+    var better := bool(c.get("better", false))
     if bool(c.get("lock", false)):
-        v.icon("icon_lock", r.position + Vector2(r.size.x - 20, 20), Color.WHITE, 1)
+        v.icon("icon_lock", r.position + Vector2(r.size.x - 20, 40 if better else 20), Color.WHITE, 1)
+    if better and str(c.get("cls", "")) != "":
+        var gr := Rect2(r.position.x + 4, r.end.y - 36, 30, 32)
+        v.draw_rect(gr, Color("10233a"))
+        v.draw_rect(gr.grow(-1.5), C_GOOD, false, 3)
+        v._probe_frame("tag", gr, gr.grow(-1))
+        v.center_label(gr, str(c.cls), 18, Color.WHITE)
     if ticked:
         var tr := Rect2(r.end.x - 42, r.position.y + 8, 34, 34)
         v.draw_rect(tr, v.C_INK)
@@ -43,6 +59,8 @@ func item_cell(v, c: Dictionary, picked := false, ticked := false):
         v.icon("icon_check", tr.get_center(), Color.WHITE, 1)
     if picked:
         v._up_triangle(r.get_center().x, c.rect.end.y + 4)
+    if better:
+        better_badge(v, Vector2(r.end.x - 12, r.position.y + 12), 11.0)     # inside the 6 px row gap of the bag
 
 func empty_cell(v, r: Rect2):
     v.draw_rect(r.grow(-3), Color(v.C_INK, 0.35))
@@ -119,8 +137,12 @@ func doll(v, m: Dictionary, hm: Dictionary):
             v.center_label(Rect2(r.position.x, r.end.y - 34, r.size.x, 28), str(s.label), 18, C_GREY)
             if s.picked:
                 v._up_triangle(r.get_center().x, r.end.y + 4)
+            if s.better:
+                better_badge(v, Vector2(r.end.x - 4, r.position.y + 4))
             continue
         item_cell(v, {"rect": r, "q": s.q, "icon": s.icon, "level": s.level}, bool(s.picked))
+        if s.better:
+            better_badge(v, Vector2(r.end.x - 4, r.position.y + (2 if s.picked else 4)))
     if not m.set.is_empty():
         var sr: Rect2 = R(L.kit_set)
         v.box(sr, Color("10233a"))
@@ -143,7 +165,23 @@ func doll(v, m: Dictionary, hm: Dictionary):
         v.box(r, C_FILL)
         v.parts_row(v.box_inner(r), [{"icon": str(st.icon)}, "%s %s" % [str(st.label), str(st.value)]], 24, Color.WHITE, false, 1)
     notice_line(v, R(L.kit_notice), str(m.notice), bool(m.notice_ok))
-    v.button(R(L.kit_auto), fl.text("hero_auto"), 30, "normal")
+    # KES-C-137: 一键换装 ▲n (grey with nothing to change), 全队换装.
+    var n := int(m.get("auto_n", 0))
+    var kind := "normal" if n > 0 else "off"
+    var inner: Rect2 = v._btn_bg(R(L.kit_auto), kind)
+    var lab := str(m.get("auto_text", fl.text("hero_auto")))
+    var cnt := str(n) if n > 0 else ""
+    var k: int = v.fs(30)
+    var lw: float = v.font.get_string_size(lab, HORIZONTAL_ALIGNMENT_LEFT, -1, k).x
+    var cw: float = v.font.get_string_size(cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, v.fs(24)).x if cnt != "" else 0.0
+    var tw := lw + (20.0 + 22.0 + cw if cnt != "" else 0.0)
+    var x0 := inner.get_center().x - tw * 0.5
+    var cy := inner.get_center().y
+    v.dstr(Vector2(x0, cy + k * 0.36), lab, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color.WHITE if n > 0 else Color("c8ccd4"))
+    if cnt != "":
+        arrow(v, Vector2(x0 + lw + 28.0, cy), true, C_GOOD)
+        v.dstr(Vector2(x0 + lw + 42.0, cy + v.fs(24) * 0.36), cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, C_GOOD)
+    v.button(R(L.kit_team), str(m.get("team_text", "")), 30, "normal" if m.get("team_can", false) else "off")
 
 # The hero page's bottom row with the new gear: 市场 (wood, grey with its stage before 1-2) and, on 装备,
 # 背包 n/40 (green, a red dot while something is new).
@@ -262,7 +300,9 @@ func item(v, m: Dictionary):
         if str(cm.name) != "":
             var hw: float = v.font.get_string_size(str(cm.head), HORIZONTAL_ALIGNMENT_LEFT, -1, v.fs(24)).x
             var nm := "%s Lv%d" % [str(cm.name), int(cm.level)]
-            v.dstr(Vector2(x0 + hw + 10, y + 28), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, v.fit(nm, 24, w - hw - 10), v.kit_color(int(cm.q)))
+            var tot_w: float = _total_w(v, cm)
+            v.dstr(Vector2(x0 + hw + 10, y + 28), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, v.fit(nm, 24, w - hw - 10 - tot_w), v.kit_color(int(cm.q)))
+        _total(v, cm, x0 + w, y + 20)
         y += 44.0
         var cw := (w - 24.0) / 3.0
         for i in range(cm.rows.size()):
@@ -305,6 +345,25 @@ func item(v, m: Dictionary):
             v.parts_row(inner, [str(b.text), {"icon": "icon_gold"}, str(int(b.price))], 30, Color.WHITE, kind in ["primary", "secondary"], 1)
         else:
             v.button(b.rect, str(b.text), 30, kind)
+
+# KES-C-137 综合 +x % at the right end of the comparison head (right edge x, centre y): green with an up
+# triangle when better, red with a down one when worse, grey otherwise.
+func _total_w(v, cm: Dictionary) -> float:
+    var tot: Dictionary = cm.get("total", {})
+    if tot.is_empty():
+        return 0.0
+    return v.font.get_string_size(str(tot.text), HORIZONTAL_ALIGNMENT_LEFT, -1, v.fs(24)).x + 34.0
+
+func _total(v, cm: Dictionary, x: float, y: float):
+    var tot: Dictionary = cm.get("total", {})
+    if tot.is_empty():
+        return
+    var col: Color = C_GOOD if tot.better else (C_BAD if tot.worse else C_DIM)
+    var s := str(tot.text)
+    var sw: float = v.font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, v.fs(24)).x
+    v.dstr(Vector2(x - sw, y + 8), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, col)
+    if tot.better or tot.worse:
+        arrow(v, Vector2(x - sw - 16.0, y), bool(tot.better), col)
 
 # A small triangle (the pixel font has no down triangle): up for better, down for worse, centred on c.
 func arrow(v, c: Vector2, up: bool, col: Color):
@@ -507,6 +566,8 @@ func chest_area(v, m: Dictionary):
         v.dstr(Vector2(tx, cr.position.y + 86), str(c.sub), HORIZONTAL_ALIGNMENT_LEFT, -1, v.fit(str(c.sub), 18, tw), C_DIM)
         if str(c.tag) != "":
             v._tag(cr.position + Vector2(8, -16), str(c.tag), "new" if str(c.tag) == fl.text("levelup_new") else "plain")
+        if c.get("better", false):
+            better_badge(v, Vector2(cr.end.x - 4, cr.position.y + 4))
 
 # The rewards as a row of small chips (coins, XP, tickets) instead of the old cells (design 11.5).
 var chips_rect := Rect2()       # the reward chips row last drawn (tests)

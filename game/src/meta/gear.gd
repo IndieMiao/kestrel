@@ -24,7 +24,8 @@ extends RefCounted
 # booked twice gives nothing twice); buy() takes the coins and gives the item in one body.
 # Spending (sell, quick_sell, refresh, buy) takes a request ID like Progression: {ok, body,
 # receipt, code, args, duplicate}; a request ID already in body.ops returns the stored receipt.
-# equip / unequip / auto_equip / take_stash / seen / set_lock cost nothing and take none.
+# equip / unequip / auto_equip / take_stash / seen / set_lock cost nothing and take none
+# (KES-C-137: auto_equip and 全队换装 are scored in gear_score.gd).
 #
 # In battle (hero_bonus): the stats only add to the KES-C-93 section 1 stats (combat.json) and the
 # percentages join the existing sums; 范围 / 单体 / 持续伤害 and the frost set's 冰系 are tag
@@ -748,41 +749,19 @@ static func unequip(b: Dictionary, hero: String, slot: String, data: Dictionary)
     n.kit.bag.append(uid)
     return _res(true, n, "", [], {"back": [uid]})
 
-# A simple ranking for 一键换装: quality, then level, then the number of affixes.
+# A simple ranking (quality, then level, then the number of affixes): the market's 卖出 grid order.
+# KES-C-137: no longer what 一键换装 goes by (it put a wand on a warrior); that is the 装备分.
 static func score(it: Dictionary) -> int:
     if it.is_empty():
         return -1
     return int(it.q) * 10000 + int(it.level) * 100 + it.get("affixes", []).size() + it.get("fixed", []).size()
 
-# 一键换装: per slot, the best loose item (bag or stash) when it beats what the hero wears (a
-# two-handed weapon chosen leaves the off hand empty). Returns {ok, body, changes [{slot, uid,
+# 一键换装 (KES-C-137): by the 装备分 of src/meta/gear_score.gd (the hero's class, sets and legends
+# counted; one-hander plus off hand weighed against a two-hander; locked items stay where they are).
+# Loaded when called: gear_score.gd preloads this file. Returns {ok, body, changes [{slot, uid,
 # name}], code ("nothing_better", "bag_full")}.
 static func auto_equip(b: Dictionary, hero: String, data: Dictionary) -> Dictionary:
-    var n := b
-    var changes: Array = []
-    var code := ""
-    for slot in cfg(data).get("slots", []):
-        var w := worn_of(n, hero)
-        if slot == "off" and w.has("main") and two_hand(data, item(n, str(w.main))):
-            continue
-        var best := ""
-        var top := score(item(n, str(w.get(slot, ""))))
-        for u in g(n).get("bag", []) + g(n).get("stash", []):
-            var it := item(n, str(u))
-            if str(it.get("slot", "")) == slot and score(it) > top:
-                best = str(u)
-                top = score(it)
-        if best == "":
-            continue
-        var r := equip(n, hero, best, data)
-        if r.ok:
-            n = r.body
-            changes.append({"slot": slot, "uid": best, "name": str(item(n, best).name)})
-        else:
-            code = str(r.code)
-    if changes.is_empty():
-        return _res(false, b, code if code != "" else "nothing_better", [], {"changes": []})
-    return _res(true, n, "", [], {"changes": changes})
+    return load("res://src/meta/gear_score.gd").auto_equip(b, hero, data)
 
 # ---- market (plan A) ----
 
