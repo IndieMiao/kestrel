@@ -54,6 +54,7 @@ func run():
     the_switch()
     await first_stage()
     numbers()
+    summons()
     cards_back()
     save_060()
     print("C129_HERO_XP checks=%d" % checks)
@@ -180,6 +181,29 @@ func first_stage():
 
 # ---- 3. the numbers ----
 
+# n kills of the map's own enemies, as BattleSim._cleanup books them.
+func kill_n(s, n: int):
+    for k in range(n):
+        s.kills += 1
+        HeroXp.on_kill(s, {"unit": "goblin"})
+
+# The boss's summons on 1-3 (the autopilot to victory): marked summoned, no hero XP for them.
+func summons():
+    var s := dsim(data, "pine_03", {"first_clear": true})
+    var seen := 0
+    var marked := true
+    while s.outcome == "" and s.tick_count < 60 * 400:
+        Pilot.steer(s, Pilot.boss_goal_of(s, 9))
+        s.step()
+        for e in s.drain_events():
+            if e.type == "spawn" and bool(e.get("summoned", false)):
+                seen += 1
+                var m = s.find_mob(int(e.target))
+                marked = marked and m != null and bool(m.get("summoned", false))
+    check(s.outcome == "victory" and seen > 0 and marked, "1-3: the ogre's summons are marked (%s, %d summoned)" % [s.outcome, seen])
+    check(s.kills == s.total_mobs + seen and int(s.hx.kills) == s.total_mobs, "1-3: %d kills, %d of them the map's own count for XP" % [s.kills, s.hx.kills])
+    check(int(s.hx.got) == floori(float(data.progression.hero_levels.kill_share) * pool("pine_03", true) + 0.0001), "1-3: the share, no more (%d)" % s.hx.got)
+
 func pool(id: String, first: bool) -> int:
     return Heroes.stage_xp(data, id, true, first)
 
@@ -192,23 +216,23 @@ func numbers():
             var got := []
             for k in range(1, s.total_mobs + 1):
                 s.kills = k
-                HeroXp.on_kill(s)
+                HeroXp.on_kill(s, {"unit": "goblin"})
                 got.append(int(s.hx.got))
             check(got[-1] == floori(share * pool(id, first) + 0.0001), "%s first=%s: the map's kills give %s of %d (%d)" % [id, first, share, pool(id, first), got[-1]])
             var mono := true
             for k in range(1, got.size()):
                 mono = mono and got[k] >= got[k - 1]
             check(mono and got[0] < got[-1], "%s: in step with the kills" % id)
-            s.kills += 3      # the boss's summons: no more than the share
-            HeroXp.on_kill(s)
-            check(int(s.hx.got) == got[-1], "%s: never past the share" % id)
+            for k in range(3):      # summoned enemies (the boss's, a summoning elite's): nothing
+                s.kills += 1
+                HeroXp.on_kill(s, {"unit": "goblin", "summoned": true})
+            check(int(s.hx.got) == got[-1] and int(s.hx.kills) == s.total_mobs, "%s: summons give nothing" % id)
             s._finish("victory", "clear")
             check(int(s.result().xp) == pool(id, first), "%s first=%s: a victory books 0.6.0's %d (%d)" % [id, first, pool(id, first), s.result().xp])
             # A defeat half way: 0.6.0's share of the progress, at least what the kills gave.
             var d := dsim(data, id, {"first_clear": first})
             d.step()
-            d.kills = d.total_mobs / 2
-            HeroXp.on_kill(d)
+            kill_n(d, d.total_mobs / 2)
             var old := Heroes.stage_xp(data, id, false, first, d.progress())
             d._finish("defeat", "hp")
             check(int(d.result().xp) == maxi(old, int(d.hx.got)) and int(d.result().xp) >= int(d.hx.got),
@@ -223,8 +247,7 @@ func numbers():
     for h in s.hx.heroes:
         check(float(s.hx.heroes[h].mult) == (2.0 if int(heroes[h].level) < top else 1.0), "%s: catch-up x%s" % [h, s.hx.heroes[h].mult])
     s.step()
-    s.kills = s.total_mobs
-    HeroXp.on_kill(s)
+    kill_n(s, s.total_mobs)
     s._finish("victory", "clear")
     var b := {"heroes": {"owned": {}, "loans": {}}}
     for h in heroes:
@@ -289,8 +312,7 @@ func save_060():
     var b := p.duplicate(true)
     var expect := Heroes.book_xp(b, TeamRules.slots(f.sim.team), Heroes.stage_xp(f.data, "pine_05", true, false), f.data)
     f.sim.step()
-    f.sim.kills = f.sim.total_mobs
-    HeroXp.on_kill(f.sim)
+    kill_n(f.sim, f.sim.total_mobs)
     f.sim.tick_count = 1200
     f.sim._finish("victory", "clear")
     f.step()

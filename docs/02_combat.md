@@ -162,7 +162,7 @@
 - **事件。** cover_warn（cover、pos、radius、end_tick 为立起时刻）、cover_up、cover_break（state 为碎掉时是 hint 还是 up）；全屏攻击的 warn 带 cover_from 与 covers（各块 center、radius、far、widen）。
 ## 局内升级（KES-C-32；KES-C-129 起主线关闭）
 
-KES-C-129（KES-C-119 方案 A 刷子第一批 A1）：第一章五关（带 dungeon 块的主线关）不再弹三选一、不显示局内经验条，开关是 upgrades.json `main_line`（默认 false，改 true 恢复）；21 张卡、代码和数据保留，0.5.0 战场回退和实验地下城照旧有三选一。主线改成**英雄局内升级**：击杀给上阵英雄经验，本局胜利该拿的英雄经验（首通 first 或重刷 replay 倍）里 `hero_levels.kill_share`（默认 0.6）这一份按“已杀 / 地图总怪数”在局内拿到（比最高等级低的英雄 × catch_up，和结算一样），每升一级顶部飘一行“布鲁诺 升到 2 级 · 天赋点 +1”（2.5 秒，不暂停、不改本局属性），天赋点回据点再投。胜利结算的总量不变（剩下的在结算时补齐）；失败按 0.6.0 的 defeat_max × 进度结算，但不少于局内已拿到的。规则在 game/src/battle/hero_xp.gd，取值和对局记录见 docs/plans/C-129.md。下面是三选一本身的规则（打开开关时仍照此）。
+KES-C-129（KES-C-119 方案 A 刷子第一批 A1）：第一章五关（带 dungeon 块的主线关）不再弹三选一、不显示局内经验条，开关是 upgrades.json `main_line`（默认 false，改 true 恢复）；21 张卡、代码和数据保留，0.5.0 战场回退和实验地下城照旧有三选一。主线改成**英雄局内升级**：击杀给上阵英雄经验，本局胜利该拿的英雄经验（首通 first 或重刷 replay 倍）里 `hero_levels.kill_share`（默认 0.6）这一份按“已杀 / 地图总怪数”在局内拿到（召唤出来的怪不给、不算）（比最高等级低的英雄 × catch_up，和结算一样），每升一级顶部飘一行“布鲁诺 升到 2 级 · 天赋点 +1”（2.5 秒，不暂停、不改本局属性），天赋点回据点再投。胜利结算的总量不变（剩下的在结算时补齐）；失败按 0.6.0 的 defeat_max × 进度结算，但不少于局内已拿到的。规则在 game/src/battle/hero_xp.gd，取值和对局记录见 docs/plans/C-129.md。下面是三选一本身的规则（打开开关时仍照此）。
 
 所有者在 KES-C-29#7 指出升级太单一、没有组合策略，按 C-29#13 第 3 题推荐改为：打怪得经验，每升一级暂停三选一，强化可叠层、选满进化，取代场上关卡第 2 个里程碑后的二选一（旧波次夹具上的二选一照旧，只供机制测试）。只借参考作的玩法，名字与效果组合为原创。规则在 game/src/battle/upgrades.gd（BattleSim 只在各结算点调用它），数值全在 game/data/upgrades.json，取值理由与本卡记录见 docs/plans/C-32.md。
 

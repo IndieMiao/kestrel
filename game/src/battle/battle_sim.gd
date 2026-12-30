@@ -1606,6 +1606,7 @@ func _boss_resolve(m: Dictionary):
             for k in range(int(sk.summon.get("count", 1))):
                 var c := _clamp_edge(part.center)
                 var x := _make_enemy(str(sk.summon.unit), c, -1)
+                x["summoned"] = true        # KES-C-129: no hero XP for it
                 mobs.append(x)
                 emit("spawn", {"target": x.id, "unit": x.unit, "wave": -1, "pos": x.p, "summoned": true})
     _cover_crumble(tell)
@@ -2078,7 +2079,7 @@ func _cleanup():
         _grant("kill:%d" % m.id, pay("kill", "kill_gold"))
         emit("kill", {"target": m.id, "unit": m.unit, "wave": m.wave})
         Upgrades.on_kill(self, m)
-        HeroXp.on_kill(self)
+        HeroXp.on_kill(self, m)
         mobs.remove_at(i)
         for h in heroes:
             if h.target == m.id:

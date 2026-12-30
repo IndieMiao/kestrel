@@ -5,7 +5,9 @@ extends RefCounted
 # The run's XP is still the stage XP of 0.6.0 (Heroes.stage_xp, progression.json hero_levels):
 # pool is what a victory of this run books (first clear or replay). kill_share of it is earned on
 # the way, in step with the map: after k kills of the map's total enemies the run has earned
-# floor(kill_share x pool x min(1, k / total)) (s.hx.got, before the catch-up). The settlement
+# floor(kill_share x pool x min(1, k / total)) (s.hx.got, before the catch-up). Summoned enemies
+# (m.summoned: the boss's summons, KES-C-130's summoning elites) give none and do not count in k,
+# so standing by a summoner earns nothing (PM, C-129#14). The settlement
 # books the run's XP as before, so a victory books exactly 0.6.0's amount (the rest of the pool
 # comes with it); a defeat books 0.6.0's share of the progress, but never less than got (what
 # the heroes already earned stays theirs).
@@ -40,14 +42,19 @@ static func reset(s):
         var lo: Dictionary = owned[str(id)]
         heroes[str(id)] = {"level": int(lo.get("level", 1)), "xp": int(lo.get("xp", 0)),
             "mult": catch_up if int(lo.get("level", 1)) < top else 1.0, "now": int(lo.get("level", 1))}
-    s.hx = {"on": on and pool > 0, "pool": pool, "share": share(s.data), "got": 0, "heroes": heroes, "ups": []}
+    s.hx = {"on": on and pool > 0, "pool": pool, "share": share(s.data), "got": 0, "kills": 0, "heroes": heroes, "ups": []}
 
-# After a kill (BattleSim._cleanup): the run's earned XP follows the kills, levels are announced.
-static func on_kill(s):
-    if not enabled(s):
+# KES-C-129: a summoned enemy gives no hero XP.
+static func counts(m: Dictionary) -> bool:
+    return not bool(m.get("summoned", false))
+
+# After the kill of m (BattleSim._cleanup): the run's earned XP follows the kills, levels are announced.
+static func on_kill(s, m: Dictionary):
+    if not enabled(s) or not counts(m):
         return
+    s.hx.kills = int(s.hx.kills) + 1
     var total := maxi(1, int(s.kill_total()))
-    var frac := minf(1.0, float(s.kills) / float(total))
+    var frac := minf(1.0, float(s.hx.kills) / float(total))
     var got := floori(float(s.hx.share) * float(s.hx.pool) * frac + 0.0001)
     if got <= int(s.hx.got):
         return
