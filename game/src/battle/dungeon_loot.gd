@@ -414,6 +414,13 @@ static func _shrines(s):
     if sc.is_empty():
         return
     for k in s.boons.keys():
+        # A hero raised while the boon runs gets it for the time left (only heroes standing take buffs).
+        var b0 := str(sc.kinds[k].get("buff", ""))
+        var left: int = int(s.boons[k]) - s.tick_count
+        if b0 != "" and left > 0:
+            for h in s.living():
+                if Combat.buff(h.combat, b0).is_empty():
+                    Combat.apply_buff(s.data, h.combat, b0, {"hz": s.hz, "duration": float(left) / s.hz, "source": "shrine"})
         if s.tick_count >= int(s.boons[k]):
             s.boons.erase(k)
             # Hero buffs are not counted down by the sim (only enemies' are), so the boon takes its own

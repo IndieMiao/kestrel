@@ -36,6 +36,7 @@ const Unlocks = preload("res://src/meta/unlocks.gd")
 const Play = preload("res://tests/lib/c39_play.gd")
 const HeroPath = preload("res://tests/lib/hero_path.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
+const UiProbe = preload("res://tests/lib/ui_probe.gd")
 const ROOT := "user://c132"
 var failures := 0
 var data: Dictionary
@@ -54,6 +55,7 @@ func _initialize():
     test_chest()
     test_spawn()
     test_shrines()
+    test_shrine_revive()
     test_sweep_and_seed()
     test_settle()
     test_save_060()
@@ -105,7 +107,79 @@ func test_view():
     check(f.overlay == "result" and v.haul_drawn and not f.result_model().haul.is_empty(), "the result draws 本局拾取")
     check(f.hud().boons.is_empty(), "no boon chip over the result")
     DirAccess.remove_absolute(v.settings_path)
+    await test_result_layout()
     finish()
+
+# Fills the flow's bag and stash, so the items this run picks up go over them.
+func fill_bag(f):
+    var rng := RandomNumberGenerator.new()
+    rng.seed = 7
+    while Gear.g(f.profile).bag.size() < Gear.bag_size(data) or Gear.g(f.profile).stash.size() < Gear.stash_size(data):
+        Gear.give(f.profile, Gear.roll_item(rng, data, {"level": 2, "q": 0}), data)
+
+func probe(v, what: String):
+    v.queue_redraw()
+    await process_frame
+    await process_frame
+    for bad in UiProbe.inside(v, 24, v.ui_overlay_from, 4):
+        check(false, "%s: %s" % [what, bad])
+
+# Review V-376: the result says how many items a full bag sold and for how many coins, in both forms
+# (the strip; the chip when a first clear's 新功能 strip and slot line fill the panel), every text in
+# its frame at 24 px or more; a sold item is drawn struck through; a loss adds no explanatory line.
+func test_result_layout():
+    for first in [false, true]:
+        var v = load("res://scenes/battle.tscn").instantiate()
+        v.manual = true
+        v.save_dir = ""
+        v.settings_path = ROOT.path_join("layout_settings.cfg")
+        root.add_child(v)
+        v.ui_probe = true
+        await process_frame
+        var f = v.flow
+        for st in ["pine_01", "pine_02", "pine_03"] + ([] if first else ["pine_04"]):
+            f.profile.stages[st] = {"stars": {"clear": true, "hp": true, "time": false}, "first": true}
+        f.profile.team_slots = 2 if first else 3
+        f._apply_profile()
+        fill_bag(f)
+        f.new_run("pine_04")
+        f.sim.picked.items = items(3, 0)
+        f.sim.picked.gold = 12
+        f.sim._grant("pick:1", 12)
+        f.sim.tick_count = 1800
+        f.sim._finish("victory", "clear")
+        f.step()
+        if f.showing():
+            f.show.skip_all()
+        var m: Dictionary = f.result_model().haul
+        var what := "1-4 %s, full bag" % ("first clear (新功能, slot line)" if first else "replay")
+        check(int(m.sold) == 3 and int(m.sold_coins) > 0, "%s: three sold (%d for %d)" % [what, int(m.sold), int(m.sold_coins)])
+        await probe(v, what)
+        if first:
+            check(bool(m.chip) and str(m.chip_text).contains("卖3") and str(m.chip_text).contains(str(m.sold_coins)), "%s: the chip says how many and for how much (%s)" % [what, m.chip_text])
+        else:
+            check(not bool(m.chip) and v.haul_drawn and v.haul_sold_drawn == 3 and str(m.sold_line).contains("3") and str(m.sold_line).contains(str(m.sold_coins)),
+                "%s: the strip, three struck through, the sold line (%s; chip %s, drawn %s, struck %d)" % [what, m.sold_line, m.chip, v.haul_drawn, v.haul_sold_drawn])
+        v.queue_free()
+    # A loss: the strip lists what was kept, no line explaining it.
+    var v2 = load("res://scenes/battle.tscn").instantiate()
+    v2.manual = true
+    v2.save_dir = ""
+    v2.settings_path = ROOT.path_join("layout_settings.cfg")
+    root.add_child(v2)
+    v2.ui_probe = true
+    await process_frame
+    var g = v2.flow
+    g.new_run("pine_01")
+    g.sim.picked.items = items(1, 1)
+    g.quit()
+    var hm: Dictionary = g.result_model().haul
+    check(hm.items.size() == 1 and not hm.has("kept_line"), "a loss: the haul listed, no explanatory line")
+    await probe(v2, "1-1 quit")
+    for b in v2.ui_boxes:
+        if b.kind == "text":
+            check(not str(b.get("s", "")).contains("失败也保留"), "no 失败也保留 line on the result")
+    v2.queue_free()
 
 func sim(stage: String, seed := 1, opts := {}, content := {}):
     var o := {"dungeon_seed": seed, "team": Play.stage_team(stage, data), "heroes": HeroPath.stage_heroes(stage, data), "seed": seed}
@@ -362,6 +436,28 @@ func test_shrines():
         put(s, sh.p)
         ev = run_ticks(s, 2)
         check(count(ev, "shrine") == 0, "%s: a shrine is used once" % kind)
+
+# Review V-376: a hero raised while a boon runs gets it for the time left.
+func test_shrine_revive():
+    var s = sim("pine_03", 1)
+    var sh = s.shrines[0]
+    sh.kind = "rage"
+    quiet(s, sh.p)
+    check(s.heroes.size() >= 2, "1-3 fields two heroes")
+    var down = s.heroes[1]
+    down.hp = 0
+    down.down = true
+    put(s, sh.p)
+    down.p = sh.p + Vector2(0, 30)
+    run_ticks(s, 2)
+    check(sh.used and Combat.buff(down.combat, "shrine_rage").is_empty() and not Combat.buff(s.heroes[0].combat, "shrine_rage").is_empty(),
+        "the boon on the hero standing, not on the one down")
+    run_ticks(s, 60 * 5)
+    s.raise_hero(down, 0.3, "test")
+    run_ticks(s, 2)
+    check(not down.down and not Combat.buff(down.combat, "shrine_rage").is_empty(), "raised while it runs: it gets the boon")
+    run_ticks(s, 60 * 26)
+    check(s.shrine_boons().is_empty() and Combat.buff(down.combat, "shrine_rage").is_empty(), "it ends for both at 30 s")
 
 # ---- a victory picks up what lies; the same seed, the same drops ----
 

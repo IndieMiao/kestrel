@@ -2117,11 +2117,14 @@ func _boons(list: Array):
         boons_drawn += 1
 
 # KES-C-132 本局拾取 under the chest: a strip with the coins and herbs picked up and one small card per
-# item (its slot icon in its quality's rim, 售 on one sold over a full bag), the sold line under it.
+# item (its slot icon in its quality's rim; one sold over a full bag greyed and struck through), the sold
+# line under it.
 # Returns the height used.
 var haul_drawn := false
+var haul_sold_drawn := 0       # sold cells drawn struck through (tests)
 func _haul_strip(r: Rect2, m: Dictionary) -> float:
     haul_drawn = true
+    haul_sold_drawn = 0
     var h := r.size.y
     box(r, Color("1c3652"))
     var inner := box_inner(r)
@@ -2149,14 +2152,17 @@ func _haul_strip(r: Rect2, m: Dictionary) -> float:
                 dstr(Vector2(x, cy + 9), "+%d" % (n - i), HORIZONTAL_ALIGNMENT_LEFT, 40, 24, Color("ffe9a8"))
                 break
             var cr := Rect2(Vector2(x, cy - 20), Vector2(40, 40))
-            draw_rect(cr, Color("10223a"))
-            draw_rect(cr, kit_color(int(it.q)), false, 3.0)
-            icon(str(it.icon), cr.get_center(), Color.WHITE if it.to != "sold" else Color(0.6, 0.6, 0.6), 1)
+            var sold: bool = it.to == "sold"
+            draw_rect(cr, Color("10223a") if not sold else Color("2a2a30"))
+            draw_rect(cr, kit_color(int(it.q)) if not sold else Color("6b6b75"), false, 3.0)
+            icon(str(it.icon), cr.get_center(), Color.WHITE if not sold else Color(0.45, 0.45, 0.45), 1)
+            if sold:
+                # Sold over a full bag: greyed out and struck through (the line under the strip says how many, for how much).
+                draw_line(cr.position + Vector2(4, 36), cr.position + Vector2(36, 4), Color("ffd166"), 3.0)
+                haul_sold_drawn += 1
             x += 46
     if m.sold_line != "":
-        h += icon_row(Rect2(r.position.x, r.end.y + 2, r.size.x, 30), "", m.sold_line, 22, Color("ffd166")) + 2.0
-    if m.kept_line != "":
-        h += icon_row(Rect2(r.position.x, r.position.y + h + 2, r.size.x, 30), "", m.kept_line, 22, Color("7bead3")) + 2.0
+        h += icon_row(Rect2(r.position.x, r.end.y + 2, r.size.x, 32), "", m.sold_line, 24, Color("ffd166")) + 2.0
     return h
 
 # KES-C-103 集合 button, from BattleFlow.huddle_model() (design 9.5: 可用 / 集合中 / 冷却 / 只剩一人).

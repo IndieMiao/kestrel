@@ -2016,7 +2016,7 @@ func _build_result() -> Dictionary:
 # KES-C-132 本局拾取 on the result: the run's own items as booked (the receipt's finds, Gear.book_drops:
 # in the bag, the stash, or sold over a full stash; the elites' join them once KES-C-130 is in) and the
 # coins and herbs picked up, {} off a dungeon with props. {title, gold
-# (coins picked up), herbs, items [{name, q, slot, icon, to, coins}], sold, sold_coins, sold_line, kept_line,
+# (coins picked up), herbs, items [{name, q, slot, icon, to, coins}], sold, sold_coins, sold_line,
 # empty, chip / chip_text (a first clear's 新功能 strip and slot line fill the panel: one reward chip instead)}.
 func haul_model(r: Dictionary) -> Dictionary:
     if not dungeon_sim() or not bool(sim.get("props_on")):
@@ -2039,14 +2039,13 @@ func haul_model(r: Dictionary) -> Dictionary:
     var gold := int(receipt.get("pick_gold", h.get("gold", 0)))
     var herbs := int(h.get("herbs", 0))
     # A first clear whose 新功能 strip or slot line fills the panel (with the chest) shows the haul as one
-    # reward chip: the items picked up, and how many of them were sold.
+    # reward chip: the items picked up and, over a full bag, how many were sold for how many coins.
     var crowded: bool = r.outcome == "victory" and kit_on() and not str(receipt.get("chest", "")).is_empty() \
         and (not result_unlocks().get("items", []).is_empty() or slot_line() != "")
-    var chip_text: String = text("haul_chip") % items.size() + (text("haul_chip_sold") % sold if sold > 0 else "")
+    var chip_text: String = text("haul_chip") % items.size() + (text("haul_chip_sold") % [sold, sold_coins] if sold > 0 else "")
     return {"title": text("haul_title"), "gold": gold, "herbs": herbs, "items": items, "sold": sold, "sold_coins": sold_coins,
         "chip": crowded, "chip_text": chip_text,
         "sold_line": text("haul_sold") % [sold, sold_coins] if sold > 0 else "",
-        "kept_line": text("haul_kept") if r.outcome != "victory" and (gold > 0 or not items.is_empty()) else "",
         "empty": gold == 0 and herbs == 0 and items.is_empty(), "empty_text": text("haul_empty")}
 
 # KES-C-79 result rewards as a row of cells (icon + number or name): the first clear item

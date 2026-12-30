@@ -6,7 +6,7 @@ extends SceneTree
 # (a victory), a defeat that kept its haul and a full bag sold for coins. Not a physical screen:
 # Xvfb + Mesa llvmpipe.
 #   xvfb-run -a -s "-screen 0 720x1280x24" godot --path game --resolution 720x1280 \
-#     --script res://tests/c132_shots.gd -- <out dir> [fullbag]   (fullbag: only the full bag's result)
+#     --script res://tests/c132_shots.gd -- <out dir> [fullbag | shrines]   (only the full bag's result / the four shrines)
 const Content = preload("res://src/battle/battle_content.gd")
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const Profile = preload("res://src/meta/profile.gd")
@@ -47,9 +47,12 @@ func run():
         await stage_run("pine_01", 3, true)
         await stage_run("pine_03", 2, true)
         await stage_run("pine_02", 2, false)
-    await full_bag("pine_04", 1)
+    if only in ["", "shrines"]:
+        await shrine_kinds()
+    if only in ["", "fullbag"]:
+        await full_bag("pine_04", 1)
     if only == "":
-        for k in ["leaves", "trash", "crate", "bones", "chest", "shrine", "boon", "loot"]:
+        for k in ["leaves", "trash", "crate", "bones", "chest", "shrine", "boon", "loot", "rage", "wind", "ward", "wealth"]:
             check(taken.has(k), "a shot of " + k)
     DirAccess.remove_absolute(view.settings_path)
     print("C132_SHOTS failures=", failures)
@@ -137,6 +140,30 @@ func _maybe_shot(id: String, e: Dictionary):
                 for i in range(12):
                     view.tick(1.0 / HZ)
                 await shot("c132-loot-%s" % id)
+
+# Each shrine kind once (review V-376): 1-1 seed 3's first shrine made that kind, the squad put on it, a
+# moment later its glow gone and its boon chip on the HUD.
+func shrine_kinds():
+    for k in ["rage", "wind", "ward", "wealth"]:
+        start("pine_01", 3)
+        view.fx.clear()
+        var s = f.sim
+        var sh = s.shrines[0]
+        sh.kind = k
+        s.center = sh.p + Vector2(0, 90)
+        s.goal = s.center
+        for h in s.heroes:
+            h.p = s.center + Vector2(0, 20)
+        for i in range(30):
+            view.tick(1.0 / HZ)
+        s.center = sh.p
+        s.goal = sh.p
+        for i in range(40):
+            view.tick(1.0 / HZ)
+        var b: Array = f.hud().boons
+        check(b.size() == 1 and str(b[0].kind) == k, "%s: its boon chip on the HUD" % k)
+        taken[k] = true
+        await shot("c132-shrine-kind-%s" % k)
 
 # A run with the bag and the stash full: the items picked up over them are sold on the result. A
 # replay of the stage (its first clear already booked: no hero show, no slot line over the result).

@@ -133,7 +133,6 @@ func consume(sim, events: Array):
             "shrine":
                 items.append({"kind": "text", "t0": t, "dur": ticks(fx.coin_sec) * 3, "pos": e.pos + Vector2(0, -120),
                     "text": "%s神龛" % str(e.name), "color": "fff2b0"})
-                items.append({"kind": "blast", "t0": t, "dur": ticks(fx.blast_sec) * 2, "pos": e.pos, "radius": 110.0, "blast": "boss"})
             "prop_spawn":
                 items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec) * 2, "pos": e.pos + Vector2(0, -60),
                     "text": "窜出来了！", "color": "ff9c8a"})
