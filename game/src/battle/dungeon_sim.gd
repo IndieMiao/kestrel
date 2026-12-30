@@ -140,6 +140,7 @@ static func with_dungeon(base: Dictionary, d: Dictionary, m: Dictionary, stage_i
     kits.merge(d.boss_kits, true)
     c.battle.boss_kits = kits
     merge_tables(c, base, d)
+    Elites.merge_rows(c)        # KES-C-130: the elites' skill rows
     c.battle.stages = base.battle.stages.map(func(s): return stage_def(d, stage_id, base) if s.id == stage_id else s)
     if not c.battle.stages.any(func(s): return s.id == stage_id):
         c.battle.stages = c.battle.stages + [stage_def(d, stage_id, base)]
@@ -235,6 +236,7 @@ func _spawn_field():
         for u in p.units:
             _add_pack_mob(str(u[0]), u[1], pi)
     total_mobs = mobs.size()
+    Elites.promote(self)        # KES-C-130: the elite packs (their own random stream; the map is unchanged)
 
 func _add_pack_mob(uid: String, p: Vector2, pack: int):
     var m := _make_enemy(uid, p, -1)
@@ -772,9 +774,10 @@ func strolling(m: Dictionary) -> bool:
 # Chase speed (u/s): ai.chase_speed[unit], else chase_speed_mult x the unit's speed.
 func chase_speed(m: Dictionary) -> float:
     var t: Dictionary = ai.get("chase_speed", {})
+    var k := float(m.get("speed_mult", 1.0))     # KES-C-130 frenzy
     if t.has(str(m.unit)):
-        return float(t[str(m.unit)])
-    return float(unit(m).speed) * float(ai.chase_speed_mult)
+        return float(t[str(m.unit)]) * k
+    return float(unit(m).speed) * float(ai.chase_speed_mult) * k
 
 func _alert(m: Dictionary):
     for x in mobs:

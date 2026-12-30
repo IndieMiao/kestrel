@@ -541,6 +541,38 @@ static func book_chest(n: Dictionary, run_id: String, stage: String, win: bool, 
         out.append(give(n, roll_item(rng, data, sp, classes), data))
     return {"kind": kind, "items": out}
 
+# KES-C-130: the run's own drops (an elite's, BattleSim result elite_drops; the one way in for drops
+# found in a run, KES-C-132 adds its finds here), booked into n in place on any outcome: each drop
+# {key, kind, odds (a chests row, "normal"), up (qualities raised, at most orange)} rolls one item at
+# the stage's level (drop_level) on its own stream (profile_id, run_id and the drop's key), so the
+# same run always books the same items. Returns the give() receipts, each with its key and kind.
+static func book_drops(n: Dictionary, run_id: String, stage: String, drops: Array, ids: Array, data: Dictionary) -> Array:
+    var out: Array = []
+    var cap := stage_cap(data, stage)
+    if drops.is_empty() or cap <= 0 or cfg(data).is_empty():
+        return out
+    var ch: Dictionary = cfg(data).chests
+    var classes := team_classes(data, ids)
+    for d in drops:
+        var rng := RandomNumberGenerator.new()
+        rng.seed = hash("%s/%s/%s/drop" % [str(n.get("profile_id", "")), run_id, str(d.get("key", ""))])
+        var odds := odds_up(ch.get(str(d.get("odds", "normal")), ch.normal).odds, int(d.get("up", 0)))
+        var r := give(n, roll_item(rng, data, {"level": drop_level(rng, data, cap), "q": _pick(rng, odds)}, classes), data)
+        r["key"] = str(d.get("key", ""))
+        r["kind"] = str(d.get("kind", ""))
+        out.append(r)
+    return out
+
+# Quality odds with every quality raised k steps (the top one keeps what would go past it).
+static func odds_up(odds: Array, k: int) -> Array:
+    var out: Array = []
+    out.resize(odds.size())
+    out.fill(0.0)
+    for q in range(odds.size()):
+        var to := mini(q + maxi(0, k), odds.size() - 1)
+        out[to] = float(out[to]) + float(odds[q])
+    return out
+
 # ---- receipts (spending) ----
 
 static func find_op(b: Dictionary, req: String) -> Dictionary:

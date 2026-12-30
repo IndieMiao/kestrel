@@ -279,7 +279,8 @@ static func receipt(b: Dictionary, run_id: String) -> Dictionary:
 # run; a victory books the stage's chest (Gear.book_chest, plan A) into the kit in this same body,
 # so the items are there whether or not the chest is ever opened, and a run_id booked again gives
 # nothing again (receipt "chest", "drops" the chest's items); a victory also gives the market's
-# free refresh back.
+# free refresh back. KES-C-130: the run's own drops (run.elite_drops, the elites') are booked on
+# any outcome through Gear.book_drops (receipt "finds", only when there are any).
 # Returns {body, receipt, duplicate}. A run_id already booked returns the stored receipt
 # and the body unchanged.
 static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: String, cfg: Dictionary,
@@ -342,6 +343,8 @@ static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: Strin
                 n["kit"] = Gear.fresh_gear()
             var chest := Gear.book_chest(n, run_id, stage, win, first_win, TeamRules.slots(run.get("team", n.team)), data)
             loot = {"drops": chest.items, "scrap": 0, "chest": chest.kind}
+            # KES-C-130: the run's own drops (the elites'), on a loss too.
+            loot["finds"] = Gear.book_drops(n, run_id, stage, run.get("elite_drops", []), TeamRules.slots(run.get("team", n.team)), data)
             if win and bool(Gear.cfg(data).get("market", {}).get("free_per_win", false)):
                 n.kit.market.free = true
         else:
@@ -363,6 +366,8 @@ static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: Strin
         "slots": slots, "slot_hero": slot_hero, "gift": gift, "rated": rated, "unlocks": unlocked, "heroes_xp": heroes_xp}
     if loot.has("chest"):
         e["chest"] = str(loot.chest)     # KES-C-99 (new gear on): "", normal, boss or replay
+    if not loot.get("finds", []).is_empty():
+        e["finds"] = loot.finds          # KES-C-130: items from the run's drops (Gear.book_drops receipts)
     # KES-C-71: enemies this run met join the bestiary ("met_new": the ones met for the first time).
     e["met_new"] = Bestiary.record(n, run.get("met", []))
     n.ledger.append(e)
