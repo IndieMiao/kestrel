@@ -113,7 +113,8 @@ func maps():
             var old := stage_map(id, sd, {"weights": ones(Content.find_stage(data.battle, id).field.order), "late": {}, "ensure": {}})
             check(same_spots(old, m), "%s map %d: the packs stand where they did" % [id, sd])
         print("C131_MAP %s new enemies on maps 1-10: %s" % [id, counts])
-    # 1-1: the bombers only in the farther half of the pack rooms (walk from the start).
+    # 1-1: the bombers drawn only in the farther half of the pack rooms (walk from the start); KES-C-133
+    # (packs.first) puts two in every room on top, so outside the late rooms only those.
     for sd in range(1, 11):
         var st: Dictionary = DungeonSim.stage_entry(data, data.dungeon, "pine_01")
         var cfg := DungeonSim.stage_cfg(data.dungeon, st.over)
@@ -121,9 +122,11 @@ func maps():
         var late := DungeonGen.room_late(cfg, m)
         var rooms := range(m.rooms.size()).filter(func(i): return i != m.start).size()
         check(late.size() >= 1 and late.size() < rooms, "1-1 map %d: %d of %d pack rooms are late" % [sd, late.size(), rooms])
-        for p in m.packs:
-            if p.units.any(func(u): return str(u[0]) == "bomber"):
-                check(late.has(int(p.room)), "1-1 map %d: a bomber in a late room only (room %d)" % [sd, p.room])
+        for pi in range(m.packs.size()):
+            var p: Dictionary = m.packs[pi]
+            for ui in range(p.units.size()):
+                if str(p.units[ui][0]) == "bomber" and not late.has(int(p.room)):
+                    check(m.get("first_set", []).has([pi, ui]), "1-1 map %d: a bomber outside the late rooms is a first-room one (room %d)" % [sd, p.room])
 
 # ---- a quiet test field: the stage's map, everything but our own enemies taken off ----
 

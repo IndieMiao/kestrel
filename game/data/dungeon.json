@@ -59,6 +59,8 @@
   "note_c112": "KES-C-112: smaller packs spread over the room (C-111: per_tiles 200, min 2, max 3, gap 8, size 3-5, spacing 52)",
   "late": {},
   "ensure": {},
+  "first": {},
+  "note_c133": "KES-C-133: first {rooms: k, units: {unit: n}}: each of the k pack rooms nearest the start (by walk, default 1) holds at least n of each unit, other units of its packs turned into them one a pack in turn from the pack nearest the start (own random stream; ensure leaves them alone). The chapter stages set it in battle.json (1-1 two bombers in every room, 1-2 a shaman and a guard in the first room).",
   "note_c131": "KES-C-131: late {from, weights}: the pack rooms in the farthest share of the walk from the start (from 0.5: the farther half) add these weights; ensure {unit: n}: a map with fewer turns other units of its packs into it (own random stream). The chapter stages set them in battle.json stages[].dungeon.packs."
  },
  "ai": {

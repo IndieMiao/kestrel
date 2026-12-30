@@ -2,7 +2,8 @@ extends SceneTree
 # KES-C-129 evidence tool (not in check.py; needs a display): 1-1 through scenes/battle.tscn with a new
 # profile (布鲁诺 alone, level 1), dungeon seed 1, the autopilot; one screenshot a moment after the
 # kills take 布鲁诺 to level 2 (the line under the top band, no panel, no run XP bar) and one of the
-# result. The C-116 tools' set-up (tests/c116_shots.gd battle).
+# result. The C-116 tools' set-up (tests/c116_shots.gd battle). KES-C-133: three more of the line, 4, 75 and
+# 140 ticks after it shows (fading in, held, fading out).
 #   godot --path game --resolution 720x1280 --script res://tests/c129_shots.gd -- <out dir>
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const Pilot = preload("res://tests/lib/dungeon_pilot.gd")
@@ -46,6 +47,10 @@ func run():
             seen = n
         if seen >= 0 and n == seen + 20:
             await shot("c129-hero-level-pine_01")
+        # KES-C-133 (PM, C-133#3): the same line fading in, held and fading out (2.5 s = 150 ticks).
+        for k in [4, 75, 140]:
+            if seen >= 0 and n == seen + k:
+                await shot("c129-hero-level-pine_01-t%03d" % k)
         if n % 120 == 0:
             view.queue_redraw()
             await process_frame

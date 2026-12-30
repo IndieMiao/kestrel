@@ -451,9 +451,11 @@ func boss_whole_arena():
 
 # A player kiting round the arena: out of a red warning first (the autopilot's dodge), else on to
 # the next of four spots near the arena's corners (the heroes fight what comes into reach).
+# KES-C-133: the rally point's own dodge (the pilot's dodge now drags a hero out first, which changes the
+# kiting this measures).
 class Fake:
     static func drive(s):
-        var g = Pilot.dodge(s)
+        var g = Pilot.dodge_center(s)
         if g == null:
             var r: Rect2i = s.arena_rect()
             var ring := [Vector2i(4, 8), Vector2i(23, 8), Vector2i(23, 28), Vector2i(4, 28)]
