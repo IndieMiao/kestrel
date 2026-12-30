@@ -30,6 +30,7 @@
   "confirm_buttons":{"yes":[150,780,200,96],"no":[370,780,200,96]},
   "choice_cards":{"rush":[80,540,270,300],"regroup":[370,540,270,300]},
   "xp_bar":[96,118,500,8],
+  "hero_toast":[24,262,540,52],
   "levelup_panel":[24,290,672,730],
   "levelup_cards":[[40,400,200,480],[260,400,200,480],[480,400,200,480]],
   "levelup_panel4":[16,96,688,1180],
@@ -187,7 +188,7 @@
   "hit_flash_sec":0.1,"number_sec":0.8,"number_merge_sec":0.1,"blast_sec":0.35,"ray_sec":0.12,
   "spark_sec":0.2,"coin_sec":0.7,"dodge_sec":0.7,"team_hit_sec":0.5,
   "circle_dim_after_sec":0.8,"circle_dim_alpha":0.5,
-  "boss_flash_sec":0.35,"mob_hit_sec":0.45
+  "boss_flash_sec":0.35,"mob_hit_sec":0.45,"hero_toast_sec":2.5
  },
  "warn":{"area_alpha":0.12,"fill_alpha":0.24,"front_color":"ffe7a3","front_width":3,"final_sec":0.3,"final_width":6},
  "mob_attack":{"physical":"f5b331","physical_edge":"e07a1c","magic":"8a4ab8","magic_core":"d68ae0","number_size":24,
@@ -216,7 +217,7 @@
   "confirm_retry":"重新开始本关？","confirm_quit":"退出本关？","confirm_keep":"按失败结算，保留金币 %d",
   "yes":"确认","no":"取消",
   "choice_title":"第 %d 波清空 · 二选一",
-  "level":"Lv %d","levelup_title":"升级 Lv %d · 三选一","levelup_evolve":"进化","levelup_new":"新","levelup_lv":"Lv %d → %d","levelup_owned":"已有：%s",
+  "level":"Lv %d","levelup_title":"升级 Lv %d · 三选一","hero_level_up":"%s 升到 %d 级 · 天赋点 +%d","levelup_evolve":"进化","levelup_new":"新","levelup_lv":"Lv %d → %d","levelup_owned":"已有：%s",
   "rush":"全队急速","rush_desc":"普攻间隔 ×%s",
   "regroup":"重整","regroup_desc":"回复 %d%% 生命\n+%d 临时护盾",
   "wave":"%d/%d","goal_kills":"%d/%d","goal_boss":"首领 %d%%","hp":"%d/%d","shield":"+%d 盾",

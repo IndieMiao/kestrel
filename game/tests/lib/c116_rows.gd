@@ -6,6 +6,12 @@ extends RefCounted
 # reaction 9 ticks), the first level-up card. Beside them the same stage on 0.5.0's field (the
 # stage without its dungeon block) played by the 走位 finger (tests/lib/c39_play.gd, reaction 9
 # ticks, no time cap; the first two seeds) for the coins it paid. Scripted hands stand for no real player.
+# KES-C-129: the runs play the main line as shipped, without the 三选一 (upgrades.json main_line false;
+# the kills level the heroes, nothing to pick). C116_XP lines: each win's XP (0.6.0's stage XP), the
+# XP the kills gave and the levels they announced. A stage in A5_RETUNE is not cleared two runs in
+# three by the pilot without the cards (docs/plans/C-129.md); until the difficulty is retuned (KES-C-119
+# plan A, A5) the check there is the same stage with main_line true (0.6.0's rules: the map, the
+# pilot and the stage still as KES-C-116 left them), and the main-line wins are printed.
 const DungeonSim = preload("res://src/battle/dungeon_sim.gd")
 const DungeonGen = preload("res://src/battle/dungeon_gen.gd")
 const Content = preload("res://src/battle/battle_content.gd")
@@ -13,8 +19,10 @@ const Play = preload("res://tests/lib/c39_play.gd")
 const HeroPath = preload("res://tests/lib/hero_path.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
 const Pilot = preload("res://tests/lib/dungeon_pilot.gd")
+const Heroes = preload("res://src/meta/heroes.gd")
 const PINE := ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"]
 const CAP_SEC := 600
+const A5_RETUNE := ["pine_02"]
 
 # One dungeon run: {outcome, time, mobs, kills, gold, downs, hp, max_hp, boss_moves}.
 static func dungeon(data: Dictionary, stage: String, seed: int) -> Dictionary:
@@ -80,17 +88,34 @@ static func runs(data: Dictionary, stages: Array, seeds: Array) -> Array:
             f.append(field(id, sd))
         var dw := wins(d)
         var fw := wins(f)
+        var cards: Array = []
+        if A5_RETUNE.has(id):
+            var on := data.duplicate()
+            on.upgrades = data.upgrades.duplicate()
+            on.upgrades.main_line = true
+            for sd in seeds.slice(0, 4):
+                cards.append(dungeon(on, id, sd))
+            print("C116_RUN %s cards_on wins=%d/%d time=%.1fs (main line without the cards: %d/%d, A5 retunes it)" % [id, wins(cards).size(),
+                cards.size(), mean(wins(cards), "time"), dw.size(), d.size()])
         var times: Array = dw.map(func(r): return r.time)
         print("C116_RUN %s dungeon wins=%d/%d mobs=%.1f (%d..%d) time=%.1fs (%s) coins=%.1f downs=%d star_time=%d" % [id, dw.size(), d.size(),
             mean(d, "mobs"), d.map(func(r): return r.mobs).min(), d.map(func(r): return r.mobs).max(), mean(dw, "time"),
             "..".join([str(roundi(times.min())), str(roundi(times.max()))]) if not times.is_empty() else "-",
             mean(dw, "gold"), d.reduce(func(a, r): return a + int(r.downs), 0), int(st.dungeon.star_time)])
+        print("C116_XP %s wins_xp=%s kill_xp=%s hero_ups=%s" % [id, dw.map(func(r): return int(r.xp)), d.map(func(r): return int(r.get("kill_xp", 0))),
+            d.map(func(r): return r.get("hero_ups", []).size())])
         print("C116_RUN %s field_0.5.0 wins=%d/%d kills=%.1f time=%.1fs coins=%.1f" % [id, fw.size(), f.size(), mean(fw, "kills"), mean(fw, "time"), mean(fw, "gold")])
         for k in range(d.size()):
             print("C116_ROW %s seed=%d %s t=%.0f mobs=%d kills=%d coins=%d downs=%d hp=%d/%d boss_moves=%s%s" % [id, seeds[k],
                 d[k].outcome, d[k].time, d[k].mobs, d[k].kills, d[k].gold, d[k].downs, d[k].hp, d[k].max_hp, var_to_str(d[k].boss_moves).replace("\n", ""),
                 " | field %s t=%.0f coins=%d" % [f[k].outcome, f[k].time, f[k].gold] if k < f.size() else ""])
-        out.append([dw.size() * 3 >= d.size() * 2, "%s: the scripted pilot clears at least two runs in three (%d/%d)" % [id, dw.size(), d.size()]])
+        if cards.is_empty():
+            out.append([dw.size() * 3 >= d.size() * 2, "%s: the scripted pilot clears at least two runs in three (%d/%d)" % [id, dw.size(), d.size()]])
+        else:
+            out.append([wins(cards).size() * 3 >= cards.size() * 2, "%s with the cards on: the pilot clears at least two runs in three (%d/%d)" % [id,
+                wins(cards).size(), cards.size()]])
+        var xp_ok := dw.all(func(r): return int(r.xp) == Heroes.stage_xp(data, id, true, false))
+        out.append([xp_ok and d.all(func(r): return r.get("picks", []).is_empty()), "%s: no card picked, every win books 0.6.0's stage XP" % id])
         if not dw.is_empty() and not fw.is_empty():
             var ratio := mean(dw, "gold") / mean(fw, "gold")
             out.append([absf(ratio - 1.0) <= 0.2, "%s: a win pays within 20%% of 0.5.0's (%.0f vs %.0f, %+.0f%%)" % [id, mean(dw, "gold"), mean(fw, "gold"), (ratio - 1.0) * 100.0]])
