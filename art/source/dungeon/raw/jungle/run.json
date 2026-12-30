@@ -1,24 +1,28 @@
 {
- "card": "KES-C-112",
+ "card": "KES-C-132",
  "theme": "jungle",
  "apicheck": {
   "ok": true,
   "problems": [],
-  "spec_sha256": "dd2bda11f55b050b732e65d7b1b5aef4a2c18253b468139caa6a260dcaa294e6"
+  "spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6"
  },
- "started_at": "2026-12-26T13:46:17Z",
+ "started_at": "2026-12-30T06:03:22Z",
  "items": {
-  "pillar": "pillar-0025",
-  "pillar_b": "pillar_b-0026",
-  "edge_tree": "edge_tree-0027",
-  "edge_tree_b": "edge_tree_b-0028"
+  "prop_leaves": "kept",
+  "prop_leaves_open": "prop_leaves_open-0031",
+  "prop_trash": "prop_trash-0032",
+  "prop_trash_open": "prop_trash_open-0033",
+  "prop_chest": "prop_chest-0034",
+  "prop_chest_open": "prop_chest_open-0035",
+  "shrine": "shrine-0036",
+  "herb": "herb-0037"
  },
  "balance_before": {
   "credits_usd": 2.1651182876163,
   "subscription": {
    "status": "active",
    "plan": "Tier 1: Pixel Apprentice",
-   "generations": 1582.662516645833,
+   "generations": 1519.662516645833,
    "total": 2000.0
   }
  },
@@ -27,12 +31,12 @@
   "subscription": {
    "status": "active",
    "plan": "Tier 1: Pixel Apprentice",
-   "generations": 1578.662516645833,
+   "generations": 1512.662516645833,
    "total": 2000.0
   }
  },
- "finished_at": "2026-12-26T13:47:36Z",
- "provider_requests": 6,
- "spent_usd_run": 0.032,
- "spent_usd_total": 0.648
+ "finished_at": "2026-12-30T06:04:11Z",
+ "provider_requests": 9,
+ "spent_usd_run": 0.056,
+ "spent_usd_total": 0.712
 }

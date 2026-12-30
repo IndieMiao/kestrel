@@ -227,6 +227,7 @@ func _ready():
     impact = Impact.new(Impact.load_config(impact_path), art.scale, flow.sim.hz)
     fx.heavy_tags = impact.cfg.heavy_tags
     fx.school_colors = flow.ui.get("school_colors", {})
+    fx.kit_colors = flow.ui.get("kit_quality_colors", [])
     _num = _number_style()
     hitstop_on = bool(impact.cfg.hitstop.on) and not manual
     trans = PixelTransition.new(PixelTransition.load_config(transitions_path), art.scale)
@@ -2076,6 +2077,7 @@ func _layer_hud():
         draw_rect(Rect2(xr.position, Vector2(xr.size.x * clampf(float(h.xp) / maxf(1, h.xp_need), 0, 1), xr.size.y)), ui_color("bar", "xp"))
         dstr(Vector2(24, xr.end.y + 1), flow.text("level") % h.level, HORIZONTAL_ALIGNMENT_LEFT, 70, 18, Color("9fe8ff"))
     _boss_bar()
+    _boons(h.get("boons", []))
     for i in range(h.avatars.size()):
         _hero_chip(hero_chip_rect(i), h.avatars[i])
     _boss_banner()
@@ -2086,6 +2088,62 @@ func _layer_hud():
     _huddle_guide(h.huddle_guide)
     _huddle_button(h.huddle)
     _stick()
+
+# KES-C-132: one chip per shrine boon running: its name and seconds left in its colour, a bar that
+# drains with the time left. The battle never stops for it.
+var boons_drawn := 0
+func _boons(list: Array):
+    boons_drawn = 0
+    for b in list:
+        var r: Rect2 = b.rect
+        var col := Color(str(b.color))
+        box(r, Color(0.07, 0.1, 0.16, 0.85), col, 3.0)
+        draw_rect(Rect2(r.position + Vector2(6, r.size.y - 9), Vector2((r.size.x - 12) * float(b.share), 4)), col)
+        dstr(Vector2(r.position.x, r.position.y + r.size.y * 0.5 + 6), b.text, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 22, col)
+        boons_drawn += 1
+
+# KES-C-132 本局拾取 under the chest: a strip with the coins and herbs picked up and one small card per
+# item (its slot icon in its quality's rim, 售 on one sold over a full bag), the sold line under it.
+# Returns the height used.
+var haul_drawn := false
+func _haul_strip(r: Rect2, m: Dictionary) -> float:
+    haul_drawn = true
+    var h := r.size.y
+    box(r, Color("1c3652"))
+    var inner := box_inner(r)
+    var tw := tag_width(m.title)
+    _tag(Vector2(inner.position.x + 4, r.position.y + r.size.y * 0.5 - 15), m.title, "plain")
+    var x := inner.position.x + tw + 16
+    var cy := r.position.y + r.size.y * 0.5
+    if m.empty:
+        dstr(Vector2(x, cy + 9), m.empty_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("8aa2b8"))
+    else:
+        if int(m.gold) > 0:
+            icon("icon_gold", Vector2(x + 12, cy), Color.WHITE, 1)
+            var gs: String = flow.text("plus") % int(m.gold)
+            dstr(Vector2(x + 28, cy + 9), gs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("ffd166"))
+            x += 36 + font.get_string_size(gs, HORIZONTAL_ALIGNMENT_LEFT, -1, fs(24)).x + 8
+        if int(m.herbs) > 0:
+            var hs := "草药×%d" % int(m.herbs)
+            dstr(Vector2(x, cy + 9), hs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("7be37b"))
+            x += font.get_string_size(hs, HORIZONTAL_ALIGNMENT_LEFT, -1, fs(24)).x + 12
+        var n: int = m.items.size()
+        var room := floori((inner.end.x - x) / 46.0)
+        for i in range(mini(n, room)):
+            var it: Dictionary = m.items[i]
+            if i == room - 1 and n > room:
+                dstr(Vector2(x, cy + 9), "+%d" % (n - i), HORIZONTAL_ALIGNMENT_LEFT, 40, 24, Color("ffe9a8"))
+                break
+            var cr := Rect2(Vector2(x, cy - 20), Vector2(40, 40))
+            draw_rect(cr, Color("10223a"))
+            draw_rect(cr, kit_color(int(it.q)), false, 3.0)
+            icon(str(it.icon), cr.get_center(), Color.WHITE if it.to != "sold" else Color(0.6, 0.6, 0.6), 1)
+            x += 46
+    if m.sold_line != "":
+        h += icon_row(Rect2(r.position.x, r.end.y + 2, r.size.x, 30), "icon_gold", m.sold_line, 22, Color("ffd166")) + 2.0
+    if m.kept_line != "":
+        h += icon_row(Rect2(r.position.x, r.position.y + h + 2, r.size.x, 30), "", m.kept_line, 22, Color("7bead3")) + 2.0
+    return h
 
 # KES-C-103 集合 button, from BattleFlow.huddle_model() (design 9.5: 可用 / 集合中 / 冷却 / 只剩一人).
 func _huddle_button(m: Dictionary):
@@ -2666,7 +2724,10 @@ func _result_panel():
     var kit_chest := {}
     if flow.kit_on():
         # KES-C-100 (design 11.5): coins, XP and tickets as small chips, then the chest (closed until
-        # tapped; its items are already in the bag).
+        # tapped; its items are already in the bag). KES-C-132: on a first clear whose 新功能 strip and
+        # slot line fill the panel, 本局拾取 is one more chip (the bag and the items picked up).
+        if m.get("haul", {}).get("chip", false):
+            cells = cells + [{"icon": "icon_bag", "text": m.haul.chip_text, "q": -1, "tag": "", "gear": false}]
         _kit_view.reward_chips(self, cells, cy)
         kit_chest = flow.kit.chest_model(lift)
         _kit_view.chest_area(self, kit_chest)
@@ -2680,6 +2741,12 @@ func _result_panel():
                 _reward_cell(Rect2(x0 + j * (float(C.w) + float(C.gap)), cy, float(C.w), float(C.h)), cell)
             cy += float(C.h) + float(C.gap)
         cy = maxf(cy + 4.0, float(C.y) - lift + float(C.h) + 12.0)
+    haul_drawn = false
+    if not m.get("haul", {}).is_empty():
+        if m.haul.get("chip", false):
+            haul_drawn = true      # a first clear that also opened something: the haul is a reward chip
+        else:
+            cy += _haul_strip(Rect2(ix + 8, cy + 2, iw - 16, 56), m.haul) + 8.0
     if not m.unlocks.items.is_empty():
         cy += _unlock_strip(Rect2(ix + 8, cy + 2, iw - 16, 60), m.unlocks) + 8.0
     if m.slot_line != "":

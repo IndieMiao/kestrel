@@ -22,6 +22,7 @@ var team_hit_tick := -100000
 var number_seq := 0      # KES-C-50: numbers alternate their sideways drift by this
 var heavy_tags: Array = []   # KES-C-50 impact.json heavy_tags: these hits get the bigger number
 var school_colors := {}      # KES-C-102 ui.json school_colors (the view sets it): heal numbers
+var kit_colors: Array = []      # KES-C-132 ui.json kit_quality_colors (the view sets it): picked-up items
 
 func _init(fx_cfg: Dictionary, tick_hz := 60):
     fx = fx_cfg
@@ -112,6 +113,30 @@ func consume(sim, events: Array):
                 if last_pos.has(e.target):
                     items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec), "pos": last_pos[e.target],
                         "text": "眩晕", "color": "ffd166"})
+            "pickup":
+                # KES-C-132: what was picked up rises from where it lay: coins, the herb's HP, the item's
+                # name in its quality's colour.
+                var txt := ""
+                var col := "ffd166"
+                match str(e.kind):
+                    "gold":
+                        txt = "+%d" % int(e.amount)
+                    "herb":
+                        txt = "草药 +%d" % int(e.amount)
+                        col = "7be37b"
+                    "gear":
+                        txt = str(e.name)
+                        var qc: Array = kit_colors
+                        col = str(qc[int(e.q)]) if int(e.q) < qc.size() else "ffffff"
+                if txt != "":
+                    items.append({"kind": "text", "t0": t, "dur": ticks(fx.coin_sec) * 2, "pos": e.pos + Vector2(0, -50), "text": txt, "color": col})
+            "shrine":
+                items.append({"kind": "text", "t0": t, "dur": ticks(fx.coin_sec) * 3, "pos": e.pos + Vector2(0, -120),
+                    "text": "%s神龛" % str(e.name), "color": "fff2b0"})
+                items.append({"kind": "blast", "t0": t, "dur": ticks(fx.blast_sec) * 2, "pos": e.pos, "radius": 110.0, "blast": "boss"})
+            "prop_spawn":
+                items.append({"kind": "text", "t0": t, "dur": ticks(fx.number_sec) * 2, "pos": e.pos + Vector2(0, -60),
+                    "text": "窜出来了！", "color": "ff9c8a"})
             "loot":
                 # K06b: the drop is booked at once; this only shows its name rising from the squad.
                 var names := {}

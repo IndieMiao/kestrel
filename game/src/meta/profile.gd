@@ -280,6 +280,11 @@ static func receipt(b: Dictionary, run_id: String) -> Dictionary:
 # so the items are there whether or not the chest is ever opened, and a run_id booked again gives
 # nothing again (receipt "chest", "drops" the chest's items); a victory also gives the market's
 # free refresh back.
+# KES-C-132 (also only with the new gear on): run.haul.items (DungeonSim: picked up from the ground, a
+# loss included) go into the kit after the chest, each through Gear.give (bag, stash, then a white or
+# blue over a full stash is sold for its price); receipt "picks" (the give() receipts) and "pick_gold"
+# (coins picked up, already part of run.gold). No new save fields: the items are kit items like the
+# chest's and the receipt is a ledger entry.
 # Returns {body, receipt, duplicate}. A run_id already booked returns the stored receipt
 # and the body unchanged.
 static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: String, cfg: Dictionary,
@@ -342,6 +347,12 @@ static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: Strin
                 n["kit"] = Gear.fresh_gear()
             var chest := Gear.book_chest(n, run_id, stage, win, first_win, TeamRules.slots(run.get("team", n.team)), data)
             loot = {"drops": chest.items, "scrap": 0, "chest": chest.kind}
+            # KES-C-132: what the run picked up from the ground (a loss keeps it too: the sim's haul is
+            # already empty when dungeon.json props keep_on_defeat is off), after the chest.
+            var picks: Array = []
+            for it in run.get("haul", {}).get("items", []):
+                picks.append(Gear.give(n, it, data))
+            loot["picks"] = picks
             if win and bool(Gear.cfg(data).get("market", {}).get("free_per_win", false)):
                 n.kit.market.free = true
         else:
@@ -363,6 +374,11 @@ static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: Strin
         "slots": slots, "slot_hero": slot_hero, "gift": gift, "rated": rated, "unlocks": unlocked, "heroes_xp": heroes_xp}
     if loot.has("chest"):
         e["chest"] = str(loot.chest)     # KES-C-99 (new gear on): "", normal, boss or replay
+    if loot.has("picks"):
+        # KES-C-132: the items picked up (give() receipts: bag, stash or sold over a full stash) and the
+        # coins picked up (already in coins).
+        e["picks"] = loot.picks
+        e["pick_gold"] = int(run.get("haul", {}).get("gold", 0))
     # KES-C-71: enemies this run met join the bestiary ("met_new": the ones met for the first time).
     e["met_new"] = Bestiary.record(n, run.get("met", []))
     n.ledger.append(e)

@@ -279,6 +279,11 @@ func last_stage():
     f._roster_from_profile()
     f.roster.set_team({"lead": "bruno", "aids": ["penny", "nick"]})
     f.profile = Profile.with_team(f.profile, f.roster.team)
+    # KES-C-132: on the map as this card made it (no props): with props seed 1 passes a 疾风 shrine whose
+    # boon is still on when the ogre wakes, and it falls before its leap (tests/c132_loot.gd has the props).
+    f.data = f.data.duplicate()
+    f.data.dungeon = f.data.dungeon.duplicate(true)
+    f.data.dungeon.props.on = false
     f.next_seed = 1
     f.new_run("pine_05")
     f.sim.opts["seed"] = 1

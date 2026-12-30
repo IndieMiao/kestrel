@@ -1,0 +1,159 @@
+extends SceneTree
+# KES-C-132 evidence tool (not in check.py): props, shrines, ground loot and the result's 本局拾取 in the
+# game (scenes/battle.tscn) with the team a player has on reaching each stage (tests/lib/hero_path.gd),
+# driven by the looting autopilot (tests/lib/loot_pilot.gd). Shots: each kind of prop standing and
+# being opened, a shrine and its boon on the HUD, loot glowing on the ground, the 1-1 and 1-3 results
+# (a victory), a defeat that kept its haul and a full bag sold for coins. Not a physical screen:
+# Xvfb + Mesa llvmpipe.
+#   xvfb-run -a -s "-screen 0 720x1280x24" godot --path game --resolution 720x1280 \
+#     --script res://tests/c132_shots.gd -- <out dir>
+const Content = preload("res://src/battle/battle_content.gd")
+const Unlocks = preload("res://src/meta/unlocks.gd")
+const Profile = preload("res://src/meta/profile.gd")
+const Gear = preload("res://src/meta/gear.gd")
+const Pilot = preload("res://tests/lib/dungeon_pilot.gd")
+const Loot = preload("res://tests/lib/loot_pilot.gd")
+const HeroPath = preload("res://tests/lib/hero_path.gd")
+const Play = preload("res://tests/lib/c39_play.gd")
+const HZ := 60
+var out := ""
+var view
+var f
+var failures := 0
+var taken := {}
+
+func check(ok: bool, what: String):
+    if not ok:
+        failures += 1
+        printerr("FAIL ", what)
+
+func _initialize():
+    Unlocks.all_open = true
+    run.call_deferred()
+
+func run():
+    var args := OS.get_cmdline_user_args()
+    out = args[0] if args.size() > 0 else OS.get_user_data_dir()
+    DirAccess.make_dir_recursive_absolute(out)
+    view = load("res://scenes/battle.tscn").instantiate()
+    view.save_dir = ""
+    view.settings_path = "user://c132_shots_settings.cfg"
+    DirAccess.remove_absolute(view.settings_path)
+    view.manual = true
+    root.add_child(view)
+    f = view.flow
+    await stage_run("pine_01", 3, true)
+    await stage_run("pine_03", 2, true)
+    await stage_run("pine_02", 2, false)
+    await full_bag("pine_04", 1)
+    for k in ["leaves", "trash", "crate", "bones", "chest", "shrine", "boon", "loot"]:
+        check(taken.has(k), "a shot of " + k)
+    DirAccess.remove_absolute(view.settings_path)
+    print("C132_SHOTS failures=", failures)
+    quit(1 if failures else 0)
+
+func shot(name: String):
+    view.queue_redraw()
+    await process_frame
+    await process_frame
+    var img: Image = root.get_texture().get_image()
+    img.save_png(out.path_join(name + ".png"))
+    print("C132_SHOT ", name, " overlay=", f.overlay, " stage=", f.stage_id, " theme=", f.theme,
+        " left=", f.sim.mobs_left() if f.dungeon_sim() else -1)
+
+func team_for(id: String):
+    var lv: Dictionary = HeroPath.levels(f.data)[id]
+    for h in lv:
+        f.profile.heroes.owned[h] = HeroPath.spend(f.data, str(h), int(lv[h])).heroes.owned[h]
+    var team: Dictionary = Play.stage_team(id, f.data)
+    f.profile.team_slots = 1 + team.aids.filter(func(x): return x != null).size()
+    f._roster_from_profile()
+    f.roster.set_team(team)
+    f.profile = Profile.with_team(f.profile, f.roster.team)
+
+func start(id: String, seed: int):
+    team_for(id)
+    f.next_seed = seed
+    f.new_run(id)
+    f.sim.opts["seed"] = seed
+    f.sim.reset()
+
+# One looting run of stage id; shots of what comes on screen first (a prop of each kind when a hero
+# swings at it, a shrine just used with its boon, loot on the ground), then the result. win false:
+# the pilot stops once something was picked up and the run is quit (a loss that keeps its haul).
+func stage_run(id: String, seed: int, win: bool):
+    start(id, seed)
+    var s = f.sim
+    var n := 0
+    while s.outcome == "" and n < 60 * 400:
+        Pilot.steer(s, Loot.goal_of(s, 9))
+        view.tick(1.0 / HZ)
+        Pilot.pick(f)
+        n += 1
+        if n % 3 == 0:
+            await process_frame
+        for e in view.last_events:
+            await _maybe_shot(id, e)
+        if not win and s.picked.items.size() + int(s.picked.gold > 0) >= 2 and n > 60 * 20:
+            break
+    if not win:
+        f.quit()
+    while s.outcome == "" and n < 60 * 400:
+        view.tick(1.0 / HZ)
+        n += 1
+    for k in range(int(HZ * 1.5)):
+        view.tick(1.0 / HZ)
+    await shot("c132-result-%s-%s" % [id, "win" if win else "quit"])
+    if f.kit_on() and win:
+        f.kit.chest_open = true
+        await shot("c132-result-%s-chest" % id)
+
+func _maybe_shot(id: String, e: Dictionary):
+    match str(e.type):
+        "prop_hit":
+            var k := str(e.kind)
+            if not taken.has(k):
+                taken[k] = true
+                await shot("c132-prop-%s-%s" % [k, id])
+        "prop_open":
+            if str(e.kind) == "chest" and not taken.has("chest"):
+                taken["chest"] = true
+                for i in range(8):
+                    view.tick(1.0 / HZ)
+                await shot("c132-prop-chest-%s" % id)
+        "shrine":
+            if not taken.has("shrine"):
+                taken["shrine"] = true
+                taken["boon"] = true
+                for i in range(20):
+                    view.tick(1.0 / HZ)
+                await shot("c132-shrine-%s-%s" % [str(e.kind), id])
+        "loot_drop":
+            if int(e.get("q", -1)) >= 0 and not taken.has("loot"):
+                taken["loot"] = true
+                for i in range(12):
+                    view.tick(1.0 / HZ)
+                await shot("c132-loot-%s" % id)
+
+# A run with the bag and the stash full: the items picked up over them are sold on the result.
+func full_bag(id: String, seed: int):
+    start(id, seed)
+    var b: Dictionary = f.profile
+    if not b.has("kit"):
+        b["kit"] = Gear.fresh_gear()
+    var rng := RandomNumberGenerator.new()
+    rng.seed = 132
+    while b.kit.bag.size() < Gear.bag_size(f.data) or b.kit.stash.size() < Gear.stash_size(f.data):
+        Gear.give(b, Gear.roll_item(rng, f.data, {"level": 2, "q": 0}), f.data)
+    var s = f.sim
+    var n := 0
+    while s.outcome == "" and n < 60 * 400:
+        Pilot.steer(s, Loot.goal_of(s, 9))
+        view.tick(1.0 / HZ)
+        Pilot.pick(f)
+        n += 1
+        if n % 6 == 0:
+            await process_frame
+    for k in range(int(HZ * 1.5)):
+        view.tick(1.0 / HZ)
+    await shot("c132-result-%s-fullbag" % id)

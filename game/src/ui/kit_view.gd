@@ -511,7 +511,8 @@ func chest_area(v, m: Dictionary):
 # The rewards as a row of small chips (coins, XP, tickets) instead of the old cells (design 11.5).
 func reward_chips(v, cells: Array, y: float):
     var parts: Array = cells.filter(func(c): return not c.get("gear", false))
-    var ws: Array = parts.map(func(c): return maxf(140.0, v._parts_width([{"icon": str(c.icon)}, str(c.text)], v.fs(24), 1) + 40.0))
+    var least := 140.0 if parts.size() <= 3 else 108.0     # KES-C-132: four chips (本局拾取) still fit the panel
+    var ws: Array = parts.map(func(c): return maxf(least, v._parts_width([{"icon": str(c.icon)}, str(c.text)], v.fs(24), 1) + 40.0))
     var total := 0.0
     for w in ws:
         total += float(w)

@@ -39,7 +39,14 @@ extends "res://src/battle/battle_sim.gd"
 # A move that needs a hero within kit.reach (slam, sweep, summon) when the nearest is farther:
 # the next of kit.gap (charge, leap) instead, the rotation waits. dungeon.json abilities / buffs
 # rows join the skill and buff tables (copies; abilities.json and buffs.json are not changed).
+#
+# KES-C-132 (src/battle/dungeon_loot.gd, dungeon.json props): on the chapter's stages the map also has
+# interactable props (leaf piles, camp trash, crates, bone piles, a locked chest), shrines and loot on
+# the ground. A hero with no enemy to lock hits a closed prop inside the circle with its normal
+# attack; drops are picked up by walking over them; result().haul lists what this run picked up
+# (Profile.settle books its items). options.props false: none (tests that pin older numbers).
 const DungeonGen = preload("res://src/battle/dungeon_gen.gd")
+const DungeonLoot = preload("res://src/battle/dungeon_loot.gd")
 
 var dcfg: Dictionary = {}
 var dstage: Dictionary = {}
@@ -60,6 +67,14 @@ var dazes := 0                        # ... charges that ended on a wall (tests,
 var boss_woke := -1                   # KES-C-116: tick the boss first woke (-1: still asleep)
 var _wrng := RandomNumberGenerator.new()   # idle strolls
 var _brng := RandomNumberGenerator.new()   # the boss's arena spots
+var props_on := false                 # KES-C-132: props, shrines and ground loot on this stage
+var pcfg: Dictionary = {}             # ... dungeon.json props (with the stage's overrides)
+var props: Array = []                 # ... {id, kind, p, room, hits, radius, locked, open, opened_tick}
+var shrines: Array = []               # ... {id, kind, p, room, used, used_tick}
+var ground: Array = []                # ... drops on the ground {id, kind, p, from, ready, amount | heal | item}
+var boons := {}                       # ... shrine kind -> tick it runs out
+var picked := {}                      # ... this run's haul (DungeonLoot.haul)
+var _loot_id := 0
 
 func _init(content: Dictionary = {}, stage_id := "dungeon_01", options := {}):
     var base: Dictionary = content if not content.is_empty() else Content.load_all()
@@ -72,6 +87,10 @@ func _init(content: Dictionary = {}, stage_id := "dungeon_01", options := {}):
     map = options.get("dungeon_map", {})
     if map.is_empty():
         map = DungeonGen.generate(dcfg, dseed, bool(dstage.boss))
+    pcfg = DungeonLoot.cfg_of(dcfg)
+    props_on = DungeonLoot.enabled(dcfg, not chapter_stage(base, stage_id).is_empty()) and bool(options.get("props", true))
+    if props_on:
+        DungeonLoot.place(dcfg, map, str(dstage.get("theme", "dungeon")), stage_id)
     super(with_dungeon(base, d0, map, stage_id), stage_id, options)
 
 # ---- KES-C-116: the chapter stages ----
@@ -82,7 +101,7 @@ func _init(content: Dictionary = {}, stage_id := "dungeon_01", options := {}):
 # stage's packs.weights or boss.escort is its own). The stage's field and goal stay for the
 # plain BattleSim (the 0.5.0 field, kept as the fallback with the block taken out). dungeon.json
 # stages (dungeon_01, dungeon_02) stay as the experiment's own stages.
-const OVER_KEYS := ["map", "packs", "ai", "obstacles", "squad", "boss"]
+const OVER_KEYS := ["map", "packs", "ai", "obstacles", "squad", "boss", "props"]
 
 # The battle.json stage stage_id when it has a dungeon block, else {}.
 static func chapter_stage(base: Dictionary, stage_id: String) -> Dictionary:
@@ -193,6 +212,7 @@ func reset():
     _center_tile = Vector2i(-1, -1)
     _home_fields = {}
     field_slots = []
+    DungeonLoot.reset(self)
 
 # ---- spawning: every pack at the start, the boss in the boss room, nothing later ----
 
@@ -350,6 +370,11 @@ func ray_free(a: Vector2, b: Vector2, r: float) -> Vector2:
 # when it cannot see that either; a hero whose straight step was stopped (a corner) slides.
 func _think_and_move(h: Dictionary):
     var p0: Vector2 = h.p
+    _wall_move(h, p0)
+    if props_on:
+        DungeonLoot.hero_think(self, h, p0)     # KES-C-132: no enemy to lock: a prop in the circle
+
+func _wall_move(h: Dictionary, p0: Vector2):
     super._think_and_move(h)
     if h.down or h.get("dash") != null or str(h.intent) == "ATTACK":
         return
@@ -378,6 +403,47 @@ func _think_and_move(h: Dictionary):
             to = q
     h.p = _slide(p0, (to - p0).limit_length(minf(speed * dt, p0.distance_to(to))), r)
     unsticks += 1
+
+# ---- KES-C-132: props, shrines, loot ----
+
+func _normal_attacks(hits: Array):
+    super._normal_attacks(hits)
+    if props_on:
+        DungeonLoot.swings(self)
+
+func _cleanup():
+    super._cleanup()
+    DungeonLoot.tick(self)
+
+# 财富 doubles the coins of kills (and pickups, DungeonLoot.pick) while it runs.
+func _grant(key: String, amount: int):
+    if props_on and key.begins_with("kill:") and not ledger.has(key):
+        var k := DungeonLoot.gold_mult(self)
+        picked.bonus = int(picked.get("bonus", 0)) + amount * (k - 1)
+        amount *= k
+    super._grant(key, amount)
+
+# A victory picks up what is still on the ground; a loss keeps the haul unless keep_on_defeat is off.
+func _finish(result: String, reason: String):
+    if outcome != "":
+        return
+    if props_on and result == "victory":
+        DungeonLoot.sweep(self)
+    elif props_on and not bool(pcfg.get("keep_on_defeat", true)):
+        for k in ledger.keys():
+            if str(k).begins_with("pick:"):
+                ledger.erase(k)
+        picked.items = []
+        picked.gold = 0
+    super._finish(result, reason)
+
+func shrine_boons() -> Array:
+    return DungeonLoot.boons_view(self) if props_on else []
+
+func result() -> Dictionary:
+    var r := super.result()
+    r["haul"] = DungeonLoot.haul(self) if props_on else {}
+    return r
 
 # ---- enemies: idle / chase / return ----
 

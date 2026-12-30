@@ -153,6 +153,156 @@
    "ledger_ids": [
     "rune-0013"
    ]
+  },
+  "prop_crate": {
+   "file": "prop_crate.png",
+   "kind": "prop",
+   "size": [
+    40,
+    44
+   ],
+   "colors": 8,
+   "raw": "art/source/dungeon/raw/dungeon/prop_crate/a0.png",
+   "raw_sha256": "3a9e5e99fd8c9ae1672ee4cdad229bb59a3d173662a3832856e80ea016258173",
+   "sha256": "e438d75e3f1bb2bc885dee20f695dbcb2d400c55fb4cbcdeea69fae7d94d6cd7",
+   "ledger_ids": [
+    "prop_crate-0038"
+   ]
+  },
+  "prop_crate_open": {
+   "file": "prop_crate_open.png",
+   "kind": "prop",
+   "size": [
+    31,
+    23
+   ],
+   "colors": 6,
+   "raw": "art/source/dungeon/raw/dungeon/prop_crate_open/a0.png",
+   "raw_sha256": "96d070752789b4babf3671fe694bea9a34be33a24bd57565bc9e2256aa64c66e",
+   "sha256": "bb289d4b431ef54f44b194ed7a41ae6e57d4ecfd6ab54927cc0aa37bb6635b49",
+   "ledger_ids": [
+    "prop_crate_open-0039"
+   ]
+  },
+  "prop_bones": {
+   "file": "prop_bones.png",
+   "kind": "prop",
+   "size": [
+    40,
+    32
+   ],
+   "colors": 4,
+   "raw": "art/source/dungeon/raw/dungeon/prop_bones/a0.png",
+   "raw_sha256": "a0e11f7a5b1672290824b93eee17817e22a9f78b35a30a8ab24a7148589e2c4b",
+   "sha256": "d6e7e6490a77b608fdb72ed3544993ed38212bbfb9ed2dd458a40546a81f3d33",
+   "ledger_ids": [
+    "prop_bones-0040"
+   ]
+  },
+  "prop_bones_open": {
+   "file": "prop_bones_open.png",
+   "kind": "prop",
+   "size": [
+    35,
+    23
+   ],
+   "colors": 3,
+   "raw": "art/source/dungeon/raw/dungeon/prop_bones_open/a0.png",
+   "raw_sha256": "6b5feeff5018ff424de11fcf2d3935e5b8463dc325497a0ad0b211c7edaefe22",
+   "sha256": "f565e52d669fbe928a4009f494b053e994ee0956df209e42522d2d63eb41855e",
+   "ledger_ids": [
+    "prop_bones_open-0041"
+   ]
+  },
+  "prop_trash": {
+   "file": "prop_trash.png",
+   "kind": "prop",
+   "size": [
+    36,
+    26
+   ],
+   "colors": 15,
+   "raw": "art/source/dungeon/raw/dungeon/prop_trash/a0.png",
+   "raw_sha256": "8d567e9b1da527c439571af6c244f6fe7b74143f20d550419a18d9b6c39144ba",
+   "sha256": "ad664f3ce68f23013a4a8e10ddadad69176c8c31f2c1f694caf4b719ee461ae2",
+   "ledger_ids": [
+    "prop_trash-0042"
+   ]
+  },
+  "prop_trash_open": {
+   "file": "prop_trash_open.png",
+   "kind": "prop",
+   "size": [
+    38,
+    25
+   ],
+   "colors": 8,
+   "raw": "art/source/dungeon/raw/dungeon/prop_trash_open/a0.png",
+   "raw_sha256": "8b9ab74a11e9b94292bc2b3d867b70de1d3d82763fe346a8a3717761e331025b",
+   "sha256": "bcae48bf4f7f7db82c1ccdf126a6f74f89ff3c238fb30aedadb2ff6766d4e702",
+   "ledger_ids": [
+    "prop_trash_open-0043"
+   ]
+  },
+  "prop_chest": {
+   "file": "prop_chest.png",
+   "kind": "prop",
+   "size": [
+    34,
+    32
+   ],
+   "colors": 10,
+   "raw": "art/source/dungeon/raw/dungeon/prop_chest/a0.png",
+   "raw_sha256": "ad7596bff542e5bae7cccb47f4b9ca0fa9a7cef652932c89dd4695c511b0c399",
+   "sha256": "1a0b43e0070d1505a13e6f899f4fcea66f84e0754bb35c00350f79f60ccc710b",
+   "ledger_ids": [
+    "prop_chest-0044"
+   ]
+  },
+  "prop_chest_open": {
+   "file": "prop_chest_open.png",
+   "kind": "prop",
+   "size": [
+    35,
+    37
+   ],
+   "colors": 11,
+   "raw": "art/source/dungeon/raw/dungeon/prop_chest_open/a0.png",
+   "raw_sha256": "2c587f6068d524a08f298ed669de8d5ad149dc965d40eb9c794c4b2c5fe4ab92",
+   "sha256": "85a597453f4044b8e04c5e78adbd3788e5dc5f7c00de1cec48f0faf99891c6db",
+   "ledger_ids": [
+    "prop_chest_open-0045"
+   ]
+  },
+  "shrine": {
+   "file": "shrine.png",
+   "kind": "prop",
+   "size": [
+    36,
+    47
+   ],
+   "colors": 7,
+   "raw": "art/source/dungeon/raw/dungeon/shrine/a0.png",
+   "raw_sha256": "d3e3dd6cff6a18399eba921d91a1e84450cb5289351307ba07ef5754f7935c3e",
+   "sha256": "eee054aa232bff906b794bf2c3e508bbe95a27d9c40e7e7099be79b80f375177",
+   "ledger_ids": [
+    "shrine-0046"
+   ]
+  },
+  "herb": {
+   "file": "herb.png",
+   "kind": "prop",
+   "size": [
+    20,
+    20
+   ],
+   "colors": 5,
+   "raw": "art/source/dungeon/raw/dungeon/herb/a0.png",
+   "raw_sha256": "1fc7d079205a266fd4ae9272769d0a85bd697992f594c446b0b1e3c8c981abcd",
+   "sha256": "edc7a42cc0fecad9b4e8b60b415746bfb7a8d56ed37fa71d0ba7ce8a9e117db8",
+   "ledger_ids": [
+    "herb-0047"
+   ]
   }
  }
 }

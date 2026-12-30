@@ -1808,7 +1808,24 @@ func hud() -> Dictionary:
         "huddle": huddle_model(), "huddle_guide": huddle_guide_model(),
         "level_on": Upgrades.enabled(sim), "level": int(sim.up.get("level", 1)),
         "xp": int(sim.up.get("xp", 0)), "xp_need": Upgrades.need(sim) if Upgrades.enabled(sim) else 0,
+        "boons": boons_model(),
     }
+
+# KES-C-132: the shrine boons running now, for the HUD chips under the top bar: [{kind, name, line,
+# color, left (whole seconds), share (of the time left), rect}]. Empty off the dungeon or with none.
+func boons_model() -> Array:
+    if not dungeon_sim() or not sim.has_method("shrine_boons") or not overlay in ["", "pause", "confirm", "levelup", "falling"]:
+        return []
+    var L: Dictionary = ui.layout.get("boons", {"x": 24, "y": 196, "w": 196, "h": 44, "gap": 8})
+    var out: Array = []
+    for b in sim.shrine_boons():
+        var i := out.size()
+        b["left_s"] = ceili(float(b.left))
+        b["share"] = clampf(float(b.left) / maxf(0.001, float(b.full)), 0.0, 1.0)
+        b["text"] = text("boon") % [b.name, b.left_s]
+        b["rect"] = Rect2(float(L.x), float(L.y) + i * (float(L.h) + float(L.gap)), float(L.w), float(L.h))
+        out.append(b)
+    return out
 
 # Goal boss HP left in whole percent (0 once it is down).
 func boss_percent() -> int:
@@ -1948,7 +1965,41 @@ func _build_result() -> Dictionary:
         "boss": not sim.field.is_empty() and (sim.goal_cfg.has("boss") or (dungeon_sim() and sim.boss_id >= 0)),
         "cells": result_cells(first, int(receipt.get("coins", r.gold)), int(receipt.get("xp", r.xp)), int(receipt.get("tickets", 0)),
             receipt.get("drops", []), int(receipt.get("scrap", 0))),
+        "haul": haul_model(r),
     }
+
+# KES-C-132 本局拾取 on the result: what this run picked up from the ground, as booked (the receipt's
+# picks: in the bag, the stash, or sold over a full stash), {} off a dungeon with props. {title, gold
+# (coins picked up), herbs, items [{name, q, slot, icon, to, coins}], sold, sold_coins, sold_line, kept_line,
+# empty, chip / chip_text (a first clear's 新功能 strip and slot line fill the panel: one reward chip instead)}.
+func haul_model(r: Dictionary) -> Dictionary:
+    if not dungeon_sim() or not bool(sim.get("props_on")):
+        return {}
+    var h: Dictionary = r.get("haul", {})
+    var items: Array = []
+    var picks: Array = receipt.get("picks", []) if receipt.has("picks") else h.get("items", []).map(func(it): return {
+        "name": str(it.name), "q": int(it.q), "slot": str(it.slot), "to": "bag", "coins": 0})
+    var sold := 0
+    var sold_coins := 0
+    for d in picks:
+        var to := str(d.get("to", "bag"))
+        if to == "sold":
+            sold += 1
+            sold_coins += int(d.get("coins", 0))
+        items.append({"name": str(d.name), "q": int(d.q), "slot": str(d.slot), "to": to, "coins": int(d.get("coins", 0)),
+            "icon": str(ui.get("kit_slot_icons", {}).get(str(d.slot), "icon_chest"))})
+    var gold := int(receipt.get("pick_gold", h.get("gold", 0)))
+    var herbs := int(h.get("herbs", 0))
+    # A first clear whose 新功能 strip or slot line fills the panel (with the chest) shows the haul as one
+    # reward chip: the items picked up, and how many of them were sold.
+    var crowded: bool = r.outcome == "victory" and kit_on() and not str(receipt.get("chest", "")).is_empty() \
+        and (not result_unlocks().get("items", []).is_empty() or slot_line() != "")
+    var chip_text: String = text("haul_chip") % items.size() + (text("haul_chip_sold") % sold if sold > 0 else "")
+    return {"title": text("haul_title"), "gold": gold, "herbs": herbs, "items": items, "sold": sold, "sold_coins": sold_coins,
+        "chip": crowded, "chip_text": chip_text,
+        "sold_line": text("haul_sold") % [sold, sold_coins] if sold > 0 else "",
+        "kept_line": text("haul_kept") if r.outcome != "victory" and (gold > 0 or not items.is_empty()) else "",
+        "empty": gold == 0 and herbs == 0 and items.is_empty(), "empty_text": text("haul_empty")}
 
 # KES-C-79 result rewards as a row of cells (icon + number or name): the first clear item
 # (tag 首通), coins, XP, tickets, then the drops with one cell per template and quality

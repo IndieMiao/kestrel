@@ -79,6 +79,96 @@
      ],
      "seed": 111070,
      "prompt": "A large round carved stone floor seal with glowing red runes in two rings and a red eye symbol in the middle, flat on the ground, seen from above."
+    },
+    "prop_crate": {
+     "size": [
+      40,
+      44
+     ],
+     "seed": 132090,
+     "prompt": "A single old wooden barrel with iron hoops standing next to a small wooden crate.",
+     "card": "KES-C-132"
+    },
+    "prop_crate_open": {
+     "size": [
+      40,
+      32
+     ],
+     "seed": 132100,
+     "prompt": "Broken wooden barrel staves, iron hoops and crate planks scattered low on the ground.",
+     "card": "KES-C-132"
+    },
+    "prop_bones": {
+     "size": [
+      40,
+      32
+     ],
+     "seed": 132110,
+     "prompt": "A heap of old yellowed bones with a cracked skull on top.",
+     "card": "KES-C-132"
+    },
+    "prop_bones_open": {
+     "size": [
+      40,
+      32
+     ],
+     "seed": 132120,
+     "prompt": "A flat scatter of broken old bones lying low on the ground.",
+     "card": "KES-C-132"
+    },
+    "prop_trash": {
+     "size": [
+      40,
+      36
+     ],
+     "seed": 132130,
+     "prompt": "A small heap of camp rubbish: a broken wooden bucket, torn sacks, rags and a few bones piled together.",
+     "card": "KES-C-132"
+    },
+    "prop_trash_open": {
+     "size": [
+      40,
+      32
+     ],
+     "seed": 132140,
+     "prompt": "A flat spilled mess of torn sacks, rags and broken wooden planks scattered low on the ground.",
+     "card": "KES-C-132"
+    },
+    "prop_chest": {
+     "size": [
+      40,
+      36
+     ],
+     "seed": 132150,
+     "prompt": "A sturdy closed wooden treasure chest with dark iron bands and a big shiny gold padlock on the front.",
+     "card": "KES-C-132"
+    },
+    "prop_chest_open": {
+     "size": [
+      40,
+      40
+     ],
+     "seed": 132160,
+     "prompt": "An open empty wooden treasure chest with dark iron bands, its lid thrown back, a broken padlock beside it.",
+     "card": "KES-C-132"
+    },
+    "shrine": {
+     "size": [
+      40,
+      56
+     ],
+     "seed": 132170,
+     "prompt": "A small ancient grey stone shrine: a carved stone pedestal with a glowing pale white crystal floating above it.",
+     "card": "KES-C-132"
+    },
+    "herb": {
+     "size": [
+      24,
+      24
+     ],
+     "seed": 132180,
+     "prompt": "A small bundle of bright green healing herb leaves tied with a red string.",
+     "card": "KES-C-132"
     }
    }
   },
@@ -189,10 +279,83 @@
      "style": "@tree",
      "detail": "medium detail",
      "prompt": "A tall jungle palm tree with a thin curved ringed brown trunk and a big fan of long green palm leaves on top, a few ferns at its foot."
+    },
+    "prop_leaves": {
+     "size": [
+      40,
+      32
+     ],
+     "seed": 132010,
+     "prompt": "A low round pile of fallen green and brown jungle leaves and twigs heaped on the ground.",
+     "card": "KES-C-132"
+    },
+    "prop_leaves_open": {
+     "size": [
+      40,
+      32
+     ],
+     "seed": 132020,
+     "prompt": "A flat thin scatter of a few green and brown leaves spread low on the ground.",
+     "card": "KES-C-132"
+    },
+    "prop_trash": {
+     "size": [
+      40,
+      36
+     ],
+     "seed": 132030,
+     "prompt": "A small heap of camp rubbish: a broken wooden bucket, torn sacks, rags and a few bones piled together.",
+     "card": "KES-C-132"
+    },
+    "prop_trash_open": {
+     "size": [
+      40,
+      32
+     ],
+     "seed": 132040,
+     "prompt": "A flat spilled mess of torn sacks, rags and broken wooden planks scattered low on the ground.",
+     "card": "KES-C-132"
+    },
+    "prop_chest": {
+     "size": [
+      40,
+      36
+     ],
+     "seed": 132050,
+     "prompt": "A sturdy closed wooden treasure chest with dark iron bands and a big shiny gold padlock on the front.",
+     "card": "KES-C-132"
+    },
+    "prop_chest_open": {
+     "size": [
+      40,
+      40
+     ],
+     "seed": 132060,
+     "prompt": "An open empty wooden treasure chest with dark iron bands, its lid thrown back, a broken padlock beside it.",
+     "card": "KES-C-132"
+    },
+    "shrine": {
+     "size": [
+      40,
+      56
+     ],
+     "seed": 132070,
+     "prompt": "A small ancient grey stone shrine: a carved stone pedestal with a glowing pale white crystal floating above it.",
+     "card": "KES-C-132"
+    },
+    "herb": {
+     "size": [
+      24,
+      24
+     ],
+     "seed": 132080,
+     "prompt": "A small bundle of bright green healing herb leaves tied with a red string.",
+     "card": "KES-C-132"
     }
    }
   }
  },
  "tree_style": "Seen from the front and a little above (three-quarter view), standing upright, single object centred, transparent background, no ground shadow, single color black outline.",
- "note_c112": "KES-C-112: the jungle's trees redrawn tall (trunk and layered crown, three-quarter view: view/style per prop); pillar_b is a second tree drawn on half the jungle pillars, edge_tree / edge_tree_b stand along the jungle's wall faces. Booked to KES-C-112 in the same ledger."
+ "note_c112": "KES-C-112: the jungle's trees redrawn tall (trunk and layered crown, three-quarter view: view/style per prop); pillar_b is a second tree drawn on half the jungle pillars, edge_tree / edge_tree_b stand along the jungle's wall faces. Booked to KES-C-112 in the same ledger.",
+ "note_c132": "KES-C-132: the interactable props (closed and opened), the locked chest, the shrine (one grey sprite; the view tints its glow per kind) and the herb drop, in both themes where the prop stands in both; booked to KES-C-132 in the same ledger."
 }

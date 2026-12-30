@@ -171,8 +171,19 @@ func _unit_extras(list: Array):
         if q.x > -120 and q.x < 840 and q.y > 100 and q.y < 1500:
             list.append(it)
             _visible_props.append(it)
+    _loot_extras(list)
 
 func _draw_extra(it: Array):
+    match it[1]:
+        "lprop":
+            _draw_lprop(it[2])
+            return
+        "shrine":
+            _draw_shrine(it[2])
+            return
+        "drop":
+            _draw_drop(it[2])
+            return
     if it[1] != "prop":
         return
     var tex := _art_texture(str(it[2].id))
@@ -694,3 +705,123 @@ func _ambience_panel():
     button(l.all_on, str(t.all_on), 26, "normal")
     button(l.all_off, str(t.all_off), 26, "normal")
     button(l.close, str(t.close), 26, "secondary")
+
+# ---- KES-C-132 props, shrines and loot on the ground (src/battle/dungeon_loot.gd) ----
+var lprops_drawn := 0           # interactable props drawn in the last frame (tests)
+var drops_drawn := 0            # drops on the ground drawn in the last frame (tests)
+var shrines_drawn := 0          # shrines drawn in the last frame (tests)
+const LOOT_GOLD := Color("ffd166")
+const LOOT_HERB := Color("7be37b")
+
+func _loot_extras(list: Array):
+    lprops_drawn = 0
+    drops_drawn = 0
+    shrines_drawn = 0
+    var s = flow.sim
+    if not bool(s.get("props_on")):
+        return
+    for p in s.props:
+        if on_view(p.p):
+            list.append([p.p.y, "lprop", p])
+    for sh in s.shrines:
+        if on_view(sh.p):
+            list.append([sh.p.y, "shrine", sh])
+    for g in s.ground:
+        if on_view(g.p):
+            list.append([g.p.y + 1.0, "drop", g])
+
+# A soft glow ellipse round c (screen), rings fading out.
+func _glow(c: Vector2, rx: float, ry: float, col: Color, a: float):
+    for i in range(4):
+        var k := 1.0 - i * 0.22
+        var pts := PackedVector2Array()
+        for j in range(20):
+            var t := TAU * j / 20.0
+            pts.append(c + Vector2(cos(t) * rx * k, sin(t) * ry * k))
+        draw_colored_polygon(pts, Color(col, a * (0.25 + 0.2 * i)))
+
+func _loot_sprite(id: String, foot: Vector2, mod := Color.WHITE, dx := 0.0) -> Rect2:
+    var tex := _art_texture(id)
+    if tex == null:
+        return Rect2()
+    var k := float(dart().scale)
+    var size := Vector2(tex.get_width(), tex.get_height()) * k
+    var r := Rect2((foot - Vector2(size.x * 0.5 - dx, size.y)).round(), size)
+    draw_texture_rect(tex, r, false, mod)
+    return r
+
+func _draw_lprop(p: Dictionary):
+    var s = flow.sim
+    var now := int(s.tick_count)
+    var foot := scr(p.p) + Vector2(0, 16)
+    var dx := 0.0
+    if int(p.get("hit_tick", -100)) > now - 10 and not p.open:
+        dx = sin(float(now - int(p.hit_tick)) * 2.2) * 5.0          # it shakes when hit
+    var id := "prop_%s%s" % [p.kind, "_open" if p.open else ""]
+    if not p.open:
+        # Closed: a faint warm glow under it says it can be opened (the locked chest's is gold).
+        var pulse := 0.5 + 0.5 * sin(float(now) / 20.0 + float(p.id))
+        _glow(foot + Vector2(0, -4), 46.0, 18.0, Color("ffe9a8") if not p.locked else LOOT_GOLD, 0.10 + 0.08 * pulse)
+    var r := _loot_sprite(id, foot, Color(1, 1, 1, 0.8) if p.open else Color.WHITE, dx)
+    if r.size == Vector2.ZERO:
+        var col := Color("6b8f3a") if p.kind == "leaves" else (Color("c8962e") if p.kind == "chest" else Color("8c6a4a"))
+        draw_rect(Rect2(foot - Vector2(26, 34), Vector2(52, 34)), col if not p.open else col.darkened(0.5))
+        r = Rect2(foot - Vector2(26, 34), Vector2(52, 34))
+    if not p.open and p.locked:
+        icon("icon_lock", Vector2(r.get_center().x, r.position.y - 14), Color.WHITE, 2)
+    elif not p.open and int(p.hits) > 0 and (now / 12 + int(p.id)) % 9 == 0:
+        draw_circle(Vector2(r.end.x - 6, r.position.y + 6), 3.0, Color("fff7c8"))   # a twinkle now and then
+    lprops_drawn += 1
+
+func _draw_shrine(sh: Dictionary):
+    var s = flow.sim
+    var kd: Dictionary = s.pcfg.shrines.kinds[sh.kind]
+    var col := Color(str(kd.get("color", "ffffff")))
+    var foot := scr(sh.p) + Vector2(0, 18)
+    var now := int(s.tick_count)
+    if not sh.used:
+        var pulse := 0.5 + 0.5 * sin(float(now) / 15.0)
+        _glow(foot + Vector2(0, -6), 70.0, 28.0, col, 0.16 + 0.1 * pulse)
+    var r := _loot_sprite("shrine", foot, Color.WHITE if not sh.used else Color(0.55, 0.55, 0.6))
+    if r.size == Vector2.ZERO:
+        r = Rect2(foot - Vector2(22, 90), Vector2(44, 90))
+        draw_rect(r, Color("8a8a9a") if not sh.used else Color("4a4a55"))
+    if not sh.used:
+        # The crystal shines in the kind's colour; the kind's name floats over it.
+        _glow(Vector2(r.get_center().x, r.position.y + r.size.y * 0.18), 22.0, 22.0, col, 0.35)
+        var t := str(kd.name)
+        dstr(Vector2(r.position.x - 40, r.position.y - 10), t, HORIZONTAL_ALIGNMENT_CENTER, r.size.x + 80, 24, col)
+    shrines_drawn += 1
+
+func _draw_drop(g: Dictionary):
+    var s = flow.sim
+    var now := int(s.tick_count)
+    var delay: int = s.ticks(float(s.pcfg.pickup.delay_sec))
+    var born := int(g.ready) - delay
+    var k := clampf(float(now - born) / maxf(1.0, float(delay)), 0.0, 1.0)
+    var at: Vector2 = scr((g.from as Vector2).lerp(g.p, k)) - Vector2(0, sin(k * PI) * 46.0)   # it pops out in an arc
+    var bob := sin(float(now) / 12.0 + float(g.id)) * 3.0 if k >= 1.0 else 0.0
+    var col := LOOT_GOLD
+    match str(g.kind):
+        "herb":
+            col = LOOT_HERB
+        "gear":
+            col = kit_color(int(g.item.q))
+    var pulse := 0.5 + 0.5 * sin(float(now) / 10.0 + float(g.id))
+    _glow(at + Vector2(0, 6), 30.0, 12.0, col, 0.25 + 0.15 * pulse)
+    if str(g.kind) == "gear" and int(g.item.q) >= 2:
+        # Yellow and up: a beam of light, so a good drop is seen from afar.
+        draw_rect(Rect2(at + Vector2(-5, -150), Vector2(10, 150)), Color(col, 0.22 + 0.1 * pulse))
+        draw_rect(Rect2(at + Vector2(-2, -150), Vector2(4, 150)), Color(col.lightened(0.4), 0.35))
+    var c := at + Vector2(0, -14 + bob)
+    match str(g.kind):
+        "gold":
+            icon("icon_gold", c, Color.WHITE, 2)
+        "herb":
+            if _loot_sprite("herb", c + Vector2(0, 22), Color.WHITE).size == Vector2.ZERO:
+                draw_circle(c, 10.0, LOOT_HERB)
+        "gear":
+            draw_rect(Rect2(c - Vector2(22, 22), Vector2(44, 44)), Color("1c3652"))
+            draw_rect(Rect2(c - Vector2(22, 22), Vector2(44, 44)), col, false, 3.0)
+            icon(str(flow.ui.get("kit_slot_icons", {}).get(str(g.item.slot), "icon_chest")), c, Color.WHITE, 1)
+    drops_drawn += 1
