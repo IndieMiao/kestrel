@@ -77,7 +77,7 @@
    "field":{"initial":9,"cap":9,"respawn_sec":0.4,"order":["guard","archer","goblin","runner","archer","guard","goblin","runner"],
     "milestones":[18,36,55],"scale":{"hp":1.5,"hit":3.0,"basic":1.2,"basic_cd":1.5}}},
   {"id":"pine_05","name":"食人魔王座","reward":"","barrels":[[160,460],[560,460],[360,960]],"goal":{"boss":"ogre"},"star_time":93,
-   "nightmare":{"hp":3.6,"hit":3.8,"boss_hp":2.5,"packs_min":1},
+   "nightmare":{"hp":3.6,"hit":3.0,"boss_hp":2.5,"packs_min":1},
    "dungeon":{"theme":"dungeon","star_time":250,"pay":{"kill":2,"win":45},"scale":{"hp":1.2,"hit":4.6,"basic":1.4,"basic_cd":1.4},"map":{"cols":110,"rows":120,"rooms":6},"packs":{"min":2,"max":4,"size":[3,4],"weights":{"guard":2,"archer":2,"runner":1,"goblin":1,"shaman":1,"bomber":1,"skeleton":2},"ensure":{"shaman":1,"bomber":1,"skeleton":2}},"boss":{"unit":"ogre","hp":5600,"hit":1.8,"kit":"dungeon_pine_ogre_ii","escort":{"guard":1,"archer":1,"runner":1}}},
    "pay":{"kill":1,"wave":15,"win":90},
    "field":{"initial":9,"cap":11,"respawn_sec":0.5,"order":["guard","archer","runner","goblin","archer","guard"],"milestones":[10,20,30],

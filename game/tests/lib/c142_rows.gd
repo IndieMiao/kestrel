@@ -98,8 +98,10 @@ static func row_of(s, r: Dictionary, stage: String, seed: int, receipt := {}) ->
         "quals": items.map(func(x): return int(x.get("item", x).get("q", x.get("q", -1))))}
 
 # A new profile through the normal chapter: each stage until won (at most MAX_TRIES runs), seeds from seed0.
-static func chapter(data: Dictionary, seed0 := 1, log_rows := true) -> Dictionary:
-    var b := Profile.fresh(data, save_cfg(), "p-c142")
+# profile_id seeds every chest and drop roll of the profile (Gear: profile_id and run_id): another one is another
+# player's luck with the same fights.
+static func chapter(data: Dictionary, seed0 := 1, log_rows := true, profile_id := "p-c142") -> Dictionary:
+    var b := Profile.fresh(data, save_cfg(), profile_id)
     b = tend(data, b)
     var rows: Array = []
     var sd := seed0

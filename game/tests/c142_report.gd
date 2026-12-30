@@ -4,7 +4,7 @@ extends SceneTree
 # (the opening), the nightmare stages from there (SEEDS, STAGES), then FARM runs of 噩梦 1-1 / 1-2 booked
 # (talents and 全队换装 after each) and the AFTER stages again. Prints C142_PATH / C142_OPEN / C142_FARM /
 # C142_AFTER lines. Environment: SEEDS=1,...,10, STAGES=pine_01_nm,... (opening), AFTER=pine_03_nm,pine_05_nm,
-# FARM=10, PATCH={"pine_01": {nightmare block keys}, "elites": {elites.json stages keys}, "nightmare": {battle.json
+# FARM=10, PROFILE=p-c142 (the profile_id: its chest and drop luck), PATCH={"pine_01": {nightmare block keys}, "elites": {elites.json stages keys}, "nightmare": {battle.json
 # nightmare keys}, "chests": {gear.json chests keys}} merged over the data before the twins are made again.
 #   SEEDS=1,2,3,4,5,6,7,8,9,10 godot --headless --path game --script res://tests/c142_report.gd
 const Content = preload("res://src/battle/battle_content.gd")
@@ -52,7 +52,8 @@ func _initialize():
     if OS.get_environment("PATCH") != "":
         p = JSON.parse_string(OS.get_environment("PATCH"))
     var data := patched(p)
-    var c := Rows.chapter(data)
+    var pid := OS.get_environment("PROFILE") if OS.get_environment("PROFILE") != "" else "p-c142"
+    var c := Rows.chapter(data, 1, true, pid)
     for st in env_list("STAGES", Rows.NM):
         Rows.trial(data, c.body, str(st), seeds, "C142_OPEN")
     var n := int(OS.get_environment("FARM")) if OS.get_environment("FARM") != "" else 10

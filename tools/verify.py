@@ -376,7 +376,7 @@ class Validation(unittest.TestCase):
         self.assertEqual([s['id'] for s in rows],chapter,'every chapter stage has a nightmare twin')
         want={'pine_01':{'hp':2.8,'hit':3.5,'packs_min':1},'pine_02':{'hp':3.0,'hit':3.6,'packs_min':1},
             'pine_03':{'hp':3.2,'hit':3.8,'boss_hp':3.5,'boss_hit':12,'packs_min':1},'pine_04':{'hp':4.0,'hit':4.6,'packs_min':1},
-            'pine_05':{'hp':3.6,'hit':3.8,'boss_hp':2.5,'packs_min':1}}
+            'pine_05':{'hp':3.6,'hit':3.0,'boss_hp':2.5,'packs_min':1}}
         self.assertEqual({s['id']:s['nightmare'] for s in rows},want)
         for s in rows:
             k=s['nightmare']
