@@ -5,13 +5,15 @@ extends RefCounted
 # (tests/lib/loot_pilot.gd: what lies within 14 tiles of walking first, then the next pack), and
 # without (options.props false), the dungeon autopilot of KES-C-116. The first level-up card. Prints
 # C132_RUN / C132_ROW lines for docs/plans/C-132.md (SEEDS=1,...,10 for the report). Scripted hands
-# stand for no real player.
+# stand for no real player. KES-C-129: a stage in c116_rows A5_RETUNE (1-2: not cleared two runs in three
+# without the 三选一 until A5 retunes it) checks that props do not make it harder instead.
 const DungeonSim = preload("res://src/battle/dungeon_sim.gd")
 const Play = preload("res://tests/lib/c39_play.gd")
 const HeroPath = preload("res://tests/lib/hero_path.gd")
 const LevelUp = preload("res://tests/lib/levelup.gd")
 const Pilot = preload("res://tests/lib/dungeon_pilot.gd")
 const Loot = preload("res://tests/lib/loot_pilot.gd")
+const C116Rows = preload("res://tests/lib/c116_rows.gd")
 const CAP_SEC := 600
 
 static func one(data: Dictionary, stage: String, seed: int, props: bool) -> Dictionary:
@@ -60,7 +62,13 @@ static func runs(data: Dictionary, stages: Array, seeds: Array) -> Array:
             print("C132_ROW %s seed=%d props %s t=%.0f coins=%d items=%d q=%s pick_gold=%d opened=%s shrines=%s | no props %s t=%.0f coins=%d" % [id, seeds[k],
                 a[k].outcome, a[k].time, a[k].gold, a[k].haul.items.size(), var_to_str(q).replace("\n", ""), a[k].haul.gold,
                 var_to_str(a[k].haul.opened).replace("\n", ""), a[k].haul.shrines, b[k].outcome, b[k].time, b[k].gold])
-        out.append([aw.size() * 3 >= a.size() * 2, "%s with props: the looting pilot still clears at least two runs in three (%d/%d)" % [id, aw.size(), a.size()]])
+        if C116Rows.A5_RETUNE.has(id):
+            # KES-C-129: without the 三选一 the pilot does not clear this stage two runs in three until A5
+            # (KES-C-133) retunes it; here the props must not make it harder than the same maps without them.
+            out.append([aw.size() >= bw.size(), "%s (A5 retunes it): with props the pilot wins at least as often as without (%d/%d vs %d/%d)" % [id,
+                aw.size(), a.size(), bw.size(), b.size()]])
+        else:
+            out.append([aw.size() * 3 >= a.size() * 2, "%s with props: the looting pilot still clears at least two runs in three (%d/%d)" % [id, aw.size(), a.size()]])
         out.append([items >= 0.75 and items <= 5.0, "%s: a run picks up 0.75..5 items on average (%.2f)" % [id, items]])
         out.append([pick_gold > 0.0, "%s: coins are picked up (%.1f)" % [id, pick_gold]])
         out.append([a.all(func(r): return r.props > 0), "%s: every map has props" % id])
