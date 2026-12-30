@@ -533,6 +533,9 @@ func test_save_060():
     check(f.receipt.finds.size() == 2, "the two items booked on the 0.6.0 profile")
     var g := BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
     check(g.save_notice == "" and Profile.check(g.profile) == "", "after a restart: no notice, the check passes")
+    # KES-C-133: the two items put on the run, found by name; the victory's chest (its roll follows the run's random
+    # id) can add a third item with a new affix, which made `== 2` fail now and then (2 / 12 runs on main c471283).
     var mine: Array = Gear.g(g.profile).bag.map(func(x): return Gear.item(g.profile, str(x))).filter(func(it): return it.get("affixes", []).any(func(r): return NEW.has(str(r[0]))))
-    check(mine.size() == 2 and Gear.g(g.profile).bag.size() >= bag0 + 2, "the items with the new affixes are in the bag after a restart (%d)" % mine.size())
+    var named: Array = mine.filter(func(it): return ["星羽 · 戒指", "嗜血的长剑"].has(str(it.get("name", ""))))
+    check(named.size() == 2 and Gear.g(g.profile).bag.size() >= bag0 + 2, "the items with the new affixes are in the bag after a restart (%d of %d)" % [named.size(), mine.size()])
     check(g.profile.heroes == f.profile.heroes and g.profile.stages.size() == want.stages.size() and g.profile.tavern == want.tavern, "heroes, stages and tavern kept")
