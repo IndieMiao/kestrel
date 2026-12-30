@@ -250,6 +250,9 @@ func test_view_prepare_and_skills():
     check(view.draw_count > n and f.notice != "", "prepare screen with a rejection drawn")
     for t in [team("penny", "astra", "bruno"), team("nick", "penny", "astra"), team("astra", null, "bruno")]:
         f.roster.set_team(t)
+        # KES-C-131: the map fixed (the seed otherwise follows settings.cfg, i.e. whatever ran before in
+        # the same user folder; on map 13 of 1-1 the first 15 s are all melee, before and after C-131).
+        f.next_seed = 1
         f.new_run()
         view.fx.clear()
         var seen := {}
