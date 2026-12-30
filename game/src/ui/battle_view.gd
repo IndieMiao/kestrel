@@ -170,6 +170,7 @@ var huddle_drawn := ""         # KES-C-103: state of the 集合 button drawn in 
 var huddle_guide_drawn := 0    # KES-C-103: frames the 集合 guide spotlight was drawn (tests)
 var webs_drawn := 0            # KES-C-131: webbed heroes drawn (tests; counts up)
 var mob_wards_drawn := 0       # KES-C-131: shield bubbles and rage marks on enemies drawn (tests; counts up)
+var piles_drawn := 0           # KES-C-131: bone piles drawn (tests; counts up)
 var layer_log: Array = []      # layers drawn in the last frame, in order
 # KES-C-52 layout probe (tests): with ui_probe on, each frame records every text, icon and frame
 # it draws as {"kind": "text"|"icon"|"frame", "rect", "inner" (frames: where text may go),
@@ -1083,6 +1084,7 @@ func _draw_pile(pl: Dictionary):
     var sim = flow.sim
     var f := scr(pl.p)
     var k := MobKits.pile_progress(sim, pl)
+    piles_drawn += 1
     shadow(f, 20)
     if mob_sprites.has(str(pl.unit)):
         var d: Dictionary = mob_sprites.pile_info(pl, sim.tick_count, f)
