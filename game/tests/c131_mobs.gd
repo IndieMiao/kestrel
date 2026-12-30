@@ -420,12 +420,13 @@ func view():
     var w0: int = v.webs_drawn
     var m0: int = v.mob_wards_drawn
     var p0: int = v.piles_drawn
+    var r0: int = v.pile_rings_drawn
     v.queue_redraw()
     await process_frame
     await process_frame
     check(v.webs_drawn > w0, "the webbed hero's web drawn")
     check(v.mob_wards_drawn > m0, "the warded enemy's bubble and flames drawn")
-    check(v.piles_drawn > p0, "the pile and its ring drawn")
+    check(v.piles_drawn > p0 and v.pile_rings_drawn > r0, "the pile and its ring drawn")
     for u in ["shaman", "bomber", "spider"]:
         var d: Dictionary = v.mob_sprites.draw_info(s, ms[u], v.scr(ms[u].p))
         check(d.texture == v.art.mobs[u].tex[d.anim], "%s drawn with its own sprite (%s)" % [u, d.anim])

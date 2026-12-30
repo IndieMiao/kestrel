@@ -108,6 +108,8 @@ func stage(id: String):
     flow._roster_from_profile()
     flow.roster.set_team(team)
     flow.profile = Profile.with_team(flow.profile, flow.roster.team)
+    # 1-1 counted as cleared: its first-run drag guide stays off the shots.
+    flow.profile.stages["pine_01"] = {"stars": {"clear": true, "hp": false, "time": false}, "first": true}
     flow.next_seed = 1
     flow.new_run(id)
     flow.sim.opts["seed"] = 1

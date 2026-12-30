@@ -171,6 +171,7 @@ var huddle_guide_drawn := 0    # KES-C-103: frames the 集合 guide spotlight wa
 var webs_drawn := 0            # KES-C-131: webbed heroes drawn (tests; counts up)
 var mob_wards_drawn := 0       # KES-C-131: shield bubbles and rage marks on enemies drawn (tests; counts up)
 var piles_drawn := 0           # KES-C-131: bone piles drawn (tests; counts up)
+var pile_rings_drawn := 0      # KES-C-131: their countdown rings drawn (tests; counts up)
 var layer_log: Array = []      # layers drawn in the last frame, in order
 # KES-C-52 layout probe (tests): with ui_probe on, each frame records every text, icon and frame
 # it draws as {"kind": "text"|"icon"|"frame", "rect", "inner" (frames: where text may go),
@@ -1078,12 +1079,11 @@ func _layer_units():
 func _unit_extras(_list: Array):
     pass
 
-# KES-C-131: a skeleton's bone pile: its down row played out and held, a bone-white ring filling
-# up to the moment it stands again (a geometric heap without the sprite set).
+# KES-C-131: a skeleton's bone pile: its down row played out and held (a geometric heap without the
+# sprite set); its countdown ring is drawn later, over the ambience (_pile_rings).
 func _draw_pile(pl: Dictionary):
     var sim = flow.sim
     var f := scr(pl.p)
-    var k := MobKits.pile_progress(sim, pl)
     piles_drawn += 1
     shadow(f, 20)
     if mob_sprites.has(str(pl.unit)):
@@ -1092,10 +1092,20 @@ func _draw_pile(pl: Dictionary):
     else:
         for q in [Vector2(-12, -4), Vector2(8, -6), Vector2(-2, -12), Vector2(12, 2), Vector2(-8, 4)]:
             draw_line(f + q, f + q + Vector2(10, -3), Color("e8e2cf"), 4)
-    _xf(f, Vector2(1, sim.cfg.y_scale))
-    draw_arc(Vector2.ZERO, 30, 0, TAU, 40, Color(C_INK, 0.6), 6)
-    draw_arc(Vector2.ZERO, 30, -PI * 0.5, -PI * 0.5 + TAU * k, 40, Color("e8e2cf"), 4)
-    _xf0()
+
+# KES-C-131: each pile's ring over the ambience and the fog (drawn with the warning outlines, so a
+# dark dungeon corner never hides how soon it stands up).
+func _pile_rings():
+    var sim = flow.sim
+    for pl in sim.piles:
+        if not on_view(pl.p):
+            continue
+        var k := MobKits.pile_progress(sim, pl)
+        pile_rings_drawn += 1
+        _xf(scr(pl.p), Vector2(1, sim.cfg.y_scale))
+        draw_arc(Vector2.ZERO, 30, 0, TAU, 40, Color(C_INK, 0.7), 8)
+        draw_arc(Vector2.ZERO, 30, -PI * 0.5, -PI * 0.5 + TAU * k, 40, Color("f2ece4"), 5)
+        _xf0()
 
 func _draw_extra(_it: Array):
     pass
@@ -1941,6 +1951,7 @@ func _zigzag(a: Vector2, b: Vector2, col: Color):
 # before the hit, and for the last final_sec the outline thickens. The same in both effect
 # modes (warnings are never decoration).
 func _layer_warn_outline():
+    _pile_rings()
     var wc: Dictionary = flow.ui.warn
     var front_col := Color(str(wc.front_color))
     var final_ticks: int = flow.sim.ticks(float(wc.final_sec))
