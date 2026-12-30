@@ -1,6 +1,7 @@
 extends RefCounted
 # K03 battle content: loads game/data JSON and expands stage waves into spawn lists.
 # Pure functions; no Node access. Layouts follow docs/02 "波次与结束".
+const Nightmare = preload("res://src/battle/nightmare.gd")
 
 static func read(name: String) -> Dictionary:
     var parsed = read_any(name)
@@ -15,8 +16,9 @@ static func read_any(name: String):
 
 # Everything a battle needs, keyed by file name. roster is the roster.json array. KES-C-80:
 # unlocks (which stage's first clear opens which feature) is read by the profile and the menus.
+# KES-C-142: the chapter stages' nightmare twins join battle.stages (Nightmare.expand).
 static func load_all() -> Dictionary:
-    return {
+    var c := {
         "follow": read("follow"),
         "battle": read("battle"),
         "progression": read("progression"),
@@ -35,6 +37,8 @@ static func load_all() -> Dictionary:
         "showcase": read("showcase"),     # KES-C-122: hero arrival show and the 编队 guide
         "elites": read("elites"),         # KES-C-130: elite packs and their affixes
     }
+    Nightmare.expand(c)
+    return c
 
 # KES-C-116: content whose chapter stages are 0.5.0's field again (each stage's dungeon block
 # taken out; copies). The fallback, and the tests that check the field itself.

@@ -582,6 +582,12 @@ static func stage_cap(data: Dictionary, stage: String) -> int:
 static func is_boss_stage(data: Dictionary, stage: String) -> bool:
     return bool(stage_info(data, stage).get("boss", false))
 
+# KES-C-142: the chests row a stage's chest, elites and props roll quality on (gear.json stages chest,
+# the nightmare stages' "nightmare"), "" for the default rows (normal, replay).
+static func stage_chest(data: Dictionary, stage: String) -> String:
+    var row := str(stage_info(data, stage).get("chest", ""))
+    return row if cfg(data).get("chests", {}).has(row) else ""
+
 # KES-C-141 每关偏好掉落: the legends stage prefers (gear.json stages legends), [] for none. Shown nowhere.
 static func stage_legends(data: Dictionary, stage: String) -> Array:
     return Array(stage_info(data, stage).get("legends", [])).map(func(x): return str(x))
@@ -618,13 +624,14 @@ static func book_chest(n: Dictionary, run_id: String, stage: String, win: bool, 
     var specs: Array = []
     var kind := "normal"
     var pref := stage_legends(data, stage)
+    var row := stage_chest(data, stage)     # KES-C-142: a nightmare stage's own row instead of normal / replay
     if is_boss_stage(data, stage) and first_win:
         kind = "boss"
         specs.append({"level": cap, "q": _pick(rng, ch.boss.floor)})
-        specs.append({"level": drop_level(rng, data, cap), "q": _pick(rng, ch[str(ch.boss.get("extra", "normal"))].odds)})
+        specs.append({"level": drop_level(rng, data, cap), "q": _pick(rng, ch[row if row != "" else str(ch.boss.get("extra", "normal"))].odds)})
     elif is_boss_stage(data, stage):
         kind = "replay"
-        var q := _pick(rng, ch.replay.odds)
+        var q := _pick(rng, ch[row].odds if row != "" else ch.replay.odds)
         var miss := int(n.kit.pity.get(stage, 0))
         var pq := int(ch.replay.get("pity_quality", YELLOW))
         if q < pq and miss + 1 >= int(ch.replay.get("pity", 0)) and int(ch.replay.get("pity", 0)) > 0:
@@ -632,7 +639,7 @@ static func book_chest(n: Dictionary, run_id: String, stage: String, win: bool, 
         n.kit.pity[stage] = 0 if q >= pq else miss + 1
         specs.append({"level": drop_level(rng, data, cap), "q": q})
     else:
-        specs.append({"level": drop_level(rng, data, cap), "q": _pick(rng, ch.normal.odds)})
+        specs.append({"level": drop_level(rng, data, cap), "q": _pick(rng, ch[row].odds if row != "" else ch.normal.odds)})
     var out: Array = []
     for sp in specs:
         sp["prefer"] = pref
@@ -676,7 +683,10 @@ static func roll_drop(profile_id: String, run_id: String, stage: String, d: Dict
     var ch: Dictionary = cfg(data).chests
     var rng := RandomNumberGenerator.new()
     rng.seed = hash("%s/%s/%s/drop" % [profile_id, run_id, str(d.get("key", ""))])
-    var odds := odds_up(ch.get(str(d.get("odds", "normal")), ch.normal).odds, int(d.get("up", 0)))
+    var name := str(d.get("odds", "normal"))
+    if name == "normal" and stage_chest(data, stage) != "":
+        name = stage_chest(data, stage)     # KES-C-142: on a nightmare stage "normal" means its own row
+    var odds := odds_up(ch.get(name, ch.normal).odds, int(d.get("up", 0)))
     var lv := drop_level(rng, data, cap)
     var q := find_up(rng, _pick(rng, odds), float(d.get("find", 0.0)))     # KES-C-138 寻宝 (the team's, at the kill)
     return roll_item(rng, data, {"level": lv, "q": q, "prefer": stage_legends(data, stage)}, classes)     # KES-C-141 每关偏好掉落

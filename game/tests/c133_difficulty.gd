@@ -106,8 +106,8 @@ func runs():
 func numbers():
     var hits := []
     for st in data.battle.stages:
-        if not st.has("dungeon"):
-            continue
+        if not st.has("dungeon") or st.has("nightmare_of"):
+            continue        # KES-C-142: the nightmare twins are tests/c142_nightmare.gd's
         var h := float(st.dungeon.scale.hit)
         hits.append(h)
         check(h > float(HIT_060[st.id]), "%s: red-warning hits up from 0.6.0 (%.1f > %.1f)" % [st.id, h, float(HIT_060[st.id])])

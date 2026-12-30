@@ -11,6 +11,9 @@ const KEYS := ["clear", "hp", "time"]
 
 var order: Array = []
 var best := {}            # stage id -> {clear, hp, time}
+# KES-C-142: stages outside order with their own gate {stage id: the stage whose clear unlocks it}
+# (the nightmare stages, Nightmare.gates).
+var gates := {}
 
 func _init(stages: Array = []):
     order = stages.duplicate()
@@ -25,7 +28,8 @@ static func chapters(battle: Dictionary) -> Array:
         var ids: Array = c.get("stages", []).map(func(x): return str(x)).filter(func(x): return known.has(x))
         out.append({"id": str(c.id), "name": str(c.get("name", "")), "stages": ids})
     if out.is_empty():
-        out.append({"id": "", "name": "", "stages": battle.stages.map(func(x): return str(x.id))})
+        # KES-C-142: the nightmare twins (battle.json nightmare) are never in a chapter.
+        out.append({"id": "", "name": "", "stages": battle.stages.filter(func(x): return not x.has("nightmare_of")).map(func(x): return str(x.id))})
     return out
 
 # Every stage in play order, chapter after chapter.
@@ -69,6 +73,8 @@ func cleared(stage_id: String) -> bool:
     return bool(stars_of(stage_id).clear)
 
 func unlocked(stage_id: String) -> bool:
+    if gates.has(stage_id):
+        return cleared(str(gates[stage_id]))
     var i := order.find(stage_id)
     if i < 0:
         return false

@@ -361,6 +361,32 @@ class Validation(unittest.TestCase):
         lay=d['boss_room']['layout']
         self.assertEqual(sum(r.count('T') for r in lay),2,'two rivet spots in the arena')
         self.assertEqual(d['boss_room']['legend']['T'],'rivet')
+    def test_nightmare(self):
+        # KES-C-142 (B6, design KES-C-134 v2 section 8 plan N-A): battle.json nightmare and each chapter stage's
+        # nightmare block (src/battle/nightmare.gd makes the twins). Defaults tuned by the 走位 runs of
+        # docs/plans/C-142.md; every number may change.
+        b,u=read('battle'),read('unlocks')
+        n=b['nightmare']
+        self.assertEqual((n['on'],n['suffix'],n['label'],n['unlock'],n['pay']),(True,'_nm','噩梦','nightmare',1.5))
+        self.assertEqual(set(n),{'note','on','suffix','label','unlock','pay','props'})
+        f={x['id']:x['stage'] for x in u['features']}
+        chapter=[c for c in b['chapters'] if c['stages']][0]['stages']
+        self.assertEqual(f[n['unlock']],chapter[-1],'噩梦 opens with the first clear of 1-5')
+        rows=[s for s in b['stages'] if 'nightmare' in s]
+        self.assertEqual([s['id'] for s in rows],chapter,'every chapter stage has a nightmare twin')
+        want={'pine_01':{'hp':2.8,'hit':3.5,'packs_min':1},'pine_02':{'hp':3.0,'hit':3.6,'packs_min':1},
+            'pine_03':{'hp':3.2,'hit':3.8,'boss_hp':3.5,'boss_hit':12,'packs_min':1},'pine_04':{'hp':4.0,'hit':4.6,'packs_min':1},
+            'pine_05':{'hp':3.6,'hit':3.0,'boss_hp':2.5,'packs_min':1}}
+        self.assertEqual({s['id']:s['nightmare'] for s in rows},want)
+        for s in rows:
+            k=s['nightmare']
+            self.assertTrue(set(k)<={'hp','hit','basic','boss_hp','boss_hit','packs_min','pack_size'},s['id'])
+            self.assertTrue(all(1<=k[x]<=16 for x in ('hp','hit','basic','boss_hp','boss_hit') if x in k),s['id'])
+            self.assertEqual('boss_hp' in k,'boss' in s['dungeon'],s['id']+' boss HP only on a boss stage')
+            self.assertTrue(0<=k.get('packs_min',0)<=2 and 0<=k.get('pack_size',0)<=2)
+            self.assertFalse(s['id'].endswith(n['suffix']))
+        # Harder than the normal stage everywhere (design: 怪更硬, at least twice the HP and more damage).
+        self.assertTrue(all(s['nightmare']['hp']>=2 and s['nightmare']['hit']>1 for s in rows))
     def test_elites(self):
         # KES-C-130: elite packs (data/elites.json, docs/plans/C-130.md); the four mobs and the ogre keep
         # their 0.6.0 numbers (an elite multiplies its own copy, the tables are not changed).
@@ -374,9 +400,19 @@ class Validation(unittest.TestCase):
         for c in ('outline','plate'):
             self.assertRegex(e[c],r'^[0-9a-f]{6}$')
         self.assertTrue(set(e['units'])<=set(b['units']) and 'ogre' not in e['units'])
-        self.assertEqual(set(e['names']),set(e['units']))
+        self.assertTrue(set(e['units'])<=set(e['names']))
         stages=[s['id'] for s in b['stages'] if 'dungeon' in s]
-        self.assertEqual(set(e['stages']),set(stages))
+        # KES-C-142: the nightmare stages (battle.json nightmare) have rows of their own.
+        nm=[s['id']+b['nightmare']['suffix'] for s in b['stages'] if 'nightmare' in s]
+        self.assertEqual(set(e['stages']),set(stages)|set(nm))
+        for st in e['stages'].values():
+            self.assertTrue(set(st.get('units',e['units']))<=set(e['names']) and set(st.get('units',e['units']))<=set(b['units']))
+        # Design KES-C-134 v2 section 8: 2 / 3 / 3 (one the boss's escort) / 4 / 4 (one the escort, three affixes)
+        # elites with two affixes; the new enemies may turn elite there, not the bomber (its blast ends it).
+        self.assertEqual([e['stages'][x]['affixes'] for x in nm],[[2,2],[2,2,2],[2,2,2],[2,2,2,2],[2,2,2,3]])
+        for s,x in zip([s for s in b['stages'] if 'nightmare' in s],nm):
+            self.assertEqual(e['stages'][x].get('escort',0)==1,'boss' in s['dungeon'],x)
+            self.assertTrue({'shaman','spider','skeleton'}<=set(e['stages'][x]['units']) and 'bomber' not in e['stages'][x]['units'],x)
         # The design's counts: 1-1 one, 1-2 two, 1-3 two and the boss, 1-4 three (one with two
         # affixes), 1-5 three with two affixes and the boss; a boss stage turns one escort elite.
         # KES-C-133: the escort elite is on top of the pack elites (1-3 two and the escort, 1-5 three and the escort).
@@ -387,6 +423,7 @@ class Validation(unittest.TestCase):
             st=e['stages'][s['id']]
             self.assertEqual(st.get('escort',0)==1,'boss' in s['dungeon'],s['id'])
             self.assertTrue(all(1<=k<=2 for k in st['affixes']))
+        self.assertTrue(all(1<=k<=3 for x in nm for k in e['stages'][x]['affixes']))
         for k,x in e['affixes'].items():
             self.assertTrue(x['name'] and x['weight']>0,k)
         a=e['affixes']
@@ -1382,8 +1419,11 @@ class Validation(unittest.TestCase):
         need=lambda L: hl['curve']['base']+hl['curve']['lin']*L+hl['curve']['sq']*L*L
         self.assertEqual([need(L) for L in (1,2,3,4,5,10,20,29)],[32,48,68,92,120,320,1020,1992])
         self.assertEqual(sum(need(L) for L in range(1,30)),22040)
-        self.assertEqual(hl['first'],{'pine_01':80,'pine_02':120,'pine_03':220,'pine_04':200,'pine_05':320})
-        self.assertEqual(set(hl['first']),{x['id'] for x in b['stages']})
+        # KES-C-142: the nightmare stages' first clears x 1.5 (design KES-C-134 v2 section 8).
+        nmf={k:v for k,v in hl['first'].items() if k.endswith(b['nightmare']['suffix'])}
+        self.assertEqual({k:v for k,v in hl['first'].items() if k not in nmf},{'pine_01':80,'pine_02':120,'pine_03':220,'pine_04':200,'pine_05':320})
+        self.assertEqual(set(hl['first'])-set(nmf),{x['id'] for x in b['stages']})
+        self.assertEqual(nmf,{x['id']+b['nightmare']['suffix']:round(hl['first'][x['id']]*1.5) for x in b['stages'] if 'nightmare' in x})
         # KES-C-129 (KES-C-119 plan A, A1): on the main line the kills give kill_share of a win's stage XP
         # on the way (0 off, at most all of it); the settlement's total stays the stage XP above.
         self.assertTrue(isinstance(hl['kill_share'],(int,float)) and 0<=hl['kill_share']<=1,hl.get('kill_share'))
@@ -1545,8 +1585,21 @@ class Validation(unittest.TestCase):
         self.assertEqual(L['cliff']['rules'],{'cliff':{'cut':0.3,'max_hits':5,'school':'physical'}})
         self.assertEqual(L['dawn_beads']['rules'],{'dawn':{'ratio':0.3,'sec':6.0}})
         # Section 3 drop levels, section 8 chests (plan A).
-        self.assertEqual({k:(v['cap'],v.get('boss',False)) for k,v in g['stages'].items()},{'pine_01':(2,False),'pine_02':(4,False),'pine_03':(6,True),'pine_04':(8,False),'pine_05':(10,True)})
-        self.assertEqual(set(g['stages']),{x['id'] for x in read('battle')['stages']})
+        # KES-C-142: the nightmare stages (battle.json nightmare) cap 11 .. 15 on the nightmare chest row, their boss
+        # stages as the normal ones, the same preferred legends.
+        bb=read('battle')
+        sfx=bb['nightmare']['suffix']
+        self.assertEqual({k:(v['cap'],v.get('boss',False)) for k,v in g['stages'].items() if not k.endswith(sfx)},{'pine_01':(2,False),'pine_02':(4,False),'pine_03':(6,True),'pine_04':(8,False),'pine_05':(10,True)})
+        self.assertEqual({k:(v['cap'],v.get('boss',False),v['chest']) for k,v in g['stages'].items() if k.endswith(sfx)},
+            {'pine_01_nm':(11,False,'nightmare'),'pine_02_nm':(12,False,'nightmare'),'pine_03_nm':(13,True,'nightmare'),'pine_04_nm':(14,False,'nightmare'),'pine_05_nm':(15,True,'nightmare')})
+        self.assertEqual(set(g['stages']),{x['id'] for x in bb['stages']}|{x['id']+sfx for x in bb['stages'] if 'nightmare' in x})
+        for k,v in g['stages'].items():
+            if k.endswith(sfx):
+                self.assertEqual(v['legends'],g['stages'][k[:-len(sfx)]]['legends'])
+                self.assertIn(v['chest'],g['chests'])
+        self.assertEqual(g['chests']['nightmare']['odds'],[0.35,0.48,0.14,0.02,0.01])
+        self.assertTrue(isclose(sum(g['chests']['nightmare']['odds']),1.0))
+        self.assertIn(bb['nightmare']['props']['gear_odds'],g['chests'])
         self.assertEqual(g['chapter2_caps'],[12,14,16,18,20])
         self.assertEqual(g['level_roll'],[[0,0.5],[1,0.3],[2,0.2]])
         C=g['chests']
@@ -2367,7 +2420,7 @@ class Validation(unittest.TestCase):
         at=[order.index(f['stage']) for f in c['features']]
         self.assertEqual(at,sorted(at),'features listed in the order they open')
         self.assertEqual({f['id']:f['stage'] for f in c['features']},{'hero':'pine_01','talent':'pine_01','team':'pine_02','stars':'pine_02',
-            'codex':'pine_03','tavern':'pine_04','hero_star':'pine_04','workshop':'pine_05','chapter2':'pine_05'},
+            'codex':'pine_03','tavern':'pine_04','hero_star':'pine_04','workshop':'pine_05','chapter2':'pine_05','nightmare':'pine_05'},
             'C-72 plan A with KES-C-101 (C-94#37): 1-1 英雄和技能天赋 → 1-2 编队和星章 → 1-3 图鉴 → 1-4 酒馆和星级 → 1-5 工坊; no 远征团等级')
         # KES-C-100: with the new gear on, 工坊 goes and 市场 opens with 关卡星章 on 1-2 (gear.json market.stage).
         kit=c['kit']

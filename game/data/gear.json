@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "enabled": true,
- "note": "KES-C-99 装备系统（enabled 是接入开关，默认 false：关闭时游戏照旧用三格装备、工坊和锻材；KES-C-100 界面合并时改成 true。设计稿 KES-C-95 v2，所有者在 Q-145 选方案甲·宝箱为主、市场补缺）。slots 八个槽位；types 装备类型（base 是基础属性 [1 级数值, 每级增量]，按 1 级 + 每级 ×（等级 - 1）再 × base_roll 随机、取整；hands 2 为双手，占住副手；price 是市场的部位系数；lean 是类型自带的倾向）；affixes 词条，首批 28 条、KES-C-138 第二批 10 条（l1／l10 是 1 级和 10 级的取值范围，按等级线性插值，超过 10 级沿同一条线；dec 是保留的小数位，百分比按小数写、保留到 0.1%；two_hand 的词条在双手武器上范围 × two_hand_mult；kind 是倾向修正：phys 词条在法术倾向装备上权重 × off_lean，spell 词条在物理倾向装备上权重 × off_lean；tag 的词条按技能标签加增伤；hook 的词条不是 combat.json 的属性，由战斗或掉落代码单独读：elite_dmg 打精英和首领时加进伤害公式第 2 步、kill_heal 这名英雄每击杀一只怪回复的生命、find 本局捡到的装备品质再升一档的概率、gold_find 本局捡到的金币加成；find、gold_find 按全队上阵英雄合计，不超过 team_caps）；qualities 五种品质和词条数；sets 套装（KES-C-141 加祭司套装 grove_chant）；legends 橙装（KES-C-141 第二批 6 件，规则由战斗或掉落代码读，数值见 docs/plans/C-141.md）；legend_prefer 每关偏好传奇的权重（出橙时 stages 里该关 legends 列出的传奇权重 × legend_prefer，其余 × 1；只改出哪一件，不改出橙的概率）；stages 各关掉落等级上限、首领关和偏好传奇 legends；chests 宝箱品质概率（白、蓝、黄、绿、橙）；bag 背包；market 赌博市场；convert 旧装备和锻材折金币（KES-C-99 实现卡提出的默认值，见 docs/plans/C-99.md）；score 装备分的换算表和职业权重（KES-C-137，见 docs/plans/C-137.md）。",
+ "note": "KES-C-99 装备系统（enabled 是接入开关，默认 false：关闭时游戏照旧用三格装备、工坊和锻材；KES-C-100 界面合并时改成 true。设计稿 KES-C-95 v2，所有者在 Q-145 选方案甲·宝箱为主、市场补缺）。slots 八个槽位；types 装备类型（base 是基础属性 [1 级数值, 每级增量]，按 1 级 + 每级 ×（等级 - 1）再 × base_roll 随机、取整；hands 2 为双手，占住副手；price 是市场的部位系数；lean 是类型自带的倾向）；affixes 词条，首批 28 条、KES-C-138 第二批 10 条（l1／l10 是 1 级和 10 级的取值范围，按等级线性插值，超过 10 级沿同一条线；dec 是保留的小数位，百分比按小数写、保留到 0.1%；two_hand 的词条在双手武器上范围 × two_hand_mult；kind 是倾向修正：phys 词条在法术倾向装备上权重 × off_lean，spell 词条在物理倾向装备上权重 × off_lean；tag 的词条按技能标签加增伤；hook 的词条不是 combat.json 的属性，由战斗或掉落代码单独读：elite_dmg 打精英和首领时加进伤害公式第 2 步、kill_heal 这名英雄每击杀一只怪回复的生命、find 本局捡到的装备品质再升一档的概率、gold_find 本局捡到的金币加成；find、gold_find 按全队上阵英雄合计，不超过 team_caps）；qualities 五种品质和词条数；sets 套装（KES-C-141 加祭司套装 grove_chant）；legends 橙装（KES-C-141 第二批 6 件，规则由战斗或掉落代码读，数值见 docs/plans/C-141.md）；legend_prefer 每关偏好传奇的权重（出橙时 stages 里该关 legends 列出的传奇权重 × legend_prefer，其余 × 1；只改出哪一件，不改出橙的概率）；stages 各关掉落等级上限、首领关和偏好传奇 legends（KES-C-142 噩梦关 pine_0x_nm 上限 11～15，chest 写宝箱、精英和可互动物的装备品质用 chests 哪一行，不写用 normal / replay）；chests 宝箱品质概率（白、蓝、黄、绿、橙；KES-C-142 加 nightmare 一行）；bag 背包；market 赌博市场；convert 旧装备和锻材折金币（KES-C-99 实现卡提出的默认值，见 docs/plans/C-99.md）；score 装备分的换算表和职业权重（KES-C-137，见 docs/plans/C-137.md）。",
  "slots": [
   "head",
   "shoulder",
@@ -1666,6 +1666,48 @@
     "rift_boots",
     "abyss_ring"
    ]
+  },
+  "pine_01_nm": {
+   "cap": 11,
+   "chest": "nightmare",
+   "legends": [
+    "thorn_crown",
+    "seeker_ring"
+   ]
+  },
+  "pine_02_nm": {
+   "cap": 12,
+   "chest": "nightmare",
+   "legends": [
+    "shrine_walker",
+    "dawn_beads"
+   ]
+  },
+  "pine_03_nm": {
+   "cap": 13,
+   "boss": true,
+   "chest": "nightmare",
+   "legends": [
+    "cliff",
+    "rift_boots"
+   ]
+  },
+  "pine_04_nm": {
+   "cap": 14,
+   "chest": "nightmare",
+   "legends": [
+    "meteor_staff",
+    "ember_heart"
+   ]
+  },
+  "pine_05_nm": {
+   "cap": 15,
+   "boss": true,
+   "chest": "nightmare",
+   "legends": [
+    "rift_boots",
+    "abyss_ring"
+   ]
   }
  },
  "chapter2_caps": [
@@ -1723,6 +1765,16 @@
    ],
    "pity": 40,
    "pity_quality": 2
+  },
+  "nightmare": {
+   "name": "噩梦宝箱",
+   "odds": [
+    0.35,
+    0.48,
+    0.14,
+    0.02,
+    0.01
+   ]
   }
  },
  "bag": {

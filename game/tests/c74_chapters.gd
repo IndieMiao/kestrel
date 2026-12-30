@@ -171,7 +171,7 @@ func test_new_chapter():
     var nodes: Array = f.map_model()
     check(nodes.map(func(n): return n.label) == ["2-1 试作一", "2-2 试作二", "2-3 试作三"], "chapter 2 labels %s" % [nodes.map(func(n): return n.label)])
     check(nodes[0].unlocked and not nodes[1].unlocked and not nodes[2].unlocked, "2-1 open, 2-2 and 2-3 locked")
-    var area := f.layout("map_stages")
+    var area := f.layout("map_stages_modes" if f.nightmare_open() else "map_stages")    # KES-C-142: below the 普通 / 噩梦 switch once 1-5 is won
     for i in range(nodes.size()):
         check(area.encloses(nodes[i].rect), "chapter 2 node %d laid out in the stage area" % i)
         for j in range(i + 1, nodes.size()):

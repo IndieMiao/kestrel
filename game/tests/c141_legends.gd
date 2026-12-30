@@ -249,7 +249,7 @@ func test_drops():
     check(int(lv.fixed[0][1]) >= 5 and int(lv.fixed[0][1]) <= 8, "裂地战靴 Lv1: 生命 5~8 (%s)" % [lv.fixed])
     # Through the real chests: a copy whose every chest item is orange.
     var c: Dictionary = data.duplicate(true)
-    for k in ["normal", "replay"]:
+    for k in ["normal", "replay", "nightmare"]:     # KES-C-142: the nightmare stages' own row too
         c.gear.chests[k].odds = [0, 0, 0, 0, 1.0]
     c.gear.chests.boss.floor = [0, 0, 0, 0, 1.0]
     var got := {}

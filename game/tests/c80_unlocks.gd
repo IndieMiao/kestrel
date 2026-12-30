@@ -103,14 +103,14 @@ func ticket_kind() -> String:
 # ---- the table ----
 
 func test_table():
-    var order := ["hero", "talent", "team", "stars", "codex", "tavern", "hero_star", "workshop", "chapter2"]
+    var order := ["hero", "talent", "team", "stars", "codex", "tavern", "hero_star", "workshop", "chapter2", "nightmare"]
     check(data.unlocks.features.map(func(x): return str(x.id)) == order, "the opening order of C-72 plan A (KES-C-101: 技能天赋 with 英雄)")
     var at := {}
     for x in data.unlocks.features:
         at[str(x.id)] = str(x.stage)
     check(at == {"hero": "pine_01", "talent": "pine_01", "team": "pine_02", "stars": "pine_02", "codex": "pine_03",
-        "tavern": "pine_04", "hero_star": "pine_04", "workshop": "pine_05", "chapter2": "pine_05"},
-        "1-1 英雄和技能天赋 → 1-2 编队和星章 → 1-3 图鉴 → 1-4 酒馆和星级 → 1-5 工坊 (%s)" % [at])
+        "tavern": "pine_04", "hero_star": "pine_04", "workshop": "pine_05", "chapter2": "pine_05", "nightmare": "pine_05"},
+        "1-1 英雄和技能天赋 → 1-2 编队和星章 → 1-3 图鉴 → 1-4 酒馆和星级 → 1-5 工坊、第二章预告和噩梦 (KES-C-142) (%s)" % [at])
     check(Unlocks.with_intro(order, data) == ["hero", "talent", "team", "codex", "tavern", "workshop"], "the features with an intro")
     var b := Profile.fresh(data, SaveStore.load_config(), "p")
     check(Unlocks.open_ids(b, data).is_empty() and Unlocks.is_open(b, "map", data), "new profile: nothing of the table open, the rest is")
@@ -247,9 +247,9 @@ func test_chapter_one():
     check(f.press(it.rect.get_center(), 0) == "tavern:multi" and f.profile.intros.is_empty(), "十连 pulls, the intro is over")
     f.tavern.state = "main"
     f.back()
-    # 1-5: 工坊 and the chapter 2 tab; nothing comes again on a replay.
+    # 1-5: 工坊, the chapter 2 tab and (KES-C-142) 噩梦; nothing comes again on a replay.
     win(f, "pine_05")
-    check(f.receipt.unlocks == ["workshop", "chapter2"] and f.result_buttons().main_kind == "home" and not f.result_buttons().has("next")
+    check(f.receipt.unlocks == ["workshop", "chapter2", "nightmare"] and f.result_buttons().main_kind == "home" and not f.result_buttons().has("next")
         and f.result_buttons().retry == BattleFlow.rect(f.ui.layout.result_sub.mid), "1-5 opens 工坊 and the chapter 2 preview; 回据点, 重试")
     f.open_home()
     var mp: Dictionary = f.map_page()
