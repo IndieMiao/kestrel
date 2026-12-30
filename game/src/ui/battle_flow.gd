@@ -1968,8 +1968,9 @@ func _build_result() -> Dictionary:
         "haul": haul_model(r),
     }
 
-# KES-C-132 本局拾取 on the result: what this run picked up from the ground, as booked (the receipt's
-# picks: in the bag, the stash, or sold over a full stash), {} off a dungeon with props. {title, gold
+# KES-C-132 本局拾取 on the result: the run's own items as booked (the receipt's finds, Gear.book_drops:
+# in the bag, the stash, or sold over a full stash; the elites' join them once KES-C-130 is in) and the
+# coins and herbs picked up, {} off a dungeon with props. {title, gold
 # (coins picked up), herbs, items [{name, q, slot, icon, to, coins}], sold, sold_coins, sold_line, kept_line,
 # empty, chip / chip_text (a first clear's 新功能 strip and slot line fill the panel: one reward chip instead)}.
 func haul_model(r: Dictionary) -> Dictionary:
@@ -1977,8 +1978,10 @@ func haul_model(r: Dictionary) -> Dictionary:
         return {}
     var h: Dictionary = r.get("haul", {})
     var items: Array = []
-    var picks: Array = receipt.get("picks", []) if receipt.has("picks") else h.get("items", []).map(func(it): return {
-        "name": str(it.name), "q": int(it.q), "slot": str(it.slot), "to": "bag", "coins": 0})
+    # As booked (receipt finds: the ground's and, once KES-C-130 is in, the elites'), else (a tavern trial
+    # books nothing) the sim's own haul.
+    var picks: Array = receipt.get("finds", []) if receipt.has("finds") or not receipt.is_empty() and not bool(receipt.get("trial", false)) \
+        else h.get("items", []).map(func(it): return {"name": str(it.name), "q": int(it.q), "slot": str(it.slot), "to": "bag", "coins": 0})
     var sold := 0
     var sold_coins := 0
     for d in picks:

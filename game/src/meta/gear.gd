@@ -541,6 +541,46 @@ static func book_chest(n: Dictionary, run_id: String, stage: String, win: bool, 
         out.append(give(n, roll_item(rng, data, sp, classes), data))
     return {"kind": kind, "items": out}
 
+# KES-C-132 (the shape KES-C-130 gives it, PM C-132#7: the one way in for drops found in a run): the run's
+# own drops booked into n in place on any outcome, after the chest. A drop {key, kind, item} (KES-C-132:
+# picked up from the ground, rolled in the run so it showed with its name and quality) is given as it
+# is; a drop {key, kind, odds (a chests row, "normal"), up (qualities raised, at most orange)} (KES-C-130:
+# an elite's) rolls one item at the stage's level (drop_level) on its own stream (profile_id, run_id and
+# the drop's key), so the same run always books the same items. Each goes through give() (bag, stash,
+# then a white or blue over a full stash sold for coins). Returns the give() receipts, each with its key
+# and kind.
+static func book_drops(n: Dictionary, run_id: String, stage: String, drops: Array, ids: Array, data: Dictionary) -> Array:
+    var out: Array = []
+    var cap := stage_cap(data, stage)
+    if drops.is_empty() or cfg(data).is_empty():
+        return out
+    var ch: Dictionary = cfg(data).chests
+    var classes := team_classes(data, ids)
+    for d in drops:
+        var it: Dictionary = d.get("item", {})
+        if it.is_empty():
+            if cap <= 0:
+                continue
+            var rng := RandomNumberGenerator.new()
+            rng.seed = hash("%s/%s/%s/drop" % [str(n.get("profile_id", "")), run_id, str(d.get("key", ""))])
+            var odds := odds_up(ch.get(str(d.get("odds", "normal")), ch.normal).odds, int(d.get("up", 0)))
+            it = roll_item(rng, data, {"level": drop_level(rng, data, cap), "q": _pick(rng, odds)}, classes)
+        var r := give(n, it, data)
+        r["key"] = str(d.get("key", ""))
+        r["kind"] = str(d.get("kind", ""))
+        out.append(r)
+    return out
+
+# Quality odds with every quality raised k steps (the top one keeps what would go past it).
+static func odds_up(odds: Array, k: int) -> Array:
+    var out: Array = []
+    out.resize(odds.size())
+    out.fill(0.0)
+    for q in range(odds.size()):
+        var to := mini(q + maxi(0, k), odds.size() - 1)
+        out[to] = float(out[to]) + float(odds[q])
+    return out
+
 # ---- receipts (spending) ----
 
 static func find_op(b: Dictionary, req: String) -> Dictionary:

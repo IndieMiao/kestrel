@@ -407,11 +407,18 @@ func test_settle():
     b["kit"] = Gear.fresh_gear()
     var r := Profile.settle(b, "run-1", run_of("defeat", {"gold": 9, "items": items(2)}), "", store_cfg, data)
     var n: Dictionary = r.body
-    check(r.receipt.picks.size() == 2 and r.receipt.picks.all(func(x): return x.to == "bag") and int(r.receipt.pick_gold) == 9, "a loss keeps its haul: two items in the bag")
+    check(r.receipt.finds.size() == 2 and r.receipt.finds.all(func(x): return x.to == "bag") and int(r.receipt.pick_gold) == 9, "a loss keeps its haul: two items in the bag")
     check(Gear.g(n).bag.size() == 2 and int(n.wallet.coins) == int(b.wallet.coins) + 49, "the bag has them, the coins are booked")
     check(Profile.check(n) == "", "the profile check passes (%s)" % Profile.check(n))
     var again := Profile.settle(n, "run-1", run_of("defeat", {"gold": 9, "items": items(2)}), "", store_cfg, data)
     check(again.duplicate and Gear.g(again.body).bag.size() == 2, "the same run twice: nothing twice")
+    check(r.receipt.finds.all(func(x): return str(x.kind) == "ground" and str(x.key).begins_with("find:")), "each find has its key and kind")
+    # The elites' drops (KES-C-130's run.elite_drops) go the same way, into the same finds.
+    var r3 := Profile.settle(n, "run-3", run_of("defeat", {"gold": 0, "items": items(1)}).merged({"elite_drops": [{"key": "elite:1", "kind": "elite", "odds": "normal", "up": 1}]}), "", store_cfg, data)
+    check(r3.receipt.finds.size() == 2 and r3.receipt.finds.filter(func(x): return x.kind == "elite").size() == 1
+        and int(r3.receipt.finds.filter(func(x): return x.kind == "elite")[0].q) >= Gear.BLUE, "an elite drop is booked with the ground's, one quality up")
+    var r4 := Profile.settle(n, "run-4", run_of("victory", {"gold": 0, "items": []}), "", store_cfg, data)
+    check(not r4.receipt.has("finds") and not r4.receipt.has("pick_gold"), "nothing found: no finds in the receipt")
     # A full bag and stash: whites and blues over it are sold, a yellow is kept in the stash.
     var full: Dictionary = n.duplicate(true)
     for it in items(Gear.bag_size(data) + Gear.stash_size(data)):
@@ -419,11 +426,11 @@ func test_settle():
     var c0 := int(full.wallet.coins)
     var picks: Array = items(3, 0) + items(1, 1) + items(1, 2)
     var r2 := Profile.settle(full, "run-2", run_of("victory", {"gold": 0, "items": picks}), "", store_cfg, data)
-    var sold: Array = r2.receipt.picks.filter(func(x): return x.to == "sold")
+    var sold: Array = r2.receipt.finds.filter(func(x): return x.to == "sold")
     var price := 0
     for x in sold:
         price += int(x.coins)
-    check(sold.size() == 4 and r2.receipt.picks.filter(func(x): return x.to == "stash").size() >= 1, "full bag: 4 white and blue sold, the yellow kept (%s)" % [r2.receipt.picks.map(func(x): return x.to)])
+    check(sold.size() == 4 and r2.receipt.finds.filter(func(x): return x.to == "stash").size() >= 1, "full bag: 4 white and blue sold, the yellow kept (%s)" % [r2.receipt.finds.map(func(x): return x.to)])
     var chest_coins := 0
     for x in r2.receipt.drops:
         chest_coins += int(x.get("coins", 0))
@@ -485,7 +492,7 @@ func test_save_060():
     f.sim.tick_count = 1200
     f.sim._finish("victory", "clear")
     f.step()
-    check(f.receipt.picks.size() == 2 and int(f.receipt.pick_gold) == 6, "the haul is booked on the 0.6.0 profile")
+    check(f.receipt.finds.size() == 2 and int(f.receipt.pick_gold) == 6, "the haul is booked on the 0.6.0 profile")
     var g := BattleFlow.new({}, {}, ROOT.path_join("settings.cfg"), dir)
     check(g.save_notice == "" and Profile.check(g.profile) == "", "after a restart: no notice, the check passes")
     check(Gear.g(g.profile).bag.size() >= bag0 + 2, "the items are in the bag (%d -> %d)" % [bag0, Gear.g(g.profile).bag.size()])
