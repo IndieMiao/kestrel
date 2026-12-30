@@ -2058,10 +2058,11 @@ func _build_result() -> Dictionary:
         "haul": haul_model(r),
     }
 
-# KES-C-140: the result's 本局拾取 again (its better marks after 全部换上 put some on).
+# KES-C-140: the result's 本局拾取 again (its better marks after 全部换上 put some on), and whether that save failed.
 func refresh_haul():
     if not _result.is_empty() and sim != null:
         _result["haul"] = haul_model(sim.result())
+        _result["save_failed"] = save_dirty
 
 # KES-C-132 本局拾取 on the result: the run's own items as booked (the receipt's finds, Gear.book_drops:
 # in the bag, the stash, or sold over a full stash; the elites' join them once KES-C-130 is in) and the

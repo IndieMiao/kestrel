@@ -317,7 +317,7 @@ static func open_prop(s, pr: Dictionary):
 # picked up or not) and dropped where the elite died; picking it up only shows it (pick: not part of the
 # props' items, the row books it). The spot is drawn on its own stream, never the item's.
 static func elite_drop(s, row: Dictionary, at: Vector2):
-    if not bool(s.get("props_on")) or not bool(s.data.get("elites", {}).get("drop", {}).get("ground", false)) or not Gear.on(s.data):
+    if s.get("props_on") != true or not bool(s.data.get("elites", {}).get("drop", {}).get("ground", false)) or not Gear.on(s.data):
         return
     var it := Gear.roll_drop(str(s.opts.get("profile_id", "")), str(s.opts.get("run_id", "")), str(s.stage.get("id", "")), row,
         Gear.team_classes(s.data, s.lineup_ids()), s.data)
