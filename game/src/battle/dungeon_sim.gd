@@ -246,12 +246,12 @@ func _ai_init(m: Dictionary, pack: int):
     m.merge({"ai": "idle", "home": m.p, "pack": pack, "seen_hp": m.hp, "stroll": null, "rest": 0}, true)
 
 func mobs_left() -> int:
-    return mobs.size() + pending.size()
+    return mobs.size() + pending.size() + piles.size()      # KES-C-131: a bone pile still has to be broken or beaten
 
 # ---- goal ----
 
 func goal_met() -> bool:
-    return spawned and mobs.is_empty() and pending.is_empty()
+    return spawned and mobs.is_empty() and pending.is_empty() and piles.is_empty()
 
 func _scatter():
     boss_death.scattered = true     # the rest of the map stays to be cleared

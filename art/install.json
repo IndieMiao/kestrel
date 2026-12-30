@@ -29,8 +29,15 @@
   "guard": {"manifest": "art/source/pixelart/full/mobs/guard/manifest.json", "review": "human: KES-C-36 art/review/pixelart/full.md; in game KES-C-37"},
   "archer": {"manifest": "art/source/pixelart/full/mobs/archer/manifest.json", "review": "human: KES-C-36 art/review/pixelart/full.md; in game KES-C-37"},
   "runner": {"manifest": "art/source/pixelart/full/mobs/runner/manifest.json", "review": "human: KES-C-36 art/review/pixelart/full.md; in game KES-C-37"},
-  "shaman": {"manifest": "art/source/pixelart/full/mobs/shaman/manifest.json", "review": "human: KES-C-36 art/review/pixelart/full.md; reserved, not in battle.json yet"},
-  "bomber": {"manifest": "art/source/pixelart/full/mobs/bomber/manifest.json", "review": "human: KES-C-36 art/review/pixelart/full.md; reserved, not in battle.json yet"},
+  "shaman": {"manifest": "art/source/pixelart/full/mobs/shaman/manifest.json", "review": "human: KES-C-36 art/review/pixelart/full.md; in game KES-C-131"},
+  "bomber": {"manifest": "art/source/pixelart/full/mobs/bomber/manifest.json", "review": "human: KES-C-36 art/review/pixelart/full.md; in game KES-C-131"},
+  "spider": {"manifest": "art/source/pixelart/full/mobs/spider/manifest.json", "review": "human: KES-C-131 contact sheet looked at (second take, compact body); in game KES-C-131",
+   "accept": [
+    {"field": "assets[1].rows[0].frames[3]", "code": "edge_pixels", "reason": "KES-C-131: attack frames 4-6, the spat web blob leaves the canvas on the left; the 2 px pack padding keeps the body whole, a paid row redo kept touching"},
+    {"field": "assets[1].rows[0].frames[4]", "code": "edge_pixels", "reason": "KES-C-131: as frame 4"},
+    {"field": "assets[1].rows[0].frames[5]", "code": "edge_pixels", "reason": "KES-C-131: as frame 4"}
+   ]},
+  "skeleton": {"manifest": "art/source/pixelart/full/mobs/skeleton/manifest.json", "review": "human: KES-C-131 contact sheet looked at; in game KES-C-131 (the down row's last frame is the bone pile)"},
   "ogre": {"manifest": "art/source/pixelart/full/boss/ogre/manifest.json", "review": "human: KES-C-36 art/review/pixelart/full.md (second take); in game KES-C-37"}
  },
  "props": {

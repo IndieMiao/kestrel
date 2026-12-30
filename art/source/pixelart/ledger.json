@@ -20336,6 +20336,1661 @@
     "type",
     "usage"
    ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "base",
+   "dir": "S",
+   "hero": "spider",
+   "seed": 51100,
+   "id": "spider-0330",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "description": "Big hairy dark purple forest spider with eight long jointed legs, a fat round abdomen with a bright orange skull marking, two big green glowing eyes and small white fangs. Chibi monster, whole body seen from the side, legs on the ground, facing left. Old-school 16-bit era chunky pixel art sprite, bold readable silhouette, very few pixels, limited palette, flat shading, no blur, no gradient, no anti-aliasing, transparent background, one actor, no ground shadow, no text.",
+    "image_size": {
+     "width": 28,
+     "height": 28
+    },
+    "no_background": true,
+    "view": "high top-down",
+    "direction": "west",
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "seed": 51100
+   },
+   "request_sha256": "4a14b4543d967bd6f9eed200eb23e9528298833e125b105bc4e1d0579adcea49",
+   "input_sha256": [],
+   "started_at": "2026-12-30T05:54:34Z",
+   "status": "ok",
+   "output_sha256": [
+    "97af4a12c85c5a6cba6886f7ab94022c421ecdc3eed0f208f2a857cccfcfaeb4"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 7.65,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "animate",
+   "action": "hit",
+   "dir": "W",
+   "hero": "spider",
+   "seed": 51104,
+   "animator": "text",
+   "id": "spider-0331",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "c16aa9a377ba6e88333b97e67d7cecfb620f8d20d537cf992133c7aa90487f5a",
+     "type": "base64"
+    },
+    "action": "flinches back from a hit, facing left (west, side view), feet planted, recovers to the stance, all eight legs stay on the ground",
+    "frame_count": 4,
+    "no_background": true,
+    "seed": 51104
+   },
+   "request_sha256": "941f49351ea1a2d78ea39aef5d43e188ea164cf1c1dbd70108e4a3df753878f3",
+   "input_sha256": [
+    "c16aa9a377ba6e88333b97e67d7cecfb620f8d20d537cf992133c7aa90487f5a"
+   ],
+   "started_at": "2026-12-30T05:54:42Z",
+   "status": "ok",
+   "output_sha256": [
+    "51f19bebaa9ed99a94397c265cc265f294d602c19dfc3455b478b24f9d2825de",
+    "58784a99da37a1b52d0efe7094bc706d1b962984135eb4c170ba59551620fd2d",
+    "501ec068b0d47af234c3c7992614921005ae24ee6c2ce3ec17438827eecfa934",
+    "6d080e75a94cff6f353ae8a1f7961eb962df5bcb7b818f2019c728d0ab8eed47",
+    "35ed738f0a4a4c386ba4fda838483a860c8fc969088fd24cd98b14d0023c5714"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 2.0
+   },
+   "cost_usd": 0.016,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": "ea86ce8d-0299-4507-bda9-8b940d44cab3",
+   "wait_s": 13.88,
+   "elapsed_s": 15.29,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "animate",
+   "action": "down",
+   "dir": "W",
+   "hero": "spider",
+   "seed": 51105,
+   "animator": "text",
+   "id": "spider-0332",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "c16aa9a377ba6e88333b97e67d7cecfb620f8d20d537cf992133c7aa90487f5a",
+     "type": "base64"
+    },
+    "action": "collapses and falls to the ground defeated, facing left (west, side view), ends lying still on the ground, all eight legs stay on the ground",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 51105
+   },
+   "request_sha256": "d7f4ddef23316c9f661a37e21eb5301ca8df760931b9bbfc959c3308b1b419d6",
+   "input_sha256": [
+    "c16aa9a377ba6e88333b97e67d7cecfb620f8d20d537cf992133c7aa90487f5a"
+   ],
+   "started_at": "2026-12-30T05:54:42Z",
+   "status": "ok",
+   "output_sha256": [
+    "51f19bebaa9ed99a94397c265cc265f294d602c19dfc3455b478b24f9d2825de",
+    "85e5bedd45985cfe7a4c20e4c056a6559fc5c1eb3c50d624e34e919f8c047b10",
+    "972dab62dc161343d1a7bad94af456d01349364bf3d5d7e92966450f805ec390",
+    "f5cfde0c4aea57aa36023cfcada88f7f9e2cca506937d5f1fd285ccf546b26ee",
+    "95ddb9c5c513519d9447d58c12846f434e30893565730dabf72ed471cfbb8a56",
+    "53cf1416826976db964e42fb58d482165e96e4d2d2204e6ef53c8e28b61462b5",
+    "ce652bc1dc4f65c4b50551be20a6af6bf4e97672959360823c973e0c086d630b",
+    "67e27172692fe72ef5a5e01b915af1298494033d045bcbffc204b57c8c9419f3",
+    "880933b0ba680ab193dfb6417e8c55c41979cb47376c872216e190ce2817325b"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 3.0
+   },
+   "cost_usd": 0.024,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": "3eede85a-aa3a-4ea0-88ab-910c47b6e335",
+   "wait_s": 20.9,
+   "elapsed_s": 22.32,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "animate",
+   "action": "attack",
+   "dir": "W",
+   "hero": "spider",
+   "seed": 51103,
+   "animator": "text",
+   "id": "spider-0333",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "c16aa9a377ba6e88333b97e67d7cecfb620f8d20d537cf992133c7aa90487f5a",
+     "type": "base64"
+    },
+    "action": "rears up on its back legs and spits a thick white sticky web blob forward to the left, facing left (west, side view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 51103
+   },
+   "request_sha256": "ba20be327011e0c9406b2d5dc168e2a4b6b0de5f747baeb8d28078fa6a063042",
+   "input_sha256": [
+    "c16aa9a377ba6e88333b97e67d7cecfb620f8d20d537cf992133c7aa90487f5a"
+   ],
+   "started_at": "2026-12-30T05:54:42Z",
+   "status": "ok",
+   "output_sha256": [
+    "51f19bebaa9ed99a94397c265cc265f294d602c19dfc3455b478b24f9d2825de",
+    "e674e790f71536bc465c370a58a0f60bcd8dcb79fffc39a627b7883f8a789d4d",
+    "fc04873ec23452ee1af01e73aa2aea988e799dee0e99e0e0aaddebecb39c0c79",
+    "539e1063ca1ca264057233f21b7ff63c56200bb10d16bcecbfb203782880fad1",
+    "8f513ab73ac9ee05cbd8d90249aab1bc0fbd5e8ffa222186b2daad3af3d96015",
+    "d17c7e34ebb2aad279a31a9d67a2ddbff0a994572bc1d6d9cd8173443e42debe",
+    "8a1003c2d78dbcc0ed1314cf8169570bace68256e487a9fbee17e27d25bb6d75",
+    "e55e1a53509b755122e7d71120a015e3b54e6e2a72e6dd58b46a25d807936b41",
+    "023db577c83f8a6f614fc9e8d4bddb63f2029b482d4a283ee57a5a0c225e3264"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 3.0
+   },
+   "cost_usd": 0.024,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": "8935fa8e-83cd-4010-9708-8bab525add70",
+   "wait_s": 21.81,
+   "elapsed_s": 23.54,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "animate",
+   "action": "idle",
+   "dir": "W",
+   "hero": "spider",
+   "seed": 51102,
+   "animator": "text",
+   "id": "spider-0334",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "c16aa9a377ba6e88333b97e67d7cecfb620f8d20d537cf992133c7aa90487f5a",
+     "type": "base64"
+    },
+    "action": "standing idle, facing left (west, side view), gentle breathing, feet planted on the same ground point, seamless loop, all eight legs stay on the ground",
+    "frame_count": 6,
+    "no_background": true,
+    "seed": 51102
+   },
+   "request_sha256": "b3ffee730e395311143fa9cf908adaba8b00afb365399cfc57bce565baf6c6cf",
+   "input_sha256": [
+    "c16aa9a377ba6e88333b97e67d7cecfb620f8d20d537cf992133c7aa90487f5a"
+   ],
+   "started_at": "2026-12-30T05:54:42Z",
+   "status": "ok",
+   "output_sha256": [
+    "51f19bebaa9ed99a94397c265cc265f294d602c19dfc3455b478b24f9d2825de",
+    "1ef468f34a1bbb9154dacd6e278de5f506ae80b99d66b24c21d28d93ef99bd10",
+    "7d1e7cdc7a968dc8a6fa6855a9c7c9694969f90922abb6532c8757f4c9dc7edc",
+    "efada9be27efd05fb356e4ac5a3ea33c81b540487c9fcef9315e953363107cc7",
+    "9a58e181611450ba65c29e2068c8533944dc21fe242bcfd2ab409069a2bfea7e",
+    "2bd581f5a103a51f265d43df6c3d8772571cacd0e95064d7e8bb40329d2b23ba",
+    "1a594fa3aa69c302b0a357b18112e7ec1666c7ad869794379da77862e0c89acb"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 2.0
+   },
+   "cost_usd": 0.016,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": "e4b05124-b4a8-4afe-bc32-e61727495acd",
+   "wait_s": 22.53,
+   "elapsed_s": 23.95,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "animate",
+   "action": "hit",
+   "dir": "W",
+   "hero": "spider",
+   "seed": 51204,
+   "animator": "text",
+   "content_retry": 1,
+   "retry_reason": [
+    "edge_pixels",
+    "edge_pixels",
+    "edge_pixels",
+    "edge_pixels"
+   ],
+   "id": "spider-0335",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "c16aa9a377ba6e88333b97e67d7cecfb620f8d20d537cf992133c7aa90487f5a",
+     "type": "base64"
+    },
+    "action": "flinches back from a hit, facing left (west, side view), feet planted, recovers to the stance, all eight legs stay on the ground",
+    "frame_count": 4,
+    "no_background": true,
+    "seed": 51204
+   },
+   "request_sha256": "2b525285883a3446ff40bb10afc51a8c0cfbed11d1b9f58ae03cb03517d0b252",
+   "input_sha256": [
+    "c16aa9a377ba6e88333b97e67d7cecfb620f8d20d537cf992133c7aa90487f5a"
+   ],
+   "started_at": "2026-12-30T05:55:06Z",
+   "status": "ok",
+   "output_sha256": [
+    "51f19bebaa9ed99a94397c265cc265f294d602c19dfc3455b478b24f9d2825de",
+    "fbe57f52d13e5a23f4b8683134e2f4a06630d942fc13713ee56cec7e3163cf16",
+    "1333766eb8d4dba50098e8e6e61b98456e7489f89f632144fc8f1a0381023def",
+    "c6f7b021ea286219b1e7f03dc3c02b3d7f0c9bb320511042bed8d912cbf6a71b",
+    "226c0e0b3774906ea66ad1f69a1771c33c975ff4cbf6d13bd5302f47fa89c39d"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 2.0
+   },
+   "cost_usd": 0.016,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": "49ad10f3-21fe-45e6-a627-d1c62bc82ea0",
+   "wait_s": 15.31,
+   "elapsed_s": 16.51,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "animate",
+   "action": "idle",
+   "dir": "W",
+   "hero": "spider",
+   "seed": 51202,
+   "animator": "text",
+   "content_retry": 1,
+   "retry_reason": [
+    "edge_pixels",
+    "edge_pixels",
+    "edge_pixels",
+    "edge_pixels",
+    "edge_pixels",
+    "edge_pixels"
+   ],
+   "id": "spider-0336",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "c16aa9a377ba6e88333b97e67d7cecfb620f8d20d537cf992133c7aa90487f5a",
+     "type": "base64"
+    },
+    "action": "standing idle, facing left (west, side view), gentle breathing, feet planted on the same ground point, seamless loop, all eight legs stay on the ground",
+    "frame_count": 6,
+    "no_background": true,
+    "seed": 51202
+   },
+   "request_sha256": "21ecdbb42764babd19caea16157f3907689ba4b3ec25991caf584b1168e24211",
+   "input_sha256": [
+    "c16aa9a377ba6e88333b97e67d7cecfb620f8d20d537cf992133c7aa90487f5a"
+   ],
+   "started_at": "2026-12-30T05:55:06Z",
+   "status": "ok",
+   "output_sha256": [
+    "51f19bebaa9ed99a94397c265cc265f294d602c19dfc3455b478b24f9d2825de",
+    "96632a5267a27d4c444223fe8a98e75e249e9ece5ee1e57236d5fbf5d2053dab",
+    "748d1c011bc8979b19ffe2d54bdb034a8fc326f8526e99807d4abd34cc0c5056",
+    "74a718d0300b0125909ea851ac3414690924fff436ff2faece09bc3f53fcfa60",
+    "32798cacbfc899527334e3e6307ac10e476b746cf88b9e40b29c7c0cbb86645b",
+    "04813ca9f7e02debebaeb08bf21e02569ede52767863b096b6414443327dda8a",
+    "fd81d11837ba508e12c8e64334a25ef194fa2079a2ec4d15230a2242832f9534"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 2.0
+   },
+   "cost_usd": 0.016,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": "64ce546b-95cc-42ae-8da9-169f1d7aaec4",
+   "wait_s": 15.53,
+   "elapsed_s": 16.71,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "animate",
+   "action": "attack",
+   "dir": "W",
+   "hero": "spider",
+   "seed": 51203,
+   "animator": "text",
+   "content_retry": 1,
+   "retry_reason": [
+    "edge_pixels",
+    "edge_pixels",
+    "edge_pixels"
+   ],
+   "id": "spider-0337",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "c16aa9a377ba6e88333b97e67d7cecfb620f8d20d537cf992133c7aa90487f5a",
+     "type": "base64"
+    },
+    "action": "rears up on its back legs and spits a thick white sticky web blob forward to the left, facing left (west, side view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 51203
+   },
+   "request_sha256": "06f2bca3b06995479a93a65b27955982d0e2b05c9a136016689efd836de79f86",
+   "input_sha256": [
+    "c16aa9a377ba6e88333b97e67d7cecfb620f8d20d537cf992133c7aa90487f5a"
+   ],
+   "started_at": "2026-12-30T05:55:06Z",
+   "status": "ok",
+   "output_sha256": [
+    "51f19bebaa9ed99a94397c265cc265f294d602c19dfc3455b478b24f9d2825de",
+    "180ae53af12de8aa90757c85a1169a36f3c1479a115b6bcfd102bd584f5123b4",
+    "e8732187decf9d898d90d907b5f39813daf6d12f1908189b719cb39743ecbf3d",
+    "7f6313de490092a81b895ab43837558b34d9f4eb94268abbe1ba7c0548b01ce5",
+    "5f7778b0592ebabca4a1b6b7076cbfbee035b6f2a2df108f573f5f2c866b051f",
+    "278a84f16610e03af7c14c1774f47335d39e86d6c6fb78a4f1968251d3104fe9",
+    "799a604c65cf44b37ab060295ce4f741de04554f2ea3dc2fe7b9b4b8b19444cd",
+    "1e5599bea97055962970892a93096fa412f0dcb90ccd7b5105e299ee865d7d97",
+    "d9fcce307d5d430f27fba54bfdba7e231cc44b76456b43c95e6db11b5603a926"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 3.0
+   },
+   "cost_usd": 0.024,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": "1576eb9d-2e90-49a5-9a19-65437fabffa4",
+   "wait_s": 19.89,
+   "elapsed_s": 21.14,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "animate",
+   "action": "down",
+   "dir": "W",
+   "hero": "spider",
+   "seed": 51205,
+   "animator": "text",
+   "content_retry": 1,
+   "retry_reason": [
+    "edge_pixels",
+    "edge_pixels",
+    "edge_pixels",
+    "edge_pixels",
+    "edge_pixels",
+    "edge_pixels",
+    "edge_pixels"
+   ],
+   "id": "spider-0338",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "c16aa9a377ba6e88333b97e67d7cecfb620f8d20d537cf992133c7aa90487f5a",
+     "type": "base64"
+    },
+    "action": "collapses and falls to the ground defeated, facing left (west, side view), ends lying still on the ground, all eight legs stay on the ground",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 51205
+   },
+   "request_sha256": "16092fc58e6eb37a60d459bc992bf383369ca0dcc50826842e5fc77bd831dea5",
+   "input_sha256": [
+    "c16aa9a377ba6e88333b97e67d7cecfb620f8d20d537cf992133c7aa90487f5a"
+   ],
+   "started_at": "2026-12-30T05:55:06Z",
+   "status": "ok",
+   "output_sha256": [
+    "51f19bebaa9ed99a94397c265cc265f294d602c19dfc3455b478b24f9d2825de",
+    "3573f883790929211d99f5ecba5d6bbd26c26f6d2d3f47174aa57287497650a4",
+    "e4a072251fd111d0b804ae14fc5ecb4abc2590eefabf4d8a5d8560d84277197b",
+    "95aef602b24ed9d92ada338ece6eb74242d5b9a1d8844b4d9b9b64cf869001fd",
+    "acba739411d9701faedda34f98fb13f8db52d8b972d21b3690edd1ce87070b0a",
+    "45a72c054aaa11ca3de8e4e17204d9134c6d75218b60ff7e3b2d64944df7243b",
+    "cc6fc6b8fc033d6040bb49484f717d47e52e116182edc223728c92d3f3de9fe2",
+    "73bb44ec354c979b82db8acd824f11ce1e2b4c8e2c9526bb460b498e0a05cc94",
+    "ed54d295572cff4480b40580468f24fccf6eb7e12339ea2d6274312a766c05b3"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 3.0
+   },
+   "cost_usd": 0.024,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": "db215e7c-ca3b-4225-a03b-6a99edb03337",
+   "wait_s": 22.33,
+   "elapsed_s": 24.01,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "base",
+   "dir": "S",
+   "hero": "skeleton",
+   "seed": 52100,
+   "id": "skeleton-0339",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "description": "Undead skeleton soldier made of bleached white bones, rusty dented iron helmet, glowing red eye sockets, notched rusty short sword in its hand, torn brown loincloth. Chibi, full body standing, feet visible, side view facing left. Old-school 16-bit era chunky pixel art sprite, bold readable silhouette, very few pixels, limited palette, flat shading, no blur, no gradient, no anti-aliasing, transparent background, one actor, no ground shadow, no text.",
+    "image_size": {
+     "width": 28,
+     "height": 28
+    },
+    "no_background": true,
+    "view": "high top-down",
+    "direction": "west",
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "seed": 52100
+   },
+   "request_sha256": "7bd44b523bb2c594b593b8303221c8f12689f6322ad21191ab12acb046d1ce31",
+   "input_sha256": [],
+   "started_at": "2026-12-30T05:55:33Z",
+   "status": "ok",
+   "output_sha256": [
+    "74d007724f9d986ed37fbee8a26f849a86cab5f7523414398d72fe172c3f1376"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 10.73,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "animate",
+   "action": "hit",
+   "dir": "W",
+   "hero": "skeleton",
+   "seed": 52104,
+   "animator": "text",
+   "id": "skeleton-0340",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "78e8fd29aa8c61ae671d837c99585d154d3b2e118da7d4f9f7737e2b0ef005fc",
+     "type": "base64"
+    },
+    "action": "flinches back from a hit, facing left (west, side view), feet planted, recovers to the stance, rusty sword stays in its bony hand",
+    "frame_count": 4,
+    "no_background": true,
+    "seed": 52104
+   },
+   "request_sha256": "ba9b46bb6d4aa5527a225073fc6e74e9234b4d69d91bd7c52d530b58b2fb895e",
+   "input_sha256": [
+    "78e8fd29aa8c61ae671d837c99585d154d3b2e118da7d4f9f7737e2b0ef005fc"
+   ],
+   "started_at": "2026-12-30T05:55:44Z",
+   "status": "ok",
+   "output_sha256": [
+    "995f95b55d7a68b50f776f931e95dd7cd37545fa4c4a4d45b27a7cf6ff4c0e04",
+    "a411e89c240fbb1750ddd7771873979f997706f869d05008ad1a65c4c8828106",
+    "2b9f402899d3857e61042ccb8bf1fc47b79ada3574c003f5b093a90abf3570c9",
+    "cb0529f52532d2a79f8a1e8e5b3ba7f910458410df8fa939a35009a7300cbe19",
+    "3f425dbca458dbfc204c6ad74e65e4cc3fc73c36b25ba868945f629ed5897284"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 2.0
+   },
+   "cost_usd": 0.016,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": "2b6c404b-7ca9-4ef8-93cb-c2a6276f816c",
+   "wait_s": 13.18,
+   "elapsed_s": 14.46,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "animate",
+   "action": "idle",
+   "dir": "W",
+   "hero": "skeleton",
+   "seed": 52102,
+   "animator": "text",
+   "id": "skeleton-0341",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "78e8fd29aa8c61ae671d837c99585d154d3b2e118da7d4f9f7737e2b0ef005fc",
+     "type": "base64"
+    },
+    "action": "standing idle, facing left (west, side view), gentle breathing, feet planted on the same ground point, seamless loop, rusty sword stays in its bony hand",
+    "frame_count": 6,
+    "no_background": true,
+    "seed": 52102
+   },
+   "request_sha256": "74e87f7742be6ad797093ada0ceb71dfcb200f565c87492ba9ea1dd4dc8f75ee",
+   "input_sha256": [
+    "78e8fd29aa8c61ae671d837c99585d154d3b2e118da7d4f9f7737e2b0ef005fc"
+   ],
+   "started_at": "2026-12-30T05:55:44Z",
+   "status": "ok",
+   "output_sha256": [
+    "995f95b55d7a68b50f776f931e95dd7cd37545fa4c4a4d45b27a7cf6ff4c0e04",
+    "5633fdbdcfb4b942c90dd5db456b8e5f6b26d8116a6c71a41df970033a967fcf",
+    "209af7593a097c294b92b660d13e561ba2e153805f401c7a1236b623b45977ca",
+    "3f71dd00237ec854b442f512ce08e175dd924aa3f77e78f8a3782d20b8511f80",
+    "ee57b825ef4228c8a95e91cb60ddb5fb9cde40a734e854e7b8ad7552f031a47e",
+    "23a72b9598324fd10998a2c6b3cb38841c9de3a64e6b09f522b9d141d4a2aa04",
+    "1a8de6b2001bfbbec8945a0eabb1ddf69371e1da571af3eea552aee8750cb75c"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 2.0
+   },
+   "cost_usd": 0.016,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": "39cbaa7b-d75a-4049-9d49-ddc8e3e27584",
+   "wait_s": 16.87,
+   "elapsed_s": 17.88,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "animate",
+   "action": "attack",
+   "dir": "W",
+   "hero": "skeleton",
+   "seed": 52103,
+   "animator": "text",
+   "id": "skeleton-0342",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "78e8fd29aa8c61ae671d837c99585d154d3b2e118da7d4f9f7737e2b0ef005fc",
+     "type": "base64"
+    },
+    "action": "hacks the notched rusty sword down and forward to the left, facing left (west, side view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 52103
+   },
+   "request_sha256": "cb915f04b0389e79a19a9e4499f4d2abd5511a138dc611ebc1a837bf1656042c",
+   "input_sha256": [
+    "78e8fd29aa8c61ae671d837c99585d154d3b2e118da7d4f9f7737e2b0ef005fc"
+   ],
+   "started_at": "2026-12-30T05:55:44Z",
+   "status": "ok",
+   "output_sha256": [
+    "995f95b55d7a68b50f776f931e95dd7cd37545fa4c4a4d45b27a7cf6ff4c0e04",
+    "65daf507c01eec19b82b800e6102dc2337df3de8403cc34ad0345da816360ae6",
+    "8e0ac48c620e4f0303a20d0d31aef14e1a6df9512b95e4668cceba74f699d8da",
+    "5bb6aa64a4ee1c1277c75cc28bd8af6cb4991f7db8d80c7f094843619650b311",
+    "ad031a4aa34c3b76b0289a1d4fe07a75baf8bfc4f4bb62b98d50e7274320b095",
+    "b4c28aea1167f0812bc6ad2bcb8f567037b4bfa878409a6e9d228bf88c7b7229",
+    "bd353c505fdef096d2ff0ad2226f0546b30c8c8d7a57f0555e87fa7ff2ec6e3a",
+    "3397426dd39050b4d2fe434769c56fa94ec515300e5ad1882332f2cc12603fe2",
+    "b29403f6fbab693786d83634681578bf03a67d4bed93f44dcd0c6b1c059ea246"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 3.0
+   },
+   "cost_usd": 0.024,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": "cc295288-587e-48cd-96b1-4c95d6965fca",
+   "wait_s": 19.97,
+   "elapsed_s": 21.01,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "animate",
+   "action": "down",
+   "dir": "W",
+   "hero": "skeleton",
+   "seed": 52105,
+   "animator": "text",
+   "id": "skeleton-0343",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "78e8fd29aa8c61ae671d837c99585d154d3b2e118da7d4f9f7737e2b0ef005fc",
+     "type": "base64"
+    },
+    "action": "falls apart and collapses into a loose heap of white bones on the ground with the helmet on top, facing left (west, side view), ends as a still pile of bones",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 52105
+   },
+   "request_sha256": "eb97100a6e4c19d666fc8a05ea16c329185cfefa53fc4fca2e7f48e4c67f81e0",
+   "input_sha256": [
+    "78e8fd29aa8c61ae671d837c99585d154d3b2e118da7d4f9f7737e2b0ef005fc"
+   ],
+   "started_at": "2026-12-30T05:55:44Z",
+   "status": "ok",
+   "output_sha256": [
+    "995f95b55d7a68b50f776f931e95dd7cd37545fa4c4a4d45b27a7cf6ff4c0e04",
+    "059405e7c3747cfb113b56479dafaea3c183db82a888fc0ef14ce95ee1cb4b4e",
+    "1eeb2a8efbc8b4e1cbca7934e6d47f3cb3ba43581786487a4e7c8b5499f4de50",
+    "c1ed2c6271ec45e31947592cc98508f5592ba68d30044f272234cf6565327e06",
+    "1d99abf042a6e66f9c2744ea43e6df49d9d8d4109d987a7f2999aecae19e0cf5",
+    "98e91eeb139bf8a7ed35cc0b2d2c3cfb7e7296074d9c2c1021b1b54206dd03ef",
+    "fa2621005c8250f16157f2ca14ec05f89e8cf2dc3244099233685eba40293ea9",
+    "f01e702c2d10cafb7016fb5dc6ffc3811f00d84ba87eaaa6cf3f76ed225a30f3",
+    "29b1488ae5c5faecc788192ad1d74de09bcaa7c9831a32b3dd7da0e73a2b3515"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 3.0
+   },
+   "cost_usd": 0.024,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": "cf2e1b94-4f4b-40bb-b78d-a3ce7616d5ec",
+   "wait_s": 26.53,
+   "elapsed_s": 29.22,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "base",
+   "dir": "S",
+   "hero": "spider",
+   "seed": 251100,
+   "id": "spider-0344",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "description": "Small compact hairy dark purple forest spider, short legs tucked in close under its body, fat round abdomen with a bright orange skull marking, two big green glowing eyes and small white fangs. Chibi monster, whole body seen from the side, legs on the ground, facing left, small in the middle of the picture with empty space all around it. Old-school 16-bit era chunky pixel art sprite, bold readable silhouette, very few pixels, limited palette, flat shading, no blur, no gradient, no anti-aliasing, transparent background, one actor, no ground shadow, no text.",
+    "image_size": {
+     "width": 28,
+     "height": 28
+    },
+    "no_background": true,
+    "view": "high top-down",
+    "direction": "west",
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "seed": 251100
+   },
+   "request_sha256": "14d5ee10c657b43914547d65a1e920493177d21769c925acbe5cd759c6a9ee27",
+   "input_sha256": [],
+   "started_at": "2026-12-30T05:58:16Z",
+   "status": "ok",
+   "output_sha256": [
+    "3308d703bd425d5a96a994932668da9ac778384ae2a198611498ac7446b5f46f"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 7.29,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "animate",
+   "action": "hit",
+   "dir": "W",
+   "hero": "spider",
+   "seed": 251104,
+   "animator": "text",
+   "id": "spider-0345",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0",
+     "type": "base64"
+    },
+    "action": "flinches back from a hit, facing left (west, side view), feet planted, recovers to the stance, all eight legs stay on the ground",
+    "frame_count": 4,
+    "no_background": true,
+    "seed": 251104
+   },
+   "request_sha256": "af051f6ec3bc72082bfed9cdd054eb773acf4f77cb5355f2c8036cd08383e324",
+   "input_sha256": [
+    "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0"
+   ],
+   "started_at": "2026-12-30T05:58:24Z",
+   "status": "ok",
+   "output_sha256": [
+    "f7aab15fa8ff21b932742378662ed87c0a31d8c6f4ce0b770c73d613ce399f8d",
+    "85c5986a5dd79c0d79f725d1b7d48c05068d5c02912d347fa4b0c6dc965324ac",
+    "10b562a70f0fad7d38f3f753ff1f48ca1bf674875d1982a96e77cc859b7a5383",
+    "3d95c6d92cbac1a12cb8ccb0a6575bee1d73eb0e7b88a04952fe34e88b5492cb",
+    "15527740bc33af2c6be62c1659bf5faf964f68a601b5efbb8c618159b7d34737"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 2.0
+   },
+   "cost_usd": 0.016,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": "dd6787f0-ddec-4037-8ef1-3b75aa06dea6",
+   "wait_s": 13.76,
+   "elapsed_s": 15.02,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "animate",
+   "action": "idle",
+   "dir": "W",
+   "hero": "spider",
+   "seed": 251102,
+   "animator": "text",
+   "id": "spider-0346",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0",
+     "type": "base64"
+    },
+    "action": "standing idle, facing left (west, side view), gentle breathing, feet planted on the same ground point, seamless loop, all eight legs stay on the ground",
+    "frame_count": 6,
+    "no_background": true,
+    "seed": 251102
+   },
+   "request_sha256": "fb871fa819827964412e48455be7958bc8d692e2fd5bcbaca0984ace8fe68ff4",
+   "input_sha256": [
+    "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0"
+   ],
+   "started_at": "2026-12-30T05:58:24Z",
+   "status": "ok",
+   "output_sha256": [
+    "f7aab15fa8ff21b932742378662ed87c0a31d8c6f4ce0b770c73d613ce399f8d",
+    "42b7614cde1c0a933cc4e51b6aef648ea651692fb62993b526e027b63d00ccee",
+    "a9f53d2a7e8a32128921d02abfe82feb2cb8286d45ce03aafbb2d42284009b09",
+    "6675ca4d0f28d992e85f80113385b30acefd6ab54c2bd6d4cd2eb50ec7b13fb2",
+    "4c6f7f3a7ab9043692cc124b70e679e02a685a6f7f5ab4d4d2971f2b66f8e6d6",
+    "7d8178811a217f19277279faabbb89fca6a1585af9d6af62c3cf5a6e468d9081",
+    "4ef4bfa27e994146d6078bc8f968a4b3df8a934df986f5c47643c086314618af"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 2.0
+   },
+   "cost_usd": 0.016,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": "a5ea1ab8-fd8f-48bb-8f6a-ce26b92c66cd",
+   "wait_s": 20.92,
+   "elapsed_s": 22.09,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "animate",
+   "action": "attack",
+   "dir": "W",
+   "hero": "spider",
+   "seed": 251103,
+   "animator": "text",
+   "id": "spider-0347",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0",
+     "type": "base64"
+    },
+    "action": "rears up on its back legs and spits a thick white sticky web blob forward to the left, facing left (west, side view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 251103
+   },
+   "request_sha256": "20626332d6187c06a74171dc0b709e5159a8941cc8a903a8b3ac59009818df9a",
+   "input_sha256": [
+    "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0"
+   ],
+   "started_at": "2026-12-30T05:58:24Z",
+   "status": "ok",
+   "output_sha256": [
+    "f7aab15fa8ff21b932742378662ed87c0a31d8c6f4ce0b770c73d613ce399f8d",
+    "39619cc788e61a71f83a2d9b453965cd2a1e0e3381ec08541d8e8685cbc624f3",
+    "dba8bad1230fd8de53f358f0e21758f8ac9938996a92ae905be2b68a20367137",
+    "f732faed61cc87d7368e97dd181c20fdcac810945f511036c2f38dfd9b71e84c",
+    "1cc619cbf5bf957d59b3aa9a9b1c59d6ef1d2cd3b7213d5bbf910ef698d36f0c",
+    "05b468a5fb26db0f88b625ee548de3ec9eba63b994b50bea310198696b54c5a2",
+    "3ea337c4022a04727bd9e72e6300f61a5d246ca54c79c2e7399b41da92c80336",
+    "47561c16593f40577c1eb561e8ec213f365c3c5bec9c95b8256f2283912ee12f",
+    "21e091bb4a17a78f0a04309efc5b1076547c963037410c40d265ed27e7716953"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 3.0
+   },
+   "cost_usd": 0.024,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": "a5f4404a-cafc-4d72-83d1-bde5806652d1",
+   "wait_s": 21.47,
+   "elapsed_s": 22.97,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "animate",
+   "action": "down",
+   "dir": "W",
+   "hero": "spider",
+   "seed": 251105,
+   "animator": "text",
+   "id": "spider-0348",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0",
+     "type": "base64"
+    },
+    "action": "curls its legs up and flops over onto its back defeated, facing left (west, side view), ends lying still on the ground",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 251105
+   },
+   "request_sha256": "214a9b89a4e0870ec868f87bd3b5315c0da62de5d7c374dfe2be4a0bed40c40d",
+   "input_sha256": [
+    "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0"
+   ],
+   "started_at": "2026-12-30T05:58:24Z",
+   "status": "ok",
+   "output_sha256": [
+    "f7aab15fa8ff21b932742378662ed87c0a31d8c6f4ce0b770c73d613ce399f8d",
+    "bda1fd72c63ce313bcbe543a1ad9f794002e343fd60e56ff34b322d1ff2d59c8",
+    "c6f006b9893d38ae56efcfe4d793e6fa9f5122a6d9371adbfde2dd501373d23e",
+    "67821d0de9d0a6d7fc0febb936881a1e322f8da7f6a1661b6067ec0e82408618",
+    "98f2efaf18b24ebfc23b9c2e85c94ef1719ac108b8152f2577a131e0b0253985",
+    "f841f98ab72e67e63338fcc3f5683b6f0dff1cc7380ce9ce67f3b3524d2d5071",
+    "b2da9994c2b254a2d7abe617779322744310ee7bc9cb9f5bdd233679e0ba3f36",
+    "69865f8a5f16a6b3f3f4c8bad90f63ab4fdf9b5b98006ffb2b288d87489fc16b",
+    "1aa727553159f414c7ce5f5459fec7556adf2c00ac7550cddc04df7595c59d11"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 3.0
+   },
+   "cost_usd": 0.024,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": "0fc483ad-8fe7-4b8e-bca7-a9e54b789730",
+   "wait_s": 28.13,
+   "elapsed_s": 29.38,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "animate",
+   "action": "attack",
+   "dir": "W",
+   "hero": "spider",
+   "seed": 251303,
+   "animator": "text",
+   "content_retry": 2,
+   "retry_reason": [
+    "edge_pixels",
+    "edge_pixels",
+    "edge_pixels"
+   ],
+   "id": "spider-0349",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0",
+     "type": "base64"
+    },
+    "action": "rears up on its back legs and spits a thick white sticky web blob forward to the left, facing left (west, side view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 251303
+   },
+   "request_sha256": "da0f8e981ef70ce8a146eb2ef261bf216d11f4e21f6d2b0939fd0d4ddeb8faa3",
+   "input_sha256": [
+    "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0"
+   ],
+   "started_at": "2026-12-30T05:58:53Z",
+   "status": "ok",
+   "output_sha256": [
+    "f7aab15fa8ff21b932742378662ed87c0a31d8c6f4ce0b770c73d613ce399f8d",
+    "8ad3efcce0f9133158009c7d107125c0f6996d7d42c0baf2e2bf8cc9174e3e3f",
+    "e60e6a3953b3972fb403747dd78640af6cdba922a6e31c9b690c645ca2146b51",
+    "2e3a1693cff3dbcb413c3bd687241e194afbfddfec187e7d6510096e020767c0",
+    "718ffcc1f1f19102e6daa3f67c0c8e8d1e514bca7c50efde42fee440c9448129",
+    "755aa1dc890b93121132781a91d8ebcc0efcfe38fbe316a4281ca80502dd876f",
+    "f00e8c990adec440c16f7fc5447b47129397fecb8879f8b996d0bee489bff1d6",
+    "88f7a01706324d74203bd7823d215183411fa3e3bb85c1ac281268837285f73e",
+    "1992e14f12a31255ffbc1f55eb04b2b94b8246d5ad099c2bd1d1b93c25f46cfa"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 3.0
+   },
+   "cost_usd": 0.024,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": "b7194b94-4ef7-4ca4-b380-594271b316e6",
+   "wait_s": 21.0,
+   "elapsed_s": 24.08,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "animate",
+   "action": "idle",
+   "dir": "W",
+   "hero": "spider",
+   "seed": 251302,
+   "animator": "text",
+   "content_retry": 2,
+   "retry_reason": [
+    "edge_pixels",
+    "edge_pixels",
+    "edge_pixels",
+    "edge_pixels",
+    "edge_pixels"
+   ],
+   "id": "spider-0350",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0",
+     "type": "base64"
+    },
+    "action": "standing idle, facing left (west, side view), gentle breathing, feet planted on the same ground point, seamless loop, all eight legs stay on the ground",
+    "frame_count": 6,
+    "no_background": true,
+    "seed": 251302
+   },
+   "request_sha256": "068779fca57586c0a025449449f10f4c06a91493a8ba51b1d7b8201b59d4c31f",
+   "input_sha256": [
+    "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0"
+   ],
+   "started_at": "2026-12-30T05:58:53Z",
+   "status": "ok",
+   "output_sha256": [
+    "f7aab15fa8ff21b932742378662ed87c0a31d8c6f4ce0b770c73d613ce399f8d",
+    "027968a1c17b21b5640ba0c64cb2b2f0b954e40f01930326179f191af631a1f0",
+    "da866db67aad4545dd1784fea98e37901f308601699e7708eb229a92bf9864a5",
+    "5d44ea4bb1cbd754dbf6bd3473c8b688e7150076bb5a0e99c16261161d4440af",
+    "22a45481840afcf686d7b5477dd5a476d8f56c7c36df3c2c6f439354a495c3e6",
+    "1c9e6fd694aa5ca316736ec0fb34a7f8cf2a973ece72e61a2319a38685ef3e6e",
+    "c2fcbf6735cc5b4cf10bfcf6710229da760fa5c68beddbc15afc44c261106889"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 2.0
+   },
+   "cost_usd": 0.016,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": "6d4be963-e681-4702-974a-1a410684fc56",
+   "wait_s": 21.63,
+   "elapsed_s": 24.38,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "animate",
+   "action": "idle",
+   "dir": "W",
+   "hero": "spider",
+   "seed": 251402,
+   "animator": "text",
+   "content_retry": 3,
+   "retry_reason": [
+    "visual_review"
+   ],
+   "id": "spider-0351",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0",
+     "type": "base64"
+    },
+    "action": "standing idle, facing left (west, side view), gentle breathing, feet planted on the same ground point, seamless loop, all eight legs stay on the ground",
+    "frame_count": 6,
+    "no_background": true,
+    "seed": 251402
+   },
+   "request_sha256": "83bb03e5fab5bf477275081f2661bf96e835d30d2989406227248579e4212df9",
+   "input_sha256": [
+    "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0"
+   ],
+   "started_at": "2026-12-30T06:00:37Z",
+   "status": "ok",
+   "output_sha256": [
+    "f7aab15fa8ff21b932742378662ed87c0a31d8c6f4ce0b770c73d613ce399f8d",
+    "03ed431120ebcfa21ec8b5f75a61b6b8e089b531ed87f871d910ee43bb9e0db4",
+    "9504f5e7cbebf309937132220049d09c78a3d9cd5516288ead6c90473b1a0603",
+    "a1f5c92bf1f295fbceda1647e261c7dec9537b975fc4c7df7792b041ef54fcdc",
+    "bd93933f0176040e244236ad3b004974904dc4d811e641ec08efdd52e77e725f",
+    "a9cc1492571c8ae4c943e25aefca259c1b36191269ed1f57ccc11003e279626d",
+    "8ff5c9df04f1a54023dcf01254af43b57d1f5f2756adb13c18f2df75e373704c"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 2.0
+   },
+   "cost_usd": 0.016,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": "705c5abb-a68b-4bde-956c-011a71e0dc6a",
+   "wait_s": 20.5,
+   "elapsed_s": 21.97,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "animate",
+   "action": "attack",
+   "dir": "W",
+   "hero": "spider",
+   "seed": 251403,
+   "animator": "text",
+   "content_retry": 3,
+   "retry_reason": [
+    "visual_review"
+   ],
+   "id": "spider-0352",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0",
+     "type": "base64"
+    },
+    "action": "rears up on its back legs and spits a thick white sticky web blob forward to the left, facing left (west, side view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 251403
+   },
+   "request_sha256": "b27feb161481c0fd80ad70a55236f763223a19b3e96a194ef9e7edb0f8ebe581",
+   "input_sha256": [
+    "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0"
+   ],
+   "started_at": "2026-12-30T06:00:37Z",
+   "status": "ok",
+   "output_sha256": [
+    "f7aab15fa8ff21b932742378662ed87c0a31d8c6f4ce0b770c73d613ce399f8d",
+    "7ff5bd21ce99b58b864bd577edaa881464bb08a890555cc9698c87c25cd1f22c",
+    "420cfe0ee25a2bf15a60b57a01d1cd6b258b90642434f66a3ebda818fc6769c5",
+    "d5e5e4613b1f5e85dc0ae1774409274a22ac896ebd030e459dad3b20667e3129",
+    "7b5d38383b261fd9452040dafcb5973057fec91bab6b591c59f954c8898ff7eb",
+    "c5d06798ec9ab5c0b05fc1d402aa288a328b313374b8891e96a0be67442bdca5",
+    "1086eb061886c1c6fd0f1a00f8f252819646d20bf6ca40082f16a744ab1933e9",
+    "da878f0ae1acad4e938c469046c7ca4e92305290d5c4487c5bfa21d61a5b05d5",
+    "158dd231324c586c8e31ea2f691d911ada3d250ad3c752003c072b0539bbbd80"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 3.0
+   },
+   "cost_usd": 0.024,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": "74e0c886-3a65-48b3-8d14-b925d2c4c435",
+   "wait_s": 20.92,
+   "elapsed_s": 22.39,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "animate",
+   "action": "idle",
+   "dir": "W",
+   "hero": "spider",
+   "seed": 251502,
+   "animator": "text",
+   "content_retry": 4,
+   "retry_reason": [
+    "foot_drift"
+   ],
+   "id": "spider-0353",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0",
+     "type": "base64"
+    },
+    "action": "standing idle, facing left (west, side view), gentle breathing, feet planted on the same ground point, seamless loop, all eight legs stay on the ground",
+    "frame_count": 6,
+    "no_background": true,
+    "seed": 251502
+   },
+   "request_sha256": "73d1ad1e08b7ddd1a5b15ed247f99ad46bbddc44e09f9c6ab021f8d1d390745f",
+   "input_sha256": [
+    "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0"
+   ],
+   "started_at": "2026-12-30T06:01:00Z",
+   "status": "ok",
+   "output_sha256": [
+    "f7aab15fa8ff21b932742378662ed87c0a31d8c6f4ce0b770c73d613ce399f8d",
+    "dc6ca27a3df3387fd88063601eb9cb73beaafffa8cde64076917db83d4469b22",
+    "8e480696e4cb6435e68796b02843b07f68072d05f3b73d802bf7cc16dd99f5a8",
+    "3cacd3b89ecc380f787b3560f84ee09b6f60bba7f1031759fbe8c4e08bf44515",
+    "fbe19a0af156e6264aec19b48a930ca05bb7cb8efb52bbba0dc020159eaefee1",
+    "0fc77953d8d806989b750ae1cf25a42b46177ac991cb69b45e6e5beba2ae5326",
+    "9170234de76e9d6010ddc2c6de593ab86d92760fef1c90322ebfdba266a1b91c"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 2.0
+   },
+   "cost_usd": 0.016,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": "a26059ab-5643-4eef-9eb2-1afd4edecf4e",
+   "wait_s": 15.6,
+   "elapsed_s": 16.8,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
+  },
+  {
+   "phase": "full",
+   "kind": "mobs",
+   "step": "animate",
+   "action": "attack",
+   "dir": "W",
+   "hero": "spider",
+   "seed": 251503,
+   "animator": "text",
+   "content_retry": 4,
+   "retry_reason": [
+    "edge_pixels",
+    "edge_pixels",
+    "edge_pixels"
+   ],
+   "id": "spider-0354",
+   "card": "KES-C-131",
+   "attempt": 1,
+   "endpoint": "POST /v2/animate-with-text-v3",
+   "model": "animate-with-text-v3",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "first_frame": {
+     "base64_sha256": "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0",
+     "type": "base64"
+    },
+    "action": "rears up on its back legs and spits a thick white sticky web blob forward to the left, facing left (west, side view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance",
+    "frame_count": 8,
+    "no_background": true,
+    "seed": 251503
+   },
+   "request_sha256": "6594493485f66ceb4c27a68e2868061e7426c79c3a8024fd21b6bd1699bbc971",
+   "input_sha256": [
+    "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0"
+   ],
+   "started_at": "2026-12-30T06:01:00Z",
+   "status": "ok",
+   "output_sha256": [
+    "f7aab15fa8ff21b932742378662ed87c0a31d8c6f4ce0b770c73d613ce399f8d",
+    "88bc91dce1e2c03e2390b722b110275f6c1fdf21f158de5e0c74f7b8bff29d62",
+    "465035851ef3b1fb2c07413a9f31d1892e1a649e0d5f85adc13850336b50d7a4",
+    "3f07b56305cd78d0bbb482429f8d5c1a6cc699a39e811f53831c85906afdf6a4",
+    "487ca30d8768f22d2a95969baede3972ec5337902875b9a6117df58ec1a49418",
+    "675254ff668b5488b1ddecb85c8a52556a44bce22240d429ac3818f08abc3983",
+    "a61328167b1b8bbcd6762e3ecb4762f29ab50cc0eaf7c6ae0963e2aee2216a10",
+    "9303d7f21dfaafe9f2011520b89ff567f5eaaad598f4907d9d642576f4ea53d7",
+    "69ddebb4ec74c696d4b98aef76b8b9e62e758c6eed38cc844b8321505fceb46c"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 3.0
+   },
+   "cost_usd": 0.024,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": "1f06af3b-c966-4648-b4df-48c76ddf5419",
+   "wait_s": 22.59,
+   "elapsed_s": 23.56,
+   "response_keys": [
+    "billing_charged",
+    "billing_usage",
+    "flow_kind",
+    "generation_id",
+    "generation_started_at",
+    "images",
+    "progress",
+    "queue_position",
+    "seed",
+    "status",
+    "type",
+    "usage"
+   ]
   }
  ],
  "phases": {
@@ -20344,5 +21999,9 @@
   }
  },
  "cap_decision": "Q-34",
- "spent_usd": 2.674699
+ "spent_usd": 3.138699,
+ "spent_by_card": {
+  "KES-C-131": 0.464,
+  "KES-C-36": 2.674699
+ }
 }

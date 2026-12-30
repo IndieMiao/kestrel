@@ -683,6 +683,273 @@
    "provider_requests": 2,
    "spent_usd_total": 2.674699,
    "full_spent_usd": 2.402699
+  },
+  {
+   "mode": "live",
+   "phase": "full",
+   "started_at": "2026-12-30T05:54:21Z",
+   "key_source": "default file ~/.config/kestrel/pixellab-api-key",
+   "units": [
+    "spider",
+    "skeleton"
+   ],
+   "redo": null,
+   "apicheck": {
+    "mode": "public_spec",
+    "provider_requests": 0,
+    "spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+    "ok": true,
+    "problems": []
+   },
+   "estimate_usd": 0.096,
+   "balance_before": {
+    "credits_usd": 2.1651182876163,
+    "subscription": {
+     "status": "active",
+     "plan": "Tier 1: Pixel Apprentice",
+     "generations": 1578.662516645833,
+     "total": 2000.0
+    }
+   },
+   "account_usd": 14.7944,
+   "characters": {
+    "spider": {
+     "status": "done",
+     "validate_ok": false,
+     "errors": 19,
+     "error_codes": {
+      "hero_unknown": 1,
+      "edge_pixels": 18
+     },
+     "error": null,
+     "row_errors": null,
+     "content_retries": {
+      "attack.W": [
+       {
+        "attempt": 1,
+        "kept": false
+       }
+      ],
+      "down.W": [
+       {
+        "attempt": 1,
+        "kept": false
+       }
+      ],
+      "hit.W": [
+       {
+        "attempt": 1,
+        "kept": true
+       }
+      ],
+      "idle.W": [
+       {
+        "attempt": 1,
+        "kept": false
+       }
+      ]
+     },
+     "redo_reasons": null
+    },
+    "skeleton": {
+     "status": "done",
+     "validate_ok": false,
+     "errors": 1,
+     "error_codes": {
+      "hero_unknown": 1
+     },
+     "error": null,
+     "row_errors": null,
+     "content_retries": {},
+     "redo_reasons": null
+    }
+   },
+   "account_usd_props": 14.5384,
+   "props_done": [],
+   "props_errors": null,
+   "error": null,
+   "status": "done",
+   "balance_after": {
+    "credits_usd": 2.1651182876163,
+    "subscription": {
+     "status": "active",
+     "plan": "Tier 1: Pixel Apprentice",
+     "generations": 1546.662516645833,
+     "total": 2000.0
+    }
+   },
+   "finished_at": "2026-12-30T05:56:17Z",
+   "elapsed_s": 116.31,
+   "provider_requests": 3,
+   "spent_usd_total": 2.930699,
+   "full_spent_usd": 2.658699
+  },
+  {
+   "mode": "live",
+   "phase": "full",
+   "started_at": "2026-12-30T05:57:40Z",
+   "key_source": "default file ~/.config/kestrel/pixellab-api-key",
+   "units": [
+    "spider"
+   ],
+   "redo": {
+    "spider": "KES-C-131: legs touched the 32 px canvas edge in 18 frames (edge_pixels); compact take"
+   },
+   "apicheck": {
+    "mode": "public_spec",
+    "provider_requests": 0,
+    "spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+    "ok": true,
+    "problems": []
+   },
+   "estimate_usd": 0.048,
+   "balance_before": {
+    "credits_usd": 2.1651182876163,
+    "subscription": {
+     "status": "active",
+     "plan": "Tier 1: Pixel Apprentice",
+     "generations": 1546.662516645833,
+     "total": 2000.0
+    }
+   },
+   "account_usd": 14.5384,
+   "characters": {
+    "spider": {
+     "status": "done",
+     "validate_ok": false,
+     "errors": 4,
+     "error_codes": {
+      "foot_drift": 1,
+      "edge_pixels": 3
+     },
+     "error": null,
+     "row_errors": null,
+     "content_retries": {
+      "attack.W": [
+       {
+        "attempt": 1,
+        "kept": false
+       }
+      ],
+      "idle.W": [
+       {
+        "attempt": 1,
+        "kept": true
+       }
+      ]
+     },
+     "redo_reasons": null
+    }
+   },
+   "account_usd_props": 14.4104,
+   "props_done": [],
+   "props_errors": null,
+   "error": null,
+   "status": "done",
+   "balance_after": {
+    "credits_usd": 2.1651182876163,
+    "subscription": {
+     "status": "active",
+     "plan": "Tier 1: Pixel Apprentice",
+     "generations": 1530.662516645833,
+     "total": 2000.0
+    }
+   },
+   "finished_at": "2026-12-30T05:59:22Z",
+   "elapsed_s": 101.42,
+   "provider_requests": 3,
+   "spent_usd_total": 3.058699,
+   "full_spent_usd": 2.786699
+  },
+  {
+   "mode": "live",
+   "phase": "full",
+   "started_at": "2026-12-30T06:00:04Z",
+   "key_source": "default file ~/.config/kestrel/pixellab-api-key",
+   "units": [
+    "spider"
+   ],
+   "redo": {
+    "spider": {
+     "attack.W": "KES-C-131 take 1: frames 4-6 touch the canvas edge (edge_pixels)",
+     "idle.W": "KES-C-131 take 1: frame 6 foot drifts 0.8 px"
+    }
+   },
+   "apicheck": {
+    "mode": "public_spec",
+    "provider_requests": 0,
+    "spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+    "ok": true,
+    "problems": []
+   },
+   "estimate_usd": 0.048,
+   "balance_before": {
+    "credits_usd": 2.1651182876163,
+    "subscription": {
+     "status": "active",
+     "plan": "Tier 1: Pixel Apprentice",
+     "generations": 1530.662516645833,
+     "total": 2000.0
+    }
+   },
+   "account_usd": 14.4104,
+   "characters": {
+    "spider": {
+     "status": "done",
+     "validate_ok": false,
+     "errors": 3,
+     "error_codes": {
+      "edge_pixels": 3
+     },
+     "error": null,
+     "row_errors": null,
+     "content_retries": {
+      "attack.W": [
+       {
+        "attempt": 1,
+        "kept": false
+       },
+       {
+        "attempt": 2,
+        "kept": false
+       }
+      ],
+      "idle.W": [
+       {
+        "attempt": 1,
+        "kept": false
+       },
+       {
+        "attempt": 2,
+        "kept": true
+       }
+      ]
+     },
+     "redo_reasons": {
+      "attack.W": "KES-C-131 take 1: frames 4-6 touch the canvas edge (edge_pixels)",
+      "idle.W": "KES-C-131 take 1: frame 6 foot drifts 0.8 px"
+     }
+    }
+   },
+   "account_usd_props": 14.3304,
+   "props_done": [],
+   "props_errors": null,
+   "error": null,
+   "status": "done",
+   "balance_after": {
+    "credits_usd": 2.1651182876163,
+    "subscription": {
+     "status": "active",
+     "plan": "Tier 1: Pixel Apprentice",
+     "generations": 1520.662516645833,
+     "total": 2000.0
+    }
+   },
+   "finished_at": "2026-12-30T06:01:30Z",
+   "elapsed_s": 86.17,
+   "provider_requests": 3,
+   "spent_usd_total": 3.138699,
+   "full_spent_usd": 2.866699
   }
  ]
 }

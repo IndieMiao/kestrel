@@ -44,6 +44,8 @@
   "runner": "res://assets/sprites/runner/runner.pixel32.anim.json",
   "shaman": "res://assets/sprites/shaman/shaman.pixel32.anim.json",
   "bomber": "res://assets/sprites/bomber/bomber.pixel32.anim.json",
+  "spider": "res://assets/sprites/spider/spider.pixel32.anim.json",
+  "skeleton": "res://assets/sprites/skeleton/skeleton.pixel32.anim.json",
   "ogre": "res://assets/sprites/ogre/ogre.pixel64.anim.json"
  },
  "upgrade_icons": {"wide": "icon_radius", "haste": "icon_attack", "edge": "icon_attack", "ricochet": "icon_attack",
@@ -54,7 +56,7 @@
  "mob_animations": ["idle", "attack", "hit", "down"],
  "mob_face_deadzone_px": 12,
  "mob_outline_alpha": 0.85,
- "mob_facing_units": ["guard", "archer"],
+ "mob_facing_units": ["guard", "archer", "spider"],
  "corpse_linger_sec": 0.25,
  "fx": {
   "max_items": 96,

@@ -19,8 +19,10 @@ static func ids(data: Dictionary) -> Array:
 
 # Units a stage puts on the field: its field order and waves, the field boss and the units
 # its kit summons (KES-C-97: the summon of each kit skill row, abilities = abilities.json; read
-# from game/data when not given), in first-seen order.
-static func stage_units(stage: Dictionary, battle: Dictionary, abilities := {}) -> Array:
+# from game/data when not given), in first-seen order. KES-C-131: with dungeon (the default), a
+# chapter stage's dungeon block adds its pack units (weights, late weights) and the boss escort, as
+# the game plays it now; from_stages leaves them out (a schema 7 save never met the new enemies).
+static func stage_units(stage: Dictionary, battle: Dictionary, abilities := {}, dungeon := true) -> Array:
     var out: Array = []
     var add := func(u):
         if u is String and u != "" and not out.has(u):
@@ -42,6 +44,14 @@ static func stage_units(stage: Dictionary, battle: Dictionary, abilities := {}) 
         if w is Dictionary and w.has("units") and w.has("pattern"):
             for u in Content.wave_units(w):
                 add.call(str(u))
+    var db = stage.get("dungeon", {})
+    if dungeon and db is Dictionary:
+        var pk: Dictionary = db.get("packs", {})
+        for src in [pk.get("weights", {}), pk.get("late", {}).get("weights", {}), db.get("boss", {}).get("escort", {})]:
+            var names: Array = src.keys()
+            names.sort()
+            for u in names:
+                add.call(str(u))
     return out
 
 # Stage IDs (battle.json order) where unit appears.
@@ -57,7 +67,7 @@ static func from_stages(data: Dictionary, won: Callable) -> Dictionary:
     var out := {}
     for s in data.battle.stages:
         if won.call(str(s.id)):
-            for u in stage_units(s, data.battle, data.get("abilities", {})):
+            for u in stage_units(s, data.battle, data.get("abilities", {}), false):
                 out[u] = 1
     return out
 

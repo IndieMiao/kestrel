@@ -3,7 +3,7 @@
  "kind": "kestrel.sprite_anim",
  "hero": "bomber",
  "route": "pixel32",
- "review": "human: KES-C-36 art/review/pixelart/full.md; reserved, not in battle.json yet",
+ "review": "human: KES-C-36 art/review/pixelart/full.md; in game KES-C-131",
  "source_manifest": "art/source/pixelart/full/mobs/bomber/manifest.json",
  "directions": [
   "W"
