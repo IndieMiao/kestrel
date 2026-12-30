@@ -75,6 +75,7 @@ var ground: Array = []                # ... drops on the ground {id, kind, p, fr
 var boons := {}                       # ... shrine kind -> tick it runs out
 var picked := {}                      # ... this run's haul (DungeonLoot.haul)
 var _loot_id := 0
+var gold_carry := 0.0                 # KES-C-138: the part of a coin 拾取金币 left over (DungeonLoot.pick)
 
 func _init(content: Dictionary = {}, stage_id := "dungeon_01", options := {}):
     var base: Dictionary = content if not content.is_empty() else Content.load_all()
