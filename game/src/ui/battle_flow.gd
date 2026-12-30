@@ -157,6 +157,7 @@ var sfx_on := true
 var music_level := 10             # KES-C-120 设置 volumes 0..ui.volume_max, settings.cfg [audio] music_level / sfx_level
 var sfx_level := 10
 var low_fx := false               # KES-C-37 low effects mode (pause panel), settings.cfg [video] low_fx
+var auto_sell := "off"            # KES-C-139 结算时自动卖: a gear.json bag.auto_sell mode, settings.cfg [gear] auto_sell
 var settings_path := SETTINGS_PATH
 var stage_id := ""
 var store                         # SaveStore (K06a)
@@ -233,6 +234,9 @@ func _init(content: Dictionary = {}, ui_cfg: Dictionary = {}, settings := SETTIN
     if not huddle_side in HUDDLE_SIDES:
         huddle_side = str(hcfg.get("side", "right"))
     huddle_seen = bool(_settings().get_value("guide", "huddle", false))
+    auto_sell = str(_settings().get_value("gear", "auto_sell", Gear.auto_sell_default(data)))
+    if not auto_sell in Gear.auto_sell_ids(data):
+        auto_sell = Gear.auto_sell_default(data)
     stage_id = str(ui.stage)
     next_seed = int(_settings().get_value("dungeon", "next_seed", int(data.get("dungeon", {}).get("first_seed", 1))))
     dungeon_seed = next_seed
@@ -462,7 +466,8 @@ func _settle() -> Dictionary:
         receipt = {"run": run_id, "stage": stage_id, "outcome": str(sim.outcome), "coins": 0, "xp": 0, "first": "",
             "first_key": "", "drops": [], "scrap": 0, "trial": true, "rated": feature_open("stars"), "unlocks": []}
         return receipt
-    var s: Dictionary = Profile.settle(profile, run_id, sim.result(), str(sim.stage.get("reward", "")), store.cfg, data)
+    var s: Dictionary = Profile.settle(profile, run_id, sim.result(), str(sim.stage.get("reward", "")), store.cfg, data,
+        {"auto_sell": Gear.auto_sell_q(data, auto_sell)})      # KES-C-139 结算时自动卖 (settings.cfg)
     receipt = s.receipt
     if not s.duplicate:
         profile = s.body
@@ -912,6 +917,30 @@ func set_huddle_side(side: String):
 func toggle_huddle_side():
     set_huddle_side("left" if huddle_side == "right" else "right")
 
+# ---- KES-C-139 结算时自动卖 (设置; settings.cfg [gear] auto_sell, not the save) ----
+
+# The 设置 row shows with the new gear on.
+func auto_sell_shown() -> bool:
+    return kit_on() and ui.layout.settings_buttons.has("auto_sell") and not Gear.auto_sell_modes(data).is_empty()
+
+func set_auto_sell(mode: String):
+    if not mode in Gear.auto_sell_ids(data):
+        return
+    auto_sell = mode
+    var c := _settings()
+    c.set_value("gear", "auto_sell", mode)
+    c.save(settings_path)
+
+# 关 → 白装 → 白蓝装 → 关 (the table's order).
+func cycle_auto_sell():
+    var ids := Gear.auto_sell_ids(data)
+    if ids.is_empty():
+        return
+    set_auto_sell(str(ids[(ids.find(auto_sell) + 1) % ids.size()]))
+
+func auto_sell_text() -> String:
+    return text("auto_sell") % text("auto_sell_" + auto_sell)
+
 # Missing or unreadable settings file -> defaults; a failed save keeps the in-memory value.
 func _settings() -> ConfigFile:
     var c := ConfigFile.new()
@@ -1297,6 +1326,9 @@ func _press_settings(p: Vector2) -> String:
     if b.has("huddle") and rect(b.huddle).has_point(p):
         toggle_huddle_side()
         return "huddle_side"
+    if auto_sell_shown() and rect(b.auto_sell).has_point(p):
+        cycle_auto_sell()
+        return "auto_sell"
     if dev_tavern_available() and rect(b.dev).has_point(p):
         open_dev_tavern()
         return "dev_tavern"
@@ -2065,11 +2097,14 @@ func haul_model(r: Dictionary) -> Dictionary:
         else h.get("items", []).map(func(it): return {"name": str(it.name), "q": int(it.q), "slot": str(it.slot), "to": "bag", "coins": 0})
     var sold := 0
     var sold_coins := 0
+    var auto := 0                       # KES-C-139: of them sold by 结算时自动卖 (the rest over a full bag)
     for d in picks:
         var to := str(d.get("to", "bag"))
         if to == "sold":
             sold += 1
             sold_coins += int(d.get("coins", 0))
+            if bool(d.get("auto", false)):
+                auto += 1
         # KES-C-137: better (green triangle) for a hero of the team while it is still loose.
         items.append({"name": str(d.name), "q": int(d.q), "slot": str(d.slot), "to": to, "coins": int(d.get("coins", 0)),
             "icon": str(ui.get("kit_slot_icons", {}).get(str(d.slot), "icon_chest")), "uid": str(d.get("uid", "")),
@@ -2083,8 +2118,18 @@ func haul_model(r: Dictionary) -> Dictionary:
     var chip_text: String = text("haul_chip") % items.size() + (text("haul_chip_sold") % [sold, sold_coins] if sold > 0 else "")
     return {"title": text("haul_title"), "gold": gold, "herbs": herbs, "items": items, "sold": sold, "sold_coins": sold_coins,
         "chip": crowded, "chip_text": chip_text,
-        "sold_line": text("haul_sold") % [sold, sold_coins] if sold > 0 else "",
+        "sold_line": sold_line(sold, auto, sold_coins), "auto_sold": auto,
         "empty": gold == 0 and herbs == 0 and items.is_empty(), "empty_text": text("haul_empty")}
+
+# KES-C-139: 本局拾取's sold line: over a full bag, by 结算时自动卖, or both ("" when none sold).
+func sold_line(sold: int, auto: int, coins: int) -> String:
+    if sold <= 0:
+        return ""
+    if auto <= 0:
+        return text("haul_sold") % [sold, coins]
+    if auto >= sold:
+        return text("haul_auto_sold") % [sold, coins]
+    return text("haul_both_sold") % [auto, sold - auto, coins]
 
 # KES-C-79 result rewards as a row of cells (icon + number or name): the first clear item
 # (tag 首通), coins, XP, tickets, then the drops with one cell per template and quality

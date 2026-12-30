@@ -51,6 +51,7 @@ const Bestiary = preload("res://src/meta/bestiary.gd")
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const Heroes = preload("res://src/meta/heroes.gd")
 const Gear = preload("res://src/meta/gear.gd")      # KES-C-99
+const GearScore = preload("res://src/meta/gear_score.gd")      # KES-C-139 结算时自动卖 keeps the better ones
 const SCHEMA := 11
 const STAR_KEYS := ["clear", "hp", "time"]
 const MAX_QUALITIES := 5      # gear.stock rows: white .. gold (progression.json qualities, verify.py)
@@ -286,10 +287,15 @@ static func receipt(b: Dictionary, run_id: String) -> Dictionary:
 # receipt "finds" (the give() receipts with key and kind, only when there are any) and "pick_gold" (coins
 # picked up, already part of run.gold). No new save fields: the items are kit items like the chest's
 # and the receipt is a ledger entry.
+# KES-C-139 (plan F-A, only with the new gear on): opts.auto_sell (the qualities of 设置 结算时自动卖,
+# settings.cfg, not the save; Gear.auto_sell_q) sells this run's new items (the chest's and the finds,
+# after they are booked) of those qualities for their price unless better for an owned hero
+# (GearScore.better_any); their receipts read to "sold", auto true. What the bag held before is never
+# touched (a full stash still sells only new whites and blues, give()).
 # Returns {body, receipt, duplicate}. A run_id already booked returns the stored receipt
 # and the body unchanged.
 static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: String, cfg: Dictionary,
-        data: Dictionary = {}) -> Dictionary:
+        data: Dictionary = {}, opts: Dictionary = {}) -> Dictionary:
     var old := receipt(b, run_id)
     if not old.is_empty():
         return {"body": b, "receipt": old, "duplicate": true}
@@ -357,6 +363,11 @@ static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: Strin
             for i in range(haul_items.size()):
                 found.append({"key": "find:%d" % i, "kind": "ground", "item": haul_items[i]})
             loot["finds"] = Gear.book_drops(n, run_id, stage, found, TeamRules.slots(run.get("team", n.team)), data)
+            var auto: Array = opts.get("auto_sell", [])
+            if not auto.is_empty():
+                var fresh: Array = chest.items + loot.finds
+                var uids: Array = fresh.filter(func(r): return str(r.get("to", "")) != "sold").map(func(r): return str(r.uid))
+                Gear.auto_sell(n, fresh, auto, GearScore.better_any(n, data, uids), data)
             if win and bool(Gear.cfg(data).get("market", {}).get("free_per_win", false)):
                 n.kit.market.free = true
         else:

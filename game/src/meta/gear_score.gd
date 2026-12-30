@@ -204,6 +204,31 @@ static func board(b: Dictionary, data: Dictionary, heroes: Array) -> Dictionary:
         out[u] = row
     return out
 
+# The heroes profile b owns (any of them may wear gear), in the class table's order.
+static func owned(b: Dictionary, data: Dictionary) -> Array:
+    return data.get("classes", {}).get("heroes", {}).keys().filter(func(h): return Heroes.owned(b, str(h))).map(func(h): return str(h))
+
+# KES-C-139 (plan F-A, design section 2.2 对任何英雄更好): the uids of items (loose ones, as given) that
+# are better for at least one of heroes (all owned when null). 一键卖出 保留更好的 and 结算时自动卖
+# keep these.
+static func better_any(b: Dictionary, data: Dictionary, uids: Array, heroes = null) -> Array:
+    var hs: Array = owned(b, data) if heroes == null else heroes
+    var ws := {}
+    var worn := {}
+    for h in hs:
+        ws[h] = who(b, data, str(h))
+        worn[h] = worn_map(b, str(h))
+    var out: Array = []
+    for u in uids:
+        var it := Gear.item(b, str(u))
+        if it.is_empty():
+            continue
+        for h in hs:
+            if bool(gain(data, ws[h], worn[h], it).better):
+                out.append(str(u))
+                break
+    return out
+
 # ---- 一键换装 ----
 
 # The plan of 一键换装 for hero in b: the loose, unlocked items that raise its score most, slot by

@@ -429,7 +429,17 @@ func quick(v, m: Dictionary):
         v.dstr(Vector2(rr.position.x + 76, base), str(r.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 30, v.kit_color(int(r.q)))
         v.dstr(Vector2(rr.position.x + 150, base), str(r.count), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
         v.chip(Rect2(rr.end.x - 164, rr.get_center().y - 24, 148, 48), "icon_gold", v.num(int(r.coins)))
-    var ly := pr.position.y + 412
+    if m.has("keep"):                  # KES-C-139 保留更好的 n 件 (a tick box and the green triangle)
+        var kr: Rect2 = m.keep.rect
+        v.box(kr, C_FILL)
+        var kb := Rect2(kr.position.x + 18, kr.get_center().y - 20, 40, 40)
+        v.draw_rect(kb, v.C_INK)
+        v.draw_rect(kb.grow(-4), C_GOOD if m.keep.on else Color("10233a"))
+        if m.keep.on:
+            v.icon("icon_check", kb.get_center(), Color.WHITE, 1)
+        better_badge(v, Vector2(kr.position.x + 92, kr.get_center().y))
+        v.dstr(Vector2(kr.position.x + 120, kr.get_center().y + 9), str(m.keep.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color.WHITE)
+    var ly := float(m.get("locked_y", pr.position.y + 412))
     v.icon("icon_lock", Vector2(inner.position.x + 36, ly), Color.WHITE, 1)
     v.dstr(Vector2(inner.position.x + 60, ly + 9), str(m.locked_line), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, C_DIM)
     v.button(m.no, v.flow.text("kit_cancel"), 30, "normal")
