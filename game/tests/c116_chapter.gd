@@ -281,6 +281,11 @@ func last_stage():
     f._roster_from_profile()
     f.roster.set_team({"lead": "bruno", "aids": ["penny", "nick"]})
     f.profile = Profile.with_team(f.profile, f.roster.team)
+    # KES-C-132: on the map as this card made it (no props): with props a 疾风 shrine's boon can still be on
+    # when the ogre wakes, and it falls before its leap (tests/c132_loot.gd has the props).
+    f.data = f.data.duplicate()
+    f.data.dungeon = f.data.dungeon.duplicate(true)
+    f.data.dungeon.props.on = false
     # KES-C-131: map 3 (the new enemies changed who stands in map 1's packs; on it the ogre fell
     # before it leapt or shifted, a charge only). The checks are as before.
     f.next_seed = 3

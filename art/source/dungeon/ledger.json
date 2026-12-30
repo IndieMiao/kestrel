@@ -1566,11 +1566,895 @@
     "image",
     "usage"
    ]
+  },
+  {
+   "theme": "jungle",
+   "hero": "prop_leaves",
+   "unit": "jungle.prop_leaves",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "prop_leaves-0029",
+   "card": "KES-C-132",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "description": "A low round pile of fallen green and brown jungle leaves and twigs heaped on the ground. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 40,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 132010
+   },
+   "request_sha256": "804734843ed222c4bdbc346e00b86390bafe5cbd6f0aff49004663c7fc524773",
+   "input_sha256": [],
+   "started_at": "2026-12-30T06:02:42Z",
+   "status": "ok",
+   "output_sha256": [
+    "16679d112daef505bafae94a8901616a4ffad35612958e9f0a615e52b485de59"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 6.38,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "jungle",
+   "hero": "prop_leaves_open",
+   "unit": "jungle.prop_leaves_open",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "prop_leaves_open-0030",
+   "card": "KES-C-132",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "description": "A flat thin scatter of a few green and brown leaves spread low on the ground. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 40,
+     "height": 24
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 132020
+   },
+   "request_sha256": "4324b44205a140ff59e1e97158c443a3a64ddeeb0010fa2f8c6c4be1c2cde9da",
+   "input_sha256": [],
+   "started_at": "2026-12-30T06:02:48Z",
+   "status": "http_error",
+   "output_sha256": [],
+   "usage": null,
+   "cost_usd": 0,
+   "cost_basis": "not_charged_4xx",
+   "http_status": 422,
+   "job_id": null,
+   "error": "HTTP 422: b'{\"detail\":[{\"type\":\"value_error\",\"loc\":[\"body\",\"image_size\"],\"msg\":\"Value error, canvas must be square when either side is below 32, got 40x24 \\xe2\\x80\\x94 use 24x24, or raise the short side to at least 32\",\"input\":{\"width\":40,\"height\":24},\"ctx\":{\"error\":{}}}]}'",
+   "elapsed_s": 1.16
+  },
+  {
+   "theme": "jungle",
+   "hero": "prop_leaves_open",
+   "unit": "jungle.prop_leaves_open",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "prop_leaves_open-0031",
+   "card": "KES-C-132",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "description": "A flat thin scatter of a few green and brown leaves spread low on the ground. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 40,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 132020
+   },
+   "request_sha256": "a38ac807cf628c72603a23d93f292e0ed3adf1b2ba14eafb6373fcc568926833",
+   "input_sha256": [],
+   "started_at": "2026-12-30T06:03:24Z",
+   "status": "ok",
+   "output_sha256": [
+    "498b4b5c87e669184f43ea5377f2f3eee24af7c73c224351ca6fda36bf2fce66"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 5.49,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "jungle",
+   "hero": "prop_trash",
+   "unit": "jungle.prop_trash",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "prop_trash-0032",
+   "card": "KES-C-132",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "description": "A small heap of camp rubbish: a broken wooden bucket, torn sacks, rags and a few bones piled together. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 40,
+     "height": 36
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 132030
+   },
+   "request_sha256": "ab0b8fdb7b2f09a386b46837272e2b8827a7dd3407b97db83090486e07706b6f",
+   "input_sha256": [],
+   "started_at": "2026-12-30T06:03:29Z",
+   "status": "ok",
+   "output_sha256": [
+    "cc4278482c9fe3f6a9d6ed8fe873828d2ab1416fafc7e1224ab5579300d660b3"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 5.95,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "jungle",
+   "hero": "prop_trash_open",
+   "unit": "jungle.prop_trash_open",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "prop_trash_open-0033",
+   "card": "KES-C-132",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "description": "A flat spilled mess of torn sacks, rags and broken wooden planks scattered low on the ground. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 40,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 132040
+   },
+   "request_sha256": "23773bd01031a93a603a229e07c701c421ac6643a3c0e84d6dfdc6c6118affa6",
+   "input_sha256": [],
+   "started_at": "2026-12-30T06:03:35Z",
+   "status": "ok",
+   "output_sha256": [
+    "6df423ed76d86f30c473da37c74443986db3c9d09ccfcf2daca1ae0e17fc5cfb"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 9.99,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "jungle",
+   "hero": "prop_chest",
+   "unit": "jungle.prop_chest",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "prop_chest-0034",
+   "card": "KES-C-132",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "description": "A sturdy closed wooden treasure chest with dark iron bands and a big shiny gold padlock on the front. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 40,
+     "height": 36
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 132050
+   },
+   "request_sha256": "088f22a29790cf0f09c807eb1739cc8a4eb3e12fecb36ab627f62bf55e694f86",
+   "input_sha256": [],
+   "started_at": "2026-12-30T06:03:45Z",
+   "status": "ok",
+   "output_sha256": [
+    "253dbe4c061362d6a840696bc43d7bcebf3d6ad4b7ff107ad457eb81af7415fa"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 6.23,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "jungle",
+   "hero": "prop_chest_open",
+   "unit": "jungle.prop_chest_open",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "prop_chest_open-0035",
+   "card": "KES-C-132",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "description": "An open empty wooden treasure chest with dark iron bands, its lid thrown back, a broken padlock beside it. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 40,
+     "height": 40
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 132060
+   },
+   "request_sha256": "ec91643ab372bdef2061981adcc7cf634416df360ec7cae12ec2ad76d9d575e7",
+   "input_sha256": [],
+   "started_at": "2026-12-30T06:03:52Z",
+   "status": "ok",
+   "output_sha256": [
+    "5c04e821af32a4d87f723b9beb2fd9c2681e274c226521fdbf7e894af33be5c0"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 6.2,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "jungle",
+   "hero": "shrine",
+   "unit": "jungle.shrine",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "shrine-0036",
+   "card": "KES-C-132",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "description": "A small ancient grey stone shrine: a carved stone pedestal with a glowing pale white crystal floating above it. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 40,
+     "height": 56
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 132070
+   },
+   "request_sha256": "71ad6da60929aecc588c572305b2b34be37341bf5958697d8b422a689ea6d94e",
+   "input_sha256": [],
+   "started_at": "2026-12-30T06:03:58Z",
+   "status": "ok",
+   "output_sha256": [
+    "13990a762dc1416f12926a8fc3c660230dec7572b42e65f290dfc1397c5132aa"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 6.85,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "jungle",
+   "hero": "herb",
+   "unit": "jungle.herb",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "herb-0037",
+   "card": "KES-C-132",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "description": "A small bundle of bright green healing herb leaves tied with a red string. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 24,
+     "height": 24
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 132080
+   },
+   "request_sha256": "62c6520f9381bb2921e99f866d25504fc1109557a0a96b3afb8b457ad7ae424f",
+   "input_sha256": [],
+   "started_at": "2026-12-30T06:04:05Z",
+   "status": "ok",
+   "output_sha256": [
+    "3970c09a38d961b18cb5e5ff8f775858c54826c9ddf138f9f1a863cde03cd477"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 5.54,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "dungeon",
+   "hero": "prop_crate",
+   "unit": "dungeon.prop_crate",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "prop_crate-0038",
+   "card": "KES-C-132",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "description": "A single old wooden barrel with iron hoops standing next to a small wooden crate. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 40,
+     "height": 44
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 132090
+   },
+   "request_sha256": "7b93534b7f93f04daadfa8b30ceec30e05bb3c2380298b567578e773329b9cb8",
+   "input_sha256": [],
+   "started_at": "2026-12-30T06:04:50Z",
+   "status": "ok",
+   "output_sha256": [
+    "3a9e5e99fd8c9ae1672ee4cdad229bb59a3d173662a3832856e80ea016258173"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 5.85,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "dungeon",
+   "hero": "prop_crate_open",
+   "unit": "dungeon.prop_crate_open",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "prop_crate_open-0039",
+   "card": "KES-C-132",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "description": "Broken wooden barrel staves, iron hoops and crate planks scattered low on the ground. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 40,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 132100
+   },
+   "request_sha256": "3872c027ebaaa39f61f090d47d5966a607c072cbadffeeb5b227db3273422e4d",
+   "input_sha256": [],
+   "started_at": "2026-12-30T06:04:56Z",
+   "status": "ok",
+   "output_sha256": [
+    "96d070752789b4babf3671fe694bea9a34be33a24bd57565bc9e2256aa64c66e"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 6.16,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "dungeon",
+   "hero": "prop_bones",
+   "unit": "dungeon.prop_bones",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "prop_bones-0040",
+   "card": "KES-C-132",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "description": "A heap of old yellowed bones with a cracked skull on top. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 40,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 132110
+   },
+   "request_sha256": "0af8e99437113cf5968c7e9e1844a1194133aa25597a42f25d31a73613cdd112",
+   "input_sha256": [],
+   "started_at": "2026-12-30T06:05:02Z",
+   "status": "ok",
+   "output_sha256": [
+    "a0e11f7a5b1672290824b93eee17817e22a9f78b35a30a8ab24a7148589e2c4b"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 5.73,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "dungeon",
+   "hero": "prop_bones_open",
+   "unit": "dungeon.prop_bones_open",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "prop_bones_open-0041",
+   "card": "KES-C-132",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "description": "A flat scatter of broken old bones lying low on the ground. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 40,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 132120
+   },
+   "request_sha256": "cc92ce130f9243f78095dd30f824ef49a3484a151a66000c457b36bd307df96c",
+   "input_sha256": [],
+   "started_at": "2026-12-30T06:05:08Z",
+   "status": "ok",
+   "output_sha256": [
+    "6b5feeff5018ff424de11fcf2d3935e5b8463dc325497a0ad0b211c7edaefe22"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 9.77,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "dungeon",
+   "hero": "prop_trash",
+   "unit": "dungeon.prop_trash",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "prop_trash-0042",
+   "card": "KES-C-132",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "description": "A small heap of camp rubbish: a broken wooden bucket, torn sacks, rags and a few bones piled together. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 40,
+     "height": 36
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 132130
+   },
+   "request_sha256": "ad6078cd9935641fd1a8edd363fe0b936b63b78c13970af966177a8d46997421",
+   "input_sha256": [],
+   "started_at": "2026-12-30T06:05:18Z",
+   "status": "ok",
+   "output_sha256": [
+    "8d567e9b1da527c439571af6c244f6fe7b74143f20d550419a18d9b6c39144ba"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 5.53,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "dungeon",
+   "hero": "prop_trash_open",
+   "unit": "dungeon.prop_trash_open",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "prop_trash_open-0043",
+   "card": "KES-C-132",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "description": "A flat spilled mess of torn sacks, rags and broken wooden planks scattered low on the ground. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 40,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 132140
+   },
+   "request_sha256": "2b20cb747aacd22e1e46168d5f04c18143c99213537098d17eeab925f33e65c9",
+   "input_sha256": [],
+   "started_at": "2026-12-30T06:05:23Z",
+   "status": "ok",
+   "output_sha256": [
+    "8b9ab74a11e9b94292bc2b3d867b70de1d3d82763fe346a8a3717761e331025b"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 5.97,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "dungeon",
+   "hero": "prop_chest",
+   "unit": "dungeon.prop_chest",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "prop_chest-0044",
+   "card": "KES-C-132",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "description": "A sturdy closed wooden treasure chest with dark iron bands and a big shiny gold padlock on the front. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 40,
+     "height": 36
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 132150
+   },
+   "request_sha256": "3a09c975f3a876a32e806d33227f67cfc7ec04a0e08fe0017863eef732202526",
+   "input_sha256": [],
+   "started_at": "2026-12-30T06:05:29Z",
+   "status": "ok",
+   "output_sha256": [
+    "ad7596bff542e5bae7cccb47f4b9ca0fa9a7cef652932c89dd4695c511b0c399"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 8.6,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "dungeon",
+   "hero": "prop_chest_open",
+   "unit": "dungeon.prop_chest_open",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "prop_chest_open-0045",
+   "card": "KES-C-132",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "description": "An open empty wooden treasure chest with dark iron bands, its lid thrown back, a broken padlock beside it. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 40,
+     "height": 40
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 132160
+   },
+   "request_sha256": "b8c092f15ab05b13745043e1931160966567cd9bccf23aa5ceed666bdf83ca3c",
+   "input_sha256": [],
+   "started_at": "2026-12-30T06:05:38Z",
+   "status": "ok",
+   "output_sha256": [
+    "2c587f6068d524a08f298ed669de8d5ad149dc965d40eb9c794c4b2c5fe4ab92"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 7.38,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "dungeon",
+   "hero": "shrine",
+   "unit": "dungeon.shrine",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "shrine-0046",
+   "card": "KES-C-132",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "description": "A small ancient grey stone shrine: a carved stone pedestal with a glowing pale white crystal floating above it. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 40,
+     "height": 56
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 132170
+   },
+   "request_sha256": "bec691ca7dff38e971892c742e6768f2ac51555a6a8c208cba5a1846e515d6fa",
+   "input_sha256": [],
+   "started_at": "2026-12-30T06:05:45Z",
+   "status": "ok",
+   "output_sha256": [
+    "d3e3dd6cff6a18399eba921d91a1e84450cb5289351307ba07ef5754f7935c3e"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 6.9,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
+  },
+  {
+   "theme": "dungeon",
+   "hero": "herb",
+   "unit": "dungeon.herb",
+   "step": "create-image-pixen",
+   "take": 0,
+   "id": "herb-0047",
+   "card": "KES-C-132",
+   "attempt": 1,
+   "endpoint": "POST /v2/create-image-pixen",
+   "model": "create-image-pixen",
+   "api_spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "request": {
+    "description": "A small bundle of bright green healing herb leaves tied with a red string. High top-down view, single object centred, transparent background, no ground shadow, single color black outline. Old-school 16-bit era chunky pixel art, bold readable shapes, limited palette, flat shading, no blur, no gradient, no anti-aliasing, no text, no letters.",
+    "image_size": {
+     "width": 24,
+     "height": 24
+    },
+    "no_background": true,
+    "outline": "single color black outline",
+    "detail": "low detail",
+    "view": "high top-down",
+    "seed": 132180
+   },
+   "request_sha256": "6eda03271159cb89a5c920a8f7f7776de6d98d5e7ea0a9e13d68df65f8982393",
+   "input_sha256": [],
+   "started_at": "2026-12-30T06:05:52Z",
+   "status": "ok",
+   "output_sha256": [
+    "1fc7d079205a266fd4ae9272769d0a85bd697992f594c446b0b1e3c8c981abcd"
+   ],
+   "usage": {
+    "type": "generations",
+    "generations": 1.0
+   },
+   "cost_usd": 0.008,
+   "cost_basis": "usage.generations*usd_per_generation",
+   "http_status": 200,
+   "job_id": null,
+   "elapsed_s": 5.99,
+   "response_keys": [
+    "enhance_usage",
+    "enhanced_prompt",
+    "image",
+    "usage"
+   ]
   }
  ],
- "spent_usd": 0.648,
+ "spent_usd": 0.792,
  "spent_by_card": {
   "KES-C-111": 0.616,
-  "KES-C-112": 0.032
+  "KES-C-112": 0.032,
+  "KES-C-132": 0.144
  }
 }

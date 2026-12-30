@@ -279,8 +279,13 @@ static func receipt(b: Dictionary, run_id: String) -> Dictionary:
 # run; a victory books the stage's chest (Gear.book_chest, plan A) into the kit in this same body,
 # so the items are there whether or not the chest is ever opened, and a run_id booked again gives
 # nothing again (receipt "chest", "drops" the chest's items); a victory also gives the market's
-# free refresh back. KES-C-130: the run's own drops (run.elite_drops, the elites') are booked on
-# any outcome through Gear.book_drops (receipt "finds", only when there are any).
+# free refresh back.
+# KES-C-132 (also only with the new gear on): the run's own drops, run.haul.items (DungeonSim: picked
+# up from the ground, a loss included) and run.elite_drops (KES-C-130), go into the kit after the chest
+# through Gear.book_drops (bag, stash, then a white or blue over a full stash is sold for its price);
+# receipt "finds" (the give() receipts with key and kind, only when there are any) and "pick_gold" (coins
+# picked up, already part of run.gold). No new save fields: the items are kit items like the chest's
+# and the receipt is a ledger entry.
 # Returns {body, receipt, duplicate}. A run_id already booked returns the stored receipt
 # and the body unchanged.
 static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: String, cfg: Dictionary,
@@ -343,8 +348,15 @@ static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: Strin
                 n["kit"] = Gear.fresh_gear()
             var chest := Gear.book_chest(n, run_id, stage, win, first_win, TeamRules.slots(run.get("team", n.team)), data)
             loot = {"drops": chest.items, "scrap": 0, "chest": chest.kind}
-            # KES-C-130: the run's own drops (the elites'), on a loss too.
-            loot["finds"] = Gear.book_drops(n, run_id, stage, run.get("elite_drops", []), TeamRules.slots(run.get("team", n.team)), data)
+            # KES-C-132: the run's own drops, on a loss too, after the chest, through Gear.book_drops (the
+            # one way in for drops found in a run, PM C-132#7): the items picked up from the ground (the
+            # sim's haul is already empty on a loss when dungeon.json props keep_on_defeat is off) and,
+            # once KES-C-130 is in, the elites' (run.elite_drops).
+            var found: Array = run.get("elite_drops", []).duplicate()
+            var haul_items: Array = run.get("haul", {}).get("items", [])
+            for i in range(haul_items.size()):
+                found.append({"key": "find:%d" % i, "kind": "ground", "item": haul_items[i]})
+            loot["finds"] = Gear.book_drops(n, run_id, stage, found, TeamRules.slots(run.get("team", n.team)), data)
             if win and bool(Gear.cfg(data).get("market", {}).get("free_per_win", false)):
                 n.kit.market.free = true
         else:
@@ -367,7 +379,9 @@ static func settle(b: Dictionary, run_id: String, run: Dictionary, reward: Strin
     if loot.has("chest"):
         e["chest"] = str(loot.chest)     # KES-C-99 (new gear on): "", normal, boss or replay
     if not loot.get("finds", []).is_empty():
-        e["finds"] = loot.finds          # KES-C-130: items from the run's drops (Gear.book_drops receipts)
+        e["finds"] = loot.finds          # KES-C-132 / KES-C-130: the run's own items (Gear.book_drops receipts)
+    if int(run.get("haul", {}).get("gold", 0)) > 0:
+        e["pick_gold"] = int(run.haul.gold)  # KES-C-132: coins picked up from the ground (already in coins)
     # KES-C-71: enemies this run met join the bestiary ("met_new": the ones met for the first time).
     e["met_new"] = Bestiary.record(n, run.get("met", []))
     n.ledger.append(e)

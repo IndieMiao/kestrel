@@ -198,6 +198,126 @@
    "ledger_ids": [
     "edge_tree_b-0028"
    ]
+  },
+  "prop_leaves": {
+   "file": "prop_leaves.png",
+   "kind": "prop",
+   "size": [
+    38,
+    25
+   ],
+   "colors": 5,
+   "raw": "art/source/dungeon/raw/jungle/prop_leaves/a0.png",
+   "raw_sha256": "16679d112daef505bafae94a8901616a4ffad35612958e9f0a615e52b485de59",
+   "sha256": "137fe53bff368905491bce09ccdf4e7ead247b91ef76b3460ff273546690b867",
+   "ledger_ids": [
+    "prop_leaves-0029"
+   ]
+  },
+  "prop_leaves_open": {
+   "file": "prop_leaves_open.png",
+   "kind": "prop",
+   "size": [
+    30,
+    21
+   ],
+   "colors": 7,
+   "raw": "art/source/dungeon/raw/jungle/prop_leaves_open/a0.png",
+   "raw_sha256": "498b4b5c87e669184f43ea5377f2f3eee24af7c73c224351ca6fda36bf2fce66",
+   "sha256": "2611f0548f4863901e9b9831ddc253c8624c0035cc0b3907ff6d9b0279d898b2",
+   "ledger_ids": [
+    "prop_leaves_open-0031"
+   ]
+  },
+  "prop_trash": {
+   "file": "prop_trash.png",
+   "kind": "prop",
+   "size": [
+    30,
+    20
+   ],
+   "colors": 13,
+   "raw": "art/source/dungeon/raw/jungle/prop_trash/a0.png",
+   "raw_sha256": "cc4278482c9fe3f6a9d6ed8fe873828d2ab1416fafc7e1224ab5579300d660b3",
+   "sha256": "38bc976b42333de25869a565390bb8b699d927bd32635910a664b1aab3ed1a5d",
+   "ledger_ids": [
+    "prop_trash-0032"
+   ]
+  },
+  "prop_trash_open": {
+   "file": "prop_trash_open.png",
+   "kind": "prop",
+   "size": [
+    36,
+    26
+   ],
+   "colors": 9,
+   "raw": "art/source/dungeon/raw/jungle/prop_trash_open/a0.png",
+   "raw_sha256": "6df423ed76d86f30c473da37c74443986db3c9d09ccfcf2daca1ae0e17fc5cfb",
+   "sha256": "977fa9563ebd2e78d92c784786861b5c237417cd8859a21333f9c4ffb34e6415",
+   "ledger_ids": [
+    "prop_trash_open-0033"
+   ]
+  },
+  "prop_chest": {
+   "file": "prop_chest.png",
+   "kind": "prop",
+   "size": [
+    40,
+    36
+   ],
+   "colors": 11,
+   "raw": "art/source/dungeon/raw/jungle/prop_chest/a0.png",
+   "raw_sha256": "253dbe4c061362d6a840696bc43d7bcebf3d6ad4b7ff107ad457eb81af7415fa",
+   "sha256": "0178bc12084b949247845feb414f6021a705f0cf9a4a1088adc3e14e147e2ba7",
+   "ledger_ids": [
+    "prop_chest-0034"
+   ]
+  },
+  "prop_chest_open": {
+   "file": "prop_chest_open.png",
+   "kind": "prop",
+   "size": [
+    32,
+    34
+   ],
+   "colors": 11,
+   "raw": "art/source/dungeon/raw/jungle/prop_chest_open/a0.png",
+   "raw_sha256": "5c04e821af32a4d87f723b9beb2fd9c2681e274c226521fdbf7e894af33be5c0",
+   "sha256": "d01c65b407e3c94730c4d08db5c2046a486a4f747821957c8c05dd9be3624cd0",
+   "ledger_ids": [
+    "prop_chest_open-0035"
+   ]
+  },
+  "shrine": {
+   "file": "shrine.png",
+   "kind": "prop",
+   "size": [
+    36,
+    56
+   ],
+   "colors": 8,
+   "raw": "art/source/dungeon/raw/jungle/shrine/a0.png",
+   "raw_sha256": "13990a762dc1416f12926a8fc3c660230dec7572b42e65f290dfc1397c5132aa",
+   "sha256": "d9ecd95edbbe16a310230ab4437cc7fd8e27f5a2a8d46ce5e2f2bf09572205d4",
+   "ledger_ids": [
+    "shrine-0036"
+   ]
+  },
+  "herb": {
+   "file": "herb.png",
+   "kind": "prop",
+   "size": [
+    16,
+    20
+   ],
+   "colors": 7,
+   "raw": "art/source/dungeon/raw/jungle/herb/a0.png",
+   "raw_sha256": "3970c09a38d961b18cb5e5ff8f775858c54826c9ddf138f9f1a863cde03cd477",
+   "sha256": "8a66baed2af79cdd0902ff62928436adf5b3faeb7b2ea1e4a3fe01703e80f0f4",
+   "ledger_ids": [
+    "herb-0037"
+   ]
   }
  }
 }

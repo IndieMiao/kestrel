@@ -144,6 +144,15 @@ func _event(sim, e: Dictionary):
             if h != null:
                 _play(str(e.hero), "attack", t, ticks(float(h.stats.windup)))
                 _face_mob(sim, h, int(e.target), true)
+        "prop_swing":
+            # KES-C-132: a normal attack at a prop: the attack row, facing the prop.
+            var h = _hero(sim, str(e.hero))
+            if h != null and tracks.has(str(e.hero)):
+                _play(str(e.hero), "attack", t, int(e.get("windup", 0)))
+                var v: Vector2 = Ground.to_screen(sim.cfg, e.at) - Ground.to_screen(sim.cfg, h.p)
+                if v.length() > 1.0:
+                    tracks[str(e.hero)].want = octant(v, tracks[str(e.hero)].want)
+                    tracks[str(e.hero)].dir = tracks[str(e.hero)].want
         "skill":
             var tr = tracks.get(str(e.hero))
             if tr != null and tr.anim != "attack" and tr.anim != "down":

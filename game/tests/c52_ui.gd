@@ -203,6 +203,10 @@ func check_above_buttons(view, what: String):
 func test_result_layout():
     var view = new_view()
     var f = view.flow
+    # KES-C-129 (no 三选一 on the main line): Bruno alone loses 1-1 to the scripted finger on some run
+    # seeds (about one run in three on this test's map); the subject here is the victory result's layout,
+    # so the run is fought with the full team (KES-C-132, the merge check failing at random on it).
+    Slots.open_all(f)
     view.ui_probe = true
     f.sim.goal_cfg.kills = 2
     fight(view, func(): return f.overlay == "result")

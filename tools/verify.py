@@ -264,6 +264,36 @@ class Validation(unittest.TestCase):
         self.assertTrue(g['rows']>0 and g['dy']>0 and g['cols'] and g['cols_odd'] and fr['slot_gap']>0 and fr['stride']>0)
         self.assertGreater(fr['clear_radius'],read('follow')['radius']+read('follow')['lock_extra'],
             'respawns land outside the rally circle, so standing still runs dry')
+    def test_dungeon_props(self):
+        # KES-C-132: interactable props, shrines and ground loot (dungeon.json props, src/battle/dungeon_loot.gd).
+        d,g,b=read('dungeon'),read('gear'),read('battle')
+        p=d['props']
+        self.assertIn(p['stages'],('chapter','all'))
+        self.assertIn(p['gear_odds'],g['chests'])
+        self.assertTrue(0<p['herb']['heal']<=1 and p['pickup']['center']>0 and p['pickup']['hero']>0 and p['pickup']['delay_sec']>=0)
+        self.assertTrue(0<p['scatter'][0]<=p['scatter'][1])
+        self.assertEqual(set(p['kinds']),{'leaves','trash','crate','bones','chest'},'the five kinds of the first batch')
+        for k,x in p['kinds'].items():
+            self.assertTrue(x['themes'] and set(x['themes'])<=set(d['art']['themes']),k)
+            self.assertTrue(0<=x['count'][0]<=x['count'][1],k)
+            self.assertTrue(x['hits']>=0 and x['gold'][0]<=x['gold'][1],k)
+            self.assertTrue(x['drops'] and all(w>0 and what in ('gold','herb','gear','spawn','none') for what,w in x['drops']),k)
+            if any(what=='spawn' for what,_ in x['drops']):
+                self.assertTrue(x.get('spawn'),k+': names the unit that climbs out')
+            if x.get('locked'):
+                self.assertEqual(x['hits'],0,k+': opens by itself')
+            if x.get('from_obstacle'):
+                self.assertIn(x['from_obstacle'],d['obstacles']['kinds'])
+        self.assertEqual(p['kinds']['trash']['spawn'],'goblin')
+        self.assertIn(p['kinds']['trash']['spawn'],b['units'])
+        sh=p['shrines']
+        self.assertTrue(1<=sh['count'][0]<=sh['count'][1]<=len(sh['kinds']) and sh['sec']>0 and sh['radius']>0)
+        self.assertEqual(set(sh['kinds']),{'rage','wind','ward','wealth'})
+        for k,x in sh['kinds'].items():
+            self.assertTrue(x['buff']=='' or x['buff'] in d['buffs'],k)
+            self.assertTrue(x['buff'] or x.get('gold_mult',1)>1,k+': a buff or a coin multiplier')
+            if x['buff']:
+                self.assertEqual(d['buffs'][x['buff']]['duration'],sh['sec'],k+': the buff lasts the boon\'s time')
     def test_chapter_dungeon(self):
         # KES-C-116: the chapter's five stages are dungeons (battle.json stages[].dungeon on top of
         # dungeon.json); field and goal stay as the 0.5.0 field, the fallback without the block.

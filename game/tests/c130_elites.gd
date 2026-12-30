@@ -447,8 +447,13 @@ func the_game():
     check(v.elite_fire_drawn > 0 and v.elite_lines_drawn > 0, "the fire and the guardian lines drawn (%d, %d)" % [v.elite_fire_drawn, v.elite_lines_drawn])
     check(f.overlay == "result", "the result (%s)" % f.overlay)
     var r: Dictionary = f.result_model()
-    check(r.finds.size() == 1 and str(r.finds_line).begins_with("精英掉落："), "the result names the elite's item (%s)" % r.finds_line)
-    check(int(r.gold) == s.kills * 2 + 90 + 15 and int(r.elite_gold) == 15 and int(r.win_gold) == 90, "1-1 pays its kills, the win and the elite's 15 (%d)" % r.gold)
-    check(f.profile.kit.items.has(str(r.finds[0].uid)) or str(r.finds[0].to) == "sold", "the item is in the profile")
+    # KES-C-132: the receipt's finds also hold what was picked up from the ground (and 本局拾取 lists them
+    # all); the elite's is the one of kind "elite". The coins picked up and 财富's extra kill coins come on top.
+    var ef: Array = r.finds.filter(func(x): return str(x.get("kind", "")) == "elite")
+    check(ef.size() == 1 and str(r.finds_line).begins_with("精英掉落："), "the result names the elite's item (%s)" % r.finds_line)
+    var picked := int(s.picked.get("gold", 0)) + int(s.picked.get("bonus", 0)) if s.get("props_on") else 0
+    check(int(r.gold) == s.kills * 2 + 90 + 15 + picked and int(r.elite_gold) == 15 and int(r.win_gold) == 90, "1-1 pays its kills, the win, the elite's 15 and what was picked up (%d)" % r.gold)
+    check(not ef.is_empty() and (f.profile.kit.items.has(str(ef[0].uid)) or str(ef[0].to) == "sold"), "the item is in the profile")
+    check(r.get("haul", {}).get("items", []).size() == r.finds.size(), "本局拾取 lists every find, the elite's included")
     v.queue_free()
     await process_frame

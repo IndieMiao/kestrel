@@ -709,6 +709,217 @@
   "keep": 0.6,
   "nudge": 1.6
  },
+ "props": {
+  "note": "KES-C-132 (design KES-C-119 v2 section 2.4 item 7, the shrines; src/battle/dungeon_loot.gd): interactable props, shrines and loot on the ground in the chapter's dungeons (on; stages: chapter = only battle.json stages with a dungeon block, the lab's two stages have none; a stage block may override this section). Per map, by the stage's theme, kinds[k].count[0]..count[1] props of kind k stand on free floor in the rooms (not the boss arena; not within start_clear tiles of the start room's centre, spacing tiles apart, door_clear tiles from a doorway); crates (from_obstacle) are first taken from the map's crate obstacles (they turn to floor and stop blocking), only the rest stand on free floor; the locked chest (locked) stands in a room with enemy packs. A hero whose circle (the rally point's engage radius) holds no enemy it may lock hits the nearest closed prop inside it with its normal attack (its interval and windup); after hits hits the prop opens and rolls drops (weights: gold gold[0]..gold[1] coins; herb: heals every living hero herb.heal of its max HP when picked; gear: one item, Gear.roll_item at the stage's drop level, quality by gear_odds (gear.json chests) raised q_up steps; spawn: the unit spawn climbs out and chases, a unit the game does not have yet gives gold instead; nothing). The locked chest opens by itself once no enemy of its room's packs is left. Drops land scatter[0]..scatter[1] from the prop and can be picked up after pickup.delay_sec: by the rally point within pickup.center or a living hero within pickup.hero. A victory picks up what is still on the ground (sweep_on_win). keep_on_defeat: a lost or quit run keeps the coins and items picked up (they are booked with the settlement, items into the bag through Gear.give: bag, stash, then a white or blue over a full stash sold for coins). Shrines: shrines.count per map on free floor in rooms other than the start room, each one kind (weights, no kind twice a map); the rally point within shrines.radius uses it: every living hero gets its buff for sec seconds (stat buffs, the buffs rows below), gold_mult doubles the coins of kills and pickups meanwhile. The battle never stops for any of it.",
+  "on": true,
+  "stages": "chapter",
+  "start_clear": 4,
+  "spacing": 3,
+  "door_clear": 3,
+  "wall_margin": 2,
+  "tries": 60,
+  "scatter": [
+   36,
+   70
+  ],
+  "pickup": {
+   "center": 64,
+   "hero": 44,
+   "delay_sec": 0.35
+  },
+  "sweep_on_win": true,
+  "keep_on_defeat": true,
+  "herb": {
+   "heal": 0.15
+  },
+  "gear_odds": "normal",
+  "kinds": {
+   "leaves": {
+    "name": "树叶堆",
+    "themes": [
+     "jungle"
+    ],
+    "count": [
+     6,
+     8
+    ],
+    "hits": 1,
+    "radius": 26,
+    "gold": [
+     2,
+     4
+    ],
+    "drops": [
+     [
+      "gold",
+      0.7
+     ],
+     [
+      "herb",
+      0.2
+     ],
+     [
+      "gear",
+      0.1
+     ]
+    ]
+   },
+   "trash": {
+    "name": "营地垃圾堆",
+    "themes": [
+     "jungle",
+     "dungeon"
+    ],
+    "count": [
+     3,
+     4
+    ],
+    "hits": 2,
+    "radius": 28,
+    "gold": [
+     4,
+     8
+    ],
+    "drops": [
+     [
+      "gold",
+      0.6
+     ],
+     [
+      "gear",
+      0.25
+     ],
+     [
+      "spawn",
+      0.15
+     ]
+    ],
+    "spawn": "goblin"
+   },
+   "crate": {
+    "name": "木箱木桶",
+    "themes": [
+     "dungeon"
+    ],
+    "count": [
+     4,
+     6
+    ],
+    "hits": 1,
+    "radius": 30,
+    "gold": [
+     3,
+     6
+    ],
+    "drops": [
+     [
+      "gold",
+      0.75
+     ],
+     [
+      "gear",
+      0.15
+     ],
+     [
+      "herb",
+      0.1
+     ]
+    ],
+    "from_obstacle": "crates"
+   },
+   "bones": {
+    "name": "骨堆",
+    "themes": [
+     "dungeon"
+    ],
+    "count": [
+     2,
+     3
+    ],
+    "hits": 1,
+    "radius": 26,
+    "gold": [
+     3,
+     6
+    ],
+    "drops": [
+     [
+      "gold",
+      0.9
+     ],
+     [
+      "spawn",
+      0.1
+     ]
+    ],
+    "spawn": "skeleton"
+   },
+   "chest": {
+    "name": "上锁宝箱",
+    "themes": [
+     "jungle",
+     "dungeon"
+    ],
+    "count": [
+     0,
+     1
+    ],
+    "hits": 0,
+    "radius": 30,
+    "gold": [
+     0,
+     0
+    ],
+    "drops": [
+     [
+      "gear",
+      1.0
+     ]
+    ],
+    "locked": true,
+    "q_up": 1
+   }
+  },
+  "shrines": {
+   "count": [
+    1,
+    2
+   ],
+   "radius": 64,
+   "sec": 30,
+   "kinds": {
+    "rage": {
+     "name": "狂暴",
+     "line": "伤害 +30%",
+     "buff": "shrine_rage",
+     "weight": 1,
+     "color": "ff6b5e"
+    },
+    "wind": {
+     "name": "疾风",
+     "line": "攻速、移速 +25%",
+     "buff": "shrine_wind",
+     "weight": 1,
+     "color": "7bead3"
+    },
+    "ward": {
+     "name": "护佑",
+     "line": "受到伤害 -30%",
+     "buff": "shrine_ward",
+     "weight": 1,
+     "color": "8fd3ff"
+    },
+    "wealth": {
+     "name": "财富",
+     "line": "金币 ×2",
+     "buff": "",
+     "gold_mult": 2,
+     "weight": 1,
+     "color": "ffd166"
+    }
+   }
+  }
+ },
  "abilities": {
   "dungeon_ogre_charge": {
    "name": "冲锋",
@@ -816,6 +1027,50 @@
    "stacking": "refresh",
    "dispellable": false,
    "boss_rule": "none"
+  },
+  "shrine_rage": {
+   "name": "狂暴神龛",
+   "polarity": "buff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "dmg_bonus",
+     "add": 0.3
+    }
+   ],
+   "duration": 30.0,
+   "stacking": "refresh"
+  },
+  "shrine_wind": {
+   "name": "疾风神龛",
+   "polarity": "buff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "atk_speed",
+     "add": 0.25
+    },
+    {
+     "type": "stat",
+     "stat": "move_pct",
+     "add": 0.25
+    }
+   ],
+   "duration": 30.0,
+   "stacking": "refresh"
+  },
+  "shrine_ward": {
+   "name": "护佑神龛",
+   "polarity": "buff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "dmg_taken",
+     "add": -0.3
+    }
+   ],
+   "duration": 30.0,
+   "stacking": "refresh"
   }
  },
  "tables_note": "KES-C-112: abilities / buffs rows join the skill and buff tables in the dungeon run only (DungeonSim.merge_tables, copies); abilities.json and buffs.json are not changed.",
