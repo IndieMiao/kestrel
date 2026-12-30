@@ -405,11 +405,12 @@ func test_wear():
     var rr := Gear.equip(f, "bruno", st, data)
     check(not rr.ok and rr.code == "bag_full" and is_same(rr.body, f), "a two-hander from the stash with a full bag: refused, nothing changes")
     check(not Gear.unequip(f, "bruno", "main", data).ok, "unequip with a full bag: refused")
-    # 一键换装: the best per slot; a two-hander leaves the off hand empty.
+    # 一键换装: the best per slot; a two-hander leaves the off hand empty. (KES-C-137: by the 装备分, so the
+    # ring needs its base 暴击 to be of use; tests/c137_gear_score.gd has the rest.)
     var a := body()
     give(a, make("helm", 3, 0))
     var h2 := give(a, make("helm", 3, 1, [["hp", 4]]))
-    give(a, make("ring", 2, 0))
+    give(a, make("ring", 2, 0, [], {"crit": 0.012}))
     var ra := Gear.auto_equip(a, "bruno", data)
     check(ra.ok and Gear.worn_of(ra.body, "bruno").head == h2 and Gear.worn_of(ra.body, "bruno").has("ring"), "一键换装: the blue helm and the ring")
     check(not Gear.auto_equip(ra.body, "bruno", data).ok and Gear.auto_equip(ra.body, "bruno", data).code == "nothing_better", "again: nothing better")

@@ -15,6 +15,8 @@ extends SceneTree
 #     the target's max HP, 4 s, one per target that tops up), no crit / no overflow / 2 pieces none;
 #   - preferred legends: an orange of a stage is one of its two preferred ones 6 / 13 of the time (x3,
 #     else 2 / 9); the qualities rolled (so the orange rate) are the same with or without the lists;
+#   - 装备分 (KES-C-137): each new rule is worth 0.08 to a hero with a skill of its school (the two
+#     harvest legends 0), against a hero without one;
 #   - the item detail shows each new legend's text and the set's bonuses, drawn by the game's view with
 #     no text under 24 px;
 #   - a real 0.6.0 save (tests/fixtures/c122_profile_060.sav) opens without a notice, the new legends and
@@ -28,6 +30,7 @@ const DungeonLoot = preload("res://src/battle/dungeon_loot.gd")
 const HeroSkills = preload("res://src/battle/hero_skills.gd")
 const Combat = preload("res://src/battle/combat.gd")
 const Gear = preload("res://src/meta/gear.gd")
+const GearScore = preload("res://src/meta/gear_score.gd")
 const Heroes = preload("res://src/meta/heroes.gd")
 const Profile = preload("res://src/meta/profile.gd")
 const SaveStore = preload("res://src/meta/save_store.gd")
@@ -74,6 +77,7 @@ func run():
     test_seeker()
     test_shrine_walker()
     test_prefer()
+    test_score()
     test_detail()
     await test_screen()
     test_save_060()
@@ -620,6 +624,29 @@ func test_prefer():
                 ph += 1
         check(absf(ph / 1300.0 - want) < 0.04, "1-4 props (%s): 陨星法杖 + 余烬之心 %.3f (want %.3f)" % [k, ph / 1300.0, want])
         print("C141 1-4 props (%s): preferred %d of 1300" % [k, ph])
+
+# ---- 装备分 (KES-C-137, section 2.1 of the design: a rule counts +8 %) ----
+
+func test_score():
+    var b: Dictionary = Profile.fresh(data, SaveStore.load_config(), "p-c141")
+    var who := {}
+    for h in ["bruno", "nick", "penny"]:
+        who[h] = GearScore.who(b, data, h)
+    var rule_of := func(h: String, it: Dictionary) -> Dictionary:
+        var bn := Gear.hero_bonus(data, [it])
+        bn.stats = {}       # the rule alone (the fixed stats are scored like any other)
+        return GearScore.value(data, who[h], bn)
+    var want := {"rift_boots": ["bruno", "dps"], "meteor_staff": ["nick", "dps"], "abyss_ring": ["nick", "dps"], "thorn_crown": ["penny", "dps"]}
+    for lid in want:
+        var v: Dictionary = rule_of.call(want[lid][0], legend(lid))
+        check(near(float(v[want[lid][1]]), 0.08), "%s on %s: its rule +8%% %s (%s)" % [lid, want[lid][0], want[lid][1], v])
+    check(float(rule_of.call("bruno", legend("meteor_staff")).dps) < 0.0, "陨星法杖 on Bruno (no fire skill): counts against")
+    for lid in ["seeker_ring", "shrine_walker"]:
+        var v2: Dictionary = rule_of.call("penny", legend(lid))
+        check(near(float(v2.total), 0.0), "%s: its rule only helps the haul, 0 (%s)" % [lid, v2])
+    var four := [set_piece("grove_chant", 0), set_piece("grove_chant", 1), set_piece("grove_chant", 2), set_piece("grove_chant", 3)]
+    var gb := Gear.hero_bonus(data, four)
+    check(gb.rules.has("grove") and float(GearScore.value(data, who.penny, {"rules": gb.rules}).heal) > 0.07, "林泉圣咏 4 件 on Penny: +8%% heal")
 
 # ---- the item detail ----
 

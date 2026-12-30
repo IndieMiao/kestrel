@@ -2379,6 +2379,8 @@ func _haul_strip(r: Rect2, m: Dictionary) -> float:
                 # Sold over a full bag: greyed out and struck through (the line under the strip says how many, for how much).
                 draw_line(cr.position + Vector2(4, 36), cr.position + Vector2(36, 4), Color("ffd166"), 3.0)
                 haul_sold_drawn += 1
+            elif it.get("better", false):
+                _kit_view.better_badge(self, cr.position + Vector2(36, 4), 8.0)     # KES-C-137
             x += 46
     if m.sold_line != "":
         h += icon_row(Rect2(r.position.x, r.end.y + 2, r.size.x, 32), "", m.sold_line, 24, Color("ffd166")) + 2.0
@@ -3259,6 +3261,8 @@ func _home_card(h: Dictionary, star_max: int):
         icon("icon_crown", r.position + Vector2(34, 30), Color.WHITE, 2)
     if h.loan:
         _tag(r.position + Vector2(r.size.x - 12 - tag_width(flow.text("loan")), 12), flow.text("loan"), "trial")
+    if h.get("better", false):
+        _kit_view.better_badge(self, r.position + Vector2(r.size.x - 22, 22))     # KES-C-137: better gear to put on
     _hero_icon(r.position + Vector2(r.size.x * 0.5, 120), h.hero, 48)
     center_label(Rect2(r.position + Vector2(8, 186), Vector2(r.size.x - 16, 40)), h.name, 24,
         ui_color("edge", "lead") if h.lead else Color.WHITE)
@@ -3634,6 +3638,9 @@ func _hero_card(r: Rect2, t: Dictionary, stars_on: bool, star_n: int):
         star_icons(q.position + Vector2(q.size.x * 0.5, 108), int(t.star), star_n, 1, 20.0)
     if t.dot:
         red_dot(q.position + Vector2(q.size.x - 10, 10))
+    if t.get("better", false):
+        # KES-C-137: better gear to put on, a green triangle beside the talent dot (never on it).
+        _kit_view.better_badge(self, q.position + Vector2(q.size.x - (40 if t.dot else 10), 10), 11.0)
     if t.loan:
         _tag(Vector2(q.end.x - 24 - tag_width(flow.text("loan")), q.position.y + 10), flow.text("loan"), "trial")
     if t.selected:

@@ -34,8 +34,16 @@ extends RefCounted
 #     its colour, slot and affix count); a card opens its detail (ctx result). The chest is booked
 #     with the settlement (Profile.settle), so opening it only shows; the result's buttons never
 #     change.
+#   - KES-C-137 更好 (design KES-C-134 v2 section 3, plan G-A, the 装备分 of src/meta/gear_score.gd): a
+#     green up triangle on a doll slot with a better loose item for the shown hero, on a hero's
+#     portrait (hero page cards, 据点's team cards) when 一键换装 has something for it, on a bag or slot
+#     list cell better for someone (with that hero's class glyph at the bottom left; 排序 has 更好), on
+#     the result's chest cards and 本局拾取 cells better for a hero of the team; the detail's comparison
+#     head says 综合 +x %; 一键换装 ▲n (grey with nothing to change) and 全队换装 (the team one after
+#     another, loose unlocked items only).
 # Rects are ui.json layout kit_*; texts ui.json text kit_*.
 const Gear = preload("res://src/meta/gear.gd")
+const GearScore = preload("res://src/meta/gear_score.gd")
 const Heroes = preload("res://src/meta/heroes.gd")
 const TeamRules = preload("res://src/meta/team_rules.gd")
 const Progression = preload("res://src/meta/progression.gd")
@@ -48,12 +56,17 @@ var slot := ""                 # the doll slot whose list is open
 var uid := ""                  # the item the detail shows
 var hint := ""                 # why the tapped grey affix does nothing for the hero
 var bag_filter := ""           # 背包 部位 filter ("" all)
-var bag_sort := "q"            # "q" quality first, "level" level first
+var bag_sort := "q"            # "q" quality first, "level" level first, "better" (KES-C-137) the most better first
 var quick: Array = []          # 一键卖出 qualities ticked
 var mtab := "gamble"           # 市场: gamble or sell
 var msel: Array = []           # 市场 卖出: the uids ticked
 var buy_i := -1                # the shelf item the buy confirm asks about
 var chest_open := false        # the result's chest has been tapped open (this run)
+var _board := {}               # KES-C-137: {uid: {hero: GearScore.gain()}}, loose items x owned heroes
+var _plans := {}               # KES-C-137: {hero: GearScore.plan()} as asked for
+var _board_key = null          # what _board and _plans were worked out for (the kit, heroes, team and data)
+var _seen_ref = null           # the profile and [frame, kit.next, bag, stash sizes] board() last checked
+var _seen_quick: Array = []
 
 func _init(flow):
     f = flow
@@ -111,17 +124,7 @@ func new_run():
 
 # The schools a hero has skills of (its class skills and its exclusive one).
 func hero_schools(hero: String) -> Array:
-    var out: Array = []
-    var c: Dictionary = Heroes.cls(f.data, hero)
-    var sks: Array = c.get("skills", []).duplicate()
-    var ex := str(f.data.get("classes", {}).get("heroes", {}).get(hero, {}).get("exclusive", ""))
-    if ex != "":
-        sks.append(ex)
-    for sk in sks:
-        var s := str(f.data.abilities.abilities.get(str(sk), {}).get("school", ""))
-        if s != "" and not out.has(s):
-            out.append(s)
-    return out
+    return GearScore.schools(f.data, hero)
 
 func hero_lean(hero: String) -> String:
     var k := str(f.data.get("classes", {}).get("heroes", {}).get(hero, {}).get("class", ""))
@@ -166,6 +169,103 @@ func stat_dec(stat: String) -> int:
             or stat.begins_with("school_"):     # KES-C-138: the second batch's percentages (kill_heal is whole HP)
         return 3
     return 1 if stat == "mana_regen" else 0
+
+# ---- KES-C-137 更好 (the 装备分, src/meta/gear_score.gd) ----
+
+# The owned heroes (any of them may wear gear), in the class table's order.
+func score_heroes() -> Array:
+    return f.data.get("classes", {}).get("heroes", {}).keys().filter(func(h): return Heroes.owned(f.profile, str(h))).map(func(h): return str(h))
+
+# The team's owned heroes (上阵), battle order.
+func team_ids() -> Array:
+    return TeamRules.slots(f.roster.team).filter(func(x): return x != null and Heroes.owned(f.profile, str(x))).map(func(x): return str(x))
+
+# Every loose item against every owned hero, worked out again only when what it depends on changes:
+# where the items are (bag, stash, worn), new items (kit.next), the locks, the heroes (levels, trees)
+# and the score table (a hash of them; an item's 新 flag or the market do not count). The pages are
+# drawn every frame, so within one frame the same profile with the same item count and bag reuses it
+# without hashing again.
+func board() -> Dictionary:
+    var kit: Dictionary = Gear.g(f.profile)
+    var fast := [Engine.get_process_frames(), int(kit.get("next", 0)), kit.get("bag", []).size(), kit.get("stash", []).size()]
+    if _board_key != null and is_same(_seen_ref, f.profile) and fast == _seen_quick:
+        return _board
+    _seen_ref = f.profile
+    _seen_quick = fast
+    var items: Dictionary = kit.get("items", {})
+    var locks: Array = items.keys().filter(func(u): return bool(items[u].get("lock", false)))
+    var key := hash([kit.get("bag", []), kit.get("stash", []), kit.get("worn", {}), kit.get("next", 0), locks, f.profile.get("heroes", {}),
+        Gear.cfg(f.data).get("score", {}), Gear.on(f.data)])
+    if _board_key == null or int(_board_key) != key:
+        _board_key = key
+        _plans = {}
+        _board = GearScore.board(f.profile, f.data, score_heroes()) if Gear.on(f.data) else {}
+    return _board
+
+func gain_of(u: String, hero: String) -> Dictionary:
+    return board().get(u, {}).get(hero, {})
+
+# The heroes uid is better for (among those given, all owned when empty), most raised first.
+func better_for(u: String, among: Array = []) -> Array:
+    var row: Dictionary = board().get(u, {})
+    var out: Array = row.keys().filter(func(h): return bool(row[h].get("better", false)) and (among.is_empty() or among.has(h)))
+    out.sort_custom(func(a, b): return float(row[a].gain) > float(row[b].gain))
+    return out
+
+# A cell's mark: {better, cls (the class glyph of the hero it is better for: hero first when it is
+# one of them, else the most raised)}.
+func mark(u: String, hero := "", among: Array = []) -> Dictionary:
+    var hs := better_for(u, among)
+    if hs.is_empty():
+        return {"better": false, "cls": ""}
+    var h: String = hero if hs.has(hero) else str(hs[0])
+    return {"better": true, "cls": str(Heroes.cls(f.data, h).get("name", "")).left(1)}
+
+# Better for a hero of the team (the result's chest and 本局拾取).
+func team_better(u: String) -> bool:
+    return not better_for(u, team_ids()).is_empty()
+
+# A loose item better for hero in slot s.
+func slot_better(hero: String, s: String) -> bool:
+    var bd := board()
+    for u in bd:
+        if str(item(u).get("slot", "")) == s and bool(bd[u].get(hero, {}).get("better", false)):
+            return true
+    return false
+
+func plan_of(hero: String) -> Dictionary:
+    board()
+    if not _plans.has(hero):
+        _plans[hero] = GearScore.plan(f.profile, f.data, hero) if Heroes.owned(f.profile, hero) and Gear.on(f.data) else {"puts": [], "gain": 0.0}
+    return _plans[hero]
+
+# How many items 一键换装 would put on hero.
+func auto_n(hero: String) -> int:
+    return plan_of(hero).puts.size()
+
+# The portrait's triangle: 一键换装 has something for the hero, or a slot has a better loose item.
+func hero_better(hero: String) -> bool:
+    if not Gear.on(f.data) or not Heroes.owned(f.profile, hero):
+        return false
+    if auto_n(hero) > 0:
+        return true
+    for s in gcfg().get("slots", []):
+        if slot_better(hero, str(s)):
+            return true
+    return false
+
+func team_can() -> bool:
+    return team_ids().any(func(h): return auto_n(h) > 0)
+
+# 综合: what wearing it would change of hero's 装备分 ({} for an item the hero wears).
+func total_line(it: Dictionary, hero: String) -> Dictionary:
+    if not Gear.on(f.data) or GearScore.cfg(f.data).is_empty():
+        return {}
+    var g := GearScore.gain(f.data, GearScore.who(f.profile, f.data, hero), GearScore.worn_map(f.profile, hero), it)
+    if not g.ok:
+        return {}
+    var d := float(g.gain)
+    return {"text": t("kit_cmp_total") % fmt(d, 3), "gain": d, "better": bool(g.better), "worse": d <= -GearScore.better_at(f.data)}
 
 func short_name(stat: String) -> String:
     return str(f.ui.get("kit_short", {}).get(stat, stat))
@@ -228,7 +328,9 @@ func set_view(sid: String, hero: String) -> Dictionary:
         bonus.append({"need": int(need), "text": str(sd.bonus[need].get("text", "")), "on": have >= int(need)})
     return {"id": sid, "name": str(sd.get("name", sid)), "have": have, "need": sd.get("parts", []).size(), "parts": parts, "bonus": bonus}
 
-# The item against what hero wears in its slot: one row per stat that differs (at most kit_compare_max).
+# The item against what hero wears in its slot: one row per stat that differs (at most kit_compare_max)
+# and (KES-C-137) total {text 综合 +x %, gain, better, worse}: the 装备分 after wearing it, the whole kit
+# (what it pushes out, a set made or broken) counted.
 func compare(it: Dictionary, hero: String) -> Dictionary:
     var on_u := str(Gear.worn_of(f.profile, hero).get(str(it.slot), ""))
     if on_u == str(it.get("uid", "")):
@@ -250,7 +352,7 @@ func compare(it: Dictionary, hero: String) -> Dictionary:
         rows.append({"label": short_name(k), "value": fmt(d, stat_dec(k)), "better": better, "grey": stat_why(hero, k) != ""})
     var head := t("kit_cmp_empty") % slot_name(str(it.slot)) if on.is_empty() else t("kit_cmp_head")
     return {"head": head, "name": str(on.get("name", "")), "q": int(on.get("q", -1)), "level": int(on.get("level", 0)),
-        "rows": rows.slice(0, int(f.ui.get("kit_compare_max", 6)))}
+        "rows": rows.slice(0, int(f.ui.get("kit_compare_max", 6))), "total": total_line(it, hero)}     # KES-C-137 综合
 
 # The detail popup's buttons for the item, by where it was opened: [{key, text, kind, rect, can, price}].
 func item_buttons() -> Array:
@@ -435,13 +537,21 @@ func sell_now(uids: Array, what: String) -> String:
 func worn_uid(hero: String, s: String) -> String:
     return str(Gear.worn_of(f.profile, hero).get(s, ""))
 
-# Loose items (bag, then stash) for slot s, best first.
+# Loose items (bag, then stash) for slot s, best first (KES-C-137: what raises the shown hero's 装备分
+# most, then quality and level).
 func loose_for(s: String) -> Array:
     var out: Array = []
     for u in Gear.g(f.profile).get("bag", []) + Gear.g(f.profile).get("stash", []):
         if str(item(str(u)).get("slot", "")) == s:
             out.append(str(u))
-    out.sort_custom(func(a, b): return Gear.score(item(a)) > Gear.score(item(b)))
+    var hero: String = f.hero_sel
+    var bd := board()
+    out.sort_custom(func(a, b):
+        var ga := float(bd.get(a, {}).get(hero, {}).get("gain", 0.0))
+        var gb := float(bd.get(b, {}).get(hero, {}).get("gain", 0.0))
+        if absf(ga - gb) > GearScore.EPS:
+            return ga > gb
+        return Gear.score(item(a)) > Gear.score(item(b)))
     return out
 
 func any_new() -> bool:
@@ -471,7 +581,7 @@ func doll_model() -> Dictionary:
         var blocked: bool = str(s) == "off" and not th.is_empty()
         slots.append({"slot": str(s), "label": slot_name(str(s)), "uid": str(it.get("uid", "")), "q": int(it.get("q", -1)), "level": int(it.get("level", 0)),
             "icon": slot_icon(str(s)), "rect": R(D[str(s)]), "picked": slot == str(s) and pop != "", "blocked": blocked,
-            "blocked_q": int(th.get("q", -1)), "name": str(it.get("name", ""))})
+            "blocked_q": int(th.get("q", -1)), "name": str(it.get("name", "")), "better": slot_better(hero, str(s))})
     var bonus := Gear.hero_bonus(f.data, Gear.worn_items(f.profile, hero))
     var set_line := {}
     var best := ""
@@ -503,7 +613,9 @@ func doll_model() -> Dictionary:
         "set": set_line, "stats": hero_chips(hero, bonus), "bag_text": t("bag_count") % [bag.size(), Gear.bag_size(f.data)],
         "bag_dot": any_new(), "stash": Gear.g(f.profile).get("stash", []).size(),
         "market_open": market_open(), "market_code": f.feature_code("market"),
-        "notice": f.grow_notice, "notice_ok": f.grow_notice_ok}
+        "notice": f.grow_notice, "notice_ok": f.grow_notice_ok,
+        # KES-C-137: 一键换装 ▲n (grey with nothing to change) and 全队换装 (grey when no one of the team has).
+        "auto_n": auto_n(hero), "auto_text": f.text("hero_auto"), "team_can": team_can(), "team_text": t("kit_team_auto")}
 
 func market_open() -> bool:
     return Gear.market_open(f.profile, f.data) and f.feature_open("market")
@@ -542,7 +654,9 @@ func press_doll(p: Vector2) -> String:
         if R(D[str(s)]).has_point(p):
             return tap_slot(str(s))
     if R(L("kit_auto")).has_point(p):
-        return auto()
+        return auto() if auto_n(f.hero_sel) > 0 else "off"
+    if R(L("kit_team")).has_point(p):
+        return team() if team_can() else "off"
     return "blocked"
 
 # A slot: its list (what is worn there and the loose items for it); nothing loose: the worn item's
@@ -574,8 +688,10 @@ func open_list(s: String) -> Dictionary:
     var cells: Array = []
     for i in range(mini(loose.size(), P.cells.size())):
         var it := item(str(loose[i]))
-        cells.append({"uid": str(loose[i]), "q": int(it.q), "level": int(it.level), "icon": slot_icon(s), "new": bool(it.get("new", false)),
-            "lock": bool(it.get("lock", false)), "rect": R(P.cells[i]), "name": str(it.name)})
+        var c := {"uid": str(loose[i]), "q": int(it.q), "level": int(it.level), "icon": slot_icon(s), "new": bool(it.get("new", false)),
+            "lock": bool(it.get("lock", false)), "rect": R(P.cells[i]), "name": str(it.name)}
+        c.merge(mark(str(loose[i]), hero), true)
+        cells.append(c)
     return {"title": t("kit_pick_title") % [slot_name(s), loose.size()], "slot": s,
         "worn": {"uid": str(w.uid), "name": str(w.name), "q": int(w.q), "level": int(w.level), "icon": slot_icon(s), "rect": R(P.worn),
             "line": t("kit_pick_worn") % [str(w.name), int(w.level)]} if not w.is_empty() else {},
@@ -601,6 +717,21 @@ func auto() -> String:
     var parts: Array = r.get("changes", []).map(func(c): return str(c.name))
     var res := apply_free(r, t("kit_ok_auto") % [hero_name(f.hero_sel), "、".join(parts)])
     return "auto" if res == "ok" else res
+
+# KES-C-137 全队换装: the team's heroes in turn (the most raised first), loose unlocked items only;
+# the notice names how many each one put on.
+func team() -> String:
+    var r := GearScore.team_equip(f.profile, team_ids(), f.data)
+    var per := {}
+    var order: Array = []
+    for c in r.get("changes", []):
+        if not per.has(c.hero):
+            per[c.hero] = 0
+            order.append(str(c.hero))
+        per[c.hero] += 1
+    var parts: Array = order.map(func(h): return t("kit_team_part") % [hero_name(h), int(per[h])])
+    var res := apply_free(r, t("kit_ok_team") % "、".join(parts))
+    return "team" if res == "ok" else res
 
 # ---- popups (whichever page) ----
 
@@ -698,8 +829,16 @@ func bag_uids() -> Array:
     for u in Gear.g(f.profile).get("bag", []):
         if bag_filter == "" or str(item(str(u)).get("slot", "")) == bag_filter:
             out.append(str(u))
-    var by_q := bag_sort == "q"
+    var by_q := bag_sort != "level"
+    # KES-C-137 更好: better for someone first, the most raised (for whoever it raises most) first.
+    var up := {}
+    if bag_sort == "better":
+        for u in out:
+            var hs := better_for(u)
+            up[u] = float(gain_of(u, hs[0]).gain) if not hs.is_empty() else -INF
     out.sort_custom(func(a, b):
+        if bag_sort == "better" and float(up[a]) != float(up[b]):
+            return float(up[a]) > float(up[b])
         var x := item(a)
         var y := item(b)
         var ka := [int(x.q), int(x.level)] if by_q else [int(x.level), int(x.q)]
@@ -721,7 +860,9 @@ func bag_model() -> Dictionary:
     var uids := bag_uids()
     var cells: Array = []
     for i in range(mini(uids.size(), G.size())):
-        cells.append(cell(str(uids[i]), R(G[i])))
+        var c := cell(str(uids[i]), R(G[i]))
+        c.merge(mark(str(uids[i]), f.hero_sel), true)       # KES-C-137 (the market's 卖出 grid goes without)
+        cells.append(c)
     var stash: Array = Gear.g(f.profile).get("stash", [])
     var shown: Array = []
     for i in range(mini(stash.size(), int(f.ui.get("kit_stash_shown", 6)))):
@@ -733,7 +874,7 @@ func bag_model() -> Dictionary:
         "stash": shown, "stash_n": stash.size(), "stash_more": maxi(0, stash.size() - shown.size()),
         "stash_line": t("kit_stash") % stash.size(), "can_take": not stash.is_empty() and Gear.bag_free(f.profile, f.data) > 0,
         "filter_text": t("kit_filter") % (slot_name(bag_filter) if bag_filter != "" else t("kit_all")),
-        "sort_text": t("kit_sort_q") if bag_sort == "q" else t("kit_sort_level"), "notice": f.grow_notice, "notice_ok": f.grow_notice_ok,
+        "sort_text": t("kit_sort_" + bag_sort), "notice": f.grow_notice, "notice_ok": f.grow_notice_ok,
         "can_quick": not Gear.quick_list(f.profile, [0, 1, 2], f.data).is_empty()}
 
 func press_bag(p: Vector2) -> String:
@@ -747,7 +888,7 @@ func press_bag(p: Vector2) -> String:
         pop = "filter"
         return "filter"
     if R(L("kit_sort_btn")).has_point(p):
-        bag_sort = "level" if bag_sort == "q" else "q"
+        bag_sort = {"q": "level", "level": "better"}.get(bag_sort, "q")      # 品质 → 等级 → 更好 (KES-C-137)
         return "sort:" + bag_sort
     if R(L("kit_quick_btn")).has_point(p):
         if Gear.quick_list(f.profile, [0, 1, 2], f.data).is_empty():
@@ -970,7 +1111,7 @@ func chest_items() -> Array:
 
 # The chest under the result's rewards (new gear on, a victory with a chest): {kind, open, rect,
 # best_q (the lid's light, -1 under yellow), title, cards [{uid, name, q, level, icon, sub, tag,
-# rect, exists}], bag_line}; {} when the run has no chest.
+# rect, exists, better}], bag_line}; {} when the run has no chest.
 func chest_model(lift: float) -> Dictionary:
     var items := chest_items()
     var kind := str(f.receipt.get("chest", ""))
@@ -994,7 +1135,8 @@ func chest_model(lift: float) -> Dictionary:
         var tag := t("drop_stash_tag") if to == "stash" else ("" if to == "sold" else (t("levelup_new") if bool(it.get("new", false)) else ""))
         var sub := t("kit_card_sold") % int(d.get("coins", 0)) if to == "sold" else t("kit_card_sub") % [int(d.level), na]
         cards.append({"uid": str(d.uid), "name": str(d.name), "q": int(d.q), "level": int(d.level), "icon": slot_icon(str(d.slot)), "sub": sub,
-            "tag": tag, "rect": Rect2(x0 + i * (cw + gap), y + float(C.card_y), cw, float(C.card_h)), "exists": not it.is_empty()})
+            "tag": tag, "rect": Rect2(x0 + i * (cw + gap), y + float(C.card_y), cw, float(C.card_h)), "exists": not it.is_empty(),
+            "better": not f.trial and team_better(str(d.uid))})      # KES-C-137: better for a hero of the team
     var bag: Array = Gear.g(f.profile).get("bag", [])
     var boss := kind == "boss"
     return {"kind": kind, "boss": boss, "open": chest_open, "best_q": best if best >= Gear.YELLOW else -1,

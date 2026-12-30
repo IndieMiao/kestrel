@@ -1118,7 +1118,7 @@ class Validation(unittest.TestCase):
         self.assertEqual(set(D),set(gc['slots']))
         self.assertTrue(all(D[x][0]<D['neck'][0] for x in ('head','shoulder','chest','feet')),'头 肩膀 衣服 鞋子 on the left')
         self.assertEqual(sorted(D,key=lambda x:(D[x][0],D[x][1])),['head','shoulder','chest','feet','neck','ring','main','off'],'the design order down each side')
-        doll=list(D.values())+[L['kit_auto']]
+        doll=list(D.values())+[L['kit_auto'],L['kit_team']]     # KES-C-137: 一键换装 and 全队换装 side by side
         targets('hero page · 装备 (paper doll)',L['hero_tabs']+[L['hero_ws'],L['hero_talent']]+head+doll,('kit_notice','kit_set','kit_two_hand'))
         for r in doll+[L['kit_figure'],L['kit_set'],L['kit_two_hand'],L['kit_notice']]:
             self.assertTrue(r[1]>=body_top and r[1]+r[3]<=body_end,'doll piece between the switch and the bottom row: %s'%r)
@@ -1540,6 +1540,67 @@ class Validation(unittest.TestCase):
         self.assertIn(M['stage'],{x['id'] for x in read('battle')['stages']})
         # The old gear's conversion (docs/plans/C-99.md): scrap and each old copy by its quality.
         self.assertEqual(g['convert'],{'scrap':2,'copy':[12,40,130,420,1300]})
+    def test_gear_score(self):
+        # KES-C-137 装备分 (design KES-C-134 v2 section 2, plan G-A, Q-193): the table covers every stat
+        # gear can add (bases, affixes, set bonuses; res_all spreads over the four resistances) and every
+        # set and legend rule; the rows are well formed; the defaults are the design's.
+        g=read('gear'); cm=read('combat'); cl=read('classes'); ab=read('abilities')['abilities']
+        S=g['score']
+        self.assertEqual((S['better'],S['fill_empty'],S['passes']),(0.01,True,3))
+        self.assertTrue(0<S['better']<0.2 and isinstance(S['passes'],int) and S['passes']>=1)
+        self.assertEqual(S['weights'],{'warrior':{'dps':0.5,'tough':0.5},'mage':{'dps':0.75,'tough':0.25},'priest':{'heal':0.5,'dps':0.2,'tough':0.3}})
+        self.assertEqual(set(S['weights']),set(cl['classes']),'weights for every class')
+        for k,w in S['weights'].items():
+            self.assertTrue(set(w)<={'dps','tough','heal'} and isclose(sum(w.values()),1.0) and all(v>=0 for v in w.values()),k)
+        used=set(k for t in g['types'].values() for k in t['base'])
+        used|={a['stat'] for a in g['affixes'].values()}-{'res_all'}|set(g['res_all'])
+        rules=set()
+        for st in g['sets'].values():
+            for b in st['bonus'].values():
+                used|=set(b.get('stats',{}))|set(b.get('tags',{}))
+                rules|=set(b.get('rules',{}))
+        for lg in g['legends'].values():
+            rules|=set(lg.get('rules',{}))
+        self.assertTrue(set(S['ignore'])<=used and not set(S['ignore'])&set(S['stats']),'ignore: stats gear adds that score 0, without rows')
+        self.assertTrue(used<=set(S['stats'])|set(S['ignore']),'a score row (or ignore) for every stat gear adds: %s'%(used-set(S['stats'])-set(S['ignore'])))
+        self.assertTrue(rules<=set(S['rules']),'a score row for every set and legend rule: %s'%(rules-set(S['rules'])))
+        ranges=set(cm['stats']['ranges'])
+        tags={a['stat'] for a in g['affixes'].values() if a.get('tag')}|{k for st in g['sets'].values() for b in st['bonus'].values() for k in b.get('tags',{})}
+        schools=set(cm['schools'])
+        for k,rows in S['stats'].items():
+            self.assertTrue(k in ranges or k in tags or k in used,'score row on a combat stat, a skill tag or a stat gear adds: %s'%k)
+            self.assertTrue(isinstance(rows,list) and rows,k)
+            for r in rows:
+                self.assertIn(r['to'],('dps','tough','heal'),k)
+                self.assertIn(r['how'],('per','flat','neg','crit','crit_mult','hp','armor','resist'),k)
+                self.assertTrue(set(r)<={'to','how','k','of','lean','school'},k)
+                self.assertTrue(r.get('k',1)>0,k)
+                if r['how']=='per':
+                    self.assertIn(r['of'],ranges,k)
+                if 'lean' in r:
+                    self.assertIn(r['lean'],g['leans'],k)
+                if 'school' in r:
+                    self.assertIn(r['school'],schools,k)
+        for k,r in list(S['rules'].items())+[('rule_default',S['rule_default'])]:
+            self.assertTrue(set(r)<={'to','v','school'} and r['to'] in ('dps','tough','heal') and 0<=r['v']<0.5,k)
+            if 'school' in r:
+                self.assertIn(r['school'],schools,k)
+        # The design's table: attack / spell power on the hero's own power, a school's at half, resist x 0.15,
+        # armor on (armor + 100), 攻速 / 出招 x 0.6, the tags x 0.3, rules worth 8 % by default.
+        self.assertEqual(S['stats']['atk'],[{'to':'dps','how':'per','of':'atk','lean':'phys'}])
+        self.assertEqual(S['stats']['spell'][0],{'to':'dps','how':'per','of':'spell','lean':'spell'})
+        self.assertEqual(S['stats']['spell_fire'],[{'to':'dps','how':'per','k':0.5,'of':'spell','school':'fire'}])
+        self.assertEqual((S['stats']['armor'],S['stats']['res_frost']),([{'to':'tough','how':'armor'}],[{'to':'tough','how':'resist','k':0.15}]))
+        self.assertEqual((S['stats']['atk_speed'][0]['k'],S['stats']['cd_mult'][0]['k'],S['stats']['aoe'][0]['k']),(0.6,0.6,0.3))
+        self.assertEqual(S['stats']['dmg_taken'],[{'to':'tough','how':'neg'}])
+        self.assertEqual((S['rule_default'],S['rule_waste']),({'to':'dps','v':0.08},0.5))
+        self.assertTrue(0<=S['rule_waste']<=1)
+        # Every school a row asks for is a school some class skill has (a typo would make the row worth 0 for everyone).
+        has={ab[sk].get('school') for c in cl['classes'].values() for sk in c['skills'] if sk in ab}
+        for k,rows in S['stats'].items():
+            for r in rows:
+                if 'school' in r:
+                    self.assertIn(r['school'],has,k)
     def test_classes(self):
         # KES-C-101 three classes and the first 12 skills (design KES-C-94 v2.1 sections 1, 2, 7).
         cl=read('classes'); ab=read('abilities')['abilities']; f=read('follow'); b=read('battle')
