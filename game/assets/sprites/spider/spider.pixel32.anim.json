@@ -1,0 +1,123 @@
+{
+ "schema": 1,
+ "kind": "kestrel.sprite_anim",
+ "hero": "spider",
+ "route": "pixel32",
+ "review": "human: KES-C-131 contact sheet looked at (second take, compact body); in game KES-C-131",
+ "source_manifest": "art/source/pixelart/full/mobs/spider/manifest.json",
+ "directions": [
+  "W"
+ ],
+ "content_px": [
+  32,
+  32
+ ],
+ "padding_px": 2,
+ "cell_px": [
+  36,
+  36
+ ],
+ "anchor": [
+  0.5,
+  0.94
+ ],
+ "pivot_px": [
+  18.0,
+  32.08
+ ],
+ "animations": {
+  "idle": {
+   "asset_id": "mob.spider.idle.pixel32.v001",
+   "atlas": "spider.pixel32.idle.png",
+   "atlas_px": [
+    216,
+    36
+   ],
+   "atlas_sha256": "ecbb9d699c6f7dbbac06300db4c7c7acdc52460e659066e929e8b9bae007d403",
+   "source_sha256": "3529add081276dba7bb85770bf1de3fa859cec7294b8faa8145beee447a8f389",
+   "frames": 6,
+   "fps": 8,
+   "loop": true,
+   "duration_s": 0.75,
+   "rows": {
+    "W": 0
+   },
+   "contact_frame": null
+  },
+  "attack": {
+   "asset_id": "mob.spider.attack.pixel32.v001",
+   "atlas": "spider.pixel32.attack.png",
+   "atlas_px": [
+    288,
+    36
+   ],
+   "atlas_sha256": "b8c239abf6473a0c6a7c035fe9afc6d3a7ef15de138de34e6c6d38b03f1deb64",
+   "source_sha256": "e02df6296b1fe0e80a214eb969b5619e6e0ecd32492e27c36948af4aa92cddc8",
+   "frames": 8,
+   "fps": 16,
+   "loop": false,
+   "duration_s": 0.5,
+   "rows": {
+    "W": 0
+   },
+   "contact_frame": 4,
+   "contact_time_s": 0.1875
+  },
+  "hit": {
+   "asset_id": "mob.spider.hit.pixel32.v001",
+   "atlas": "spider.pixel32.hit.png",
+   "atlas_px": [
+    144,
+    36
+   ],
+   "atlas_sha256": "8b2e1631c41920d033457916fd482af34aa706ef6242185ae4c698d246fac090",
+   "source_sha256": "d0cfe1c84ae1d1cf1683ec5ea1a160fb4638aaf86b856622dc3520af120937f8",
+   "frames": 4,
+   "fps": 12,
+   "loop": false,
+   "duration_s": 0.333333,
+   "rows": {
+    "W": 0
+   },
+   "contact_frame": null
+  },
+  "down": {
+   "asset_id": "mob.spider.down.pixel32.v001",
+   "atlas": "spider.pixel32.down.png",
+   "atlas_px": [
+    288,
+    36
+   ],
+   "atlas_sha256": "20119f2d951fc4628cd63188fdc82779256feb5387e28a624f1ebfebb38d8465",
+   "source_sha256": "02d1b783d6ae794d1644b3b98975bfcfb7305e8c4116054de86b15d9cabb176a",
+   "frames": 8,
+   "fps": 12,
+   "loop": false,
+   "duration_s": 0.666667,
+   "rows": {
+    "W": 0
+   },
+   "contact_frame": null
+  }
+ },
+ "accepted": [
+  {
+   "field": "assets[1].rows[0].frames[3]",
+   "code": "edge_pixels",
+   "file": "art/source/pixelart/full/mobs/spider/frames/attack_W_04.png",
+   "reason": "KES-C-131: attack frames 4-6, the spat web blob leaves the canvas on the left; the 2 px pack padding keeps the body whole, a paid row redo kept touching"
+  },
+  {
+   "field": "assets[1].rows[0].frames[4]",
+   "code": "edge_pixels",
+   "file": "art/source/pixelart/full/mobs/spider/frames/attack_W_05.png",
+   "reason": "KES-C-131: as frame 4"
+  },
+  {
+   "field": "assets[1].rows[0].frames[5]",
+   "code": "edge_pixels",
+   "file": "art/source/pixelart/full/mobs/spider/frames/attack_W_06.png",
+   "reason": "KES-C-131: as frame 4"
+  }
+ ]
+}

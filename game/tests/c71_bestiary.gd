@@ -1,8 +1,9 @@
 extends SceneTree
 # KES-C-71 monster bestiary, headless:
 #   1. data: every data/bestiary.json entry is a battle.json unit with a name (ui.json
-#      unit_names), a kind and a description; the four mobs and the ogre boss are listed; the
-#      units each stage puts on the field (field order, field boss, kit summons);
+#      unit_names), a kind and a description; the eight mobs (KES-C-131: four new) and the ogre boss
+#      are listed; the units each stage puts on the field (field order, field boss, kit summons,
+#      KES-C-131 the dungeon block's packs and escort);
 #   2. battle: BattleSim.result().met lists the enemies that came onto the field (1-1's field,
 #      1-3's boss and the goblins it summons);
 #   3. save: Profile.settle adds a run's met units to the bestiary (met_new only the first
@@ -11,7 +12,7 @@ extends SceneTree
 #   4. old saves (KES-C-101): no migration any more; an older schema answers "old", a schema 10
 #      file on disk (with its bestiary) is kept aside as profile.sav.old-v10 and the new profile
 #      has met nobody;
-#   5. flow: the 图鉴 tab opens the codex page (KES-C-79 L1), five tiles, met entries with name, kind, stages,
+#   5. flow: the 图鉴 tab opens the codex page (KES-C-79 L1), nine tiles, met entries with name, kind, stages,
 #      description and tip, the others "？？？"; a tile tap selects it; 返回 and device back go
 #      home; a run left from the pause panel and its settlement add what it met;
 #   6. probe (view): the page drawn with nothing met and with everything met: every text inside
@@ -27,7 +28,8 @@ const Bestiary = preload("res://src/meta/bestiary.gd")
 const UiProbe = preload("res://tests/lib/ui_probe.gd")
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const SCREEN := Rect2(0, 0, 720, 1280)
-const ALL := ["goblin", "guard", "archer", "runner", "ogre"]
+const ALL := ["goblin", "guard", "archer", "runner", "shaman", "bomber", "spider", "skeleton", "ogre"]
+const OGRE := 8     # its tile
 var failures := 0
 var checked := 0
 var data: Dictionary
@@ -65,7 +67,7 @@ func stage(id: String) -> Dictionary:
 
 func test_data():
     var es: Array = Bestiary.entries(data)
-    check(Bestiary.ids(data) == ALL, "the four mobs, then the ogre: %s" % [Bestiary.ids(data)])
+    check(Bestiary.ids(data) == ALL, "the eight mobs, then the ogre: %s" % [Bestiary.ids(data)])
     for e in es:
         check(data.battle.units.has(str(e.id)), "%s is a battle unit" % e.id)
         check(ui.unit_names.has(str(e.id)), "%s has a name" % e.id)
@@ -73,8 +75,16 @@ func test_data():
         check(not Bestiary.stages_of(str(e.id), data).is_empty(), "%s appears in a stage" % e.id)
     check(es.filter(func(e): return e.kind == "boss").map(func(e): return e.id) == ["ogre"], "the ogre is the boss")
     check(es.size() <= ui.layout.bestiary_tiles.size(), "a tile for every entry")
-    check(Bestiary.stage_units(stage("pine_01"), data.battle) == ["goblin", "runner", "guard"], "1-1 units: %s" % [Bestiary.stage_units(stage("pine_01"), data.battle)])
-    check(Bestiary.stage_units(stage("pine_03"), data.battle) == ["ogre", "goblin", "guard", "archer", "runner"], "1-3: the boss first")
+    check(Bestiary.stage_units(stage("pine_01"), data.battle) == ["goblin", "runner", "guard", "bomber"], "1-1 units: %s" % [Bestiary.stage_units(stage("pine_01"), data.battle)])
+    check(Bestiary.stage_units(stage("pine_03"), data.battle) == ["ogre", "goblin", "guard", "archer", "runner", "bomber", "shaman", "skeleton"], "1-3: the boss first")
+    # KES-C-131: a schema 7 save's fill (from_stages) keeps to the 0.5.0 line-ups: it never met the new ones.
+    check(Bestiary.stage_units(stage("pine_01"), data.battle, {}, false) == ["goblin", "runner", "guard"], "1-1 units without the dungeon block")
+    var old := Bestiary.from_stages(data, func(_id): return true)
+    check(not (old.has("shaman") or old.has("bomber") or old.has("spider") or old.has("skeleton")), "the fill from won stages: %s" % [old.keys()])
+    check(Bestiary.stages_of("bomber", data) == ["pine_01", "pine_02", "pine_03", "pine_04", "pine_05"], "bombers from 1-1 on")
+    check(Bestiary.stages_of("shaman", data) == ["pine_02", "pine_03", "pine_04", "pine_05"], "shamans from 1-2 on")
+    check(Bestiary.stages_of("spider", data) == ["pine_02", "pine_04"], "spiders in the jungle stages from 1-2")
+    check(Bestiary.stages_of("skeleton", data) == ["pine_03", "pine_05"], "skeletons in the dungeon stages")
     var u5 := Bestiary.stage_units(stage("pine_05"), data.battle)
     check(u5[0] == "ogre" and u5.has("runner"), "1-5: the boss and what it summons")
     check(Bestiary.stages_of("archer", data) == ["pine_02", "pine_03", "pine_04", "pine_05"], "archers from 1-2 on")
@@ -204,11 +214,11 @@ func test_flow():
     check(f.open_home() and f.overlay == "home", "home")
     check(f.press(hb.get_center(), 0) == "codex" and f.overlay == "codex", "the 图鉴 tab opens the codex")
     var m: Dictionary = f.bestiary_model()
-    check(m.tiles.size() == 5 and m.met == 0 and m.total == 5 and m.count == "已遇到 0 / 5", "a new profile: five unknown tiles (%s)" % m.count)
+    check(m.tiles.size() == 9 and m.met == 0 and m.total == 9 and m.count == "已遇到 0 / 9", "a new profile: nine unknown tiles (%s)" % m.count)
     check(m.tiles.all(func(t): return not t.met and t.name == "？？？" and t.desc == "未遇到" and t.tip == "" and t.where == "" and t.kind == ""), "unknown: ？？？ and nothing else")
     check(m.detail.id == "goblin" and m.tiles[0].selected, "nothing met: the first tile shown")
-    check(f.press(center(L.bestiary_tiles[4]), 0) == "beast:ogre" and f.bestiary_model().detail.id == "ogre", "a tile tap shows it")
-    check(f.press(Vector2(360, 1100), 0) == "blocked" and f.overlay == "codex", "a press between targets does nothing")
+    check(f.press(center(L.bestiary_tiles[OGRE]), 0) == "beast:ogre" and f.bestiary_model().detail.id == "ogre", "a tile tap shows it")
+    check(f.press(Vector2(247, 750), 0) == "blocked" and f.overlay == "codex", "a press between targets does nothing")
     check(f.press(center(L.page_back), 0) == "back" and f.overlay == "home", "返回 goes home (据点)")
     f.press(hb.get_center(), 0)
     check(f.back() == "back" and f.overlay == "home", "device back goes home")
@@ -231,7 +241,7 @@ func test_flow():
     check(g.met and g.name == "持刀哥布林" and g.kind == "小怪" and g.desc == str(Bestiary.entries(data)[0].desc), "the goblin shows its name, kind, description")
     check(g.where == "出没 1-1、1-2、1-3、1-4、1-5" and g.tip == "应对：" + str(ui.hints.goblin), "... where it appears and the tip: %s / %s" % [g.where, g.tip])
     check(m.detail.id == "ogre", "the last shown entry stays shown")
-    check(not m.tiles[4].met and m.tiles[4].name == "？？？", "the ogre still unknown")
+    check(not m.tiles[OGRE].met and m.tiles[OGRE].name == "？？？", "the ogre still unknown")
     check(m.met == met_now.filter(func(u): return Bestiary.ids(data).has(u)).size(), "count follows: %s" % m.count)
     # A tavern trial run (a team given to new_run) books nothing, the bestiary included.
     var before: Dictionary = f.profile.bestiary.duplicate()
@@ -251,7 +261,7 @@ func test_flow():
     var t: Dictionary = f2.bestiary_model().tiles[2]
     check(t.where == "出没 1-2、1-3、1-4、1-5", "archer stages: %s" % t.where)
     f2.profile.bestiary = {"ogre": 1}
-    var o: Dictionary = f2.beast_entry(Bestiary.entries(data)[4])
+    var o: Dictionary = f2.beast_entry(Bestiary.entries(data)[OGRE])
     check(o.boss and o.kind == "首领" and o.where == "出没 1-3、1-5", "the boss entry: %s %s" % [o.kind, o.where])
 
 # ---- 6. probe ----

@@ -330,6 +330,30 @@
     "hold": "powder keg stays on its shoulder",
     "attack": "throws the lit powder keg forward to the left"
    },
+   "spider": {
+    "kind": "mobs",
+    "seed": 51100,
+    "card": "KES-C-131",
+    "base": "Small compact hairy dark purple forest spider, short legs tucked in close under its body, fat round abdomen with a bright orange skull marking, two big green glowing eyes and small white fangs. Chibi monster, whole body seen from the side, legs on the ground, facing left, small in the middle of the picture with empty space all around it.",
+    "look": "big hairy dark purple forest spider with eight long legs, an orange skull mark on its round abdomen and green glowing eyes",
+    "hold": "all eight legs stay on the ground",
+    "attack": "rears up on its back legs and spits a thick white sticky web blob forward to the left",
+    "prompts": {
+     "down": "curls its legs up and flops over onto its back defeated, {facing}, ends lying still on the ground"
+    }
+   },
+   "skeleton": {
+    "kind": "mobs",
+    "seed": 52100,
+    "card": "KES-C-131",
+    "base": "Undead skeleton soldier made of bleached white bones, rusty dented iron helmet, glowing red eye sockets, notched rusty short sword in its hand, torn brown loincloth. Chibi, full body standing, feet visible, side view facing left.",
+    "look": "skeleton soldier of bleached white bones with a rusty iron helmet, glowing red eyes and a notched rusty sword",
+    "hold": "rusty sword stays in its bony hand",
+    "attack": "hacks the notched rusty sword down and forward to the left",
+    "prompts": {
+     "down": "falls apart and collapses into a loose heap of white bones on the ground with the helmet on top, {facing}, ends as a still pile of bones"
+    }
+   },
    "ogre": {
     "kind": "boss",
     "seed": 47100,

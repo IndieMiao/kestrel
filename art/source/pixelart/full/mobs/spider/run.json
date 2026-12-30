@@ -1,0 +1,91 @@
+{
+ "mode": "live",
+ "hero": "spider",
+ "started_at": "2026-12-30T06:00:35Z",
+ "key_source": "default file ~/.config/kestrel/pixellab-api-key",
+ "settings": {
+  "image_size": [
+   28,
+   28
+  ],
+  "content_retries": 1,
+  "concurrency": 4,
+  "animator": {
+   "default": "text"
+  },
+  "frame_align": {
+   "enabled": true,
+   "actions": [
+    "idle",
+    "run"
+   ],
+   "note": "as art/pixellab.json: a row of these actions still drifting after the whole-row shift is aligned frame by frame"
+  },
+  "only": null
+ },
+ "apicheck": {
+  "mode": "public_spec",
+  "provider_requests": 0,
+  "spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+  "ok": true,
+  "problems": []
+ },
+ "balance_before": {
+  "credits_usd": 2.1651182876163,
+  "subscription": {
+   "status": "active",
+   "plan": "Tier 1: Pixel Apprentice",
+   "generations": 1530.662516645833,
+   "total": 2000.0
+  }
+ },
+ "account_usd": 14.4104,
+ "adopted_from_trial": [],
+ "resumed_rows": 4,
+ "picked_rows_ok": false,
+ "status": "done",
+ "validate_ok": false,
+ "errors": 3,
+ "error_codes": {
+  "edge_pixels": 3
+ },
+ "content_retries": {
+  "attack.W": [
+   {
+    "attempt": 1,
+    "kept": false
+   },
+   {
+    "attempt": 2,
+    "kept": false
+   }
+  ],
+  "idle.W": [
+   {
+    "attempt": 1,
+    "kept": false
+   },
+   {
+    "attempt": 2,
+    "kept": true
+   }
+  ]
+ },
+ "steps": {
+  "base": "reused"
+ },
+ "balance_after": {
+  "credits_usd": 2.1651182876163,
+  "subscription": {
+   "status": "active",
+   "plan": "Tier 1: Pixel Apprentice",
+   "generations": 1520.662516645833,
+   "total": 2000.0
+  }
+ },
+ "finished_at": "2026-12-30T06:01:27Z",
+ "elapsed_s": 52.63,
+ "provider_requests": 21,
+ "spent_usd_run": 0.08,
+ "spent_usd_total": 3.138699
+}

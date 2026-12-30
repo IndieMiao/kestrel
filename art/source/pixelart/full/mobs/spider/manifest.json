@@ -1,0 +1,493 @@
+{
+ "schema": 1,
+ "hero": "spider",
+ "route": "pixel32",
+ "directions": [
+  "W"
+ ],
+ "generated_px": [
+  28,
+  28
+ ],
+ "content_px": [
+  32,
+  32
+ ],
+ "padding_px": 2,
+ "anchor": [
+  0.5,
+  0.94
+ ],
+ "frames_root": "frames",
+ "normalize": {
+  "idle.W": {
+   "shift_px": [
+    -2,
+    2
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.34,
+    1.0
+   ],
+   "align": "frame",
+   "frame_shift_px": [
+    [
+     -1,
+     1
+    ],
+    [
+     -2,
+     2
+    ],
+    [
+     -2,
+     3
+    ],
+    [
+     -1,
+     3
+    ],
+    [
+     -1,
+     2
+    ],
+    [
+     -2,
+     1
+    ]
+   ],
+   "drift_final_px": [
+    0.31,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 7,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "idle_W_a4",
+   "animator": "text"
+  },
+  "attack.W": {
+   "shift_px": [
+    -3,
+    1
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    14.69,
+    2.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    14.69,
+    2.0
+   ],
+   "clipped_px": 65,
+   "source_edge_frames": [
+    4,
+    5,
+    6,
+    7
+   ],
+   "source_edge_px": 22,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "attack_W_a0",
+   "animator": "text"
+  },
+  "hit.W": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    3.24,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    3.24,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 5,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "hit_W_a0",
+   "animator": "text"
+  },
+  "down.W": {
+   "shift_px": [
+    1,
+    1
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    3.52,
+    1.5
+   ],
+   "align": "row",
+   "drift_final_px": [
+    3.52,
+    1.5
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "down_W_a0",
+   "animator": "text"
+  }
+ },
+ "assets": [
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "mob.spider.idle.pixel32.v001",
+   "action": "idle",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.spider",
+   "frame_count_per_view": 6,
+   "fps": 8,
+   "loop": true,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "seed": [
+    251102,
+    251302,
+    251402,
+    251502
+   ],
+   "prompt": [
+    "standing idle, facing left (west, side view), gentle breathing, feet planted on the same ground point, seamless loop, all eight legs stay on the ground"
+   ],
+   "input_hash": [
+    "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0",
+    "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0",
+    "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0",
+    "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0"
+   ],
+   "output_hash": [
+    "f7aab15fa8ff21b932742378662ed87c0a31d8c6f4ce0b770c73d613ce399f8d",
+    "42b7614cde1c0a933cc4e51b6aef648ea651692fb62993b526e027b63d00ccee",
+    "a9f53d2a7e8a32128921d02abfe82feb2cb8286d45ce03aafbb2d42284009b09",
+    "6675ca4d0f28d992e85f80113385b30acefd6ab54c2bd6d4cd2eb50ec7b13fb2",
+    "4c6f7f3a7ab9043692cc124b70e679e02a685a6f7f5ab4d4d2971f2b66f8e6d6",
+    "7d8178811a217f19277279faabbb89fca6a1585af9d6af62c3cf5a6e468d9081",
+    "4ef4bfa27e994146d6078bc8f968a4b3df8a934df986f5c47643c086314618af",
+    "f7aab15fa8ff21b932742378662ed87c0a31d8c6f4ce0b770c73d613ce399f8d",
+    "027968a1c17b21b5640ba0c64cb2b2f0b954e40f01930326179f191af631a1f0",
+    "da866db67aad4545dd1784fea98e37901f308601699e7708eb229a92bf9864a5",
+    "5d44ea4bb1cbd754dbf6bd3473c8b688e7150076bb5a0e99c16261161d4440af",
+    "22a45481840afcf686d7b5477dd5a476d8f56c7c36df3c2c6f439354a495c3e6",
+    "1c9e6fd694aa5ca316736ec0fb34a7f8cf2a973ece72e61a2319a38685ef3e6e",
+    "c2fcbf6735cc5b4cf10bfcf6710229da760fa5c68beddbc15afc44c261106889",
+    "f7aab15fa8ff21b932742378662ed87c0a31d8c6f4ce0b770c73d613ce399f8d",
+    "03ed431120ebcfa21ec8b5f75a61b6b8e089b531ed87f871d910ee43bb9e0db4",
+    "9504f5e7cbebf309937132220049d09c78a3d9cd5516288ead6c90473b1a0603",
+    "a1f5c92bf1f295fbceda1647e261c7dec9537b975fc4c7df7792b041ef54fcdc",
+    "bd93933f0176040e244236ad3b004974904dc4d811e641ec08efdd52e77e725f",
+    "a9cc1492571c8ae4c943e25aefca259c1b36191269ed1f57ccc11003e279626d",
+    "8ff5c9df04f1a54023dcf01254af43b57d1f5f2756adb13c18f2df75e373704c",
+    "f7aab15fa8ff21b932742378662ed87c0a31d8c6f4ce0b770c73d613ce399f8d",
+    "dc6ca27a3df3387fd88063601eb9cb73beaafffa8cde64076917db83d4469b22",
+    "8e480696e4cb6435e68796b02843b07f68072d05f3b73d802bf7cc16dd99f5a8",
+    "3cacd3b89ecc380f787b3560f84ee09b6f60bba7f1031759fbe8c4e08bf44515",
+    "fbe19a0af156e6264aec19b48a930ca05bb7cb8efb52bbba0dc020159eaefee1",
+    "0fc77953d8d806989b750ae1cf25a42b46177ac991cb69b45e6e5beba2ae5326",
+    "9170234de76e9d6010ddc2c6de593ab86d92760fef1c90322ebfdba266a1b91c"
+   ],
+   "attempts": [
+    "spider-0346",
+    "spider-0350",
+    "spider-0351",
+    "spider-0353"
+   ],
+   "actual_cost": 0.064,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "idle_W_01.png",
+      "idle_W_02.png",
+      "idle_W_03.png",
+      "idle_W_04.png",
+      "idle_W_05.png",
+      "idle_W_06.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "mob.spider.attack.pixel32.v001",
+   "action": "attack",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.spider",
+   "frame_count_per_view": 8,
+   "fps": 16,
+   "loop": false,
+   "contact_frame": 4,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "seed": [
+    251103,
+    251303,
+    251403,
+    251503
+   ],
+   "prompt": [
+    "rears up on its back legs and spits a thick white sticky web blob forward to the left, facing left (west, side view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance"
+   ],
+   "input_hash": [
+    "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0",
+    "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0",
+    "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0",
+    "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0"
+   ],
+   "output_hash": [
+    "f7aab15fa8ff21b932742378662ed87c0a31d8c6f4ce0b770c73d613ce399f8d",
+    "39619cc788e61a71f83a2d9b453965cd2a1e0e3381ec08541d8e8685cbc624f3",
+    "dba8bad1230fd8de53f358f0e21758f8ac9938996a92ae905be2b68a20367137",
+    "f732faed61cc87d7368e97dd181c20fdcac810945f511036c2f38dfd9b71e84c",
+    "1cc619cbf5bf957d59b3aa9a9b1c59d6ef1d2cd3b7213d5bbf910ef698d36f0c",
+    "05b468a5fb26db0f88b625ee548de3ec9eba63b994b50bea310198696b54c5a2",
+    "3ea337c4022a04727bd9e72e6300f61a5d246ca54c79c2e7399b41da92c80336",
+    "47561c16593f40577c1eb561e8ec213f365c3c5bec9c95b8256f2283912ee12f",
+    "21e091bb4a17a78f0a04309efc5b1076547c963037410c40d265ed27e7716953",
+    "f7aab15fa8ff21b932742378662ed87c0a31d8c6f4ce0b770c73d613ce399f8d",
+    "8ad3efcce0f9133158009c7d107125c0f6996d7d42c0baf2e2bf8cc9174e3e3f",
+    "e60e6a3953b3972fb403747dd78640af6cdba922a6e31c9b690c645ca2146b51",
+    "2e3a1693cff3dbcb413c3bd687241e194afbfddfec187e7d6510096e020767c0",
+    "718ffcc1f1f19102e6daa3f67c0c8e8d1e514bca7c50efde42fee440c9448129",
+    "755aa1dc890b93121132781a91d8ebcc0efcfe38fbe316a4281ca80502dd876f",
+    "f00e8c990adec440c16f7fc5447b47129397fecb8879f8b996d0bee489bff1d6",
+    "88f7a01706324d74203bd7823d215183411fa3e3bb85c1ac281268837285f73e",
+    "1992e14f12a31255ffbc1f55eb04b2b94b8246d5ad099c2bd1d1b93c25f46cfa",
+    "f7aab15fa8ff21b932742378662ed87c0a31d8c6f4ce0b770c73d613ce399f8d",
+    "7ff5bd21ce99b58b864bd577edaa881464bb08a890555cc9698c87c25cd1f22c",
+    "420cfe0ee25a2bf15a60b57a01d1cd6b258b90642434f66a3ebda818fc6769c5",
+    "d5e5e4613b1f5e85dc0ae1774409274a22ac896ebd030e459dad3b20667e3129",
+    "7b5d38383b261fd9452040dafcb5973057fec91bab6b591c59f954c8898ff7eb",
+    "c5d06798ec9ab5c0b05fc1d402aa288a328b313374b8891e96a0be67442bdca5",
+    "1086eb061886c1c6fd0f1a00f8f252819646d20bf6ca40082f16a744ab1933e9",
+    "da878f0ae1acad4e938c469046c7ca4e92305290d5c4487c5bfa21d61a5b05d5",
+    "158dd231324c586c8e31ea2f691d911ada3d250ad3c752003c072b0539bbbd80",
+    "f7aab15fa8ff21b932742378662ed87c0a31d8c6f4ce0b770c73d613ce399f8d",
+    "88bc91dce1e2c03e2390b722b110275f6c1fdf21f158de5e0c74f7b8bff29d62",
+    "465035851ef3b1fb2c07413a9f31d1892e1a649e0d5f85adc13850336b50d7a4",
+    "3f07b56305cd78d0bbb482429f8d5c1a6cc699a39e811f53831c85906afdf6a4",
+    "487ca30d8768f22d2a95969baede3972ec5337902875b9a6117df58ec1a49418",
+    "675254ff668b5488b1ddecb85c8a52556a44bce22240d429ac3818f08abc3983",
+    "a61328167b1b8bbcd6762e3ecb4762f29ab50cc0eaf7c6ae0963e2aee2216a10",
+    "9303d7f21dfaafe9f2011520b89ff567f5eaaad598f4907d9d642576f4ea53d7",
+    "69ddebb4ec74c696d4b98aef76b8b9e62e758c6eed38cc844b8321505fceb46c"
+   ],
+   "attempts": [
+    "spider-0347",
+    "spider-0349",
+    "spider-0352",
+    "spider-0354"
+   ],
+   "actual_cost": 0.096,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "attack_W_01.png",
+      "attack_W_02.png",
+      "attack_W_03.png",
+      "attack_W_04.png",
+      "attack_W_05.png",
+      "attack_W_06.png",
+      "attack_W_07.png",
+      "attack_W_08.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "mob.spider.hit.pixel32.v001",
+   "action": "hit",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.spider",
+   "frame_count_per_view": 4,
+   "fps": 12,
+   "loop": false,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "seed": [
+    251104
+   ],
+   "prompt": [
+    "flinches back from a hit, facing left (west, side view), feet planted, recovers to the stance, all eight legs stay on the ground"
+   ],
+   "input_hash": [
+    "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0"
+   ],
+   "output_hash": [
+    "f7aab15fa8ff21b932742378662ed87c0a31d8c6f4ce0b770c73d613ce399f8d",
+    "85c5986a5dd79c0d79f725d1b7d48c05068d5c02912d347fa4b0c6dc965324ac",
+    "10b562a70f0fad7d38f3f753ff1f48ca1bf674875d1982a96e77cc859b7a5383",
+    "3d95c6d92cbac1a12cb8ccb0a6575bee1d73eb0e7b88a04952fe34e88b5492cb",
+    "15527740bc33af2c6be62c1659bf5faf964f68a601b5efbb8c618159b7d34737"
+   ],
+   "attempts": [
+    "spider-0345"
+   ],
+   "actual_cost": 0.016,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "hit_W_01.png",
+      "hit_W_02.png",
+      "hit_W_03.png",
+      "hit_W_04.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "mob.spider.down.pixel32.v001",
+   "action": "down",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.spider",
+   "frame_count_per_view": 8,
+   "fps": 12,
+   "loop": false,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "seed": [
+    251105
+   ],
+   "prompt": [
+    "curls its legs up and flops over onto its back defeated, facing left (west, side view), ends lying still on the ground"
+   ],
+   "input_hash": [
+    "01cc37a5612e863a27194f56f8466d78d6c880b85ea7f7372d92d0bef02af6a0"
+   ],
+   "output_hash": [
+    "f7aab15fa8ff21b932742378662ed87c0a31d8c6f4ce0b770c73d613ce399f8d",
+    "bda1fd72c63ce313bcbe543a1ad9f794002e343fd60e56ff34b322d1ff2d59c8",
+    "c6f006b9893d38ae56efcfe4d793e6fa9f5122a6d9371adbfde2dd501373d23e",
+    "67821d0de9d0a6d7fc0febb936881a1e322f8da7f6a1661b6067ec0e82408618",
+    "98f2efaf18b24ebfc23b9c2e85c94ef1719ac108b8152f2577a131e0b0253985",
+    "f841f98ab72e67e63338fcc3f5683b6f0dff1cc7380ce9ce67f3b3524d2d5071",
+    "b2da9994c2b254a2d7abe617779322744310ee7bc9cb9f5bdd233679e0ba3f36",
+    "69865f8a5f16a6b3f3f4c8bad90f63ab4fdf9b5b98006ffb2b288d87489fc16b",
+    "1aa727553159f414c7ce5f5459fec7556adf2c00ac7550cddc04df7595c59d11"
+   ],
+   "attempts": [
+    "spider-0348"
+   ],
+   "actual_cost": 0.024,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "down_W_01.png",
+      "down_W_02.png",
+      "down_W_03.png",
+      "down_W_04.png",
+      "down_W_05.png",
+      "down_W_06.png",
+      "down_W_07.png",
+      "down_W_08.png"
+     ]
+    }
+   ]
+  }
+ ],
+ "palette": {
+  "name": "kestrel32",
+  "colors": [
+   "#140c1c",
+   "#3b2d3f",
+   "#6b5a6e",
+   "#a89aa6",
+   "#f2ece4",
+   "#5a2e1e",
+   "#8c4a2c",
+   "#c77b45",
+   "#eab486",
+   "#ffe0b8",
+   "#6e1a26",
+   "#b4283a",
+   "#e8503c",
+   "#ff9070",
+   "#e07a1c",
+   "#f5b331",
+   "#fff07a",
+   "#c8962e",
+   "#1e3a2a",
+   "#2f6b3a",
+   "#5aa83c",
+   "#a8dc54",
+   "#1a4a5a",
+   "#2a8a8a",
+   "#5ee0d0",
+   "#1c2a6e",
+   "#2e52b8",
+   "#5a8ae8",
+   "#a0c8ff",
+   "#4a2468",
+   "#8a4ab8",
+   "#d68ae0"
+  ],
+  "alpha_cut": 128
+ }
+}

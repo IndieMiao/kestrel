@@ -495,7 +495,7 @@ class Full(unittest.TestCase):
         r = pixelart.full_plan(profile())
         self.assertEqual(r['provider_requests'], 0)
         self.assertEqual(r['by_model']['generate-8-rotations-v3'], 4)          # heroes only
-        self.assertEqual(r['by_model']['animate-with-text-v3'], 4 * 40 + 6 * 4 + 5)
+        self.assertEqual(r['by_model']['animate-with-text-v3'], 4 * 40 + 8 * 4 + 5)      # KES-C-131: eight mobs
         self.assertNotIn('fits_budget', r)
 
     def test_char_profile_routes(self):
@@ -510,6 +510,11 @@ class Full(unittest.TestCase):
         self.assertEqual((b['route'], b['image_size'], list(b['actions'])),
                          ('pixel64', [56, 56], ['idle', 'attack', 'cast', 'hit', 'down']))
         self.assertEqual(b['heroes']['ogre']['seed'], p['full']['subjects']['ogre']['seed'] + 400000)
+        # KES-C-131: a subject's own wording of an action (the skeleton's pile of bones); the others keep the shared one.
+        sk = pixelart.char_profile(p, 'skeleton')
+        self.assertIn('heap of white bones', sk['actions']['down']['prompt'])
+        self.assertEqual(sk['actions']['idle']['prompt'], p['full']['actions']['idle'])
+        self.assertEqual(m['actions']['down']['prompt'], p['full']['actions']['down'])
         self.assertTrue(pixelart.apicheck(p, full_spec_bytes(), pixelart.full_apicheck_bodies(p))['ok'])
 
     def test_full_run_process_validate_verify(self):
@@ -742,7 +747,9 @@ class Committed(unittest.TestCase):
         for sid, s in p['full']['subjects'].items():
             v = json.loads((root / s['kind'] / sid / 'validate.json').read_text())
             errors.update({f"{sid}:{e['field']}": e['code'] for e in v['errors']})
-        self.assertEqual(errors, {'penny:assets[0].rows[4].frames[3]': 'edge_pixels'})
+        # KES-C-131: the spider's attack frames 4-6 (the spat web leaves the canvas), waived in art/install.json.
+        self.assertEqual(errors, {'penny:assets[0].rows[4].frames[3]': 'edge_pixels', 'spider:assets[1].rows[0].frames[3]': 'edge_pixels',
+                                  'spider:assets[1].rows[0].frames[4]': 'edge_pixels', 'spider:assets[1].rows[0].frames[5]': 'edge_pixels'})
         for g in pixelart.PROP_GROUPS:
             v = json.loads((root / pixelart.PROP_DIRS[g] / 'validate.json').read_text())
             self.assertTrue(v['ok'], (g, v['errors']))

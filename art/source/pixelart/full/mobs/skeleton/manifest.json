@@ -1,0 +1,396 @@
+{
+ "schema": 1,
+ "hero": "skeleton",
+ "route": "pixel32",
+ "directions": [
+  "W"
+ ],
+ "generated_px": [
+  28,
+  28
+ ],
+ "content_px": [
+  32,
+  32
+ ],
+ "padding_px": 2,
+ "anchor": [
+  0.5,
+  0.94
+ ],
+ "frames_root": "frames",
+ "normalize": {
+  "idle.W": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.36,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.36,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 7,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "idle_W_a0",
+   "animator": "text"
+  },
+  "attack.W": {
+   "shift_px": [
+    -1,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.02,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.02,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "attack_W_a0",
+   "animator": "text"
+  },
+  "hit.W": {
+   "shift_px": [
+    -1,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    0.0,
+    0.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    0.0,
+    0.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 5,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "hit_W_a0",
+   "animator": "text"
+  },
+  "down.W": {
+   "shift_px": [
+    0,
+    0
+   ],
+   "source_px": [
+    [
+     32,
+     32
+    ]
+   ],
+   "drift_row_px": [
+    1.63,
+    1.0
+   ],
+   "align": "row",
+   "drift_final_px": [
+    1.63,
+    1.0
+   ],
+   "clipped_px": 0,
+   "source_edge_frames": [],
+   "source_edge_px": 0,
+   "shadow_removed_px": 0,
+   "shadow_colors": [],
+   "returned": 9,
+   "dropped": "first (reference frame returned with the animation)",
+   "attempt_dir": "down_W_a0",
+   "animator": "text"
+  }
+ },
+ "assets": [
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "mob.skeleton.idle.pixel32.v001",
+   "action": "idle",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.skeleton",
+   "frame_count_per_view": 6,
+   "fps": 8,
+   "loop": true,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "seed": [
+    52102
+   ],
+   "prompt": [
+    "standing idle, facing left (west, side view), gentle breathing, feet planted on the same ground point, seamless loop, rusty sword stays in its bony hand"
+   ],
+   "input_hash": [
+    "78e8fd29aa8c61ae671d837c99585d154d3b2e118da7d4f9f7737e2b0ef005fc"
+   ],
+   "output_hash": [
+    "995f95b55d7a68b50f776f931e95dd7cd37545fa4c4a4d45b27a7cf6ff4c0e04",
+    "5633fdbdcfb4b942c90dd5db456b8e5f6b26d8116a6c71a41df970033a967fcf",
+    "209af7593a097c294b92b660d13e561ba2e153805f401c7a1236b623b45977ca",
+    "3f71dd00237ec854b442f512ce08e175dd924aa3f77e78f8a3782d20b8511f80",
+    "ee57b825ef4228c8a95e91cb60ddb5fb9cde40a734e854e7b8ad7552f031a47e",
+    "23a72b9598324fd10998a2c6b3cb38841c9de3a64e6b09f522b9d141d4a2aa04",
+    "1a8de6b2001bfbbec8945a0eabb1ddf69371e1da571af3eea552aee8750cb75c"
+   ],
+   "attempts": [
+    "skeleton-0341"
+   ],
+   "actual_cost": 0.016,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "idle_W_01.png",
+      "idle_W_02.png",
+      "idle_W_03.png",
+      "idle_W_04.png",
+      "idle_W_05.png",
+      "idle_W_06.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "mob.skeleton.attack.pixel32.v001",
+   "action": "attack",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.skeleton",
+   "frame_count_per_view": 8,
+   "fps": 16,
+   "loop": false,
+   "contact_frame": 4,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "seed": [
+    52103
+   ],
+   "prompt": [
+    "hacks the notched rusty sword down and forward to the left, facing left (west, side view), feet stay near the same ground point, the strike lands on frame 4, then returns to the stance"
+   ],
+   "input_hash": [
+    "78e8fd29aa8c61ae671d837c99585d154d3b2e118da7d4f9f7737e2b0ef005fc"
+   ],
+   "output_hash": [
+    "995f95b55d7a68b50f776f931e95dd7cd37545fa4c4a4d45b27a7cf6ff4c0e04",
+    "65daf507c01eec19b82b800e6102dc2337df3de8403cc34ad0345da816360ae6",
+    "8e0ac48c620e4f0303a20d0d31aef14e1a6df9512b95e4668cceba74f699d8da",
+    "5bb6aa64a4ee1c1277c75cc28bd8af6cb4991f7db8d80c7f094843619650b311",
+    "ad031a4aa34c3b76b0289a1d4fe07a75baf8bfc4f4bb62b98d50e7274320b095",
+    "b4c28aea1167f0812bc6ad2bcb8f567037b4bfa878409a6e9d228bf88c7b7229",
+    "bd353c505fdef096d2ff0ad2226f0546b30c8c8d7a57f0555e87fa7ff2ec6e3a",
+    "3397426dd39050b4d2fe434769c56fa94ec515300e5ad1882332f2cc12603fe2",
+    "b29403f6fbab693786d83634681578bf03a67d4bed93f44dcd0c6b1c059ea246"
+   ],
+   "attempts": [
+    "skeleton-0342"
+   ],
+   "actual_cost": 0.024,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "attack_W_01.png",
+      "attack_W_02.png",
+      "attack_W_03.png",
+      "attack_W_04.png",
+      "attack_W_05.png",
+      "attack_W_06.png",
+      "attack_W_07.png",
+      "attack_W_08.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "mob.skeleton.hit.pixel32.v001",
+   "action": "hit",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.skeleton",
+   "frame_count_per_view": 4,
+   "fps": 12,
+   "loop": false,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "seed": [
+    52104
+   ],
+   "prompt": [
+    "flinches back from a hit, facing left (west, side view), feet planted, recovers to the stance, rusty sword stays in its bony hand"
+   ],
+   "input_hash": [
+    "78e8fd29aa8c61ae671d837c99585d154d3b2e118da7d4f9f7737e2b0ef005fc"
+   ],
+   "output_hash": [
+    "995f95b55d7a68b50f776f931e95dd7cd37545fa4c4a4d45b27a7cf6ff4c0e04",
+    "a411e89c240fbb1750ddd7771873979f997706f869d05008ad1a65c4c8828106",
+    "2b9f402899d3857e61042ccb8bf1fc47b79ada3574c003f5b093a90abf3570c9",
+    "cb0529f52532d2a79f8a1e8e5b3ba7f910458410df8fa939a35009a7300cbe19",
+    "3f425dbca458dbfc204c6ad74e65e4cc3fc73c36b25ba868945f629ed5897284"
+   ],
+   "attempts": [
+    "skeleton-0340"
+   ],
+   "actual_cost": 0.016,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "hit_W_01.png",
+      "hit_W_02.png",
+      "hit_W_03.png",
+      "hit_W_04.png"
+     ]
+    }
+   ]
+  },
+  {
+   "reference": "reference/01_follow_squad.png",
+   "review": null,
+   "asset_id": "mob.skeleton.down.pixel32.v001",
+   "action": "down",
+   "stage": "generated",
+   "source_brief": "art/pixelart.json#full.subjects.skeleton",
+   "frame_count_per_view": 8,
+   "fps": 12,
+   "loop": false,
+   "contact_frame": null,
+   "generator": [
+    "pixellab /v2/animate-with-text-v3"
+   ],
+   "version": "openapi sha256 04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+   "seed": [
+    52105
+   ],
+   "prompt": [
+    "falls apart and collapses into a loose heap of white bones on the ground with the helmet on top, facing left (west, side view), ends as a still pile of bones"
+   ],
+   "input_hash": [
+    "78e8fd29aa8c61ae671d837c99585d154d3b2e118da7d4f9f7737e2b0ef005fc"
+   ],
+   "output_hash": [
+    "995f95b55d7a68b50f776f931e95dd7cd37545fa4c4a4d45b27a7cf6ff4c0e04",
+    "059405e7c3747cfb113b56479dafaea3c183db82a888fc0ef14ce95ee1cb4b4e",
+    "1eeb2a8efbc8b4e1cbca7934e6d47f3cb3ba43581786487a4e7c8b5499f4de50",
+    "c1ed2c6271ec45e31947592cc98508f5592ba68d30044f272234cf6565327e06",
+    "1d99abf042a6e66f9c2744ea43e6df49d9d8d4109d987a7f2999aecae19e0cf5",
+    "98e91eeb139bf8a7ed35cc0b2d2c3cfb7e7296074d9c2c1021b1b54206dd03ef",
+    "fa2621005c8250f16157f2ca14ec05f89e8cf2dc3244099233685eba40293ea9",
+    "f01e702c2d10cafb7016fb5dc6ffc3811f00d84ba87eaaa6cf3f76ed225a30f3",
+    "29b1488ae5c5faecc788192ad1d74de09bcaa7c9831a32b3dd7da0e73a2b3515"
+   ],
+   "attempts": [
+    "skeleton-0343"
+   ],
+   "actual_cost": 0.024,
+   "rights_record": "PixelLab generation on the owner's API account; PixelLab terms 1.3 (user owns the output, commercial use) per KES-C-11 api_snapshot; prompts are original text, no third-party or private image uploaded",
+   "rows": [
+    {
+     "dir": "W",
+     "frames": [
+      "down_W_01.png",
+      "down_W_02.png",
+      "down_W_03.png",
+      "down_W_04.png",
+      "down_W_05.png",
+      "down_W_06.png",
+      "down_W_07.png",
+      "down_W_08.png"
+     ]
+    }
+   ]
+  }
+ ],
+ "palette": {
+  "name": "kestrel32",
+  "colors": [
+   "#140c1c",
+   "#3b2d3f",
+   "#6b5a6e",
+   "#a89aa6",
+   "#f2ece4",
+   "#5a2e1e",
+   "#8c4a2c",
+   "#c77b45",
+   "#eab486",
+   "#ffe0b8",
+   "#6e1a26",
+   "#b4283a",
+   "#e8503c",
+   "#ff9070",
+   "#e07a1c",
+   "#f5b331",
+   "#fff07a",
+   "#c8962e",
+   "#1e3a2a",
+   "#2f6b3a",
+   "#5aa83c",
+   "#a8dc54",
+   "#1a4a5a",
+   "#2a8a8a",
+   "#5ee0d0",
+   "#1c2a6e",
+   "#2e52b8",
+   "#5a8ae8",
+   "#a0c8ff",
+   "#4a2468",
+   "#8a4ab8",
+   "#d68ae0"
+  ],
+  "alpha_cut": 128
+ }
+}

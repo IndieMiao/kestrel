@@ -108,8 +108,9 @@ static func runs(data: Dictionary, stages: Array, seeds: Array) -> Array:
             d.map(func(r): return r.get("hero_ups", []).size())])
         print("C116_RUN %s field_0.5.0 wins=%d/%d kills=%.1f time=%.1fs coins=%.1f" % [id, fw.size(), f.size(), mean(fw, "kills"), mean(fw, "time"), mean(fw, "gold")])
         for k in range(d.size()):
-            print("C116_ROW %s seed=%d %s t=%.0f mobs=%d kills=%d coins=%d downs=%d hp=%d/%d boss_moves=%s%s" % [id, seeds[k],
+            print("C116_ROW %s seed=%d %s t=%.0f mobs=%d kills=%d coins=%d downs=%d hp=%d/%d boss_moves=%s kit=%s%s" % [id, seeds[k],
                 d[k].outcome, d[k].time, d[k].mobs, d[k].kills, d[k].gold, d[k].downs, d[k].hp, d[k].max_hp, var_to_str(d[k].boss_moves).replace("\n", ""),
+                var_to_str(d[k].get("kit", {})).replace("\n", "").replace(" ", ""),
                 " | field %s t=%.0f coins=%d" % [f[k].outcome, f[k].time, f[k].gold] if k < f.size() else ""])
         if cards.is_empty():
             out.append([dw.size() * 3 >= d.size() * 2, "%s: the scripted pilot clears at least two runs in three (%d/%d)" % [id, dw.size(), d.size()]])

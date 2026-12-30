@@ -1,0 +1,70 @@
+{
+ "mode": "live",
+ "hero": "skeleton",
+ "started_at": "2026-12-30T05:55:31Z",
+ "key_source": "default file ~/.config/kestrel/pixellab-api-key",
+ "settings": {
+  "image_size": [
+   28,
+   28
+  ],
+  "content_retries": 1,
+  "concurrency": 4,
+  "animator": {
+   "default": "text"
+  },
+  "frame_align": {
+   "enabled": true,
+   "actions": [
+    "idle",
+    "run"
+   ],
+   "note": "as art/pixellab.json: a row of these actions still drifting after the whole-row shift is aligned frame by frame"
+  },
+  "only": null
+ },
+ "apicheck": {
+  "mode": "public_spec",
+  "provider_requests": 0,
+  "spec_sha256": "04cd314c1316c06db76c2e0b15a81829fde29658841a2cce469115666e7019e6",
+  "ok": true,
+  "problems": []
+ },
+ "balance_before": {
+  "credits_usd": 2.1651182876163,
+  "subscription": {
+   "status": "active",
+   "plan": "Tier 1: Pixel Apprentice",
+   "generations": 1557.662516645833,
+   "total": 2000.0
+  }
+ },
+ "account_usd": 14.6264,
+ "adopted_from_trial": [],
+ "resumed_rows": 0,
+ "picked_rows_ok": true,
+ "status": "done",
+ "validate_ok": false,
+ "errors": 1,
+ "error_codes": {
+  "hero_unknown": 1
+ },
+ "content_retries": {},
+ "steps": {
+  "base": "skeleton-0339"
+ },
+ "balance_after": {
+  "credits_usd": 2.1651182876163,
+  "subscription": {
+   "status": "active",
+   "plan": "Tier 1: Pixel Apprentice",
+   "generations": 1546.662516645833,
+   "total": 2000.0
+  }
+ },
+ "finished_at": "2026-12-30T05:56:14Z",
+ "elapsed_s": 42.75,
+ "provider_requests": 22,
+ "spent_usd_run": 0.088,
+ "spent_usd_total": 2.930699
+}

@@ -13,6 +13,9 @@ extends RefCounted
 #   damage on it              -> hit, unless it is attacking
 #   boss_summon / boss_phase  -> cast (boss sets that have it), else attack
 #   kill                      -> a corpse plays down where it fell, then fades over corpse_linger_sec
+#   mob_ward (KES-C-131)      -> attack (the shaman raising its staff)
+#   bone_rise (KES-C-131)     -> rise: the down row backwards (the skeleton standing up from its
+#                                 pile); the pile itself (pile_info) plays down and holds its last frame
 # Everything else idles. The foot pivot of the atlas sits on the sim foot point.
 const Ground = preload("res://src/battle/ground.gd")
 
@@ -20,6 +23,7 @@ var art
 var hz := 60
 var tracks := {}          # mob id -> {"unit", "anim", "t0", "flip", "p"}
 var corpses: Array = []   # {"unit", "p", "t0", "flip"}
+var pile_flip := {}       # KES-C-131: skeleton id -> its facing when it fell (the pile keeps it)
 var _sim = null
 
 func _init(pixel_art, tick_hz := 60):
@@ -45,6 +49,7 @@ func observe(sim, events: Array):
         _sim = sim
         tracks.clear()
         corpses.clear()
+        pile_flip.clear()
     var now: int = sim.tick_count
     for m in sim.mobs:
         _track(m, now)
@@ -59,8 +64,22 @@ func observe(sim, events: Array):
                     tr.t0 = maxi(t, int(e.end_tick) - ceili(maxf(c, 0.0) * hz))
             "damage":
                 var tr = tracks.get(e.get("target", -1))
-                if tr != null and tr.anim != "attack" and tr.anim != "cast":
+                if tr != null and tr.anim != "attack" and tr.anim != "cast" and tr.anim != "rise":
                     tr.anim = "hit"
+                    tr.t0 = t
+            "mob_ward":
+                var tr = tracks.get(e.get("target", -1))
+                if tr != null and has(tr.unit):
+                    tr.anim = "attack"
+                    tr.t0 = t
+            "bone_pile":
+                var tr = tracks.get(e.get("target", -1))
+                pile_flip[e.get("target", -1)] = tr.flip if tr != null else false
+            "bone_rise":
+                var m = sim.find_mob(int(e.get("target", -1)))
+                if m != null and has(str(m.unit)):
+                    var tr := _track(m, now)
+                    tr.anim = "rise"
                     tr.t0 = t
             "boss_summon", "boss_phase":
                 var tr = tracks.get(e.get("target", -1))
@@ -79,8 +98,8 @@ func observe(sim, events: Array):
         var tr: Dictionary = tracks[m.id]
         tr.p = m.p
         tr.flip = _facing_right(sim, m, tr.flip)
-        if (tr.anim == "hit" or tr.anim == "attack" or tr.anim == "cast") and has(tr.unit) and now >= int(tr.t0) \
-                and float(now - int(tr.t0)) / hz >= float(_atlas(tr.unit).meta.animations[tr.anim].duration_s):
+        if (tr.anim == "hit" or tr.anim == "attack" or tr.anim == "cast" or tr.anim == "rise") and has(tr.unit) and now >= int(tr.t0) \
+                and float(now - int(tr.t0)) / hz >= float(_atlas(tr.unit).meta.animations["down" if tr.anim == "rise" else tr.anim].duration_s):
             tr.anim = "idle"
             tr.t0 = now
     for id in tracks.keys():
@@ -124,13 +143,23 @@ func corpse_info(c: Dictionary, now: int, foot: Vector2) -> Dictionary:
     d["alpha"] = clampf(1.0 - (float(now - int(c.t0)) / hz - down_s) / maxf(0.01, float(art.cfg.corpse_linger_sec)), 0.0, 1.0)
     return d
 
+# KES-C-131: a bone pile (sim.piles entry): the down row from when it fell, its last frame held.
+func pile_info(pl: Dictionary, now: int, foot: Vector2) -> Dictionary:
+    return _info(str(pl.unit), "down", float(now - int(pl.start_tick)) / hz, bool(pile_flip.get(pl.id, false)), foot)
+
 # The boss down animation for the KES-C-31 death show, k = 0..1 through the show.
 func down_info(unit: String, t: float, flip: bool, foot: Vector2) -> Dictionary:
     return _info(unit, "down", t, flip, foot)
 
 func _info(unit: String, anim: String, t: float, flip: bool, foot: Vector2) -> Dictionary:
     var at = _atlas(unit)
-    var frame: int = at.frame_at(anim, t)
+    var shown := anim
+    if anim == "rise":
+        shown = "down"      # KES-C-131: standing up from the pile, the down row backwards
+    var frame: int = at.frame_at(shown, t)
+    if anim == "rise":
+        frame = at.frame_count("down") - 1 - frame
+    anim = shown
     var region := Rect2(at.frame_rect(anim, "W", frame))
     var s := float(art.scale)
     var pivot: Vector2 = at.pivot()

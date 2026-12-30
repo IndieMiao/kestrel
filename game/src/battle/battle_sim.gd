@@ -153,6 +153,7 @@ const Gear = preload("res://src/meta/gear.gd")
 const Upgrades = preload("res://src/battle/upgrades.gd")
 const HeroSkills = preload("res://src/battle/hero_skills.gd")    # KES-C-101
 const Heroes = preload("res://src/meta/heroes.gd")
+const MobKits = preload("res://src/battle/mob_kits.gd")   # KES-C-131 shaman, bomber, spider, skeleton
 const HeroXp = preload("res://src/battle/hero_xp.gd")     # KES-C-129
 const Elites = preload("res://src/battle/elites.gd")    # KES-C-130
 
@@ -234,6 +235,8 @@ var huddle_cd_end := 0       # tick the cooldown ends
 var huddle_count := 0        # presses that took effect this run
 var huddle_offsets: Array = []   # Vector2 huddle place per slot index (lead, left, right)
 var _abs := {}               # KES-C-97 resolved ability rows of this battle ("id@level")
+var piles: Array = []        # KES-C-131 skeletons lying as bone piles: {mob, id, unit, p, start_tick, rise_tick, radius}
+var kit_counts := {}         # KES-C-131 what the new enemies did this run (tests, report): wards, blasts, roots, piles...
 var _cfg_base := {}          # follow config before upgrades changed radius or speed
 var elite_drops: Array = []  # KES-C-130 drops of the elites killed: {key, kind, unit, odds, up} (the settlement rolls them)
 var elite_fire: Array = []   # ... burning patches of the fire trails {p, radius, start_tick, end_tick, owner}
@@ -370,6 +373,8 @@ func reset():
             "pattern": w.pattern, "src": w, "spawned": false, "alive": 0, "cleared": false,
             "has_guard": int(all_units.get("guard", 0)) > 0})
     pending.clear()
+    piles = []
+    kit_counts = {"wards": 0, "blasts": 0, "blast_mob_hits": 0, "roots": 0, "piles": 0, "rises": 0, "shatters": 0}
     effects.clear()
     barrels.clear()
     for i in range(stage.barrels.size()):
@@ -777,12 +782,15 @@ func step():
     _steer(anchor)   # KES-C-64: a full stick moves at the same (boosted) speed
     center = center.move_toward(goal, anchor * dt)
     _move_mobs()
+    MobKits.tick_heroes(self)      # KES-C-131: the web's root counts down
     Elites.tick(self)       # KES-C-130: fire trails, the heroes' elite chills
     for h in heroes:
         if not h.down and h.dash == null:
             # KES-C-101: blessing's move_pct; a charging warrior moves with its dash (HeroSkills).
             # KES-C-130: an elite's frost chill slows it.
             h.stats.speed = float(h.base_speed) * (1.0 + Upgrades.speed_add(self) + Combat.stat(data, h.combat, "move_pct")) * Elites.hero_move(h)
+            if MobKits.rooted(h):
+                h.stats.speed = 0.0     # KES-C-131: webbed, it stays where it is (and still fights)
             _think_and_move(h)
     apply_separation()
     _huddle_tick()
@@ -1105,6 +1113,8 @@ func _move_mobs():
         if not a.is_empty():
             if str(a.get("effect", "")) == "trial":
                 _start_trial(m, a)
+            elif MobKits.cast(self, m, a, h):
+                pass        # KES-C-131: the shaman's ward
             else:
                 _start_tell(m, a, h)
         elif basic_on and not b.is_empty() and m.bcd == 0 and not h.down and d <= float(b.range) + 0.001:
@@ -1193,7 +1203,7 @@ func _start_tell(m: Dictionary, a: Dictionary, h: Dictionary):
         var dir: Vector2 = (h.p - m.p).normalized() if h.p != m.p else m.facing
         tell.merge({"from": m.p, "dir": dir, "to": m.p + dir * float(a.length), "half_width": float(a.width) * 0.5})
     else:
-        tell.merge({"center": h.p, "radius": float(a.radius)})
+        tell.merge({"center": MobKits.circle_at(m, a, h), "radius": float(a.radius)})   # KES-C-131: the bomber's on itself
     if a.has("tell_flag"):
         tell[str(a.tell_flag)] = true     # the archer's volley: drawn as a charged shot
     if u.get("aim", false):
@@ -1859,6 +1869,7 @@ func _enemy_attacks():
         if tell.get("aftershock", false):
             continue    # the cooldown already runs from the hammer it follows
         m.cd = _unit_cd(m)
+        MobKits.after_resolve(self, m, m.ab, tell)     # KES-C-131: the bomber blows up
         if u.has("aftershock") and m.hp <= float(m.max_hp) * float(u.aftershock.below):
             # K05b: below half HP each hammer leaves an aftershock (KES-C-97: the unit's aftershock
             # row) on the same spot, ratio of the hammer's hit.
@@ -1915,6 +1926,7 @@ func _land(h: Dictionary, tell: Dictionary) -> int:
 func _hurt(h: Dictionary, m: Dictionary, tell: Dictionary):
     # KES-C-101: the hero's own tree on top (不屈, 法力护盾, 反震 and 盾墙·反击 on melee attackers).
     var dmg := HeroSkills.hurt(self, h, m, _land(h, tell))
+    MobKits.on_hero_hit(self, h, m, tell)      # KES-C-131: the spider's web roots
     if dmg > 0:
         var before := int(h.hp)
         _lose(h, m, tell, dmg)
@@ -2015,7 +2027,7 @@ func _apply(hits: Array) -> Array:
         var scale: float = 1.0 if src == "barrel" or hit.kind == "proc" else float(lcs[src]) * _mod_mult(hit)
         scale *= HeroSkills.pre_mult(self, m, hit)      # 冰火交融
         var amount := maxi(1, roundi(hit.base * scale * d[0] * float(hit.get("mult", 1.0)) * Upgrades.taken(self, m)))
-        m.hp -= amount
+        m.hp -= amount - MobKits.soak(m, amount, hit)     # KES-C-131: the shaman's shield soaks first
         (m as Dictionary)["last_src"] = str(hit.source)     # KES-C-59: who landed the last hit (kill heals)
         var r: Dictionary = hit.duplicate()
         r.merge({"amount": amount, "broke": d[1], "coef": d[0], "back": d[2]}, true)
@@ -2087,6 +2099,7 @@ func _nearest_enemy(p: Vector2, r: float, exclude: int):
 # ---- cleanup, loot, outcome ----
 
 func _cleanup():
+    MobKits.cleanup(self)       # KES-C-131: skeletons to bone piles, piles broken or standing again
     for i in range(mobs.size() - 1, -1, -1):
         var m: Dictionary = mobs[i]
         if m.hp > 0:
@@ -2118,7 +2131,7 @@ func _cleanup():
             _clear_wave(w)
     if not boss_death.is_empty() and not boss_death.get("scattered", false):
         _scatter()
-    if mobs.is_empty() and pending.is_empty():
+    if mobs.is_empty() and pending.is_empty() and piles.is_empty():
         if clear_since < 0:
             clear_since = tick_count
     else:
@@ -2193,7 +2206,7 @@ func _outcome():
             Upgrades.check_level(self)
         return
     var all_spawned := waves.all(func(w): return w.spawned)
-    if all_spawned and mobs.is_empty() and pending.is_empty():
+    if all_spawned and mobs.is_empty() and pending.is_empty() and piles.is_empty():
         _finish("victory", "clear")
     elif living().is_empty():
         _finish("defeat", "hp")
@@ -2270,7 +2283,8 @@ func result() -> Dictionary:
         "waves_cleared": waves.filter(func(w): return w.cleared).size(), "first_clear": first_clear_reward,
         "choice": choice, "stars": stars(), "drops": drops(), "level": int(up.get("level", 1)),
         "upgrades": up.get("stacks", {}).duplicate(), "picks": up.get("picks", []).map(func(x): return x.pick),
-        "max_hp": max_hp, "downs": downs, "kill_xp": int(hx.get("got", 0)), "hero_ups": hx.get("ups", []).duplicate(true), "heroes": heroes.map(func(h): return {"id": h.stats.id, "hp": h.hp,
+        "max_hp": max_hp, "downs": downs, "kit": kit_counts.duplicate(), "kill_xp": int(hx.get("got", 0)), "hero_ups": hx.get("ups", []).duplicate(true),
+        "heroes": heroes.map(func(h): return {"id": h.stats.id, "hp": h.hp,
             "max_hp": h.max_hp, "downs": h.downs, "revives": h.revives, "casts": int(h.casts)}),
         # KES-C-130: the elites' drops (booked by the settlement), their gold and the affix report.
         "elite_drops": elite_drops.duplicate(true), "elite_gold": Elites.gold(self), "elites": elite_log.duplicate(true)}

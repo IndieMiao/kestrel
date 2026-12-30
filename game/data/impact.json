@@ -66,6 +66,8 @@
    "runner": ["8c4a2c", "e07a1c", "f5b331"],
    "shaman": ["1a4a5a", "2a8a8a", "5ee0d0"],
    "bomber": ["3b2d3f", "e8503c", "f5b331"],
+   "spider": ["4a2468", "8a4ab8", "e07a1c"],
+   "skeleton": ["6b5a6e", "a89aa6", "f2ece4"],
    "ogre": ["5a2e1e", "8c4a2c", "a89aa6"]
   },
   "burst": {

@@ -56,7 +56,10 @@
    "archer": 2,
    "runner": 1
   },
-  "note_c112": "KES-C-112: smaller packs spread over the room (C-111: per_tiles 200, min 2, max 3, gap 8, size 3-5, spacing 52)"
+  "note_c112": "KES-C-112: smaller packs spread over the room (C-111: per_tiles 200, min 2, max 3, gap 8, size 3-5, spacing 52)",
+  "late": {},
+  "ensure": {},
+  "note_c131": "KES-C-131: late {from, weights}: the pack rooms in the farthest share of the walk from the start (from 0.5: the farther half) add these weights; ensure {unit: n}: a map with fewer turns other units of its packs into it (own random stream). The chapter stages set them in battle.json stages[].dungeon.packs."
  },
  "ai": {
   "alert_radius": 300,
@@ -76,7 +79,11 @@
    "goblin": 250,
    "guard": 190,
    "archer": 210,
-   "runner": 360
+   "runner": 360,
+   "shaman": 200,
+   "bomber": 330,
+   "spider": 220,
+   "skeleton": 220
   },
   "wander": {
    "radius": 150,

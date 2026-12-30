@@ -609,10 +609,12 @@ class Install37(unittest.TestCase):
     def test_installed_matches(self):
         r = assets.run_install(check=True)
         self.assertTrue(r['ok'], json.dumps(r, indent=1)[:2000])
-        self.assertEqual((len(r['heroes']), len(r['mobs']), sorted(r['props'])), (4, 7, ['bg', 'fx', 'proj', 'ui']))
+        self.assertEqual((len(r['heroes']), len(r['mobs']), sorted(r['props'])), (4, 9, ['bg', 'fx', 'proj', 'ui']))   # KES-C-131: + spider, skeleton
         self.assertTrue(r['font']['ok'])
         penny = r['heroes']['penny']['accepted']
         self.assertEqual([(w['field'], w['code']) for w in penny], [('assets[0].rows[4].frames[3]', 'edge_pixels')])
+        spider = r['mobs']['spider']['accepted']
+        self.assertEqual([(w['field'], w['code']) for w in spider], [('assets[1].rows[0].frames[%d]' % k, 'edge_pixels') for k in (3, 4, 5)])
 
 
 if __name__ == '__main__':
