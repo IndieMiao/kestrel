@@ -405,7 +405,9 @@ static func auto_equip(b: Dictionary, hero: String, data: Dictionary) -> Diction
 # 全队换装: the team's heroes (owned ones) one after another, the one whose 一键换装 raises its score
 # most first, each from the loose, unlocked items left (what an earlier one took off is loose again;
 # nothing is taken off a teammate). Returns {ok, body, code, args, changes [{hero, slot, uid, name}]}.
-static func team_equip(b: Dictionary, heroes: Array, data: Dictionary) -> Dictionary:
+# KES-C-140 pool (uids): only those of them still loose and unlocked are put on (the result's 全部换上: the
+# run's own items); what comes off goes to the bag and is not taken again.
+static func team_equip(b: Dictionary, heroes: Array, data: Dictionary, pool = null) -> Dictionary:
     var n := b
     var left: Array = heroes.filter(func(h): return h != null and Heroes.owned(b, str(h))).map(func(h): return str(h))
     var changes: Array = []
@@ -413,8 +415,12 @@ static func team_equip(b: Dictionary, heroes: Array, data: Dictionary) -> Dictio
     while not left.is_empty():
         var top := ""
         var tp := {}
+        var free = null
+        if pool != null:
+            var lo := loose(n, true)
+            free = pool.filter(func(u): return lo.has(str(u))).map(func(u): return str(u))
         for h in left:
-            var p := plan(n, data, h)
+            var p := plan(n, data, h, free)
             if not p.puts.is_empty() and (top == "" or float(p.gain) > float(tp.gain) + EPS):
                 top = h
                 tp = p

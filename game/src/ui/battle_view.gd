@@ -2138,8 +2138,10 @@ func _layer_warn_outline():
             # Charged volley: second, inner outline so it reads apart from a normal shot.
             draw_polyline(closed(Shapes.scaled(warn_poly(w), 0.86)), Color(1, 0.85, 0.3, 0.95), 3, true)
 
+var tails_drawn := 0       # KES-C-140: "▲name" tails drawn in the last frame (tests)
 func _layer_numbers():
     _mob_attacks()      # KES-C-90: over the warning outlines, under the numbers
+    tails_drawn = 0
     var now: int = fx_now()
     var count := 0
     for it in fx.items:
@@ -2156,6 +2158,11 @@ func _layer_numbers():
                 label(scr(it.pos) + Vector2(-80, -150 - 30 * a), it.text, 34 if it.evolve else 28, Color(Color(it.color), 1 - a * 0.7))
             "text":
                 label(scr(it.pos) + rise + Vector2(-22, -20), it.text, 24, Color(Color(it.color), 1 - a))
+                if it.has("tail"):
+                    # KES-C-140: a picked-up item better for a fielded hero, "▲name" in green after its name.
+                    var tw := font.get_string_size(str(it.text), HORIZONTAL_ALIGNMENT_LEFT, -1, fs(24)).x
+                    label(scr(it.pos) + rise + Vector2(-22 + tw + 8, -20), str(it.tail), 24, Color(Color(it.tail_color), 1 - a))
+                    tails_drawn += 1
             "coin":
                 label(scr(it.pos) + Vector2(10, -40 - 40 * a), it.text, 20, Color(1, 0.85, 0.3, 1 - a))
             "team_hit":
@@ -2385,6 +2392,35 @@ func _haul_strip(r: Rect2, m: Dictionary) -> float:
     if m.sold_line != "":
         h += icon_row(Rect2(r.position.x, r.end.y + 2, r.size.x, 32), "", m.sold_line, 24, Color("ffd166")) + 2.0
     return h
+
+# KES-C-140 the row under 本局拾取 (KitPages.wear_model): "▲ n 件比身上好" (the green triangle) and the
+# 全部换上 button; after a press what it did (green) or why nothing moved (red).
+var wear_drawn := {}           # the last row drawn: {line, button} (tests)
+var wear_cy := 0.0             # where the view's rows stood when it was drawn (tests: the model's y)
+func _wear_row(wm: Dictionary):
+    var r: Rect2 = wm.rect
+    var b: Rect2 = wm.button
+    var side: bool = wm.side
+    # The line: beside the chest over the button (side), else on the left of the row.
+    var cy := r.position.y + 16.0 if side else r.position.y + r.size.y * 0.5
+    var x := r.position.x + (0.0 if side else 8.0)
+    var room := r.size.x if side else (b.position.x if b.size.x > 0.0 else r.end.x) - x - 8.0
+    var col := Color("6fdc6f") if bool(wm.ok) else Color("ff9c8a")
+    var s := str(wm.line)
+    var badge: bool = int(wm.n) > 0 and bool(wm.ok) and s.begins_with("▲")
+    if badge:
+        s = s.substr(1).strip_edges()
+    var k := fit(s, 24, room - (28.0 if badge else 0.0))
+    var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, k).x + (28.0 if badge else 0.0)
+    if side:
+        x += maxf(0.0, (r.size.x - w) * 0.5)
+    if badge:
+        _kit_view.better_badge(self, Vector2(x + 10, cy), 10.0)
+        x += 28.0
+    dstr(Vector2(x, cy + 9), s, HORIZONTAL_ALIGNMENT_LEFT, -1, k, col)
+    if b.size.x > 0.0:
+        button(b, str(wm.button_text), 26, "secondary")
+    wear_drawn = {"line": str(wm.line), "button": b.size.x > 0.0, "side": side}
 
 # KES-C-103 集合 button, from BattleFlow.huddle_model() (design 9.5: 可用 / 集合中 / 冷却 / 只剩一人).
 func _huddle_button(m: Dictionary):
@@ -3004,13 +3040,24 @@ func _result_panel():
             haul_drawn = true      # a first clear that also opened something: the haul is a reward chip
         else:
             cy += _haul_strip(Rect2(ix + 8, cy + 2, iw - 16, 56), m.haul) + 8.0
+    wear_drawn = {}
+    if flow.kit_on():
+        var wm: Dictionary = flow.kit.wear_model(lift)
+        if not wm.is_empty():
+            _wear_row(wm)
+            if not bool(wm.side):
+                wear_cy = cy
+                cy = wm.rect.end.y + 4.0
+    var bottom: float = BattleFlow.rect(L.result_main).position.y - 4.0
     if not m.unlocks.items.is_empty():
         cy += _unlock_strip(Rect2(ix + 8, cy + 2, iw - 16, 60), m.unlocks) + 8.0
     if m.slot_line != "":
         cy += icon_row(Rect2(ix, cy, iw, 32), "", m.slot_line, 24, Color("7bead3")) + 4.0   # KES-C-47
-    if m.worst_unit != "":
+    # KES-C-140: 受伤最多 and the hint give way when the 全部换上 row (or anything above) leaves no room above
+    # the buttons.
+    if m.worst_unit != "" and cy + 32.0 <= bottom:
         cy += icon_row(Rect2(ix, cy, iw, 32), "", flow.text("worst") % [m.worst_name, m.worst_damage], 24, Color("cfe3f5")) + 4.0
-    if m.hint != "":
+    if m.hint != "" and cy + 32.0 <= bottom:
         cy += icon_row(Rect2(ix, cy, iw, 32), "", m.hint, 24, Color("ffc865")) + 4.0
     if m.save_failed:
         icon_row(Rect2(ix, cy, iw, 32), "", flow.text("save_failed"), 24, Color("ff9c8a"))

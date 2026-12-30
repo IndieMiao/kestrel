@@ -339,6 +339,8 @@ func new_run(id := "", t: Dictionary = {}):
     var opts: Dictionary = Progression.loadout(profile, data)
     # KES-C-129: a trial books no XP, so its kills give none either.
     opts.merge({"first_clear": first_clear_open() and not trial, "team": team, "seed": hash(run_id), "hero_xp": not trial}, true)
+    # KES-C-140: an elite's item is rolled at its death on the settlement's stream (Gear.roll_drop).
+    opts.merge({"profile_id": str(profile.get("profile_id", "")), "run_id": run_id}, true)
     sim = _new_sim(opts)
     input = RallyInput.new(sim, layout("field"))
     input.set_lift_mode(lift_mode)
@@ -422,6 +424,13 @@ func _after_step() -> Array:
     for e in ev:
         if e.type == "team_damage":
             team_damage_by_unit[e.unit] = int(team_damage_by_unit.get(e.unit, 0)) + int(e.damage)
+        elif e.type == "pickup" and str(e.kind) == "gear" and kit_on() and not trial:
+            # KES-C-140 (design KES-C-134 v2 section 5, plan R-A): an item better for a fielded hero than what
+            # it wears names that hero (the float text's green ▲); only shown, nothing of the run changes.
+            var who: String = kit.pick_better(e.get("item", {}))
+            if who != "":
+                e["better"] = who
+                e["better_name"] = str(hero_names.get(who, who))
     if sim.outcome != "":
         _open_result()
     elif sim.levelup_pending():
@@ -2168,6 +2177,12 @@ func _build_result() -> Dictionary:
             receipt.get("drops", []), int(receipt.get("scrap", 0))),
         "haul": haul_model(r),
     }
+
+# KES-C-140: the result's 本局拾取 again (its better marks after 全部换上 put some on), and whether that save failed.
+func refresh_haul():
+    if not _result.is_empty() and sim != null:
+        _result["haul"] = haul_model(sim.result())
+        _result["save_failed"] = save_dirty
 
 # KES-C-132 本局拾取 on the result: the run's own items as booked (the receipt's finds, Gear.book_drops:
 # in the bag, the stash, or sold over a full stash; the elites' join them once KES-C-130 is in) and the
