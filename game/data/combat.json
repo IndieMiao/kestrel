@@ -34,7 +34,9 @@
   "resist":{"k":100,"cap":0.75,"neg_per":0.01,"neg_cap":0.5},
   "dot_crit":false,"shield_crit":false,"split_hits":true,"channel_tick":0.5,
   "boss":{"cc_resist":0.5,"immune":["knockback","taunt"],"tenacity":"tenacity"},
-  "knockback_sec":0.2
+  "knockback_sec":0.2,
+  "buff_default_sec":6.0,
+  "note_buff_default_sec":"KES-C-136：buff 表某行没写 duration、施放方也没给时长时用这个秒数（现有各行都写了，校验要求写）。英雄身上的 buff 在战斗里倒计时，到时摘掉。"
  },
  "ai":{
   "hero":{"think_sec":0.25,"gap_sec":0.5},

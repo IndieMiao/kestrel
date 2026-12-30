@@ -91,10 +91,12 @@ static func runs(data: Dictionary, stages: Array, seeds: Array) -> Array:
         for sd in seeds:
             d.append(dungeon(data, id, sd))
         # The 0.5.0 field on the first two seeds only (its pay barely moves: a fixed kill goal, the
-        # boss stages a few kills either way), to keep the remote check's load down.
-        # KES-C-133: always seeds 1 and 2 (c116_throne_runs_b runs the dungeon on seeds 3 and 4; the field it
-        # compares with stays the same one).
-        for sd in FIELD_SEEDS:
+        # boss stages a few kills either way), to keep the remote check's load down. KES-C-136:
+        # FIELD_RUNS=n (environment) plays the 走位 finger on the first n seeds instead. KES-C-133: by default
+        # seeds 1 and 2 (c116_throne_runs_b runs the dungeon on seeds 3 and 4; the field it compares with
+        # stays the same one).
+        var fs: Array = seeds.slice(0, int(OS.get_environment("FIELD_RUNS"))) if OS.get_environment("FIELD_RUNS") != "" else FIELD_SEEDS
+        for sd in fs:
             f.append(field(id, sd))
         var dw := wins(d)
         var fw := wins(f)

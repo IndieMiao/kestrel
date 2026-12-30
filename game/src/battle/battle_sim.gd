@@ -782,7 +782,7 @@ func step():
     _steer(anchor)   # KES-C-64: a full stick moves at the same (boosted) speed
     center = center.move_toward(goal, anchor * dt)
     _move_mobs()
-    MobKits.tick_heroes(self)      # KES-C-131: the web's root counts down
+    HeroSkills.tick_buffs(self)      # KES-C-136: the heroes' buffs run out (KES-C-131: the web's root)
     Elites.tick(self)       # KES-C-130: fire trails, the heroes' elite chills
     for h in heroes:
         if not h.down and h.dash == null:

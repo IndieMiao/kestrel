@@ -19,8 +19,8 @@ extends RefCounted
 # 结网蜘蛛 (spider, unit aim like the archer: the dashed aim line from its body to the locked
 #   circle): the web row's applies with "to": "target" go on each hero it lands on (buffs.json
 #   "root", duration 1.5 s, the hero's tenacity / cc resist apply): the hero does not move (speed
-#   0) until it runs out; it still attacks and casts. Heroes' buffs put on by enemies count down
-#   here (tick_heroes); the heroes' own buffs keep their rules. Events "hero_rooted", "root_end".
+#   0) until it runs out; it still attacks and casts. It counts down with the hero's other buffs
+#   (KES-C-136 HeroSkills.tick_buffs). Events "hero_rooted", "root_end".
 # 骸骨兵 (skeleton, unit "pile" {rise_sec, rises, rise_hp, radius, not_area}): the first rises
 #   times it drops to 0 HP it is not killed but becomes a bone pile where it fell (sim.piles; out of
 #   sim.mobs, so nothing targets, hits or counts it as alive, but the map is not cleared while a pile
@@ -124,21 +124,6 @@ static func on_hero_hit(s, h: Dictionary, m: Dictionary, tell: Dictionary):
             s.kit_counts.roots += 1
             s.emit("hero_rooted", {"hero": str(h.stats.id), "target": m.id, "unit": m.unit, "pos": h.p,
                 "end_tick": s.tick_count + int(r.buff.left)})
-
-# The heroes' buffs from enemies count down (one tick); the run-out ones come off.
-static func tick_heroes(s):
-    for h in s.heroes:
-        var bs: Array = h.combat.get("buffs", [])
-        if bs.is_empty():
-            continue
-        for b in bs.duplicate():
-            if not b.get("foe", false) or int(b.left) == Combat.NO_TICK:
-                continue
-            b.left -= 1
-            if int(b.left) <= 0:
-                bs.erase(b)
-                if str(b.id) == "root":
-                    s.emit("root_end", {"hero": str(h.stats.id), "pos": h.p})
 
 static func rooted(h: Dictionary) -> bool:
     return not h.combat.get("buffs", []).is_empty() and Combat.has_effect(h.combat, "root")

@@ -423,8 +423,8 @@ static func _shrines(s):
                     Combat.apply_buff(s.data, h.combat, b0, {"hz": s.hz, "duration": float(left) / s.hz, "source": "shrine"})
         if s.tick_count >= int(s.boons[k]):
             s.boons.erase(k)
-            # Hero buffs are not counted down by the sim (only enemies' are), so the boon takes its own
-            # buff off every hero when its time is up.
+            # The heroes' boon buffs run out on their own (KES-C-136 HeroSkills.tick_buffs: they were given
+            # the time left); taking them off here as well keeps a boon from outliving its chip.
             var bid := str(sc.kinds[k].get("buff", ""))
             if bid != "":
                 for h in s.heroes:
