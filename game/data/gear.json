@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "enabled": true,
- "note": "KES-C-99 装备系统（enabled 是接入开关，默认 false：关闭时游戏照旧用三格装备、工坊和锻材；KES-C-100 界面合并时改成 true。设计稿 KES-C-95 v2，所有者在 Q-145 选方案甲·宝箱为主、市场补缺）。slots 八个槽位；types 装备类型（base 是基础属性 [1 级数值, 每级增量]，按 1 级 + 每级 ×（等级 - 1）再 × base_roll 随机、取整；hands 2 为双手，占住副手；price 是市场的部位系数；lean 是类型自带的倾向）；affixes 词条，首批 28 条、KES-C-138 第二批 10 条（l1／l10 是 1 级和 10 级的取值范围，按等级线性插值，超过 10 级沿同一条线；dec 是保留的小数位，百分比按小数写、保留到 0.1%；two_hand 的词条在双手武器上范围 × two_hand_mult；kind 是倾向修正：phys 词条在法术倾向装备上权重 × off_lean，spell 词条在物理倾向装备上权重 × off_lean；tag 的词条按技能标签加增伤；hook 的词条不是 combat.json 的属性，由战斗或掉落代码单独读：elite_dmg 打精英和首领时加进伤害公式第 2 步、kill_heal 这名英雄每击杀一只怪回复的生命、find 本局捡到的装备品质再升一档的概率、gold_find 本局捡到的金币加成；find、gold_find 按全队上阵英雄合计，不超过 team_caps）；qualities 五种品质和词条数；sets 套装；legends 橙装；stages 各关掉落等级上限和首领关；chests 宝箱品质概率（白、蓝、黄、绿、橙）；bag 背包；market 赌博市场；convert 旧装备和锻材折金币（KES-C-99 实现卡提出的默认值，见 docs/plans/C-99.md）。",
+ "note": "KES-C-99 装备系统（enabled 是接入开关，默认 false：关闭时游戏照旧用三格装备、工坊和锻材；KES-C-100 界面合并时改成 true。设计稿 KES-C-95 v2，所有者在 Q-145 选方案甲·宝箱为主、市场补缺）。slots 八个槽位；types 装备类型（base 是基础属性 [1 级数值, 每级增量]，按 1 级 + 每级 ×（等级 - 1）再 × base_roll 随机、取整；hands 2 为双手，占住副手；price 是市场的部位系数；lean 是类型自带的倾向）；affixes 词条，首批 28 条、KES-C-138 第二批 10 条（l1／l10 是 1 级和 10 级的取值范围，按等级线性插值，超过 10 级沿同一条线；dec 是保留的小数位，百分比按小数写、保留到 0.1%；two_hand 的词条在双手武器上范围 × two_hand_mult；kind 是倾向修正：phys 词条在法术倾向装备上权重 × off_lean，spell 词条在物理倾向装备上权重 × off_lean；tag 的词条按技能标签加增伤；hook 的词条不是 combat.json 的属性，由战斗或掉落代码单独读：elite_dmg 打精英和首领时加进伤害公式第 2 步、kill_heal 这名英雄每击杀一只怪回复的生命、find 本局捡到的装备品质再升一档的概率、gold_find 本局捡到的金币加成；find、gold_find 按全队上阵英雄合计，不超过 team_caps）；qualities 五种品质和词条数；sets 套装（KES-C-141 加祭司套装 grove_chant）；legends 橙装（KES-C-141 第二批 6 件，规则由战斗或掉落代码读，数值见 docs/plans/C-141.md）；legend_prefer 每关偏好传奇的权重（出橙时 stages 里该关 legends 列出的传奇权重 × legend_prefer，其余 × 1；只改出哪一件，不改出橙的概率）；stages 各关掉落等级上限、首领关和偏好传奇 legends；chests 宝箱品质概率（白、蓝、黄、绿、橙）；bag 背包；market 赌博市场；convert 旧装备和锻材折金币（KES-C-99 实现卡提出的默认值，见 docs/plans/C-99.md）。",
  "slots": [
   "head",
   "shoulder",
@@ -1334,6 +1334,49 @@
      }
     }
    }
+  },
+  "grove_chant": {
+   "name": "林泉圣咏",
+   "lean": "spell",
+   "parts": [
+    {
+     "name": "林泉兜帽",
+     "type": "hood",
+     "fixed": "spell_heal"
+    },
+    {
+     "name": "林泉披肩",
+     "type": "mantle",
+     "fixed": "mana_regen"
+    },
+    {
+     "name": "林泉法袍",
+     "type": "robe",
+     "fixed": "hp"
+    },
+    {
+     "name": "林泉法器",
+     "type": "focus",
+     "fixed": "heal_bonus"
+    }
+   ],
+   "bonus": {
+    "2": {
+     "text": "治疗效果 +15%",
+     "stats": {
+      "heal_bonus": 0.15
+     }
+    },
+    "4": {
+     "text": "治疗暴击溢出转护盾，上限 15% 生命，4 秒",
+     "rules": {
+      "grove": {
+       "cap": 0.15,
+       "sec": 4.0
+      }
+     }
+    }
+   }
   }
  },
  "legends": {
@@ -1434,25 +1477,195 @@
      "sec": 6.0
     }
    }
+  },
+  "rift_boots": {
+   "name": "裂地战靴",
+   "type": "boots",
+   "lean": "phys",
+   "fixed": [
+    {
+     "affix": "hp",
+     "l1": [
+      5,
+      8
+     ],
+     "l10": [
+      18,
+      26
+     ]
+    }
+   ],
+   "text": "冲锋结束时在落点放一次旋风斩，伤害为旋风斩的 50%",
+   "rules": {
+    "rift": {
+     "ratio": 0.5
+    }
+   }
+  },
+  "meteor_staff": {
+   "name": "陨星法杖",
+   "type": "staff",
+   "lean": "spell",
+   "fixed": [
+    {
+     "affix": "spell_fire",
+     "l1": [
+      5,
+      6
+     ],
+     "l10": [
+      16,
+      20
+     ]
+    }
+   ],
+   "text": "陨石落点留下 3 秒燃烧地面，站在里面的敌人每 0.5 秒受一次灼烧",
+   "rules": {
+    "meteor_ground": {
+     "sec": 3.0,
+     "every": 0.5,
+     "ratio": 0.1
+    }
+   }
+  },
+  "abyss_ring": {
+   "name": "寒渊指环",
+   "type": "ring",
+   "lean": "spell",
+   "fixed": [
+    {
+     "affix": "spell_frost",
+     "l1": [
+      3,
+      4
+     ],
+     "l10": [
+      10,
+      14
+     ]
+    }
+   ],
+   "text": "冰霜新星命中精英或首领时，它的剩余冷却立刻减少一半",
+   "rules": {
+    "abyss": {
+     "cut": 0.5
+    }
+   }
+  },
+  "thorn_crown": {
+   "name": "荆棘冠冕",
+   "type": "hood",
+   "lean": "spell",
+   "fixed": [
+    {
+     "affix": "spell_nature",
+     "l1": [
+      3,
+      4
+     ],
+     "l10": [
+      10,
+      14
+     ]
+    }
+   ],
+   "text": "荆棘额外弹射到 1 个敌人，造成 60% 伤害",
+   "rules": {
+    "thorn_crown": {
+     "extra": 1,
+     "ratio": 0.6
+    }
+   }
+  },
+  "seeker_ring": {
+   "name": "寻宝者之戒",
+   "type": "ring",
+   "lean": "",
+   "fixed": [
+    {
+     "affix": "crit",
+     "l1": [
+      0.02,
+      0.02
+     ],
+     "l10": [
+      0.04,
+      0.05
+     ]
+    }
+   ],
+   "text": "打开可互动物时 30% 概率多掉一次；本局捡到的金币 +40%",
+   "rules": {
+    "seeker": {
+     "extra": 0.3,
+     "gold": 0.4
+    }
+   }
+  },
+  "shrine_walker": {
+   "name": "神龛行者",
+   "type": "amulet",
+   "lean": "",
+   "fixed": [
+    {
+     "affix": "hp",
+     "l1": [
+      5,
+      8
+     ],
+     "l10": [
+      18,
+      26
+     ]
+    }
+   ],
+   "text": "神龛加成持续时间 +15 秒；碰到神龛时全队回复 20% 生命",
+   "rules": {
+    "shrine_walker": {
+     "sec_add": 15.0,
+     "heal": 0.2
+    }
+   }
   }
  },
+ "legend_prefer": 3.0,
  "stages": {
   "pine_01": {
-   "cap": 2
+   "cap": 2,
+   "legends": [
+    "thorn_crown",
+    "seeker_ring"
+   ]
   },
   "pine_02": {
-   "cap": 4
+   "cap": 4,
+   "legends": [
+    "shrine_walker",
+    "dawn_beads"
+   ]
   },
   "pine_03": {
    "cap": 6,
-   "boss": true
+   "boss": true,
+   "legends": [
+    "cliff",
+    "rift_boots"
+   ]
   },
   "pine_04": {
-   "cap": 8
+   "cap": 8,
+   "legends": [
+    "meteor_staff",
+    "ember_heart"
+   ]
   },
   "pine_05": {
    "cap": 10,
-   "boss": true
+   "boss": true,
+   "legends": [
+    "rift_boots",
+    "abyss_ring"
+   ]
   }
  },
  "chapter2_caps": [

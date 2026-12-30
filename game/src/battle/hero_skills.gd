@@ -28,7 +28,10 @@ extends RefCounted
 # 冰系 of the frost set; 持续伤害 on burn, poison and the healing ring); the set and legend rules
 # (h.gear_rules): frost_crit (冰冷 targets +crit for frost skills), pine_guard (shield under
 # 50 % HP), ember (burn share and 2 stacks), cliff (area physical hits cut cooldowns), dawn (heal
-# crits shield the target).
+# crits shield the target); KES-C-141's second batch: rift (a whirlwind where a charge ends), meteor_ground
+# (burning ground after a meteor), abyss (frost nova on an elite or boss halves its cooldown), thorn_crown
+# (thorns bounce once more), grove (林泉圣咏 4 件: a heal crit's overflow shields); seeker and shrine_walker
+# work for the team on the props and shrines (DungeonLoot).
 # Damage and heals: Combat.outgoing (steps 1-3) with the hero's caster (atk / spell + school
 # power, dmg_bonus or heal_bonus, crit on the hero's own random stream), x classes.json
 # damage_scale (heal_scale for heals and shields) x the row's out_mult; BattleSim._apply then
@@ -85,7 +88,7 @@ static func setup(s, h: Dictionary):
     rng.seed = hash("%d/%s/hero/%s" % [int(s.opts.get("seed", 0)), str(s.stage.get("id", "")), id])
     h.merge({"lo": lo, "cls": Heroes.class_id(s.data, id), "basic": Combat.ability(s.data, str(c.get("basic", "warrior_basic"))),
         "combat": cast, "rules": Heroes.rules(s.data, id, lo), "gear_tags": gb.get("tags", {}), "gear_rules": gb.get("rules", {}),
-        "pine_next": 0, "cliff_cast": -1, "cliff_hits": 0, "dawn_shields": {}, "casts": 0, "since_free": 0, "free_next": false, "dash": null,
+        "pine_next": 0, "cliff_cast": -1, "cliff_hits": 0, "dawn_shields": {}, "grove_shields": {}, "casts": 0, "since_free": 0, "free_next": false, "dash": null,
         "fireballs": 0, "undying_used": false, "revival_used": false, "angel_next": {}, "rng": rng,
         "base_speed": float(h.stats.speed),
         "elite_dmg": Gear.hook(gb, "elite_dmg"), "kill_heal": roundi(Gear.hook(gb, "kill_heal"))}, true)     # KES-C-138
@@ -430,14 +433,18 @@ static func _spin(s, fx: Dictionary, hits: Array):
 static func _nova_hits(s, h: Dictionary, ab: Dictionary, p: Dictionary, hits: Array) -> int:
     var r := float(ab.get("radius", 0.0))
     var n := 0
+    var big := false
     for m in s.mobs:
         if m.hp <= 0 or m.p.distance_to(h.p) > r:
             continue
         var on := _school_on(ab, bool(p.crit), float(p.get("extra", 0.0)))
         hits.append(hit(s, h, m, str(ab.id), float(p.value), "skill", on))
         n += 1
+        big = big or m.has("elite") or s.is_boss(m)
     s.emit("blast", {"kind": str(ab.id), "root_id": -1, "source_id": str(h.stats.id), "pos": h.p, "radius": r})
     _cliff(s, h, ab, n)
+    if big and str(ab.id) == "frost_nova":
+        _abyss(s, h, ab)
     if n > 0:
         if float(ab.get("mana_per_hit", 0.0)) > 0.0:
             h.combat.mana = minf(float(h.combat.mana_max), float(h.combat.mana) + float(ab.mana_per_hit) * n)
@@ -463,6 +470,37 @@ static func _cliff(s, h: Dictionary, ab: Dictionary, n: int):
     for key in h.combat.ready:
         h.combat.ready[key] = maxi(s.tick_count, int(h.combat.ready[key]) - cut)
     s.emit("gear_proc", {"hero": str(h.stats.id), "gear": "cliff", "sec": float(cl.cut) * k})
+
+# KES-C-141 寒渊指环: a frost nova that hit an elite or the boss has what is left of its cooldown cut by
+# cut (half), once a cast.
+static func _abyss(s, h: Dictionary, ab: Dictionary):
+    var ar := grule(h, "abyss")
+    var id := str(ab.id)
+    if ar.is_empty() or not h.combat.ready.has(id):
+        return
+    var left: int = int(h.combat.ready[id]) - s.tick_count
+    if left <= 0:
+        return
+    var cut := roundi(left * float(ar.get("cut", 0.5)))
+    h.combat.ready[id] = int(h.combat.ready[id]) - cut
+    s.emit("gear_proc", {"hero": str(h.stats.id), "gear": "abyss", "sec": float(cut) / s.hz})
+
+# KES-C-141 裂地战靴: where a charge ends, a whirlwind of ratio of its damage (the hero's own whirlwind row,
+# level 1 when it has not learned it; no mana, no cooldown, not a cast of its own).
+static func _rift(s, h: Dictionary, hits: Array):
+    var rf := grule(h, "rift")
+    if rf.is_empty():
+        return
+    var w := Heroes.skill_row(s.data, str(h.stats.id), "whirlwind", h.lo)
+    var p: Dictionary = out(s, h, w)[0]
+    var r := float(w.get("radius", 0.0))
+    var n := 0
+    for m in s.mobs:
+        if m.hp > 0 and m.p.distance_to(h.p) <= r:
+            hits.append(hit(s, h, m, "rift", float(p.value) * float(rf.get("ratio", 0.5)), "skill", _school_on(w, bool(p.crit), float(p.get("extra", 0.0)))))
+            n += 1
+    s.emit("blast", {"kind": "whirlwind", "root_id": -1, "source_id": str(h.stats.id), "pos": h.p, "radius": r})
+    s.emit("gear_proc", {"hero": str(h.stats.id), "gear": "rift", "hits": n})
 
 static func _start_dash(s, h: Dictionary, ab: Dictionary, m: Dictionary, bonus: float, e: Dictionary):
     var spd := float(ab.get("displace", {}).get("speed", 900.0))
@@ -504,6 +542,7 @@ static func _advance_dash(s, h: Dictionary, hits: Array):
         var on := _school_on(ab, bool(p.crit), float(p.get("extra", 0.0)))
         on["stun"] = float(ab.get("stun_sec", 0.0))
         hits.append(hit(s, h, m, "charge", float(p.value), "skill", on))
+    _rift(s, h, hits)
     var shock := rule(h, "charge_shock")
     if not shock.is_empty():
         for x in s.mobs:
@@ -679,6 +718,9 @@ static func heal_target(s, h: Dictionary, ab: Dictionary, x: Dictionary, amt: fl
     var dw := grule(h, "dawn")
     if crit and not dw.is_empty() and not x.down:
         _dawn_shield(s, h, x, roundi(want * float(dw.ratio)), Combat.ticks(float(dw.sec), s.hz))
+    var gv := grule(h, "grove")
+    if crit and not gv.is_empty() and not x.down and want > got:
+        _grove_shield(s, h, x, _shield_amount(s, h, float(want - got)), roundi(float(x.max_hp) * float(gv.cap)), Combat.ticks(float(gv.sec), s.hz))
     var os := float(ab.get("overflow_shield", 0.0))
     if os > 0.0 and want > got:
         var cap := roundi(float(x.max_hp) * os)
@@ -707,6 +749,28 @@ static func _dawn_shield(s, h: Dictionary, x: Dictionary, amt: int, t: int):
             h.dawn_shields[id] = e
     s.emit("guard_shield", {"hero": str(h.stats.id), "amount": amt, "heroes": [id], "pos": [x.p],
         "end_tick": s.tick_count + t, "shield": s.shield, "gear": "dawn"})
+
+# KES-C-141 林泉圣咏 4 件: a heal crit's overflow (amt, with 护盾强度) becomes a shield on x for t ticks; one
+# such shield per target from one priest: a new overflow adds to what is left of it, at most cap (15 % of
+# x's max HP), and its time starts again.
+static func _grove_shield(s, h: Dictionary, x: Dictionary, amt: int, cap: int, t: int):
+    if amt <= 0 or cap <= 0:
+        return
+    var id := str(x.stats.id)
+    var old = h.grove_shields.get(id, null)
+    var left := 0
+    if old != null and x.timed.has(old):
+        left = int(old.amount)
+        x.timed.erase(old)
+        x.shield = maxi(0, int(x.shield) - left)
+    var total := mini(cap, left + amt)
+    s.add_shield(x, total, t)
+    h.grove_shields.erase(id)
+    for e in x.timed:
+        if int(e.end_tick) == s.tick_count + t and int(e.amount) == total:
+            h.grove_shields[id] = e
+    s.emit("guard_shield", {"hero": str(h.stats.id), "amount": total, "heroes": [id], "pos": [x.p],
+        "end_tick": s.tick_count + t, "shield": s.shield, "gear": "grove"})
 
 static func heal_hero(s, h: Dictionary, x: Dictionary, amount: int, tag: String, crit := false) -> int:
     var got: int = s.heal(x, amount)
@@ -770,6 +834,18 @@ static func tick(s, hits: Array):
                         hits.append(hit(s, h2, m, str(ab.id), float(parts[0].value), "skill", _school_on(ab, bool(parts[0].crit), float(parts[0].get("extra", 0.0)))))
                 s.emit("blast", {"kind": str(ab.id), "root_id": -1, "source_id": str(h2.stats.id), "pos": fx.pos, "radius": r})
                 s.emit("up_fx", {"fx": "meteor", "pos": fx.pos, "radius": r})
+                var mg := grule(h2, "meteor_ground")
+                if not mg.is_empty():
+                    # KES-C-141 陨星法杖: burning ground for sec seconds; every every seconds each enemy in it takes
+                    # ratio of the meteor's hit (its crit taken out) as fire, so it burns again.
+                    var mv := float(parts[0].value)
+                    if bool(parts[0].crit):
+                        mv /= clampf(Combat.stat(s.data, h2.combat, "crit_mult"), float(s.data.combat.rules.crit_mult), float(s.data.combat.rules.crit_mult_max))
+                    var ev := Combat.ticks(float(mg.get("every", 0.5)), s.hz)
+                    var mend: int = s.tick_count + Combat.ticks(float(mg.get("sec", 3.0)), s.hz)
+                    s.hero_fx.append({"type": "fire", "hero": str(h2.stats.id), "pos": fx.pos, "radius": r, "value": mv * float(mg.get("ratio", 0.1)),
+                        "next": s.tick_count + ev, "every": ev, "end": mend, "tag": "meteor_burn", "on": _school_on(ab, false, float(parts[0].get("extra", 0.0)))})
+                    s.emit("hero_ground", {"hero": str(h2.stats.id), "pos": fx.pos, "radius": r, "end_tick": mend, "gear": "meteor_staff"})
                 var gs := float(ab.get("fire_ground_sec", 0.0))
                 if gs > 0.0:
                     # Fire ground: every second fire_ground_ratio of the row's base (x level, x scale), no crit.
@@ -784,8 +860,8 @@ static func tick(s, hits: Array):
                 if not h3.is_empty():
                     for m in s.mobs:
                         if m.hp > 0 and m.p.distance_to(fx.pos) <= float(fx.radius):
-                            hits.append(hit(s, h3, m, "fire_ground", float(fx.value), "skill", {}))
-                fx.next = int(fx.next) + s.hz
+                            hits.append(hit(s, h3, m, str(fx.get("tag", "fire_ground")), float(fx.value), "skill", fx.get("on", {})))
+                fx.next = int(fx.next) + int(fx.get("every", s.hz))
                 if int(fx.next) > int(fx.end):
                     s.hero_fx.erase(fx)
 
@@ -896,16 +972,20 @@ static func landed(s, m: Dictionary, r: Dictionary, applied: Array):
                 pts.append(at)
             if pts.size() > 1:
                 s.emit("chain", {"hero": str(h.stats.id), "root_id": -1, "tag": "star_chain", "points": pts, "targets": seen.keys()})
-    if sid == "thorns" and int(ab.get("bounces", 0)) > 0 and bool(on.get("primary", false)):
+    var tc := grule(h, "thorn_crown")       # KES-C-141 荆棘冠冕: extra more bounces at ratio of the hit
+    var nb := int(ab.get("bounces", 0)) + int(tc.get("extra", 0))
+    if sid == "thorns" and nb > 0 and bool(on.get("primary", false)):
         var seen2 := {m.id: true}
         var at2: Vector2 = m.p
         var pts2: Array = [m.p]
-        for k in range(int(ab.bounces)):
+        for k in range(nb):
             var nx2 = s._nearest_enemy_not(at2, float(ab.get("bounce_range", 150.0)), seen2)
             if nx2 == null:
                 break
             seen2[nx2.id] = true
-            s._pending_hero_hits.append(hit(s, h, nx2, "thorns", value, "skill", _school_on(ab, false, on.get("extra"))))
+            var crown := k >= int(ab.get("bounces", 0))
+            s._pending_hero_hits.append(hit(s, h, nx2, "thorn_crown" if crown else "thorns", value * (float(tc.get("ratio", 1.0)) if crown else 1.0),
+                "skill", _school_on(ab, false, on.get("extra"))))
             at2 = nx2.p
             pts2.append(at2)
         if pts2.size() > 1:
