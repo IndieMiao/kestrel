@@ -2140,7 +2140,7 @@ func _haul_strip(r: Rect2, m: Dictionary) -> float:
             icon(str(it.icon), cr.get_center(), Color.WHITE if it.to != "sold" else Color(0.6, 0.6, 0.6), 1)
             x += 46
     if m.sold_line != "":
-        h += icon_row(Rect2(r.position.x, r.end.y + 2, r.size.x, 30), "icon_gold", m.sold_line, 22, Color("ffd166")) + 2.0
+        h += icon_row(Rect2(r.position.x, r.end.y + 2, r.size.x, 30), "", m.sold_line, 22, Color("ffd166")) + 2.0
     if m.kept_line != "":
         h += icon_row(Rect2(r.position.x, r.position.y + h + 2, r.size.x, 30), "", m.kept_line, 22, Color("7bead3")) + 2.0
     return h

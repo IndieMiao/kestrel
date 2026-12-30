@@ -6,7 +6,7 @@ extends SceneTree
 # (a victory), a defeat that kept its haul and a full bag sold for coins. Not a physical screen:
 # Xvfb + Mesa llvmpipe.
 #   xvfb-run -a -s "-screen 0 720x1280x24" godot --path game --resolution 720x1280 \
-#     --script res://tests/c132_shots.gd -- <out dir>
+#     --script res://tests/c132_shots.gd -- <out dir> [fullbag]   (fullbag: only the full bag's result)
 const Content = preload("res://src/battle/battle_content.gd")
 const Unlocks = preload("res://src/meta/unlocks.gd")
 const Profile = preload("res://src/meta/profile.gd")
@@ -42,12 +42,15 @@ func run():
     view.manual = true
     root.add_child(view)
     f = view.flow
-    await stage_run("pine_01", 3, true)
-    await stage_run("pine_03", 2, true)
-    await stage_run("pine_02", 2, false)
+    var only: String = args[1] if args.size() > 1 else ""
+    if only == "":
+        await stage_run("pine_01", 3, true)
+        await stage_run("pine_03", 2, true)
+        await stage_run("pine_02", 2, false)
     await full_bag("pine_04", 1)
-    for k in ["leaves", "trash", "crate", "bones", "chest", "shrine", "boon", "loot"]:
-        check(taken.has(k), "a shot of " + k)
+    if only == "":
+        for k in ["leaves", "trash", "crate", "bones", "chest", "shrine", "boon", "loot"]:
+            check(taken.has(k), "a shot of " + k)
     DirAccess.remove_absolute(view.settings_path)
     print("C132_SHOTS failures=", failures)
     quit(1 if failures else 0)
@@ -135,8 +138,10 @@ func _maybe_shot(id: String, e: Dictionary):
                     view.tick(1.0 / HZ)
                 await shot("c132-loot-%s" % id)
 
-# A run with the bag and the stash full: the items picked up over them are sold on the result.
+# A run with the bag and the stash full: the items picked up over them are sold on the result. A
+# replay of the stage (its first clear already booked: no hero show, no slot line over the result).
 func full_bag(id: String, seed: int):
+    f.profile.stages[id] = {"stars": {"clear": true, "hp": false, "time": false}, "first": true}
     start(id, seed)
     var b: Dictionary = f.profile
     if not b.has("kit"):
@@ -156,4 +161,6 @@ func full_bag(id: String, seed: int):
             await process_frame
     for k in range(int(HZ * 1.5)):
         view.tick(1.0 / HZ)
+    var hm: Dictionary = f.result_model().get("haul", {})
+    check(f.overlay == "result" and int(hm.get("sold", 0)) > 0 and not f.showing(), "the full bag's result: items sold (%s)" % hm.get("sold_line", ""))
     await shot("c132-result-%s-fullbag" % id)
