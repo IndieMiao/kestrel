@@ -36,9 +36,10 @@
  "unit_events":{"ogre":{"warn":"boss_windup","trial_start":"boss_phase","stun":"boss_stun","kill":"boss_death"}},
  "ui":{"click":"ui_click","choice":"levelup_pick","gold":"coin","draw":"gacha_draw","draw_rare":"gacha_rare"},
  "rare_tiers":["SSR","UR"],
- "music":{"stage":"stage_bgm","boss":"boss_bgm","home":"home_bgm"},
+ "music":{"stage":"stage_bgm","stage_jungle":"jungle_dark_bgm","stage_dungeon":"dungeon_bgm","boss":"dungeon_boss_bgm","home":"home_bgm"},
  "music_overlays":{"battle":["","pause","confirm","choice","levelup"],"home":["home","settings","level","map","prepare","hero","tree","workshop","tavern","codex","notice"]},
  "music_fade_sec":0.8,
+ "volume_levels_db":[-80,-30,-24,-19,-15,-12,-9,-6,-4,-2,0],
  "results":{"victory":"victory","defeat":"defeat"},
  "sounds":{
   "hit":[

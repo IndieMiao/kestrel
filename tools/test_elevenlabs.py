@@ -7,10 +7,12 @@ import copy
 import io
 import json
 import math
+import re
 import shutil
 import sys
 import tempfile
 import unittest
+import wave
 from array import array
 from pathlib import Path
 
@@ -178,7 +180,8 @@ class Offline(Base):
         for j in el.jobs(p):
             if j['kind'] == 'sfx':
                 self.assertTrue(0.5 <= j['body']['duration_seconds'] <= 30, j['cue'])
-                self.assertIn(p['layer_style'] if p['cues'][j['cue']].get('layer') else p['style'], j['body']['text'])
+                c = p['cues'][j['cue']]
+                self.assertIn(c.get('style', p['layer_style'] if c.get('layer') else p['style']), j['body']['text'])
                 self.assertEqual(j['body']['model_id'], p['sfx_model'])
             else:
                 self.assertTrue(3000 <= j['body']['music_length_ms'] <= 600000)
@@ -421,21 +424,60 @@ class Committed(unittest.TestCase):
         out = el.install(p, check=True)
         self.assertTrue(out['ok'], out)
 
-    def test_ambient_loops_not_elevenlabs(self):
-        """KES-C-114: game/assets/audio/ambient holds the procedural loops of tools/ambient_gen.py, not ElevenLabs
-        output; install --check leaves that folder alone and here the shipped files must be exactly what the
-        generator writes (and the folder holds nothing else)."""
-        import ambient_gen
-        self.assertEqual(el.NOT_ELEVENLABS, {'ambient': 'tools/ambient_gen.py'})
+    def test_ambient_loops(self):
+        """KES-C-120 third version (owner, Q-174: not 8-bit): game/assets/audio/ambient holds the ElevenLabs ambient
+        loops written by `ambient` (ambient.json), one per art theme of dungeon.json; no birds (Q-171)."""
+        p = el.load_profile()
+        self.assertEqual(el.NOT_ELEVENLABS, {})
+        amb = {cid: c for cid, c in p['cues'].items() if c.get('ambient')}
+        dun = json.loads((el.ROOT / 'game/data/dungeon.json').read_text(encoding='utf-8'))
+        sound = dun['ambience']['fx']['sound']
+        # KES-C-135 (owner Q-181, PM): the dungeon keeps its loop; the jungle plays none.
+        self.assertEqual(sorted(c['ambient'] for c in amb.values()), ['dungeon'])
+        self.assertEqual({k for k in sound if k not in ('db', 'bus')}, {'dungeon'})
+        self.assertNotIn('ambient_mix', p)
+        loops = el.load_ambient()
+        self.assertEqual(set(loops) - set(p['retired']), set(amb))
+        acc = el.accepted(el.Ledger(el.CACHE / 'ledger.json', p))
         shipped = el.GAME_AUDIO / 'ambient'
-        with tempfile.TemporaryDirectory() as d:
-            with contextlib.redirect_stdout(io.StringIO()):
-                ambient_gen.main(['--out', d])
-            made = sorted(x.name for x in Path(d).iterdir())
-            self.assertEqual(made, ['dungeon.wav', 'dungeon.wav.import', 'jungle.wav', 'jungle.wav.import'])
-            self.assertEqual(sorted(x.name for x in shipped.iterdir()), made)
-            for n in made:
-                self.assertEqual((Path(d) / n).read_bytes(), (shipped / n).read_bytes(), n)
+        names = []
+        for cid, c in amb.items():
+            text = (c['text'] + ' ' + c['style']).lower()
+            for bad in ('8-bit', '16-bit', 'chiptune', 'retro', 'bird'):
+                self.assertNotIn(bad, text, cid)
+            self.assertTrue(c['loop'] and 'field recording' in text, cid)
+            lp = loops[cid]
+            self.assertEqual(lp['source_sha256'], acc[cid]['output_sha256'], cid)
+            self.assertEqual(sound[c['ambient']], lp['file'], cid)
+            f = shipped / Path(lp['file']).name
+            self.assertEqual(el.sha(f.read_bytes()), lp['sha256'], cid)
+            with wave.open(str(f)) as w:
+                self.assertEqual((w.getnchannels(), w.getsampwidth(), w.getframerate()),
+                                 (p['ambient']['channels'], 2, p['ambient']['rate']), cid)
+                self.assertGreaterEqual(w.getnframes() / w.getframerate(), 20, cid)
+            self.assertLess(lp['seam']['step_ratio'], 5, f'{cid}: no click at the wrap')
+            self.assertGreater(lp['seam']['min_dbfs_near_wrap'], -50, f'{cid}: no gap at the wrap')
+            self.assertAlmostEqual(lp['seam']['body_dbfs'], c.get('ambient_target_rms_dbfs', p['ambient']['target_rms_dbfs']),
+                                   delta=3, msg=cid)
+            names += [f.name, f.name + '.import']
+        self.assertEqual(sorted(x.name for x in shipped.iterdir()), sorted(names))
+        # Fourth version (owner, Q-177): the breeze-only jungle loop, at least 6 dB under the third; both retired since
+        # the fifth (owner, Q-179: still like waves, like noise), and so are the far gusts of B (KES-C-135).
+        self.assertEqual(p['retired']['ambient_jungle']['replaced_by'], 'ambient_jungle_wind')
+        for cue in ('ambient_jungle_wind', 'ambient_gust_a', 'ambient_gust_b'):
+            self.assertIsNone(p['retired'][cue]['replaced_by'], cue)
+        self.assertLessEqual(loops['ambient_jungle_wind']['seam']['body_dbfs'], loops['ambient_jungle']['seam']['body_dbfs'] - 6)
+
+    def test_ambient_loop_cut(self):
+        """The cut: the body's last frame runs straight into its first (the crossfade starts on the frame after b)."""
+        rate, ch = 1000, 2
+        pcm = array('h', [((i // ch) * 7) % 2000 - 1000 for i in range(5000 * ch)])
+        body, a, b, x = el.ambient_loop(pcm, ch, rate, 0.1, 0.5, 0.3)
+        self.assertEqual((a, b, x), (300, 5000 - 100 - 500, 500))
+        self.assertEqual(len(body), (b - a) * ch)
+        self.assertEqual(list(body[:ch]), list(pcm[b * ch:(b + 1) * ch]), 'the loop starts on the frame after its end')
+        self.assertEqual(list(body[-ch:]), list(pcm[(b - 1) * ch:b * ch]))
+        self.assertEqual(list(body[x * ch:(x + 1) * ch]), list(pcm[(a + x) * ch:(a + x + 1) * ch]), 'after the crossfade')
 
     def test_profile(self):
         p = el.load_profile()
@@ -630,44 +672,95 @@ class Rounds(Base):
 
 
 class CommittedMusic(unittest.TestCase):
-    """KES-C-49: the three committed loops, their prompts and this round's spending."""
+    """KES-C-49: the committed loops, their prompts and this round's spending. KES-C-120: the jungle, dungeon and
+    new boss tracks (softer, not 8-bit) and the KES-C-49 boss track retired."""
 
-    def test_three_tracks_prompts_and_spend(self):
+    KES_C49 = {'stage_bgm', 'home_bgm'}
+    KES_C120 = {'jungle_dark_bgm', 'dungeon_bgm', 'dungeon_boss_bgm'}
+    # jungle_bgm: owner, Q-179: too cute; jungle_dark2_bgm: the fifth version's second candidate (KES-C-135, after Q-181)
+    KES_C120_RETIRED = {'jungle_bgm', 'jungle_dark2_bgm'}
+
+    def test_tracks_prompts_and_spend(self):
         p = el.load_profile()
-        self.assertEqual(set(p['music']), {'stage_bgm', 'boss_bgm', 'home_bgm'})
+        self.assertEqual(set(p['music']), self.KES_C49 | self.KES_C120)
+        self.assertEqual(p['retired']['boss_bgm']['replaced_by'], 'dungeon_boss_bgm')
+        self.assertEqual(p['retired']['jungle_bgm']['replaced_by'], 'jungle_dark_bgm')
+        self.assertEqual(p['retired']['jungle_dark2_bgm']['replaced_by'], 'jungle_dark_bgm')
+        for cue in ('jungle_dark_bgm',):     # Q-179: a loot-hunting action RPG, not cute
+            t = p['music'][cue]['text'].lower()
+            self.assertTrue('dark' in t and 'action rpg' in t and 'not cute' in t or 'rather than cute' in t, cue)
+            self.assertIn('no mallet percussion', t, cue)
         for cue, c in p['music'].items():
             t = c['text'].lower()
             self.assertIn('melody', t, cue)
-            self.assertIn('8-bit', t, cue)
             self.assertIn('loop', t, cue)
             self.assertTrue(c['loop'], cue)
-        self.assertIn('epic', p['music']['boss_bgm']['text'].lower())
+            if cue in self.KES_C49:
+                self.assertIn('8-bit', t, cue)
+            else:      # owner (KES-C-118 item 6): not limited to 8-bit, softer than before
+                self.assertNotIn('8-bit', t, cue)
+                for k in ('no chiptune', 'no harsh', 'smooth'):
+                    self.assertTrue(k in t or k.replace('harsh', 'shrill') in t, f'{cue}: {k}')
+                self.assertEqual(c['sec'], 90, cue)
         led = el.Ledger(el.CACHE / 'ledger.json', p)
         mine = [e for e in led.entries if e.get('card') == 'KES-C-49']
         calls = [e for e in mine if e.get('status') in ('ok', 'http_error')]
         self.assertTrue(calls)
         for e in calls:
-            self.assertEqual(e['prompt'], p['music'][e['cue']]['text'], 'the ledger records the prompt sent')
+            text = p['music'][e['cue']]['text'] if e['cue'] in p['music'] else None
+            if text is not None:
+                self.assertEqual(e['prompt'], text, 'the ledger records the prompt sent')
         self.assertLessEqual(led.spent('KES-C-49'), p['rounds']['KES-C-49']['budget_usd'])
         self.assertLessEqual(led.credits('KES-C-49'), 15000, 'the KES-C-49 round kept to its credit share')
         self.assertEqual(led.data['rounds'], p['rounds'], 'the committed ledger keeps the old rounds')
+        new = [e for e in led.entries if e.get('card') == 'KES-C-120']
+        calls = [e for e in new if e.get('status') == 'ok' and e.get('kind') == 'music']
+        self.assertEqual({e['cue'] for e in calls}, self.KES_C120 | self.KES_C120_RETIRED, 'one call a track')
+        self.assertEqual(len(calls), len(self.KES_C120 | self.KES_C120_RETIRED))
+        for e in calls:
+            if e['cue'] in p['music']:
+                self.assertEqual(e['prompt'], p['music'][e['cue']]['text'])
+            self.assertTrue(e['accepted'])
+        # The first three were booked at the ceiling while the counter lagged, then adjusted to the counter's move
+        # (16,392 -> 19,767); the two fifth-version tracks read the counter right away: 1,125 each, 750 a minute.
+        self.assertEqual(sum(e.get('credits') or 0 for e in new if e.get('kind') == 'music' or e.get('status') == 'adjust'), 5625)
+        # Third version (Q-174): one 30 s ambient take each, 300 credits by the cost header, accepted by hand
+        # (accept) because the soft beds fell under the general peak floor of the time.
+        amb = [e for e in new if e.get('status') == 'ok' and e.get('kind') == 'sfx']
+        self.assertEqual(sorted({e['cue'] for e in amb}), ['ambient_dungeon', 'ambient_gust_a', 'ambient_gust_b',
+                                                            'ambient_jungle', 'ambient_jungle_wind'])
+        # fourth version (Q-177): one more jungle take; fifth (C-120#160 B): two takes of each gust, 60 / 50 credits
+        self.assertEqual(sum(e['credits'] for e in amb), 900 + 220)
+        self.assertEqual(led.credits('KES-C-120'), 6745)
 
     def test_loops_line_up(self):
         p = el.load_profile()
         loops = el.load_loops()
-        self.assertEqual(set(loops), set(p['music']))
+        self.assertEqual(set(loops) - set(p['retired']), set(p['music']))
         acc = el.accepted(el.Ledger(el.CACHE / 'ledger.json', p))
         for cue, lp in loops.items():
             self.assertEqual(lp['source_sha256'], acc[cue]['output_sha256'], cue)
             self.assertGreaterEqual(lp['sec'], 30, cue)
-            beats = lp['body_beats'] / p['loop']['phrase_beats']
-            self.assertAlmostEqual(beats, round(beats), delta=0.02, msg=f'{cue}: whole phrases')
+            # Whole phrases at the measured tempo. KES-C-120: tracks with a weak beat (beat_corr under 0.15) measure a
+            # tempo that is off (dungeon_bgm 167.4 BPM for the 84 asked), so they are held to whole bars at the tempo
+            # their prompt asks for (dungeon_bgm 57.14 s = 80.0 beats at 84 BPM).
+            if lp['beat_corr'] < 0.15:
+                text = (p['music'].get(cue) or {}).get('text', '')
+                bpm = re.search(r'(\d+) BPM', text)
+                if bpm:
+                    bars = lp['sec'] * int(bpm.group(1)) / 60 / 4
+                    self.assertAlmostEqual(bars, round(bars), delta=0.1, msg=f'{cue}: whole bars at {bpm.group(1)} BPM')
+            else:
+                beats = lp['body_beats'] / p['loop']['phrase_beats']
+                self.assertAlmostEqual(beats, round(beats), delta=0.02, msg=f'{cue}: whole phrases')
             # Across the loop point the levels are those of the uncut original at the start point.
             for k in ('before_dbfs', 'after_dbfs'):
                 self.assertAlmostEqual(lp['seam'][k], lp['seam_reference'][k], delta=1.0, msg=f'{cue} {k}')
             self.assertGreater(lp['seam']['min_dbfs_near_wrap'], -40, cue)
             self.assertEqual(lp['format'], 'qoa')
-        self.assertEqual(len({lp['sha256'] for lp in loops.values()}), 3)
+        self.assertEqual(len({lp['sha256'] for lp in loops.values()}), len(loops))
+        for cue in self.KES_C120:
+            self.assertGreaterEqual(loops[cue]['sec'], 40, cue)
 
 
 if __name__ == '__main__':

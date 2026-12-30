@@ -456,10 +456,19 @@ func _amb_tick_inner(delta: float):
     amb.update(_fdt, flow.sim, last_events, Rect2(-cam.round(), Vector2(720, 1280)))
     _amb_sound(flow.overlay in ["", "falling", "levelup", "pause", "ambience"])
 
+# KES-C-135 (from the KES-C-120 experiment): a dungeon run plays its theme's own stage / boss track (sfx.json music
+# stage_<theme>, boss_<theme>; the plain scene when the theme has none).
+func _music_theme() -> String:
+    if flow == null or not flow.dungeon_sim():
+        return ""
+    return flow.theme
+
 # The ambient loop of the run's theme (WAV, looped), only with the switch and the sound on.
 func _amb_sound(want: bool):
     var sc: Dictionary = flow.data.dungeon.ambience.fx.get("sound", {}) if flow != null else {}
-    want = want and flow.amb_on("sound") and flow.sfx_on and sc.has(flow.theme)
+    # KES-C-135: only themes listed in sound have a loop (the dungeon; the jungle plays none)
+    var key: String = flow.theme if flow != null else ""
+    want = want and flow.amb_on("sound") and flow.sfx_on and sc.has(key)
     if not want:
         if _amb_player != null and _amb_player.playing:
             _amb_player.stop()
@@ -468,16 +477,18 @@ func _amb_sound(want: bool):
     if _amb_player == null:
         _amb_player = AudioStreamPlayer.new()
         add_child(_amb_player)
-    if _amb_stream_theme != flow.theme:
-        _amb_stream_theme = flow.theme
-        var path := str(sc[flow.theme])
+    if _amb_stream_theme != key:
+        _amb_stream_theme = key
+        var path := str(sc[key])
         var w: AudioStreamWAV = null
         if FileAccess.file_exists(path):
             w = AudioStreamWAV.load_from_buffer(FileAccess.get_file_as_bytes(path))
         _amb_player.stream = WavLoop.loop_whole(w)    # KES-C-117: no read past the data at the wrap
         _amb_player.volume_db = float(sc.get("db", -14.0))
-        if AudioServer.get_bus_index("Music") >= 0:
-            _amb_player.bus = "Music"
+        # KES-C-120: on the bus of sound.bus ("sfx": it follows the 音效 volume of 设置)
+        var bus := str(buses.get(str(sc.get("bus", "music")), "Master"))
+        if AudioServer.get_bus_index(bus) >= 0:
+            _amb_player.bus = bus
         _amb_player.stop()
     if _amb_player.stream != null and not _amb_player.playing:
         _amb_player.play()

@@ -283,13 +283,21 @@
    "sec": 0.094,
    "loop": false
   },
-  "boss_bgm": {
-   "file": "res://assets/audio/music/boss_bgm.res",
-   "sha256": "f050b98bddc132311ed4882393b9f8dc8750040a946b95c72719cbbb0f625265",
-   "bytes": 1603375,
-   "sec": 44.995,
+  "dungeon_bgm": {
+   "file": "res://assets/audio/music/dungeon_bgm.res",
+   "sha256": "06747d72095065ee62f267841bbf63c74bf2a0adb02dd22c7618b08df6df7848",
+   "bytes": 2035911,
+   "sec": 57.136,
    "loop": true,
-   "gain_db": 1.7
+   "gain_db": 0.8
+  },
+  "dungeon_boss_bgm": {
+   "file": "res://assets/audio/music/dungeon_boss_bgm.res",
+   "sha256": "a0c22886b3aa3737df191e2bf1432e0243e9d377510392b09cf3beb9b366f36c",
+   "bytes": 1954247,
+   "sec": 54.844,
+   "loop": true,
+   "gain_db": 1.0
   },
   "home_bgm": {
    "file": "res://assets/audio/music/home_bgm.res",
@@ -298,6 +306,14 @@
    "sec": 50.003,
    "loop": true,
    "gain_db": 0.9
+  },
+  "jungle_dark_bgm": {
+   "file": "res://assets/audio/music/jungle_dark_bgm.res",
+   "sha256": "1d02972041bf5c54706e47ad8c6ac5d0d7f00c61d90aaa7aa099f838440ff53f",
+   "bytes": 2230479,
+   "sec": 62.598,
+   "loop": true,
+   "gain_db": 1.6
   },
   "stage_bgm": {
    "file": "res://assets/audio/music/stage_bgm.res",
