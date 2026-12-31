@@ -10,7 +10,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 import export_android as ea
 import export_release as er
 
-V='0.6.0'   # KES-C-115 (0.5.0 was KES-C-105, 0.4.0 KES-C-104, 0.3.3 KES-C-91, 0.3.2 KES-C-87, 0.3.1 KES-C-58, 0.3.0 KES-C-53, 0.2.0 KES-C-40, 0.1.0 KES-C-27)
+V='0.7.0'   # KES-C-144 (0.6.0 was KES-C-115, 0.5.0 KES-C-105, 0.4.0 KES-C-104, 0.3.3 KES-C-91, 0.3.2 KES-C-87, 0.3.1 KES-C-58, 0.3.0 KES-C-53, 0.2.0 KES-C-40, 0.1.0 KES-C-27)
 ELF=b'\x7fELF\x02\x01\x01'+b'\0'*11+struct.pack('<H',0x3E)+b'\0'*44
 MACHO_ARM64=b'\xcf\xfa\xed\xfe'+struct.pack('<I',er.ARM64)+b'\0'*56
 MACHO_X86=b'\xcf\xfa\xed\xfe'+struct.pack('<I',0x01000007)+b'\0'*56
@@ -67,8 +67,8 @@ class ExportRelease(unittest.TestCase):
         # KES-C-53: 0.3.0 over 0.2.0 (versionCode 2); KES-C-58: 0.3.1 over 0.3.0 (versionCode 3);
         # KES-C-87: 0.3.2 over 0.3.1 (versionCode 4); KES-C-91: 0.3.3 over 0.3.2 (versionCode 5);
         # KES-C-104: 0.4.0 over 0.3.3 (versionCode 6); KES-C-105: 0.5.0 over 0.4.0 (versionCode 7) and 0.3.3;
-        # KES-C-115: 0.6.0 over 0.5.0 (versionCode 8).
-        self.assertGreaterEqual(int(apk['version/code']),9)
+        # KES-C-115: 0.6.0 over 0.5.0 (versionCode 8); KES-C-144: 0.7.0 over 0.6.0 (versionCode 9).
+        self.assertGreaterEqual(int(apk['version/code']),10)
 
     def test_dungeon_not_an_experiment_build(self):
         """KES-C-114: the dungeon is in the game (its map's 地下城 tab hands over to scenes/dungeon.tscn);
@@ -97,7 +97,7 @@ class ExportRelease(unittest.TestCase):
     def test_ui_shows_version(self):
         import json
         ui=json.loads((ea.game/'data'/'ui.json').read_text(encoding='utf-8'))
-        self.assertEqual(ui['text']['map_version']%V,'版本 0.6.0')
+        self.assertEqual(ui['text']['map_version']%V,'版本 0.7.0')
 
     def test_notes(self):
         # 0.1.0 (KES-C-27) keeps its codename notes.
@@ -185,7 +185,7 @@ class ExportRelease(unittest.TestCase):
         # KES-C-115: 0.6.0, no codename, Android only, against 0.5.0: chapter 1's five stages are the fourth
         # version's dungeons (KES-C-114, KES-C-116; the owner in KES-C-106#45 and #46), no save wipe on
         # installing over 0.5.0, how rewards and stars work now, known problems and what was not tested.
-        notes,code=er.release_notes(V)
+        notes,code=er.release_notes('0.6.0')
         self.assertEqual((notes.name,code),('0.6.0.md',''))
         text=notes.read_text(encoding='utf-8')
         for s in ('0.6.0','和 0.5.0 比','已知问题','没测的项目','本轮不出桌面包','允许安装未知来源应用','dev.kestrel.debug',
@@ -194,6 +194,22 @@ class ExportRelease(unittest.TestCase):
                   '19 项','氛围','风格','奖励','星章','宝箱','无人倒下','穿墙','程序生成','环境音','帧率','脚本对局'):
             self.assertIn(s,text)
         for c in (109,110,114,116):
+            self.assertIn('KES-C-%d'%c,text)
+        self.assertIn(er.package_names('0.6.0')['android'],text)
+        # KES-C-144: 0.7.0, no codename, Android only, against 0.6.0 (the owner in KES-C-143): the new hero
+        # showcase (KES-C-122), the grinder's first batch (KES-C-129..133), music per scene (KES-C-135) and the
+        # second batch (KES-C-136..142); no save wipe on installing over 0.6.0, known problems, what was not tested.
+        notes,code=er.release_notes(V)
+        self.assertEqual((notes.name,code),('0.7.0.md',''))
+        text=notes.read_text(encoding='utf-8')
+        for s in ('0.7.0','和 0.6.0 比','已知问题','没测的项目','本轮不出桌面包','允许安装未知来源应用','dev.kestrel.debug',
+                  'versionCode 10','versionCode 9','KES-C-143','KES-C-144','覆盖升级','不清档','存档',
+                  '演出','编队引导','三选一','英雄经验','精英','词缀','萨满','炸药','蜘蛛','骸骨','神龛','本局拾取',
+                  '背景音乐','音乐','音效','音量','按时结束','装备分','更好','一键换装','全队换装','保留更好','结算自动卖',
+                  '全部换上','新词条','传奇','林泉圣咏','噩梦','普通 / 噩梦',
+                  '噩梦 1-3 偏容易','套装行文字重复','陨星法杖的图标是一把剑','试听','帧率','脚本对局'):
+            self.assertIn(s,text)
+        for c in (122,129,130,131,132,133,135,136,137,138,139,140,141,142):
             self.assertIn('KES-C-%d'%c,text)
         self.assertIn(er.package_names(V)['android'],text)
 
